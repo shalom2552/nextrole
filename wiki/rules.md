@@ -109,3 +109,15 @@ A lint checks:
 Fix untagged lines directly. Findings on `(user)` lines and decisions go to the user. Log it as `lint`.
 
 ## Project rules
+
+### bugs (history)
+```
+## B<n> <the symptom, as seen>
+Date: YYYY-MM-DD · Status: fixed | reopened
+- Cause: <root cause>
+- Fix: <what changed, pointer to file or commit>
+```
+If the trap can recur elsewhere, also add a `gotchas` bullet.
+
+### tech-debt (current, cap 60)
+`- **<shortcut>**: why it was unavoidable; what the real fix needs; pointer. (YYYY-MM-DD)` Delete the bullet once paid.

@@ -5,3 +5,8 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 ## [2026-11-10] setup | wiki created
 - Wired `AGENTS.md` and `CLAUDE.md` (imports `@AGENTS.md`).
 - Seeded purpose and one Open item from the user's idea brief; brief not registered as a source (temporary, hints only).
+
+## [2026-11-10] work | engineering guidelines
+- Added `engineering.md` from the user's guidelines.
+- Added `bugs` and `tech-debt` page types under Project rules.
+- Opened: what counts as a significant choice.

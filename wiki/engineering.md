@@ -1,0 +1,47 @@
+# Engineering guidelines
+
+_Kind: current. Cap: 80 lines._
+
+How all code here is built, whatever the feature or stack. Page types named below are defined in [rules](rules.md).
+
+## Quality
+
+- Production-grade regardless of size or audience; single-user is no reason to cut corners. (user)
+- SOLID, separation of concerns, clear boundaries between modules. (user)
+- Single source of truth: each value, rule or schema is defined once; everything else derives from it or references it. (user)
+- Explicit over implicit: no behaviour a reader cannot trace from the code. (user)
+
+## Built to expand
+
+- A new feature slots in with minimal changes to existing code. (user)
+- When a feature would need wide edits to existing code, a boundary is missing: propose adding it instead of spreading the change. (user)
+
+## Root causes only
+
+- No patches or workarounds; fix the cause. (user)
+- An unavoidable shortcut gets a `tech-debt` entry with the reason, in the same change. (user)
+- A fixed bug gets a `bugs` entry: cause and fix. (user)
+
+## The user owns the architecture
+
+- Significant choices are proposed (options, trade-offs, recommendation) and approved before implementation. (user)
+- An approved choice is recorded in `decisions` with its reasoning. (user)
+
+## Phases
+
+- Work in small, reviewable phases. (user)
+- Each phase leaves the system working. (user)
+
+## Consistency
+
+- Follow existing conventions before inventing new ones. (user)
+- A new convention is recorded on the wiki when introduced. (user)
+
+## Environment
+
+- Setup, run and test are reproducible and behave the same on every machine. (user)
+- The steps live in the repo (README, scripts), not the wiki; the wiki points at them.
+
+## Wiki upkeep
+
+- Decisions, conventions, fixed bugs and lessons learned are recorded as part of the work, not after. (user)
