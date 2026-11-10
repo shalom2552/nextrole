@@ -35,3 +35,12 @@ Date: 2026-11-11 · Status: accepted
 - Rejected: SQLite, because stats, search (pg_trgm) and saved views (JSONB) favour PostgreSQL. Prisma and Kysely, because Drizzle keeps the schema in TypeScript as the single source.
 - Rejected: Tailscale inside the app container (door-panel, code-vault), because it mixes infrastructure into the app image. Host `tailscale serve`, because it lives outside the repo.
 - Rejected: separate dev and prod stacks for now, because one stack is simpler and the user wants phone testing during development.
+
+## D5 Lint with Biome; test with Vitest, Testing Library and jsdom
+Date: 2026-11-11 · Status: accepted
+- Why: the repo is on TypeScript 7 and typescript-eslint only supports TypeScript below 6.1, so ESLint would need a second TypeScript install. Biome has no TypeScript dependency. (as of 2026-11-11)
+- Why: Vitest reuses Vite's transform and runs both apps with one runner.
+- Biome formatter and assist are off in `biome.json`, because issue #3 asked for lint only. Turning on formatting is its own choice.
+- Rejected: ESLint + typescript-eslint, because of the TypeScript 7 gap above.
+- Rejected: oxlint; the user picked Biome when offered both, no further reason given. (user)
+- Rejected: happy-dom, because jsdom is the more complete DOM. node:test for the API, because two runners.

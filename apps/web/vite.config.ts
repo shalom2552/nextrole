@@ -1,5 +1,5 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -7,12 +7,19 @@ function requireEnv(name: string): string {
   return value;
 }
 
-export default defineConfig({
-  plugins: [react()],
-  server: {
+function devServer() {
+  return {
     host: requireEnv("HOST"),
     port: Number(requireEnv("PORT")),
     strictPort: true,
     proxy: { "/api": requireEnv("API_PROXY_TARGET") },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react()],
+  server: mode === "test" ? {} : devServer(),
+  test: {
+    environment: "jsdom",
   },
-});
+}));

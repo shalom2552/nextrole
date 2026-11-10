@@ -23,3 +23,6 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 ## [2026-11-11] work | docker dev environment
 - Added docs/agents/development.md for running and installing in Docker (issue #2).
 - AGENTS.md: all npm and node commands run inside Docker. (user)
+
+## [2026-11-11] work | test and lint commands
+- Recorded decisions D5 (Biome, Vitest) for issue #3.

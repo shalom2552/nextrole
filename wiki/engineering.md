@@ -41,6 +41,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 - Follow existing conventions before inventing new ones. (user)
 - A new convention is recorded on the wiki when introduced. (user)
+- Tests sit next to the code they test, as `*.test.ts` or `*.test.tsx`.
 
 ## Environment
 
