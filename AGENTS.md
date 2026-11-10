@@ -7,3 +7,17 @@
 - At the start of each task, read `wiki/index.md`, then only the pages its "Read when" column sends you to.
 - Before your first wiki write in a session, read `wiki/rules.md`.
 - Where the wiki and a source disagree, trust the source.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on shalom2552/job-tracker, via `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five labels: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context, kept in the wiki: `wiki/glossary.md` and `wiki/decisions.md`. See `docs/agents/domain.md`.
