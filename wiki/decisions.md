@@ -44,3 +44,11 @@ Date: 2026-11-11 · Status: accepted
 - Rejected: ESLint + typescript-eslint, because of the TypeScript 7 gap above.
 - Rejected: oxlint; the user picked Biome when offered both, no further reason given. (user)
 - Rejected: happy-dom, because jsdom is the more complete DOM. node:test for the API, because two runners.
+
+## D6 Migrations run in the api on start; database credentials live in a gitignored `.env`; the data volume is external
+Date: 2026-11-11 · Status: accepted
+- Why: `api` applies pending Drizzle migrations before it listens, so a new migration lands on the next hot reload with no extra step. (user)
+- Why: the one stack holds real data (decisions D4), so its password stays out of git. (user)
+- The data volume is `external`, so `docker compose down -v` cannot delete it; a fresh setup creates it once (README). Why: the stack holds real data and backups are not built yet (issue #5). (user)
+- Rejected: a separate one-shot migrate service, because a new migration in dev would need a manual run or restart.
+- Rejected: credentials fixed in `compose.yaml`, because they would be committed.

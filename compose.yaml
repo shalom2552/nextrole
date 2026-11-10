@@ -8,10 +8,31 @@ x-node: &node
     - .:/app
     - node_modules:/app/node_modules
 
+x-database-env: &database-env
+  PGHOST: db
+  PGUSER: ${POSTGRES_USER:?set in .env}
+  PGPASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+  PGDATABASE: ${POSTGRES_DB:?set in .env}
+
 services:
+  db:
+    image: postgres:18-alpine
+    env_file: .env
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
   deps:
     <<: *node
     command: npm install
+    environment: *database-env
+    depends_on:
+      db:
+        condition: service_healthy
 
   api:
     <<: *node
@@ -19,9 +40,12 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: "3000"
+      <<: *database-env
     depends_on:
       deps:
         condition: service_completed_successfully
+      db:
+        condition: service_healthy
 
   web:
     <<: *node
@@ -38,3 +62,6 @@ services:
 
 volumes:
   node_modules:
+  db_data:
+    external: true
+    name: jobtracker_db_data

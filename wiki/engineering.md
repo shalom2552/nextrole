@@ -36,6 +36,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 - Work in small, reviewable phases. (user)
 - Each phase leaves the system working. (user)
+- Challenge scope on product grounds only (confusing concepts, overlap, low value). Build effort is no constraint: the app is built with agents, and phases exist for reviewability. (user)
 
 ## Consistency
 

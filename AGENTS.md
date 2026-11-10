@@ -7,6 +7,12 @@
 - At the start of each task, read `wiki/index.md`, then only the pages its "Read when" column sends you to.
 - Before your first wiki write in a session, read `wiki/rules.md`.
 - Where the wiki and a source disagree, trust the source.
+- Record what you learn about the user and project (preferences, corrections, conventions) in the wiki. It ships with the repo; your own agent memory stays on one machine.
+
+## Docs
+
+- `README.md` is for humans: short run steps, GitHub alerts (`> [!NOTE]`) for caveats.
+- Technical and agent detail goes in `docs/agents/`. Those docs stand alone and carry their own copy of any step agents need.
 
 ## Environment
 

@@ -2,12 +2,22 @@
 
 The host has only Docker. Node, npm and every dependency live in the containers.
 
+## First-time setup
+
+On a fresh clone, before the first `docker compose up`:
+
+1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a random value.
+2. `docker volume create jobtracker_db_data`. The volume is external, so `docker compose down -v` leaves the data alone (decisions D6).
+
+Without these, compose stops with a missing `.env` or missing volume error.
+
 ## Services
 
 `compose.yaml`:
 
-- `deps`: runs `npm install` into the `node_modules` volume, then exits. `api` and `web` wait for it, so a changed lockfile is picked up on every `docker compose up`.
-- `api`: Fastify, `tsx watch`. Not published to the host; health check at `/api/health` through `web`.
+- `db`: PostgreSQL, data in the external `jobtracker_db_data` volume (decisions D6). Not published to the host. Credentials come from `.env` (template `.env.example`); compose passes them to `deps` and `api` as `PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`.
+- `deps`: runs `npm install` into the `node_modules` volume, then exits. `api` and `web` wait for it, so a changed lockfile is picked up on every `docker compose up`. Waits for `db`, so commands run through it can reach the database.
+- `api`: Fastify, `tsx watch`. Applies pending migrations, then listens. Not published to the host; health check at `/api/health` through `web` reports the database too (503 when down).
 - `web`: Vite, published on `127.0.0.1`, proxies `/api` to `api`.
 
 Ports and hosts are set once, in `compose.yaml`.
@@ -27,10 +37,23 @@ docker compose run --rm deps npm install -D <pkg> -w @jobtracker/web
 
 `check` runs lint (Biome), typecheck and all tests (Vitest), and exits non-zero on any failure. `lint`, `typecheck` and `test` also run alone. One test file: `docker compose run --rm deps npm test -w @jobtracker/web -- src/App.test.tsx`.
 
+Database tests create a throwaway database per run and drop it after, so they never touch app data.
+
 A dependency with an install script is blocked until approved with `npm approve-scripts <pkg>` (recorded in root `package.json` `allowScripts`).
+
+## Migrations
+
+Drizzle. Schema in `apps/api/src/db/schema.ts`, SQL migrations in `apps/api/drizzle/`. After a schema change:
+
+```sh
+docker compose run --rm deps npm run db:generate -w @jobtracker/api
+```
+
+Commit the generated files. `api` watches `apps/api/drizzle/` and applies them on reload.
 
 ## Traps
 
 - Calls inside a container use `127.0.0.1`, not `localhost` (decisions D4).
 - `apps/web/vite.config.ts` skips dev server settings in Vitest's `test` mode, so tests run without the dev server env vars.
+- PostgreSQL 18+ images keep data under `/var/lib/postgresql`, not `/var/lib/postgresql/data`; the volume mounts the former.
 - The empty root-owned `node_modules/` on the host is Docker's mount point for the volume. Leave it.
