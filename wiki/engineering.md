@@ -16,6 +16,11 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - A new feature slots in with minimal changes to existing code. (user)
 - When a feature would need wide edits to existing code, a boundary is missing: propose adding it instead of spreading the change. (user)
 
+## Reuse before build
+
+- Use established, maintained libraries and components; build from scratch only when none fits. (user)
+- UI building blocks (dialogs, forms, pickers, search, filters, lists) are shared components; screens compose them and never re-implement them, so the same thing looks and behaves the same everywhere. (user)
+
 ## Root causes only
 
 - No patches or workarounds; fix the cause. (user)

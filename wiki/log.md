@@ -10,3 +10,8 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 - Added `engineering.md` from the user's guidelines.
 - Added `bugs` and `tech-debt` page types under Project rules.
 - Opened: what counts as a significant choice.
+
+## [2026-11-10] work | vision grilling
+- Started glossary from the vision interview.
+- Added "Reuse before build" to engineering.
+- Wrote docs/vision.md (registered as a source) and decisions D1 to D3.
