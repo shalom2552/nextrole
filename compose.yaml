@@ -1,0 +1,40 @@
+name: jobtracker
+
+x-node: &node
+  build: .
+  image: jobtracker
+  init: true
+  volumes:
+    - .:/app
+    - node_modules:/app/node_modules
+
+services:
+  deps:
+    <<: *node
+    command: npm install
+
+  api:
+    <<: *node
+    command: npm run dev -w @jobtracker/api
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3000"
+    depends_on:
+      deps:
+        condition: service_completed_successfully
+
+  web:
+    <<: *node
+    command: npm run dev -w @jobtracker/web
+    environment:
+      HOST: 0.0.0.0
+      PORT: "5173"
+      API_PROXY_TARGET: http://api:3000
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      deps:
+        condition: service_completed_successfully
+
+volumes:
+  node_modules:

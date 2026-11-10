@@ -8,6 +8,10 @@
 - Before your first wiki write in a session, read `wiki/rules.md`.
 - Where the wiki and a source disagree, trust the source.
 
+## Environment
+
+The host has only Docker. Run every `npm`, `npx`, `node` and `tsc` command inside the containers (`docker compose run --rm deps <cmd>`). Before running, installing or adding a service, read `docs/agents/development.md`.
+
 ## Agent skills
 
 ### Issue tracker

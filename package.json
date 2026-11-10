@@ -1,0 +1,15 @@
+{
+  "name": "jobtracker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
