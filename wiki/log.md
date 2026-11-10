@@ -33,3 +33,7 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 ## [2026-11-11] work | memory moved to repo
 - engineering: scope is challenged on product grounds only. (user)
 - AGENTS.md: learnings go to the wiki, not local agent memory; README is for humans, agent detail in `docs/agents/`. (user)
+
+## [2026-11-11] work | database backups
+- Recorded decisions D7 (backup sidecar, `./backups`) for issue #5.
+- Verified once: scheduled backups ran, and README restore into a fresh volume brought back data and the migration journal; api healthy.

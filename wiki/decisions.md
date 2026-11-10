@@ -52,3 +52,12 @@ Date: 2026-11-11 · Status: accepted
 - The data volume is `external`, so `docker compose down -v` cannot delete it; a fresh setup creates it once (README). Why: the stack holds real data and backups are not built yet (issue #5). (user)
 - Rejected: a separate one-shot migrate service, because a new migration in dev would need a manual run or restart.
 - Rejected: credentials fixed in `compose.yaml`, because they would be committed.
+
+## D7 Database backups run in a `backup` sidecar using `prodrigestivill/postgres-backup-local`, to a host folder
+Date: 2026-11-11 · Status: accepted
+- Why: a maintained image already does scheduled `pg_dump` with daily, weekly and monthly retention and a health check (engineering, Reuse before build). (user)
+- Why: default location `./backups` bind mount is visible on the host and easy to copy offsite; `BACKUP_DIR` points it elsewhere. (user)
+- Why uid 1000: dumps are owned by the host user, not root; the `node` image makes the same assumption.
+- Rejected: own script with supercronic, because it is code we would own and test for what the image already does.
+- Rejected: restic, because repo init and password add setup the user did not need yet. It stays an option for #42 or offsite copies.
+- Rejected: scheduler inside `api`, because it mixes infrastructure into the app image and needs a Postgres client there.

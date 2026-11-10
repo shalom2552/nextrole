@@ -33,4 +33,22 @@ docker compose down
 > [!NOTE]
 > Data persist in `jobtracker_db_data` volume.
 
+## Backups
+
+Daily to `./backups`. Location, schedule and retention: `.env.example`.
+
+### Restore
+
+```sh
+docker compose down
+docker volume rm jobtracker_db_data
+docker volume create jobtracker_db_data
+docker compose up -d --wait db
+gunzip -c backups/last/jobtracker-latest.sql.gz | docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+docker compose up -d
+```
+
+> [!CAUTION]
+> `docker volume rm` deletes current data. Skip it on a new machine.
+
 ## License
