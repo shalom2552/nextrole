@@ -15,3 +15,7 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 - Started glossary from the vision interview.
 - Added "Reuse before build" to engineering.
 - Wrote docs/vision.md (registered as a source) and decisions D1 to D3.
+
+## [2026-11-11] work | stack decision
+- Recorded decisions D4 (stack, serving, Tailscale state) for issue #1.
+- Updated vision open questions and index Open to point at D4.

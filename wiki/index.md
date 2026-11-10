@@ -25,5 +25,5 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 
 ## Open
 
-- Stack, data model details and deployment are undecided; next is designing Phase 0 from [vision](../docs/vision.md). (user)
+- Data model details and backups are undecided; stack and deployment settled in decisions D4. Next is building Phase 0 (issues #2 to #8).
 - What counts as a "significant" choice needing approval? Proposed: new dependency, new module boundary, data model change, new pattern or convention.

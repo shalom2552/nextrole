@@ -127,5 +127,4 @@ Later: push notifications, Google Calendar.
 - **Google Calendar.** Show calendar events on the Planner (read-only?) and an "add to Google Calendar" action on Blocks and Interview steps. How the integration works is unexplored.
 - **Importing Interactions** from Gmail or LinkedIn messages.
 - **@mentions** in notes, with backlinks.
-- **How the app installs on Android.** Leaning: a PWA served over Tailscale HTTPS, the setup already working in another of the user's projects. To confirm when designing Phase 0.
-- **Stack, data model details, deployment and backups**: to be designed and approved per [engineering](../wiki/engineering.md), starting with Phase 0.
+- **Data model details and backups**: to be designed and approved per [engineering](../wiki/engineering.md). Stack, deployment and Android install (PWA over Tailscale HTTPS) are settled in [decisions D4](../wiki/decisions.md).
