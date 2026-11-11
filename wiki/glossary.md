@@ -8,7 +8,7 @@ _Kind: current. Cap: 80 lines._
 
 **Contact**: a person in the job-hunt network, with one or more Contact types from an Option list (friend, recruiter, HR, engineer, ...), with or without an Organization. Links to Organizations are dated, so job moves keep history. Always a person; the Contacts list is everyone, like a phone's contacts app. (user) _Avoid_: Person, Lead.
 
-**Stage**: a user-editable pipeline column an Application sits in (add, rename, reorder, colour). (user) _Avoid_: Status, Column.
+**Stage**: a user-editable pipeline column an Application sits in (add, rename, reorder, color). (user) _Avoid_: Status, Column.
 
 **Stage category**: the fixed meaning behind every Stage: `open` (not applied yet, e.g. Wishlist), `active` (applied through offer), `won` (accepted), `lost` (rejected, ghosted, withdrawn, declined). Stats and waiting logic read the category, never the Stage name. (user)
 
@@ -42,9 +42,9 @@ _Kind: current. Cap: 80 lines._
 
 **Source**: how an Application came about: a channel from an Option list (referral, LinkedIn, academy, agency, direct, meetup, ...) plus optionally the referring Contact and/or Organization. (user) _Avoid_: Channel (that is one part of a Source), Origin.
 
-**Option list**: a user-editable list of values a field picks from (Stages, Source channels, Organization types, Contact types, Interaction mediums, ...): add, rename, reorder, colour, quick-add from any picker. (user) _Avoid_: Enum (fixed in code), Lookup, Dropdown.
+**Option list**: a user-editable list of values a field picks from (Stages, Source channels, Organization types, Contact types, Interaction mediums, ...): add, rename, reorder, color, quick-add from any picker. (user) _Avoid_: Enum (fixed in code), Lookup, Dropdown.
 
-**Palette**: the editable set of colours every coloured thing in the app picks from. (user) _Avoid_: Theme.
+**Palette**: the editable set of colors every colored thing in the app picks from. (user) _Avoid_: Theme.
 
 **Custom field**: a field the user adds to an entity type from the UI; works like a built-in field in forms, lists, views and export. (user) _Avoid_: Property, Attribute.
 

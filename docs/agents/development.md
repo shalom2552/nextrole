@@ -75,11 +75,11 @@ One typed single-row `settings` table (decisions D19, D27), shown on one Setting
 
 Every Option list and the Palette work the same way (decisions D28, D29). Code: `packages/shared/src/option-lists/`, `apps/api/src/option-lists/`, `apps/web/src/option-lists/`.
 
-- Each list is declared once in `optionLists` (`packages/shared/src/option-lists/registry.ts`) with `defineOptionList`: slug, title, labels, description, colour source and extras. Extras are setting kinds (see "Settings"), so each gets its column, validation and control from there.
+- Each list is declared once in `optionLists` (`packages/shared/src/option-lists/registry.ts`) with `defineOptionList`: slug, title, labels, description, color source and extras. Extras are setting kinds (see "Settings"), so each gets its column, validation and control from there.
 - Add a list: its entry in `optionLists`; its table from `optionListTable(definition, palette)` (`apps/api/src/option-lists/table.ts`) exported from `schema.ts`; its entry in `apiOptionListParts` (`apps/api/src/option-lists/parts.ts`); its card in a section of `listsLayout` (`apps/web/src/option-lists/layout.ts`); then `db:generate`. A missing part fails typecheck.
 - A field that picks from a list: `kind: "singleOption"` or `"multiOption"` with `list: <slug>` in the registry, stored as a foreign key to the list's table (multi: a join table with a unique key on record and option).
 - Deleting an option in use moves its records to a replacement through every foreign key pointing at the list's table, found from the schema (`createOptionUsages`). A record that already holds the replacement under a unique key loses the duplicate link.
-- Names are unique per list ignoring case. Every option has a colour; a new one takes the next Palette colour in turn (`nextColour`).
+- Names are unique per list ignoring case. Every option has a color; a new one takes the next Palette color in turn (`nextColor`).
 - Api: `GET /api/option-lists/:slug`; `POST` `{ name }` quick-adds; `PUT` `{ options, deleted, replacements }` saves the whole list in its new order as one change, and is refused when an option it neither keeps nor deletes was added since; `GET /api/option-lists/:slug/:id/usages` counts records. Refusals are 400 or 409 with `message`.
 - Web: `OptionPicker` (search, quick-add, Edit list), `OptionListEditor` (the card on the Lists page and in `OptionListSheet`), `PalettePicker`, `OptionBadge`.
 - Tests that need a list with records: `createTestApp({ schema, optionLists })` (`apps/api/src/test-app.ts`) adds fixture tables and lists on top of the app's own.
@@ -111,7 +111,7 @@ Every change is undoable (decisions D15, D24, D26). Code: `apps/api/src/journal/
 ## PWA
 
 - vite-plugin-pwa in `apps/web/vite.config.ts` (decisions D4, D10). The stack runs only the Vite dev server, so the dev service worker is on (`devOptions.enabled`); it writes `apps/web/dev-dist/` (gitignored).
-- Icons: one source, `apps/web/public/icon.svg`. `pwaAssets` generates every PNG and the manifest icons from it at serve time; never commit PNGs. The glyph stays inside the maskable safe zone (centre 80%), so maskable and Apple icons use no extra padding.
+- Icons: one source, `apps/web/public/icon.svg`. `pwaAssets` generates every PNG and the manifest icons from it at serve time; never commit PNGs. The glyph stays inside the maskable safe zone (center 80%), so maskable and Apple icons use no extra padding.
 - `apps/web/vite.config.test.ts` boots the dev server and checks manifest and icons as a phone fetches them. It runs in the Vitest `node` project; `src/` tests run in `dom`.
 
 ## Migrations

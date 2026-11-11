@@ -1,14 +1,14 @@
 import { expect, test } from "vitest";
 import { defineSettings } from "../settings/settings.js";
 import { defineOptionList } from "./definition.js";
-import { extrasDefaults, nextColour, parseOptionListSave, parseOptionName, usageText } from "./parse.js";
+import { extrasDefaults, nextColor, parseOptionListSave, parseOptionName, usageText } from "./parse.js";
 
 const stages = defineOptionList({
   slug: "stages",
   title: "Stages",
   labels: { singular: "Stage", plural: "Stages" },
   description: "Pipeline columns.",
-  colour: "palette",
+  color: "palette",
   extras: defineSettings({
     category: {
       kind: "select",
@@ -25,9 +25,9 @@ const stages = defineOptionList({
 const palette = defineOptionList({
   slug: "palette",
   title: "Palette",
-  labels: { singular: "Colour", plural: "Colours" },
-  description: "Colours.",
-  colour: "own",
+  labels: { singular: "Color", plural: "Colors" },
+  description: "Colors.",
+  color: "own",
   extras: {},
 });
 
@@ -41,8 +41,8 @@ test("a save of existing and new options is accepted, names trimmed", () => {
   expect(
     parseOptionListSave(stages, {
       options: [
-        { id: applied, name: " Applied ", colour: blue, extras: { category: "active" } },
-        { name: "Wishlist", colour: red, extras: { category: "open" } },
+        { id: applied, name: " Applied ", color: blue, extras: { category: "active" } },
+        { name: "Wishlist", color: red, extras: { category: "open" } },
       ],
       deleted: [], replacements: {},
     }),
@@ -50,53 +50,53 @@ test("a save of existing and new options is accepted, names trimmed", () => {
     ok: true,
     value: {
       options: [
-        { id: applied, name: "Applied", colour: blue, extras: { category: "active" } },
-        { name: "Wishlist", colour: red, extras: { category: "open" } },
+        { id: applied, name: "Applied", color: blue, extras: { category: "active" } },
+        { name: "Wishlist", color: red, extras: { category: "open" } },
       ],
       deleted: [], replacements: {},
     },
   });
 });
 
-test("Palette colours are hex values, stored lowercase", () => {
-  expect(parseOptionListSave(palette, { options: [{ name: "Red", colour: "#EF4444", extras: {} }], deleted: [], replacements: {} })).toEqual({
+test("Palette colors are hex values, stored lowercase", () => {
+  expect(parseOptionListSave(palette, { options: [{ name: "Red", color: "#EF4444", extras: {} }], deleted: [], replacements: {} })).toEqual({
     ok: true,
-    value: { options: [{ name: "Red", colour: "#ef4444", extras: {} }], deleted: [], replacements: {} },
+    value: { options: [{ name: "Red", color: "#ef4444", extras: {} }], deleted: [], replacements: {} },
   });
-  for (const colour of ["red", "#fff", "#12345g", red]) {
-    expect(parseOptionListSave(palette, { options: [{ name: "Red", colour, extras: {} }], deleted: [], replacements: {} })).toEqual({
+  for (const color of ["red", "#fff", "#12345g", red]) {
+    expect(parseOptionListSave(palette, { options: [{ name: "Red", color, extras: {} }], deleted: [], replacements: {} })).toEqual({
       ok: false,
-      message: 'Colour "Red" must be a hex colour like #3b82f6.',
+      message: 'Color "Red" must be a hex color like #3b82f6.',
     });
   }
 });
 
-test("a list option's colour must be a Palette colour id", () => {
+test("a list option's color must be a Palette color id", () => {
   expect(
-    parseOptionListSave(stages, { options: [{ name: "Applied", colour: "#ef4444", extras: { category: "open" } }], deleted: [], replacements: {} }),
-  ).toEqual({ ok: false, message: 'Stage "Applied" needs a colour from the Palette.' });
+    parseOptionListSave(stages, { options: [{ name: "Applied", color: "#ef4444", extras: { category: "open" } }], deleted: [], replacements: {} }),
+  ).toEqual({ ok: false, message: 'Stage "Applied" needs a color from the Palette.' });
 });
 
 test("names must be present, short and unique ignoring case", () => {
   const save = (names: string[]) =>
-    parseOptionListSave(palette, { options: names.map((name) => ({ name, colour: "#ef4444", extras: {} })), deleted: [], replacements: {} });
+    parseOptionListSave(palette, { options: names.map((name) => ({ name, color: "#ef4444", extras: {} })), deleted: [], replacements: {} });
 
-  expect(save(["  "])).toEqual({ ok: false, message: "Every colour needs a name." });
-  expect(save(["x".repeat(81)])).toEqual({ ok: false, message: "Colour names can be at most 80 characters." });
-  expect(save(["Red", "red "])).toEqual({ ok: false, message: 'There are two colours named "red".' });
+  expect(save(["  "])).toEqual({ ok: false, message: "Every color needs a name." });
+  expect(save(["x".repeat(81)])).toEqual({ ok: false, message: "Color names can be at most 80 characters." });
+  expect(save(["Red", "red "])).toEqual({ ok: false, message: 'There are two colors named "red".' });
 });
 
 test("extras must be exactly the list's extras, each valid", () => {
   const save = (extras: unknown) =>
-    parseOptionListSave(stages, { options: [{ name: "Applied", colour: red, extras }], deleted: [], replacements: {} });
+    parseOptionListSave(stages, { options: [{ name: "Applied", color: red, extras }], deleted: [], replacements: {} });
 
   expect(save({ category: "won" })).toEqual({ ok: false, message: 'Stage "Applied": Category must be one of its choices.' });
   expect(save({})).toEqual({ ok: false, message: 'Stage "Applied": Category must be one of its choices.' });
-  expect(save({ category: "open", colourful: true })).toEqual({ ok: false, message: 'Stage "Applied": unknown field colourful.' });
+  expect(save({ category: "open", colorful: true })).toEqual({ ok: false, message: 'Stage "Applied": unknown field colorful.' });
 });
 
 test("ids are uuids and appear once", () => {
-  const option = (id: unknown) => ({ id, name: `Stage ${String(id)}`, colour: red, extras: { category: "open" } });
+  const option = (id: unknown) => ({ id, name: `Stage ${String(id)}`, color: red, extras: { category: "open" } });
 
   expect(parseOptionListSave(stages, { options: [option("1")], deleted: [], replacements: {} })).toEqual({
     ok: false,
@@ -111,7 +111,7 @@ test("ids are uuids and appear once", () => {
 });
 
 test("deleted options are named, and only they can be replaced, by an option that stays", () => {
-  const options = [{ id: applied, name: "Applied", colour: red, extras: { category: "active" } }];
+  const options = [{ id: applied, name: "Applied", color: red, extras: { category: "active" } }];
   const save = (deleted: string[], replacements: Record<string, string>) =>
     parseOptionListSave(stages, { options, deleted, replacements });
 
@@ -140,11 +140,11 @@ test("a quick-add takes a trimmed name", () => {
   expect(parseOptionName(stages, "Screening")).toEqual({ ok: false, message: "Every stage needs a name." });
 });
 
-test("new options take Palette colours in turn", () => {
-  expect(nextColour([red, blue], 0)).toBe(red);
-  expect(nextColour([red, blue], 1)).toBe(blue);
-  expect(nextColour([red, blue], 2)).toBe(red);
-  expect(nextColour([], 3)).toBeUndefined();
+test("new options take Palette colors in turn", () => {
+  expect(nextColor([red, blue], 0)).toBe(red);
+  expect(nextColor([red, blue], 1)).toBe(blue);
+  expect(nextColor([red, blue], 2)).toBe(red);
+  expect(nextColor([], 3)).toBeUndefined();
 });
 
 test("a new option's extras start at their defaults", () => {

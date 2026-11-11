@@ -7,4 +7,4 @@ export interface ListsSectionLayout {
   lists: readonly OptionListDefinition[];
 }
 
-export const listsLayout: readonly ListsSectionLayout[] = [{ id: "colours", title: "Colours", lists: [paletteList] }];
+export const listsLayout: readonly ListsSectionLayout[] = [{ id: "colors", title: "Colors", lists: [paletteList] }];

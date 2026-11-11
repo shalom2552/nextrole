@@ -73,7 +73,7 @@ erDiagram
 
 Also, not drawn:
 
-- **Option lists**: Stages, Source channels, Organization and Contact types, Interaction mediums and the like are lists the user edits; colours come from one Palette. Fixed meanings logic needs (Stage category, which Organization types can employ, Interaction kind and direction) stay in code.
+- **Option lists**: Stages, Source channels, Organization and Contact types, Interaction mediums and the like are lists the user edits; colors come from one Palette. Fixed meanings logic needs (Stage category, which Organization types can employ, Interaction kind and direction) stay in code.
 - **Custom fields**: the user adds fields to any entity type from the UI; they work everywhere built-in fields do.
 - **Tags** come from one global set and can go on any entity.
 - **Tasks and Blocks** can link to any entity ("follow up with Noa", "polish README of X").
@@ -87,7 +87,7 @@ Also, not drawn:
 - **One toolkit everywhere.** Every entity list has the same search, filter (incl. Tags), sort, group, saved views and view switch (table, kanban, calendar where the data fits). A search bar looks and behaves the same in Docs as in Contacts.
 - **Create inline.** Every relation picker, option picker and @mention can search existing records or create a new one on the spot.
 - **Undo everything.** Every change can be undone from a toast or Ctrl+Z. Dialogs only where an action affects other records.
-- **Configurable, not coded.** Option lists, colours, custom fields, thresholds, snap steps, visible columns, saved views and the Dashboard layout are all set in the app. Code holds only what logic depends on.
+- **Configurable, not coded.** Option lists, colors, custom fields, thresholds, snap steps, visible columns, saved views and the Dashboard layout are all set in the app. Code holds only what logic depends on.
 - **Direct manipulation.** Drag, resize, click to edit. The Calendar is a live board, not a static table of hours. The kanban is a view type, and the Pipeline is a saved kanban view of Applications grouped by Stage.
 - **Icons first.** Common actions are icon buttons (add, edit, delete, add to calendar) with tooltips; text where an icon would be unclear.
 - **Keyboard friendly.** Shortcuts and a global search / command palette (Ctrl+K) to jump to or create anything.

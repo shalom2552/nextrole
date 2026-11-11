@@ -80,8 +80,8 @@ test("option fields name their Option list; other fields cannot", () => {
     titleField: "roleTitle",
     fields: [
       { key: "roleTitle", label: "Role title", kind: "text" },
-      { key: "colour", label: "Colour", kind: "singleOption", list: "palette" },
-      { key: "colours", label: "Colours", kind: "multiOption", list: "palette" },
+      { key: "color", label: "Color", kind: "singleOption", list: "palette" },
+      { key: "colors", label: "Colors", kind: "multiOption", list: "palette" },
       // @ts-expect-error an option field without its list
       { key: "mode", label: "Work mode", kind: "singleOption" },
       // @ts-expect-error a list that does not exist

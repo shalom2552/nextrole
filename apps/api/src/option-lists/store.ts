@@ -1,7 +1,7 @@
 import {
   extrasDefaults,
-  newColourHex,
-  nextColour,
+  newColorHex,
+  nextColor,
   type Option,
   type OptionDraft,
   type OptionListDefinition,
@@ -13,7 +13,7 @@ import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { JournalDb, JournalTx } from "../journal/journal.js";
 import type { OptionUsages } from "./usages.js";
 
-export type OptionTable = PgTable & { id: PgColumn; name: PgColumn; position: PgColumn; colour: PgColumn };
+export type OptionTable = PgTable & { id: PgColumn; name: PgColumn; position: PgColumn; color: PgColumn };
 
 export interface OptionListRegistration {
   definition: OptionListDefinition;
@@ -43,7 +43,7 @@ interface StoreContext {
   usages: OptionUsages;
 }
 
-type Row = Record<string, unknown> & { id: string; name: string; position: number; colour: string };
+type Row = Record<string, unknown> & { id: string; name: string; position: number; color: string };
 type Values = Record<string, unknown>;
 
 export function createOptionListStore(
@@ -58,13 +58,13 @@ export function createOptionListStore(
       id: row.id,
       name: row.name,
       position: row.position,
-      colour: row.colour,
+      color: row.color,
       extras: Object.fromEntries(extraKeys.map((key) => [key, row[key]])),
     };
   }
 
   function values(draft: OptionDraft, position: number): Values {
-    return { name: draft.name, position, colour: draft.colour, ...draft.extras };
+    return { name: draft.name, position, color: draft.color, ...draft.extras };
   }
 
   // A list's columns depend on its extras, so Drizzle cannot type these values; parseOptionListSave checked them.
@@ -91,23 +91,23 @@ export function createOptionListStore(
   }
 
   async function paletteIds(tx: JournalTx): Promise<string[]> {
-    const colours = await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.position), asc(palette.name));
-    return colours.map((row) => row.id as string);
+    const colors = await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.position), asc(palette.name));
+    return colors.map((row) => row.id as string);
   }
 
-  async function newColour(tx: JournalTx): Promise<string> {
-    if (definition.colour === "own") return newColourHex;
+  async function newColor(tx: JournalTx): Promise<string> {
+    if (definition.color === "own") return newColorHex;
     const [counted] = await tx.select({ options: count() }).from(table);
-    const colour = nextColour(await paletteIds(tx), counted?.options ?? 0);
-    if (!colour) throw new OptionListRefusal(409, "Add a colour to the Palette first.");
-    return colour;
+    const color = nextColor(await paletteIds(tx), counted?.options ?? 0);
+    if (!color) throw new OptionListRefusal(409, "Add a color to the Palette first.");
+    return color;
   }
 
-  async function checkColours(tx: JournalTx, options: readonly OptionDraft[]) {
-    if (definition.colour === "own") return;
+  async function checkColors(tx: JournalTx, options: readonly OptionDraft[]) {
+    if (definition.color === "own") return;
     const known = new Set(await paletteIds(tx));
-    if (options.some((option) => !known.has(option.colour))) {
-      throw new OptionListRefusal(409, "A colour was deleted from the Palette since this list was loaded. Reload and try again.");
+    if (options.some((option) => !known.has(option.color))) {
+      throw new OptionListRefusal(409, "A color was deleted from the Palette since this list was loaded. Reload and try again.");
     }
   }
 
@@ -142,7 +142,7 @@ export function createOptionListStore(
 
     async add(tx, name) {
       const [last] = await tx.select({ position: max(table.position) }).from(table);
-      const draft = { name, colour: await newColour(tx), extras: extrasDefaults(definition) };
+      const draft = { name, color: await newColor(tx), extras: extrasDefaults(definition) };
       const [row] = await insert(tx, [values(draft, ((last?.position as number | null) ?? -1) + 1)]);
       return toOption(row as Row);
     },
@@ -157,7 +157,7 @@ export function createOptionListStore(
       if (current.some((row) => !kept.has(row.id) && !deleted.includes(row.id))) {
         throw new OptionListRefusal(409, `Some ${plural} were added since this list was loaded. Reload and try again.`);
       }
-      await checkColours(tx, options);
+      await checkColors(tx, options);
 
       await deleteOptions(
         tx,

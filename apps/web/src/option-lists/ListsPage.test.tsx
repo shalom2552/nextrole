@@ -29,13 +29,13 @@ const names = (card: HTMLElement) =>
     .getAllByRole("textbox", { name: "Name" })
     .map((input) => (input as HTMLInputElement).value);
 
-test("Lists opens from the sidebar with the Palette and its colours", async () => {
+test("Lists opens from the sidebar with the Palette and its colors", async () => {
   const palette = await openLists();
 
   expect(screen.getByRole("heading", { level: 1, name: "Lists" })).toBeDefined();
-  expect(screen.getByRole("heading", { level: 2, name: "Colours" })).toBeDefined();
+  expect(screen.getByRole("heading", { level: 2, name: "Colors" })).toBeDefined();
   expect(names(palette)).toEqual(["Gray", "Red", "Blue"]);
-  expect(within(palette).getByLabelText("Colour of Red")).toHaveProperty("value", "#ef4444");
+  expect(within(palette).getByLabelText("Color of Red")).toHaveProperty("value", "#ef4444");
 });
 
 test("every option list appears on the page exactly once", () => {
@@ -50,8 +50,8 @@ test("edits wait for Save, then go as one save of the whole list", async () => {
   expect(save).toHaveProperty("disabled", true);
 
   fireEvent.change(within(palette).getAllByRole("textbox", { name: "Name" })[1] as HTMLElement, { target: { value: "Crimson" } });
-  fireEvent.change(within(palette).getByLabelText("Colour of Crimson"), { target: { value: "#dc2626" } });
-  fireEvent.click(within(palette).getByRole("button", { name: "Add colour" }));
+  fireEvent.change(within(palette).getByLabelText("Color of Crimson"), { target: { value: "#dc2626" } });
+  fireEvent.click(within(palette).getByRole("button", { name: "Add color" }));
   fireEvent.change(within(palette).getAllByRole("textbox", { name: "Name" })[3] as HTMLElement, { target: { value: "Sand" } });
   expect(api.saves).toEqual([]);
   fireEvent.click(save);
@@ -62,10 +62,10 @@ test("edits wait for Save, then go as one save of the whole list", async () => {
       slug: "palette",
       body: {
         options: [
-          { id: testPalette[0]?.id, name: "Gray", colour: "#6b7280", extras: {} },
-          { id: testPalette[1]?.id, name: "Crimson", colour: "#dc2626", extras: {} },
-          { id: testPalette[2]?.id, name: "Blue", colour: "#3b82f6", extras: {} },
-          { name: "Sand", colour: "#9ca3af", extras: {} },
+          { id: testPalette[0]?.id, name: "Gray", color: "#6b7280", extras: {} },
+          { id: testPalette[1]?.id, name: "Crimson", color: "#dc2626", extras: {} },
+          { id: testPalette[2]?.id, name: "Blue", color: "#3b82f6", extras: {} },
+          { name: "Sand", color: "#9ca3af", extras: {} },
         ],
         deleted: [],
         replacements: {},
@@ -80,7 +80,7 @@ test("Cancel discards every pending edit", async () => {
   const palette = await openLists();
 
   fireEvent.change(within(palette).getAllByRole("textbox", { name: "Name" })[1] as HTMLElement, { target: { value: "Crimson" } });
-  fireEvent.click(within(palette).getByRole("button", { name: "Add colour" }));
+  fireEvent.click(within(palette).getByRole("button", { name: "Add color" }));
   fireEvent.click(within(palette).getByRole("button", { name: "Cancel" }));
 
   expect(names(palette)).toEqual(["Gray", "Red", "Blue"]);
@@ -149,7 +149,7 @@ test("a save the list refuses keeps the edits and shows why", async () => {
   fireEvent.change(within(palette).getAllByRole("textbox", { name: "Name" })[1] as HTMLElement, { target: { value: "gray" } });
   fireEvent.click(within(palette).getByRole("button", { name: "Save" }));
 
-  expect(await within(palette).findByText('There are two colours named "gray".')).toBeDefined();
+  expect(await within(palette).findByText('There are two colors named "gray".')).toBeDefined();
   expect(api.saves).toEqual([]);
   expect(names(palette)).toEqual(["Gray", "gray", "Blue"]);
 });

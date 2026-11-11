@@ -3,9 +3,9 @@ import { defineOptionList, type OptionListDefinition } from "./definition.js";
 export const paletteList = defineOptionList({
   slug: "palette",
   title: "Palette",
-  labels: { singular: "Colour", plural: "Colours" },
-  description: "Every colour in the app comes from here. Change one and everything using it updates.",
-  colour: "own",
+  labels: { singular: "Color", plural: "Colors" },
+  description: "Every color in the app comes from here. Change one and everything using it updates.",
+  color: "own",
   extras: {},
 });
 

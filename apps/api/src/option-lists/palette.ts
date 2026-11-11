@@ -5,7 +5,7 @@ import { optionColumns, optionNameIndex, optionTableName } from "./table.js";
 
 const name = optionTableName(paletteList);
 
-export const palette = pgTable(name, { ...optionColumns(paletteList), colour: text("hex").notNull() }, (table) => [
+export const palette = pgTable(name, { ...optionColumns(paletteList), color: text("hex").notNull() }, (table) => [
   optionNameIndex(name, table.name),
-  check(`${name}_hex`, sql`${table.colour} ~ '^#[0-9a-f]{6}$'`),
+  check(`${name}_hex`, sql`${table.color} ~ '^#[0-9a-f]{6}$'`),
 ]);

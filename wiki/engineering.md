@@ -9,19 +9,19 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - Production-grade regardless of size or audience; single-user is no reason to cut corners. (user)
 - SOLID, separation of concerns, clear boundaries between modules. (user)
 - Single source of truth: each value, rule or schema is defined once; everything else derives from it or references it. (user)
-- Explicit over implicit: no behaviour a reader cannot trace from the code. (user)
+- Explicit over implicit: no behavior a reader cannot trace from the code. (user)
 
 ## Built to expand
 
 - A new feature slots in with minimal changes to existing code. (user)
 - When a feature would need wide edits to existing code, a boundary is missing: propose adding it instead of spreading the change. (user)
-- Build each piece finished, even when it holds one item today: the structure, layout and behaviour it will have when full, with an obvious place to add the next item. Never a minimal stand-in shaped by today's content. (user)
+- Build each piece finished, even when it holds one item today: the structure, layout and behavior it will have when full, with an obvious place to add the next item. Never a minimal stand-in shaped by today's content. (user)
 - Design for the finished app, not the current phase: model now what later phases will need, and assume planned features exist. No interim shapes or "if it exists yet" branches that a later phase must rework. (user)
 
 ## Reuse before build
 
 - Use established, maintained libraries and components; build from scratch only when none fits. (user)
-- UI building blocks (dialogs, forms, pickers, search, filters, lists) are shared components; screens compose them and never re-implement them, so the same thing looks and behaves the same everywhere. (user) Catalogue and rules: [ui](ui.md).
+- UI building blocks (dialogs, forms, pickers, search, filters, lists) are shared components; screens compose them and never re-implement them, so the same thing looks and behaves the same everywhere. (user) Catalog and rules: [ui](ui.md).
 
 ## Root causes only
 
@@ -46,6 +46,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - Follow existing conventions before inventing new ones. (user)
 - A new convention is recorded on the wiki when introduced. (user)
 - Tests sit next to the code they test, as `*.test.ts` or `*.test.tsx`.
+- US English spelling everywhere: code, UI text, docs, wiki (color, behavior). History pages keep their old wording. (user)
 - Commit messages are a subject line only; the one exception is `Closes #<n>` in the body (see Roadmap upkeep). (user)
 - Frontend conventions (nav lists, `shell/`, shadcn via CLI only, `.browser/` scratch): docs/agents/development.md "UI" and "Browser checks".
 - Entity-type registry, its api and web parts, and `baseColumns()` on every table: docs/agents/development.md "Entity types" and "Migrations".

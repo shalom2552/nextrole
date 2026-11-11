@@ -85,3 +85,4 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 
 ## [2026-11-11] work | page top bar built
 - ui: Page owns the top bar and title; AppShell keeps only the sidebar frame. Page has no description.
+- US spelling adopted (engineering "Consistency"); current pages, docs and code renamed (colour to color). (user)

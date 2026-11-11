@@ -7,7 +7,7 @@ import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandS
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useAddOption, useOptionList } from "./api";
-import { useOptionHex } from "./colours";
+import { useOptionHex } from "./colors";
 import { OptionBadge } from "./OptionBadge";
 import { OptionListSheet } from "./OptionListSheet";
 
@@ -92,7 +92,7 @@ export function OptionPicker(props: OptionPickerProps) {
             <span className="flex min-w-0 flex-wrap gap-1">
               {chosen.length === 0 && <span className="text-muted-foreground">Choose...</span>}
               {chosen.map((option) => (
-                <OptionBadge key={option.id} name={option.name} hex={hexOf(option.colour)} />
+                <OptionBadge key={option.id} name={option.name} hex={hexOf(option.color)} />
               ))}
             </span>
             <ChevronsUpDownIcon className="text-muted-foreground" />
@@ -106,7 +106,7 @@ export function OptionPicker(props: OptionPickerProps) {
                 {options.map((option) => (
                   <CommandItem key={option.id} value={option.id} keywords={[option.name]} onSelect={() => choose(option.id)}>
                     <CheckIcon className={cn(!selected.includes(option.id) && "invisible")} />
-                    <OptionBadge name={option.name} hex={hexOf(option.colour)} />
+                    <OptionBadge name={option.name} hex={hexOf(option.color)} />
                   </CommandItem>
                 ))}
               </CommandGroup>

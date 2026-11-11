@@ -27,7 +27,7 @@ export function optionListTable(definition: OptionListDefinition, palette: { id:
     name,
     {
       ...optionColumns(definition),
-      colour: uuid("colour_id")
+      color: uuid("color_id")
         .notNull()
         .references(() => palette.id),
     },

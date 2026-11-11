@@ -1,7 +1,7 @@
 import {
   extrasDefaults,
-  newColourHex,
-  nextColour,
+  newColorHex,
+  nextColor,
   type Option,
   type OptionListDefinition,
   type OptionListSave,
@@ -23,7 +23,7 @@ import { CardSaveFooter } from "../components/CardSaveFooter";
 import { controlByKind } from "../settings/controls/controls";
 import type { ControlProps } from "../settings/controls/types";
 import { fetchOptionUsages, useOptionList, usePalette, useSaveOptionList } from "./api";
-import { useOptionHex } from "./colours";
+import { useOptionHex } from "./colors";
 import { DeleteOptionDialog } from "./DeleteOptionDialog";
 import { PalettePicker } from "./PalettePicker";
 
@@ -36,20 +36,20 @@ interface Row {
   key: string;
   id?: string;
   name: string;
-  colour: string;
+  color: string;
   extras: Record<string, unknown>;
   drop?: Drop;
 }
 
 function rowsFrom(options: readonly Option[]): Row[] {
-  return options.map(({ id, name, colour, extras }) => ({ key: id, id, name, colour, extras }));
+  return options.map(({ id, name, color, extras }) => ({ key: id, id, name, color, extras }));
 }
 
 function toSave(rows: readonly Row[]): OptionListSave {
   return {
     options: rows
       .filter((row) => !row.drop)
-      .map(({ id, name, colour, extras }) => (id ? { id, name, colour, extras } : { name, colour, extras })),
+      .map(({ id, name, color, extras }) => (id ? { id, name, color, extras } : { name, color, extras })),
     deleted: rows.flatMap((row) => (row.id && row.drop ? [row.id] : [])),
     replacements: Object.fromEntries(
       rows.flatMap((row) => (row.id && row.drop?.replacement ? [[row.id, row.drop.replacement]] : [])),
@@ -102,13 +102,13 @@ export function OptionListEditor({ definition, onDirtyChange }: OptionListEditor
   }
 
   function add() {
-    const paletteIds = (palette.data ?? []).map((colour) => colour.id);
+    const paletteIds = (palette.data ?? []).map((color) => color.id);
     newRows.current += 1;
     const key = `new-${newRows.current}`;
     edit((current) => {
       const kept = current.filter((row) => !row.drop).length;
-      const colour = definition.colour === "own" ? newColourHex : (nextColour(paletteIds, kept) ?? "");
-      return [...current, { key, name: "", colour, extras: extrasDefaults(definition) }];
+      const color = definition.color === "own" ? newColorHex : (nextColor(paletteIds, kept) ?? "");
+      return [...current, { key, name: "", color, extras: extrasDefaults(definition) }];
     });
   }
 
@@ -157,7 +157,7 @@ export function OptionListEditor({ definition, onDirtyChange }: OptionListEditor
 
   const candidates = rows
     .filter((row) => row.id && !row.drop && row.key !== deleting?.row.key)
-    .map((row) => ({ id: row.id as string, name: row.name, hex: hexOf(row.colour) }));
+    .map((row) => ({ id: row.id as string, name: row.name, hex: hexOf(row.color) }));
   const nameOf = (id: string | undefined) => rows.find((row) => row.id === id)?.name;
 
   return (
@@ -246,24 +246,24 @@ function OptionRow({ definition, row, replacementName, onChange, onDelete, onKee
       >
         <GripVerticalIcon />
       </Button>
-      {definition.colour === "own" ? (
+      {definition.color === "own" ? (
         <label className="flex items-center gap-2">
           <input
             type="color"
-            aria-label={`Colour of ${label}`}
-            value={row.colour}
+            aria-label={`Color of ${label}`}
+            value={row.color}
             disabled={dropped}
             className="size-7 cursor-pointer rounded-md border-0 bg-transparent p-0.5"
-            onChange={(event) => onChange({ colour: event.target.value })}
+            onChange={(event) => onChange({ color: event.target.value })}
           />
-          <span className="hidden w-16 font-mono text-xs text-muted-foreground sm:inline">{row.colour}</span>
+          <span className="hidden w-16 font-mono text-xs text-muted-foreground sm:inline">{row.color}</span>
         </label>
       ) : (
         <PalettePicker
-          value={row.colour}
-          label={`Colour of ${label}`}
+          value={row.color}
+          label={`Color of ${label}`}
           disabled={dropped}
-          onChange={(colour) => onChange({ colour })}
+          onChange={(color) => onChange({ color })}
         />
       )}
       <Input

@@ -20,7 +20,7 @@ export function usePalette() {
   return useOptionList(paletteList);
 }
 
-// Any write can move records between lists (a deleted Palette colour recolours options), so all lists refetch.
+// Any write can move records between lists (a deleted Palette color recolors options), so all lists refetch.
 function useInvalidateOptionLists() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: optionListsKey });

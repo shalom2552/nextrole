@@ -13,13 +13,13 @@ const workModes = defineOptionList({
   title: "Work modes",
   labels: { singular: "Work mode", plural: "Work modes" },
   description: "Where the work happens.",
-  colour: "palette",
+  color: "palette",
   extras: {},
 });
 
 const modes: Option[] = [
-  { id: testId(10), name: "Remote", position: 0, colour: testPalette[0]?.id as string, extras: {} },
-  { id: testId(11), name: "Office", position: 1, colour: testPalette[1]?.id as string, extras: {} },
+  { id: testId(10), name: "Remote", position: 0, color: testPalette[0]?.id as string, extras: {} },
+  { id: testId(11), name: "Office", position: 1, color: testPalette[1]?.id as string, extras: {} },
 ];
 
 let api: ReturnType<typeof fakeOptionListsApi>;
@@ -126,12 +126,12 @@ test("Edit list opens the list's editor in a side panel", async () => {
   await open("Work mode");
   fireEvent.click(await screen.findByRole("option", { name: "Edit Work modes..." }));
   const panel = await screen.findByRole("dialog", { name: "Work modes" });
-  fireEvent.click(await within(panel).findByRole("button", { name: "Colour of Office" }));
+  fireEvent.click(await within(panel).findByRole("button", { name: "Color of Office" }));
   fireEvent.click(await screen.findByRole("option", { name: "Blue" }));
   fireEvent.click(within(panel).getByRole("button", { name: "Save" }));
 
   expect(await screen.findByText("Edited Work modes")).toBeDefined();
-  expect(api.saves[0]?.body.options[1]).toEqual({ id: testId(11), name: "Office", colour: testPalette[2]?.id, extras: {} });
+  expect(api.saves[0]?.body.options[1]).toEqual({ id: testId(11), name: "Office", color: testPalette[2]?.id, extras: {} });
 });
 
 test("closing the side panel with unsaved edits asks first", async () => {

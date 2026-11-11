@@ -6,8 +6,8 @@ export type ParseResult<T> = { ok: true; value: T } | { ok: false; message: stri
 
 export const maxOptionNameLength = 80;
 
-// The colour a new Palette colour starts with, until the user picks one.
-export const newColourHex = "#9ca3af";
+// The color a new Palette color starts with, until the user picks one.
+export const newColorHex = "#9ca3af";
 
 const hexPattern = /^#[0-9a-f]{6}$/i;
 
@@ -31,13 +31,13 @@ function optionLabel(definition: OptionListDefinition, name: string): string {
   return `${definition.labels.singular} "${name}"`;
 }
 
-function parseColour(definition: OptionListDefinition, name: string, value: unknown): string {
+function parseColor(definition: OptionListDefinition, name: string, value: unknown): string {
   const label = optionLabel(definition, name);
-  if (definition.colour === "own") {
-    if (typeof value !== "string" || !hexPattern.test(value)) throw new Invalid(`${label} must be a hex colour like #3b82f6.`);
+  if (definition.color === "own") {
+    if (typeof value !== "string" || !hexPattern.test(value)) throw new Invalid(`${label} must be a hex color like #3b82f6.`);
     return value.toLowerCase();
   }
-  if (!isUuid(value)) throw new Invalid(`${label} needs a colour from the Palette.`);
+  if (!isUuid(value)) throw new Invalid(`${label} needs a color from the Palette.`);
   return value;
 }
 
@@ -60,7 +60,7 @@ function parseDraft(definition: OptionListDefinition, input: unknown): OptionDra
   const name = parseName(definition, input.name);
   const draft: OptionDraft = {
     name,
-    colour: parseColour(definition, name, input.colour),
+    color: parseColor(definition, name, input.color),
     extras: parseExtras(definition, name, input.extras),
   };
   return input.id === undefined ? draft : { id: input.id, ...draft };
@@ -118,7 +118,7 @@ export function parseOptionName(definition: OptionListDefinition, input: unknown
   return attempt(() => parseName(definition, isRecord(input) ? input.name : undefined));
 }
 
-export function nextColour(paletteIds: readonly string[], optionCount: number): string | undefined {
+export function nextColor(paletteIds: readonly string[], optionCount: number): string | undefined {
   return paletteIds[optionCount % paletteIds.length];
 }
 

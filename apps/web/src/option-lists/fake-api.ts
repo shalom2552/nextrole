@@ -9,7 +9,7 @@ export const testPalette: Option[] = ["Gray", "Red", "Blue"].map((name, index) =
   id: testId(index + 1),
   name,
   position: index,
-  colour: ["#6b7280", "#ef4444", "#3b82f6"][index] as string,
+  color: ["#6b7280", "#ef4444", "#3b82f6"][index] as string,
   extras: {},
 }));
 
@@ -49,7 +49,7 @@ export function fakeOptionListsApi(
         id: testId(nextId++),
         name,
         position: current.length,
-        colour: palette[current.length % palette.length]?.id ?? "",
+        color: palette[current.length % palette.length]?.id ?? "",
         extras: {},
       };
       lists[slug] = [...current, option];
@@ -62,7 +62,7 @@ export function fakeOptionListsApi(
         id: draft.id ?? testId(nextId++),
         name: draft.name,
         position,
-        colour: draft.colour,
+        color: draft.color,
         extras: draft.extras,
       }));
       return Response.json({ data: lists[slug], change: change(`Edited ${definition.title}`) });

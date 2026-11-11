@@ -18,7 +18,7 @@ interface Reference {
   uniqueWith: string[][];
 }
 
-// Partial unique indexes and expression indexes are not modelled: a conflict there fails the move.
+// Partial unique indexes and expression indexes are not modeled: a conflict there fails the move.
 function uniqueKeys(table: PgTable): string[][] {
   const config = getTableConfig(table);
   const indexKeys = config.indexes

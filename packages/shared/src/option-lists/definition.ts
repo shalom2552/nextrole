@@ -1,7 +1,7 @@
 import type { SettingDefinitions } from "../settings/settings.js";
 
-// "palette": each option picks a Palette colour. "own": the list is the Palette, each option holds its hex.
-export type ColourSource = "palette" | "own";
+// "palette": each option picks a Palette color. "own": the list is the Palette, each option holds its hex.
+export type ColorSource = "palette" | "own";
 
 export interface OptionListLabels {
   singular: string;
@@ -13,7 +13,7 @@ export interface OptionListDefinition<Slug extends string = string> {
   title: string;
   labels: OptionListLabels;
   description: string;
-  colour: ColourSource;
+  color: ColorSource;
   extras: SettingDefinitions;
 }
 
@@ -21,19 +21,19 @@ export function defineOptionList<const Slug extends string>(definition: OptionLi
   return definition;
 }
 
-// `colour` is a Palette colour id, or the hex itself for the Palette (see ColourSource).
+// `color` is a Palette color id, or the hex itself for the Palette (see ColorSource).
 export interface Option {
   id: string;
   name: string;
   position: number;
-  colour: string;
+  color: string;
   extras: Record<string, unknown>;
 }
 
 export interface OptionDraft {
   id?: string;
   name: string;
-  colour: string;
+  color: string;
   extras: Record<string, unknown>;
 }
 

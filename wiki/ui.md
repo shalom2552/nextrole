@@ -1,4 +1,4 @@
-# UI catalogue
+# UI catalog
 
 _Kind: current. Cap: 80 lines._
 
@@ -7,9 +7,9 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 ## Rules
 
 - Before building UI, check this page; use the listed piece if one fits. (user)
-- A screen composes catalogue pieces; it never styles a one-off copy of a dialog, button, picker or list. (user)
+- A screen composes catalog pieces; it never styles a one-off copy of a dialog, button, picker or list. (user)
 - A new reusable piece gets a row here in the same change that creates it; a removed one loses its row. (user)
-- Colours, radius and fonts come from tokens, never literals in components. User-facing colours (Stages, Tags, options) come from the Palette (decisions D13), not tokens. (user)
+- Colors, radius and fonts come from tokens, never literals in components. User-facing colors (Stages, Tags, options) come from the Palette (decisions D13), not tokens. (user)
 - Cards keep the stock Card size and pages keep their width; reviewed for density on 2026-11-11 and left as is. (user)
 - shadcn primitives are added by CLI only (docs/agents/development.md "UI"); app-level pieces wrap them under `apps/web/src/components/`.
 
@@ -17,7 +17,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 
 | What | Where |
 | --- | --- |
-| Colours, radius, fonts (CSS variables) | `apps/web/src/index.css` |
+| Colors, radius, fonts (CSS variables) | `apps/web/src/index.css` |
 | Dark mode switch | `apps/web/index.html` (decisions D4; dark only for now) |
 
 ## Primitives (shadcn, generated)
@@ -39,7 +39,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Sheet | `apps/web/src/components/ui/sheet.tsx` | side panels; mobile sidebar |
 | Sidebar | `apps/web/src/components/ui/sidebar.tsx` | app navigation only |
 | Skeleton | `apps/web/src/components/ui/skeleton.tsx` | loading placeholders |
-| Sonner (Toaster) | `apps/web/src/components/ui/sonner.tsx` | toasts; mounted once by UndoProvider; icon colours per type in `index.css` |
+| Sonner (Toaster) | `apps/web/src/components/ui/sonner.tsx` | toasts; mounted once by UndoProvider; icon colors per type in `index.css` |
 | Switch | `apps/web/src/components/ui/switch.tsx` | on/off settings |
 | Textarea | `apps/web/src/components/ui/textarea.tsx` | multi-line text entry (also used by InputGroup) |
 | Tooltip | `apps/web/src/components/ui/tooltip.tsx` | labels on icon buttons |
@@ -51,12 +51,12 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | AppShell | `apps/web/src/shell/AppShell.tsx` | the sidebar frame and nav only; no header of its own |
 | CardSaveFooter | `apps/web/src/components/CardSaveFooter.tsx` | every card with a Save: error, Cancel, Save |
 | DiscardChangesDialog | `apps/web/src/components/DiscardChangesDialog.tsx` | asking before unsaved edits are dropped |
-| OptionBadge, ColourDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option or a Palette colour anywhere |
+| OptionBadge, ColorDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option or a Palette color anywhere |
 | OptionListEditor | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette: card with Save |
 | OptionListSheet | `apps/web/src/option-lists/OptionListSheet.tsx` | the editor in a side panel, from a picker |
 | OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field, single or multi: search, quick-add, Edit list |
 | Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: top bar with the title (and the sidebar trigger below `md`, decisions D30), headed sections |
-| PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every colour choice |
+| PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every color choice |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |
 | SettingsCard | `apps/web/src/settings/SettingsCard.tsx` | every group of settings; rows by kind, Cancel and Save |
 | Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows the toast; `UndoProvider` binds Ctrl+Z |

@@ -13,7 +13,7 @@ const workModes = defineOptionList({
   title: "Work modes",
   labels: { singular: "Work mode", plural: "Work modes" },
   description: "Where the work happens.",
-  colour: "palette",
+  color: "palette",
   extras: defineSettings({ onSite: { kind: "boolean", label: "On site", default: false } }),
 });
 const modes = optionListTable(workModes, palette);
@@ -40,7 +40,7 @@ beforeEach(async () => {
     await tx.delete(jobs);
     await tx.delete(modes);
     await tx.delete(palette);
-    await tx.insert(palette).values(seededPalette.map(({ id, name, position, colour }) => ({ id, name, position, colour })));
+    await tx.insert(palette).values(seededPalette.map(({ id, name, position, color }) => ({ id, name, position, color })));
   });
 });
 
@@ -65,9 +65,9 @@ async function addMode(name: string): Promise<Option> {
   return (await add("work-modes", name)).json().data;
 }
 
-function colour(name: string): Option {
+function color(name: string): Option {
   const found = seededPalette.find((option) => option.name === name);
-  if (!found) throw new Error(`no colour ${name}`);
+  if (!found) throw new Error(`no color ${name}`);
   return found;
 }
 
@@ -75,11 +75,11 @@ async function addJob(title: string, modeId: string) {
   await withoutJournal(testApp.database.db, (tx) => tx.insert(jobs).values({ title, modeId }));
 }
 
-test("the Palette starts with its default colours, in order", () => {
-  expect(seededPalette.slice(0, 3).map(({ name, colour, position, extras }) => ({ name, colour, position, extras }))).toEqual([
-    { name: "Gray", colour: "#6b7280", position: 0, extras: {} },
-    { name: "Red", colour: "#ef4444", position: 1, extras: {} },
-    { name: "Orange", colour: "#f97316", position: 2, extras: {} },
+test("the Palette starts with its default colors, in order", () => {
+  expect(seededPalette.slice(0, 3).map(({ name, color, position, extras }) => ({ name, color, position, extras }))).toEqual([
+    { name: "Gray", color: "#6b7280", position: 0, extras: {} },
+    { name: "Red", color: "#ef4444", position: 1, extras: {} },
+    { name: "Orange", color: "#f97316", position: 2, extras: {} },
   ]);
   expect(seededPalette).toHaveLength(13);
 });
@@ -91,21 +91,21 @@ test("an unknown list is not found", async () => {
   expect(response.json()).toEqual({ message: "There is no list moods." });
 });
 
-test("a save reorders, renames, recolours, adds and deletes in one undoable change", async () => {
+test("a save reorders, renames, recolors, adds and deletes in one undoable change", async () => {
   const [gray, red, ...rest] = seededPalette;
-  if (!gray || !red) throw new Error("no colours");
+  if (!gray || !red) throw new Error("no colors");
 
   const response = await save("palette", [
-    { ...red, name: "Crimson", colour: "#DC2626" },
+    { ...red, name: "Crimson", color: "#DC2626" },
     ...rest,
-    { name: "Sand", colour: "#d6c7a1", extras: {} },
+    { name: "Sand", color: "#d6c7a1", extras: {} },
   ], { deleted: [gray.id] });
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
   expect(change).toMatchObject({ label: "Edited Palette" });
-  expect(data[0]).toEqual({ id: red.id, name: "Crimson", colour: "#dc2626", position: 0, extras: {} });
-  expect(data.at(-1)).toMatchObject({ name: "Sand", colour: "#d6c7a1", position: 12 });
+  expect(data[0]).toEqual({ id: red.id, name: "Crimson", color: "#dc2626", position: 0, extras: {} });
+  expect(data.at(-1)).toMatchObject({ name: "Sand", color: "#d6c7a1", position: 12 });
   expect(data.map((option: Option) => option.name)).not.toContain("Gray");
   expect(await list("palette")).toEqual(data);
 
@@ -116,7 +116,7 @@ test("a save reorders, renames, recolours, adds and deletes in one undoable chan
 
 test("two options can swap names in one save", async () => {
   const [gray, red, ...rest] = seededPalette;
-  if (!gray || !red) throw new Error("no colours");
+  if (!gray || !red) throw new Error("no colors");
 
   const response = await save("palette", [{ ...gray, name: "Red" }, { ...red, name: "Gray" }, ...rest]);
 
@@ -128,20 +128,20 @@ test("two options can swap names in one save", async () => {
 });
 
 test("an invalid save is rejected with a message", async () => {
-  const response = await save("palette", [{ name: "Red", colour: "red", extras: {} }]);
+  const response = await save("palette", [{ name: "Red", color: "red", extras: {} }]);
 
   expect(response.statusCode).toBe(400);
-  expect(response.json()).toEqual({ message: 'Colour "Red" must be a hex colour like #3b82f6.' });
+  expect(response.json()).toEqual({ message: 'Color "Red" must be a hex color like #3b82f6.' });
 });
 
 test("a save keeping an option deleted since is refused", async () => {
   const response = await save("palette", [
     ...seededPalette,
-    { id: "0190a1b2-0000-7000-8000-000000000001", name: "Ghost", colour: "#000000", extras: {} },
+    { id: "0190a1b2-0000-7000-8000-000000000001", name: "Ghost", color: "#000000", extras: {} },
   ]);
 
   expect(response.statusCode).toBe(409);
-  expect(response.json()).toEqual({ message: "Some colours were deleted since this list was loaded. Reload and try again." });
+  expect(response.json()).toEqual({ message: "Some colors were deleted since this list was loaded. Reload and try again." });
 });
 
 test("a save that leaves out an option added since is refused", async () => {
@@ -155,15 +155,15 @@ test("a save that leaves out an option added since is refused", async () => {
   expect((await list("work-modes")).map((option) => option.name)).toEqual(["Remote", "Office"]);
 });
 
-test("a quick-add appends the option with the next Palette colour and default extras", async () => {
+test("a quick-add appends the option with the next Palette color and default extras", async () => {
   const response = await add("work-modes", " Remote ");
 
   expect(response.statusCode).toBe(200);
   expect(response.json()).toMatchObject({
-    data: { name: "Remote", colour: colour("Gray").id, position: 0, extras: { onSite: false } },
+    data: { name: "Remote", color: color("Gray").id, position: 0, extras: { onSite: false } },
     change: { label: 'Added Work mode "Remote"' },
   });
-  expect(await addMode("Office")).toMatchObject({ colour: colour("Red").id, position: 1 });
+  expect(await addMode("Office")).toMatchObject({ color: color("Red").id, position: 1 });
 });
 
 test("a quick-add of an existing name is refused, ignoring case", async () => {
@@ -202,24 +202,24 @@ test("deleting an option in use needs a replacement, which takes its records", a
   ]);
 });
 
-test("deleting a Palette colour in use recolours its options", async () => {
+test("deleting a Palette color in use recolors its options", async () => {
   const remote = await addMode("Remote");
-  const kept = seededPalette.filter((option) => option.id !== colour("Gray").id);
+  const kept = seededPalette.filter((option) => option.id !== color("Gray").id);
 
   const response = await save("palette", kept, {
-    deleted: [colour("Gray").id],
-    replacements: { [colour("Gray").id]: colour("Blue").id },
+    deleted: [color("Gray").id],
+    replacements: { [color("Gray").id]: color("Blue").id },
   });
 
   expect(response.statusCode).toBe(200);
-  expect(await list("work-modes")).toEqual([{ ...remote, colour: colour("Blue").id }]);
+  expect(await list("work-modes")).toEqual([{ ...remote, color: color("Blue").id }]);
 });
 
-test("a list option must use a colour that is in the Palette", async () => {
+test("a list option must use a color that is in the Palette", async () => {
   const remote = await addMode("Remote");
 
-  const response = await save("work-modes", [{ ...remote, colour: "0190a1b2-0000-7000-8000-000000000001" }]);
+  const response = await save("work-modes", [{ ...remote, color: "0190a1b2-0000-7000-8000-000000000001" }]);
 
   expect(response.statusCode).toBe(409);
-  expect(response.json()).toEqual({ message: "A colour was deleted from the Palette since this list was loaded. Reload and try again." });
+  expect(response.json()).toEqual({ message: "A color was deleted from the Palette since this list was loaded. Reload and try again." });
 });
