@@ -84,6 +84,16 @@ Every Option list and the Palette work the same way (decisions D28, D29). Code: 
 - Web: `OptionPicker` (search, quick-add, Edit list), `OptionListEditor` (the card on the Lists page and in `OptionListSheet`), `PalettePicker`, `OptionBadge`.
 - Tests that need a list with records: `createTestApp({ schema, optionLists })` (`apps/api/src/test-app.ts`) adds fixture tables and lists on top of the app's own.
 
+## Rich text
+
+Every rich-text field (`kind: "richText"`, notes) works the same way (decisions D18, D31). Code: `packages/shared/src/rich-text/`, `apps/api/src/rich-text/`, `apps/web/src/components/rich-text/`.
+
+- The TipTap schema is `richTextExtensions` in `packages/shared`. The web editor and the api both use it; editor-only extensions (Placeholder) add no nodes or marks. Never remove a node or mark from it: stored documents that use it stop parsing.
+- Columns: `...richTextColumns("notes")` gives `notes` (jsonb, the document) and `notesText` (`notes_text`, plain text). Search reads the text column (`richTextTextKey`).
+- Write path: `parseRichText(label, body.notes)` validates the document against the schema and its link hrefs against `isAllowedUri`, normalizes it and derives the text, one line per block; null or an empty document gives null. Write it with `...richTextValues("notes", value)` so both columns change together. The client sends the document only.
+- Web: `RichTextEditor` (`value`, `onChange`, `label`, `placeholder`). It shows a new `value` from outside (refetch, undo) without reporting a change. Content styles: `.rich-text` in `apps/web/src/index.css`.
+- jsdom cannot type into ProseMirror; editor tests drive it with key commands (Ctrl+A, Backspace) and the toolbar. Typing is checked in a browser script.
+
 ## Change journal (undo)
 
 Every change is undoable (decisions D15, D24, D26). Code: `apps/api/src/journal/`.
@@ -143,6 +153,7 @@ Never hand-edit a generated migration: the running `api` applies it the moment `
 - dnd-kit cannot be driven in jsdom (every rect is zero); drag is checked in a browser script. Wait about 200 ms between key presses there, or the keyboard drag never drops.
 - The image's default iptables backend fails on nftables hosts ("can't initialize iptables table `filter'" in `tailscale status`). `TS_DEBUG_FIREWALL_MODE=auto` makes Tailscale detect the host's backend; this is the fix, not a workaround.
 - The service worker answers navigations with `index.html`. `navigateFallbackDenylist` keeps `/api/` out of it; a new non-SPA path prefix needs adding there too.
+- A package installed while `web` runs leaves Vite's prebundled deps stale: the page loads blank with 504 "Outdated Optimize Dep" in the console. `docker compose restart web` fixes it.
 - The dev service worker precaches only `index.html`, with a new revision on each `web` start. Edits in `src/` load as usual; an `index.html` edit shows only after `docker compose restart web` and one reload.
 - In dev, vite-plugin-pwa skips the head links from `pwaAssets` (theme-color meta, apple-touch-icon). Android install needs only the manifest; browsers still find `/favicon.ico`.
 - Service workers need a secure context, and `http://web:5173` is not one. A browser check of the SW needs `chromium.launchPersistentContext(dir, { channel: "chromium", args: ["--unsafely-treat-insecure-origin-as-secure=http://web:5173"] })`; plain `launch` ignores the flag.

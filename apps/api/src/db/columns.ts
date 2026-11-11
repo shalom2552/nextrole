@@ -11,3 +11,7 @@ export function baseColumns() {
       .$onUpdateFn(() => sql`now()`),
   };
 }
+
+export function snakeCase(key: string): string {
+  return key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+}

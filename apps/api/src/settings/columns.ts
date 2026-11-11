@@ -8,10 +8,7 @@ import type {
   SettingOfKind,
 } from "@jobtracker/shared";
 import { boolean, integer, text } from "drizzle-orm/pg-core";
-
-function snakeCase(key: string): string {
-  return key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
-}
+import { snakeCase } from "../db/columns.js";
 
 const columnByKind = {
   integer: (name: string, definition: IntegerSetting) => integer(name).notNull().default(definition.default),

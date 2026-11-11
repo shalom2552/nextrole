@@ -1,8 +1,7 @@
 import { isUuid } from "../ids.js";
+import { isRecord, type ParseResult } from "../parse.js";
 import { settingValueError } from "../settings/kinds.js";
 import type { OptionDraft, OptionListDefinition, OptionListSave } from "./definition.js";
-
-export type ParseResult<T> = { ok: true; value: T } | { ok: false; message: string };
 
 export const maxOptionNameLength = 80;
 
@@ -12,10 +11,6 @@ export const newColorHex = "#9ca3af";
 const hexPattern = /^#[0-9a-f]{6}$/i;
 
 class Invalid extends Error {}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function parseName(definition: OptionListDefinition, value: unknown): string {
   const name = typeof value === "string" ? value.trim() : "";

@@ -1,0 +1,51 @@
+import type { ChainedCommands, Editor } from "@tiptap/react";
+import { useEditorState } from "@tiptap/react";
+import { Bold, Italic, List, ListOrdered, type LucideIcon, Quote, Strikethrough } from "lucide-react";
+import { Toggle } from "@/components/ui/toggle";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+
+interface Action {
+  label: string;
+  icon: LucideIcon;
+  type: string;
+  toggle: (chain: ChainedCommands) => ChainedCommands;
+}
+
+// Everything else in the schema is reached by markdown shortcuts ("# ", "```", "---").
+const actions: readonly Action[] = [
+  { label: "Bold", icon: Bold, type: "bold", toggle: (chain) => chain.toggleBold() },
+  { label: "Italic", icon: Italic, type: "italic", toggle: (chain) => chain.toggleItalic() },
+  { label: "Strikethrough", icon: Strikethrough, type: "strike", toggle: (chain) => chain.toggleStrike() },
+  { label: "Bullet list", icon: List, type: "bulletList", toggle: (chain) => chain.toggleBulletList() },
+  { label: "Numbered list", icon: ListOrdered, type: "orderedList", toggle: (chain) => chain.toggleOrderedList() },
+  { label: "Quote", icon: Quote, type: "blockquote", toggle: (chain) => chain.toggleBlockquote() },
+];
+
+export function RichTextToolbar({ editor }: { editor: Editor }) {
+  const active = useEditorState({
+    editor,
+    selector: ({ editor }) => actions.map((action) => editor.isActive(action.type)),
+  });
+
+  return (
+    <TooltipProvider>
+      <div role="toolbar" aria-label="Formatting" className="flex gap-0.5 overflow-x-auto border-b border-input p-1">
+        {actions.map((action, index) => (
+          <Tooltip key={action.type}>
+            <TooltipTrigger asChild>
+              <Toggle
+                aria-label={action.label}
+                pressed={active[index] ?? false}
+                onMouseDown={(event) => event.preventDefault()}
+                onPressedChange={() => action.toggle(editor.chain().focus()).run()}
+              >
+                <action.icon />
+              </Toggle>
+            </TooltipTrigger>
+            <TooltipContent>{action.label}</TooltipContent>
+          </Tooltip>
+        ))}
+      </div>
+    </TooltipProvider>
+  );
+}

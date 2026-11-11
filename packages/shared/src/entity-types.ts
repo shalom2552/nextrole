@@ -3,6 +3,7 @@ import type { OptionListSlug } from "./option-lists/registry.js";
 export type FieldKind =
   | "text"
   | "longText"
+  | "richText"
   | "number"
   | "date"
   | "checkbox"

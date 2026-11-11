@@ -42,6 +42,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Sonner (Toaster) | `apps/web/src/components/ui/sonner.tsx` | toasts; mounted once by UndoProvider; icon colors per type in `index.css` |
 | Switch | `apps/web/src/components/ui/switch.tsx` | on/off settings |
 | Textarea | `apps/web/src/components/ui/textarea.tsx` | multi-line text entry (also used by InputGroup) |
+| Toggle | `apps/web/src/components/ui/toggle.tsx` | on/off buttons in a toolbar |
 | Tooltip | `apps/web/src/components/ui/tooltip.tsx` | labels on icon buttons |
 
 ## App pieces
@@ -58,6 +59,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: top bar with the title (and the sidebar trigger below `md`, decisions D30), headed sections |
 | PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every color choice |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |
+| RichTextEditor | `apps/web/src/components/rich-text/RichTextEditor.tsx` | every rich-text field (notes): toolbar, markdown shortcuts; empty reads as null |
 | SettingsCard | `apps/web/src/settings/SettingsCard.tsx` | every group of settings; rows by kind, Cancel and Save |
 | Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows the toast; `UndoProvider` binds Ctrl+Z |
 | UnsavedChangesGuard | `apps/web/src/components/UnsavedChangesGuard.tsx` | any form with a Save: asks before leaving the page with edits |
@@ -66,7 +68,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 
 Built once by the issue named, then reused everywhere. Move a row up to "App pieces" when it lands.
 
-- Rich-text editor: #64; @mention completion: #65
+- @mention completion in RichTextEditor: #65
 - Relation picker and shared record search: #12
 - Generic link display: #28
 - List toolkit (search, sort, filter, group, saved views, view switch): #13, #14, #15

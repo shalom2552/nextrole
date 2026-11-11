@@ -29,7 +29,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #61 Undo and change journal
 - [x] #62 Settings store and Settings page
 - [x] #63 Option lists and Palette
-- [ ] #64 Rich-text notes field
+- [x] #64 Rich-text notes field
 - [ ] #10 Organizations
 - [ ] #11 Contacts
 - [ ] #12 Relation picker and dated Contact-Organization links

@@ -1,0 +1,71 @@
+import { getSchema, getTextSerializersFromSchema, isNodeEmpty, type JSONContent } from "@tiptap/core";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { isAllowedUri } from "@tiptap/extension-link";
+import StarterKit from "@tiptap/starter-kit";
+import { isRecord, type ParseResult } from "../parse.js";
+
+// The one TipTap extension list behind every rich-text field: the web editor and api validation both use it.
+export const richTextExtensions = [StarterKit];
+
+const schema = getSchema(richTextExtensions);
+const textSerializers = getTextSerializersFromSchema(schema);
+
+export type RichTextDoc = JSONContent;
+
+export interface RichText {
+  doc: RichTextDoc;
+  text: string;
+}
+
+// The schema checks structure only; a link's href is checked here so a stored document never holds a script URL.
+function hasUnsafeLink(doc: ProseMirrorNode): boolean {
+  let unsafe = false;
+  doc.descendants((node) => {
+    if (node.marks.some((mark) => mark.type.name === "link" && !isAllowedUri(mark.attrs.href))) unsafe = true;
+    return !unsafe;
+  });
+  return unsafe;
+}
+
+function documentNode(input: unknown): ProseMirrorNode | null {
+  if (!isRecord(input)) return null;
+  try {
+    const node = schema.nodeFromJSON(input);
+    if (node.type !== schema.topNodeType) return null;
+    node.check();
+    return hasUnsafeLink(node) ? null : node;
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
+
+// One line per paragraph, heading or list item, so search never joins words across blocks.
+function plainText(doc: ProseMirrorNode): string {
+  const range = { from: 0, to: doc.content.size };
+  let text = "";
+  let started = false;
+  doc.descendants((node, pos, parent, index) => {
+    if (node.isTextblock) {
+      if (started) text += "\n";
+      started = true;
+    }
+    const serializer = textSerializers[node.type.name];
+    if (serializer && parent) {
+      text += serializer({ node, pos, parent, index, range });
+      return false;
+    }
+    if (node.isText) text += node.text;
+    return true;
+  });
+  return text;
+}
+
+// `label` names the field in the message. Null and empty documents read as no notes.
+export function parseRichText(label: string, input: unknown): ParseResult<RichText | null> {
+  if (input === null) return { ok: true, value: null };
+  const node = documentNode(input);
+  if (!node) return { ok: false, message: `${label} must be a rich-text document.` };
+  if (isNodeEmpty(node)) return { ok: true, value: null };
+  return { ok: true, value: { doc: node.toJSON(), text: plainText(node) } };
+}

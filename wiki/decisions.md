@@ -222,3 +222,12 @@ Date: 2026-11-11 · Status: accepted
 - Each page shows its title in a bar at the top; what else goes in the bar is open. (user)
 - The sidebar toggle stays in the sidebar; below `md` the bar keeps the trigger mobile has today. Why: the bar and the sidebar stay independent across mobile and desktop. (user)
 - Rejected: the toggle in the bar at every size, because of that coupling. (user)
+
+## D31 The rich-text schema lives in `packages/shared`; the api validates documents and derives their plain text
+Date: 2026-11-11 · Status: accepted
+- One extension list (StarterKit) serves the web editor and the api, so `packages/shared` depends on `@tiptap/core` and `@tiptap/starter-kit` (no React). (user)
+- The client sends the document only; the api rejects documents the schema cannot read, stores the normalized document and derives the text. Why: the text can never disagree with the document, and @mentions (#65) add one extension whose label then reaches search with no entity changes. (user)
+- Two columns per field, `<key>` jsonb and `<key>_text` text, both null when empty. Why: search and "has notes" filters read a plain column.
+- Toolbar: bold, italic, strikethrough, bullet list, numbered list, quote; the rest by markdown shortcuts. (user) StarterKit also brings link (pasted and typed URLs auto-link) and underline (Ctrl+U); link hrefs are checked with TipTap's `isAllowedUri`, since the schema checks structure only.
+- Rejected: the client sending both, because the stored text could disagree with the document and the api could not reject invalid ones. (user)
+- Rejected: a Postgres generated column, because SQL cannot keep block breaks or mention labels. (user)

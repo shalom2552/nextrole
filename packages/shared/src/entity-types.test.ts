@@ -94,3 +94,21 @@ test("option fields name their Option list; other fields cannot", () => {
 
   expect(type.fields).toHaveLength(6);
 });
+
+test("rich-text fields take neither a role nor a list", () => {
+  const type = defineEntityType({
+    ...shapeBase,
+    titleField: "roleTitle",
+    fields: [
+      { key: "roleTitle", label: "Role title", kind: "text" },
+      { key: "notes", label: "Notes", kind: "richText" },
+      // @ts-expect-error a role on a rich-text field
+      { key: "summary", label: "Summary", kind: "richText", role: "start" },
+      // @ts-expect-error a list on a rich-text field
+      { key: "brief", label: "Brief", kind: "richText", list: "palette" },
+    ],
+    searchable: ["roleTitle", "notes"],
+  });
+
+  expect(type.fields).toHaveLength(4);
+});
