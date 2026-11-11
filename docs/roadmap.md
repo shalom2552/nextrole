@@ -16,7 +16,7 @@ Empty app, dev environment, persistent data, tailnet access. Proves the stack an
 - [x] #3 Test and lint commands
 - [x] #4 Persistent database with migrations
 - [x] #5 Automatic database backups
-- [ ] #6 Tailnet access over HTTPS
+- [x] #6 Tailnet access over HTTPS
 - [ ] #7 Installable PWA
 - [ ] #8 App shell with navigation and theme
 
