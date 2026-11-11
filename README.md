@@ -11,10 +11,13 @@ Needs Docker with Docker Compose.
 ```sh
 cp .env.example .env
 docker volume create jobtracker_db_data
+docker volume create jobtracker_tailscale_state
 ```
 
 > [!IMPORTANT]
 > Set `POSTGRES_PASSWORD` in `.env` before the first start.
+
+After the first start, open the latest link in `docker compose logs tailscale` within a minute to join your tailnet. The app is then at `https://jobtracker.<tailnet>.ts.net`.
 
 ### Start
 

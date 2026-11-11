@@ -8,8 +8,11 @@ On a fresh clone, before the first `docker compose up`:
 
 1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a random value.
 2. `docker volume create jobtracker_db_data`. The volume is external, so `docker compose down -v` leaves the data alone (decisions D6).
+3. `docker volume create jobtracker_tailscale_state`. External for the same reason; losing it means a new node and a new certificate (decisions D4).
 
 Without these, compose stops with a missing `.env` or missing volume error.
+
+After the first `docker compose up`, the `tailscale` service waits for a login. A human opens the latest `https://login.tailscale.com/a/...` link from `docker compose logs tailscale` and approves the device. The tailnet needs MagicDNS and HTTPS certificates enabled.
 
 ## Services
 
@@ -19,6 +22,7 @@ Without these, compose stops with a missing `.env` or missing volume error.
 - `deps`: runs `npm install` into the `node_modules` volume, then exits. `api` and `web` wait for it, so a changed lockfile is picked up on every `docker compose up`. Waits for `db`, so commands run through it can reach the database.
 - `api`: Fastify, `tsx watch`. Applies pending migrations, then listens. Not published to the host; health check at `/api/health` through `web` reports the database too (503 when down).
 - `web`: Vite, published on `127.0.0.1`, proxies `/api` to `api`.
+- `tailscale`: official `tailscale/tailscale` sidecar (decisions D4). Joins the tailnet as `jobtracker` and serves `https://jobtracker.<tailnet>.ts.net` to `web` through the declarative serve config `tailscale_serve` in `compose.yaml` (tailnet only, no Funnel). State in the external `jobtracker_tailscale_state` volume. Kernel networking (`/dev/net/tun`, `NET_ADMIN`). Check: `docker compose exec tailscale tailscale serve status`.
 - `backup`: `prodrigestivill/postgres-backup-local`, scheduled `pg_dump` of the whole database to `BACKUP_DIR` (default `./backups`, gitignored), with daily, weekly and monthly retention (decisions D7). Runs as uid 1000 so dumps are owned by the host user. Restore steps: README, "Restore". Run a backup now: `docker compose exec backup /backup.sh`.
 
 Ports and hosts are set once, in `compose.yaml`.
@@ -60,4 +64,7 @@ Commit the generated files. `api` watches `apps/api/drizzle/` and applies them o
 - The empty root-owned `node_modules/` on the host is Docker's mount point for the volume. Leave it.
 - Backups must cover every schema, not only `public`: Drizzle's migration journal lives in the `drizzle` schema. Without it, `api` reruns all migrations on a restored database and fails.
 - A missing bind-mounted `BACKUP_DIR` is created root-owned by Docker, and `backup` exits on start ("insufficient permissions"). `backups/.gitkeep` keeps the default one in the repo.
+- Tailscale login links expire after about a minute: the image's boot step gives `tailscale up` 60 seconds, then the container restarts with a new link. Always use the latest one in the logs.
+- `tailscale serve` keeps the browser's `Host` header, so Vite answers 403 "Blocked request" unless the tailnet name is allowed. `ALLOWED_HOST_SUFFIX` on `web` in `compose.yaml` sets Vite's `allowedHosts`.
+- The image's default iptables backend fails on nftables hosts ("can't initialize iptables table `filter'" in `tailscale status`). `TS_DEBUG_FIREWALL_MODE=auto` makes Tailscale detect the host's backend; this is the fix, not a workaround.
 - A dump sets table owners to `POSTGRES_USER`. Restore with the same `POSTGRES_USER`, or `psql -v ON_ERROR_STOP=1` aborts.

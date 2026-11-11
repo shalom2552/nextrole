@@ -43,11 +43,13 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - Follow existing conventions before inventing new ones. (user)
 - A new convention is recorded on the wiki when introduced. (user)
 - Tests sit next to the code they test, as `*.test.ts` or `*.test.tsx`.
+- Commit messages are a subject line only, no body. (user)
 
 ## Environment
 
 - Setup, run and test are reproducible and behave the same on every machine. (user)
 - The steps live in the repo (README, scripts), not the wiki; the wiki points at them.
+- README steps are very short and non-technical; Detail goes in `docs/agents/`. (user)
 
 ## Wiki upkeep
 

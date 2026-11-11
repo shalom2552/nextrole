@@ -54,11 +54,35 @@ services:
       HOST: 0.0.0.0
       PORT: "5173"
       API_PROXY_TARGET: http://api:3000
+      ALLOWED_HOST_SUFFIX: .ts.net
     ports:
       - "127.0.0.1:5173:5173"
     depends_on:
       deps:
         condition: service_completed_successfully
+
+  tailscale:
+    image: tailscale/tailscale:v1.104
+    environment:
+      TS_HOSTNAME: jobtracker
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+      TS_ACCEPT_DNS: "false"
+      TS_DEBUG_FIREWALL_MODE: auto
+      TS_SERVE_CONFIG: /config/serve.json
+    configs:
+      - source: tailscale_serve
+        target: /config/serve.json
+    volumes:
+      - tailscale_state:/var/lib/tailscale
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_started
 
   backup:
     image: prodrigestivill/postgres-backup-local:18-alpine
@@ -83,3 +107,18 @@ volumes:
   db_data:
     external: true
     name: jobtracker_db_data
+  tailscale_state:
+    external: true
+    name: jobtracker_tailscale_state
+
+configs:
+  tailscale_serve:
+    content: |
+      {
+        "TCP": { "443": { "HTTPS": true } },
+        "Web": {
+          "$${TS_CERT_DOMAIN}:443": {
+            "Handlers": { "/": { "Proxy": "http://web:5173" } }
+          }
+        }
+      }

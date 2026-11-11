@@ -12,6 +12,7 @@ function devServer() {
     host: requireEnv("HOST"),
     port: Number(requireEnv("PORT")),
     strictPort: true,
+    allowedHosts: [requireEnv("ALLOWED_HOST_SUFFIX")],
     proxy: { "/api": requireEnv("API_PROXY_TARGET") },
   };
 }

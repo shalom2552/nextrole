@@ -25,5 +25,5 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 
 ## Open
 
-- Data model details are undecided; stack and deployment settled in decisions D4, database backups in D7. Next is building Phase 0 (issues #2 to #8).
+- Data model details are undecided; stack and deployment settled in decisions D4, database backups in D7. Next is building Phase 0 (issues #7, #8).
 - What counts as a "significant" choice needing approval? Proposed: new dependency, new module boundary, data model change, new pattern or convention.
