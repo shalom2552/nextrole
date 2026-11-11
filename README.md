@@ -14,7 +14,6 @@ docker volume create jobtracker_db_data
 docker volume create jobtracker_tailscale_state
 ```
 
-> [!IMPORTANT]
 > Set `POSTGRES_PASSWORD` in `.env` before the first start.
 
 ### Start
@@ -31,7 +30,6 @@ Prints the app's address.
 docker compose down
 ```
 
-> [!NOTE]
 > Data persist in `jobtracker_db_data` volume.
 
 ## Backups
@@ -49,7 +47,6 @@ gunzip -c backups/last/jobtracker-latest.sql.gz | docker compose exec -T db sh -
 docker compose up -d
 ```
 
-> [!CAUTION]
 > `docker volume rm` deletes current data. Skip it on a new machine.
 
 ## License
