@@ -143,3 +143,15 @@ Date: 2026-11-11 · Status: accepted
 - One column per setting (Quiet days, grace window, Calendar snap step, journal retention, ...), with defaults. Settings of one record (a Stage's colour) live on that record. (user)
 - Rejected: key-value or JSON settings, because the database stops checking types and defaults.
 
+
+## D20 `updated_at` is set by Drizzle in `baseColumns()`, not by a database trigger
+Date: 2026-11-11 · Status: accepted
+- Why: defined once with no per-table SQL; every write goes through the api and Drizzle, undo included (decisions D15). (user)
+- Trap: raw SQL edits (psql, hand-written bulk fixes) leave `updated_at` stale.
+- Rejected: a Postgres trigger per table, because Drizzle does not generate triggers and each migration would need hand-written SQL. (user)
+
+## D21 Per-kind field properties are added by the ticket that first needs them
+Date: 2026-11-11 · Status: accepted
+- The registry field shape (decisions D11) ships with key, label, kind and date role. Relation target, option list reference, date "with time" and the built-in or custom marker are added by #63, #66 or the first entity that uses them. (user)
+- Why: each is an extra property on one kind, so existing entries never change; the exact form (e.g. how an option list is identified) is set by those tickets. (user)
+- Rejected: adding them now, because option list identity would be guessed before #63 defines it.

@@ -25,7 +25,7 @@ Empty app, dev environment, persistent data, tailnet access. Proves the stack an
 Foundations first (registry, undo, settings, Option lists, notes, custom fields), then Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline, Waiting/Quiet, customizable Dashboard. The daily driver.
 
 - [x] #9 Phase 1 data model
-- [ ] #60 Entity-type registry and shared package
+- [x] #60 Entity-type registry and shared package
 - [ ] #61 Undo and change journal
 - [ ] #62 Settings store and Settings page
 - [ ] #63 Option lists and Palette

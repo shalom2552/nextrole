@@ -1,0 +1,75 @@
+import { expect, test } from "vitest";
+import { defineEntityType, type EntitySlugOf } from "./entity-types.js";
+import type { EntityParts } from "./registry.js";
+
+const fixtureTypes = [
+  defineEntityType({
+    slug: "organizations",
+    labels: { singular: "Organization", plural: "Organizations" },
+    titleField: "name",
+    fields: [{ key: "name", label: "Name", kind: "text" }],
+    searchable: ["name"],
+    capabilities: { taggable: true, linkable: true, inNav: true },
+  }),
+  defineEntityType({
+    slug: "contacts",
+    labels: { singular: "Contact", plural: "Contacts" },
+    titleField: "name",
+    fields: [{ key: "name", label: "Name", kind: "text" }],
+    searchable: ["name"],
+    capabilities: { taggable: true, linkable: true, inNav: true },
+  }),
+] as const;
+type FixtureSlug = EntitySlugOf<typeof fixtureTypes>;
+
+test("parts must cover every entity type, and only those", () => {
+  const complete: EntityParts<number, FixtureSlug> = { organizations: 1, contacts: 2 };
+
+  // @ts-expect-error a type missing its part
+  const missing: EntityParts<number, FixtureSlug> = { organizations: 1 };
+
+  // @ts-expect-error a part for a slug that is not an entity type
+  const unknown: EntityParts<number, FixtureSlug> = { organizations: 1, contacts: 2, people: 3 };
+
+  expect([complete, missing, unknown]).toHaveLength(3);
+});
+
+const shapeBase = {
+  slug: "applications",
+  labels: { singular: "Application", plural: "Applications" },
+  capabilities: { taggable: true, linkable: true, inNav: true },
+} as const;
+
+test("title and searchable fields must be declared fields", () => {
+  defineEntityType({
+    ...shapeBase,
+    // @ts-expect-error title field not among the fields
+    titleField: "title",
+    fields: [{ key: "roleTitle", label: "Role title", kind: "text" }],
+    searchable: ["roleTitle"],
+  });
+
+  defineEntityType({
+    ...shapeBase,
+    titleField: "roleTitle",
+    fields: [{ key: "roleTitle", label: "Role title", kind: "text" }],
+    // @ts-expect-error searchable field not among the fields
+    searchable: ["roleTitle", "salary"],
+  });
+});
+
+test("only date fields take a date role", () => {
+  const type = defineEntityType({
+    ...shapeBase,
+    titleField: "roleTitle",
+    fields: [
+      { key: "roleTitle", label: "Role title", kind: "text" },
+      { key: "followUp", label: "Follow-up", kind: "date", role: "due" },
+      // @ts-expect-error a role on a non-date field
+      { key: "salary", label: "Salary", kind: "number", role: "start" },
+    ],
+    searchable: ["roleTitle"],
+  });
+
+  expect(type.fields).toHaveLength(3);
+});

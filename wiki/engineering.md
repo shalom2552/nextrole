@@ -47,6 +47,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - Tests sit next to the code they test, as `*.test.ts` or `*.test.tsx`.
 - Commit messages are a subject line only; the one exception is `Closes #<n>` in the body (see Roadmap upkeep). (user)
 - Frontend conventions (nav lists, `shell/`, shadcn via CLI only, `.browser/` scratch): docs/agents/development.md "UI" and "Browser checks".
+- Entity-type registry, its api and web parts, and `baseColumns()` on every table: docs/agents/development.md "Entity types" and "Migrations".
 
 ## Environment
 

@@ -37,7 +37,7 @@ docker compose run --rm deps npm install -D <pkg> -w @jobtracker/web
 
 `check` runs lint (Biome), typecheck and all tests (Vitest), and exits non-zero on any failure. `lint`, `typecheck` and `test` also run alone. One test file: `docker compose run --rm deps npm test -w @jobtracker/web -- src/App.test.tsx`.
 
-Database tests create a throwaway database per run and drop it after, so they never touch app data.
+Database tests create a throwaway database per run with `createTestDatabase` (`apps/api/src/db/test-database.ts`) and drop it after, so they never touch app data.
 
 A dependency with an install script is blocked until approved with `npm approve-scripts <pkg>` (recorded in root `package.json` `allowScripts`).
 
@@ -52,9 +52,16 @@ docker compose run --rm browser node .browser/<script>.mjs
 
 The app is at `http://web:5173` from inside `browser`. Put scripts and screenshots in `.browser/` (gitignored); scripts there can `import { chromium, devices } from "playwright"`. Starts `web` if it is not running. The first run pulls a large image.
 
+## Entity types
+
+- One registry describes every entity type (decisions D11): `entityTypes` in `packages/shared/src/registry.ts`, each entry made with `defineEntityType`. `@jobtracker/shared` is TypeScript source, no build step; api and web import it directly.
+- Each app adds its part per type as `EntityParts<Part>`: `apiEntityParts` in `apps/api/src/entities.ts`, `webEntityParts` in `apps/web/src/entities.ts`. A type missing a part fails typecheck.
+- Add a type when its table exists: entry in the registry, then both parts.
+- Relative imports in `packages/shared` end in `.js`; the api compiles it under `NodeNext`.
+
 ## UI
 
-- Workspace pages: `apps/web/src/workspace.ts`. Entity types: `apps/web/src/entities.ts`. `createAppRouter` in `apps/web/src/router.tsx` builds both the routes and the sidebar from these two lists.
+- Workspace pages: `apps/web/src/workspace.ts`. Entities nav: `entityNav` in `apps/web/src/entities.ts`, built from the entity-type registry. `createAppRouter` in `apps/web/src/router.tsx` builds both the routes and the sidebar from these two lists.
 - shadcn/ui components go in `apps/web/src/components/ui` through the CLI, never by hand: `docker compose run --rm deps npx shadcn@latest add <component> -c apps/web`. That folder is excluded from lint (`biome.json`) because it is generated.
 - Dark only: `class="dark"` and `color-scheme` meta in `apps/web/index.html`.
 - The `@/` alias is in both `apps/web/tsconfig.json` (read by the shadcn CLI) and `apps/web/tsconfig.app.json` (read by `tsc` and Vite's `tsconfigPaths`). Change both together.
@@ -67,7 +74,7 @@ The app is at `http://web:5173` from inside `browser`. Put scripts and screensho
 
 ## Migrations
 
-Drizzle. Schema in `apps/api/src/db/schema.ts`, SQL migrations in `apps/api/drizzle/`. After a schema change:
+Drizzle. Schema in `apps/api/src/db/schema.ts`, SQL migrations in `apps/api/drizzle/`. Every table spreads `baseColumns()` from `apps/api/src/db/columns.ts` (decisions D12). After a schema change:
 
 ```sh
 docker compose run --rm deps npm run db:generate -w @jobtracker/api

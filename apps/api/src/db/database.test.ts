@@ -1,37 +1,23 @@
-import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { requireEnv } from "../env.js";
-import { createDatabase, type Database, type DatabaseConfig } from "./database.js";
+import { createDatabase, type Database } from "./database.js";
+import { createTestDatabase, type TestDatabase } from "./test-database.js";
 
-const adminConfig: DatabaseConfig = {
-  host: requireEnv("PGHOST"),
-  user: requireEnv("PGUSER"),
-  password: requireEnv("PGPASSWORD"),
-  database: requireEnv("PGDATABASE"),
-};
-const testConfig: DatabaseConfig = {
-  ...adminConfig,
-  database: `jobtracker_test_${randomUUID().replaceAll("-", "")}`,
-};
-
-const admin = new pg.Client(adminConfig);
+let testDatabase: TestDatabase;
 let database: Database;
 
 beforeAll(async () => {
-  await admin.connect();
-  await admin.query(`CREATE DATABASE ${testConfig.database}`);
-  database = createDatabase(testConfig);
+  testDatabase = await createTestDatabase();
+  database = createDatabase(testDatabase.config);
 });
 
 afterAll(async () => {
   await database.close();
-  await admin.query(`DROP DATABASE ${testConfig.database} WITH (FORCE)`);
-  await admin.end();
+  await testDatabase.drop();
 });
 
 async function appliedMigrationCount(): Promise<number> {
-  const client = new pg.Client(testConfig);
+  const client = new pg.Client(testDatabase.config);
   await client.connect();
   try {
     const result = await client.query("SELECT count(*)::int AS count FROM drizzle.__drizzle_migrations");
@@ -53,7 +39,7 @@ test("reports up when the database is reachable", async () => {
 });
 
 test("reports down when the database is unreachable", async () => {
-  const unreachable = createDatabase({ ...testConfig, host: "127.0.0.1", port: 1 });
+  const unreachable = createDatabase({ ...testDatabase.config, host: "127.0.0.1", port: 1 });
 
   expect(await unreachable.isUp()).toBe(false);
 

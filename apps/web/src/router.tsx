@@ -1,21 +1,18 @@
 import { createRootRoute, createRoute, createRouter, type RouterHistory } from "@tanstack/react-router";
-import { type EntityType, entityTypes as defaultEntityTypes } from "./entities";
-import { AppShell, type NavSection } from "./shell/AppShell";
+import { entityNav as defaultEntityNav } from "./entities";
+import { AppShell, type NavItem, type NavSection } from "./shell/AppShell";
 import { PlaceholderPage } from "./shell/PlaceholderPage";
 import { workspacePages } from "./workspace";
 
 interface AppRouterOptions {
-  entityTypes?: readonly EntityType[];
+  entityNav?: readonly NavItem[];
   history?: RouterHistory;
 }
 
-export function createAppRouter({ entityTypes = defaultEntityTypes, history }: AppRouterOptions = {}) {
+export function createAppRouter({ entityNav = defaultEntityNav, history }: AppRouterOptions = {}) {
   const sections: NavSection[] = [
     { label: "Workspace", items: workspacePages },
-    {
-      label: "Entities",
-      items: entityTypes.map((type) => ({ path: `/${type.slug}`, label: type.label, icon: type.icon })),
-    },
+    { label: "Entities", items: entityNav },
   ];
 
   const rootRoute = createRootRoute({ component: () => <AppShell sections={sections} /> });

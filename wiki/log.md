@@ -60,3 +60,7 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 - Issue #9: grilling the Phase 1 data model; engineering: design for the finished app, no interim shapes. (user)
 - decisions D11 to D19 (D14 supersedes D2); glossary: Follow-up, Calendar, Option list, Palette, Custom field, Widget; new ui page from the user's design-rule note.
 - vision, roadmap, issues #60 to #70 created, Phase 1 to 5 issues reworded; Planner renamed Calendar in nav.
+
+## [2026-11-11] work | entity-type registry
+- Issue #60: `packages/shared` with the registry (decisions D11) and `baseColumns()` (decisions D12); conventions pointer in engineering "Consistency".
+- decisions D20 (`updated_at` via Drizzle), D21 (field properties added per kind when needed).

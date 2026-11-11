@@ -27,5 +27,5 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 
 ## Open
 
-- Phase 1 data model settled (decisions D11 to D19); per-entity fields live in the Phase 1 issues. Phases 2 to 5 data models open (#27, #39, #45, #49).
+- Phase 1 data model settled (decisions D11 to D21); per-entity fields live in the Phase 1 issues. Phases 2 to 5 data models open (#27, #39, #45, #49).
 - What counts as a "significant" choice needing approval? Proposed: new dependency, new module boundary, data model change, new pattern or convention.

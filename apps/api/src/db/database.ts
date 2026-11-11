@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate as applyMigrations } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
+import { requireEnv } from "../env.js";
 
 const migrationsFolder = fileURLToPath(new URL("../../drizzle", import.meta.url));
 const timeoutMillis = 5000;
@@ -12,6 +13,15 @@ export interface DatabaseConfig {
   user: string;
   password: string;
   database: string;
+}
+
+export function databaseConfigFromEnv(): DatabaseConfig {
+  return {
+    host: requireEnv("PGHOST"),
+    user: requireEnv("PGUSER"),
+    password: requireEnv("PGPASSWORD"),
+    database: requireEnv("PGDATABASE"),
+  };
 }
 
 export interface Database {
