@@ -5,6 +5,7 @@ import { settingColumns } from "../settings/columns.js";
 import { baseColumns } from "./columns.js";
 
 export { changeRows, changes } from "../journal/tables.js";
+export { palette } from "../option-lists/palette.js";
 
 export const settings = pgTable(
   "settings",

@@ -197,3 +197,22 @@ Date: 2026-11-11 · Status: accepted
 - Kinds `integer`, `boolean` and `select` ship now, before any setting uses the last two, each one file per app part. Why: the Settings page is built finished, not shaped by its one setting (engineering, Built to expand). (user)
 - The single row is created by the api on first read, as a system write (decisions D26).
 - Rejected: adding kinds when a setting first needs one (D22), because the page would be rebuilt as each arrives. (user)
+
+## D28 Option lists are declared once in `packages/shared`; each gets its table from one helper and one generic api
+Date: 2026-11-11 · Status: accepted
+- `optionLists` holds each list's slug, labels, colour source and extras; extras reuse setting kinds, so Stage category or `can_employ` get column, validation and control from the setting kind code (decisions D27).
+- Lists join with their entity's ticket; #63 ships the mechanism and the Palette only. (user)
+- Why: same as entity types (decisions D11), no table before its feature.
+- Every option has a Palette colour; a new option gets the next one in turn. (user)
+- The Palette itself stores a hex per colour and is seeded by migration.
+- A save names the options it deletes. Why: a save from a stale list must not drop an option added since.
+- Deleting an option in use moves its records to a chosen replacement: every foreign key pointing at the list's table is found from the schema, so a new referencing table needs no extra step.
+- Option and multi option fields in the registry name their list (`list`), as decisions D21 left to this ticket.
+- Rejected: up/down buttons for reorder, because Kanban and the Dashboard need drag anyway; dnd-kit. (user)
+
+## D29 Option lists are edited on their own Lists page and from any picker, with a card Save
+Date: 2026-11-11 · Status: accepted
+- Settings keeps behaviour only; the Lists page (sidebar footer) shows the Palette and every list as cards, grouped by the entity that uses them. (user)
+- Each picker quick-adds an option at once (undoable) and has "Edit list" opening the same card in a side panel. (user)
+- A card stages adds, renames, colours, reorders and deletes until Save; one Save is one undo step; deleting an option in use asks for its replacement first. (user) Why: same as Settings cards (decisions D25).
+- Rejected: the editor inside Settings, as #63 first said. (user)

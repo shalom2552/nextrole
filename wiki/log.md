@@ -75,3 +75,6 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 - User: build each piece finished even with one item (engineering "Built to expand"); Settings reworked to sections, cards and Save (decisions D25); strict journal (decisions D26).
 - bugs page created: B1 (test database teardown).
 - tech-debt page created: undo and unique keys. decisions D27 supersedes D22 (setting kinds ship complete).
+
+## [2026-11-11] work | option lists and palette
+- Issue #63: decisions D28 (one helper and api for every list, colour required, Palette only for now) and D29 (Lists page outside Settings, card Save, Edit list from pickers). (user)

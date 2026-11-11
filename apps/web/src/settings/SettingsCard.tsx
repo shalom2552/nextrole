@@ -6,8 +6,7 @@ import {
   type SettingsPatchOf,
 } from "@jobtracker/shared";
 import { Fragment, type ReactElement, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Field,
   FieldContent,
@@ -17,6 +16,7 @@ import {
   FieldLabel,
   FieldSeparator,
 } from "@/components/ui/field";
+import { CardSaveFooter } from "../components/CardSaveFooter";
 import { controlByKind } from "./controls/controls";
 import type { ControlProps } from "./controls/types";
 
@@ -106,15 +106,7 @@ export function SettingsCard<D extends SettingDefinitions>({
           ))}
         </FieldGroup>
       </CardContent>
-      <CardFooter className="justify-end gap-2 border-t">
-        {saveError && <p className="mr-auto text-sm text-destructive">{saveError}</p>}
-        <Button variant="outline" disabled={!dirty || saving} onClick={cancel}>
-          Cancel
-        </Button>
-        <Button disabled={!dirty || saving} onClick={save}>
-          {saving ? "Saving..." : "Save"}
-        </Button>
-      </CardFooter>
+      <CardSaveFooter dirty={dirty} saving={saving} error={saveError} onCancel={cancel} onSave={save} />
     </Card>
   );
 }

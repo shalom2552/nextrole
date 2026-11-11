@@ -22,6 +22,20 @@
       "when": 1794404982356,
       "tag": "0002_change_journal",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794411462990,
+      "tag": "0003_palette",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794411464677,
+      "tag": "0004_palette_seed",
+      "breakpoints": true
     }
   ]
 }

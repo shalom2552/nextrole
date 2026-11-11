@@ -1,8 +1,9 @@
-import type { ChangeSummary, Written } from "@jobtracker/shared";
+import { type ChangeSummary, isUuid, type Written } from "@jobtracker/shared";
 import { and, asc, count, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
+import { pgErrorCode } from "../db/errors.js";
 import { changeIdSetting, errorCodes, undoChangeIdSetting, unjournaledSetting } from "./install.js";
 import { changeRows, changes } from "./tables.js";
 
@@ -33,8 +34,6 @@ interface RowChange {
   after: unknown;
 }
 
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 class UndoConflict extends Error {}
 
 // Postgres refusals that mean later data stands in the way of the undo.
@@ -45,13 +44,6 @@ const conflictCodes = new Map<string, string>([
   ["23502", "Can't undo: records have changed shape since."],
   ["23514", "Can't undo: records have changed shape since."],
 ]);
-
-function pgErrorCode(error: unknown): string | undefined {
-  for (let current = error; current instanceof Error; current = current.cause) {
-    if ("code" in current && typeof current.code === "string") return current.code;
-  }
-  return undefined;
-}
 
 function setLocal(tx: JournalTx, name: string, value: string) {
   return tx.execute(sql`SELECT set_config(${name}, ${value}, true)`);
@@ -215,7 +207,7 @@ export function createJournal(db: JournalDb, { tables, retentionDays }: JournalO
 
     undo(changeId): Promise<UndoResult> {
       const missing = "That change can no longer be undone.";
-      if (!uuidPattern.test(changeId)) return Promise.resolve({ ok: false, reason: "not_found", message: missing });
+      if (!isUuid(changeId)) return Promise.resolve({ ok: false, reason: "not_found", message: missing });
       return undoWhere(async (tx, since) => {
         const [change] = await tx
           .select()

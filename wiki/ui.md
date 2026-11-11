@@ -26,10 +26,13 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | AlertDialog | `apps/web/src/components/ui/alert-dialog.tsx` | confirmations that need an answer |
 | Button | `apps/web/src/components/ui/button.tsx` | every button and icon button |
 | Card | `apps/web/src/components/ui/card.tsx` | grouped content with header and footer |
+| Command | `apps/web/src/components/ui/command.tsx` | searchable lists inside pickers (cmdk) |
+| Dialog | `apps/web/src/components/ui/dialog.tsx` | modal content that is not a confirmation |
 | Field | `apps/web/src/components/ui/field.tsx` | form fields: label, description, error, field sets |
 | Input | `apps/web/src/components/ui/input.tsx` | single-line text entry |
 | InputGroup | `apps/web/src/components/ui/input-group.tsx` | inputs with a unit or button attached |
 | Label | `apps/web/src/components/ui/label.tsx` | labels outside a Field |
+| Popover | `apps/web/src/components/ui/popover.tsx` | floating panels anchored to a trigger |
 | Select | `apps/web/src/components/ui/select.tsx` | picking one of fixed choices |
 | Separator | `apps/web/src/components/ui/separator.tsx` | dividers |
 | Sheet | `apps/web/src/components/ui/sheet.tsx` | side panels; mobile sidebar |
@@ -45,16 +48,23 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Piece | Where | Use for |
 | --- | --- | --- |
 | AppShell | `apps/web/src/shell/AppShell.tsx` | the page frame and sidebar nav |
+| CardSaveFooter | `apps/web/src/components/CardSaveFooter.tsx` | every card with a Save: error, Cancel, Save |
+| DiscardChangesDialog | `apps/web/src/components/DiscardChangesDialog.tsx` | asking before unsaved edits are dropped |
+| OptionBadge, ColourDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option or a Palette colour anywhere |
+| OptionListEditor | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette: card with Save |
+| OptionListSheet | `apps/web/src/option-lists/OptionListSheet.tsx` | the editor in a side panel, from a picker |
+| OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field, single or multi: search, quick-add, Edit list |
+| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: title, description, headed sections |
+| PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every colour choice |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |
 | SettingsCard | `apps/web/src/settings/SettingsCard.tsx` | every group of settings; rows by kind, Cancel and Save |
 | Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows the toast; `UndoProvider` binds Ctrl+Z |
-| UnsavedChangesGuard | `apps/web/src/components/UnsavedChangesGuard.tsx` | any form with a Save: asks before leaving with edits |
+| UnsavedChangesGuard | `apps/web/src/components/UnsavedChangesGuard.tsx` | any form with a Save: asks before leaving the page with edits |
 
 ## Planned shared pieces
 
 Built once by the issue named, then reused everywhere. Move a row up to "App pieces" when it lands.
 
-- Option list editor and Palette picker: #63
 - Rich-text editor: #64; @mention completion: #65
 - Relation picker and shared record search: #12
 - Generic link display: #28

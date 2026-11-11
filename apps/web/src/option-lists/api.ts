@@ -1,0 +1,48 @@
+import { type Option, type OptionListDefinition, type OptionListSave, paletteList, type Written } from "@jobtracker/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "../api/client";
+import { useUndoableMutation } from "../undo/undo";
+
+const optionListsKey = ["option-lists"];
+
+function listPath(definition: OptionListDefinition): string {
+  return `/api/option-lists/${definition.slug}`;
+}
+
+export function useOptionList(definition: OptionListDefinition) {
+  return useQuery({
+    queryKey: [...optionListsKey, definition.slug],
+    queryFn: () => apiRequest<Option[]>(listPath(definition)),
+  });
+}
+
+export function usePalette() {
+  return useOptionList(paletteList);
+}
+
+// Any write can move records between lists (a deleted Palette colour recolours options), so all lists refetch.
+function useInvalidateOptionLists() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: optionListsKey });
+}
+
+export function useAddOption(definition: OptionListDefinition) {
+  const invalidate = useInvalidateOptionLists();
+  return useUndoableMutation({
+    mutationFn: (name: string) => apiRequest<Written<Option>>(listPath(definition), { method: "POST", body: { name } }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSaveOptionList(definition: OptionListDefinition) {
+  const invalidate = useInvalidateOptionLists();
+  return useUndoableMutation({
+    mutationFn: (save: OptionListSave) => apiRequest<Written<Option[]>>(listPath(definition), { method: "PUT", body: save }),
+    onSuccess: invalidate,
+  });
+}
+
+export async function fetchOptionUsages(definition: OptionListDefinition, optionId: string): Promise<number> {
+  const { count } = await apiRequest<{ count: number }>(`${listPath(definition)}/${optionId}/usages`);
+  return count;
+}

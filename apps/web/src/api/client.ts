@@ -1,7 +1,7 @@
 export class ApiError extends Error {}
 
 interface ApiRequest {
-  method?: "GET" | "POST" | "PATCH";
+  method?: "GET" | "POST" | "PUT" | "PATCH";
   body?: unknown;
 }
 

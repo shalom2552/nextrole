@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { generateDrizzleJson, generateMigration } from "drizzle-kit/api";
 import pg from "pg";
 import { type DatabaseConfig, databaseConfigFromEnv } from "./database.js";
 
@@ -31,4 +32,15 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       await admin.end();
     },
   };
+}
+
+// Creates the tables that `to` has beyond `from`, for fixture tables no migration knows.
+export async function createSchemaTables(
+  run: (statement: string) => Promise<unknown>,
+  from: Record<string, unknown>,
+  to: Record<string, unknown>,
+): Promise<void> {
+  for (const statement of await generateMigration(generateDrizzleJson(from), generateDrizzleJson(to))) {
+    await run(statement);
+  }
 }

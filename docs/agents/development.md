@@ -71,6 +71,19 @@ One typed single-row `settings` table (decisions D19, D27), shown on one Setting
 - Each card saves on its own (Save, Cancel), one undo step per save. `UnsavedChangesGuard` asks before leaving with unsaved edits.
 - Api: `GET /api/settings`, `PATCH /api/settings` (partial, 400 with `message` on invalid). The row is created on first read, as a system write.
 
+## Option lists
+
+Every Option list and the Palette work the same way (decisions D28, D29). Code: `packages/shared/src/option-lists/`, `apps/api/src/option-lists/`, `apps/web/src/option-lists/`.
+
+- Each list is declared once in `optionLists` (`packages/shared/src/option-lists/registry.ts`) with `defineOptionList`: slug, title, labels, description, colour source and extras. Extras are setting kinds (see "Settings"), so each gets its column, validation and control from there.
+- Add a list: its entry in `optionLists`; its table from `optionListTable(definition, palette)` (`apps/api/src/option-lists/table.ts`) exported from `schema.ts`; its entry in `apiOptionListParts` (`apps/api/src/option-lists/parts.ts`); its card in a section of `listsLayout` (`apps/web/src/option-lists/layout.ts`); then `db:generate`. A missing part fails typecheck.
+- A field that picks from a list: `kind: "singleOption"` or `"multiOption"` with `list: <slug>` in the registry, stored as a foreign key to the list's table (multi: a join table with a unique key on record and option).
+- Deleting an option in use moves its records to a replacement through every foreign key pointing at the list's table, found from the schema (`createOptionUsages`). A record that already holds the replacement under a unique key loses the duplicate link.
+- Names are unique per list ignoring case. Every option has a colour; a new one takes the next Palette colour in turn (`nextColour`).
+- Api: `GET /api/option-lists/:slug`; `POST` `{ name }` quick-adds; `PUT` `{ options, deleted, replacements }` saves the whole list in its new order as one change, and is refused when an option it neither keeps nor deletes was added since; `GET /api/option-lists/:slug/:id/usages` counts records. Refusals are 400 or 409 with `message`.
+- Web: `OptionPicker` (search, quick-add, Edit list), `OptionListEditor` (the card on the Lists page and in `OptionListSheet`), `PalettePicker`, `OptionBadge`.
+- Tests that need a list with records: `createTestApp({ schema, optionLists })` (`apps/api/src/test-app.ts`) adds fixture tables and lists on top of the app's own.
+
 ## Change journal (undo)
 
 Every change is undoable (decisions D15, D24, D26). Code: `apps/api/src/journal/`.
@@ -89,7 +102,8 @@ Every change is undoable (decisions D15, D24, D26). Code: `apps/api/src/journal/
 
 ## UI
 
-- Workspace pages: `apps/web/src/workspace.ts`. Sidebar footer (Settings): `footerPages` in `apps/web/src/footer.ts`. A `NavItem` with `page` gets that component; without, a `PlaceholderPage`. Entities nav: `entityNav` in `apps/web/src/entities.ts`, built from the entity-type registry. `createAppRouter` in `apps/web/src/router.tsx` builds the routes and the sidebar from these three lists.
+- Workspace pages: `apps/web/src/workspace.ts`. Sidebar footer (Lists, Settings): `footerPages` in `apps/web/src/footer.ts`. A `NavItem` with `page` gets that component; without, a `PlaceholderPage`. Entities nav: `entityNav` in `apps/web/src/entities.ts`, built from the entity-type registry. `createAppRouter` in `apps/web/src/router.tsx` builds the routes and the sidebar from these three lists.
+- Pages with forms build on `Page` and `PageSection` (`apps/web/src/components/Page.tsx`); each card saves through `CardSaveFooter`, and `useDirtySet` (`apps/web/src/hooks/use-dirty-set.ts`) feeds one `UnsavedChangesGuard` per page.
 - shadcn/ui components go in `apps/web/src/components/ui` through the CLI, never by hand: `docker compose run --rm deps npx shadcn@latest add <component> -c apps/web`. That folder is excluded from lint (`biome.json`) because it is generated.
 - Dark only: `class="dark"` and `color-scheme` meta in `apps/web/index.html`.
 - The `@/` alias is in both `apps/web/tsconfig.json` (read by the shadcn CLI) and `apps/web/tsconfig.app.json` (read by `tsc` and Vite's `tsconfigPaths`). Change both together.
@@ -124,7 +138,9 @@ Never hand-edit a generated migration: the running `api` applies it the moment `
 - `tailscale serve` keeps the browser's `Host` header, so Vite answers 403 "Blocked request" unless the host is allowed. `ALLOWED_HOSTS` on `web` in `compose.yaml` (comma separated) sets Vite's `allowedHosts`: the tailnet suffix, and `web` for the `browser` service.
 - The `playwright` version in root `package.json` must equal the `browser` image tag in `compose.yaml`; the image ships browsers for that version only. Bump both together.
 - `browser` runs as uid 1000 so screenshots are owned by the host user; the image's own `pwuser` is uid 1001 and cannot write to the repo.
-- jsdom has no `matchMedia`, `scrollTo`, `scrollIntoView` or pointer capture; `apps/web/src/test-setup.ts` stubs them for the sidebar, router and Radix Select.
+- jsdom has no `matchMedia`, `scrollTo`, `scrollIntoView`, pointer capture or `ResizeObserver`; `apps/web/src/test-setup.ts` stubs them for the sidebar, router, Radix Select and cmdk.
+- cmdk: `forceMount` on a `CommandGroup` also force-shows every item in it, so search stops filtering them. Force-mount single items, or a group of its own.
+- dnd-kit cannot be driven in jsdom (every rect is zero); drag is checked in a browser script. Wait about 200 ms between key presses there, or the keyboard drag never drops.
 - The image's default iptables backend fails on nftables hosts ("can't initialize iptables table `filter'" in `tailscale status`). `TS_DEBUG_FIREWALL_MODE=auto` makes Tailscale detect the host's backend; this is the fix, not a workaround.
 - The service worker answers navigations with `index.html`. `navigateFallbackDenylist` keeps `/api/` out of it; a new non-SPA path prefix needs adding there too.
 - The dev service worker precaches only `index.html`, with a new revision on each `web` start. Edits in `src/` load as usual; an `index.html` edit shows only after `docker compose restart web` and one reload.

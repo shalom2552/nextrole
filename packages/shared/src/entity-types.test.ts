@@ -73,3 +73,24 @@ test("only date fields take a date role", () => {
 
   expect(type.fields).toHaveLength(3);
 });
+
+test("option fields name their Option list; other fields cannot", () => {
+  const type = defineEntityType({
+    ...shapeBase,
+    titleField: "roleTitle",
+    fields: [
+      { key: "roleTitle", label: "Role title", kind: "text" },
+      { key: "colour", label: "Colour", kind: "singleOption", list: "palette" },
+      { key: "colours", label: "Colours", kind: "multiOption", list: "palette" },
+      // @ts-expect-error an option field without its list
+      { key: "mode", label: "Work mode", kind: "singleOption" },
+      // @ts-expect-error a list that does not exist
+      { key: "stage", label: "Stage", kind: "singleOption", list: "stages" },
+      // @ts-expect-error a list on a non-option field
+      { key: "notes", label: "Notes", kind: "longText", list: "palette" },
+    ],
+    searchable: ["roleTitle"],
+  });
+
+  expect(type.fields).toHaveLength(6);
+});

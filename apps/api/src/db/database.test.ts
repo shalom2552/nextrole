@@ -20,6 +20,11 @@ afterAll(async () => {
   await testDatabase.drop();
 });
 
+async function migrationFileCount(): Promise<number> {
+  const journal = JSON.parse(await readFile(fileURLToPath(new URL("../../drizzle/meta/_journal.json", import.meta.url)), "utf8"));
+  return journal.entries.length;
+}
+
 async function appliedMigrationCount(): Promise<number> {
   const client = new pg.Client(testDatabase.config);
   await client.connect();
@@ -35,7 +40,7 @@ test("migrate applies each migration once, even when run again", async () => {
   await database.migrate();
   await database.migrate();
 
-  expect(await appliedMigrationCount()).toBe(3);
+  expect(await appliedMigrationCount()).toBe(await migrationFileCount());
 });
 
 test("reports up when the database is reachable", async () => {

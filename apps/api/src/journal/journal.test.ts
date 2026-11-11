@@ -1,11 +1,10 @@
-import { generateDrizzleJson, generateMigration } from "drizzle-kit/api";
 import { asc, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { baseColumns } from "../db/columns.js";
-import { createTestDatabase, type TestDatabase } from "../db/test-database.js";
+import { createSchemaTables, createTestDatabase, type TestDatabase } from "../db/test-database.js";
 import { installJournal } from "./install.js";
 import { createJournal, type Journal, withoutJournal } from "./journal.js";
 import { changeRows, changes } from "./tables.js";
@@ -41,10 +40,7 @@ beforeAll(async () => {
   testDatabase = await createTestDatabase();
   pool = new pg.Pool(testDatabase.config);
   db = drizzle({ client: pool });
-  const schema = { orgs, people, memos, badges, changes, changeRows };
-  for (const statement of await generateMigration(generateDrizzleJson({}), generateDrizzleJson(schema))) {
-    await pool.query(statement);
-  }
+  await createSchemaTables((statement) => pool.query(statement), {}, { orgs, people, memos, badges, changes, changeRows });
   await installJournal(db, fixtureTables);
   journal = createJournal(db, { tables: fixtureTables, retentionDays: async () => retentionDays });
 });

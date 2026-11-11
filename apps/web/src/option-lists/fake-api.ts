@@ -1,0 +1,74 @@
+import type { Option, OptionListDefinition, OptionListSave } from "@jobtracker/shared";
+import { vi } from "vitest";
+
+export function testId(n: number): string {
+  return `0190a1b2-0000-7000-8000-${String(n).padStart(12, "0")}`;
+}
+
+export const testPalette: Option[] = ["Gray", "Red", "Blue"].map((name, index) => ({
+  id: testId(index + 1),
+  name,
+  position: index,
+  colour: ["#6b7280", "#ef4444", "#3b82f6"][index] as string,
+  extras: {},
+}));
+
+interface FakeOptionListsApi {
+  fetch: ReturnType<typeof vi.fn>;
+  lists: Record<string, Option[]>;
+  saves: { slug: string; body: OptionListSave }[];
+}
+
+// A stand-in for the option list api: lists by slug, saves recorded, usage counts by option id.
+export function fakeOptionListsApi(
+  definitions: readonly OptionListDefinition[],
+  lists: Record<string, Option[]>,
+  usages: Record<string, number> = {},
+): FakeOptionListsApi {
+  const saves: FakeOptionListsApi["saves"] = [];
+  let nextId = 100;
+  let nextChange = 1;
+  const change = (label: string) => ({ id: `change-${nextChange++}`, label });
+
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    const usageMatch = url.match(/^\/api\/option-lists\/([^/]+)\/([^/]+)\/usages$/);
+    if (method === "GET" && usageMatch) return Response.json({ count: usages[usageMatch[2] as string] ?? 0 });
+
+    const listMatch = url.match(/^\/api\/option-lists\/([^/]+)$/);
+    const definition = definitions.find((list) => list.slug === listMatch?.[1]);
+    if (!listMatch || !definition) return Response.json({ message: "not found" }, { status: 404 });
+    const slug = definition.slug;
+    const current = lists[slug] ?? [];
+
+    if (method === "GET") return Response.json(current);
+    if (method === "POST") {
+      const { name } = JSON.parse(String(init?.body));
+      const palette = lists.palette ?? [];
+      const option: Option = {
+        id: testId(nextId++),
+        name,
+        position: current.length,
+        colour: palette[current.length % palette.length]?.id ?? "",
+        extras: {},
+      };
+      lists[slug] = [...current, option];
+      return Response.json({ data: option, change: change(`Added ${definition.labels.singular} "${name}"`) });
+    }
+    if (method === "PUT") {
+      const body = JSON.parse(String(init?.body)) as OptionListSave;
+      saves.push({ slug, body });
+      lists[slug] = body.options.map((draft, position) => ({
+        id: draft.id ?? testId(nextId++),
+        name: draft.name,
+        position,
+        colour: draft.colour,
+        extras: draft.extras,
+      }));
+      return Response.json({ data: lists[slug], change: change(`Edited ${definition.title}`) });
+    }
+    return Response.json({ message: "not found" }, { status: 404 });
+  });
+
+  return { fetch, lists, saves };
+}

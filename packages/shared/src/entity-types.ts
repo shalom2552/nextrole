@@ -1,3 +1,5 @@
+import type { OptionListSlug } from "./option-lists/registry.js";
+
 export type FieldKind =
   | "text"
   | "longText"
@@ -18,9 +20,12 @@ interface FieldBase<Key extends string> {
   label: string;
 }
 
+type OptionFieldKind = "singleOption" | "multiOption";
+
 export type FieldDefinition<Key extends string = string> =
-  | (FieldBase<Key> & { kind: "date"; role?: DateRole })
-  | (FieldBase<Key> & { kind: Exclude<FieldKind, "date">; role?: never });
+  | (FieldBase<Key> & { kind: "date"; role?: DateRole; list?: never })
+  | (FieldBase<Key> & { kind: OptionFieldKind; list: OptionListSlug; role?: never })
+  | (FieldBase<Key> & { kind: Exclude<FieldKind, "date" | OptionFieldKind>; role?: never; list?: never });
 
 export interface EntityLabels {
   singular: string;

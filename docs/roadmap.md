@@ -28,7 +28,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #60 Entity-type registry and shared package
 - [x] #61 Undo and change journal
 - [x] #62 Settings store and Settings page
-- [ ] #63 Option lists and Palette
+- [x] #63 Option lists and Palette
 - [ ] #64 Rich-text notes field
 - [ ] #10 Organizations
 - [ ] #11 Contacts
