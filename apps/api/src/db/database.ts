@@ -3,9 +3,11 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate as applyMigrations } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { requireEnv } from "../env.js";
+import { installJournal, unjournaledSetting } from "../journal/install.js";
+import { journaledTables } from "./journaled-tables.js";
 import * as schema from "./schema.js";
 
-const migrationsFolder = fileURLToPath(new URL("../../drizzle", import.meta.url));
+const defaultMigrationsFolder = fileURLToPath(new URL("../../drizzle", import.meta.url));
 const timeoutMillis = 5000;
 
 export interface DatabaseConfig {
@@ -35,7 +37,11 @@ export interface Database {
   close: () => Promise<void>;
 }
 
-export function createDatabase(config: DatabaseConfig): Database {
+export interface DatabaseOptions {
+  migrationsFolder?: string;
+}
+
+export function createDatabase(config: DatabaseConfig, { migrationsFolder = defaultMigrationsFolder }: DatabaseOptions = {}): Database {
   const pool = new pg.Pool({
     ...config,
     connectionTimeoutMillis: timeoutMillis,
@@ -54,7 +60,15 @@ export function createDatabase(config: DatabaseConfig): Database {
       }
     },
     async migrate() {
-      await applyMigrations(db, { migrationsFolder });
+      const client = new pg.Client({ ...config, options: `-c ${unjournaledSetting}=on` });
+      await client.connect();
+      try {
+        const migrator = drizzle({ client });
+        await applyMigrations(migrator, { migrationsFolder });
+        await installJournal(migrator, journaledTables);
+      } finally {
+        await client.end();
+      }
     },
     onConnectionError(listener) {
       // Without a listener, an idle client losing its connection crashes the process.

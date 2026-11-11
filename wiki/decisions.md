@@ -157,7 +157,7 @@ Date: 2026-11-11 · Status: accepted
 - Rejected: adding them now, because option list identity would be guessed before #63 defines it.
 
 ## D22 Each setting is declared once in `packages/shared`; its column, validation and form field derive from it
-Date: 2026-11-11 · Status: accepted
+Date: 2026-11-11 · Status: superseded by D27
 - Why: adding a setting is one entry plus its section, with type, bounds and default defined once (engineering, Single source of truth; #62 "one column and one form field").
 - The single row is created by the api on first read, not seeded by a migration. Why: the dev `api` applies a migration as soon as it is generated, so a hand-added seed never runs (docs/agents/development.md "Migrations").
 - Kinds are added when a setting first needs one (as decisions D21).
@@ -167,3 +167,33 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-11 · Status: accepted
 - Why: caching, refetch and invalidation in one place; undo (decisions D15) refreshes every screen by invalidating all queries. (user)
 - Rejected: a hand-rolled "data changed" event, because each entity would wire its own refetch.
+
+## D24 The change journal is captured by one generic Postgres trigger; undo is a stack without redo
+Date: 2026-11-11 · Status: accepted
+- A row trigger on every journaled table writes before and after JSON into `change_rows`, keyed by a transaction-local change id the api sets. Why: it sees writes Postgres makes itself (cascades, SET NULL), which the api never sees. (user)
+- Triggers are attached by the api after migrations, to every table in `schema.ts`. Why: no per-table SQL (as decisions D20), and a new table cannot be missed.
+- Undo restores the exact before state, `updated_at` included, and is refused when any affected row changed since. Toast undoes its own change; Ctrl+Z undoes the latest not yet undone. No redo. (user)
+- Rejected: journaling in api code, because cascades would have to be re-implemented per entity and a missed child would be lost on undo. (user)
+- Rejected: deferrable foreign keys to undo in reverse journal order, because Drizzle cannot declare them; undo orders by foreign key rank instead.
+
+## D25 Settings is one page of sections and cards; each card saves on its own
+Date: 2026-11-11 · Status: accepted
+- Sections (headings) hold cards; a card holds related settings as rows (label and help left, control right) with Cancel and Save. One save is one undo step. Leaving with unsaved edits asks first. (user)
+- Placement lives in `settingsLayout` on the web; definitions stay in shared (decisions D27).
+- Rejected: saving each field on blur, because the user wants an explicit Save. (user)
+- Rejected: a side nav of categories, and top tabs. (user)
+- Rejected: one sticky save bar for the whole page. (user)
+
+## D26 Writes outside a change fail; system writes opt out explicitly
+Date: 2026-11-11 · Status: accepted
+- The journal trigger raises on a write to a journaled table with no change id, unless `jobtracker.unjournaled` is on. Why: a route that forgets `journal.record` fails its tests instead of silently shipping an undo gap. (user)
+- Migrations run on a connection with the flag on, so seed data still loads on an existing database.
+- Rejected: skipping unmarked writes silently, because nothing would catch a missing wrapper. (user)
+
+## D27 Each setting is declared once in `packages/shared`; setting kinds ship complete, not when first used
+Date: 2026-11-11 · Status: accepted
+- Supersedes: D22
+- A setting's definition gives its column, validation and control; its place on the page is a card in `settingsLayout` (decisions D25).
+- Kinds `integer`, `boolean` and `select` ship now, before any setting uses the last two, each one file per app part. Why: the Settings page is built finished, not shaped by its one setting (engineering, Built to expand). (user)
+- The single row is created by the api on first read, as a system write (decisions D26).
+- Rejected: adding kinds when a setting first needs one (D22), because the page would be rebuilt as each arrives. (user)

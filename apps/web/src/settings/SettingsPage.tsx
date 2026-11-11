@@ -1,84 +1,72 @@
-import {
-  parseSettingsPatch,
-  type SettingDefinition,
-  type SettingKey,
-  type Settings,
-  settingDefinitions,
-} from "@jobtracker/shared";
-import { useState } from "react";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { type Settings, settingDefinitions } from "@jobtracker/shared";
+import { useCallback, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { useSettings, useUpdateSettings } from "./api";
-import { type SettingsSection, settingsSections } from "./sections";
+import { type SettingsSectionLayout, settingsLayout } from "./layout";
+import { SettingsCard } from "./SettingsCard";
 
 export function SettingsPage() {
   const settings = useSettings();
+  const [dirtyCards, setDirtyCards] = useState<ReadonlySet<string>>(new Set());
+
+  const markDirty = useCallback((cardId: string, dirty: boolean) => {
+    setDirtyCards((current) => {
+      if (current.has(cardId) === dirty) return current;
+      const next = new Set(current);
+      if (dirty) next.add(cardId);
+      else next.delete(cardId);
+      return next;
+    });
+  }, []);
 
   return (
-    <div className="mx-auto w-full max-w-2xl p-6">
-      <h1 className="text-2xl font-semibold">Settings</h1>
-      {settings.isPending && <Skeleton className="mt-6 h-24" />}
-      {settings.isError && <p className="mt-6 text-destructive">{settings.error.message}</p>}
-      {settings.data && (
-        <div className="mt-6 flex flex-col gap-8">
-          {settingsSections.map((section) => (
-            <SectionFields key={section.title} section={section} settings={settings.data} />
-          ))}
-        </div>
-      )}
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-10 p-4 sm:p-6">
+      <header>
+        <h1 className="text-2xl font-semibold">Settings</h1>
+        <p className="mt-1 text-muted-foreground">How JobTracker works for you.</p>
+      </header>
+      {settings.isPending && <Skeleton className="h-40" />}
+      {settings.isError && <p className="text-destructive">{settings.error.message}</p>}
+      {settings.data &&
+        settingsLayout.map((section) => (
+          <SettingsSection key={section.id} section={section} settings={settings.data} onDirtyChange={markDirty} />
+        ))}
+      <UnsavedChangesGuard when={dirtyCards.size > 0} />
     </div>
   );
 }
 
-function SectionFields({ section, settings }: { section: SettingsSection; settings: Settings }) {
-  return (
-    <FieldSet>
-      <FieldLegend>{section.title}</FieldLegend>
-      <FieldGroup>
-        {section.keys.map((key) => (
-          <IntegerField key={`${key}:${settings[key]}`} settingKey={key} value={settings[key]} />
-        ))}
-      </FieldGroup>
-    </FieldSet>
-  );
+interface SettingsSectionProps {
+  section: SettingsSectionLayout;
+  settings: Settings;
+  onDirtyChange: (cardId: string, dirty: boolean) => void;
 }
 
-function IntegerField({ settingKey, value }: { settingKey: SettingKey; value: number }) {
-  const definition: SettingDefinition = settingDefinitions[settingKey];
+function SettingsSection({ section, settings, onDirtyChange }: SettingsSectionProps) {
   const update = useUpdateSettings();
-  const [draft, setDraft] = useState(String(value));
-  const [invalid, setInvalid] = useState<string | null>(null);
-  const id = `setting-${settingKey}`;
-  const error = invalid ?? update.error?.message;
-
-  function commit() {
-    if (draft === String(value)) return;
-    const patch = parseSettingsPatch(settingDefinitions, { [settingKey]: draft === "" ? Number.NaN : Number(draft) });
-    if (!patch.ok) return setInvalid(patch.message);
-    setInvalid(null);
-    update.mutate(patch.value);
-  }
 
   return (
-    <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={id}>{definition.label}</FieldLabel>
-      <Input
-        id={id}
-        type="number"
-        inputMode="numeric"
-        min={definition.min}
-        max={definition.max}
-        step={1}
-        className="w-32"
-        value={draft}
-        aria-invalid={error ? true : undefined}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => event.key === "Enter" && commit()}
-      />
-      {definition.unit && <FieldDescription>In {definition.unit}.</FieldDescription>}
-      <FieldError>{error}</FieldError>
-    </Field>
+    <section aria-labelledby={`settings-${section.id}`} className="flex flex-col gap-4">
+      <div>
+        <h2 id={`settings-${section.id}`} className="text-lg font-semibold">
+          {section.title}
+        </h2>
+        {section.description && <p className="text-sm text-muted-foreground">{section.description}</p>}
+      </div>
+      {section.cards.map((card) => (
+        <SettingsCard
+          key={card.id}
+          id={card.id}
+          title={card.title}
+          description={card.description}
+          definitions={settingDefinitions}
+          keys={card.keys}
+          values={settings}
+          onSave={(patch) => update.mutateAsync(patch)}
+          onDirtyChange={onDirtyChange}
+        />
+      ))}
+    </section>
   );
 }

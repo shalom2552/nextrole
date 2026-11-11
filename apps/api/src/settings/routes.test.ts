@@ -15,19 +15,20 @@ test("settings start at their defaults", async () => {
   const response = await testApp.app.inject({ method: "GET", url: "/api/settings" });
 
   expect(response.statusCode).toBe(200);
-  expect(response.json()).toEqual({});
+  expect(response.json()).toEqual({ journalRetentionDays: 30 });
 });
 
-test("an empty patch leaves settings as they are", async () => {
-  const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: {} });
+test("a patch updates the settings it names", async () => {
+  const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { journalRetentionDays: 90 } });
 
   expect(response.statusCode).toBe(200);
-  expect(response.json()).toEqual({});
+  expect(response.json().data).toEqual({ journalRetentionDays: 90 });
+  expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json()).toEqual({ journalRetentionDays: 90 });
 });
 
 test("an invalid patch is rejected with a message", async () => {
-  const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { theme: "dark" } });
+  const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { journalRetentionDays: 0 } });
 
   expect(response.statusCode).toBe(400);
-  expect(response.json()).toEqual({ message: "Unknown setting: theme." });
+  expect(response.json()).toEqual({ message: "Keep undo history must be a whole number from 1 to 3650." });
 });

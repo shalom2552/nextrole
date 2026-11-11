@@ -1,6 +1,7 @@
-import type { Settings, SettingsPatchOf, settingDefinitions } from "@jobtracker/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Settings, SettingsPatch, Written } from "@jobtracker/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../api/client";
+import { useUndoableMutation } from "../undo/undo";
 
 const settingsKey = ["settings"];
 
@@ -10,9 +11,9 @@ export function useSettings() {
 
 export function useUpdateSettings() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (patch: SettingsPatchOf<typeof settingDefinitions>) =>
-      apiRequest<Settings>("/api/settings", { method: "PATCH", body: patch }),
-    onSuccess: (settings) => queryClient.setQueryData(settingsKey, settings),
+  return useUndoableMutation({
+    mutationFn: (patch: SettingsPatch) =>
+      apiRequest<Written<Settings>>("/api/settings", { method: "PATCH", body: patch }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: settingsKey }),
   });
 }

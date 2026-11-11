@@ -1,0 +1,50 @@
+import { type SettingDefinition, type SettingValue, settingValueError } from "./kinds.js";
+
+export type SettingDefinitions = Readonly<Record<string, SettingDefinition>>;
+
+export type SettingsOf<D extends SettingDefinitions> = { [K in keyof D]: SettingValue<D[K]> };
+
+export type SettingsPatchOf<D extends SettingDefinitions> = Partial<SettingsOf<D>>;
+
+export type SettingsPatchResult<D extends SettingDefinitions> =
+  | { ok: true; value: SettingsPatchOf<D> }
+  | { ok: false; message: string; errors: Partial<Record<string, string>> };
+
+export function defineSettings<const D extends SettingDefinitions>(definitions: D): D {
+  for (const [key, definition] of Object.entries(definitions)) {
+    const error = settingValueError(definition, definition.default);
+    if (error) throw new Error(`setting ${key} has an invalid default: ${error}`);
+  }
+  return definitions;
+}
+
+export function parseSettingsPatch<D extends SettingDefinitions>(definitions: D, input: unknown): SettingsPatchResult<D> {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    return { ok: false, message: "Settings must be an object.", errors: {} };
+  }
+  const errors: Record<string, string> = {};
+  for (const [key, value] of Object.entries(input)) {
+    const definition = Object.hasOwn(definitions, key) ? definitions[key] : undefined;
+    const error = definition ? settingValueError(definition, value) : `Unknown setting: ${key}.`;
+    if (error) errors[key] = error;
+  }
+  const messages = Object.values(errors);
+  if (messages.length > 0) return { ok: false, message: messages.join(" "), errors };
+  return { ok: true, value: input as SettingsPatchOf<D> };
+}
+
+export const settingDefinitions = defineSettings({
+  journalRetentionDays: {
+    kind: "integer",
+    label: "Keep undo history",
+    description: "Changes older than this can no longer be undone.",
+    unit: "days",
+    min: 1,
+    max: 3650,
+    default: 30,
+  },
+});
+
+export type Settings = SettingsOf<typeof settingDefinitions>;
+export type SettingsPatch = SettingsPatchOf<typeof settingDefinitions>;
+export type SettingKey = keyof Settings & string;

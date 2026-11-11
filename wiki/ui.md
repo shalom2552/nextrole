@@ -23,14 +23,21 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 
 | Piece | Where | Use for |
 | --- | --- | --- |
+| AlertDialog | `apps/web/src/components/ui/alert-dialog.tsx` | confirmations that need an answer |
 | Button | `apps/web/src/components/ui/button.tsx` | every button and icon button |
+| Card | `apps/web/src/components/ui/card.tsx` | grouped content with header and footer |
 | Field | `apps/web/src/components/ui/field.tsx` | form fields: label, description, error, field sets |
 | Input | `apps/web/src/components/ui/input.tsx` | single-line text entry |
+| InputGroup | `apps/web/src/components/ui/input-group.tsx` | inputs with a unit or button attached |
 | Label | `apps/web/src/components/ui/label.tsx` | labels outside a Field |
+| Select | `apps/web/src/components/ui/select.tsx` | picking one of fixed choices |
 | Separator | `apps/web/src/components/ui/separator.tsx` | dividers |
 | Sheet | `apps/web/src/components/ui/sheet.tsx` | side panels; mobile sidebar |
 | Sidebar | `apps/web/src/components/ui/sidebar.tsx` | app navigation only |
 | Skeleton | `apps/web/src/components/ui/skeleton.tsx` | loading placeholders |
+| Sonner (Toaster) | `apps/web/src/components/ui/sonner.tsx` | toasts; mounted once by UndoProvider; icon colours per type in `index.css` |
+| Switch | `apps/web/src/components/ui/switch.tsx` | on/off settings |
+| Textarea | `apps/web/src/components/ui/textarea.tsx` | multi-line text entry (also used by InputGroup) |
 | Tooltip | `apps/web/src/components/ui/tooltip.tsx` | labels on icon buttons |
 
 ## App pieces
@@ -39,12 +46,14 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | --- | --- | --- |
 | AppShell | `apps/web/src/shell/AppShell.tsx` | the page frame and sidebar nav |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |
+| SettingsCard | `apps/web/src/settings/SettingsCard.tsx` | every group of settings; rows by kind, Cancel and Save |
+| Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows the toast; `UndoProvider` binds Ctrl+Z |
+| UnsavedChangesGuard | `apps/web/src/components/UnsavedChangesGuard.tsx` | any form with a Save: asks before leaving with edits |
 
 ## Planned shared pieces
 
 Built once by the issue named, then reused everywhere. Move a row up to "App pieces" when it lands.
 
-- Undo toast: #61
 - Option list editor and Palette picker: #63
 - Rich-text editor: #64; @mention completion: #65
 - Relation picker and shared record search: #12

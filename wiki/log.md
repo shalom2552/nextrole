@@ -68,3 +68,10 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 ## [2026-11-11] work | settings store
 - Issue #62 done before #61 at the user's call (#61 reads journal retention from settings); decisions D22 (settings declared in shared), D23 (TanStack Query).
 - Trap: the dev `api` applies a migration as soon as it is generated; recorded in docs/agents/development.md "Migrations".
+
+## [2026-11-11] work | change journal
+- Issue #61: decisions D24 (generic journal trigger, stack undo without redo); undo toast moved to ui "App pieces".
+- Traps in docs/agents/development.md: cascade journal order, unjournaled raw writes, Sonner's global toast store in tests.
+- User: build each piece finished even with one item (engineering "Built to expand"); Settings reworked to sections, cards and Save (decisions D25); strict journal (decisions D26).
+- bugs page created: B1 (test database teardown).
+- tech-debt page created: undo and unique keys. decisions D27 supersedes D22 (setting kinds ship complete).

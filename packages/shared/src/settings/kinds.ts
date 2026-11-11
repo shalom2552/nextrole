@@ -1,0 +1,29 @@
+import { type BooleanSetting, booleanError } from "./boolean.js";
+import { type IntegerSetting, integerError } from "./integer.js";
+import { type SelectSetting, selectError } from "./select.js";
+
+export type { BooleanSetting } from "./boolean.js";
+export type { IntegerSetting } from "./integer.js";
+export type { SelectOption, SelectSetting } from "./select.js";
+
+export type SettingDefinition = IntegerSetting | BooleanSetting | SelectSetting;
+export type SettingKind = SettingDefinition["kind"];
+export type SettingOfKind<K extends SettingKind> = Extract<SettingDefinition, { kind: K }>;
+
+export type SettingValue<D extends SettingDefinition> = D extends IntegerSetting
+  ? number
+  : D extends BooleanSetting
+    ? boolean
+    : D extends { kind: "select"; options: readonly { value: infer V }[] }
+      ? V
+      : never;
+
+const valueErrors: { [K in SettingKind]: (definition: SettingOfKind<K>, value: unknown) => string | null } = {
+  integer: integerError,
+  boolean: booleanError,
+  select: selectError,
+};
+
+export function settingValueError(definition: SettingDefinition, value: unknown): string | null {
+  return (valueErrors[definition.kind] as (definition: SettingDefinition, value: unknown) => string | null)(definition, value);
+}

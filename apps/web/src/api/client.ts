@@ -1,14 +1,7 @@
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-  }
-}
+export class ApiError extends Error {}
 
 interface ApiRequest {
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PATCH";
   body?: unknown;
 }
 
@@ -20,7 +13,7 @@ export async function apiRequest<T>(path: string, { method = "GET", body }: ApiR
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new ApiError(payload?.message ?? `Request failed (${response.status}).`, response.status);
+    throw new ApiError(payload?.message ?? `Request failed (${response.status}).`);
   }
   return payload as T;
 }

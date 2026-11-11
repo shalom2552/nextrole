@@ -1,0 +1,245 @@
+import { generateDrizzleJson, generateMigration } from "drizzle-kit/api";
+import { asc, eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { pgTable, text, uuid } from "drizzle-orm/pg-core";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { baseColumns } from "../db/columns.js";
+import { createTestDatabase, type TestDatabase } from "../db/test-database.js";
+import { installJournal } from "./install.js";
+import { createJournal, type Journal, withoutJournal } from "./journal.js";
+import { changeRows, changes } from "./tables.js";
+
+const orgs = pgTable("orgs", { ...baseColumns(), name: text("name").notNull() });
+const people = pgTable("people", {
+  ...baseColumns(),
+  name: text("name").notNull(),
+  orgId: uuid("org_id")
+    .notNull()
+    .references(() => orgs.id, { onDelete: "cascade" }),
+});
+const memos = pgTable("memos", {
+  ...baseColumns(),
+  body: text("body").notNull(),
+  orgId: uuid("org_id").references(() => orgs.id, { onDelete: "set null" }),
+});
+const badges = pgTable("badges", {
+  ...baseColumns(),
+  orgId: uuid("org_id")
+    .notNull()
+    .references(() => orgs.id),
+});
+const fixtureTables = [orgs, people, memos, badges];
+
+let testDatabase: TestDatabase;
+let pool: pg.Pool;
+let db: ReturnType<typeof drizzle>;
+let retentionDays = 30;
+let journal: Journal;
+
+beforeAll(async () => {
+  testDatabase = await createTestDatabase();
+  pool = new pg.Pool(testDatabase.config);
+  db = drizzle({ client: pool });
+  const schema = { orgs, people, memos, badges, changes, changeRows };
+  for (const statement of await generateMigration(generateDrizzleJson({}), generateDrizzleJson(schema))) {
+    await pool.query(statement);
+  }
+  await installJournal(db, fixtureTables);
+  journal = createJournal(db, { tables: fixtureTables, retentionDays: async () => retentionDays });
+});
+
+afterAll(async () => {
+  await pool.end();
+  await testDatabase.drop();
+});
+
+beforeEach(async () => {
+  retentionDays = 30;
+  await db.delete(changes);
+  await withoutJournal(db, async (tx) => {
+    await tx.delete(badges);
+    await tx.delete(orgs);
+    await tx.delete(memos);
+  });
+});
+
+async function snapshot() {
+  return {
+    orgs: await db.select().from(orgs).orderBy(asc(orgs.name)),
+    people: await db.select().from(people).orderBy(asc(people.name)),
+    memos: await db.select().from(memos).orderBy(asc(memos.body)),
+  };
+}
+
+function seedAcme() {
+  return withoutJournal(db, async (tx) => {
+    const [acme] = await tx.insert(orgs).values({ name: "Acme" }).returning();
+    if (!acme) throw new Error("no org");
+    await tx.insert(people).values([
+      { name: "Noa", orgId: acme.id },
+      { name: "Dan", orgId: acme.id },
+    ]);
+    await tx.insert(memos).values({ body: "Met at meetup", orgId: acme.id });
+    return acme;
+  });
+}
+
+async function backdate(id: string, days: number) {
+  await db
+    .update(changes)
+    .set({ createdAt: sql`now() - make_interval(days => ${days})` })
+    .where(eq(changes.id, id));
+}
+
+function changeId(written: { change: { id: string } | null }): string {
+  if (!written.change) throw new Error("expected a change");
+  return written.change.id;
+}
+
+test("undo of an edit restores the before state", async () => {
+  const acme = await seedAcme();
+  const before = await snapshot();
+
+  const written = await journal.record("Renamed Acme", (tx) =>
+    tx.update(orgs).set({ name: "Acme Corp" }).where(eq(orgs.id, acme.id)),
+  );
+  expect(written.change?.label).toBe("Renamed Acme");
+  expect((await snapshot()).orgs[0]?.name).toBe("Acme Corp");
+
+  expect(await journal.undo(changeId(written))).toEqual({ ok: true, change: written.change });
+  expect(await snapshot()).toEqual(before);
+});
+
+test("undo of a delete restores the row and what it cascaded to", async () => {
+  const acme = await seedAcme();
+  const before = await snapshot();
+
+  const written = await journal.record("Deleted Acme", (tx) => tx.delete(orgs).where(eq(orgs.id, acme.id)));
+  const after = await snapshot();
+  expect(after.orgs).toEqual([]);
+  expect(after.people).toEqual([]);
+  expect(after.memos[0]?.orgId).toBeNull();
+
+  expect(await journal.undo(changeId(written))).toMatchObject({ ok: true });
+  expect(await snapshot()).toEqual(before);
+});
+
+test("undo of a bulk change restores every row it touched", async () => {
+  const acme = await seedAcme();
+  const [globex] = await withoutJournal(db, (tx) => tx.insert(orgs).values({ name: "Globex" }).returning());
+  const before = await snapshot();
+
+  const written = await journal.record("Bulk edit", async (tx) => {
+    await tx.update(people).set({ name: sql`${people.name} || ' (left)'` });
+    await tx.insert(orgs).values([{ name: "Initech" }, { name: "Umbrella" }]);
+    await tx.delete(orgs).where(eq(orgs.id, globex?.id ?? ""));
+    await tx.update(memos).set({ orgId: null }).where(eq(memos.orgId, acme.id));
+  });
+
+  expect(await journal.undo(changeId(written))).toMatchObject({ ok: true });
+  expect(await snapshot()).toEqual(before);
+});
+
+test("a change that writes nothing has nothing to undo", async () => {
+  const written = await journal.record("Nothing", async (tx) => {
+    await tx.update(orgs).set({ name: "x" }).where(eq(orgs.name, "missing"));
+    return 42;
+  });
+
+  expect(written).toEqual({ data: 42, change: null });
+});
+
+test("undo is refused when a row changed since, and nothing is restored", async () => {
+  const acme = await seedAcme();
+  const written = await journal.record("Renamed Acme", (tx) =>
+    tx.update(orgs).set({ name: "Acme Corp" }).where(eq(orgs.id, acme.id)),
+  );
+  await journal.record("Renamed again", (tx) => tx.update(orgs).set({ name: "Acme Inc" }).where(eq(orgs.id, acme.id)));
+  const current = await snapshot();
+
+  expect(await journal.undo(changeId(written))).toMatchObject({ ok: false, reason: "conflict" });
+  expect(await snapshot()).toEqual(current);
+});
+
+test("undo is refused when it would also change rows outside the change", async () => {
+  const created = await journal.record("Created Acme", async (tx) => {
+    const [acme] = await tx.insert(orgs).values({ name: "Acme" }).returning();
+    return acme;
+  });
+  await journal.record("Added Noa", (tx) => tx.insert(people).values({ name: "Noa", orgId: created.data?.id ?? "" }));
+  const current = await snapshot();
+
+  expect(await journal.undo(changeId(created))).toMatchObject({ ok: false, reason: "conflict" });
+  expect(await snapshot()).toEqual(current);
+});
+
+test("undoing the latest steps back one change at a time", async () => {
+  const first = await journal.record("Created Acme", (tx) => tx.insert(orgs).values({ name: "Acme" }));
+  const second = await journal.record("Created Globex", (tx) => tx.insert(orgs).values({ name: "Globex" }));
+
+  expect(await journal.undoLatest()).toEqual({ ok: true, change: second.change });
+  expect(await journal.undoLatest()).toEqual({ ok: true, change: first.change });
+  expect(await journal.undoLatest()).toMatchObject({ ok: false, reason: "not_found" });
+  expect((await snapshot()).orgs).toEqual([]);
+});
+
+test("a change is undone at most once", async () => {
+  const written = await journal.record("Created Acme", (tx) => tx.insert(orgs).values({ name: "Acme" }));
+
+  await journal.undo(changeId(written));
+
+  expect(await journal.undo(changeId(written))).toMatchObject({ ok: false, reason: "already_undone" });
+});
+
+test("an unknown change cannot be undone", async () => {
+  expect(await journal.undo("0190e0a0-0000-7000-8000-000000000000")).toMatchObject({ ok: false, reason: "not_found" });
+  expect(await journal.undo("not-a-uuid")).toMatchObject({ ok: false, reason: "not_found" });
+});
+
+test("changes older than the retention setting are dropped", async () => {
+  const old = await journal.record("Created Acme", (tx) => tx.insert(orgs).values({ name: "Acme" }));
+  await backdate(changeId(old), 3);
+  retentionDays = 2;
+
+  await journal.record("Created Globex", (tx) => tx.insert(orgs).values({ name: "Globex" }));
+
+  expect(await journal.undo(changeId(old))).toMatchObject({ ok: false, reason: "not_found" });
+});
+
+test("a change past the retention setting cannot be undone, even before it is dropped", async () => {
+  const old = await journal.record("Created Acme", (tx) => tx.insert(orgs).values({ name: "Acme" }));
+  await backdate(changeId(old), 3);
+  retentionDays = 2;
+
+  expect(await journal.undo(changeId(old))).toMatchObject({ ok: false, reason: "not_found" });
+  expect(await journal.undoLatest()).toMatchObject({ ok: false, reason: "not_found" });
+});
+
+test("a write to a journaled table outside a change is refused", async () => {
+  await expect(db.insert(orgs).values({ name: "Acme" })).rejects.toThrow();
+  expect((await snapshot()).orgs).toEqual([]);
+});
+
+test("undo is refused, not failed, when a later row still references what it would delete", async () => {
+  const created = await journal.record("Created Acme", async (tx) => {
+    const [acme] = await tx.insert(orgs).values({ name: "Acme" }).returning();
+    return acme;
+  });
+  await journal.record("Added badge", (tx) => tx.insert(badges).values({ orgId: created.data?.id ?? "" }));
+
+  expect(await journal.undo(changeId(created))).toMatchObject({ ok: false, reason: "conflict" });
+  expect((await snapshot()).orgs).toHaveLength(1);
+});
+
+test("two undo-latest calls at once undo two different changes", async () => {
+  const first = await journal.record("Created Acme", (tx) => tx.insert(orgs).values({ name: "Acme" }));
+  const second = await journal.record("Created Globex", (tx) => tx.insert(orgs).values({ name: "Globex" }));
+
+  const results = await Promise.all([journal.undoLatest(), journal.undoLatest()]);
+
+  expect(results.map((result) => (result.ok ? result.change.id : result.reason)).toSorted()).toEqual(
+    [changeId(first), changeId(second)].toSorted(),
+  );
+  expect((await snapshot()).orgs).toEqual([]);
+});

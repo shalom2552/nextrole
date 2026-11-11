@@ -1,0 +1,17 @@
+import type { SettingBase } from "./base.js";
+
+export interface SelectOption<Value extends string = string> {
+  value: Value;
+  label: string;
+}
+
+export interface SelectSetting<Value extends string = string> extends SettingBase {
+  kind: "select";
+  options: readonly SelectOption<Value>[];
+  default: NoInfer<Value>;
+}
+
+export function selectError(definition: SelectSetting, value: unknown): string | null {
+  const valid = definition.options.some((option) => option.value === value);
+  return valid ? null : `${definition.label} must be one of its choices.`;
+}

@@ -15,6 +15,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 - A new feature slots in with minimal changes to existing code. (user)
 - When a feature would need wide edits to existing code, a boundary is missing: propose adding it instead of spreading the change. (user)
+- Build each piece finished, even when it holds one item today: the structure, layout and behaviour it will have when full, with an obvious place to add the next item. Never a minimal stand-in shaped by today's content. (user)
 - Design for the finished app, not the current phase: model now what later phases will need, and assume planned features exist. No interim shapes or "if it exists yet" branches that a later phase must rework. (user)
 
 ## Reuse before build
@@ -48,7 +49,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - Commit messages are a subject line only; the one exception is `Closes #<n>` in the body (see Roadmap upkeep). (user)
 - Frontend conventions (nav lists, `shell/`, shadcn via CLI only, `.browser/` scratch): docs/agents/development.md "UI" and "Browser checks".
 - Entity-type registry, its api and web parts, and `baseColumns()` on every table: docs/agents/development.md "Entity types" and "Migrations".
-- Settings and web server data: docs/agents/development.md "Settings" and "Server data (web)".
+- Settings, undo and web server data: docs/agents/development.md "Settings", "Change journal (undo)" and "Server data (web)".
 
 ## Environment
 

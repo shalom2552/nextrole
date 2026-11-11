@@ -50,7 +50,7 @@ docker compose run --rm browser npx playwright screenshot --device "Pixel 7" htt
 docker compose run --rm browser node .browser/<script>.mjs
 ```
 
-The app is at `http://web:5173` from inside `browser`. Put scripts and screenshots in `.browser/` (gitignored); scripts there can `import { chromium, devices } from "playwright"`. Starts `web` if it is not running. The first run pulls a large image.
+Browser checks act on the live app and its real data. Undo only changes the script itself made (one Ctrl+Z per save it made, or the toast's Undo); Ctrl+Z beyond that undoes the user's own changes. The app is at `http://web:5173` from inside `browser`. Put scripts and screenshots in `.browser/` (gitignored); scripts there can `import { chromium, devices } from "playwright"`. Starts `web` if it is not running. The first run pulls a large image.
 
 ## Entity types
 
@@ -61,11 +61,25 @@ The app is at `http://web:5173` from inside `browser`. Put scripts and screensho
 
 ## Settings
 
-- One typed single-row `settings` table (decisions D19, D22). Each setting is declared once in `settingDefinitions` (`packages/shared/src/settings.ts`): kind, label, unit, bounds, default.
-- From that entry: the api column (`settingColumns` in `apps/api/src/settings/columns.ts`, spread in `schema.ts`), validation (`parseSettingsPatch`, used by api and web) and the form field on the Settings page.
-- Add a setting: one entry in `settingDefinitions`, its key in a section of `settingsSections` (`apps/web/src/settings/sections.ts`), then `db:generate` (see "Migrations"). A feature with no section yet adds one there.
-- Api: `GET /api/settings`, `PATCH /api/settings` (partial, 400 with `message` on invalid). The row is created on first read, so migrations never seed it.
-- A new setting kind needs a case in `parseSettingsPatch`, `settingColumns` and the Settings page field.
+One typed single-row `settings` table (decisions D19, D27), shown on one Settings page of sections and cards (decisions D25).
+
+- Each setting is declared once in `settingDefinitions` (`packages/shared/src/settings/settings.ts`): kind, label, description, default, plus its kind's fields (unit and bounds, or options). `defineSettings` throws on an invalid default.
+- From that entry: the api column (`settingColumns`, `apps/api/src/settings/columns.ts`), validation (`parseSettingsPatch`, used by api and web) and the control on the page.
+- Placement: `settingsLayout` (`apps/web/src/settings/layout.ts`), sections of cards of keys. A test fails if a setting is not on the page exactly once.
+- Add a setting: one entry in `settingDefinitions`, its key in a card of `settingsLayout` (or a new card or section there), then `db:generate` (see "Migrations").
+- Kinds: `integer`, `boolean`, `select` (decisions D27). A new kind is: its file in `packages/shared/src/settings/` (definition type and value check), its entries in `kinds.ts` (`SettingDefinition`, `SettingValue`, `valueErrors`, exports), a column in `columnByKind` (api), and a control file plus its entry in `controlByKind` (`apps/web/src/settings/controls/`). The two maps are typed per kind, so a missing entry fails typecheck.
+- Each card saves on its own (Save, Cancel), one undo step per save. `UnsavedChangesGuard` asks before leaving with unsaved edits.
+- Api: `GET /api/settings`, `PATCH /api/settings` (partial, 400 with `message` on invalid). The row is created on first read, as a system write.
+
+## Change journal (undo)
+
+Every change is undoable (decisions D15, D24, D26). Code: `apps/api/src/journal/`.
+
+- `database.migrate()` applies migrations, then `installJournal` puts the generic `journal_row` trigger on every table in `journaledTables` (`apps/api/src/db/journaled-tables.ts`: all of `schema.ts` except `changes` and `change_rows`). A new table is journaled with no extra step; it must spread `baseColumns()` (the trigger reads `id`).
+- Api writes go through `journal.record(label, (tx) => ...)`: one transaction, one change, one undo step, whatever it touches (cascades, bulk). The label is the toast text. It returns `Written<T>` (`{ data, change }`, `packages/shared/src/changes.ts`); the route returns that as is. `change` is null when nothing was written.
+- Strict: any other write to a journaled table fails (`JT002`). System writes nobody should undo (a missing default row) use `withoutJournal(db, (tx) => ...)`. Migrations run on their own connection with `jobtracker.unjournaled=on`, so they may seed rows. By hand in psql: `SET jobtracker.unjournaled = on;` first.
+- Undo: `POST /api/changes/:id/undo` and `POST /api/changes/undo-latest` (200 `{ undone }`, 404 or 409 with `message`). Refused when a row changed since, when undoing would touch rows outside the change, or when other rows still reference what it would delete. Changes past `journalRetentionDays` cannot be undone and are dropped on the next change.
+- Web: every write uses `useUndoableMutation` (`apps/web/src/undo/undo.tsx`), which shows the undo toast. `UndoProvider` (in `App.tsx`) binds Ctrl+Z outside text fields and invalidates all queries after an undo. A write's `onSuccess` invalidates its queries rather than writing the cache, so a late response cannot overwrite an undo.
 
 ## Server data (web)
 
@@ -75,7 +89,7 @@ The app is at `http://web:5173` from inside `browser`. Put scripts and screensho
 
 ## UI
 
-- Workspace pages: `apps/web/src/workspace.ts`. Sidebar footer (Settings): `footer` in `createAppRouter`. A `NavItem` with `page` gets that component; without, a `PlaceholderPage`. Entities nav: `entityNav` in `apps/web/src/entities.ts`, built from the entity-type registry. `createAppRouter` in `apps/web/src/router.tsx` builds both the routes and the sidebar from these two lists.
+- Workspace pages: `apps/web/src/workspace.ts`. Sidebar footer (Settings): `footerPages` in `apps/web/src/footer.ts`. A `NavItem` with `page` gets that component; without, a `PlaceholderPage`. Entities nav: `entityNav` in `apps/web/src/entities.ts`, built from the entity-type registry. `createAppRouter` in `apps/web/src/router.tsx` builds the routes and the sidebar from these three lists.
 - shadcn/ui components go in `apps/web/src/components/ui` through the CLI, never by hand: `docker compose run --rm deps npx shadcn@latest add <component> -c apps/web`. That folder is excluded from lint (`biome.json`) because it is generated.
 - Dark only: `class="dark"` and `color-scheme` meta in `apps/web/index.html`.
 - The `@/` alias is in both `apps/web/tsconfig.json` (read by the shadcn CLI) and `apps/web/tsconfig.app.json` (read by `tsc` and Vite's `tsconfigPaths`). Change both together.
@@ -96,7 +110,7 @@ docker compose run --rm deps npm run db:generate -w @jobtracker/api
 
 Commit the generated files. `api` watches `apps/api/drizzle/` and applies them on reload.
 
-Never hand-edit a generated migration: the running `api` applies it the moment `db:generate` writes it, so a later edit never runs on the dev database. Put data a table needs at runtime in the api (as the settings row is), or generate a separate `--custom` migration before the stack is up.
+Never hand-edit a generated migration: the running `api` applies it the moment `db:generate` writes it, so a later edit never runs on the dev database. Seed data goes in its own `--custom` migration, generated while `api` is stopped.
 
 ## Traps
 
@@ -110,10 +124,13 @@ Never hand-edit a generated migration: the running `api` applies it the moment `
 - `tailscale serve` keeps the browser's `Host` header, so Vite answers 403 "Blocked request" unless the host is allowed. `ALLOWED_HOSTS` on `web` in `compose.yaml` (comma separated) sets Vite's `allowedHosts`: the tailnet suffix, and `web` for the `browser` service.
 - The `playwright` version in root `package.json` must equal the `browser` image tag in `compose.yaml`; the image ships browsers for that version only. Bump both together.
 - `browser` runs as uid 1000 so screenshots are owned by the host user; the image's own `pwuser` is uid 1001 and cannot write to the repo.
-- jsdom has no `matchMedia` or `scrollTo`; `apps/web/src/test-setup.ts` stubs them for the sidebar and router.
+- jsdom has no `matchMedia`, `scrollTo`, `scrollIntoView` or pointer capture; `apps/web/src/test-setup.ts` stubs them for the sidebar, router and Radix Select.
 - The image's default iptables backend fails on nftables hosts ("can't initialize iptables table `filter'" in `tailscale status`). `TS_DEBUG_FIREWALL_MODE=auto` makes Tailscale detect the host's backend; this is the fix, not a workaround.
 - The service worker answers navigations with `index.html`. `navigateFallbackDenylist` keeps `/api/` out of it; a new non-SPA path prefix needs adding there too.
 - The dev service worker precaches only `index.html`, with a new revision on each `web` start. Edits in `src/` load as usual; an `index.html` edit shows only after `docker compose restart web` and one reload.
 - In dev, vite-plugin-pwa skips the head links from `pwaAssets` (theme-color meta, apple-touch-icon). Android install needs only the manifest; browsers still find `/favicon.ico`.
 - Service workers need a secure context, and `http://web:5173` is not one. A browser check of the SW needs `chromium.launchPersistentContext(dir, { channel: "chromium", args: ["--unsafely-treat-insecure-origin-as-secure=http://web:5173"] })`; plain `launch` ignores the flag.
+- Postgres journals a cascade's parent row before the rows its foreign keys delete or null (the RI trigger's writes fire after the outer statement's triggers). Undo therefore orders by foreign key rank, not journal order (`revert` in `apps/api/src/journal/journal.ts`). A foreign key cycle between tables throws at startup; a self-referencing table restores in journal order.
+- A journaled row edited outside a change (psql with the unjournaled flag) can no longer be undone (409): its state no longer matches the journal.
+- Sonner keeps toasts in a module-level store and replays active ones to a new `Toaster`; `apps/web/src/test-setup.ts` dismisses them after each test.
 - A dump sets table owners to `POSTGRES_USER`. Restore with the same `POSTGRES_USER`, or `psql -v ON_ERROR_STOP=1` aborts.
