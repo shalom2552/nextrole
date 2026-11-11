@@ -25,15 +25,15 @@ Date: 2026-11-11 · Status: accepted
 - PWA: vite-plugin-pwa, app shell caching only, no offline data. (user)
 - Serving: Tailscale sidecar container with declarative `tailscale serve` HTTPS; app ports bound to 127.0.0.1 only. (user)
 - One Docker stack for building and daily use, reachable on the tailnet, so changes can be tested from the phone. Can split into dev and prod stacks later. (user)
-- Tailscale state lives in an `external` named volume so `docker compose down -v` keeps node identity and cert. Why: lost state means a new Let's Encrypt cert per restart; code-vault hit the 5 certs per hostname per week limit this way (as of 2026-05-25).
+- Tailscale state lives in an `external` named volume so `docker compose down -v` keeps node identity and cert. Why: lost state means a new Let's Encrypt cert per restart; an earlier setup hit the 5 certs per hostname per week limit this way (as of 2026-05-25).
 - Tailscale login is interactive in the browser, once; no auth key in `.env`, no ephemeral nodes. (user)
-- `TS_ACCEPT_DNS=false`, and in-container calls use `127.0.0.1`. Why: in code-vault, Tailscale's DNS rewrite made `localhost` resolve to `::1` and broke the health check.
-- Why: one language means each schema is defined once (engineering, Single source of truth); React has the best maintained libraries for kanban, week board, tables and command palette; the Tailscale setup is already proven in door-panel and code-vault. (user)
+- `TS_ACCEPT_DNS=false`, and in-container calls use `127.0.0.1`. Why: in an earlier setup, Tailscale's DNS rewrite made `localhost` resolve to `::1` and broke the health check.
+- Why: one language means each schema is defined once (engineering, Single source of truth); React has the best maintained libraries for kanban, week board, tables and command palette; the Tailscale setup is already proven in earlier setups. (user)
 - Rejected: Next.js, because SSR buys nothing behind a tailnet. SvelteKit, because of a thinner library ecosystem.
 - Rejected: Mantine and MUI, because of a generic look and less control over shared components.
 - Rejected: Hono and tRPC, because Fastify is more mature and handles Document uploads well. Python FastAPI, because two languages duplicate types.
 - Rejected: SQLite, because stats, search (pg_trgm) and saved views (JSONB) favour PostgreSQL. Prisma and Kysely, because Drizzle keeps the schema in TypeScript as the single source.
-- Rejected: Tailscale inside the app container (door-panel, code-vault), because it mixes infrastructure into the app image. Host `tailscale serve`, because it lives outside the repo.
+- Rejected: Tailscale inside the app container, because it mixes infrastructure into the app image. Host `tailscale serve`, because it lives outside the repo.
 - Rejected: separate dev and prod stacks for now, because one stack is simpler and the user wants phone testing during development.
 
 ## D5 Lint with Biome; test with Vitest, Testing Library and jsdom
