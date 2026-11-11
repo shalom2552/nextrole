@@ -31,6 +31,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 - Significant choices are proposed (options, trade-offs, recommendation) and approved before implementation. (user)
 - An approved choice is recorded in `decisions` with its reasoning. (user)
+- Explain options in plain terms: what each one is, what changes for the user, then a recommendation. The user may not know the tooling. (user)
 
 ## Phases
 
@@ -44,6 +45,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - A new convention is recorded on the wiki when introduced. (user)
 - Tests sit next to the code they test, as `*.test.ts` or `*.test.tsx`.
 - Commit messages are a subject line only, no body. (user)
+- Frontend conventions (nav lists, `shell/`, shadcn via CLI only, `.browser/` scratch): docs/agents/development.md "UI" and "Browser checks".
 
 ## Environment
 

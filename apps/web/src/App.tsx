@@ -1,3 +1,8 @@
+import { RouterProvider } from "@tanstack/react-router";
+import { useState } from "react";
+import { createAppRouter } from "./router";
+
 export function App() {
-  return <h1>JobTracker</h1>;
+  const [router] = useState(() => createAppRouter());
+  return <RouterProvider router={router} />;
 }

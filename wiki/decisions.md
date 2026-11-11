@@ -61,3 +61,14 @@ Date: 2026-11-11 · Status: accepted
 - Rejected: own script with supercronic, because it is code we would own and test for what the image already does.
 - Rejected: restic, because repo init and password add setup the user did not need yet. It stays an option for #42 or offsite copies.
 - Rejected: scheduler inside `api`, because it mixes infrastructure into the app image and needs a Postgres client there.
+
+## D8 Routes are code-based: `createAppRouter` builds them from the Workspace and entity type lists
+Date: 2026-11-11 · Status: accepted
+- Why: every URL and its page are traceable in one file (engineering, Explicit over implicit); about 10 fixed pages, the rest come from the entity type list. (user)
+- Rejected: TanStack file-based routing, because it adds a generated `routeTree.gen.ts` and a Vite plugin for little gain at this size. Switching later only changes where pages are registered. (user)
+
+## D9 Real-browser checks are on demand, not in `check`
+Date: 2026-11-11 · Status: accepted
+- Agents drive the running app with Playwright in a `browser` service behind a compose profile; `check` stays lint, typecheck and jsdom tests. (user)
+- Why: a browser run is slow and heavy; it is needed only when a change needs eyes (layout, phone width). (user)
+- Rejected: Playwright tests in `check`, because layout of placeholder pages does not justify the cost yet; revisit once real screens exist. (user)

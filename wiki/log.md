@@ -46,3 +46,8 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 ## [2026-11-11] work | roadmap created
 - Created `docs/roadmap.md`: phase-based progress tracker with checkboxes for issues #1–#59.
 - Added roadmap as a source in index; added roadmap upkeep rule in engineering.
+
+## [2026-11-11] work | app shell
+- Issue #8: app shell with TanStack Router, Tailwind and shadcn Sidebar; theme narrowed to dark only on the issue. (user)
+- decisions D8 code-based routes, D9 on-demand Playwright `browser` service; detail in docs/agents/development.md.
+- engineering: explain options in plain terms. (user)

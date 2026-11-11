@@ -17,6 +17,7 @@ On a fresh clone, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a
 - `api`: Fastify, `tsx watch`. Applies pending migrations, then listens. Not published to the host; health check at `/api/health` through `web` reports the database too (503 when down).
 - `web`: Vite, published on `127.0.0.1`, proxies `/api` to `api`.
 - `tailscale`: official `tailscale/tailscale` sidecar (decisions D4). Joins the tailnet as `jobtracker` and serves `https://jobtracker.<tailnet>.ts.net` to `web` through the declarative serve config `tailscale_serve` in `compose.yaml` (tailnet only, no Funnel). State in the external `jobtracker_tailscale_state` volume. Kernel networking (`/dev/net/tun`, `NET_ADMIN`). Check: `docker compose exec tailscale tailscale serve status`.
+- `browser`: Playwright's official image, on demand only (compose profile `tools`, never started by `up` or `./start`). See "Browser checks".
 - `backup`: `prodrigestivill/postgres-backup-local`, scheduled `pg_dump` of the whole database to `BACKUP_DIR` (default `./backups`, gitignored), with daily, weekly and monthly retention (decisions D7). Runs as uid 1000 so dumps are owned by the host user. Restore steps: README, "Restore". Run a backup now: `docker compose exec backup /backup.sh`.
 
 Ports and hosts are set once, in `compose.yaml`.
@@ -40,6 +41,24 @@ Database tests create a throwaway database per run and drop it after, so they ne
 
 A dependency with an install script is blocked until approved with `npm approve-scripts <pkg>` (recorded in root `package.json` `allowScripts`).
 
+## Browser checks
+
+For looking at the running app in a real browser (screenshots, phone sizes, clicking through). Not part of `check`; use it when a change needs eyes.
+
+```sh
+docker compose run --rm browser npx playwright screenshot --device "Pixel 7" http://web:5173/ .browser/phone.png
+docker compose run --rm browser node .browser/<script>.mjs
+```
+
+The app is at `http://web:5173` from inside `browser`. Put scripts and screenshots in `.browser/` (gitignored); scripts there can `import { chromium, devices } from "playwright"`. Starts `web` if it is not running. The first run pulls a large image.
+
+## UI
+
+- Workspace pages: `apps/web/src/workspace.ts`. Entity types: `apps/web/src/entities.ts`. `createAppRouter` in `apps/web/src/router.tsx` builds both the routes and the sidebar from these two lists.
+- shadcn/ui components go in `apps/web/src/components/ui` through the CLI, never by hand: `docker compose run --rm deps npx shadcn@latest add <component> -c apps/web`. That folder is excluded from lint (`biome.json`) because it is generated.
+- Dark only: `class="dark"` and `color-scheme` meta in `apps/web/index.html`.
+- The `@/` alias is in both `apps/web/tsconfig.json` (read by the shadcn CLI) and `apps/web/tsconfig.app.json` (read by `tsc` and Vite's `tsconfigPaths`). Change both together.
+
 ## Migrations
 
 Drizzle. Schema in `apps/api/src/db/schema.ts`, SQL migrations in `apps/api/drizzle/`. After a schema change:
@@ -59,6 +78,9 @@ Commit the generated files. `api` watches `apps/api/drizzle/` and applies them o
 - Backups must cover every schema, not only `public`: Drizzle's migration journal lives in the `drizzle` schema. Without it, `api` reruns all migrations on a restored database and fails.
 - A missing bind-mounted `BACKUP_DIR` is created root-owned by Docker, and `backup` exits on start ("insufficient permissions"). `backups/.gitkeep` keeps the default one in the repo.
 - Tailscale login links expire after about a minute: the image's boot step gives `tailscale up` 60 seconds, then the container restarts with a new link. `./start` prints each new one.
-- `tailscale serve` keeps the browser's `Host` header, so Vite answers 403 "Blocked request" unless the tailnet name is allowed. `ALLOWED_HOST_SUFFIX` on `web` in `compose.yaml` sets Vite's `allowedHosts`.
+- `tailscale serve` keeps the browser's `Host` header, so Vite answers 403 "Blocked request" unless the host is allowed. `ALLOWED_HOSTS` on `web` in `compose.yaml` (comma separated) sets Vite's `allowedHosts`: the tailnet suffix, and `web` for the `browser` service.
+- The `playwright` version in root `package.json` must equal the `browser` image tag in `compose.yaml`; the image ships browsers for that version only. Bump both together.
+- `browser` runs as uid 1000 so screenshots are owned by the host user; the image's own `pwuser` is uid 1001 and cannot write to the repo.
+- jsdom has no `matchMedia` or `scrollTo`; `apps/web/src/test-setup.ts` stubs them for the sidebar and router.
 - The image's default iptables backend fails on nftables hosts ("can't initialize iptables table `filter'" in `tailscale status`). `TS_DEBUG_FIREWALL_MODE=auto` makes Tailscale detect the host's backend; this is the fix, not a workaround.
 - A dump sets table owners to `POSTGRES_USER`. Restore with the same `POSTGRES_USER`, or `psql -v ON_ERROR_STOP=1` aborts.

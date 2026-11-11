@@ -11,7 +11,13 @@
   "assist": {
     "enabled": false
   },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
   "linter": {
+    "includes": ["**", "!apps/web/src/components/ui"],
     "rules": {
       "preset": "recommended"
     },

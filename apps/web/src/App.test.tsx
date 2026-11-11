@@ -2,8 +2,8 @@ import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { App } from "./App";
 
-test("shows the app name", () => {
+test("opens on the Dashboard", async () => {
   render(<App />);
 
-  expect(screen.getByRole("heading").textContent).toBe("JobTracker");
+  expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeDefined();
 });
