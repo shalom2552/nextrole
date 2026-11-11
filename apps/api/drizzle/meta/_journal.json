@@ -36,6 +36,20 @@
       "when": 1794411464677,
       "tag": "0004_palette_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794417291048,
+      "tag": "0005_organizations",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794417293098,
+      "tag": "0006_organization_types_seed",
+      "breakpoints": true
     }
   ]
 }

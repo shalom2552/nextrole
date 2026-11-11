@@ -3,9 +3,9 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { baseColumns } from "../db/columns.js";
-import { createSchemaTables, createTestDatabase, type TestDatabase } from "../db/test-database.js";
-import { createOptionUsages, type OptionUsages } from "./usages.js";
+import { baseColumns } from "./columns.js";
+import { createSchemaTables, createTestDatabase, type TestDatabase } from "./test-database.js";
+import { createReferences, type References } from "./references.js";
 
 const modes = pgTable("modes", { ...baseColumns(), name: text("name").notNull() });
 const otherList = pgTable("other_list", { ...baseColumns(), name: text("name").notNull() });
@@ -48,7 +48,7 @@ const tables = [modes, otherList, jobs, jobModes, people, personModes];
 let testDatabase: TestDatabase;
 let pool: pg.Pool;
 let db: ReturnType<typeof drizzle>;
-let usages: OptionUsages;
+let usages: References;
 let remote: string;
 let hybrid: string;
 let office: string;
@@ -58,7 +58,7 @@ beforeAll(async () => {
   pool = new pg.Pool(testDatabase.config);
   db = drizzle({ client: pool });
   await createSchemaTables((statement) => pool.query(statement), {}, { modes, otherList, jobs, jobModes, people, personModes });
-  usages = createOptionUsages(tables);
+  usages = createReferences(tables);
 });
 
 afterAll(async () => {

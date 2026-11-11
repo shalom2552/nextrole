@@ -1,0 +1,251 @@
+import { type EntityRecord, type Option, optionLists } from "@jobtracker/shared";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "../App";
+import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
+import { fakeEntitiesApi, testRecord } from "./fake-api";
+
+const types: Option[] = ["Employer", "Course"].map((name, index) => ({
+  id: testId(20 + index),
+  name,
+  position: index,
+  color: testPalette[index]?.id as string,
+  extras: { canEmploy: index === 0 },
+}));
+const employer = types[0] as Option;
+const course = types[1] as Option;
+
+const acme = testRecord(1, {
+  name: "Acme",
+  types: [employer.id],
+  website: "https://acme.com",
+  linkedin: null,
+  location: "Tel Aviv",
+  notes: null,
+});
+const bootcamp = testRecord(2, { name: "Bootcamp", types: [course.id], website: null, linkedin: null, location: null, notes: null });
+
+let api: ReturnType<typeof fakeEntitiesApi>;
+
+function setup(organizations: EntityRecord[] = [acme, bootcamp], references: Record<string, number> = {}) {
+  const lists = fakeOptionListsApi(optionLists, {
+    palette: structuredClone(testPalette),
+    "organization-types": structuredClone(types),
+  });
+  api = fakeEntitiesApi({ organizations: structuredClone(organizations) }, lists.fetch, references);
+  vi.stubGlobal("fetch", api.fetch);
+}
+
+beforeEach(() => setup());
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+});
+
+async function openList() {
+  render(<App />);
+  fireEvent.click(await screen.findByRole("link", { name: "Organizations" }));
+  await screen.findByRole("heading", { level: 1, name: "Organizations" });
+}
+
+async function openAcme() {
+  await openList();
+  fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
+  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  return screen.getByRole("region", { name: "Details" });
+}
+
+async function pickOption(label: string, name: string) {
+  fireEvent.click(screen.getByRole("combobox", { name: label }));
+  fireEvent.click(await screen.findByRole("option", { name }));
+  fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+}
+
+test("Organizations opens from Entities with every Organization and its main fields", async () => {
+  await openList();
+
+  const rows = await screen.findAllByRole("row");
+  await within(rows[1] as HTMLElement).findByText("Employer");
+  expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+    "Name",
+    "Types",
+    "Website",
+    "LinkedIn page",
+    "Location",
+  ]);
+  expect(within(rows[1] as HTMLElement).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+    "Acme",
+    "Employer",
+    "acme.com",
+    "",
+    "Tel Aviv",
+  ]);
+  expect(within(rows[1] as HTMLElement).getByRole("link", { name: "acme.com" }).getAttribute("href")).toBe("https://acme.com");
+  expect(within(rows[2] as HTMLElement).getByText("Bootcamp")).toBeDefined();
+});
+
+test("an empty list says so", async () => {
+  setup([]);
+  await openList();
+
+  expect(await screen.findByText("No organizations yet.")).toBeDefined();
+});
+
+test("New Organization creates one from the dialog and stays on the list", async () => {
+  await openList();
+
+  fireEvent.click(screen.getByRole("button", { name: "New Organization" }));
+  const dialog = await screen.findByRole("dialog", { name: "New Organization" });
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
+  await pickOption("Types", "Course");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+
+  expect(await screen.findByText('Added Organization "Globex"')).toBeDefined();
+  expect(await screen.findByRole("link", { name: "Globex" })).toBeDefined();
+  expect(screen.getByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", types: [course.id] } }]);
+});
+
+test("the dialog needs a name", async () => {
+  await openList();
+
+  fireEvent.click(screen.getByRole("button", { name: "New Organization" }));
+  const dialog = await screen.findByRole("dialog", { name: "New Organization" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+
+  expect(await within(dialog).findByText("Name is required.")).toBeDefined();
+  expect(api.writes).toEqual([]);
+});
+
+test("Full form carries the dialog's values to a page with every field", async () => {
+  await openList();
+
+  fireEvent.click(screen.getByRole("button", { name: "New Organization" }));
+  const dialog = await screen.findByRole("dialog", { name: "New Organization" });
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Full form" }));
+
+  await screen.findByRole("heading", { level: 1, name: "New Organization" });
+  const details = screen.getByRole("region", { name: "Details" });
+  expect(within(details).getByRole("textbox", { name: "Name" })).toHaveProperty("value", "Globex");
+  fireEvent.change(within(details).getByRole("textbox", { name: "Location" }), { target: { value: "Haifa" } });
+  fireEvent.click(within(details).getByRole("button", { name: "Save" }));
+
+  await screen.findByRole("heading", { level: 1, name: "Organizations" });
+  expect(await screen.findByRole("link", { name: "Globex" })).toBeDefined();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(api.writes).toEqual([
+    {
+      method: "POST",
+      url: "/api/entities/organizations",
+      body: { name: "Globex", types: [], website: null, linkedin: null, location: "Haifa", notes: null },
+    },
+  ]);
+});
+
+async function openNewPage() {
+  await openList();
+  fireEvent.click(screen.getByRole("button", { name: "New Organization" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "New Organization" })).getByRole("button", { name: "Full form" }));
+  await screen.findByRole("heading", { level: 1, name: "New Organization" });
+  return screen.getByRole("region", { name: "Details" });
+}
+
+test("Cancel on the full form returns to the list", async () => {
+  const details = await openNewPage();
+
+  fireEvent.click(within(details).getByRole("button", { name: "Cancel" }));
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
+  expect(api.writes).toEqual([]);
+});
+
+test("Cancel on the full form asks first when something was typed", async () => {
+  const details = await openNewPage();
+  fireEvent.change(within(details).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
+
+  fireEvent.click(within(details).getByRole("button", { name: "Cancel" }));
+  const confirm = await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(within(details).getByRole("textbox", { name: "Name" })).toHaveProperty("value", "Globex");
+
+  fireEvent.click(within(details).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard" }));
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
+  expect(api.writes).toEqual([]);
+});
+
+test("an edit waits for Save and sends only what changed", async () => {
+  const details = await openAcme();
+  const save = within(details).getByRole("button", { name: "Save" });
+  expect(save).toHaveProperty("disabled", true);
+  expect(within(details).getByRole("textbox", { name: "Website" })).toHaveProperty("value", "https://acme.com");
+
+  fireEvent.change(within(details).getByRole("textbox", { name: "Location" }), { target: { value: "Haifa" } });
+  expect(api.writes).toEqual([]);
+  fireEvent.click(save);
+
+  expect(await screen.findByText('Edited Organization "Acme"')).toBeDefined();
+  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { location: "Haifa" } }]);
+  await waitFor(() => expect(save).toHaveProperty("disabled", true));
+});
+
+test("Cancel discards the edits", async () => {
+  const details = await openAcme();
+  const location = within(details).getByRole("textbox", { name: "Location" });
+
+  fireEvent.change(location, { target: { value: "Haifa" } });
+  fireEvent.click(within(details).getByRole("button", { name: "Cancel" }));
+
+  expect(location).toHaveProperty("value", "Tel Aviv");
+});
+
+test("an invalid edit shows its error by the field and is not sent", async () => {
+  const details = await openAcme();
+
+  fireEvent.change(within(details).getByRole("textbox", { name: "Website" }), { target: { value: "ftp://acme" } });
+  fireEvent.click(within(details).getByRole("button", { name: "Save" }));
+
+  expect(await within(details).findByText("Website must be a web address like https://example.com.")).toBeDefined();
+  expect(api.writes).toEqual([]);
+});
+
+test("Delete removes an Organization nothing points at, with an undo toast", async () => {
+  await openAcme();
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+  await screen.findByRole("heading", { level: 1, name: "Organizations" });
+  expect(await screen.findByText('Deleted Organization "Acme"')).toBeDefined();
+  expect(screen.getByRole("button", { name: "Undo" })).toBeDefined();
+  expect(api.writes).toEqual([{ method: "DELETE", url: `/api/entities/organizations/${acme.id}`, body: undefined }]);
+});
+
+test("Delete asks first when other records point at the Organization", async () => {
+  setup([acme], { [acme.id]: 2 });
+  await openAcme();
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  const confirm = await screen.findByRole("alertdialog", { name: 'Delete "Acme"?' });
+  expect(within(confirm).getByText("2 records point at it and will change with it.")).toBeDefined();
+  fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+  expect(api.writes).toEqual([]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+
+  await screen.findByRole("heading", { level: 1, name: "Organizations" });
+  expect(api.writes).toHaveLength(1);
+});
+
+test("a record that no longer exists says so", async () => {
+  render(<App />);
+  window.history.pushState(null, "", `/organizations/${testId(99)}`);
+  fireEvent.popState(window);
+
+  expect(await screen.findByText("There is no such Organization.")).toBeDefined();
+});

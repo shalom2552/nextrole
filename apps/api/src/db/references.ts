@@ -4,11 +4,12 @@ import type { JournalDb } from "../journal/journal.js";
 
 type Executor = Pick<JournalDb, "execute">;
 
-export interface OptionUsages {
-  count: (db: Executor, list: PgTable, optionId: string) => Promise<number>;
+// Rows that point at a row of `table` through a foreign key, found from the schema.
+export interface References {
+  count: (db: Executor, table: PgTable, id: string) => Promise<number>;
   // Points every reference at `to`. A record that already holds `to` where a unique key forbids two
   // links loses its link to `from` instead.
-  move: (db: Executor, list: PgTable, from: string, to: string) => Promise<void>;
+  move: (db: Executor, table: PgTable, from: string, to: string) => Promise<void>;
 }
 
 interface Reference {
@@ -34,13 +35,13 @@ function uniqueKeys(table: PgTable): string[][] {
   ];
 }
 
-function referencesTo(tables: readonly PgTable[], list: PgTable): Reference[] {
+function referencesTo(tables: readonly PgTable[], target: PgTable): Reference[] {
   return tables.flatMap((table) => {
     const config = getTableConfig(table);
     const keys = uniqueKeys(table);
     return config.foreignKeys
       .map((foreignKey) => foreignKey.reference())
-      .filter((reference) => reference.foreignTable === list && reference.columns.length === 1)
+      .filter((reference) => reference.foreignTable === target && reference.columns.length === 1)
       .map((reference) => {
         const column = (reference.columns[0] as PgColumn).name;
         return {
@@ -52,31 +53,31 @@ function referencesTo(tables: readonly PgTable[], list: PgTable): Reference[] {
   });
 }
 
-export function createOptionUsages(tables: readonly PgTable[]): OptionUsages {
+export function createReferences(tables: readonly PgTable[]): References {
   const cache = new Map<PgTable, Reference[]>();
-  const references = (list: PgTable) => {
-    let found = cache.get(list);
+  const references = (target: PgTable) => {
+    let found = cache.get(target);
     if (!found) {
-      found = referencesTo(tables, list);
-      cache.set(list, found);
+      found = referencesTo(tables, target);
+      cache.set(target, found);
     }
     return found;
   };
 
   return {
-    async count(db, list, optionId) {
+    async count(db, target, id) {
       let total = 0;
-      for (const reference of references(list)) {
+      for (const reference of references(target)) {
         const result = await db.execute<{ count: number }>(
-          sql`SELECT count(*)::int AS count FROM ${sql.identifier(reference.table)} WHERE ${sql.identifier(reference.column)} = ${optionId}`,
+          sql`SELECT count(*)::int AS count FROM ${sql.identifier(reference.table)} WHERE ${sql.identifier(reference.column)} = ${id}`,
         );
         total += result.rows[0]?.count ?? 0;
       }
       return total;
     },
 
-    async move(db, list, from, to) {
-      for (const reference of references(list)) {
+    async move(db, target, from, to) {
+      for (const reference of references(target)) {
         const table = sql.identifier(reference.table);
         const column = sql.identifier(reference.column);
         for (const others of reference.uniqueWith) {

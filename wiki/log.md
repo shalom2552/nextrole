@@ -90,3 +90,13 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 ## [2026-11-11] work | rich-text notes field
 - #64: `richText` field kind, shared TipTap schema, api columns and parse, `RichTextEditor` (decisions D31).
 - ui catalog: RichTextEditor, Toggle.
+
+## [2026-11-11] work | organizations
+- #10: generic entity engine (decisions D32), all field kinds but relation (D33 supersedes D21), record create, edit and delete UX (D34). (user)
+- Link tables renamed `<type>_<field>_links` before commit; dev database migrations reset with the user's approval. (user)
+- ui catalog: entity pages, EntityFields, EntityFormCard, field kinds, Table, Checkbox; Page `actions`.
+
+## [2026-11-11] work | new record page fixes
+- bugs B2, B3: Cancel on the new record page leaves for the list, guarded; Save returns to the list. (user)
+- bugs B4: the Delete icon that wrapped on phones was in the option rows on the Lists page, not the record top bar. (user)
+- Dialog Create stays on the list, like the full form Save. (user) Option rows show each extra's label (Can employ); extras and the row button wrap as one group.

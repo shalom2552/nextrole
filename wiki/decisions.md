@@ -151,7 +151,7 @@ Date: 2026-11-11 · Status: accepted
 - Rejected: a Postgres trigger per table, because Drizzle does not generate triggers and each migration would need hand-written SQL. (user)
 
 ## D21 Per-kind field properties are added by the ticket that first needs them
-Date: 2026-11-11 · Status: accepted
+Date: 2026-11-11 · Status: superseded by D33
 - The registry field shape (decisions D11) ships with key, label, kind and date role. Relation target, option list reference, date "with time" and the built-in or custom marker are added by #63, #66 or the first entity that uses them. (user)
 - Why: each is an extra property on one kind, so existing entries never change; the exact form (e.g. how an option list is identified) is set by those tickets. (user)
 - Rejected: adding them now, because option list identity would be guessed before #63 defines it.
@@ -231,3 +231,25 @@ Date: 2026-11-11 · Status: accepted
 - Toolbar: bold, italic, strikethrough, bullet list, numbered list, quote; the rest by markdown shortcuts. (user) StarterKit also brings link (pasted and typed URLs auto-link) and underline (Ctrl+U); link hrefs are checked with TipTap's `isAllowedUri`, since the schema checks structure only.
 - Rejected: the client sending both, because the stored text could disagree with the document and the api could not reject invalid ones. (user)
 - Rejected: a Postgres generated column, because SQL cannot keep block breaks or mention labels. (user)
+
+## D32 Entities are generic: registry fields drive validation, storage, api and pages
+Date: 2026-11-11 · Status: accepted
+- Each field kind has one parser (shared), one storage part (api) and one control and list cell (web); one api (`/api/entities/:slug`) and one set of list, new and record pages serve every type. A type adds only its registry entry, tables and icon. (user)
+- Why: the list toolkit, custom fields (decisions D14), search and export all read the registry, so per-type code would be rebuilt into this anyway.
+- A multi option field is a link table named `<type>_<field>_links`. Why: `<type>_<field>` (`organizations_types`) reads like the option list's own table (`organization_types`). (user)
+- Rejected: hand-written table, routes and pages per entity, because Contacts, Applications and the rest would repeat them. (user)
+
+## D33 Field kinds ship complete now; relation arrives with its picker
+Date: 2026-11-11 · Status: accepted
+- All kinds but relation get parser, columns, control and cell with #10, before most are used; date takes `time` for a date and time. (user)
+- Relation cannot be declared until #12 adds its target property and picker. Why: a relation without a target means nothing.
+- Rejected: kinds added by the ticket that first uses them (D21), because forms and lists would be reworked as each arrives. (user)
+- Supersedes: D21
+
+## D34 Records: quick create in a dialog or a full page, edit in one card, delete at once unless referenced
+Date: 2026-11-11 · Status: accepted
+- New opens a dialog with the title and option fields; "Full form" carries them to a page with every field. (user)
+- The record page is one Details card with Cancel and Save, as Settings (decisions D25). (user)
+- Delete sits in the page's top bar and undoes from the toast; it asks first only when other records point at the record (decisions D15). (user) The top bar holds page buttons, settling what decisions D30 left open.
+- Why: quick capture stays one step, every field stays one click away, and edits behave like every other card in the app. (user)
+- Rejected: saving each field on its own. (user, decisions D25)

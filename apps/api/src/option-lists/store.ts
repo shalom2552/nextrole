@@ -11,7 +11,7 @@ import {
 import { asc, count, eq, inArray, max } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { JournalDb, JournalTx } from "../journal/journal.js";
-import type { OptionUsages } from "./usages.js";
+import type { References } from "../db/references.js";
 
 export type OptionTable = PgTable & { id: PgColumn; name: PgColumn; position: PgColumn; color: PgColumn };
 
@@ -40,7 +40,7 @@ export interface OptionListStore {
 
 interface StoreContext {
   palette: OptionTable;
-  usages: OptionUsages;
+  references: References;
 }
 
 type Row = Record<string, unknown> & { id: string; name: string; position: number; color: string };
@@ -48,7 +48,7 @@ type Values = Record<string, unknown>;
 
 export function createOptionListStore(
   { definition, table }: OptionListRegistration,
-  { palette, usages }: StoreContext,
+  { palette, references }: StoreContext,
 ): OptionListStore {
   const extraKeys = Object.keys(definition.extras);
   const plural = definition.labels.plural.toLowerCase();
@@ -113,7 +113,7 @@ export function createOptionListStore(
 
   async function deleteOptions(tx: JournalTx, deleted: readonly Row[], replacements: OptionListSave["replacements"]) {
     for (const row of deleted) {
-      const used = await usages.count(tx, table, row.id);
+      const used = await references.count(tx, table, row.id);
       const replacement = replacements[row.id];
       if (used > 0 && !replacement) {
         throw new OptionListRefusal(
@@ -121,7 +121,7 @@ export function createOptionListStore(
           `${definition.labels.singular} "${row.name}" is used by ${usageText(used)}. Choose what replaces it.`,
         );
       }
-      if (replacement) await usages.move(tx, table, row.id, replacement);
+      if (replacement) await references.move(tx, table, row.id, replacement);
     }
     if (deleted.length > 0) {
       await tx.delete(table).where(
@@ -184,7 +184,7 @@ export function createOptionListStore(
     },
 
     usages(db, optionId) {
-      return usages.count(db, table, optionId);
+      return references.count(db, table, optionId);
     },
   };
 }

@@ -55,9 +55,23 @@ Browser checks act on the live app and its real data. Undo only changes the scri
 ## Entity types
 
 - One registry describes every entity type (decisions D11): `entityTypes` in `packages/shared/src/registry.ts`, each entry made with `defineEntityType`. `@jobtracker/shared` is TypeScript source, no build step; api and web import it directly.
-- Each app adds its part per type as `EntityParts<Part>`: `apiEntityParts` in `apps/api/src/entities.ts`, `webEntityParts` in `apps/web/src/entities.ts`. A type missing a part fails typecheck.
-- Add a type when its table exists: entry in the registry, then both parts.
+- Each app adds its part per type as `EntityParts<Part>`: `apiEntityParts` in `apps/api/src/entities/parts.ts` (its tables, from `entityTables`), `webEntityParts` in `apps/web/src/entities/parts.tsx` (its icon). A type missing a part fails typecheck.
+- Everything else is generic, read from the registry fields (decisions D32): validation, columns, api, list, record and new pages.
+- Add a type: its entry in `packages/shared/src/entities/` and `entityTypes`; its option lists (see "Option lists"); `entityTables(type, apiOptionListParts)` in `apiEntityParts`; its table and each multi option link table (`.link(key)`) exported from `schema.ts` (a test fails otherwise); its icon in `webEntityParts`; then `db:generate`.
 - Relative imports in `packages/shared` end in `.js`; the api compiles it under `NodeNext`.
+- `packages/shared` type-checks with the `DOM` lib for globals both runtimes have (`URL`); browser-only APIs (`document`, `window`) stay out of it.
+
+## Fields and records
+
+Code: `packages/shared/src/fields/`, `apps/api/src/entities/`, `apps/web/src/entities/`.
+
+- Field kinds (decisions D33): each kind has one parser (`parserByKind`, shared), one api part (`kindParts`: columns, write, read) and one web part (`webKindParts`: control, list cell, equality). The maps are typed per declared kind, so a new kind missing a part fails typecheck. `relation` cannot be declared until #12 adds its target.
+- `parseEntityValues(type, body, "create" | "update")` validates a whole record or a patch, with one message per field; the web runs it before sending, the api again on receipt. The title field is required.
+- Columns: text kinds `text`, number `double precision`, date `date` (or `timestamptz` with `time: true`, sent as ISO in UTC), checkbox `boolean not null`, single option `<key>_id` foreign key, rich text two columns (see "Rich text"). A multi option field is a link table `<type>_<field>_links` (record, option, unique pair; cascades with the record).
+- Wire shape: `EntityRecord` (`id`, `createdAt`, `updatedAt`, `values` by field key). Lists are ordered by title, ignoring case.
+- Api: `GET /api/entities/:slug`; `POST` creates; `GET`, `PATCH` (named fields only), `DELETE` on `/:id`; `GET /:id/references` counts other rows pointing at it (its own link tables excluded). 400 has `message` and `errors` by field; an option deleted since is 409. Every write is one change (`Added`, `Edited`, `Deleted` `<Type> "<title>"`).
+- Web: `/<slug>` list (title links to the record; columns are fields with a list cell), `/<slug>/new` (every field; Save creates and returns to the list; Cancel leaves for the list, through the unsaved-changes guard), `/<slug>/$id` (one Details card with Save, Delete in the top bar). New in the list opens a dialog with the title and option fields; Create stays on the list; its "Full form" carries what was typed to `/new` in history state. Delete asks first only when references exist.
+- Tests with records: `fakeEntitiesApi` (`apps/web/src/entities/fake-api.ts`) in front of `fakeOptionListsApi`.
 
 ## Settings
 
@@ -76,13 +90,14 @@ One typed single-row `settings` table (decisions D19, D27), shown on one Setting
 Every Option list and the Palette work the same way (decisions D28, D29). Code: `packages/shared/src/option-lists/`, `apps/api/src/option-lists/`, `apps/web/src/option-lists/`.
 
 - Each list is declared once in `optionLists` (`packages/shared/src/option-lists/registry.ts`) with `defineOptionList`: slug, title, labels, description, color source and extras. Extras are setting kinds (see "Settings"), so each gets its column, validation and control from there.
-- Add a list: its entry in `optionLists`; its table from `optionListTable(definition, palette)` (`apps/api/src/option-lists/table.ts`) exported from `schema.ts`; its entry in `apiOptionListParts` (`apps/api/src/option-lists/parts.ts`); its card in a section of `listsLayout` (`apps/web/src/option-lists/layout.ts`); then `db:generate`. A missing part fails typecheck.
-- A field that picks from a list: `kind: "singleOption"` or `"multiOption"` with `list: <slug>` in the registry, stored as a foreign key to the list's table (multi: a join table with a unique key on record and option).
-- Deleting an option in use moves its records to a replacement through every foreign key pointing at the list's table, found from the schema (`createOptionUsages`). A record that already holds the replacement under a unique key loses the duplicate link.
+- Add a list: its entry in `optionLists`; its table from `optionListTable(definition, palette)` (`apps/api/src/option-lists/table.ts`) in `apps/api/src/option-lists/parts.ts`, with its entry in `apiOptionListParts` there, re-exported from `schema.ts`; default options in a `--custom` seed migration (see "Migrations"; `0006_organization_types_seed.sql` picks Palette colors by name); its card in a section of `listsLayout` (`apps/web/src/option-lists/layout.ts`); then `db:generate`. A missing part fails typecheck.
+- A field that picks from a list: `kind: "singleOption"` or `"multiOption"` with `list: <slug>` in the registry, stored as a foreign key to the list's table (multi: a link table, see "Fields and records").
+- Deleting an option in use moves its records to a replacement through every foreign key pointing at the list's table, found from the schema (`createReferences`, `apps/api/src/db/references.ts`). A record that already holds the replacement under a unique key loses the duplicate link.
 - Names are unique per list ignoring case. Every option has a color; a new one takes the next Palette color in turn (`nextColor`).
 - Api: `GET /api/option-lists/:slug`; `POST` `{ name }` quick-adds; `PUT` `{ options, deleted, replacements }` saves the whole list in its new order as one change, and is refused when an option it neither keeps nor deletes was added since; `GET /api/option-lists/:slug/:id/usages` counts records. Refusals are 400 or 409 with `message`.
 - Web: `OptionPicker` (search, quick-add, Edit list), `OptionListEditor` (the card on the Lists page and in `OptionListSheet`), `PalettePicker`, `OptionBadge`.
 - Tests that need a list with records: `createTestApp({ schema, optionLists })` (`apps/api/src/test-app.ts`) adds fixture tables and lists on top of the app's own.
+- A test that empties the Palette must first empty every list using it (seeded lists hold Palette colors).
 
 ## Rich text
 
@@ -112,8 +127,8 @@ Every change is undoable (decisions D15, D24, D26). Code: `apps/api/src/journal/
 
 ## UI
 
-- Workspace pages: `apps/web/src/workspace.ts`. Sidebar footer (Lists, Settings): `footerPages` in `apps/web/src/footer.ts`. A `NavItem` with `page` gets that component; without, a `PlaceholderPage`. Entities nav: `entityNav` in `apps/web/src/entities.ts`, built from the entity-type registry. `createAppRouter` in `apps/web/src/router.tsx` builds the routes and the sidebar from these three lists.
-- Every page builds on `Page` (top bar with the title) and `PageSection` (`apps/web/src/components/Page.tsx`). On pages with forms, each card saves through `CardSaveFooter`, and `useDirtySet` (`apps/web/src/hooks/use-dirty-set.ts`) feeds one `UnsavedChangesGuard` per page.
+- Workspace pages: `apps/web/src/workspace.ts`. Sidebar footer (Lists, Settings): `footerPages` in `apps/web/src/footer.ts`. A `NavItem` with `page` gets that component; without, a `PlaceholderPage`. Entities nav: `entityNav` and the entity pages, `entityPages`, in `apps/web/src/entities/parts.tsx`, built from the entity-type registry. `createAppRouter` in `apps/web/src/router.tsx` builds the routes and the sidebar from these lists.
+- Every page builds on `Page` (top bar with the title, page buttons in `actions`) and `PageSection` (`apps/web/src/components/Page.tsx`). On pages with forms, each card saves through `CardSaveFooter`, and `useDirtySet` (`apps/web/src/hooks/use-dirty-set.ts`) feeds one `UnsavedChangesGuard` per page.
 - shadcn/ui components go in `apps/web/src/components/ui` through the CLI, never by hand: `docker compose run --rm deps npx shadcn@latest add <component> -c apps/web`. That folder is excluded from lint (`biome.json`) because it is generated.
 - Dark only: `class="dark"` and `color-scheme` meta in `apps/web/index.html`.
 - The `@/` alias is in both `apps/web/tsconfig.json` (read by the shadcn CLI) and `apps/web/tsconfig.app.json` (read by `tsc` and Vite's `tsconfigPaths`). Change both together.

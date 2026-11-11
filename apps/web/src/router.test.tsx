@@ -1,18 +1,32 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { defineEntityType } from "@jobtracker/shared";
 import { Building2, MessageSquare, Users } from "lucide-react";
-import { expect, test } from "vitest";
-import { entityNavItems } from "./entities";
-import type { NavItem } from "./shell/AppShell";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { entityNavItems, entityPageRoutes } from "./entities/parts";
+import type { NavItem, PageRoute } from "./shell/AppShell";
 import { createAppRouter } from "./router";
 
-function renderApp(entityNav: readonly NavItem[] = []) {
+beforeEach(() => {
+  vi.stubGlobal("fetch", async () => Response.json([]));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function renderApp(entityNav: readonly NavItem[] = [], entityPages: readonly PageRoute[] = []) {
   const router = createAppRouter({
     entityNav,
+    entityPages,
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
 }
 
 function fixtureType<const Slug extends string>(slug: Slug, singular: string, plural: string, inNav: boolean) {
@@ -47,6 +61,7 @@ test("each entity type in nav gets an Entities entry that opens its page", async
       interactions: { icon: MessageSquare },
       contacts: { icon: Users },
     }),
+    entityPageRoutes(types),
   );
 
   expect(await screen.findByText("Entities")).toBeDefined();

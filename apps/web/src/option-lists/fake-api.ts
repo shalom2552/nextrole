@@ -1,5 +1,5 @@
 import type { Option, OptionListDefinition, OptionListSave } from "@jobtracker/shared";
-import { vi } from "vitest";
+import { type Mock, vi } from "vitest";
 
 export function testId(n: number): string {
   return `0190a1b2-0000-7000-8000-${String(n).padStart(12, "0")}`;
@@ -14,7 +14,7 @@ export const testPalette: Option[] = ["Gray", "Red", "Blue"].map((name, index) =
 }));
 
 interface FakeOptionListsApi {
-  fetch: ReturnType<typeof vi.fn>;
+  fetch: Mock<(url: string, init?: RequestInit) => Promise<Response>>;
   lists: Record<string, Option[]>;
   saves: { slug: string; body: OptionListSave }[];
 }

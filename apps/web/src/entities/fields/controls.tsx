@@ -1,0 +1,159 @@
+import { type DeclaredFieldKind, type FieldOfKind, optionListDefinition, parseFieldValue, type RichTextDoc } from "@jobtracker/shared";
+import { ExternalLinkIcon, MailIcon, PhoneIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import type { ReactElement } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { Textarea } from "@/components/ui/textarea";
+import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
+import { OptionPicker } from "../../option-lists/OptionPicker";
+import { contactHref } from "./href";
+
+export interface FieldControlProps<K extends DeclaredFieldKind> {
+  id: string;
+  field: FieldOfKind<K>;
+  value: unknown;
+  invalid: boolean;
+  onChange: (value: unknown) => void;
+}
+
+export type FieldControl<K extends DeclaredFieldKind> = (props: FieldControlProps<K>) => ReactElement;
+
+// Text inputs report an empty box as null, the stored empty value, so clearing a field and typing it back is no edit.
+const fromText = (text: string) => (text === "" ? null : text);
+const asText = (value: unknown) => (typeof value === "string" ? value : "");
+
+export function TextControl({ id, value, invalid, onChange }: FieldControlProps<"text">) {
+  return <Input id={id} value={asText(value)} aria-invalid={invalid || undefined} onChange={(event) => onChange(fromText(event.target.value))} />;
+}
+
+export function LongTextControl({ id, value, invalid, onChange }: FieldControlProps<"longText">) {
+  return (
+    <Textarea id={id} value={asText(value)} aria-invalid={invalid || undefined} onChange={(event) => onChange(fromText(event.target.value))} />
+  );
+}
+
+export function RichTextControl({ field, value, onChange }: FieldControlProps<"richText">) {
+  return <RichTextEditor label={field.label} value={(value as RichTextDoc | null) ?? null} onChange={onChange} />;
+}
+
+export function NumberControl({ id, value, invalid, onChange }: FieldControlProps<"number">) {
+  return (
+    <Input
+      id={id}
+      type="number"
+      inputMode="decimal"
+      className="w-48"
+      value={typeof value === "number" && !Number.isNaN(value) ? String(value) : ""}
+      aria-invalid={invalid || undefined}
+      onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
+    />
+  );
+}
+
+const pad = (part: number) => String(part).padStart(2, "0");
+
+// datetime-local works in local time without a zone; the value is an ISO instant.
+function localDateTime(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function DateControl({ id, field, value, invalid, onChange }: FieldControlProps<"date">) {
+  if (field.time) {
+    return (
+      <Input
+        id={id}
+        type="datetime-local"
+        className="w-56"
+        value={localDateTime(value)}
+        aria-invalid={invalid || undefined}
+        onChange={(event) => onChange(event.target.value === "" ? null : new Date(event.target.value).toISOString())}
+      />
+    );
+  }
+  return (
+    <Input
+      id={id}
+      type="date"
+      className="w-48"
+      value={asText(value)}
+      aria-invalid={invalid || undefined}
+      onChange={(event) => onChange(fromText(event.target.value))}
+    />
+  );
+}
+
+export function CheckboxControl({ id, value, invalid, onChange }: FieldControlProps<"checkbox">) {
+  return <Checkbox id={id} checked={value === true} aria-invalid={invalid || undefined} onCheckedChange={(checked) => onChange(checked === true)} />;
+}
+
+interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone"> {
+  type: "url" | "email" | "tel";
+  icon: LucideIcon;
+  action: string;
+}
+
+// A text input with a button that opens the address (site, mail, call) once it is valid.
+function ContactInput({ id, field, value, invalid, onChange, type, icon: Icon, action }: ContactInputProps) {
+  const parsed = parseFieldValue(field, value);
+  const href = parsed.ok && typeof parsed.value === "string" ? contactHref(field.kind, parsed.value) : null;
+  return (
+    <InputGroup>
+      <InputGroupInput
+        id={id}
+        type={type}
+        value={asText(value)}
+        aria-invalid={invalid || undefined}
+        onChange={(event) => onChange(fromText(event.target.value))}
+      />
+      {href && (
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton asChild size="icon-xs" aria-label={`${action} ${field.label}`}>
+            <a href={href} target={field.kind === "url" ? "_blank" : undefined} rel="noreferrer">
+              <Icon />
+            </a>
+          </InputGroupButton>
+        </InputGroupAddon>
+      )}
+    </InputGroup>
+  );
+}
+
+export function UrlControl(props: FieldControlProps<"url">) {
+  return <ContactInput {...props} type="url" icon={ExternalLinkIcon} action="Open" />;
+}
+
+export function EmailControl(props: FieldControlProps<"email">) {
+  return <ContactInput {...props} type="email" icon={MailIcon} action="Email" />;
+}
+
+export function PhoneControl(props: FieldControlProps<"phone">) {
+  return <ContactInput {...props} type="tel" icon={PhoneIcon} action="Call" />;
+}
+
+export function SingleOptionControl({ field, value, onChange }: FieldControlProps<"singleOption">) {
+  return (
+    <OptionPicker
+      definition={optionListDefinition(field.list)}
+      label={field.label}
+      value={typeof value === "string" ? value : null}
+      onChange={onChange}
+    />
+  );
+}
+
+export function MultiOptionControl({ field, value, onChange }: FieldControlProps<"multiOption">) {
+  return (
+    <OptionPicker
+      definition={optionListDefinition(field.list)}
+      label={field.label}
+      multiple
+      value={Array.isArray(value) ? value : []}
+      onChange={onChange}
+    />
+  );
+}

@@ -34,11 +34,12 @@ export function useAddOption(definition: OptionListDefinition) {
   });
 }
 
+// A save that deletes an option in use moves records to its replacement, so every query refetches.
 export function useSaveOptionList(definition: OptionListDefinition) {
-  const invalidate = useInvalidateOptionLists();
+  const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: (save: OptionListSave) => apiRequest<Written<Option[]>>(listPath(definition), { method: "PUT", body: save }),
-    onSuccess: invalidate,
+    onSuccess: () => queryClient.invalidateQueries(),
   });
 }
 

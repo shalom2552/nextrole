@@ -26,6 +26,11 @@ export interface NavItem {
   page?: () => ReactElement;
 }
 
+export interface PageRoute {
+  path: string;
+  page: () => ReactElement;
+}
+
 export interface NavSection {
   label: string;
   items: readonly NavItem[];

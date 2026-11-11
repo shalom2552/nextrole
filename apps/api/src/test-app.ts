@@ -31,6 +31,7 @@ export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestAp
   const app = buildApp(database, {}, {
     tables: [...appParts.tables, ...fixtureTables],
     optionLists: [...appParts.optionLists, ...(fixtures.optionLists ?? [])],
+    entities: appParts.entities,
   });
 
   return {

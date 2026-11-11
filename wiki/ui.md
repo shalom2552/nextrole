@@ -25,14 +25,14 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Piece | Where | Use for |
 | --- | --- | --- |
 | AlertDialog | `apps/web/src/components/ui/alert-dialog.tsx` | confirmations that need an answer |
+| Checkbox | `apps/web/src/components/ui/checkbox.tsx` | yes/no fields in forms (settings use Switch) |
 | Button | `apps/web/src/components/ui/button.tsx` | every button and icon button |
 | Card | `apps/web/src/components/ui/card.tsx` | grouped content with header and footer |
 | Command | `apps/web/src/components/ui/command.tsx` | searchable lists inside pickers (cmdk) |
 | Dialog | `apps/web/src/components/ui/dialog.tsx` | modal content that is not a confirmation |
 | Field | `apps/web/src/components/ui/field.tsx` | form fields: label, description, error, field sets |
-| Input | `apps/web/src/components/ui/input.tsx` | single-line text entry |
+| Input, Textarea, Label | `apps/web/src/components/ui/` | text entry (Textarea also inside InputGroup); labels outside a Field |
 | InputGroup | `apps/web/src/components/ui/input-group.tsx` | inputs with a unit or button attached |
-| Label | `apps/web/src/components/ui/label.tsx` | labels outside a Field |
 | Popover | `apps/web/src/components/ui/popover.tsx` | floating panels anchored to a trigger |
 | Select | `apps/web/src/components/ui/select.tsx` | picking one of fixed choices |
 | Separator | `apps/web/src/components/ui/separator.tsx` | dividers |
@@ -41,7 +41,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Skeleton | `apps/web/src/components/ui/skeleton.tsx` | loading placeholders |
 | Sonner (Toaster) | `apps/web/src/components/ui/sonner.tsx` | toasts; mounted once by UndoProvider; icon colors per type in `index.css` |
 | Switch | `apps/web/src/components/ui/switch.tsx` | on/off settings |
-| Textarea | `apps/web/src/components/ui/textarea.tsx` | multi-line text entry (also used by InputGroup) |
+| Table | `apps/web/src/components/ui/table.tsx` | record lists |
 | Toggle | `apps/web/src/components/ui/toggle.tsx` | on/off buttons in a toolbar |
 | Tooltip | `apps/web/src/components/ui/tooltip.tsx` | labels on icon buttons |
 
@@ -51,12 +51,15 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | --- | --- | --- |
 | AppShell | `apps/web/src/shell/AppShell.tsx` | the sidebar frame and nav only; no header of its own |
 | CardSaveFooter | `apps/web/src/components/CardSaveFooter.tsx` | every card with a Save: error, Cancel, Save |
+| Entity pages | `apps/web/src/entities/` | every entity type's list, new and record pages, create dialog and Delete; generic, never per type (decisions D32, D34) |
+| EntityFields, useEntityDraft, EntityFormCard | `apps/web/src/entities/` | any form over a record's fields (one row per field, shared validation); EntityFormCard wraps them in a Details card with Save |
+| Field controls and cells | `apps/web/src/entities/fields/kinds.ts` | the input and list display of each field kind; add a kind here |
 | DiscardChangesDialog | `apps/web/src/components/DiscardChangesDialog.tsx` | asking before unsaved edits are dropped |
 | OptionBadge, ColorDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option or a Palette color anywhere |
 | OptionListEditor | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette: card with Save |
 | OptionListSheet | `apps/web/src/option-lists/OptionListSheet.tsx` | the editor in a side panel, from a picker |
 | OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field, single or multi: search, quick-add, Edit list |
-| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: top bar with the title (and the sidebar trigger below `md`, decisions D30), headed sections |
+| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: top bar with the title, page buttons (`actions`) and the sidebar trigger below `md` (decisions D30), headed sections |
 | PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every color choice |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |
 | RichTextEditor | `apps/web/src/components/rich-text/RichTextEditor.tsx` | every rich-text field (notes): toolbar, markdown shortcuts; empty reads as null |

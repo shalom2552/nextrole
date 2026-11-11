@@ -271,24 +271,27 @@ function OptionRow({ definition, row, replacementName, onChange, onDelete, onKee
         value={row.name}
         disabled={dropped}
         placeholder={`New ${definition.labels.singular.toLowerCase()}`}
-        className={cn("h-8 min-w-0 flex-1 basis-40", dropped && "line-through")}
+        className={cn("h-8 min-w-24 flex-1", dropped && "line-through")}
         onChange={(event) => onChange({ name: event.target.value })}
       />
       {row.drop && (
-        <span className="text-xs text-muted-foreground">
+        <span className="order-last basis-full text-xs text-muted-foreground">
           {row.drop.replacement ? `Moves ${usageText(row.drop.usages)} to ${replacementName}` : "Deleted on save"}
         </span>
       )}
-      {!dropped && <OptionExtras definition={definition} row={row} onChange={onChange} />}
-      {dropped ? (
-        <Button variant="ghost" size="icon-sm" aria-label={`Keep ${label}`} title="Keep" onClick={onKeep}>
-          <Undo2Icon />
-        </Button>
-      ) : (
-        <Button variant="ghost" size="icon-sm" aria-label={`Delete ${label}`} title="Delete" onClick={onDelete}>
-          <Trash2Icon />
-        </Button>
-      )}
+      {/* Wraps as one group on narrow screens, so each button stays beside its label. */}
+      <div className="ml-auto flex items-center gap-2">
+        {!dropped && <OptionExtras definition={definition} row={row} onChange={onChange} />}
+        {dropped ? (
+          <Button variant="ghost" size="icon-sm" aria-label={`Keep ${label}`} title="Keep" onClick={onKeep}>
+            <Undo2Icon />
+          </Button>
+        ) : (
+          <Button variant="ghost" size="icon-sm" aria-label={`Delete ${label}`} title="Delete" onClick={onDelete}>
+            <Trash2Icon />
+          </Button>
+        )}
+      </div>
     </li>
   );
 }
@@ -304,8 +307,8 @@ function OptionExtras({ definition, row, onChange }: OptionExtrasProps) {
     const id = `${definition.slug}-${row.key}-${key}`;
     const Control = controlByKind[extra.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
     return (
-      <span key={key} className="flex items-center">
-        <label htmlFor={id} className="sr-only">
+      <span key={key} className="flex items-center gap-2">
+        <label htmlFor={id} className="text-xs whitespace-nowrap text-muted-foreground">
           {extra.label}
         </label>
         <Control

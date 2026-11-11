@@ -1,0 +1,142 @@
+import { expect, test } from "vitest";
+import { defineEntityType } from "../entity-types.js";
+import { parseEntityValues } from "./entity-values.js";
+
+const people = defineEntityType({
+  slug: "people",
+  labels: { singular: "Person", plural: "People" },
+  titleField: "name",
+  fields: [
+    { key: "name", label: "Name", kind: "text" },
+    { key: "bio", label: "Bio", kind: "longText" },
+    { key: "notes", label: "Notes", kind: "richText" },
+    { key: "age", label: "Age", kind: "number" },
+    { key: "born", label: "Born", kind: "date" },
+    { key: "metAt", label: "Met at", kind: "date", time: true },
+    { key: "active", label: "Active", kind: "checkbox" },
+    { key: "website", label: "Website", kind: "url" },
+    { key: "email", label: "Email", kind: "email" },
+    { key: "phone", label: "Phone", kind: "phone" },
+    { key: "color", label: "Color", kind: "singleOption", list: "palette" },
+    { key: "colors", label: "Colors", kind: "multiOption", list: "palette" },
+  ],
+  searchable: ["name"],
+  capabilities: { taggable: true, linkable: true, inNav: true },
+});
+
+const red = "0190a1b2-0000-7000-8000-000000000001";
+const blue = "0190a1b2-0000-7000-8000-000000000002";
+const paragraph = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+
+test("a new record with only its title gets every other field empty", () => {
+  expect(parseEntityValues(people, { name: " Noa " }, "create")).toEqual({
+    ok: true,
+    value: {
+      name: "Noa",
+      bio: null,
+      notes: null,
+      age: null,
+      born: null,
+      metAt: null,
+      active: false,
+      website: null,
+      email: null,
+      phone: null,
+      color: null,
+      colors: [],
+    },
+  });
+});
+
+test("every kind keeps a valid value, normalized", () => {
+  const result = parseEntityValues(
+    people,
+    {
+      name: "Noa",
+      bio: "Line one\nLine two",
+      notes: paragraph("Met at a meetup"),
+      age: 31.5,
+      born: "1995-02-28",
+      metAt: "2026-11-11T09:30:00+02:00",
+      active: true,
+      website: " noa.dev ",
+      email: " noa@example.com ",
+      phone: "+972 (50) 123-4567",
+      color: red,
+      colors: [blue, red],
+    },
+    "create",
+  );
+
+  expect(result).toEqual({
+    ok: true,
+    value: {
+      name: "Noa",
+      bio: "Line one\nLine two",
+      notes: { doc: paragraph("Met at a meetup"), text: "Met at a meetup" },
+      age: 31.5,
+      born: "1995-02-28",
+      metAt: "2026-11-11T07:30:00.000Z",
+      active: true,
+      website: "https://noa.dev",
+      email: "noa@example.com",
+      phone: "+972 (50) 123-4567",
+      color: red,
+      colors: [blue, red],
+    },
+  });
+});
+
+test("blank text and empty choices read as empty", () => {
+  const result = parseEntityValues(people, { name: "Noa", bio: "  ", website: "", color: null, colors: [] }, "create");
+
+  expect(result).toMatchObject({ ok: true, value: { bio: null, website: null, color: null, colors: [] } });
+});
+
+test("the title is required on create and cannot be cleared on update", () => {
+  expect(parseEntityValues(people, {}, "create")).toEqual({
+    ok: false,
+    message: "Name is required.",
+    errors: { name: "Name is required." },
+  });
+  expect(parseEntityValues(people, { name: "  " }, "update")).toMatchObject({ ok: false, errors: { name: "Name is required." } });
+});
+
+test("an update holds only the fields it names", () => {
+  expect(parseEntityValues(people, { phone: "050-1234567" }, "update")).toEqual({ ok: true, value: { phone: "050-1234567" } });
+});
+
+test.each([
+  ["age", "31", "Age must be a number."],
+  ["age", Number.POSITIVE_INFINITY, "Age must be a number."],
+  ["born", "1995-02-30", "Born must be a date."],
+  ["metAt", "yesterday", "Met at must be a date and time."],
+  ["active", "yes", "Active must be checked or not."],
+  ["website", "javascript:alert(1)", "Website must be a web address like https://example.com."],
+  ["website", "not a site", "Website must be a web address like https://example.com."],
+  ["email", "noa@", "Email must be an email address."],
+  ["phone", "call me", "Phone must be a phone number."],
+  ["color", "red", "Color must be one of its options."],
+  ["colors", [red, red], "Colors has the same option twice."],
+  ["colors", red, "Colors must be a list of options."],
+  ["notes", { type: "nope" }, "Notes must be a rich-text document."],
+  ["name", "x".repeat(501), "Name can be at most 500 characters."],
+  ["name", 5, "Name must be text."],
+])("%s rejects %j", (key, value, message) => {
+  expect(parseEntityValues(people, { name: "Noa", [key]: value }, "create")).toMatchObject({
+    ok: false,
+    errors: { [key]: message },
+  });
+});
+
+test("every error is reported, and unknown fields are refused", () => {
+  expect(parseEntityValues(people, { name: "Noa", age: "x", shoeSize: 42 }, "update")).toEqual({
+    ok: false,
+    message: "Age must be a number. Unknown field: shoeSize.",
+    errors: { age: "Age must be a number.", shoeSize: "Unknown field: shoeSize." },
+  });
+});
+
+test("input that is not an object is refused", () => {
+  expect(parseEntityValues(people, [], "create")).toEqual({ ok: false, message: "A record must be an object.", errors: {} });
+});

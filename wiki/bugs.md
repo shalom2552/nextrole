@@ -6,3 +6,19 @@ _Kind: history._
 Date: 2026-11-11 · Status: fixed
 - Cause: pg-pool's `end()` resolves before its clients' sockets close; `DROP DATABASE ... WITH (FORCE)` in test teardown then killed a client mid-close, and the pool had no error listener.
 - Fix: `drop()` in `apps/api/src/db/test-database.ts` waits for the database's connections to go before dropping.
+
+## B2 Cancel on the new record page cannot be clicked, so there is no way back out
+Date: 2026-11-11 · Status: fixed
+- Cause: the page reused the edit-in-place card footer, whose Cancel only resets edits and is disabled until there are some.
+- Fix: `EntityFormCard` takes `onCancel`, which replaces the reset and keeps Cancel enabled (`CardSaveFooter` `cancelEnabled`); `EntityNewPage` passes one that goes to the list, so `UnsavedChangesGuard` asks first when something was typed.
+
+## B3 Save on the new record page leaves you on a form
+Date: 2026-11-11 · Status: fixed
+- Cause: Save opened the new record's page, which is the same Details card, so it looked like the form had stayed.
+- Fix: Save goes to the list (user), with `ignoreBlocker` since the edits are saved (`apps/web/src/entities/EntityNewPage.tsx`). jsdom tests passed either way; checked in Chromium and WebKit at desktop and phone sizes.
+
+## B4 On a phone, each option's Delete icon on the Lists page drops to a line of its own
+Date: 2026-11-11 · Status: fixed
+- Cause: the option row wraps, and the name input kept a 160 px basis (`basis-40`), so below about 400 px the row overflowed and the last button wrapped.
+- Fix: extras and the Delete or Keep button wrap together as one right-aligned group below the name, which keeps a minimum width; the "Deleted on save" or "Moves ..." note takes its own line below the row (`OptionRow`, `apps/web/src/option-lists/OptionListEditor.tsx`). Checked in a browser from 280 px to desktop.
+

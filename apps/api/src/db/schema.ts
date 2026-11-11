@@ -1,10 +1,12 @@
 import { settingDefinitions } from "@jobtracker/shared";
 import { sql } from "drizzle-orm";
 import { pgTable, uniqueIndex } from "drizzle-orm/pg-core";
+import { apiEntityParts } from "../entities/parts.js";
 import { settingColumns } from "../settings/columns.js";
 import { baseColumns } from "./columns.js";
 
 export { changeRows, changes } from "../journal/tables.js";
+export { organizationTypes } from "../option-lists/parts.js";
 export { palette } from "../option-lists/palette.js";
 
 export const settings = pgTable(
@@ -12,3 +14,6 @@ export const settings = pgTable(
   { ...baseColumns(), ...settingColumns(settingDefinitions) },
   () => [uniqueIndex("settings_single_row").on(sql`(true)`)],
 );
+
+export const organizations = apiEntityParts.organizations.table;
+export const organizationsTypesLinks = apiEntityParts.organizations.link("types");
