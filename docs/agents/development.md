@@ -4,15 +4,9 @@ The host has only Docker. Node, npm and every dependency live in the containers.
 
 ## First-time setup
 
-On a fresh clone, before the first `docker compose up`:
+On a fresh clone, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a random value. Without it, compose stops with a missing `.env` error.
 
-1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a random value.
-2. `docker volume create jobtracker_db_data`. The volume is external, so `docker compose down -v` leaves the data alone (decisions D6).
-3. `docker volume create jobtracker_tailscale_state`. External for the same reason; losing it means a new node and a new certificate (decisions D4).
-
-Without these, compose stops with a missing `.env` or missing volume error.
-
-`./start` runs `docker compose up -d`, then prints the Tailscale login link while the node needs one, and the app's tailnet address once it is up. The login is a human step, once per state volume. The tailnet needs MagicDNS and HTTPS certificates enabled.
+`./start` creates the external volumes `jobtracker_db_data` (decisions D6) and `jobtracker_tailscale_state` (decisions D4) if missing, runs `docker compose up -d`, then prints the Tailscale login link while the node needs one, and the app's tailnet address once it is up. The login is a human step, once per state volume. The tailnet needs MagicDNS and HTTPS certificates enabled.
 
 ## Services
 

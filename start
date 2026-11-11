@@ -2,6 +2,8 @@
 set -eu
 cd "$(dirname "$0")"
 
+docker volume create jobtracker_db_data >/dev/null
+docker volume create jobtracker_tailscale_state >/dev/null
 docker compose up -d
 
 field() {
