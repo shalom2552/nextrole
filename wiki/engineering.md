@@ -15,11 +15,12 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 - A new feature slots in with minimal changes to existing code. (user)
 - When a feature would need wide edits to existing code, a boundary is missing: propose adding it instead of spreading the change. (user)
+- Design for the finished app, not the current phase: model now what later phases will need, and assume planned features exist. No interim shapes or "if it exists yet" branches that a later phase must rework. (user)
 
 ## Reuse before build
 
 - Use established, maintained libraries and components; build from scratch only when none fits. (user)
-- UI building blocks (dialogs, forms, pickers, search, filters, lists) are shared components; screens compose them and never re-implement them, so the same thing looks and behaves the same everywhere. (user)
+- UI building blocks (dialogs, forms, pickers, search, filters, lists) are shared components; screens compose them and never re-implement them, so the same thing looks and behaves the same everywhere. (user) Catalogue and rules: [ui](ui.md).
 
 ## Root causes only
 
@@ -59,4 +60,5 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 ## Roadmap upkeep
 
-- The final commit of a ticket checks its box in `docs/roadmap.md` and has `Closes #<n>` in the body, so GitHub closes the issue on push. Done implementing is the trigger, not the issue closing. (user)
+- The final commit of a ticket checks its box in `docs/roadmap.md` and has `Closes #<n>` in the body. Done implementing is the trigger, not the issue closing. (user)
+- Right after that commit, the agent closes the issue itself (`gh issue close`, per docs/agents/issue-tracker.md "Close"). Why: work happens on phase branches, and GitHub only acts on `Closes #<n>` from `main`. (user)

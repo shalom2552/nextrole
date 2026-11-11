@@ -55,3 +55,8 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 ## [2026-11-11] work | installable PWA
 - Issue #7: vite-plugin-pwa with dev SW on, since the stack runs only the dev server; decisions D10 icons from one SVG. Detail in docs/agents/development.md "PWA".
 - Verified: Chrome reports no installability errors; SW controls the page; manifest, SW and icons served over tailnet HTTPS; installed on Android, opens standalone with its icon (user).
+
+## [2026-11-11] work | phase 1 data model grilling
+- Issue #9: grilling the Phase 1 data model; engineering: design for the finished app, no interim shapes. (user)
+- decisions D11 to D19 (D14 supersedes D2); glossary: Follow-up, Calendar, Option list, Palette, Custom field, Widget; new ui page from the user's design-rule note.
+- vision, roadmap, issues #60 to #70 created, Phase 1 to 5 issues reworded; Planner renamed Calendar in nav.

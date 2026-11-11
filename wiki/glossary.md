@@ -4,23 +4,27 @@ _Kind: current. Cap: 80 lines._
 
 **Application**: one candidacy at a Company, from first interest to outcome; the hub of the job hunt. May name a role title and link, or none (e.g. a referral not yet mapped to an opening). One referral mapped to two openings is two Applications. (user) _Avoid_: Role, Opportunity, Job.
 
-**Organization**: any org in the job hunt, with a type: employer, academy/bootcamp, course, association, recruiting agency. An Application is always at an employer Organization. (user) _Avoid_: Company (casual synonym for an employer only), org-type Contact.
+**Organization**: any org in the job hunt, with one or more Organization types from an Option list (employer, academy/bootcamp, course, association, recruiting agency, ...). An Application is always at an Organization with a type that can employ. (user) _Avoid_: Company (casual synonym for an employer only), org-type Contact.
 
-**Contact**: a person in the job-hunt network (friend, recruiter, referrer, engineer), with or without an Organization. Links to Organizations are dated, so job moves keep history. Always a person. (user) _Avoid_: Person, Lead.
+**Contact**: a person in the job-hunt network, with one or more Contact types from an Option list (friend, recruiter, HR, engineer, ...), with or without an Organization. Links to Organizations are dated, so job moves keep history. Always a person; the Contacts list is everyone, like a phone's contacts app. (user) _Avoid_: Person, Lead.
 
 **Stage**: a user-editable pipeline column an Application sits in (add, rename, reorder, colour). (user) _Avoid_: Status, Column.
 
-**Stage category**: the fixed meaning behind every Stage: `open`, `active`, `won`, `lost`. Stats and waiting logic read the category, never the Stage name. (user)
+**Stage category**: the fixed meaning behind every Stage: `open` (not applied yet, e.g. Wishlist), `active` (applied through offer), `won` (accepted), `lost` (rejected, ghosted, withdrawn, declined). Stats and waiting logic read the category, never the Stage name. (user)
 
-**Waiting on me / Waiting on them**: who must act next on an Application or Contact; derived from the latest Interaction's direction, overridden by a manual follow-up date. (user) _Avoid_: Ball in court.
+**Waiting on me / Waiting on them**: who must act next in a thread: an Application in an `open` or `active` Stage, or a Contact's personal thread (Interactions with them not about any Application). Derived from the latest Interaction's direction, overridden by a Follow-up. (user) _Avoid_: Ball in court.
 
-**Quiet**: Waiting on them for longer than a set number of days. (user) _Avoid_: Ghosted (that is a `lost` Stage, an outcome).
+**Follow-up**: a date, optionally with a time and a short note, on an Application or Contact, to act on it then. Before it the thread is Waiting on them, from it Waiting on me. (user) _Avoid_: Reminder, Snooze, Task (a Task is a to-do).
 
-**Interaction**: one dated touch (message, reply, call, meeting) with a Contact and/or about an Application. Source of follow-ups, "gone quiet" and response stats; a Contact's last contact is derived from it. (user) _Avoid_: Touch, Activity, Message.
+**Quiet**: Waiting on them because of an outgoing Interaction older than a set number of days; a pending Follow-up is not Quiet. (user) _Avoid_: Ghosted (that is a `lost` Stage, an outcome).
+
+**Interaction**: one dated touch with one or more Contacts and/or about one or more Applications or Organizations. Has a kind (message, call, meeting), a medium from an Option list (email, LinkedIn, WhatsApp, phone, in person, ...) and a direction (outgoing or incoming). Drives Waiting, Quiet and response stats; a Contact's last contact is derived from it. (user) _Avoid_: Touch, Activity, Message, Reply (an incoming message).
 
 **Interview step**: one step of an Application's hiring process (intro, technical, home assignment, HR, final, ...), added as it becomes known. Total count unknown unless entered. Belongs to the Application, never the Organization. (user) _Avoid_: Round, Stage (that is the pipeline column).
 
 **Tag**: a user-defined label from one global set, usable on any entity. (user) _Avoid_: Category, Label.
+
+**Calendar**: the one editable time view (Day, Week, Month) showing every dated item: Blocks, Tasks, Interview steps, due Follow-ups. Drag, resize, click to edit or create. Also a view type on any entity list with a date. (user) _Avoid_: Planner, Schedule.
 
 **Routine**: the per-weekday template of Blocks that lays out each day; any single day can be edited without changing the Routine. (user) _Avoid_: Schedule.
 
@@ -36,4 +40,12 @@ _Kind: current. Cap: 80 lines._
 
 **Project**: one of the user's own projects, kept as a reference to link and pitch: description, links, tags, Documents, talking points. Not managed: no status, to-dos or progress. (user) _Avoid_: Portfolio item.
 
-**Source**: how an Application came about: a channel from an editable list (referral, LinkedIn, academy, agency, direct, meetup, ...) plus optionally the referring Contact and/or Organization. (user) _Avoid_: Channel (that is one part of a Source), Origin.
+**Source**: how an Application came about: a channel from an Option list (referral, LinkedIn, academy, agency, direct, meetup, ...) plus optionally the referring Contact and/or Organization. (user) _Avoid_: Channel (that is one part of a Source), Origin.
+
+**Option list**: a user-editable list of values a field picks from (Stages, Source channels, Organization types, Contact types, Interaction mediums, ...): add, rename, reorder, colour, quick-add from any picker. (user) _Avoid_: Enum (fixed in code), Lookup, Dropdown.
+
+**Palette**: the editable set of colours every coloured thing in the app picks from. (user) _Avoid_: Theme.
+
+**Custom field**: a field the user adds to an entity type from the UI; works like a built-in field in forms, lists, views and export. (user) _Avoid_: Property, Attribute.
+
+**Widget**: one self-contained Dashboard tile (Waiting on me, a saved view, a sticky note, ...), added, moved and resized by the user. (user) _Avoid_: Card, Panel.

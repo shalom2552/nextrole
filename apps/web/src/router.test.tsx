@@ -16,7 +16,7 @@ function renderApp(entityTypes: readonly EntityType[] = []) {
 test("each Workspace entry opens its page", async () => {
   renderApp();
 
-  for (const name of ["Planner", "Pipeline", "Docs", "Stats", "Dashboard"]) {
+  for (const name of ["Calendar", "Pipeline", "Docs", "Stats", "Dashboard"]) {
     fireEvent.click(await screen.findByRole("link", { name }));
     expect(await screen.findByRole("heading", { level: 1, name })).toBeDefined();
   }

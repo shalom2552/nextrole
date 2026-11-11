@@ -8,7 +8,7 @@ Date: 2026-11-10 · Status: accepted
 - Rejected: Role as its own entity, because it only pays off for roles never applied to or applied to twice.
 
 ## D2 Fields are defined in code; no user-defined custom fields
-Date: 2026-11-10 · Status: accepted
+Date: 2026-11-10 · Status: superseded by D14
 - Why: keeps typing, filtering and stats fully working; the user and agents edit code anyway. Adding a field must stay a small, self-contained change. (user)
 - Rejected: UI-defined custom fields (e.g. JSONB), because of weaker typing and querying. Hybrid, because it carries both costs.
 
@@ -77,3 +77,69 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-11 · Status: accepted
 - Why: one file is the single source; sizes, maskable and Apple variants and the manifest icon list derive from it (engineering, Single source of truth). (user)
 - Rejected: committed PNGs, because sizes and manifest entries would be kept in sync by hand.
+
+## D11 One entity-type registry in `packages/shared` describes every type; api and web extend it by slug
+Date: 2026-11-11 · Status: accepted
+- Each entry: slug, labels, title field, fields with a kind (and a role `start`/`end`/`due` for dates), searchable fields, capabilities (`taggable`, `linkable`, `inNav`). Nav, list toolkit, relation picker, @mentions, Ctrl+K, export, Calendar and custom fields all read it. (user)
+- The api adds table and routes, the web adds icon and pages, each as `Record<Slug, ...>`, so a missing piece is a type error.
+- A type is added when its phase builds its table; the entry shape is final now (engineering, Built to expand). (user)
+- Rejected: one object per type holding everything, because it pulls Drizzle and lucide into `shared`.
+- Rejected: entries for types whose tables do not exist yet, because every consumer would need "exists yet" branches.
+
+## D12 Meaningful relations are foreign keys or join tables; generic `(type, id)` links only where "any entity" is the requirement
+Date: 2026-11-11 · Status: accepted
+- Generic links serve Tasks, Blocks, Tags and @mentions; everything else (Application to Organization, Interaction to Contact, Source referrer, ...) is a real foreign key. (user)
+- Why: generic links cannot enforce integrity or cascade.
+- Every table has a UUID v7 id (`uuidv7()` in Postgres 18), `created_at` and `updated_at`. Why: ids stay unique across types, which generic links, mentions and export rely on. (user)
+- Rejected: serial ids, because they collide across types once links are generic.
+- Interactions link many-to-many to Contacts, Applications and Organizations, at least one link. Rejected: one foreign key each, because a panel call has two people and a recruiter can pitch two roles. (user)
+
+## D13 Option lists share one shape, each in its own table; colours come from an editable palette
+Date: 2026-11-11 · Status: accepted
+- Option lists: Stages, Source channels, Organization types, Contact types, contact method kinds, Interaction mediums, work modes, Application roles; later Document kinds, Interview step types. Shape: name, position, palette colour, plus extras per list (Stage category, the Organization type `can_employ` flag). (user)
+- Any picker can quick-add a value. Deleting a value in use asks for a replacement and moves its records. (user)
+- Fixed meanings logic depends on stay in code and are not editable: Stage categories, `can_employ`, Interaction kind and direction. (user)
+- The palette is itself an option list; every colour in the app is picked from it, so changing one updates every use. (user)
+- Rejected: one generic options table with a `list` column, because a foreign key there cannot enforce that a Stage is a Stage.
+
+## D14 Users add custom fields to any entity type from the UI
+Date: 2026-11-11 · Status: accepted
+- Supersedes: D2
+- Why: the user wants to configure, not ask for code changes. Built-in fields stay in code where logic depends on them. (user)
+- Definitions live in one table (entity type, key, label, kind, position), editable from the UI. Values live in a JSONB column per entity table; relation values in a join table so links keep integrity.
+- Kinds: text, long text, number, date (optional time), checkbox, URL, email, phone, single option, multi option, relation. (user)
+- The registry merges built-in and custom fields, so search, filter, sort, group, views, export and Calendar treat them the same. (user)
+- Changing a field's kind converts values; when some would be lost, a dialog lists them first. Built-in fields can be hidden and reordered but not renamed, so the UI keeps glossary terms. (user)
+- Rejected: `ALTER TABLE` at runtime, because the database would drift from the typed schema and migrations.
+
+## D15 Every change is undoable through a server change journal; deletes are hard
+Date: 2026-11-11 · Status: accepted
+- Each write records before and after state; undo writes the before state back. Undo from a toast or Ctrl+Z, covering edits, moves, deletes with their cascades, and bulk actions. Retention is a setting. (user)
+- Confirm dialogs remain only where an action affects other records (cascades, deleting an option in use). (user)
+- Rejected: soft delete, because every query and unique index would have to filter it.
+- Rejected: delaying deletes in the browser, because closing the tab inside the window loses or skips the change.
+
+## D16 Waiting state is derived per subject: an Application, or a Contact's personal thread
+Date: 2026-11-11 · Status: accepted
+- A Contact's personal thread is its Interactions not about any Application. Only Applications in `open` or `active` Stages have a state. (user)
+- A Follow-up overrides the latest Interaction. Logging an Interaction offers clear (default), keep or move for the subject's Follow-up. (user)
+- Rejected: a Thread entity grouped by hand, because it is an extra chore. A per-Interaction "awaiting reply" flag, because it cannot express Waiting on me. (user)
+
+## D17 Calendar replaces the Planner: one editable calendar component for all dated items
+Date: 2026-11-11 · Status: accepted
+- The Workspace Calendar (Day, Week, Month) shows every dated type with a toggle per type; the Calendar view type on an entity list is the same component for one type. (user)
+- Fully editable in place: drag, resize, click to edit or create; drags snap to a step set in settings. (user)
+- Dated items come from the registry's date roles (decisions D11), so a new dated type appears without Calendar changes.
+- Rejected: a separate Planner mode, because an editable calendar already does planning. (user)
+
+## D18 Notes are one rich-text field per record, stored as editor JSON with a mentions table
+Date: 2026-11-11 · Status: accepted
+- TipTap (ProseMirror) JSON, a derived plain-text copy for search, and a `mentions` table (from record, to record) rebuilt on save for backlinks. Typing @ opens the shared search. (user)
+- One notes field per record, not dated note entries: Interactions are already the timeline. (user)
+- Rejected: markdown with inline refs, because mentions would be parsed out of text instead of stored as nodes.
+
+## D19 Settings live in a typed single-row table
+Date: 2026-11-11 · Status: accepted
+- One column per setting (Quiet days, grace window, Calendar snap step, journal retention, ...), with defaults. Settings of one record (a Stage's colour) live on that record. (user)
+- Rejected: key-value or JSON settings, because the database stops checking types and defaults.
+

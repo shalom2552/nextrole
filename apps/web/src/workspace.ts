@@ -3,7 +3,7 @@ import type { NavItem } from "./shell/AppShell";
 
 export const workspacePages: readonly NavItem[] = [
   { path: "/", label: "Dashboard", icon: LayoutDashboard },
-  { path: "/planner", label: "Planner", icon: CalendarDays },
+  { path: "/calendar", label: "Calendar", icon: CalendarDays },
   { path: "/pipeline", label: "Pipeline", icon: KanbanSquare },
   { path: "/docs", label: "Docs", icon: FileText },
   { path: "/stats", label: "Stats", icon: BarChart3 },

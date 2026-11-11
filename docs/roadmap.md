@@ -22,35 +22,47 @@ Empty app, dev environment, persistent data, tailnet access. Proves the stack an
 
 ## Phase 1 — CRM core
 
-Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline, Waiting/Quiet, Dashboard. The daily driver.
+Foundations first (registry, undo, settings, Option lists, notes, custom fields), then Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline, Waiting/Quiet, customizable Dashboard. The daily driver.
 
-- [ ] #9 Phase 1 data model
+- [x] #9 Phase 1 data model
+- [ ] #60 Entity-type registry and shared package
+- [ ] #61 Undo and change journal
+- [ ] #62 Settings store and Settings page
+- [ ] #63 Option lists and Palette
+- [ ] #64 Rich-text notes field
 - [ ] #10 Organizations
 - [ ] #11 Contacts
 - [ ] #12 Relation picker and dated Contact-Organization links
+- [ ] #28 Generic entity links
+- [ ] #65 @mentions and backlinks
+- [ ] #66 Custom fields
 - [ ] #13 List toolkit: search and sort
 - [ ] #14 List toolkit: filter and group
 - [ ] #15 List toolkit: saved views
 - [ ] #16 Stages settings
 - [ ] #17 Applications
+- [ ] #67 People on an Application
 - [ ] #18 Source channels and Application Source
 - [ ] #19 Stage history
 - [ ] #20 Kanban view type and Pipeline
 - [ ] #21 Interactions
 - [ ] #22 Waiting on me, Waiting on them, Quiet
+- [ ] #68 Dashboard layout and Widget base
 - [ ] #23 Dashboard v1
+- [ ] #69 Sticky note Widget
+- [ ] #70 Saved view Widget
 - [ ] #24 Command palette
 - [ ] #25 Mobile quick capture: log an Interaction
 - [ ] #26 Export all data
 
-## Phase 2 — Planner
+## Phase 2 — Calendar
 
-Routine, Blocks, Targets, Tasks, Day and Week views. Run the day and the week from inside the app.
+Routine, Blocks, Targets, Tasks on one editable Calendar (Day, Week, Month). Run the day and the week from inside the app.
 
 - [ ] #27 Phase 2 data model
-- [ ] #28 Generic entity links
-- [ ] #29 Week view with Blocks
-- [ ] #30 Day view
+- [ ] #29 Calendar page with Week view and Blocks
+- [ ] #30 Calendar Day and Month views
+- [ ] #48 Calendar view type
 - [ ] #31 Routine
 - [ ] #32 Block notes and links
 - [ ] #33 Tasks
@@ -73,12 +85,11 @@ Document library with versions, CV links on Applications. Keep every version tha
 
 ## Phase 4 — Interview steps
 
-Interview tracking on Applications, Planner and Dashboard.
+Interview tracking on Applications, Calendar and Dashboard.
 
 - [ ] #45 Phase 4 data model
 - [ ] #46 Interview steps on Applications
-- [ ] #47 Interview steps on Planner and Dashboard
-- [ ] #48 Calendar view type
+- [ ] #47 Interview steps on the Calendar and Dashboard
 
 ## Phase 5 — Projects and Tags
 

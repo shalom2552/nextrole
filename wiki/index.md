@@ -22,9 +22,10 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 | [log](log.md) | history | you need what happened when |
 | [engineering](engineering.md) | current | before planning, writing or reviewing code |
 | [glossary](glossary.md) | current | naming anything in the domain, or reading/writing product docs |
+| [ui](ui.md) | current | building, editing or refactoring any UI; creating a reusable component |
 | [decisions](decisions.md) | history | changing the domain model or a settled design choice |
 
 ## Open
 
-- Data model details are undecided; stack and deployment settled in decisions D4, database backups in D7. Next is Phase 1 (issue #9).
+- Phase 1 data model settled (decisions D11 to D19); per-entity fields live in the Phase 1 issues. Phases 2 to 5 data models open (#27, #39, #45, #49).
 - What counts as a "significant" choice needing approval? Proposed: new dependency, new module boundary, data model change, new pattern or convention.

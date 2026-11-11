@@ -18,4 +18,4 @@ Name domain concepts (issue titles, proposals, test names) with glossary terms. 
 
 If output contradicts a decision, say so explicitly:
 
-> _Contradicts D2 (fields defined in code), but worth reopening because..._
+> _Contradicts D3 (Stages map to a fixed Stage category), but worth reopening because..._
