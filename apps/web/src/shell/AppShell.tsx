@@ -32,18 +32,19 @@ export function AppShell({ sections }: { sections: readonly NavSection[] }) {
   return (
     <TooltipProvider>
       <SidebarProvider>
-        <Sidebar>
-          <SidebarHeader className="px-4 py-3 text-lg font-semibold">JobTracker</SidebarHeader>
+        <Sidebar collapsible="icon">
+          <SidebarHeader className="flex-row items-center justify-between">
+            <span className="px-2 text-lg font-semibold group-data-[collapsible=icon]:hidden">JobTracker</span>
+            <SidebarTrigger />
+          </SidebarHeader>
           <SidebarContent>
-            {sections
-              .filter((section) => section.items.length > 0)
-              .map((section) => (
-                <NavGroup key={section.label} section={section} />
-              ))}
+            {sections.map((section) => (
+              <NavGroup key={section.label} section={section} />
+            ))}
           </SidebarContent>
         </Sidebar>
         <SidebarInset>
-          <header className="flex h-12 items-center border-b px-2">
+          <header className="flex h-12 items-center border-b px-2 md:hidden">
             <SidebarTrigger />
           </header>
           <Outlet />
@@ -64,7 +65,7 @@ function NavGroup({ section }: { section: NavSection }) {
         <SidebarMenu>
           {section.items.map((item) => (
             <SidebarMenuItem key={item.path}>
-              <SidebarMenuButton asChild isActive={pathname === item.path}>
+              <SidebarMenuButton asChild isActive={pathname === item.path} tooltip={item.label}>
                 <Link to={item.path} onClick={() => setOpenMobile(false)}>
                   <item.icon />
                   <span>{item.label}</span>

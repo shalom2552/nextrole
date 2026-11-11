@@ -44,7 +44,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - Follow existing conventions before inventing new ones. (user)
 - A new convention is recorded on the wiki when introduced. (user)
 - Tests sit next to the code they test, as `*.test.ts` or `*.test.tsx`.
-- Commit messages are a subject line only, no body. (user)
+- Commit messages are a subject line only; the one exception is `Closes #<n>` in the body (see Roadmap upkeep). (user)
 - Frontend conventions (nav lists, `shell/`, shadcn via CLI only, `.browser/` scratch): docs/agents/development.md "UI" and "Browser checks".
 
 ## Environment
@@ -59,4 +59,4 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 ## Roadmap upkeep
 
-- When closing a GitHub issue, check its box in `docs/roadmap.md` (`- [ ]` → `- [x]`) and commit the change in the same PR or commit. (user)
+- The final commit of a ticket checks its box in `docs/roadmap.md` and has `Closes #<n>` in the body, so GitHub closes the issue on push. Done implementing is the trigger, not the issue closing. (user)

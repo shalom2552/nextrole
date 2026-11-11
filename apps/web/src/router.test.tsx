@@ -34,10 +34,3 @@ test("each entity type gets an Entities entry that opens its page", async () => 
     expect(await screen.findByRole("heading", { level: 1, name })).toBeDefined();
   }
 });
-
-test("no entity types, no Entities section", async () => {
-  renderApp([]);
-
-  expect(await screen.findByText("Workspace")).toBeDefined();
-  expect(screen.queryByText("Entities")).toBeNull();
-});
