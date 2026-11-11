@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter, type RouterHistory } from "
 import { entityNav as defaultEntityNav } from "./entities";
 import { AppShell, type NavItem, type NavSection } from "./shell/AppShell";
 import { PlaceholderPage } from "./shell/PlaceholderPage";
+import { settingsNavItem } from "./settings/nav";
 import { workspacePages } from "./workspace";
 
 interface AppRouterOptions {
@@ -15,16 +16,16 @@ export function createAppRouter({ entityNav = defaultEntityNav, history }: AppRo
     { label: "Entities", items: entityNav },
   ];
 
-  const rootRoute = createRootRoute({ component: () => <AppShell sections={sections} /> });
-  const pageRoutes = sections
-    .flatMap((section) => section.items)
-    .map((item) =>
-      createRoute({
-        getParentRoute: () => rootRoute,
-        path: item.path,
-        component: () => <PlaceholderPage title={item.label} />,
-      }),
-    );
+  const footer: NavItem[] = [settingsNavItem];
+
+  const rootRoute = createRootRoute({ component: () => <AppShell sections={sections} footer={footer} /> });
+  const pageRoutes = [...sections.flatMap((section) => section.items), ...footer].map((item) =>
+    createRoute({
+      getParentRoute: () => rootRoute,
+      path: item.path,
+      component: item.page ?? (() => <PlaceholderPage title={item.label} />),
+    }),
+  );
 
   return createRouter({ routeTree: rootRoute.addChildren(pageRoutes), history });
 }

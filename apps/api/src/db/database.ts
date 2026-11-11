@@ -1,8 +1,9 @@
 import { fileURLToPath } from "node:url";
-import { drizzle } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate as applyMigrations } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { requireEnv } from "../env.js";
+import * as schema from "./schema.js";
 
 const migrationsFolder = fileURLToPath(new URL("../../drizzle", import.meta.url));
 const timeoutMillis = 5000;
@@ -24,7 +25,10 @@ export function databaseConfigFromEnv(): DatabaseConfig {
   };
 }
 
+export type Db = NodePgDatabase<typeof schema>;
+
 export interface Database {
+  db: Db;
   isUp: () => Promise<boolean>;
   migrate: () => Promise<void>;
   onConnectionError: (listener: (error: Error) => void) => void;
@@ -37,9 +41,10 @@ export function createDatabase(config: DatabaseConfig): Database {
     connectionTimeoutMillis: timeoutMillis,
     query_timeout: timeoutMillis,
   });
-  const db = drizzle({ client: pool });
+  const db = drizzle({ client: pool, schema });
 
   return {
+    db,
     async isUp() {
       try {
         await pool.query("SELECT 1");

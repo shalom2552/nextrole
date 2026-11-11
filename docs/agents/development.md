@@ -59,9 +59,23 @@ The app is at `http://web:5173` from inside `browser`. Put scripts and screensho
 - Add a type when its table exists: entry in the registry, then both parts.
 - Relative imports in `packages/shared` end in `.js`; the api compiles it under `NodeNext`.
 
+## Settings
+
+- One typed single-row `settings` table (decisions D19, D22). Each setting is declared once in `settingDefinitions` (`packages/shared/src/settings.ts`): kind, label, unit, bounds, default.
+- From that entry: the api column (`settingColumns` in `apps/api/src/settings/columns.ts`, spread in `schema.ts`), validation (`parseSettingsPatch`, used by api and web) and the form field on the Settings page.
+- Add a setting: one entry in `settingDefinitions`, its key in a section of `settingsSections` (`apps/web/src/settings/sections.ts`), then `db:generate` (see "Migrations"). A feature with no section yet adds one there.
+- Api: `GET /api/settings`, `PATCH /api/settings` (partial, 400 with `message` on invalid). The row is created on first read, so migrations never seed it.
+- A new setting kind needs a case in `parseSettingsPatch`, `settingColumns` and the Settings page field.
+
+## Server data (web)
+
+- TanStack Query is the web's server-data layer (decisions D23). `QueryClientProvider` sits in `apps/web/src/App.tsx`.
+- Requests go through `apiRequest` (`apps/web/src/api/client.ts`); a non-2xx response throws `ApiError` with the api's `message`.
+- Each feature keeps its query and mutation hooks next to its pages (`apps/web/src/settings/api.ts`).
+
 ## UI
 
-- Workspace pages: `apps/web/src/workspace.ts`. Entities nav: `entityNav` in `apps/web/src/entities.ts`, built from the entity-type registry. `createAppRouter` in `apps/web/src/router.tsx` builds both the routes and the sidebar from these two lists.
+- Workspace pages: `apps/web/src/workspace.ts`. Sidebar footer (Settings): `footer` in `createAppRouter`. A `NavItem` with `page` gets that component; without, a `PlaceholderPage`. Entities nav: `entityNav` in `apps/web/src/entities.ts`, built from the entity-type registry. `createAppRouter` in `apps/web/src/router.tsx` builds both the routes and the sidebar from these two lists.
 - shadcn/ui components go in `apps/web/src/components/ui` through the CLI, never by hand: `docker compose run --rm deps npx shadcn@latest add <component> -c apps/web`. That folder is excluded from lint (`biome.json`) because it is generated.
 - Dark only: `class="dark"` and `color-scheme` meta in `apps/web/index.html`.
 - The `@/` alias is in both `apps/web/tsconfig.json` (read by the shadcn CLI) and `apps/web/tsconfig.app.json` (read by `tsc` and Vite's `tsconfigPaths`). Change both together.
@@ -81,6 +95,8 @@ docker compose run --rm deps npm run db:generate -w @jobtracker/api
 ```
 
 Commit the generated files. `api` watches `apps/api/drizzle/` and applies them on reload.
+
+Never hand-edit a generated migration: the running `api` applies it the moment `db:generate` writes it, so a later edit never runs on the dev database. Put data a table needs at runtime in the api (as the settings row is), or generate a separate `--custom` migration before the stack is up.
 
 ## Traps
 

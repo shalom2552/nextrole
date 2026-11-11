@@ -27,11 +27,11 @@ async function appliedMigrationCount(): Promise<number> {
   }
 }
 
-test("migrate applies the initial migration once, even when run again", async () => {
+test("migrate applies each migration once, even when run again", async () => {
   await database.migrate();
   await database.migrate();
 
-  expect(await appliedMigrationCount()).toBe(1);
+  expect(await appliedMigrationCount()).toBe(2);
 });
 
 test("reports up when the database is reachable", async () => {

@@ -1,8 +1,10 @@
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
+import type { ReactElement } from "react";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -21,6 +23,7 @@ export interface NavItem {
   path: string;
   label: string;
   icon: LucideIcon;
+  page?: () => ReactElement;
 }
 
 export interface NavSection {
@@ -28,7 +31,12 @@ export interface NavSection {
   items: readonly NavItem[];
 }
 
-export function AppShell({ sections }: { sections: readonly NavSection[] }) {
+interface AppShellProps {
+  sections: readonly NavSection[];
+  footer: readonly NavItem[];
+}
+
+export function AppShell({ sections, footer }: AppShellProps) {
   return (
     <TooltipProvider>
       <SidebarProvider>
@@ -42,6 +50,9 @@ export function AppShell({ sections }: { sections: readonly NavSection[] }) {
               <NavGroup key={section.label} section={section} />
             ))}
           </SidebarContent>
+          <SidebarFooter>
+            <NavMenu items={footer} />
+          </SidebarFooter>
         </Sidebar>
         <SidebarInset>
           <header className="flex h-12 items-center border-b px-2 md:hidden">
@@ -55,26 +66,32 @@ export function AppShell({ sections }: { sections: readonly NavSection[] }) {
 }
 
 function NavGroup({ section }: { section: NavSection }) {
-  const { pathname } = useLocation();
-  const { setOpenMobile } = useSidebar();
-
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
       <SidebarGroupContent>
-        <SidebarMenu>
-          {section.items.map((item) => (
-            <SidebarMenuItem key={item.path}>
-              <SidebarMenuButton asChild isActive={pathname === item.path} tooltip={item.label}>
-                <Link to={item.path} onClick={() => setOpenMobile(false)}>
-                  <item.icon />
-                  <span>{item.label}</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
-        </SidebarMenu>
+        <NavMenu items={section.items} />
       </SidebarGroupContent>
     </SidebarGroup>
+  );
+}
+
+function NavMenu({ items }: { items: readonly NavItem[] }) {
+  const { pathname } = useLocation();
+  const { setOpenMobile } = useSidebar();
+
+  return (
+    <SidebarMenu>
+      {items.map((item) => (
+        <SidebarMenuItem key={item.path}>
+          <SidebarMenuButton asChild isActive={pathname === item.path} tooltip={item.label}>
+            <Link to={item.path} onClick={() => setOpenMobile(false)}>
+              <item.icon />
+              <span>{item.label}</span>
+            </Link>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
   );
 }

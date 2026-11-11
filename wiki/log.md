@@ -64,3 +64,7 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 ## [2026-11-11] work | entity-type registry
 - Issue #60: `packages/shared` with the registry (decisions D11) and `baseColumns()` (decisions D12); conventions pointer in engineering "Consistency".
 - decisions D20 (`updated_at` via Drizzle), D21 (field properties added per kind when needed).
+
+## [2026-11-11] work | settings store
+- Issue #62 done before #61 at the user's call (#61 reads journal retention from settings); decisions D22 (settings declared in shared), D23 (TanStack Query).
+- Trap: the dev `api` applies a migration as soon as it is generated; recorded in docs/agents/development.md "Migrations".

@@ -155,3 +155,15 @@ Date: 2026-11-11 · Status: accepted
 - The registry field shape (decisions D11) ships with key, label, kind and date role. Relation target, option list reference, date "with time" and the built-in or custom marker are added by #63, #66 or the first entity that uses them. (user)
 - Why: each is an extra property on one kind, so existing entries never change; the exact form (e.g. how an option list is identified) is set by those tickets. (user)
 - Rejected: adding them now, because option list identity would be guessed before #63 defines it.
+
+## D22 Each setting is declared once in `packages/shared`; its column, validation and form field derive from it
+Date: 2026-11-11 · Status: accepted
+- Why: adding a setting is one entry plus its section, with type, bounds and default defined once (engineering, Single source of truth; #62 "one column and one form field").
+- The single row is created by the api on first read, not seeded by a migration. Why: the dev `api` applies a migration as soon as it is generated, so a hand-added seed never runs (docs/agents/development.md "Migrations").
+- Kinds are added when a setting first needs one (as decisions D21).
+- Rejected: column in `schema.ts` plus a hand-written form field and validator, because bounds and defaults would be repeated in three places.
+
+## D23 TanStack Query is the web's server-data layer
+Date: 2026-11-11 · Status: accepted
+- Why: caching, refetch and invalidation in one place; undo (decisions D15) refreshes every screen by invalidating all queries. (user)
+- Rejected: a hand-rolled "data changed" event, because each entity would wire its own refetch.

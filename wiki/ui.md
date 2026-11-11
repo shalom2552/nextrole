@@ -24,7 +24,9 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Piece | Where | Use for |
 | --- | --- | --- |
 | Button | `apps/web/src/components/ui/button.tsx` | every button and icon button |
+| Field | `apps/web/src/components/ui/field.tsx` | form fields: label, description, error, field sets |
 | Input | `apps/web/src/components/ui/input.tsx` | single-line text entry |
+| Label | `apps/web/src/components/ui/label.tsx` | labels outside a Field |
 | Separator | `apps/web/src/components/ui/separator.tsx` | dividers |
 | Sheet | `apps/web/src/components/ui/sheet.tsx` | side panels; mobile sidebar |
 | Sidebar | `apps/web/src/components/ui/sidebar.tsx` | app navigation only |
