@@ -51,3 +51,7 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 - Issue #8: app shell with TanStack Router, Tailwind and shadcn Sidebar; theme narrowed to dark only on the issue. (user)
 - decisions D8 code-based routes, D9 on-demand Playwright `browser` service; detail in docs/agents/development.md.
 - engineering: explain options in plain terms. (user)
+
+## [2026-11-11] work | installable PWA
+- Issue #7: vite-plugin-pwa with dev SW on, since the stack runs only the dev server; decisions D10 icons from one SVG. Detail in docs/agents/development.md "PWA".
+- Verified: Chrome reports no installability errors; SW controls the page; manifest, SW and icons served over tailnet HTTPS; installed on Android, opens standalone with its icon (user).

@@ -1,6 +1,11 @@
 import tailwindcss from "@tailwindcss/vite";
+import { minimal2023Preset } from "@vite-pwa/assets-generator/config";
 import react from "@vitejs/plugin-react";
+import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
+
+const appName = "JobTracker";
+const appBackground = "#0a0a0a";
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -18,14 +23,49 @@ function devServer() {
   };
 }
 
+function pwa() {
+  const fullBleed = { padding: 0, resizeOptions: { background: appBackground } };
+  return VitePWA({
+    registerType: "autoUpdate",
+    manifest: {
+      name: appName,
+      short_name: appName,
+      start_url: "/",
+      display: "standalone",
+      theme_color: appBackground,
+      background_color: appBackground,
+    },
+    pwaAssets: {
+      image: "public/icon.svg",
+      preset: {
+        ...minimal2023Preset,
+        maskable: { ...minimal2023Preset.maskable, ...fullBleed },
+        apple: { ...minimal2023Preset.apple, ...fullBleed },
+      },
+    },
+    workbox: {
+      navigateFallbackDenylist: [/^\/api\//],
+    },
+    devOptions: { enabled: true },
+  });
+}
+
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), pwa()],
   resolve: {
     tsconfigPaths: true,
   },
   server: mode === "test" ? {} : devServer(),
   test: {
-    environment: "jsdom",
-    setupFiles: ["./src/test-setup.ts"],
+    projects: [
+      {
+        extends: true,
+        test: { name: "dom", include: ["src/**/*.test.{ts,tsx}"], environment: "jsdom", setupFiles: ["./src/test-setup.ts"] },
+      },
+      {
+        extends: true,
+        test: { name: "node", include: ["*.test.ts"], environment: "node" },
+      },
+    ],
   },
 }));

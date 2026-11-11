@@ -59,6 +59,12 @@ The app is at `http://web:5173` from inside `browser`. Put scripts and screensho
 - Dark only: `class="dark"` and `color-scheme` meta in `apps/web/index.html`.
 - The `@/` alias is in both `apps/web/tsconfig.json` (read by the shadcn CLI) and `apps/web/tsconfig.app.json` (read by `tsc` and Vite's `tsconfigPaths`). Change both together.
 
+## PWA
+
+- vite-plugin-pwa in `apps/web/vite.config.ts` (decisions D4, D10). The stack runs only the Vite dev server, so the dev service worker is on (`devOptions.enabled`); it writes `apps/web/dev-dist/` (gitignored).
+- Icons: one source, `apps/web/public/icon.svg`. `pwaAssets` generates every PNG and the manifest icons from it at serve time; never commit PNGs. The glyph stays inside the maskable safe zone (centre 80%), so maskable and Apple icons use no extra padding.
+- `apps/web/vite.config.test.ts` boots the dev server and checks manifest and icons as a phone fetches them. It runs in the Vitest `node` project; `src/` tests run in `dom`.
+
 ## Migrations
 
 Drizzle. Schema in `apps/api/src/db/schema.ts`, SQL migrations in `apps/api/drizzle/`. After a schema change:
@@ -83,4 +89,8 @@ Commit the generated files. `api` watches `apps/api/drizzle/` and applies them o
 - `browser` runs as uid 1000 so screenshots are owned by the host user; the image's own `pwuser` is uid 1001 and cannot write to the repo.
 - jsdom has no `matchMedia` or `scrollTo`; `apps/web/src/test-setup.ts` stubs them for the sidebar and router.
 - The image's default iptables backend fails on nftables hosts ("can't initialize iptables table `filter'" in `tailscale status`). `TS_DEBUG_FIREWALL_MODE=auto` makes Tailscale detect the host's backend; this is the fix, not a workaround.
+- The service worker answers navigations with `index.html`. `navigateFallbackDenylist` keeps `/api/` out of it; a new non-SPA path prefix needs adding there too.
+- The dev service worker precaches only `index.html`, with a new revision on each `web` start. Edits in `src/` load as usual; an `index.html` edit shows only after `docker compose restart web` and one reload.
+- In dev, vite-plugin-pwa skips the head links from `pwaAssets` (theme-color meta, apple-touch-icon). Android install needs only the manifest; browsers still find `/favicon.ico`.
+- Service workers need a secure context, and `http://web:5173` is not one. A browser check of the SW needs `chromium.launchPersistentContext(dir, { channel: "chromium", args: ["--unsafely-treat-insecure-origin-as-secure=http://web:5173"] })`; plain `launch` ignores the flag.
 - A dump sets table owners to `POSTGRES_USER`. Restore with the same `POSTGRES_USER`, or `psql -v ON_ERROR_STOP=1` aborts.

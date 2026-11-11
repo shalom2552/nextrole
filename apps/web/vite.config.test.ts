@@ -1,0 +1,85 @@
+import { fileURLToPath } from "node:url";
+import { createServer, type ViteDevServer } from "vite";
+import { afterAll, beforeAll, expect, test } from "vitest";
+
+interface ManifestIcon {
+  src: string;
+  sizes: string;
+  type: string;
+  purpose?: string;
+}
+
+interface Manifest {
+  name: string;
+  short_name: string;
+  start_url: string;
+  display: string;
+  icons: ManifestIcon[];
+}
+
+let server: ViteDevServer;
+let baseUrl: string;
+
+beforeAll(async () => {
+  server = await createServer({
+    configFile: fileURLToPath(new URL("./vite.config.ts", import.meta.url)),
+    root: fileURLToPath(new URL(".", import.meta.url)),
+    mode: "test",
+    logLevel: "silent",
+    server: { host: "127.0.0.1", port: 0, hmr: false },
+  });
+  await server.listen();
+  const address = server.httpServer?.address();
+  if (!address || typeof address === "string") throw new Error("dev server has no port");
+  baseUrl = `http://127.0.0.1:${address.port}`;
+});
+
+afterAll(async () => {
+  await server.close();
+});
+
+async function fetchManifest(): Promise<{ url: URL; manifest: Manifest }> {
+  const html = await (await fetch(`${baseUrl}/`)).text();
+  const href = html.match(/<link[^>]*rel="manifest"[^>]*href="([^"]+)"/)?.[1];
+  if (!href) throw new Error("index.html has no manifest link");
+  const url = new URL(href, `${baseUrl}/`);
+  const response = await fetch(url);
+  expect(response.ok).toBe(true);
+  return { url, manifest: (await response.json()) as Manifest };
+}
+
+function pngSize(bytes: Uint8Array): string {
+  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  expect([...bytes.subarray(0, 8)]).toEqual(signature);
+  const view = new DataView(bytes.buffer, bytes.byteOffset);
+  return `${view.getUint32(16)}x${view.getUint32(20)}`;
+}
+
+test("index.html links a manifest that opens the app standalone", async () => {
+  const { manifest } = await fetchManifest();
+
+  expect(manifest.name).toBe("JobTracker");
+  expect(manifest.short_name).toBe("JobTracker");
+  expect(manifest.start_url).toBe("/");
+  expect(manifest.display).toBe("standalone");
+});
+
+test("manifest has the icons Android needs to install", async () => {
+  const { manifest } = await fetchManifest();
+  const sizes = manifest.icons.map((icon) => icon.sizes);
+
+  expect(sizes).toContain("192x192");
+  expect(sizes).toContain("512x512");
+  expect(manifest.icons.some((icon) => icon.purpose?.split(" ").includes("maskable"))).toBe(true);
+});
+
+test("every manifest icon is served as a PNG of its declared size", async () => {
+  const { url, manifest } = await fetchManifest();
+
+  for (const icon of manifest.icons) {
+    const response = await fetch(new URL(icon.src, url));
+    expect(response.ok, icon.src).toBe(true);
+    expect(icon.type).toBe("image/png");
+    expect(pngSize(new Uint8Array(await response.arrayBuffer())), icon.src).toBe(icon.sizes);
+  }
+});

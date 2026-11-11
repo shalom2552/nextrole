@@ -17,7 +17,7 @@ Empty app, dev environment, persistent data, tailnet access. Proves the stack an
 - [x] #4 Persistent database with migrations
 - [x] #5 Automatic database backups
 - [x] #6 Tailnet access over HTTPS
-- [ ] #7 Installable PWA
+- [x] #7 Installable PWA
 - [x] #8 App shell with navigation and theme
 
 ## Phase 1 — CRM core

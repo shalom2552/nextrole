@@ -3,3 +3,4 @@ node_modules/
 /backups/*
 !/backups/.gitkeep
 /.browser/
+/apps/web/dev-dist/

@@ -72,3 +72,8 @@ Date: 2026-11-11 · Status: accepted
 - Agents drive the running app with Playwright in a `browser` service behind a compose profile; `check` stays lint, typecheck and jsdom tests. (user)
 - Why: a browser run is slow and heavy; it is needed only when a change needs eyes (layout, phone width). (user)
 - Rejected: Playwright tests in `check`, because layout of placeholder pages does not justify the cost yet; revisit once real screens exist. (user)
+
+## D10 PWA icons are generated from one SVG by `@vite-pwa/assets-generator`
+Date: 2026-11-11 · Status: accepted
+- Why: one file is the single source; sizes, maskable and Apple variants and the manifest icon list derive from it (engineering, Single source of truth). (user)
+- Rejected: committed PNGs, because sizes and manifest entries would be kept in sync by hand.
