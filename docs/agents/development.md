@@ -12,7 +12,7 @@ On a fresh clone, before the first `docker compose up`:
 
 Without these, compose stops with a missing `.env` or missing volume error.
 
-After the first `docker compose up`, the `tailscale` service waits for a login. A human opens the latest `https://login.tailscale.com/a/...` link from `docker compose logs tailscale` and approves the device. The tailnet needs MagicDNS and HTTPS certificates enabled.
+`./start` runs `docker compose up -d`, then prints the Tailscale login link while the node needs one, and the app's tailnet address once it is up. The login is a human step, once per state volume. The tailnet needs MagicDNS and HTTPS certificates enabled.
 
 ## Services
 
@@ -64,7 +64,7 @@ Commit the generated files. `api` watches `apps/api/drizzle/` and applies them o
 - The empty root-owned `node_modules/` on the host is Docker's mount point for the volume. Leave it.
 - Backups must cover every schema, not only `public`: Drizzle's migration journal lives in the `drizzle` schema. Without it, `api` reruns all migrations on a restored database and fails.
 - A missing bind-mounted `BACKUP_DIR` is created root-owned by Docker, and `backup` exits on start ("insufficient permissions"). `backups/.gitkeep` keeps the default one in the repo.
-- Tailscale login links expire after about a minute: the image's boot step gives `tailscale up` 60 seconds, then the container restarts with a new link. Always use the latest one in the logs.
+- Tailscale login links expire after about a minute: the image's boot step gives `tailscale up` 60 seconds, then the container restarts with a new link. `./start` prints each new one.
 - `tailscale serve` keeps the browser's `Host` header, so Vite answers 403 "Blocked request" unless the tailnet name is allowed. `ALLOWED_HOST_SUFFIX` on `web` in `compose.yaml` sets Vite's `allowedHosts`.
 - The image's default iptables backend fails on nftables hosts ("can't initialize iptables table `filter'" in `tailscale status`). `TS_DEBUG_FIREWALL_MODE=auto` makes Tailscale detect the host's backend; this is the fix, not a workaround.
 - A dump sets table owners to `POSTGRES_USER`. Restore with the same `POSTGRES_USER`, or `psql -v ON_ERROR_STOP=1` aborts.

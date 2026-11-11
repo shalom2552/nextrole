@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+
+docker compose up -d
+
+field() {
+  printf '%s\n' "$ts_status" | sed -n "s/^[[:space:]]*\"$1\": \"\([^\"]*\)\".*/\1/p" | head -n 1
+}
+
+shown=""
+while :; do
+  ts_status=$(docker compose exec -T tailscale tailscale status --json --peers=false 2>/dev/null) || ts_status=""
+  case "$(field BackendState)" in
+    Running)
+      echo "JobTracker: https://$(field DNSName | sed 's/\.$//')"
+      exit 0
+      ;;
+    NeedsLogin)
+      url=$(field AuthURL)
+      if [ -n "$url" ] && [ "$url" != "$shown" ]; then
+        echo "Join your tailnet (link expires in about a minute): $url"
+        shown=$url
+      fi
+      ;;
+  esac
+  sleep 1
+done
