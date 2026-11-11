@@ -55,9 +55,6 @@ export function AppShell({ sections, footer }: AppShellProps) {
           </SidebarFooter>
         </Sidebar>
         <SidebarInset>
-          <header className="flex h-12 items-center border-b px-2 md:hidden">
-            <SidebarTrigger />
-          </header>
           <Outlet />
         </SidebarInset>
       </SidebarProvider>

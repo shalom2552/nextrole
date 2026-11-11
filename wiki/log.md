@@ -82,3 +82,6 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 ## [2026-11-11] work | page top bar
 - decisions D30 (title bar on every page, sidebar toggle stays in the sidebar); ticket written for the implement skill, not filed. (user)
 - ui Rules: cards and page width reviewed and kept. index Open: help text amount deferred. (user)
+
+## [2026-11-11] work | page top bar built
+- ui: Page owns the top bar and title; AppShell keeps only the sidebar frame. Page has no description.

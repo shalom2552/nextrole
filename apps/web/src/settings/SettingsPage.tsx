@@ -12,7 +12,7 @@ export function SettingsPage() {
   const dirty = useDirtySet();
 
   return (
-    <Page title="Settings" description="How JobTracker works for you.">
+    <Page title="Settings">
       {settings.isPending && <Skeleton className="h-40" />}
       {settings.isError && <p className="text-destructive">{settings.error.message}</p>}
       {settings.data &&

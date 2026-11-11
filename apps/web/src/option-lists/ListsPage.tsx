@@ -8,7 +8,7 @@ export function ListsPage() {
   const dirty = useDirtySet();
 
   return (
-    <Page title="Lists" description="The choices you pick from across JobTracker, and their colours.">
+    <Page title="Lists">
       {listsLayout.map((section) => (
         <PageSection key={section.id} id={section.id} title={section.title}>
           {section.lists.map((definition) => (

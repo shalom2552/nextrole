@@ -103,7 +103,7 @@ Every change is undoable (decisions D15, D24, D26). Code: `apps/api/src/journal/
 ## UI
 
 - Workspace pages: `apps/web/src/workspace.ts`. Sidebar footer (Lists, Settings): `footerPages` in `apps/web/src/footer.ts`. A `NavItem` with `page` gets that component; without, a `PlaceholderPage`. Entities nav: `entityNav` in `apps/web/src/entities.ts`, built from the entity-type registry. `createAppRouter` in `apps/web/src/router.tsx` builds the routes and the sidebar from these three lists.
-- Pages with forms build on `Page` and `PageSection` (`apps/web/src/components/Page.tsx`); each card saves through `CardSaveFooter`, and `useDirtySet` (`apps/web/src/hooks/use-dirty-set.ts`) feeds one `UnsavedChangesGuard` per page.
+- Every page builds on `Page` (top bar with the title) and `PageSection` (`apps/web/src/components/Page.tsx`). On pages with forms, each card saves through `CardSaveFooter`, and `useDirtySet` (`apps/web/src/hooks/use-dirty-set.ts`) feeds one `UnsavedChangesGuard` per page.
 - shadcn/ui components go in `apps/web/src/components/ui` through the CLI, never by hand: `docker compose run --rm deps npx shadcn@latest add <component> -c apps/web`. That folder is excluded from lint (`biome.json`) because it is generated.
 - Dark only: `class="dark"` and `color-scheme` meta in `apps/web/index.html`.
 - The `@/` alias is in both `apps/web/tsconfig.json` (read by the shadcn CLI) and `apps/web/tsconfig.app.json` (read by `tsc` and Vite's `tsconfigPaths`). Change both together.

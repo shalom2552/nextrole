@@ -1,20 +1,20 @@
 import type { ReactNode } from "react";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 
 interface PageProps {
   title: string;
-  description: string;
   children: ReactNode;
 }
 
-export function Page({ title, description, children }: PageProps) {
+export function Page({ title, children }: PageProps) {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-10 p-4 sm:p-6">
-      <header>
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        <p className="mt-1 text-muted-foreground">{description}</p>
+    <>
+      <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-2 md:px-6">
+        <SidebarTrigger className="md:hidden" />
+        <h1 className="text-lg font-semibold">{title}</h1>
       </header>
-      {children}
-    </div>
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-10 p-4 sm:p-6">{children}</div>
+    </>
   );
 }
 

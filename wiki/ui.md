@@ -48,14 +48,14 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 
 | Piece | Where | Use for |
 | --- | --- | --- |
-| AppShell | `apps/web/src/shell/AppShell.tsx` | the page frame and sidebar nav |
+| AppShell | `apps/web/src/shell/AppShell.tsx` | the sidebar frame and nav only; no header of its own |
 | CardSaveFooter | `apps/web/src/components/CardSaveFooter.tsx` | every card with a Save: error, Cancel, Save |
 | DiscardChangesDialog | `apps/web/src/components/DiscardChangesDialog.tsx` | asking before unsaved edits are dropped |
 | OptionBadge, ColourDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option or a Palette colour anywhere |
 | OptionListEditor | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette: card with Save |
 | OptionListSheet | `apps/web/src/option-lists/OptionListSheet.tsx` | the editor in a side panel, from a picker |
 | OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field, single or multi: search, quick-add, Edit list |
-| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: title, description, headed sections |
+| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: top bar with the title (and the sidebar trigger below `md`, decisions D30), headed sections |
 | PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every colour choice |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |
 | SettingsCard | `apps/web/src/settings/SettingsCard.tsx` | every group of settings; rows by kind, Cancel and Save |
