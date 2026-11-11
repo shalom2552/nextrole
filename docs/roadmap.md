@@ -1,0 +1,102 @@
+# Roadmap
+
+Human-readable progress tracker. Each ticket is a GitHub issue on [shalom2552/job-tracker](https://github.com/shalom2552/job-tracker/issues). Checked boxes are closed issues.
+
+> [!NOTE]
+> Agents: when you close a ticket, check its box here and commit the change.
+
+---
+
+## Phase 0 — Skeleton
+
+Empty app, dev environment, persistent data, tailnet access. Proves the stack and conventions before any features.
+
+- [x] #1 Pick the stack
+- [x] #2 Docker dev environment with an empty app
+- [x] #3 Test and lint commands
+- [x] #4 Persistent database with migrations
+- [x] #5 Automatic database backups
+- [ ] #6 Tailnet access over HTTPS
+- [ ] #7 Installable PWA
+- [ ] #8 App shell with navigation and theme
+
+## Phase 1 — CRM core
+
+Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline, Waiting/Quiet, Dashboard. The daily driver.
+
+- [ ] #9 Phase 1 data model
+- [ ] #10 Organizations
+- [ ] #11 Contacts
+- [ ] #12 Relation picker and dated Contact-Organization links
+- [ ] #13 List toolkit: search and sort
+- [ ] #14 List toolkit: filter and group
+- [ ] #15 List toolkit: saved views
+- [ ] #16 Stages settings
+- [ ] #17 Applications
+- [ ] #18 Source channels and Application Source
+- [ ] #19 Stage history
+- [ ] #20 Kanban view type and Pipeline
+- [ ] #21 Interactions
+- [ ] #22 Waiting on me, Waiting on them, Quiet
+- [ ] #23 Dashboard v1
+- [ ] #24 Command palette
+- [ ] #25 Mobile quick capture: log an Interaction
+- [ ] #26 Export all data
+
+## Phase 2 — Planner
+
+Routine, Blocks, Targets, Tasks, Day and Week views. Run the day and the week from inside the app.
+
+- [ ] #27 Phase 2 data model
+- [ ] #28 Generic entity links
+- [ ] #29 Week view with Blocks
+- [ ] #30 Day view
+- [ ] #31 Routine
+- [ ] #32 Block notes and links
+- [ ] #33 Tasks
+- [ ] #34 Recurring Tasks
+- [ ] #35 Targets with manual counter
+- [ ] #36 Targets auto-counted from activity
+- [ ] #37 Dashboard: today's agenda and Target progress
+- [ ] #38 Mobile quick capture: tick a Block or Task
+
+## Phase 3 — Docs
+
+Document library with versions, CV links on Applications. Keep every version that was sent.
+
+- [ ] #39 Phase 3 data model and file storage
+- [ ] #40 Docs library
+- [ ] #41 Document versions
+- [ ] #42 Backups include Document files
+- [ ] #43 Export includes Document files
+- [ ] #44 Link Document versions to Applications
+
+## Phase 4 — Interview steps
+
+Interview tracking on Applications, Planner and Dashboard.
+
+- [ ] #45 Phase 4 data model
+- [ ] #46 Interview steps on Applications
+- [ ] #47 Interview steps on Planner and Dashboard
+- [ ] #48 Calendar view type
+
+## Phase 5 — Projects and Tags
+
+Cross-cutting organization: Projects referenced from Applications and Documents, Tags on anything.
+
+- [ ] #49 Phase 5 data model
+- [ ] #50 Projects
+- [ ] #51 Project links
+- [ ] #52 Tags
+- [ ] #53 Tag filter in the list toolkit
+
+## Phase 6 — Stats
+
+Know what works: weekly output, pipeline conversion, response rates.
+
+- [ ] #54 Phase 6 stats definitions
+- [ ] #55 Stats page: weekly output
+- [ ] #56 Pipeline conversion stats
+- [ ] #57 Response rate by Source
+- [ ] #58 Response rate by CV version
+- [ ] #59 Dashboard key stats widget

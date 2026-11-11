@@ -54,3 +54,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 ## Wiki upkeep
 
 - Decisions, conventions, fixed bugs and lessons learned are recorded as part of the work, not after. (user)
+
+## Roadmap upkeep
+
+- When closing a GitHub issue, check its box in `docs/roadmap.md` (`- [ ]` → `- [x]`) and commit the change in the same PR or commit. (user)

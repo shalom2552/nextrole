@@ -12,6 +12,7 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 | --- | --- |
 | Intent, requirements, decisions | the user |
 | Product direction: goals, non-goals, concepts, phases, open questions | [docs/vision.md](../docs/vision.md) |
+| Progress by phase and ticket | [docs/roadmap.md](../docs/roadmap.md) |
 
 ## Pages
 

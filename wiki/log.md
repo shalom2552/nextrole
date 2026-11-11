@@ -42,3 +42,7 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 - Tailscale sidecar built for issue #6; traps in docs/agents/development.md. Verified: HTTPS 200 and HMR from tailnet, refused off-tailnet.
 - engineering: README steps very short and non-technical; commits subject line only. (user)
 - rules: Privacy, no names of the user's other projects or private hosts; D4 reworded to match. (user)
+
+## [2026-11-11] work | roadmap created
+- Created `docs/roadmap.md`: phase-based progress tracker with checkboxes for issues #1–#59.
+- Added roadmap as a source in index; added roadmap upkeep rule in engineering.
