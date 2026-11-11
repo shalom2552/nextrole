@@ -1,0 +1,134 @@
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useEffect, useState } from "react";
+import { expect, test, vi } from "vitest";
+import { DialogViewBody, ResponsiveDialog, useDialogStack, useDialogView } from "./ResponsiveDialog";
+
+// A pushed view with its own edits: reports them as unsaved, and Save closes it.
+function DetailView() {
+  const view = useDialogView();
+  const [text, setText] = useState("");
+  useEffect(() => view.markDirty("detail", text !== ""), [view, text]);
+  return (
+    <DialogViewBody
+      footer={
+        <button type="button" onClick={view.close}>
+          Save detail
+        </button>
+      }
+    >
+      <input aria-label="Detail" value={text} onChange={(event) => setText(event.target.value)} />
+    </DialogViewBody>
+  );
+}
+
+function RootBody() {
+  const stack = useDialogStack();
+  return (
+    <DialogViewBody footer={<button type="button">Create</button>}>
+      <input aria-label="Draft" />
+      <button type="button" onClick={() => stack?.push({ title: "Detail", content: <DetailView /> })}>
+        Open detail
+      </button>
+    </DialogViewBody>
+  );
+}
+
+function renderDialog() {
+  const onOpenChange = vi.fn();
+  const root = createRootRoute({
+    component: () => (
+      <ResponsiveDialog open onOpenChange={onOpenChange} title="New thing">
+        <RootBody />
+      </ResponsiveDialog>
+    ),
+  });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
+  render(<RouterProvider router={router} />);
+  return { onOpenChange };
+}
+
+test("a pushed view takes the dialog with a back arrow; back returns to the view below with its draft", async () => {
+  renderDialog();
+  const dialog = await screen.findByRole("dialog", { name: "New thing" });
+  expect(within(dialog).queryByRole("button", { name: "Back" })).toBeNull();
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Draft" }), { target: { value: "Globex" } });
+
+  fireEvent.click(within(dialog).getByRole("button", { name: "Open detail" }));
+
+  expect(screen.getByRole("dialog", { name: "Detail" })).toBe(dialog);
+  expect(within(dialog).queryByRole("textbox", { name: "Draft" })).toBeNull();
+  expect(within(dialog).queryByRole("button", { name: "Create" })).toBeNull();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Back" }));
+
+  expect(screen.getByRole("dialog", { name: "New thing" })).toBe(dialog);
+  expect(within(dialog).getByRole("textbox", { name: "Draft" })).toHaveProperty("value", "Globex");
+  expect(within(dialog).getByRole("button", { name: "Create" })).toBeDefined();
+});
+
+test("going back from a view with unsaved edits asks first", async () => {
+  renderDialog();
+  const dialog = await screen.findByRole("dialog", { name: "New thing" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Open detail" }));
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Detail" }), { target: { value: "x" } });
+
+  fireEvent.click(within(dialog).getByRole("button", { name: "Back" }));
+  const confirm = await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(screen.getByRole("dialog", { name: "Detail" })).toBeDefined();
+  expect(screen.getByRole("textbox", { name: "Detail" })).toHaveProperty("value", "x");
+
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard" }));
+
+  expect(await screen.findByRole("dialog", { name: "New thing" })).toBeDefined();
+});
+
+test("a view that closes itself returns without asking; Escape goes back, not out", async () => {
+  const { onOpenChange } = renderDialog();
+  const dialog = await screen.findByRole("dialog", { name: "New thing" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Open detail" }));
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Detail" }), { target: { value: "x" } });
+
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save detail" }));
+
+  expect(screen.getByRole("dialog", { name: "New thing" })).toBeDefined();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+
+  fireEvent.click(within(dialog).getByRole("button", { name: "Open detail" }));
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "Detail" }), { key: "Escape" });
+
+  expect(await screen.findByRole("dialog", { name: "New thing" })).toBeDefined();
+  expect(onOpenChange).not.toHaveBeenCalled();
+});
+
+function Opener() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open
+      </button>
+      <ResponsiveDialog open={open} onOpenChange={setOpen} title="New thing">
+        <RootBody />
+      </ResponsiveDialog>
+    </>
+  );
+}
+
+test("each opening starts from a fresh first view", async () => {
+  const router = createRouter({
+    routeTree: createRootRoute({ component: Opener }),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  render(<RouterProvider router={router} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  fireEvent.change(await screen.findByRole("textbox", { name: "Draft" }), { target: { value: "Globex" } });
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "Draft" }), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  fireEvent.click(screen.getByRole("button", { name: "Open" }));
+  expect(await screen.findByRole("textbox", { name: "Draft" })).toHaveProperty("value", "");
+});

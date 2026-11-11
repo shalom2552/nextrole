@@ -1,0 +1,107 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { PencilIcon, PlusIcon, ShareIcon, StarIcon, Trash2Icon } from "lucide-react";
+import { afterEach, expect, test, vi } from "vitest";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import type { Action } from "./Actions";
+import { Page } from "./Page";
+
+const desktopWidth = window.innerWidth;
+
+afterEach(() => {
+  window.innerWidth = desktopWidth;
+});
+
+function renderPage(actions: Action[]) {
+  render(
+    <TooltipProvider>
+      <SidebarProvider>
+        <Page title="Things" layout="collection" actions={actions}>
+          <p>Body</p>
+        </Page>
+      </SidebarProvider>
+    </TooltipProvider>,
+  );
+  const bar = screen.getByRole("heading", { level: 1, name: "Things" }).closest("header");
+  if (!bar) throw new Error("no page bar");
+  return bar;
+}
+
+const names = (bar: HTMLElement) =>
+  within(bar)
+    .getAllByRole("button")
+    .map((button) => button.getAttribute("aria-label") ?? button.textContent);
+
+const five = (onClick = () => {}): Action[] => [
+  { label: "New thing", icon: PlusIcon, onClick, primary: true },
+  { label: "Edit", icon: PencilIcon, onClick },
+  { label: "Share", icon: ShareIcon, onClick },
+  { label: "Star", icon: StarIcon, onClick },
+  { label: "Delete", icon: Trash2Icon, onClick, variant: "destructive" },
+];
+
+test("a primary action sits in the bar with its label", () => {
+  const onClick = vi.fn();
+  const bar = renderPage([{ label: "New thing", icon: PlusIcon, onClick, primary: true }]);
+
+  const button = within(bar).getByRole("button", { name: "New thing" });
+  expect(button.textContent).toBe("New thing");
+  fireEvent.click(button);
+  expect(onClick).toHaveBeenCalledOnce();
+  expect(within(bar).queryByRole("button", { name: "More actions" })).toBeNull();
+});
+
+test("below sm a primary action shows its icon only, named by its label", () => {
+  window.innerWidth = 500;
+  const bar = renderPage([{ label: "New thing", icon: PlusIcon, onClick: () => {}, primary: true }]);
+
+  expect(within(bar).getByRole("button", { name: "New thing" }).textContent).toBe("");
+});
+
+test("an action that is not primary is a bordered icon button, even alone", () => {
+  const bar = renderPage([{ label: "Delete", icon: Trash2Icon, onClick: () => {}, variant: "destructive" }]);
+
+  const button = within(bar).getByRole("button", { name: "Delete" });
+  expect(button.textContent).toBe("");
+  expect(button.dataset.variant).toBe("outline");
+});
+
+test("several actions: the primary keeps its label, the others are icon buttons", () => {
+  const bar = renderPage(five().slice(0, 3));
+
+  expect(within(bar).getByRole("button", { name: "New thing" }).textContent).toBe("New thing");
+  expect(within(bar).getByRole("button", { name: "Edit" }).textContent).toBe("");
+  expect(within(bar).getByRole("button", { name: "Share" }).textContent).toBe("");
+  expect(within(bar).queryByRole("button", { name: "More actions" })).toBeNull();
+});
+
+test("past three actions the rest go into the more menu", async () => {
+  const onClick = vi.fn();
+  const bar = renderPage(five(onClick));
+
+  expect(names(bar)).toEqual([
+    "Toggle Sidebar",
+    "New thing",
+    "Edit",
+    "Share",
+    "More actions",
+  ]);
+  fireEvent.pointerDown(within(bar).getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false });
+  const menu = await screen.findByRole("menu");
+  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Star", "Delete"]);
+  fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
+  expect(onClick).toHaveBeenCalledOnce();
+});
+
+test("below sm, past two actions the rest go into the more menu", () => {
+  window.innerWidth = 500;
+  const bar = renderPage(five());
+
+  expect(names(bar)).toEqual([
+    "Toggle Sidebar",
+    "New thing",
+    "Edit",
+    "More actions",
+  ]);
+  expect(within(bar).getByRole("button", { name: "New thing" }).textContent).toBe("");
+});

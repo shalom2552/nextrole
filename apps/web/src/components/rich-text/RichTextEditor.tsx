@@ -1,19 +1,15 @@
 import { type RichTextDoc, richTextExtensions } from "@jobtracker/shared";
 import { Placeholder } from "@tiptap/extensions";
-import { type Editor, EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useRef } from "react";
 import { RichTextToolbar } from "./RichTextToolbar";
+import { showsValue } from "./shows-value";
 
 interface RichTextEditorProps {
   label: string;
   value: RichTextDoc | null;
   onChange: (value: RichTextDoc | null) => void;
   placeholder?: string;
-}
-
-function showsValue(editor: Editor, value: RichTextDoc | null): boolean {
-  if (value === null) return editor.isEmpty;
-  return editor.schema.nodeFromJSON(value).eq(editor.state.doc);
 }
 
 // The editor for every rich-text field (decisions D18, D31). An empty document reads as null.

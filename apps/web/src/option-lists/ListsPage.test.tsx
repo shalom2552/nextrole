@@ -1,14 +1,25 @@
-import { optionLists } from "@jobtracker/shared";
+import { defineEntityType, entityTypes, organizationTypesList, optionLists, paletteList } from "@jobtracker/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
-import { fakeOptionListsApi, testPalette } from "./fake-api";
-import { listsLayout } from "./layout";
+import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
+import { listsSections } from "./sections";
 
 let api: ReturnType<typeof fakeOptionListsApi>;
 
 beforeEach(() => {
-  api = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) }, { [testPalette[0]?.id as string]: 3 });
+  const organizationTypes = ["Employer", "Course"].map((name, index) => ({
+    id: testId(20 + index),
+    name,
+    position: index,
+    color: testPalette[index]?.id as string,
+    extras: { canEmploy: index === 0 },
+  }));
+  api = fakeOptionListsApi(
+    optionLists,
+    { palette: structuredClone(testPalette), "organization-types": organizationTypes },
+    { [testPalette[0]?.id as string]: 3 },
+  );
   vi.stubGlobal("fetch", api.fetch);
 });
 
@@ -20,6 +31,12 @@ afterEach(() => {
 async function openLists() {
   render(<App />);
   fireEvent.click(await screen.findByRole("link", { name: "Lists" }));
+  return screen.findByRole("navigation", { name: "Lists tabs" });
+}
+
+async function openColors() {
+  const tabs = await openLists();
+  fireEvent.click(within(tabs).getByRole("link", { name: "Colors" }));
   await screen.findByDisplayValue("Gray");
   return screen.getByRole("region", { name: "Palette" });
 }
@@ -29,23 +46,75 @@ const names = (card: HTMLElement) =>
     .getAllByRole("textbox", { name: "Name" })
     .map((input) => (input as HTMLInputElement).value);
 
-test("Lists opens from the sidebar with the Palette and its colors", async () => {
-  const palette = await openLists();
+test("Lists opens on its Lists tab, a section per entity type with the lists its fields use", async () => {
+  const tabs = await openLists();
 
   expect(screen.getByRole("heading", { level: 1, name: "Lists" })).toBeDefined();
-  expect(screen.getByRole("heading", { level: 2, name: "Colors" })).toBeDefined();
+  expect(window.location.pathname).toBe("/lists/lists");
+  expect(within(tabs).getByRole("link", { name: "Lists" }).getAttribute("aria-current")).toBe("page");
+  const section = screen.getByRole("region", { name: "Organizations" });
+  expect(within(section).getByRole("region", { name: "Organization types" })).toBeDefined();
+  expect(screen.queryByRole("region", { name: "Palette" })).toBeNull();
+});
+
+test("the Colors tab holds the Palette and its colors", async () => {
+  const palette = await openColors();
+
+  expect(window.location.pathname).toBe("/lists/colors");
   expect(names(palette)).toEqual(["Gray", "Red", "Blue"]);
   expect(within(palette).getByLabelText("Color of Red")).toHaveProperty("value", "#ef4444");
 });
 
-test("every option list appears on the page exactly once", () => {
-  const placed = listsLayout.flatMap((section) => section.lists.map((list) => list.slug));
+test("the bare Lists address opens the Lists tab", async () => {
+  window.history.replaceState(null, "", "/lists");
+  render(<App />);
 
-  expect(placed.toSorted()).toEqual(optionLists.map((list) => list.slug).toSorted());
+  expect(await screen.findByRole("region", { name: "Organization types" })).toBeDefined();
+  expect(window.location.pathname).toBe("/lists/lists");
+});
+
+test("sections come from the registry: a list shows under every type that uses it, a type without option fields has none", () => {
+  const field = (key: string, list: "palette" | "organization-types", multi = false) =>
+    ({ key, label: key, kind: multi ? "multiOption" : "singleOption", list }) as const;
+  const type = (slug: string, plural: string, fields: readonly ReturnType<typeof field>[]) =>
+    defineEntityType({
+      slug,
+      labels: { singular: plural, plural },
+      titleField: "name",
+      fields: [{ key: "name", label: "Name", kind: "text" }, ...fields],
+      searchable: ["name"],
+      capabilities: { taggable: true, linkable: true, inNav: true },
+    });
+
+  const sections = listsSections([
+    type("companies", "Companies", [field("kind", "organization-types"), field("kinds", "organization-types", true)]),
+    type("notes", "Notes", []),
+    type("tags", "Tags", [field("color", "palette"), field("kind", "organization-types")]),
+  ]);
+
+  expect(sections.map((section) => [section.title, section.lists.map((list) => list.slug)])).toEqual([
+    ["Companies", ["organization-types"]],
+    ["Tags", ["palette", "organization-types"]],
+  ]);
+});
+
+test("every option list is on the page: the Palette on Colors, the rest through a field that uses it", () => {
+  const onLists = listsSections(entityTypes).flatMap((section) => section.lists.map((list) => list.slug));
+
+  expect([paletteList.slug, ...new Set(onLists)].toSorted()).toEqual(optionLists.map((list) => list.slug).toSorted());
+  expect(onLists).toContain(organizationTypesList.slug);
+});
+
+test("an extra's label shows once, as its column's header, not on every row", async () => {
+  await openLists();
+  const card = screen.getByRole("region", { name: "Organization types" });
+  await within(card).findAllByRole("textbox", { name: "Name" });
+
+  expect(within(card).getAllByText("Can employ")).toHaveLength(1);
 });
 
 test("edits wait for Save, then go as one save of the whole list", async () => {
-  const palette = await openLists();
+  const palette = await openColors();
   const save = within(palette).getByRole("button", { name: "Save" });
   expect(save).toHaveProperty("disabled", true);
 
@@ -77,7 +146,7 @@ test("edits wait for Save, then go as one save of the whole list", async () => {
 });
 
 test("Cancel discards every pending edit", async () => {
-  const palette = await openLists();
+  const palette = await openColors();
 
   fireEvent.change(within(palette).getAllByRole("textbox", { name: "Name" })[1] as HTMLElement, { target: { value: "Crimson" } });
   fireEvent.click(within(palette).getByRole("button", { name: "Add color" }));
@@ -88,7 +157,7 @@ test("Cancel discards every pending edit", async () => {
 });
 
 test("an unused option is marked for deletion and can be kept after all", async () => {
-  const palette = await openLists();
+  const palette = await openColors();
 
   fireEvent.click(within(palette).getByRole("button", { name: "Delete Red" }));
   expect(await within(palette).findByText("Deleted on save")).toBeDefined();
@@ -105,7 +174,7 @@ test("an unused option is marked for deletion and can be kept after all", async 
 });
 
 test("deleting an option in use asks what replaces it, applied on save", async () => {
-  const palette = await openLists();
+  const palette = await openColors();
 
   fireEvent.click(within(palette).getByRole("button", { name: "Delete Gray" }));
   const dialog = await screen.findByRole("alertdialog", { name: 'Delete "Gray"?' });
@@ -127,7 +196,7 @@ test("deleting an option in use asks what replaces it, applied on save", async (
 });
 
 test("an option taking another's records cannot be deleted until that is undone", async () => {
-  const palette = await openLists();
+  const palette = await openColors();
   fireEvent.click(within(palette).getByRole("button", { name: "Delete Gray" }));
   const dialog = await screen.findByRole("alertdialog", { name: 'Delete "Gray"?' });
   fireEvent.click(within(dialog).getByRole("combobox", { name: "Replacement" }));
@@ -144,7 +213,7 @@ test("an option taking another's records cannot be deleted until that is undone"
 });
 
 test("a save the list refuses keeps the edits and shows why", async () => {
-  const palette = await openLists();
+  const palette = await openColors();
 
   fireEvent.change(within(palette).getAllByRole("textbox", { name: "Name" })[1] as HTMLElement, { target: { value: "gray" } });
   fireEvent.click(within(palette).getByRole("button", { name: "Save" }));
@@ -155,7 +224,7 @@ test("a save the list refuses keeps the edits and shows why", async () => {
 });
 
 test("leaving with unsaved edits asks first", async () => {
-  const palette = await openLists();
+  const palette = await openColors();
 
   fireEvent.change(within(palette).getAllByRole("textbox", { name: "Name" })[1] as HTMLElement, { target: { value: "Crimson" } });
   fireEvent.click(screen.getByRole("link", { name: "Settings" }));

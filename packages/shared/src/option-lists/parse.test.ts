@@ -7,7 +7,6 @@ const stages = defineOptionList({
   slug: "stages",
   title: "Stages",
   labels: { singular: "Stage", plural: "Stages" },
-  description: "Pipeline columns.",
   color: "palette",
   extras: defineSettings({
     category: {
@@ -26,7 +25,6 @@ const palette = defineOptionList({
   slug: "palette",
   title: "Palette",
   labels: { singular: "Color", plural: "Colors" },
-  description: "Colors.",
   color: "own",
   extras: {},
 });

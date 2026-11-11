@@ -31,7 +31,6 @@ function renderCard(onSave = vi.fn(async () => {})) {
     <SettingsCard
       id="pipeline"
       title="Pipeline"
-      description="How threads are tracked."
       definitions={definitions}
       keys={["quietDays", "weekStartsMonday", "snapStep"]}
       values={values}

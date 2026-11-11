@@ -1,7 +1,12 @@
 import type { EntityType, EntityValues } from "@jobtracker/shared";
+import type { BackTo } from "../components/Page";
 
 export function listPath(type: EntityType): string {
   return `/${type.slug}`;
+}
+
+export function backToList(type: EntityType): BackTo {
+  return { to: listPath(type), label: `Back to ${type.labels.plural}` };
 }
 
 export function newPath(type: EntityType): string {

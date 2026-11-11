@@ -100,3 +100,16 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 - bugs B2, B3: Cancel on the new record page leaves for the list, guarded; Save returns to the list. (user)
 - bugs B4: the Delete icon that wrapped on phones was in the option rows on the Lists page, not the record top bar. (user)
 - Dialog Create stays on the list, like the full form Save. (user) Option rows show each extra's label (Can employ); extras and the row button wrap as one group.
+
+## [2026-11-12] work | shared ui patterns
+- Page layouts, typed page actions, PageNav, DataTable, OverflowList, ResponsiveDialog with view stack, record read-only view, Lists tabs, Settings rail (decisions D35 to D41). (user)
+- Rule: rows never wrap; option rows show extra labels once as column headers; "Add" is a dashed row. (user)
+
+## [2026-11-12] work | shared ui patterns, round 2
+- Record actions on the Details card, back arrow on record pages, `Actions` for bar and cards (decisions D42). (user)
+- DataTable: bordered frame, whole row opens the record, columns fit (decisions D43). Help text once, on fields (decisions D44). (user)
+- Rich-text toolbar: the active format reads clearly (the stock Toggle "on" matched hover). (user)
+
+## [2026-11-12] work | shared ui patterns, review fixes
+- Two-axis code review (standards, spec); fixes landed in shared pieces: `ResponsiveDialog` starts each opening fresh, option list extra help opens on tap and describes its controls.
+- Decisions D25, D29, D34 to D37 marked superseded in part; `wiki/ui.md` and `docs/agents/development.md` brought in line with the code.

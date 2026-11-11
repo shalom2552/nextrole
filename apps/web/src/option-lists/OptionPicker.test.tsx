@@ -1,9 +1,10 @@
 import { defineOptionList, type Option, paletteList } from "@jobtracker/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { UndoProvider } from "../undo/undo";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
 import { OptionPicker } from "./OptionPicker";
@@ -12,7 +13,6 @@ const workModes = defineOptionList({
   slug: "work-modes",
   title: "Work modes",
   labels: { singular: "Work mode", plural: "Work modes" },
-  description: "Where the work happens.",
   color: "palette",
   extras: {},
 });
@@ -51,7 +51,9 @@ function renderInApp(picker: () => React.ReactElement) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <UndoProvider>
-        <RouterProvider router={router} />
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
       </UndoProvider>
     </QueryClientProvider>,
   );
@@ -120,7 +122,7 @@ test("a multi option picker toggles options and stays open", async () => {
   expect(picker.textContent).not.toContain("Remote");
 });
 
-test("Edit list opens the list's editor in a side panel", async () => {
+test("Edit list opens the list's editor in a dialog; Save closes it", async () => {
   renderInApp(SinglePicker);
 
   await open("Work mode");
@@ -132,9 +134,10 @@ test("Edit list opens the list's editor in a side panel", async () => {
 
   expect(await screen.findByText("Edited Work modes")).toBeDefined();
   expect(api.saves[0]?.body.options[1]).toEqual({ id: testId(11), name: "Office", color: testPalette[2]?.id, extras: {} });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Work modes" })).toBeNull());
 });
 
-test("closing the side panel with unsaved edits asks first", async () => {
+test("closing the editor's dialog with unsaved edits asks first", async () => {
   renderInApp(SinglePicker);
 
   await open("Work mode");

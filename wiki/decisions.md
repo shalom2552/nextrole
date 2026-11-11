@@ -177,7 +177,7 @@ Date: 2026-11-11 · Status: accepted
 - Rejected: deferrable foreign keys to undo in reverse journal order, because Drizzle cannot declare them; undo orders by foreign key rank instead.
 
 ## D25 Settings is one page of sections and cards; each card saves on its own
-Date: 2026-11-11 · Status: accepted
+Date: 2026-11-11 · Status: accepted, superseded in part by D41
 - Sections (headings) hold cards; a card holds related settings as rows (label and help left, control right) with Cancel and Save. One save is one undo step. Leaving with unsaved edits asks first. (user)
 - Placement lives in `settingsLayout` on the web; definitions stay in shared (decisions D27).
 - Rejected: saving each field on blur, because the user wants an explicit Save. (user)
@@ -211,7 +211,7 @@ Date: 2026-11-11 · Status: accepted
 - Rejected: up/down buttons for reorder, because Kanban and the Dashboard need drag anyway; dnd-kit. (user)
 
 ## D29 Option lists are edited on their own Lists page and from any picker, with a card Save
-Date: 2026-11-11 · Status: accepted
+Date: 2026-11-11 · Status: accepted, superseded in part by D38, D40
 - Settings keeps behaviour only; the Lists page (sidebar footer) shows the Palette and every list as cards, grouped by the entity that uses them. (user)
 - Each picker quick-adds an option at once (undoable) and has "Edit list" opening the same card in a side panel. (user)
 - A card stages adds, renames, colours, reorders and deletes until Save; one Save is one undo step; deleting an option in use asks for its replacement first. (user) Why: same as Settings cards (decisions D25).
@@ -247,9 +247,74 @@ Date: 2026-11-11 · Status: accepted
 - Supersedes: D21
 
 ## D34 Records: quick create in a dialog or a full page, edit in one card, delete at once unless referenced
-Date: 2026-11-11 · Status: accepted
+Date: 2026-11-11 · Status: accepted, superseded in part by D36, D42
 - New opens a dialog with the title and option fields; "Full form" carries them to a page with every field. (user)
 - The record page is one Details card with Cancel and Save, as Settings (decisions D25). (user)
 - Delete sits in the page's top bar and undoes from the toast; it asks first only when other records point at the record (decisions D15). (user) The top bar holds page buttons, settling what decisions D30 left open.
 - Why: quick capture stays one step, every field stays one click away, and edits behave like every other card in the app. (user)
 - Rejected: saving each field on its own. (user, decisions D25)
+
+## D35 Record lists use one `DataTable` on `@tanstack/react-table`; every row is one line
+Date: 2026-11-12 · Status: accepted, superseded in part by D43
+- `DataTable` (headless `@tanstack/react-table` under the shadcn `Table`) shows every record list: a table from `md`, a stacked list below (title, then two more columns; the whole row is the link). (user)
+- Rows never wrap: columns take their width from the field kind (fixed table layout), text truncates, option badges collapse to "+N". (user) Why: tags and hints made rows taller and uneven; the fix belongs in the shared pieces, not per cell. (user)
+- Why the engine: the list toolkit (#13 to #15) adds sort, filter and grouping as table features without rewriting the table. (user)
+- Rejected: line clamping or wrapping per cell, because rows still change height. (user)
+
+## D36 The record page opens read-only; Edit turns the Details card into the form
+Date: 2026-11-12 · Status: accepted, superseded in part by D42
+- Each field shows label and value (its kind's `Display`); an empty one shows a muted "Empty". Page actions: Edit (pencil) and Delete (trash). Save or Cancel returns to the read-only card. (user)
+- Fields sit in two columns from `lg`, in view and edit alike; long and rich text take both. (user)
+- Rejected: hiding empty fields. (user)
+- Supersedes: D34, its point that the record page is always the form
+
+## D37 Page buttons are a typed list that `Page` lays out
+Date: 2026-11-12 · Status: accepted, superseded in part by D42
+- One action keeps icon and label (icon only below `sm`). Several: the primary keeps its label, the rest are icon buttons with tooltips; past three (two below `sm`) the rest go into a "More actions" menu. (user)
+- Why: screens never style their own bar buttons, and more buttons cannot crowd the bar on a phone. (user)
+- Rejected: a floating action button. (user)
+
+## D38 Every non-confirmation dialog is a `ResponsiveDialog` with a view stack
+Date: 2026-11-12 · Status: accepted
+- Centered from `md`, a bottom drawer below; the viewport's `interactive-widget=resizes-content` keeps it above the Android keyboard. (user)
+- A view can push another: back arrow and the top title; views below stay mounted with their drafts; leaving a view with unsaved edits asks first. Dismissing goes back one view before it closes the dialog.
+- "Edit list" in a picker pushes the list editor inside a dialog, or opens it in its own dialog elsewhere. (user)
+- Rejected: the side sheet over the dialog (decisions D29), because two overlays stacked. (user)
+
+## D39 Page width follows the page's kind
+Date: 2026-11-12 · Status: accepted
+- `collection` is wide (capped at 1536px), `record` fits two field columns, `config` is a nav rail beside cards at their stock width. Below `lg` all are one column. (user)
+- Rejected: one wider width for every page, because inputs and lines of text get too long. (user)
+
+## D40 The Lists page is tabs by kind; each tab's sections come from the registry
+Date: 2026-11-12 · Status: accepted
+- Tabs "Lists" and "Colors" (the Palette), "Fields" with #66; each a sub-route, `/lists` opens the first. The sidebar entry and page keep the name "Lists". (user)
+- The Lists tab has a section per entity type with the lists its option fields use; a list several types use shows in each. (user) Why: a new type or field shows up with no layout edit.
+- Rejected: one tab per entity type. (user)
+- Supersedes: D29, its grouping by a hand-written layout
+
+## D41 Settings gets a nav rail of its sections
+Date: 2026-11-12 · Status: accepted
+- `PageNav` links to each section: a rail at `lg`; below, a sticky bar under the page bar that scrolls sideways and marks the section in view. (user)
+- Supersedes: D25, its rejection of a side nav
+
+## D42 Record actions sit on the Details card as bordered buttons; record pages get a back arrow
+Date: 2026-11-12 · Status: accepted
+- Edit and Delete are bordered icon buttons in the Details card's header, Delete red; Edit hides while editing, Delete stays. The page bar keeps page-wide actions only. (user)
+- Every action that is not primary is a bordered icon button; only `primary` gives a filled button with its label, even when alone. Why: bare icons looked like they floated (user); a per-action flag is explicit where "a lone action keeps its label" changed with the count.
+- Record and new record pages show a back arrow before the title, to the type's list (`Page` `back`). (user)
+- Supersedes: D36, its Edit and Delete as page actions; D37, its rule that a lone action keeps its label
+
+## D43 Table columns fill the width in proportion to their minimum width; the table scrolls only below the sum
+Date: 2026-11-12 · Status: accepted
+- The table must fit its space instead of scrolling sideways when there is room. (user) Each kind gives a column `minWidth`; columns share the width in that proportion, so the table only scrolls when narrower than all minimums together.
+- Rows still never wrap (decisions D35): cells truncate.
+- Rejected: column priorities that hide columns as the width shrinks, because data disappears without notice; offered to the user as the alternative.
+- Supersedes: D35, its fixed pixel width per column
+
+## D44 Help text appears once, on the field it explains
+Date: 2026-11-12 · Status: accepted
+- Settings and Lists read lean: one setting carried four lines of explanation (page, section, card, field). (user)
+- `PageSection`, settings sections and cards, and Option lists have no description; settings and list extras keep theirs (shown under the label, or as the column header's tooltip).
+- Rejected: descriptions at every level, because they repeat each other and bury the controls.
+

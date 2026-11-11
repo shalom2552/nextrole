@@ -21,6 +21,11 @@ const actions: readonly Action[] = [
   { label: "Quote", icon: Quote, type: "blockquote", toggle: (chain) => chain.toggleBlockquote() },
 ];
 
+// The stock Toggle marks "on" with the hover color, which barely shows on the input's tint. Off reads muted, on reads
+// bright on a stronger fill, so the active format is clear at a glance.
+const pressedStyle =
+  "text-muted-foreground hover:text-foreground aria-pressed:bg-foreground/15 aria-pressed:text-foreground data-[state=on]:bg-foreground/15 data-[state=on]:text-foreground";
+
 export function RichTextToolbar({ editor }: { editor: Editor }) {
   const active = useEditorState({
     editor,
@@ -36,6 +41,7 @@ export function RichTextToolbar({ editor }: { editor: Editor }) {
               <Toggle
                 aria-label={action.label}
                 pressed={active[index] ?? false}
+                className={pressedStyle}
                 onMouseDown={(event) => event.preventDefault()}
                 onPressedChange={() => action.toggle(editor.chain().focus()).run()}
               >

@@ -1,6 +1,8 @@
-import { type DeclaredFieldKind, type FieldOfKind, optionListDefinition } from "@jobtracker/shared";
+import { type DeclaredFieldKind, type FieldOfKind, type Option, optionListDefinition } from "@jobtracker/shared";
 import { CheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { OverflowList } from "../../components/OverflowList";
 import { useOptionList } from "../../option-lists/api";
 import { useOptionHex } from "../../option-lists/colors";
 import { OptionBadge } from "../../option-lists/OptionBadge";
@@ -11,12 +13,14 @@ export interface FieldCellProps<K extends DeclaredFieldKind> {
   value: unknown;
 }
 
+// One line, always: rows keep one height (wiki/ui.md). Text truncates in its column; option lists collapse.
 export type FieldCell<K extends DeclaredFieldKind> = (props: FieldCellProps<K>) => ReactNode;
 
-const text = (value: unknown) => (typeof value === "string" ? value : null);
+export const text = (value: unknown) => (typeof value === "string" ? value : null);
 
 export function TextCell({ value }: FieldCellProps<"text" | "longText">) {
-  return <span className="line-clamp-2">{text(value)}</span>;
+  const stored = text(value);
+  return stored && <span title={stored}>{stored}</span>;
 }
 
 export function NumberCell({ value }: FieldCellProps<"number">) {
@@ -42,6 +46,7 @@ export function ContactCell({ field, value }: FieldCellProps<"url" | "email" | "
       href={contactHref(field.kind, stored)}
       target={field.kind === "url" ? "_blank" : undefined}
       rel="noreferrer"
+      title={stored}
       className="underline-offset-4 hover:underline"
     >
       {field.kind === "url" ? shortAddress(stored) : stored}
@@ -49,24 +54,43 @@ export function ContactCell({ field, value }: FieldCellProps<"url" | "email" | "
   );
 }
 
-function OptionBadges({ field, ids }: { field: FieldOfKind<"singleOption" | "multiOption">; ids: readonly string[] }) {
+type OptionField = FieldOfKind<"singleOption" | "multiOption">;
+
+// The chosen options in the list's order.
+export function useChosenOptions(field: OptionField, ids: readonly string[]) {
   const definition = optionListDefinition(field.list);
   const options = useOptionList(definition);
   const hexOf = useOptionHex(definition);
-  const chosen = (options.data ?? []).filter((option) => ids.includes(option.id));
+  return { chosen: (options.data ?? []).filter((option) => ids.includes(option.id)), hexOf };
+}
+
+// As many badges as fit the column, then "+N" naming the rest on hover.
+function OptionBadgeLine({ field, ids }: { field: OptionField; ids: readonly string[] }) {
+  const { chosen, hexOf } = useChosenOptions(field, ids);
   return (
-    <span className="flex flex-wrap gap-1">
-      {chosen.map((option) => (
-        <OptionBadge key={option.id} name={option.name} hex={hexOf(option.color)} />
-      ))}
-    </span>
+    <OverflowList
+      items={chosen}
+      getKey={(option: Option) => option.id}
+      renderItem={(option) => <OptionBadge name={option.name} hex={hexOf(option.color)} />}
+      renderMore={(hidden) => (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="relative rounded-md border px-1.5 py-0.5 text-xs font-medium text-muted-foreground">+{hidden.length}</span>
+          </TooltipTrigger>
+          <TooltipContent>{hidden.map((option) => option.name).join(", ")}</TooltipContent>
+        </Tooltip>
+      )}
+    />
   );
 }
 
-export function SingleOptionCell({ field, value }: FieldCellProps<"singleOption">) {
-  return typeof value === "string" ? <OptionBadges field={field} ids={[value]} /> : null;
+// A single or multi option value as the ids it holds.
+export function optionIds(value: unknown): readonly string[] {
+  if (typeof value === "string") return [value];
+  return Array.isArray(value) ? value : [];
 }
 
-export function MultiOptionCell({ field, value }: FieldCellProps<"multiOption">) {
-  return Array.isArray(value) && value.length > 0 ? <OptionBadges field={field} ids={value} /> : null;
+export function OptionCell({ field, value }: FieldCellProps<"singleOption" | "multiOption">) {
+  const ids = optionIds(value);
+  return ids.length > 0 ? <OptionBadgeLine field={field} ids={ids} /> : null;
 }

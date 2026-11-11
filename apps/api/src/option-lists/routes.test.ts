@@ -13,7 +13,6 @@ const workModes = defineOptionList({
   slug: "work-modes",
   title: "Work modes",
   labels: { singular: "Work mode", plural: "Work modes" },
-  description: "Where the work happens.",
   color: "palette",
   extras: defineSettings({ onSite: { kind: "boolean", label: "On site", default: false } }),
 });

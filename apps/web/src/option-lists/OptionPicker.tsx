@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { useAddOption, useOptionList } from "./api";
 import { useOptionHex } from "./colors";
 import { OptionBadge } from "./OptionBadge";
-import { OptionListSheet } from "./OptionListSheet";
+import { OptionListDialogView } from "./OptionListEditor";
 
 interface PickerBase {
   definition: OptionListDefinition;
@@ -44,6 +45,7 @@ export function OptionPicker(props: OptionPickerProps) {
   const hexOf = useOptionHex(definition);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const stack = useDialogStack();
   const [search, setSearch] = useState("");
 
   const options = list.data ?? [];
@@ -60,6 +62,12 @@ export function OptionPicker(props: OptionPickerProps) {
     }
     props.onChange(id);
     setOpen(false);
+  }
+
+  // Inside a dialog, the editor is pushed on top of the form, which keeps its draft; elsewhere it opens in its own.
+  function editList() {
+    if (stack) stack.push({ title: definition.title, content: <OptionListDialogView definition={definition} /> });
+    else setEditing(true);
   }
 
   async function create() {
@@ -124,7 +132,7 @@ export function OptionPicker(props: OptionPickerProps) {
                   value="edit-list"
                   onSelect={() => {
                     setOpen(false);
-                    setEditing(true);
+                    editList();
                   }}
                 >
                   <PencilIcon />
@@ -135,7 +143,11 @@ export function OptionPicker(props: OptionPickerProps) {
           </Command>
         </PopoverContent>
       </Popover>
-      <OptionListSheet definition={definition} open={editing} onOpenChange={setEditing} />
+      {!stack && (
+        <ResponsiveDialog open={editing} onOpenChange={setEditing} title={definition.title}>
+          <OptionListDialogView definition={definition} />
+        </ResponsiveDialog>
+      )}
     </>
   );
 }

@@ -1,67 +1,49 @@
-import { type EntityType, entityTitle } from "@jobtracker/shared";
-import { Link } from "@tanstack/react-router";
+import { type EntityRecord, type EntityType, entityTitle } from "@jobtracker/shared";
 import { PlusIcon } from "lucide-react";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useMemo, useState } from "react";
+import { type DataTableColumn, DataTable } from "../components/DataTable";
 import { Page } from "../components/Page";
 import { useEntityList } from "./api";
 import { CreateEntityDialog } from "./CreateEntityDialog";
-import { listedFields, webKindPart } from "./fields/kinds";
+import { listedFields } from "./fields/kinds";
 import { recordPath } from "./paths";
 
-// Every record of a type as a table; the title opens the record. Search, sort, filter and views come with the list toolkit.
+const noRecords: readonly EntityRecord[] = [];
+
+// The title first, then every field with a list cell, in registry order.
+function entityColumns(type: EntityType): DataTableColumn<EntityRecord>[] {
+  const listed = listedFields(type.fields);
+  const isTitle = ({ field }: (typeof listed)[number]) => field.key === type.titleField;
+  return [...listed.filter(isTitle), ...listed.filter((column) => !isTitle(column))].map(({ field, list: { Cell, minWidth } }) => ({
+    id: field.key,
+    header: field.label,
+    minWidth,
+    primary: field.key === type.titleField,
+    cell: (record) => (field.key === type.titleField ? entityTitle(type, record.values) : <Cell field={field} value={record.values[field.key]} />),
+  }));
+}
+
+// Every record of a type; a row opens its record. Search, sort, filter and views come with the list toolkit.
 export function EntityListPage({ type }: { type: EntityType }) {
   const list = useEntityList(type);
   const [creating, setCreating] = useState(false);
-  const title = type.fields.filter((field) => field.key === type.titleField);
-  const columns = [...title, ...listedFields(type.fields).filter((field) => field.key !== type.titleField)];
+  const columns = useMemo(() => entityColumns(type), [type]);
 
   return (
     <Page
       title={type.labels.plural}
-      actions={
-        <Button size="sm" onClick={() => setCreating(true)}>
-          <PlusIcon />
-          New {type.labels.singular}
-        </Button>
-      }
+      layout="collection"
+      actions={[{ label: `New ${type.labels.singular}`, icon: PlusIcon, primary: true, onClick: () => setCreating(true) }]}
     >
-      {list.isPending && <Skeleton className="h-40 w-full" />}
-      {list.isError && <p className="text-sm text-destructive">{list.error.message}</p>}
-      {list.data?.length === 0 && <p className="text-muted-foreground">No {type.labels.plural.toLowerCase()} yet.</p>}
-      {list.data && list.data.length > 0 && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {columns.map((field) => (
-                <TableHead key={field.key}>{field.label}</TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {list.data.map((record) => (
-              <TableRow key={record.id}>
-                {columns.map((field) => {
-                  const Cell = webKindPart(field).Cell;
-                  return (
-                    <TableCell key={field.key} className="whitespace-normal">
-                      {field.key === type.titleField ? (
-                        <Link to={recordPath(type, record.id)} className="font-medium underline-offset-4 hover:underline">
-                          {entityTitle(type, record.values)}
-                        </Link>
-                      ) : (
-                        Cell && <Cell field={field} value={record.values[field.key]} />
-                      )}
-                    </TableCell>
-                  );
-                })}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+      <DataTable
+        rows={list.data ?? noRecords}
+        columns={columns}
+        rowId={(record) => record.id}
+        rowLink={(record) => recordPath(type, record.id)}
+        loading={list.isPending}
+        error={list.isError ? list.error.message : null}
+        emptyMessage={`No ${type.labels.plural.toLowerCase()} yet.`}
+      />
       <CreateEntityDialog type={type} open={creating} onOpenChange={setCreating} />
     </Page>
   );

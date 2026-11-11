@@ -2,7 +2,7 @@ import { type Settings, settingDefinitions } from "@jobtracker/shared";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Page, PageSection } from "../components/Page";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
-import { useDirtySet } from "../hooks/use-dirty-set";
+import { type MarkDirty, useDirtySet } from "../hooks/use-dirty-set";
 import { useSettings, useUpdateSettings } from "./api";
 import { type SettingsSectionLayout, settingsLayout } from "./layout";
 import { SettingsCard } from "./SettingsCard";
@@ -12,7 +12,11 @@ export function SettingsPage() {
   const dirty = useDirtySet();
 
   return (
-    <Page title="Settings">
+    <Page
+      title="Settings"
+      layout="config"
+      nav={{ label: "Settings sections", items: settingsLayout.map((section) => ({ label: section.title, section: section.id })) }}
+    >
       {settings.isPending && <Skeleton className="h-40" />}
       {settings.isError && <p className="text-destructive">{settings.error.message}</p>}
       {settings.data &&
@@ -27,20 +31,19 @@ export function SettingsPage() {
 interface SettingsSectionProps {
   section: SettingsSectionLayout;
   settings: Settings;
-  onDirtyChange: (cardId: string, dirty: boolean) => void;
+  onDirtyChange: MarkDirty;
 }
 
 function SettingsSection({ section, settings, onDirtyChange }: SettingsSectionProps) {
   const update = useUpdateSettings();
 
   return (
-    <PageSection id={section.id} title={section.title} description={section.description}>
+    <PageSection id={section.id} title={section.title}>
       {section.cards.map((card) => (
         <SettingsCard
           key={card.id}
           id={card.id}
           title={card.title}
-          description={card.description}
           definitions={settingDefinitions}
           keys={card.keys}
           values={settings}

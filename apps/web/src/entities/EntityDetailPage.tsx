@@ -1,39 +1,62 @@
-import { type EntityType, entityTitle } from "@jobtracker/shared";
+import { type EntityRecord, type EntityType, entityTitle } from "@jobtracker/shared";
 import { useParams } from "@tanstack/react-router";
+import { PencilIcon } from "lucide-react";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Action } from "../components/Actions";
 import { Page } from "../components/Page";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { useEntity, useUpdateEntity } from "./api";
-import { DeleteEntityButton } from "./DeleteEntityButton";
+import { EntityDetailsCard } from "./EntityDetailsCard";
 import { EntityFormCard } from "./EntityFormCard";
+import { backToList } from "./paths";
+import { useDeleteEntityAction } from "./use-delete-entity-action";
 
 export function EntityDetailPage({ type }: { type: EntityType }) {
   const { id } = useParams({ strict: false }) as { id: string };
   const entity = useEntity(type, id);
-  const update = useUpdateEntity(type);
-  const [dirty, setDirty] = useState(false);
   const record = entity.data;
 
   if (!record) {
     return (
-      <Page title={type.labels.singular}>
+      <Page title={type.labels.singular} layout="record" back={backToList(type)}>
         {entity.isError ? <p className="text-muted-foreground">{entity.error.message}</p> : <Skeleton className="h-80 w-full" />}
       </Page>
     );
   }
 
+  return <RecordPage key={record.id} type={type} record={record} />;
+}
+
+// Opens read only; Edit turns the Details card into the form until Save or Cancel. The record's actions sit on that card.
+function RecordPage({ type, record }: { type: EntityType; record: EntityRecord }) {
+  const update = useUpdateEntity(type);
+  const remove = useDeleteEntityAction(type, record);
+  const [editing, setEditing] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  const edit: Action = { label: "Edit", icon: PencilIcon, onClick: () => setEditing(true) };
+
   return (
-    <Page title={entityTitle(type, record.values)} actions={<DeleteEntityButton type={type} record={record} />}>
-      <EntityFormCard
-        key={record.id}
-        type={type}
-        mode="update"
-        values={record.values}
-        onDirtyChange={setDirty}
-        onSave={(values) => update.mutateAsync({ id: record.id, values })}
-      />
-      <UnsavedChangesGuard when={dirty} />
+    <Page title={entityTitle(type, record.values)} layout="record" back={backToList(type)}>
+      {editing ? (
+        <EntityFormCard
+          type={type}
+          mode="update"
+          values={record.values}
+          actions={[remove.action]}
+          onDirtyChange={setDirty}
+          onCancel={() => setEditing(false)}
+          onSave={async (values) => {
+            await update.mutateAsync({ id: record.id, values });
+            setEditing(false);
+          }}
+        />
+      ) : (
+        <EntityDetailsCard type={type} values={record.values} actions={[edit, remove.action]} />
+      )}
+      {remove.confirm}
+      <UnsavedChangesGuard when={editing && dirty} />
     </Page>
   );
 }

@@ -19,16 +19,23 @@ import {
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
+// An entry opens its `page`, or with `pages` (sub-routes such as tabs) its first one; with neither, a placeholder.
 export interface NavItem {
   path: string;
   label: string;
   icon: LucideIcon;
   page?: () => ReactElement;
+  pages?: readonly [PageRoute, ...PageRoute[]];
 }
 
 export interface PageRoute {
   path: string;
   page: () => ReactElement;
+}
+
+// An entry is current on its own path and on every path under it (sub-routes, records).
+function isCurrent(item: NavItem, pathname: string): boolean {
+  return pathname === item.path || (item.path !== "/" && pathname.startsWith(`${item.path}/`));
 }
 
 export interface NavSection {
@@ -86,7 +93,7 @@ function NavMenu({ items }: { items: readonly NavItem[] }) {
     <SidebarMenu>
       {items.map((item) => (
         <SidebarMenuItem key={item.path}>
-          <SidebarMenuButton asChild isActive={pathname === item.path} tooltip={item.label}>
+          <SidebarMenuButton asChild isActive={isCurrent(item, pathname)} tooltip={item.label}>
             <Link to={item.path} onClick={() => setOpenMobile(false)}>
               <item.icon />
               <span>{item.label}</span>

@@ -12,7 +12,6 @@ export interface OptionListDefinition<Slug extends string = string> {
   slug: Slug;
   title: string;
   labels: OptionListLabels;
-  description: string;
   color: ColorSource;
   extras: SettingDefinitions;
 }

@@ -7,6 +7,8 @@ import {
 } from "@jobtracker/shared";
 import { useId, useState } from "react";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { cn } from "@/lib/utils";
+import { fieldGrid, wideField } from "./field-grid";
 import { webKindPart } from "./fields/kinds";
 
 type Errors = Partial<Record<string, string>>;
@@ -51,18 +53,21 @@ interface EntityFieldsProps {
   values: EntityValues;
   errors: Errors;
   onChange: (key: string, value: unknown) => void;
+  // Two columns from `lg` on a record's page; one in narrow places such as a dialog.
+  columns: 1 | 2;
 }
 
-export function EntityFields({ fields, values, errors, onChange }: EntityFieldsProps) {
+export function EntityFields({ fields, values, errors, onChange, columns }: EntityFieldsProps) {
   const idPrefix = useId();
   return (
-    <FieldGroup>
+    <FieldGroup className={cn(columns === 2 && fieldGrid)}>
       {fields.map((field) => {
         const id = `${idPrefix}-${field.key}`;
         const error = errors[field.key];
-        const { Control } = webKindPart(field);
+        const { Control, wide } = webKindPart(field);
+        const spans = columns === 2 && wide;
         return (
-          <Field key={field.key} data-invalid={error ? true : undefined}>
+          <Field key={field.key} data-invalid={error ? true : undefined} className={cn(spans && wideField)}>
             <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
             <Control id={id} field={field} value={values[field.key]} invalid={Boolean(error)} onChange={(value) => onChange(field.key, value)} />
             <FieldError>{error}</FieldError>

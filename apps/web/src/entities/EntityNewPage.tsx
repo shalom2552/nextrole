@@ -5,7 +5,7 @@ import { Page } from "../components/Page";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { useCreateEntity } from "./api";
 import { EntityFormCard } from "./EntityFormCard";
-import { listPath } from "./paths";
+import { backToList, listPath } from "./paths";
 
 // A new record with every field. Save creates it and returns to the list; Cancel leaves, asking first when edited.
 export function EntityNewPage({ type }: { type: EntityType }) {
@@ -17,7 +17,7 @@ export function EntityNewPage({ type }: { type: EntityType }) {
   const [dirty, setDirty] = useState(false);
 
   return (
-    <Page title={`New ${type.labels.singular}`}>
+    <Page title={`New ${type.labels.singular}`} layout="record" back={backToList(type)}>
       <EntityFormCard
         type={type}
         mode="create"

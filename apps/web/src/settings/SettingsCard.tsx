@@ -6,7 +6,7 @@ import {
   type SettingsPatchOf,
 } from "@jobtracker/shared";
 import { Fragment, type ReactElement, useEffect, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Field,
   FieldContent,
@@ -17,18 +17,18 @@ import {
   FieldSeparator,
 } from "@/components/ui/field";
 import { CardSaveFooter } from "../components/CardSaveFooter";
+import type { MarkDirty } from "../hooks/use-dirty-set";
 import { controlByKind } from "./controls/controls";
 import type { ControlProps } from "./controls/types";
 
 interface SettingsCardProps<D extends SettingDefinitions> {
   id: string;
   title: string;
-  description?: string;
   definitions: D;
   keys: readonly (keyof D & string)[];
   values: SettingsOf<D>;
   onSave: (patch: SettingsPatchOf<D>) => Promise<unknown>;
-  onDirtyChange?: (cardId: string, dirty: boolean) => void;
+  onDirtyChange?: MarkDirty;
 }
 
 type Edits = Partial<Record<string, unknown>>;
@@ -36,7 +36,6 @@ type Edits = Partial<Record<string, unknown>>;
 export function SettingsCard<D extends SettingDefinitions>({
   id,
   title,
-  description,
   definitions,
   keys,
   values,
@@ -88,7 +87,6 @@ export function SettingsCard<D extends SettingDefinitions>({
         <CardTitle role="heading" aria-level={3}>
           {title}
         </CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
       <CardContent>
         <FieldGroup>

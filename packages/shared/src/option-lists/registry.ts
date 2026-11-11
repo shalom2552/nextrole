@@ -5,7 +5,6 @@ export const paletteList = defineOptionList({
   slug: "palette",
   title: "Palette",
   labels: { singular: "Color", plural: "Colors" },
-  description: "Every color in the app comes from here. Change one and everything using it updates.",
   color: "own",
   extras: {},
 });
@@ -14,7 +13,6 @@ export const organizationTypesList = defineOptionList({
   slug: "organization-types",
   title: "Organization types",
   labels: { singular: "Organization type", plural: "Organization types" },
-  description: "What kind of organization each one is. An Organization can have several.",
   color: "palette",
   extras: defineSettings({
     canEmploy: {

@@ -4,9 +4,8 @@ import {
   ContactCell,
   DateCell,
   type FieldCell,
-  MultiOptionCell,
   NumberCell,
-  SingleOptionCell,
+  OptionCell,
   TextCell,
 } from "./cells";
 import {
@@ -23,11 +22,25 @@ import {
   TextControl,
   UrlControl,
 } from "./controls";
+import {
+  CheckboxDisplay,
+  ContactDisplay,
+  type FieldDisplay,
+  LongTextDisplay,
+  OptionDisplay,
+  RichTextDisplay,
+  TextDisplay,
+} from "./displays";
 
 interface WebKindPart<K extends DeclaredFieldKind> {
   Control: FieldControl<K>;
-  // How a value shows in a list column; null for kinds too long for a column, which lists leave out.
-  Cell: FieldCell<K> | null;
+  // The full value on a record's page.
+  Display: FieldDisplay<K>;
+  // How a value shows in a list column, and the narrowest the column gets in pixels (see DataTableColumn); null for
+  // kinds too long for a column.
+  list: { Cell: FieldCell<K>; minWidth: number } | null;
+  // Takes both columns of a two-column field grid.
+  wide: boolean;
   equals: (a: unknown, b: unknown) => boolean;
 }
 
@@ -41,23 +54,41 @@ function sameSet(a: unknown, b: unknown): boolean {
 }
 
 export const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
-  text: { Control: TextControl, Cell: TextCell, equals: sameJson },
-  longText: { Control: LongTextControl, Cell: TextCell, equals: sameJson },
-  richText: { Control: RichTextControl, Cell: null, equals: sameJson },
-  number: { Control: NumberControl, Cell: NumberCell, equals: Object.is },
-  date: { Control: DateControl, Cell: DateCell, equals: sameJson },
-  checkbox: { Control: CheckboxControl, Cell: CheckboxCell, equals: Object.is },
-  url: { Control: UrlControl, Cell: ContactCell, equals: sameJson },
-  email: { Control: EmailControl, Cell: ContactCell, equals: sameJson },
-  phone: { Control: PhoneControl, Cell: ContactCell, equals: sameJson },
-  singleOption: { Control: SingleOptionControl, Cell: SingleOptionCell, equals: sameJson },
-  multiOption: { Control: MultiOptionControl, Cell: MultiOptionCell, equals: sameSet },
+  text: { Control: TextControl, Display: TextDisplay, list: { Cell: TextCell, minWidth: 120 }, wide: false, equals: sameJson },
+  longText: { Control: LongTextControl, Display: LongTextDisplay, list: { Cell: TextCell, minWidth: 180 }, wide: true, equals: sameJson },
+  richText: { Control: RichTextControl, Display: RichTextDisplay, list: null, wide: true, equals: sameJson },
+  number: { Control: NumberControl, Display: NumberCell, list: { Cell: NumberCell, minWidth: 90 }, wide: false, equals: Object.is },
+  date: { Control: DateControl, Display: DateCell, list: { Cell: DateCell, minWidth: 120 }, wide: false, equals: sameJson },
+  checkbox: { Control: CheckboxControl, Display: CheckboxDisplay, list: { Cell: CheckboxCell, minWidth: 80 }, wide: false, equals: Object.is },
+  url: { Control: UrlControl, Display: ContactDisplay, list: { Cell: ContactCell, minWidth: 120 }, wide: false, equals: sameJson },
+  email: { Control: EmailControl, Display: ContactDisplay, list: { Cell: ContactCell, minWidth: 140 }, wide: false, equals: sameJson },
+  phone: { Control: PhoneControl, Display: ContactDisplay, list: { Cell: ContactCell, minWidth: 120 }, wide: false, equals: sameJson },
+  singleOption: {
+    Control: SingleOptionControl,
+    Display: OptionDisplay,
+    list: { Cell: OptionCell, minWidth: 120 },
+    wide: false,
+    equals: sameJson,
+  },
+  multiOption: {
+    Control: MultiOptionControl,
+    Display: OptionDisplay,
+    list: { Cell: OptionCell, minWidth: 140 },
+    wide: false,
+    equals: sameSet,
+  },
 };
 
 export function webKindPart(field: FieldDefinition): WebKindPart<DeclaredFieldKind> {
   return webKindParts[field.kind] as WebKindPart<DeclaredFieldKind>;
 }
 
-export function listedFields(fields: readonly FieldDefinition[]): FieldDefinition[] {
-  return fields.filter((field) => webKindPart(field).Cell !== null);
+type ListPart = NonNullable<WebKindPart<DeclaredFieldKind>["list"]>;
+
+// The fields that show as list columns, each with its list part.
+export function listedFields(fields: readonly FieldDefinition[]): { field: FieldDefinition; list: ListPart }[] {
+  return fields.flatMap((field) => {
+    const { list } = webKindPart(field);
+    return list ? [{ field, list }] : [];
+  });
 }
