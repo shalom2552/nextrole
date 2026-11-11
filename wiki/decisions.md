@@ -216,3 +216,9 @@ Date: 2026-11-11 · Status: accepted
 - Each picker quick-adds an option at once (undoable) and has "Edit list" opening the same card in a side panel. (user)
 - A card stages adds, renames, colours, reorders and deletes until Save; one Save is one undo step; deleting an option in use asks for its replacement first. (user) Why: same as Settings cards (decisions D25).
 - Rejected: the editor inside Settings, as #63 first said. (user)
+
+## D30 Pages get a title bar; the sidebar toggle stays out of it
+Date: 2026-11-11 · Status: accepted
+- Each page shows its title in a bar at the top; what else goes in the bar is open. (user)
+- The sidebar toggle stays in the sidebar; below `md` the bar keeps the trigger mobile has today. Why: the bar and the sidebar stay independent across mobile and desktop. (user)
+- Rejected: the toggle in the bar at every size, because of that coupling. (user)

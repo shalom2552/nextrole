@@ -31,3 +31,4 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 
 - Phase 1 data model settled (decisions D11 to D21); per-entity fields live in the Phase 1 issues. Phases 2 to 5 data models open (#27, #39, #45, #49).
 - What counts as a "significant" choice needing approval? Proposed: new dependency, new module boundary, data model change, new pattern or convention.
+- Help text on Settings and Lists may be too much (page, section, card and field each add a line). Copy rule not settled; the user deferred it. (user)

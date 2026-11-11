@@ -78,3 +78,7 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 
 ## [2026-11-11] work | option lists and palette
 - Issue #63: decisions D28 (one helper and api for every list, colour required, Palette only for now) and D29 (Lists page outside Settings, card Save, Edit list from pickers). (user)
+
+## [2026-11-11] work | page top bar
+- decisions D30 (title bar on every page, sidebar toggle stays in the sidebar); ticket written for the implement skill, not filed. (user)
+- ui Rules: cards and page width reviewed and kept. index Open: help text amount deferred. (user)

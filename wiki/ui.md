@@ -10,6 +10,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 - A screen composes catalogue pieces; it never styles a one-off copy of a dialog, button, picker or list. (user)
 - A new reusable piece gets a row here in the same change that creates it; a removed one loses its row. (user)
 - Colours, radius and fonts come from tokens, never literals in components. User-facing colours (Stages, Tags, options) come from the Palette (decisions D13), not tokens. (user)
+- Cards keep the stock Card size and pages keep their width; reviewed for density on 2026-11-11 and left as is. (user)
 - shadcn primitives are added by CLI only (docs/agents/development.md "UI"); app-level pieces wrap them under `apps/web/src/components/`.
 
 ## Tokens
