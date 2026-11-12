@@ -12,6 +12,8 @@ interface ActionBase {
   variant?: "default" | "destructive";
   // A filled button that keeps its label from `sm`. The others are bordered icon buttons, named by a tooltip.
   primary?: boolean;
+  // Always in the more menu, at every width: actions used rarely or with care (a record's Delete).
+  inMenu?: boolean;
   disabled?: boolean;
 }
 
@@ -23,12 +25,14 @@ const visibleLimit = { narrow: 2, wide: 3 };
 const destructiveOutline =
   "border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive dark:border-destructive/50 dark:hover:bg-destructive/20";
 
-// A row of buttons: the page's top bar and card headers. Actions keep their order; the last ones overflow first.
+// A row of buttons: the page's top bar and card headers. Actions keep their order, in the row and in the more menu;
+// the last buttons overflow first.
 export function Actions({ actions, className }: { actions: readonly Action[]; className?: string }) {
   const narrow = useBelow("sm");
   const limit = narrow ? visibleLimit.narrow : visibleLimit.wide;
-  const shown = actions.length > limit ? actions.slice(0, limit) : actions;
-  const inMenu = actions.slice(shown.length);
+  const buttons = actions.filter((action) => !action.inMenu);
+  const shown = buttons.slice(0, limit);
+  const inMenu = actions.filter((action) => !shown.includes(action));
 
   return (
     <div className={cn("flex shrink-0 items-center gap-buttons", className)}>

@@ -103,3 +103,28 @@ test("below sm, past two actions the rest go into the more menu", () => {
   ]);
   expect(within(bar).getByRole("button", { name: "New thing" }).textContent).toBe("");
 });
+
+test("an action marked for the menu sits in the more menu at every width, even alone", async () => {
+  const onClick = vi.fn();
+  const bar = renderPage([
+    { label: "New thing", icon: PlusIcon, onClick: () => {}, primary: true },
+    { label: "Delete", icon: Trash2Icon, onClick, variant: "destructive", inMenu: true },
+  ]);
+
+  expect(names(bar)).toEqual(["New thing", "More actions"]);
+  fireEvent.pointerDown(within(bar).getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false });
+  const menu = await screen.findByRole("menu");
+  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete"]);
+  fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
+  expect(onClick).toHaveBeenCalledOnce();
+});
+
+test("the menu keeps the actions' order, marked and overflowing alike", async () => {
+  const actions = five();
+  const bar = renderPage([...actions.slice(0, 4), { ...(actions[4] as Action), inMenu: true }]);
+
+  expect(names(bar)).toEqual(["New thing", "Edit", "Share", "More actions"]);
+  fireEvent.pointerDown(within(bar).getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false });
+  const menu = await screen.findByRole("menu");
+  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Star", "Delete"]);
+});
