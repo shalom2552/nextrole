@@ -36,3 +36,7 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-13] work | list card header hint, move handle on the right
 - decisions D44: an Option list's card may carry a short hint in its header row (user asked, design parity).
 - ui: OptionListEditor and TitledCard rows follow.
+
+## [2026-11-13] work | full form is the record page as a draft
+- decisions D34: "Full form" opens the record page as a draft, saved with Save (user approved the edit).
+- ui: Entity pages and InlineField rows follow; EntityFields row merged in.

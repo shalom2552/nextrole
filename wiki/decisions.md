@@ -227,7 +227,7 @@ Date: 2026-11-11 · Status: accepted
 
 ## D34 Records: quick create in a dialog or a full page, edited in place, delete at once unless referenced
 Date: 2026-11-11 · Status: accepted
-- New opens a dialog with the title and option fields; "Full form" carries them to a page with every field. (user)
+- New opens a dialog with the title and option fields; "Full form" carries them to the record page as a draft, saved with Save. (user)
 - The record page edits each value in place (decisions D59), laid out per decisions D60. (user)
 - Delete (placed per decisions D60) undoes from the toast; it asks first only when other records point at the record (decisions D15). (user)
 - Why: quick capture stays one step and every field stays one click away. (user)
