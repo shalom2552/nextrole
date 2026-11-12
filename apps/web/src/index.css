@@ -293,10 +293,10 @@
     --spacing-loading-card: 10rem;
     --spacing-loading-list: 6rem;
     --spacing-loading-record: 20rem;
-    /* Dialogs: width from `md`, and the most height, wide and on phones. */
+    /* Dialogs: width from `md`, and the most height, as a modal and as a drawer. */
     --spacing-dialog: 35rem;
     --spacing-dialog-height: 76dvh;
-    --spacing-dialog-height-phone: 88dvh;
+    --spacing-drawer-height: 90dvh;
     /* A dialog's and a confirmation's gap to the window's top, and least gap to its sides, wide and on phones. */
     --spacing-dialog-top: 12dvh;
     --spacing-confirm-top: 18dvh;
@@ -854,14 +854,6 @@
     translate: -50% 0;
     border-radius: var(--radius-dialog);
     box-shadow: var(--overlay-shadow);
-}
-/* `dvh`: the keyboard shrinks the page (`interactive-widget` in index.html), so the dialog stays above it. */
-[data-slot="dialog-content"] {
-    @variant max-md {
-        top: var(--spacing-dialog-top-phone);
-        max-width: min(var(--spacing-dialog), calc(100% - 2 * var(--spacing-dialog-gutter-phone)));
-        max-height: var(--spacing-dialog-height-phone);
-    }
 }
 [data-slot="dialog-close"] {
     top: calc((var(--spacing-dialog-head) - var(--spacing-button)) / 2);

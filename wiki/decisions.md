@@ -247,7 +247,7 @@ Date: 2026-11-12 · Status: accepted
 
 ## D38 Every non-confirmation dialog is a `ResponsiveDialog` with a view stack
 Date: 2026-11-12 · Status: accepted
-- Centered from `md`; on phones it hangs near the top like confirmations, not a bottom drawer; the viewport's `interactive-widget=resizes-content` keeps it above the Android keyboard. (user)
+- Centered from `md`, a bottom drawer below; the viewport's `interactive-widget=resizes-content` keeps it above the Android keyboard. (user)
 - A view can push another: back arrow and the top title; views below stay mounted with their drafts; leaving a view with unsaved edits asks first. Dismissing goes back one view before it closes the dialog.
 - "Edit list" in a picker pushes the list editor inside a dialog, or opens it in its own dialog elsewhere. (user)
 - Rejected: a side sheet over the dialog, because two overlays stacked. (user)

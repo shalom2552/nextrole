@@ -37,7 +37,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Button, Toggle, Checkbox, Switch | `apps/web/src/components/ui/` | every button and icon button; on/off buttons in a toolbar; yes/no fields in forms; on/off settings |
 | Card, Separator, Skeleton | `apps/web/src/components/ui/` | grouped content with header and footer; dividers; loading placeholders |
 | Command, Popover | `apps/web/src/components/ui/` | searchable lists inside pickers (cmdk); floating panels anchored to a trigger |
-| Dialog, Drawer | `apps/web/src/components/ui/` | Dialog only inside ResponsiveDialog; Drawer only for the phone's More sheet |
+| Dialog, Drawer | `apps/web/src/components/ui/` | only inside ResponsiveDialog; Drawer also holds the phone's More sheet |
 | DropdownMenu, ContextMenu | `apps/web/src/components/ui/` | menus of actions (the `Actions` more menu); a row's menu on long press or right click (option rows) |
 | Field | `apps/web/src/components/ui/field.tsx` | form fields: label, description, error, field sets |
 | Input, Textarea, Select, Label, InputGroup | `apps/web/src/components/ui/` | text entry; one of fixed choices; labels outside a Field; inputs with a unit or button attached |
@@ -68,7 +68,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | PageNav | `apps/web/src/components/PageNav.tsx` | a page's own nav (sub-routes or section anchors), each item with an optional icon: a rail once the main panel is `rail-beside` wide (container query), else a sideways bar; on config pages it holds still while the raised panel scrolls its content (decisions D56) |
 | PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every color choice |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |
-| ResponsiveDialog | `apps/web/src/components/ResponsiveDialog.tsx` | every dialog but confirmations: a modal hung near the top, closer on phones, view stack (decisions D38) |
+| ResponsiveDialog | `apps/web/src/components/ResponsiveDialog.tsx` | every dialog but confirmations: a modal hung near the top from `md`, bottom drawer below, view stack (decisions D38) |
 | RichTextEditor | `apps/web/src/components/rich-text/` | every rich-text field (notes): editor with toolbar in `RichTextFrame`, 16px below `md` so phones do not zoom; inside an `InlineField` the toolbar shows under the text only while focused (bound in `index.css`) |
 | SettingsCard | `apps/web/src/settings/SettingsCard.tsx` | every group of settings; rows by kind, each on `InlineField` and saved alone (decisions D59) |
 | Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows one toast, with Undo only when `undoable` (decisions D57); `UndoProvider` binds Ctrl+Z and Ctrl+Shift+Z (redo, decisions D24) |
