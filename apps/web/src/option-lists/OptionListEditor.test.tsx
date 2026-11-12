@@ -11,6 +11,7 @@ import { OptionListEditor } from "./OptionListEditor";
 const workModes = defineOptionList({
   slug: "work-modes",
   title: "Work modes",
+  hint: "Where the work happens.",
   labels: { singular: "Work mode", plural: "Work modes" },
   color: "palette",
   extras: defineSettings({ onSite: { kind: "boolean", label: "On site", description: "Work happens at the office.", default: false } }),
@@ -57,6 +58,24 @@ test("an extra's label shows once, as its column's header, not on every row", as
   await within(card).findAllByRole("textbox", { name: "Name" });
 
   expect(within(card).getAllByText("On site")).toHaveLength(1);
+});
+
+test("the card's header shows the list's hint after its title", async () => {
+  const card = await renderEditor();
+
+  const title = within(card).getByRole("heading", { name: "Work modes" });
+  const hint = within(card).getByText("Where the work happens.");
+  expect(title.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("a row's move handle sits after its name, before its delete", async () => {
+  const card = await renderEditor();
+  const name = (await within(card).findAllByRole("textbox", { name: "Name" }))[0] as HTMLElement;
+  const handle = within(card).getByRole("button", { name: "Move Remote" });
+  const remove = within(card).getByRole("button", { name: "Delete Remote" });
+
+  expect(name.compareDocumentPosition(handle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(handle.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test("an extra's choice saves at once", async () => {

@@ -6,6 +6,7 @@ import { extrasDefaults, nextColor, parseOptionListSave, parseOptionName, usageT
 const stages = defineOptionList({
   slug: "stages",
   title: "Stages",
+  hint: "",
   labels: { singular: "Stage", plural: "Stages" },
   color: "palette",
   extras: defineSettings({
@@ -24,6 +25,7 @@ const stages = defineOptionList({
 const palette = defineOptionList({
   slug: "palette",
   title: "Palette",
+  hint: "",
   labels: { singular: "Color", plural: "Colors" },
   color: "own",
   extras: {},

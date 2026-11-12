@@ -22,7 +22,7 @@ export function OptionListEditor({ definition }: { definition: OptionListDefinit
   );
 
   return (
-    <TitledCard title={definition.title} level={3} flush control={toggle}>
+    <TitledCard title={definition.title} hint={definition.hint} level={3} flush control={toggle}>
       <OptionListRows draft={draft} />
     </TitledCard>
   );

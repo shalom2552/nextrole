@@ -3,6 +3,7 @@ import { defineOptionList, type OptionListDefinition } from "./definition.js";
 export const paletteList = defineOptionList({
   slug: "palette",
   title: "Palette",
+  hint: "The colors every list picks from.",
   labels: { singular: "Color", plural: "Colors" },
   color: "own",
   extras: {},
@@ -11,6 +12,7 @@ export const paletteList = defineOptionList({
 export const organizationTypesList = defineOptionList({
   slug: "organization-types",
   title: "Organization types",
+  hint: "Employers, agencies, communities, courses.",
   labels: { singular: "Organization type", plural: "Organization types" },
   color: "palette",
   extras: {},
@@ -19,6 +21,7 @@ export const organizationTypesList = defineOptionList({
 export const locationsList = defineOptionList({
   slug: "locations",
   title: "Locations",
+  hint: "Where the work is: a city, or online.",
   labels: { singular: "Location", plural: "Locations" },
   color: "palette",
   extras: {},

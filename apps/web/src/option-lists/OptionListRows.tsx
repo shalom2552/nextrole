@@ -21,22 +21,22 @@ import type { OptionListDraft, OptionRow as OptionRowData } from "./use-option-l
 
 // One grid for the whole list, every row on one line: rows share its columns through `subgrid`, so a column is as wide
 // as its widest cell in any row. An extra's label and help are its column header, shown once.
-// Columns: move, color (while the list has color), name, badge preview, each extra, delete. Too narrow for all, it
+// Columns: color (while the list has color), name, badge preview, each extra, move, delete. Too narrow for all, it
 // scrolls sideways.
 function gridColumns(definition: OptionListDefinition, colored: boolean): string {
   const extras = Object.keys(definition.extras).length;
   return [
-    "auto",
     ...(colored ? ["auto"] : []),
     "minmax(var(--spacing-option-name-min), 1fr)",
     "var(--spacing-option-badge)",
     ...Array(extras).fill("auto"),
     "auto",
+    "auto",
   ].join(" ");
 }
 
-// Rows run edge to edge, each ruled off below; the subgrid's padding widens the first and last columns alike.
-const row = "col-span-full grid grid-cols-subgrid items-center border-b px-option-row-x py-option-row-y";
+// Rows run edge to edge, each ruled off below; the subgrid's padding widens the first and last columns.
+const row = "col-span-full grid min-h-option-row grid-cols-subgrid items-center border-b py-option-row-y pr-option-row-end pl-option-row-x";
 
 // Rows only reorder, so a drag never moves one sideways (which would scroll the list's frame and shift the other rows).
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
@@ -60,7 +60,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
           {extras.length > 0 && (
             <div className={cn(row, "text-field-label text-muted-foreground")}>
               {extras.map(([key, extra], index) => (
-                <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={(draft.colored ? 5 : 4) + index} />
+                <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={(draft.colored ? 4 : 3) + index} />
               ))}
             </div>
           )}
@@ -155,23 +155,6 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
           tabIndex={-1}
           className={cn(row, "bg-card outline-none", isDragging && "relative z-10 rounded-control shadow-md")}
         >
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="size-hit cursor-grab touch-none text-muted-foreground row-idle:opacity-idle"
-            aria-label={`Move ${label}`}
-            disabled={adding}
-            {...attributes}
-            {...listeners}
-            // A press held on the handle drags; it never opens the row's menu.
-            onPointerDown={(event) => {
-              listeners?.onPointerDown?.(event);
-              event.stopPropagation();
-            }}
-            onContextMenu={(event) => event.stopPropagation()}
-          >
-            <GripVerticalIcon />
-          </Button>
           {!draft.colored ? null : definition.color === "own" ? (
             <ColorInput
               ref={colorControl as Ref<HTMLInputElement>}
@@ -198,7 +181,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
                 disabled={adding}
                 aria-invalid={field.invalid || undefined}
                 aria-describedby={field.describedBy}
-                className="h-hit"
+                className="h-hit max-w-option-name"
                 onChange={(event) => field.onChange(event.target.value)}
                 onFocus={() => setEditingName(true)}
                 onBlur={() => setEditingName(false)}
@@ -212,6 +195,23 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
           {Object.entries(definition.extras).map(([key, extra]) => (
             <ExtraCell key={key} draft={draft} option={option} extraKey={key} extra={extra} helpId={helpId(key)} />
           ))}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="size-hit cursor-grab touch-none text-muted-foreground row-idle:opacity-idle"
+            aria-label={`Move ${label}`}
+            disabled={adding}
+            {...attributes}
+            {...listeners}
+            // A press held on the handle drags; it never opens the row's menu.
+            onPointerDown={(event) => {
+              listeners?.onPointerDown?.(event);
+              event.stopPropagation();
+            }}
+            onContextMenu={(event) => event.stopPropagation()}
+          >
+            <GripVerticalIcon />
+          </Button>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -323,7 +323,7 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
 
   return (
     // While it holds text, Escape clears it rather than closing a dialog around it.
-    <div className="px-option-row-x py-option-add-y" data-editing={name ? "" : undefined}>
+    <div data-slot="option-add" className="px-option-row-x py-option-add-y" data-editing={name ? "" : undefined}>
       <Input
         aria-label={`New ${singular}`}
         placeholder={phone ? `New ${singular}` : `New ${singular}, Enter`}

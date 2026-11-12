@@ -128,11 +128,13 @@
     --spacing-chips: 0.25rem;
     /* An icon and its label inside a control (a nav entry, a picker row). */
     --spacing-icon-label: 0.5rem;
-    /* An Option list row (`OptionListRows`): the gap between its columns and its own padding, above and below and at
-       its ends (rows run edge to edge, ruled apart). */
-    --spacing-option-columns: 0.5rem;
-    --spacing-option-row-y: 0.3125rem;
-    --spacing-option-row-x: 0.625rem;
+    /* An Option list row (`OptionListRows`): the gap between its columns, its least height, and its own padding above
+       and below, at its start (the add input's too) and at its end (rows run edge to edge, ruled apart). */
+    --spacing-option-columns: 0.625rem;
+    --spacing-option-row: 2.625rem;
+    --spacing-option-row-y: 0.25rem;
+    --spacing-option-row-x: 0.75rem;
+    --spacing-option-row-end: 0.625rem;
 
     --spacing-bar: 3rem;
     /* The page bar's side padding below `md` when its first item is the back arrow, an icon button with its own
@@ -192,8 +194,11 @@
     --spacing-line: 1.5rem;
     /* An empty or error message in place of rows. */
     --spacing-message-y: 2.5rem;
-    /* A card's header row. */
+    /* A card's header row; with a hint after the title it grows to fit, padded above and below, the hint `card-hint`
+       from the title (and under it, once wrapped). */
     --spacing-card-header: 2.625rem;
+    --spacing-card-header-y: 0.625rem;
+    --spacing-card-hint: 0.5rem;
     /* A record's page (`RecordLayout`): its padding at the sides, top and bottom, the gap between its parts (header,
        notes, cards), the name to the facts line under it, and the gap between facts. A typed fact is as wide as its
        value, but never narrower than `fact-min`, and pads its text by `fact-x` inside its box. */
@@ -368,12 +373,14 @@
     /* An icon leading a menu row, a little quieter than its label. */
     --opacity-menu-icon: 75%;
     /* An Option list row: the name's least width and its badge preview's column, the same in every list so names end
-       in one place (none below `sm`, see `:root` below). Under the rows, the add input's padding above and below and
-       its greatest width. */
+       in one place (none below `sm`, see `:root` below), and the name's greatest width. Under the rows, the add input's
+       padding above and below, its greatest width and its height. */
     --spacing-option-name-min: 6rem;
+    --spacing-option-name: 17.5rem;
     --spacing-option-badge: 9rem;
-    --spacing-option-add-y: 0.625rem;
-    --spacing-option-add: 17.5rem;
+    --spacing-option-add-y: 0.5rem;
+    --spacing-option-add: 15rem;
+    --spacing-option-add-input: 1.75rem;
     /* A checkbox: its border, its check, and its corner. A switch: its track, its knob, and the knob's gap to the track's
        end (the knob travels the track less the knob and both gaps). */
     --spacing-checkbox-border: 1.5px;
@@ -477,6 +484,9 @@
 }
 :is([data-slot="input"], [data-slot="input-group"]) {
     border-radius: var(--radius-input);
+}
+[data-slot="option-add"] [data-slot="input"] {
+    height: var(--spacing-option-add-input);
 }
 [data-slot="textarea"]:not([data-slot="inline-field"] *) {
     min-height: var(--spacing-textarea);

@@ -12,6 +12,7 @@ import { OptionPicker } from "./OptionPicker";
 const workModes = defineOptionList({
   slug: "work-modes",
   title: "Work modes",
+  hint: "",
   labels: { singular: "Work mode", plural: "Work modes" },
   color: "palette",
   extras: {},

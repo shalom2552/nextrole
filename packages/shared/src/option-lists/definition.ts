@@ -11,6 +11,7 @@ export interface OptionListLabels {
 export interface OptionListDefinition<Slug extends string = string, Color extends ColorSource = ColorSource> {
   slug: Slug;
   title: string;
+  hint: string;
   labels: OptionListLabels;
   color: Color;
   extras: SettingDefinitions;

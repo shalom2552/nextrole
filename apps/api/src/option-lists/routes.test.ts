@@ -12,6 +12,7 @@ import { palette } from "./palette.js";
 const workModes = defineOptionList({
   slug: "work-modes",
   title: "Work modes",
+  hint: "",
   labels: { singular: "Work mode", plural: "Work modes" },
   color: "palette",
   extras: defineSettings({ onSite: { kind: "boolean", label: "On site", default: false } }),
