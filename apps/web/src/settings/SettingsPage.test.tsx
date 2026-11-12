@@ -85,7 +85,7 @@ test("every setting appears on the page exactly once", async () => {
   }
 });
 
-test("a saved setting gets a toast that undoes it", async () => {
+test("a saved setting gets a toast without an Undo button", async () => {
   const field = await openSettings();
   expect(field.value).toBe("30");
 
@@ -94,11 +94,7 @@ test("a saved setting gets a toast that undoes it", async () => {
 
   const toast = screen.getByText("Changed Keep undo history").closest("li");
   if (!toast) throw new Error("toast not found");
-  fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
-
-  expect(await screen.findByText("Undone: Changed Keep undo history")).toBeDefined();
-  await waitFor(() => expect(retention()).toBe("30"));
-  expect(api.requests).toContain("POST /api/changes/c1/undo");
+  expect(within(toast).queryByRole("button", { name: "Undo" })).toBeNull();
 });
 
 test("Ctrl+Z undoes the latest change", async () => {
@@ -106,6 +102,7 @@ test("Ctrl+Z undoes the latest change", async () => {
 
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
 
+  expect(await screen.findByText("Undone: Changed Keep undo history")).toBeDefined();
   await waitFor(() => expect(retention()).toBe("30"));
   expect(api.requests).toContain("POST /api/changes/undo-latest");
 });

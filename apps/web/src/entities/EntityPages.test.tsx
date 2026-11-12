@@ -63,6 +63,13 @@ async function editAcme() {
   return screen.getByRole("region", { name: "Details" });
 }
 
+// The toast showing `message`.
+function toastOf(message: HTMLElement): HTMLElement {
+  const toast = message.closest("li");
+  if (!toast) throw new Error("toast not found");
+  return toast;
+}
+
 // What a reader sees: hidden copies (an OverflowList's measuring row) left out.
 function shownText(element: Element): string {
   const copy = element.cloneNode(true) as Element;
@@ -353,7 +360,8 @@ test("an edit waits for Save, sends only what changed, then returns to the read-
   expect(api.writes).toEqual([]);
   fireEvent.click(save);
 
-  expect(await screen.findByText('Edited Organization "Acme"')).toBeDefined();
+  const toast = toastOf(await screen.findByText('Edited Organization "Acme"'));
+  expect(within(toast).queryByRole("button", { name: "Undo" })).toBeNull();
   expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { location: "Haifa" } }]);
   const view = screen.getByRole("region", { name: "Details" });
   expect(await within(view).findByText("Haifa")).toBeDefined();
@@ -391,15 +399,28 @@ test("an invalid edit shows its error by the field and is not sent", async () =>
   expect(api.writes).toEqual([]);
 });
 
-test("Delete removes an Organization nothing points at, with an undo toast", async () => {
+test("Delete removes an Organization nothing points at, with a toast whose Undo undoes it", async () => {
   await openAcme();
 
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
   await screen.findByRole("heading", { level: 1, name: "Organizations" });
-  expect(await screen.findByText('Deleted Organization "Acme"')).toBeDefined();
-  expect(screen.getByRole("button", { name: "Undo" })).toBeDefined();
+  const toast = toastOf(await screen.findByText('Deleted Organization "Acme"'));
   expect(api.writes).toEqual([{ method: "DELETE", url: `/api/entities/organizations/${acme.id}`, body: undefined }]);
+  fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
+  await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/changes/change-1/undo", expect.objectContaining({ method: "POST" })));
+});
+
+test("a new toast replaces the last one", async () => {
+  const details = await editAcme();
+  fireEvent.change(within(details).getByRole("textbox", { name: "Location" }), { target: { value: "Haifa" } });
+  fireEvent.click(within(details).getByRole("button", { name: "Save" }));
+  await screen.findByText('Edited Organization "Acme"');
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+  expect(await screen.findByText('Deleted Organization "Acme"')).toBeDefined();
+  await waitFor(() => expect(screen.queryByText('Edited Organization "Acme"')).toBeNull());
 });
 
 test("Delete asks first when other records point at the Organization", async () => {

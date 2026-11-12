@@ -13,6 +13,7 @@ export const typeRoles = [
   "caption",
   "nav",
   "chip",
+  "toast",
   "rich-heading-1",
   "rich-heading-2",
   "rich-heading-3",
@@ -87,8 +88,11 @@ export const spacingTokens = [
   "drawer-height",
   "dialog-pad",
   "dialog-close",
+  "toast-offset",
   "toast-x",
   "toast-y",
+  "toast-button-x",
+  "toast-button-y",
   "option-name-min",
   "option-name",
   "option-status",
@@ -106,7 +110,7 @@ export const spacingTokens = [
   "toolbar",
   "toolbar-gap",
 ] as const;
-export const radiusTokens = ["inset", "panel", "control", "tile", "chip", "frame", "toast", "rich-code"] as const;
+export const radiusTokens = ["inset", "panel", "control", "tile", "chip", "frame", "toast", "toast-button", "rich-code"] as const;
 export const opacityTokens = ["idle", "disabled"] as const;
 
 // The app's one class merger. The bare `cn` import resolves here too (`resolve.alias` in `vite.config.ts`), so generated

@@ -39,6 +39,7 @@ export function useSaveOptionList(definition: OptionListDefinition) {
   const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: (save: OptionListSave) => apiRequest<Written<Option[]>>(listPath(definition), { method: "PUT", body: save }),
+    undoable: (save) => save.deleted.length > 0,
     onSuccess: () => queryClient.invalidateQueries(),
   });
 }

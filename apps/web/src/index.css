@@ -56,6 +56,10 @@
     --text-chip: 0.71875rem;
     --text-chip--line-height: 1rem;
     --text-chip--font-weight: 500;
+    /* A toast's message and its Undo button. */
+    --text-toast: 0.78125rem;
+    --text-toast--line-height: 1.25rem;
+    --text-toast--font-weight: 400;
     /* Rich-text headings, by level; levels 3 to 6 share the last. */
     --text-rich-heading-1: 1.125rem;
     --text-rich-heading-1--line-height: 1.5rem;
@@ -176,10 +180,14 @@
     --spacing-dialog-close: 3rem;
     /* A record list's frame and an editor's frame: the rich-text frame. */
     --radius-frame: 0.5rem;
-    /* Toasts. */
+    /* Toasts: the gap to the window's bottom edge, the toast's padding and radius, and its Undo button's. */
+    --spacing-toast-offset: 1.5rem;
     --spacing-toast-x: 0.875rem;
     --spacing-toast-y: 0.5625rem;
     --radius-toast: 0.5625rem;
+    --spacing-toast-button-x: 0.625rem;
+    --spacing-toast-button-y: 0.1875rem;
+    --radius-toast-button: 0.375rem;
     /* A row's actions while the row is neither pointed at nor focused (`row-idle`). */
     --opacity-idle: 40%;
     /* A control that cannot be used now. */
@@ -240,6 +248,22 @@
    utility class. The small Card keeps its generated padding. */
 [data-slot="card"][data-size="default"] {
     --card-spacing: var(--spacing-card);
+}
+
+/* Toasts sit centered on the window and as wide as their message: unlayered, so it wins over Sonner's own fixed width,
+   its phone rule that stretches them edge to edge, and its own font. */
+[data-sonner-toaster][data-x-position="center"] {
+    left: 0;
+    right: 0;
+    width: auto;
+    transform: none;
+}
+[data-sonner-toaster][data-x-position="center"] [data-sonner-toast] {
+    left: 50%;
+    right: auto;
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--spacing-page));
+    translate: -50% 0;
 }
 
 /* The generated overlays' backdrop, behind every dialog, drawer and sheet. */

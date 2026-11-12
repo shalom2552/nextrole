@@ -56,6 +56,7 @@ export function useDeleteEntity(type: EntityType, onDeleted: () => Promise<unkno
   const invalidate = useInvalidateEntities();
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "DELETE" }),
+    undoable: true,
     onSuccess: async () => {
       await onDeleted();
       return invalidate();

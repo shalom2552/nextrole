@@ -1,7 +1,7 @@
 import type { ChangeSummary, Written } from "@jobtracker/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
-import { toast } from "sonner";
+import { type ExternalToast, toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { apiRequest } from "../api/client";
 import { documentTheme } from "../theme";
@@ -12,12 +12,21 @@ function undoPath(target: UndoTarget): string {
   return target.kind === "latest" ? "/api/changes/undo-latest" : `/api/changes/${target.id}/undo`;
 }
 
+const undoToastDuration = 6500;
+const toastDuration = 2800;
+
+// One toast at a time: a new one replaces the last rather than queuing behind it.
+function showToast(label: string, data?: ExternalToast) {
+  toast.dismiss();
+  toast.success(label, data);
+}
+
 function useUndo() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (target: UndoTarget) => apiRequest<{ undone: ChangeSummary }>(undoPath(target), { method: "POST" }),
     onSuccess: ({ undone }) => {
-      toast.success(`Undone: ${undone.label}`);
+      showToast(`Undone: ${undone.label}`);
       return queryClient.invalidateQueries();
     },
     onError: (error) => toast.error(error.message),
@@ -27,15 +36,30 @@ function useUndo() {
 interface UndoableMutationOptions<Data, Variables> {
   mutationFn: (variables: Variables) => Promise<Written<Data>>;
   onSuccess?: (data: Data) => unknown;
+  // Whether the toast offers an Undo button. Ctrl+Z undoes the change either way.
+  undoable?: boolean | ((variables: Variables) => boolean);
 }
 
-export function useUndoableMutation<Data, Variables>({ mutationFn, onSuccess }: UndoableMutationOptions<Data, Variables>) {
+export function useUndoableMutation<Data, Variables>({
+  mutationFn,
+  onSuccess,
+  undoable = false,
+}: UndoableMutationOptions<Data, Variables>) {
   const undo = useUndo();
   return useMutation({
     mutationFn,
-    onSuccess: ({ data, change }) => {
+    onSuccess: ({ data, change }, variables) => {
       if (change) {
-        toast(change.label, { action: { label: "Undo", onClick: () => undo.mutate({ kind: "change", id: change.id }) } });
+        const offersUndo = typeof undoable === "function" ? undoable(variables) : undoable;
+        showToast(
+          change.label,
+          offersUndo
+            ? {
+                action: { label: "Undo", onClick: () => undo.mutate({ kind: "change", id: change.id }) },
+                duration: undoToastDuration,
+              }
+            : undefined,
+        );
       }
       return onSuccess?.(data);
     },
@@ -73,7 +97,25 @@ export function UndoProvider({ children }: { children: ReactNode }) {
     <>
       {children}
       <UndoShortcut />
-      <Toaster theme={documentTheme()} />
+      <Toaster
+        theme={documentTheme()}
+        position="bottom-center"
+        offset="var(--spacing-toast-offset)"
+        mobileOffset="var(--spacing-toast-offset)"
+        visibleToasts={1}
+        duration={toastDuration}
+        toastOptions={{
+          unstyled: true,
+          classNames: {
+            toast:
+              "flex items-center gap-icon-label rounded-toast bg-popover px-toast-x py-toast-y font-sans text-toast text-popover-foreground shadow-lg",
+            icon: "flex shrink-0",
+            content: "min-w-0",
+            actionButton:
+              "ms-buttons shrink-0 rounded-toast-button bg-muted px-toast-button-x py-toast-button-y text-toast font-semibold text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          },
+        }}
+      />
     </>
   );
 }

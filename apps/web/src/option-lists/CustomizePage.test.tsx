@@ -132,7 +132,8 @@ test("edits wait for Save, then go as one save of the whole list", async () => {
   expect(api.saves).toEqual([]);
   fireEvent.click(save);
 
-  await screen.findByText("Edited Palette");
+  const toast = (await screen.findByText("Edited Palette")).closest("li") as HTMLElement;
+  expect(within(toast).queryByRole("button", { name: "Undo" })).toBeNull();
   expect(api.saves).toEqual([
     {
       slug: "palette",
@@ -175,7 +176,8 @@ test("an unused option is marked for deletion and can be kept after all", async 
   await within(palette).findByText("Deleted on save");
   fireEvent.click(within(palette).getByRole("button", { name: "Save" }));
 
-  await screen.findByText("Edited Palette");
+  const toast = (await screen.findByText("Edited Palette")).closest("li") as HTMLElement;
+  expect(within(toast).getByRole("button", { name: "Undo" })).toBeDefined();
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[1]?.id], replacements: {} });
   expect(api.saves[0]?.body.options.map((option) => option.name)).toEqual(["Gray", "Blue"]);
 });
