@@ -16,7 +16,7 @@ export interface FieldCellProps<K extends DeclaredFieldKind> {
 // One line, always: rows keep one height. Text truncates in its column; option lists collapse.
 export type FieldCell<K extends DeclaredFieldKind> = (props: FieldCellProps<K>) => ReactNode;
 
-export const text = (value: unknown) => (typeof value === "string" ? value : null);
+const text = (value: unknown) => (typeof value === "string" ? value : null);
 
 export function TextCell({ value }: FieldCellProps<"text" | "longText">) {
   const stored = text(value);
@@ -67,7 +67,7 @@ export function ContactCell({ field, value }: FieldCellProps<"email" | "phone">)
 type OptionField = FieldOfKind<"singleOption" | "multiOption">;
 
 // The chosen options in the list's order.
-export function useChosenOptions(field: OptionField, ids: readonly string[]) {
+function useChosenOptions(field: OptionField, ids: readonly string[]) {
   const definition = optionListDefinition(field.list);
   const options = useOptionList(definition);
   const hexOf = useOptionHex(definition);
@@ -95,7 +95,7 @@ function OptionBadgeLine({ field, ids }: { field: OptionField; ids: readonly str
 }
 
 // A single or multi option value as the ids it holds.
-export function optionIds(value: unknown): readonly string[] {
+function optionIds(value: unknown): readonly string[] {
   if (typeof value === "string") return [value];
   return Array.isArray(value) ? value : [];
 }
