@@ -13,6 +13,7 @@
 
 - `README.md` is for humans: short run steps, GitHub alerts (`> [!NOTE]`) for caveats.
 - Technical and agent detail goes in `docs/agents/`. Those docs stand alone and carry their own copy of any step agents need.
+- UI work: read `docs/design/README.md` first. It is the user's read-only design reference for how the app looks and feels.
 
 ## Environment
 

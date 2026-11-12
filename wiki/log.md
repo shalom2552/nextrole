@@ -145,3 +145,8 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 ## [2026-11-12] work | ui structure pass closed, follow-ups open
 - Final whole-range review stopped by a usage limit; `npm run check` passes on `b4640a2`. Follow-ups in index Open.
 - Agent prompts include "finish the whole task"; plans list each agent as model, effort and task on one line; effort high unless the task is small and safe. (user)
+
+## [2026-11-12] work | design reference added
+- Claude Design prototype export in `docs/design/reference/`, read-only after setup; reading guide in `docs/design/README.md`; listed in index Sources and AGENTS.md "Docs". (user)
+- Screenshots quantized to 256 colors (19 MB to 6 MB), names unchanged; originals only in the user's export.
+- Biome excludes `docs/design` via `files.includes`.

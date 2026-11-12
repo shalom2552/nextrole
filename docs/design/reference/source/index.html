@@ -1,0 +1,1739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobTracker</title>
+<script src="./vendor/react.production.min.js"></script>
+<script src="./vendor/react-dom.production.min.js"></script>
+<script src="./jt-bundle.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="./vendor/inter.css" rel="stylesheet">
+<script src="./jt-icon.js"></script>
+<style>
+html,body{margin:0;height:100%}
+body{background:#121315}
+*{box-sizing:border-box}
+[data-theme=dark]{color-scheme:dark;--bg:#18191c;--side:#121315;--surface:#1f2024;--surface2:#28292e;--hover:rgba(255,255,255,.04);--hover2:rgba(255,255,255,.075);--chip:rgba(255,255,255,.08);--text:#f2f3f5;--muted:#a1a5ad;--faint:#7d828b;--rule:rgba(255,255,255,.09);--rule-strong:rgba(255,255,255,.2);--accent:#7170ff;--accent-hover:#8584ff;--accent-ink:#a9a8ff;--accent-bg:rgba(113,112,255,.15);--on-accent:#ffffff;--seg:#34353b;--seg-fg:#f2f3f5;--good:#4cb782;--danger:#ff6b6b;--danger-bg:rgba(255,107,107,.12);--tg-gray:rgba(255,255,255,.08);--tg-gray-fg:#b4b8bf;--tg-red:rgba(235,87,87,.16);--tg-red-fg:#ff8f8f;--tg-orange:rgba(240,140,60,.16);--tg-orange-fg:#ffb27e;--tg-yellow:rgba(230,190,50,.15);--tg-yellow-fg:#f0d070;--tg-green:rgba(76,183,130,.16);--tg-green-fg:#72d4a2;--tg-teal:rgba(40,180,180,.16);--tg-teal-fg:#62d2d2;--tg-blue:rgba(80,140,255,.17);--tg-blue-fg:#92b6ff;--tg-violet:rgba(140,120,255,.18);--tg-violet-fg:#b6abff;--tg-pink:rgba(230,90,170,.16);--tg-pink-fg:#f6a0cf;--shadow:0 20px 48px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.09);--scrim:rgba(0,0,0,.55)}
+[data-theme=light]{color-scheme:light;--bg:#f5f6f8;--side:#e9ebef;--surface:#ffffff;--surface2:#eef0f3;--hover:rgba(15,20,35,.035);--hover2:rgba(15,20,35,.07);--chip:rgba(15,20,35,.07);--text:#1b1c1f;--muted:#5d6169;--faint:#71757d;--rule:rgba(15,20,35,.13);--rule-strong:rgba(15,20,35,.28);--accent:#5e6ad2;--accent-hover:#5059c4;--accent-ink:#4a54bd;--accent-bg:rgba(94,106,210,.11);--on-accent:#ffffff;--seg:#ffffff;--seg-fg:#1b1c1f;--good:#2f9461;--danger:#cf3434;--danger-bg:rgba(207,52,52,.08);--tg-gray:rgba(15,15,25,.06);--tg-gray-fg:#555961;--tg-red:rgba(220,60,60,.1);--tg-red-fg:#b42a25;--tg-orange:rgba(230,120,30,.12);--tg-orange-fg:#a14d0c;--tg-yellow:rgba(220,170,0,.14);--tg-yellow-fg:#7a5c00;--tg-green:rgba(40,150,90,.11);--tg-green-fg:#1c6f45;--tg-teal:rgba(20,150,150,.11);--tg-teal-fg:#106c6c;--tg-blue:rgba(50,110,230,.1);--tg-blue-fg:#2654b5;--tg-violet:rgba(100,80,220,.1);--tg-violet-fg:#5246c0;--tg-pink:rgba(210,60,140,.1);--tg-pink-fg:#a02a64;--shadow:0 16px 40px rgba(20,20,40,.16),0 0 0 1px rgba(15,15,25,.09);--scrim:rgba(20,20,30,.28)}
+button,input,textarea,select{font:inherit;color:inherit}
+input::placeholder,textarea::placeholder{color:var(--faint)}
+a{color:var(--accent-ink);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:6px}
+::selection{background:var(--accent-bg)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--rule-strong);border:3px solid transparent;background-clip:padding-box;border-radius:10px}
+::-webkit-scrollbar-track{background:transparent}
+input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-calendar-picker-indicator{opacity:.5;cursor:pointer}
+.jt button{cursor:pointer}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--muted);padding:0;flex:none}
+.ib:hover{background:var(--hover2);color:var(--text)}
+.btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;border:1px solid var(--rule);background:var(--surface);color:var(--text);font-size:12.5px;font-weight:500;white-space:nowrap;flex:none}
+.btn:hover{background:var(--surface2);border-color:var(--rule-strong)}
+.btn-p{background:var(--accent);border-color:transparent;color:var(--on-accent)}
+.btn-p:hover{background:var(--accent-hover);border-color:transparent}
+.btn-g{background:transparent;border-color:transparent;color:var(--muted)}
+.btn-g:hover{background:var(--hover2);color:var(--text);border-color:transparent}
+.seg{display:inline-flex;padding:2px;gap:2px;background:var(--hover);border:1px solid var(--rule);border-radius:7px;flex:none}
+.seg>button{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:24px;min-width:26px;padding:0 8px;border:0;border-radius:5px;font-size:12px;font-weight:500;white-space:nowrap}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:10px;min-width:0}
+.ch{display:flex;align-items:center;gap:8px;height:42px;padding:0 8px 0 14px;border-bottom:1px solid var(--rule);flex:none}
+.ct{font-size:13px;font-weight:600}
+.cn{font-size:12px;color:var(--faint);font-weight:500}
+.lbl{font-size:12px;color:var(--faint);font-weight:500}
+.row{display:grid;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-bottom:1px solid var(--rule);cursor:pointer;min-width:0}
+.row:last-child{border-bottom:0}
+.row:hover{background:var(--hover)}
+.t1{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.chip{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:999px;background:var(--chip);font-size:11.5px;color:var(--muted);white-space:nowrap;border:0}
+.chip-x{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 4px 0 8px;border-radius:999px;background:var(--chip);font-size:12px;color:var(--text);white-space:nowrap}
+.chip-x button{display:inline-flex;border:0;background:transparent;color:var(--faint);padding:2px;border-radius:999px}
+.chip-x button:hover{color:var(--text);background:var(--hover2)}
+.add{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:999px;border:1px dashed var(--rule-strong);background:transparent;color:var(--muted);font-size:12px}
+.add:hover{color:var(--text);border-color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;border:1.5px solid transparent}
+.cb{width:16px;height:16px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid;border-radius:4px;color:var(--on-accent);flex:none}
+.inp{height:30px;padding:0 10px;border-radius:6px;border:1px solid var(--rule);background:var(--bg);font-size:13px;min-width:0;width:100%}
+.inp:hover{border-color:var(--rule-strong)}
+.inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
+.ghost{border:1px solid transparent;background:transparent;border-radius:6px;padding:4px 6px;margin:-4px -6px;min-width:0;width:100%}
+.ghost:hover{background:var(--hover)}
+.ghost:focus{background:var(--bg);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
+.ta{width:100%;min-height:90px;resize:vertical;padding:10px 12px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);font-size:13px;line-height:1.5}
+.ta:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
+.prop{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:8px;min-height:32px}
+.pv{display:flex;align-items:center;gap:7px;height:28px;padding:0 8px;margin-left:-8px;border:0;border-radius:6px;background:transparent;text-align:left;min-width:0;font-size:13px}
+.pv:hover{background:var(--hover2)}
+.kbd{font-size:10.5px;padding:1px 5px;border-radius:4px;border:1px solid var(--rule);color:var(--faint);background:var(--hover);font-family:Inter,system-ui,sans-serif}
+.nav{display:flex;align-items:center;gap:10px;width:100%;height:30px;padding:0 10px;border:0;border-radius:6px;text-align:left;font-size:13px}
+.av{width:28px;height:28px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--accent-bg);color:var(--accent-ink);font-size:11px;font-weight:600}
+.tabh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid var(--rule)}
+.vt{height:28px;padding:0 10px;border:0;border-radius:6px;background:transparent;font-size:12.5px}
+.vt:hover{background:var(--hover2)}
+.kcol{width:288px;flex:none;display:flex;flex-direction:column;min-height:0;border-radius:10px;background:var(--hover);border:1px solid var(--rule)}
+.kcard{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--rule);cursor:pointer;text-align:left;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.kcard:hover{border-color:var(--rule-strong)}
+.pop{position:absolute;z-index:60;background:var(--surface);border-radius:10px;box-shadow:var(--shadow);padding:4px;max-height:360px;overflow:auto}
+.pi{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 8px;border:0;border-radius:6px;background:transparent;text-align:left;font-size:13px}
+.pi:hover{background:var(--hover2)}
+.ph{font-size:11px;font-weight:600;color:var(--faint);padding:8px 8px 4px;text-transform:capitalize}
+.scrim{position:absolute;inset:0;z-index:50;background:var(--scrim);display:flex;align-items:flex-start;justify-content:center;padding:12vh 16px 16px}
+.modal{width:min(620px,100%);background:var(--surface);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;max-height:76vh}
+.tl{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:10px 0;position:relative}
+.tli{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.bar{position:relative;height:6px;border-radius:999px;background:var(--chip);overflow:hidden}
+.bar>div{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--accent)}
+.seg-sq{width:6px;height:10px;border-radius:2px;border:1px solid}
+.hdr-tab{display:flex;align-items:center;gap:6px}
+.hov .hx{opacity:0;transition:opacity .12s}
+.hov:hover .hx,.hov:focus-within .hx{opacity:1}
+.sw{position:relative;width:30px;height:18px;border-radius:999px;border:0;padding:0;flex:none;transition:background .15s}
+.sw>span{position:absolute;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}
+.side{display:flex;flex-direction:column;gap:2px;width:210px;flex:none;padding:16px 10px;border-right:1px solid var(--rule)}
+.side>button{display:flex;align-items:center;gap:9px;height:32px;padding:0 10px;border:0;border-radius:7px;text-align:left;font-size:13px;font-weight:500}
+.side>button:hover{background:var(--hover2);color:var(--text)}
+.sec{max-width:760px;display:flex;flex-direction:column;gap:22px;padding:24px 32px 48px;min-width:0}
+.sec h2{margin:0;font-size:18px;font-weight:600;letter-spacing:-.01em}
+.sec h3{margin:0 0 2px;font-size:13.5px;font-weight:600}
+.help{font-size:12.5px;color:var(--muted);line-height:1.5}
+.frm{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 16px}
+.fl{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fl>span{font-size:12px;color:var(--muted);font-weight:500}
+.lrow{display:grid;align-items:center;gap:10px;padding:6px 10px 6px 12px;border-bottom:1px solid var(--rule);min-height:42px}
+.lrow:last-child{border-bottom:0}
+.btn-d{color:var(--danger)}
+.btn-d:hover{background:var(--danger-bg);border-color:transparent}
+.drop{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border:1.5px dashed var(--rule-strong);border-radius:10px;color:var(--muted);font-size:12.5px;cursor:pointer;background:var(--hover)}
+.drop:hover{border-color:var(--accent);color:var(--text)}
+.wb{flex:1;min-height:0;overflow:auto;max-height:420px}
+.stp{display:inline-flex;align-items:center;border:1px solid var(--rule);border-radius:7px;overflow:hidden;flex:none}
+.stp>button{width:28px;height:28px;border:0;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center}
+.stp>button:hover{background:var(--hover2);color:var(--text)}
+.stp>span{min-width:34px;text-align:center;font-weight:600;font-size:13px}
+.tag{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 8px;border-radius:999px;font-size:11.5px;font-weight:500;white-space:nowrap}
+.tag button{display:inline-flex;border:0;background:transparent;color:inherit;opacity:.7;padding:1px;border-radius:999px}
+.tag button:hover{opacity:1}
+.tabbar,.mshow,.mlist{display:none}
+[data-theme=light] .card,[data-theme=light] .mn{box-shadow:0 1px 2px rgba(15,20,35,.06)}
+.inset{margin:10px 10px 10px 0;border:1px solid var(--rule);border-radius:10px;background:var(--surface)}
+.split>.side{border-right:0}
+@media (max-width:720px){.inset{margin:0 8px 8px}}
+.inbox{position:absolute;top:52px;right:12px;width:400px;max-height:min(560px,calc(100% - 70px));z-index:58;background:var(--surface);border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+.ni{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 10px 10px 12px;border:0;border-bottom:1px solid var(--rule);text-align:left;width:100%;cursor:pointer}
+.ni:hover{background:var(--hover2)}
+.ext{position:absolute;left:0;right:0;border-radius:5px;padding:2px 6px;font-size:10.5px;color:var(--faint);background:repeating-linear-gradient(135deg,var(--hover2) 0 6px,transparent 6px 12px);border:1px dashed var(--rule-strong);pointer-events:none;overflow:hidden;z-index:1}
+@media (hover:none){.hov .hx{opacity:1}}
+@media (max-width:720px){
+  .rt{flex-direction:column!important}
+  .sb{display:none!important}
+  .mn{margin:0!important;border:0!important;border-radius:0!important}
+  .hd{padding:0 4px 0 10px!important;gap:2px!important;overflow-x:auto;overflow-y:hidden}
+  .hd h1{font-size:15px!important}
+  .mshow{display:inline-flex!important}
+  .mhide{display:none!important}
+  .tabbar{display:flex;flex:none;border-top:1px solid var(--rule);background:var(--side);padding:2px 4px calc(2px + env(safe-area-inset-bottom))}
+  .tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:54px;border:0;background:transparent;font-size:10.5px;font-weight:500;border-radius:8px}
+  .ib{min-width:34px;min-height:34px}
+  input,textarea,select{font-size:16px!important}
+  .dtable{display:none!important}
+  .mlist{display:block!important}
+  .split{flex-direction:column!important}
+  .side{flex-direction:row!important;width:auto!important;overflow-x:auto;border-right:0!important;border-bottom:1px solid var(--rule);padding:8px!important;flex:none}
+  .side>button{flex:none}
+  .sec{padding:16px 16px 40px!important}
+  .frm{grid-template-columns:1fr!important}
+  .panel{position:fixed!important;left:0;right:0;bottom:0;width:auto!important;max-height:72vh;z-index:45;border-left:0!important;border-top:1px solid var(--rule);border-radius:14px 14px 0 0;background:var(--surface)!important;box-shadow:var(--shadow)}
+  .days7{grid-template-columns:repeat(7,minmax(108px,1fr))!important;overflow-x:auto;padding-bottom:4px}
+  .hscroll{overflow-x:auto!important}
+  .wgrid{min-width:760px}
+  .modal{max-height:88vh!important}
+  .scrim{padding:5vh 8px 8px!important}
+  .tabh{padding:8px 12px!important}
+  .inbox{left:8px;right:8px;width:auto;top:50px}
+  .lrow{grid-template-columns:minmax(0,1fr) auto!important}
+  .lrow>.mdrop{display:none}
+  .pad{padding:16px 14px 28px!important}
+}
+</style>
+</helmet>
+<div class="jt rt" ref="{{ rootRef }}" data-theme="{{ theme }}" style="position:relative;display:flex;height:{{ rootH }};width:100%;overflow:hidden;background:var(--side);color:var(--text);font-family:Inter, system-ui, -apple-system, sans-serif;font-size:13px;line-height:1.45;font-feature-settings:'cv11','ss01';font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;">
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ true }}">
+<aside class="sb" style="width:{{ sideW }}px;flex:none;display:flex;flex-direction:column;background:var(--side);min-height:0">
+  <div style="display:flex;align-items:center;gap:10px;height:52px;padding:0 16px;flex:none">
+    <span style="width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,var(--accent),#b06cff);display:inline-flex;align-items:center;justify-content:center;color:#fff;flex:none"><jt-icon name="briefcase" size="13" stroke="2.25"></jt-icon></span>
+    <sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}"><span style="font-weight:600;font-size:14px;letter-spacing:-.01em">JobTracker</span></sc-if>
+  </div>
+  <div style="padding:0 10px 8px;flex:none">
+    <button onClick="{{ openPalette }}" title="Search or create (Ctrl K)" aria-label="Search or create" style="display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px;background:var(--hover);border:1px solid var(--rule);border-radius:7px;color:var(--faint);text-align:left" style-hover="color:var(--text);border-color:var(--rule-strong)">
+      <jt-icon name="search" size="14"></jt-icon>
+      <sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}"><span style="flex:1;font-size:12.5px">Search or create</span><span class="kbd">Ctrl K</span></sc-if>
+    </button>
+  </div>
+  <nav style="flex:1;min-height:0;overflow:auto;padding:0 10px;display:flex;flex-direction:column" aria-label="Main">
+    <sc-for list="{{ navGroups }}" as="g" hint-placeholder-count="2">
+      <div style="padding:6px 0 10px">
+        <sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}"><div class="lbl" style="padding:6px 10px 4px">{{ g.label }}</div></sc-if>
+        <sc-for list="{{ g.items }}" as="it" hint-placeholder-count="4">
+          <button class="nav" onClick="{{ it.go }}" title="{{ it.tip }}" aria-label="{{ it.label }}" style="background:{{ it.bg }};color:{{ it.color }};font-weight:{{ it.fw }}" style-hover="background:var(--hover2);color:var(--text)">
+            <span style="display:inline-flex;color:{{ it.ic }}"><jt-icon name="{{ it.icon }}" size="16"></jt-icon></span>
+            <sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}"><span style="flex:1">{{ it.label }}</span><sc-if value="{{ it.count }}"><span style="font-size:11px;font-weight:600;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent-bg);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center">{{ it.count }}</span></sc-if></sc-if>
+          </button>
+        </sc-for>
+      </div>
+    </sc-for>
+    <div style="flex:1"></div>
+    <div style="padding:6px 0 4px">
+      <sc-for list="{{ navBottom }}" as="it" hint-placeholder-count="2">
+        <button class="nav" onClick="{{ it.go }}" title="{{ it.tip }}" aria-label="{{ it.label }}" style="background:{{ it.bg }};color:{{ it.color }};font-weight:{{ it.fw }}" style-hover="background:var(--hover2);color:var(--text)">
+          <span style="display:inline-flex;color:{{ it.ic }}"><jt-icon name="{{ it.icon }}" size="16"></jt-icon></span>
+          <sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}"><span style="flex:1">{{ it.label }}</span></sc-if>
+        </button>
+      </sc-for>
+    </div>
+  </nav>
+  <div style="display:flex;align-items:center;gap:4px;padding:6px 8px 10px 8px;flex:none;border-top:1px solid var(--rule);margin:0 8px">
+    <button onClick="{{ user.open }}" title="Profile & settings (,)" aria-label="Open your profile" style="flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding:6px;border:0;border-radius:8px;background:transparent;text-align:left" style-hover="background:var(--hover2)">
+      <sc-if value="{{ user.hasAvatar }}"><span aria-hidden="true" style="width:28px;height:28px;border-radius:50%;flex:none;background:center/cover no-repeat;background-image:url(&quot;{{ user.avatar }}&quot;)"></span></sc-if>
+            <sc-if value="{{ user.noAvatar }}"><span class="av">{{ user.initials }}</span></sc-if>
+      <sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}"><div style="flex:1;min-width:0"><div class="ell" style="font-weight:600;font-size:12.5px">{{ user.name }}</div><div class="t2" style="font-size:11.5px">{{ user.title }}</div></div></sc-if>
+    </button>
+    <button class="ib" onClick="{{ toggleTheme }}" title="{{ themeTip }}" aria-label="{{ themeTip }}"><jt-icon name="{{ themeIcon }}" size="16"></jt-icon></button>
+  </div>
+</aside>
+<main class="mn" style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;background:var(--bg);margin:8px 8px 8px 0;border:1px solid var(--rule);border-radius:12px;overflow:hidden">
+  <header class="hd" style="display:flex;align-items:center;gap:6px;height:48px;flex:none;padding:0 10px 0 16px;border-bottom:1px solid var(--rule);flex:none;min-width:0">
+    <sc-if value="{{ canBack }}"><button class="ib" onClick="{{ back }}" title="Back (Backspace)" aria-label="Back"><jt-icon name="arrow-left" size="16"></jt-icon></button></sc-if>
+    <sc-for list="{{ crumbs }}" as="c" hint-placeholder-count="0">
+      <button onClick="{{ c.go }}" style="border:0;background:none;color:var(--muted);padding:2px 4px;border-radius:5px;font-size:13px;white-space:nowrap" style-hover="color:var(--text);background:var(--hover2)">{{ c.label }}</button>
+      <span style="display:inline-flex;color:var(--faint)"><jt-icon name="chevron-right" size="14"></jt-icon></span>
+    </sc-for>
+    <h1 style="margin:0 6px 0 2px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{ title }}</h1>
+    <sc-if value="{{ dashCtl.show }}">
+      <span style="color:var(--faint);white-space:nowrap;font-size:12.5px">{{ dashCtl.date }}</span>
+      <div style="flex:1"></div>
+      <div class="seg">
+        <sc-for list="{{ dashCtl.opts }}" as="o" hint-placeholder-count="2"><button onClick="{{ o.go }}" title="{{ o.tip }}" aria-label="{{ o.tip }}" style="background:{{ o.bg }};color:{{ o.color }}"><jt-icon name="{{ o.icon }}" size="14"></jt-icon></button></sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{ planCtl.show }}">
+      <div class="seg" style="margin-left:6px">
+        <sc-for list="{{ planCtl.opts }}" as="o" hint-placeholder-count="2"><button onClick="{{ o.go }}" style="background:{{ o.bg }};color:{{ o.color }}">{{ o.label }}</button></sc-for>
+      </div>
+      <div style="flex:1"></div>
+      <button class="btn btn-g" onClick="{{ calRoutine }}" title="Edit the weekly routine template" style="margin-right:4px"><jt-icon name="calendar-cog" size="14"></jt-icon><span class="mhide">Routine</span></button>
+      <button class="btn btn-g mhide" onClick="{{ calSync.go }}" title="Calendar sync settings"><jt-icon name="refresh-cw" size="13"></jt-icon>{{ calSync.label }}</button>
+      <span style="font-weight:600;white-space:nowrap;margin-right:6px">{{ planCtl.label }}</span>
+      <button class="ib" onClick="{{ planCtl.prev }}" title="Previous" aria-label="Previous"><jt-icon name="chevron-left" size="16"></jt-icon></button>
+      <button class="btn" onClick="{{ planCtl.today }}">Today</button>
+      <button class="ib" onClick="{{ planCtl.next }}" title="Next" aria-label="Next"><jt-icon name="chevron-right" size="16"></jt-icon></button>
+    </sc-if>
+    <div style="flex:1"></div>
+    <sc-if value="{{ DW.show }}">
+      <sc-if value="{{ DW.edit }}"><button class="btn btn-g" onClick="{{ DW.reset }}"><jt-icon name="rotate-ccw" size="14"></jt-icon><span class="mhide">Reset</span></button><button class="btn" onClick="{{ DW.openGallery }}"><jt-icon name="plus" size="14"></jt-icon><span class="mhide">Add widget</span></button></sc-if>
+      <button class="btn" onClick="{{ DW.toggleEdit }}" style="margin-right:4px;background:{{ DW.editBg }};color:{{ DW.editFg }};border-color:{{ DW.editBd }}"><jt-icon name="{{ DW.editIcon }}" size="14"></jt-icon><span class="mhide">{{ DW.editLabel }}</span></button>
+    </sc-if>
+    <button class="ib mshow" onClick="{{ openPalette }}" title="Search or create" aria-label="Search or create"><jt-icon name="search" size="17"></jt-icon></button>
+    <button class="ib" onClick="{{ toggleInbox }}" title="Notifications" aria-label="Notifications" style="position:relative"><jt-icon name="bell" size="16"></jt-icon><sc-if value="{{ IN.hasUnread }}"><span title="{{ IN.unreadN }} unread" style="position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg)"></span></sc-if></button>
+    <sc-if value="{{ hasRecMenu }}"><button class="ib" onClick="{{ recMenu }}" title="More actions" aria-label="More actions"><jt-icon name="ellipsis" size="16"></jt-icon></button></sc-if>
+    <button class="ib mhide" onClick="{{ newThing }}" title="Create anything (Ctrl K)" aria-label="Create"><jt-icon name="plus" size="16"></jt-icon></button>
+    <button class="btn btn-p" onClick="{{ openLogBtn }}" title="Log Interaction (L)" style="margin-left:4px"><jt-icon name="message-square-plus" size="14"></jt-icon><span>Log</span><span class="mhide" style="font-size:10.5px;opacity:.7;margin-left:2px">L</span></button>
+  </header>
+  <sc-if value="{{ archBanner.show }}"><div style="display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--hover2);border-bottom:1px solid var(--rule);font-size:12.5px;flex:none"><jt-icon name="archive" size="14"></jt-icon><span style="flex:1">{{ archBanner.text }}</span><button class="btn" onClick="{{ archBanner.restore }}" style="height:26px"><jt-icon name="archive-restore" size="13"></jt-icon>Restore</button></div></sc-if>
+  <div ref="{{ mainRef }}" style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;position:relative">
+
+<!-- ================= DASHBOARD ================= -->
+<sc-if value="{{ isDash }}" hint-placeholder-val="{{ true }}">
+<div style="flex:1;min-height:0;overflow:auto;padding:16px 20px 28px">
+  <sc-if value="{{ DW.edit }}"><div style="display:flex;align-items:center;gap:8px;padding:9px 12px;margin-bottom:12px;border-radius:9px;background:var(--accent-bg);color:var(--accent-ink);font-size:12.5px"><jt-icon name="grip-vertical" size="14"></jt-icon><span>Drag widgets to reorder, or use the arrows. S / M / L sets the width. The gear configures a widget.</span></div></sc-if>
+  <div onDragEnd="{{ DW.dragEnd }}" style="display:grid;grid-template-columns:{{ DW.cols }};gap:14px;align-items:stretch">
+  <sc-for list="{{ DW.widgets }}" as="wd" hint-placeholder-count="8">
+    <section draggable="{{ wd.draggable }}" onDragStart="{{ wd.ds }}" onDragOver="{{ wd.dov }}" onDrop="{{ wd.drop }}" style="grid-column:span {{ wd.span }};display:flex;flex-direction:column;min-width:0;min-height:120px;background:var(--surface);border-radius:10px;outline:{{ wd.outline }};outline-offset:-1px;opacity:{{ wd.op }}">
+      <sc-if value="{{ wd.hasHead }}">
+      <div class="ch" style="gap:7px">
+        <sc-if value="{{ wd.edit }}"><span title="Drag to move" style="display:inline-flex;color:var(--faint);cursor:grab;margin-left:-6px"><jt-icon name="grip-vertical" size="15"></jt-icon></span></sc-if>
+        <span style="display:inline-flex;color:var(--faint)"><jt-icon name="{{ wd.icon }}" size="14"></jt-icon></span>
+        <sc-if value="{{ wd.isNote }}"><input class="ghost" aria-label="Note title" value="{{ wd.noteTitle }}" onChange="{{ wd.onTitle }}" style="font-weight:600;font-size:13px;margin:0;padding:2px 4px;flex:1"></sc-if>
+        <sc-if value="{{ wd.notNote }}"><span class="ct ell">{{ wd.title }}</span></sc-if>
+        <sc-if value="{{ wd.notEdit }}">
+        <sc-if value="{{ wd.isToday }}"><span class="cn">{{ DW.D.todayLabel }}</span></sc-if>
+        <sc-if value="{{ wd.isWaiting }}"><span class="chip" style="background:var(--accent-bg);color:var(--accent-ink)">{{ DW.D.waitingMeN }}</span></sc-if>
+        <sc-if value="{{ wd.isQuiet }}"><span class="chip">{{ DW.D.quietN }}</span><span class="cn ell">no reply in {{ DW.D.N }}+ days</span></sc-if>
+        <sc-if value="{{ wd.isFollowups }}"><span class="chip">{{ DW.D.followN }}</span></sc-if>
+        <sc-if value="{{ wd.isPipeline }}"><span class="cn ell">{{ DW.D.totalApps }} applications · filled = waiting on me</span></sc-if>
+        <sc-if value="{{ wd.isChart }}"><span class="cn ell">{{ wd.total }} total · {{ wd.avg }} / week</span></sc-if>
+        <sc-if value="{{ wd.isView }}"><span class="cn ell">{{ wd.vSub }}</span></sc-if>
+        <sc-if value="{{ wd.isTargets }}"><span class="cn">this week</span></sc-if>
+        </sc-if>
+        <div style="flex:1"></div>
+        <sc-if value="{{ wd.edit }}">
+          <div class="seg"><sc-for list="{{ wd.sizes }}" as="z" hint-placeholder-count="3"><button onClick="{{ z.go }}" title="{{ z.tip }}" aria-label="{{ z.tip }}" style="background:{{ z.bg }};color:{{ z.color }};min-width:22px;padding:0 6px">{{ z.label }}</button></sc-for></div>
+          <sc-if value="{{ wd.canLeft }}"><button class="ib" onClick="{{ wd.left }}" title="Move earlier" aria-label="Move earlier" style="width:24px;height:24px"><jt-icon name="arrow-left" size="13"></jt-icon></button></sc-if>
+          <sc-if value="{{ wd.canRight }}"><button class="ib" onClick="{{ wd.right }}" title="Move later" aria-label="Move later" style="width:24px;height:24px"><jt-icon name="arrow-right" size="13"></jt-icon></button></sc-if>
+          <sc-if value="{{ wd.canCfg }}"><button class="ib" onClick="{{ wd.cfg }}" title="Configure" aria-label="Configure widget" style="width:24px;height:24px"><jt-icon name="settings" size="13"></jt-icon></button></sc-if>
+          <button class="ib" onClick="{{ wd.remove }}" title="Remove widget" aria-label="Remove widget" style="width:24px;height:24px"><jt-icon name="x" size="14" stroke="2"></jt-icon></button>
+        </sc-if>
+        <sc-if value="{{ wd.notEdit }}">
+          <sc-if value="{{ wd.isToday }}"><button class="ib" onClick="{{ DW.D.openPlanner }}" title="Open in Calendar" aria-label="Open in Calendar"><jt-icon name="arrow-up-right" size="15"></jt-icon></button></sc-if>
+          <sc-if value="{{ wd.isTargets }}"><button class="ib" onClick="{{ DW.openPlanner }}" title="Open Planner" aria-label="Open Planner"><jt-icon name="arrow-up-right" size="15"></jt-icon></button></sc-if>
+          <sc-if value="{{ wd.isGoals }}"><button class="ib" onClick="{{ DW.openPlanner }}" title="Open Planner" aria-label="Open Planner"><jt-icon name="arrow-up-right" size="15"></jt-icon></button></sc-if>
+          <sc-if value="{{ wd.isPipeline }}"><button class="ib" onClick="{{ DW.D.openPipeline }}" title="Open Pipeline" aria-label="Open Pipeline"><jt-icon name="arrow-up-right" size="15"></jt-icon></button></sc-if>
+          <sc-if value="{{ wd.isView }}"><button class="ib" onClick="{{ wd.openAll }}" title="Open the full list" aria-label="Open the full list"><jt-icon name="arrow-up-right" size="15"></jt-icon></button></sc-if>
+          <sc-if value="{{ wd.canCfg }}"><button class="ib hx" onClick="{{ wd.cfg }}" title="Configure" aria-label="Configure widget" style="width:24px;height:24px"><jt-icon name="settings" size="13"></jt-icon></button></sc-if>
+        </sc-if>
+      </div>
+      </sc-if>
+
+      <sc-if value="{{ wd.isKpis }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+          <sc-for list="{{ DW.D.kpis }}" as="k" hint-placeholder-count="5">
+            <div style="padding:14px 16px;border-right:1px solid var(--rule);min-width:0"><div class="lbl">{{ k.label }}</div><div style="font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1.15;margin-top:6px;color:{{ k.color }}">{{ k.value }}</div><div class="t2" style="margin-top:2px">{{ k.sub }}</div></div>
+          </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ wd.isKpi }}">
+        <div style="padding:14px 16px;display:flex;flex-direction:column;gap:4px;flex:1;justify-content:center;position:relative" class="hov">
+          <div style="display:flex;align-items:center"><span class="lbl" style="flex:1">{{ wd.title }}</span><sc-if value="{{ wd.notEdit }}"><button class="ib hx" onClick="{{ wd.cfg }}" title="Choose metric" aria-label="Choose metric" style="width:22px;height:22px"><jt-icon name="settings" size="13"></jt-icon></button></sc-if></div>
+          <div style="font-size:32px;font-weight:600;letter-spacing:-.02em;line-height:1.1;color:{{ wd.color }}">{{ wd.value }}</div>
+          <div class="t2">{{ wd.sub }}</div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ wd.isToday }}">
+        <div class="wb" style="padding:4px 0">
+        <sc-for list="{{ DW.D.agenda }}" as="a" hint-placeholder-count="5">
+          <sc-if value="{{ a.isNow }}"><div style="display:flex;align-items:center;gap:8px;padding:0 14px;height:14px"><span style="font-size:10.5px;font-weight:600;color:var(--accent-ink);width:44px">{{ a.label }}</span><span style="flex:1;height:1.5px;background:var(--accent);border-radius:2px"></span></div></sc-if>
+          <sc-if value="{{ a.isItem }}">
+            <div onClick="{{ a.open }}" style="display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 10px 7px 14px;margin:0 6px;border-radius:7px;cursor:pointer;opacity:{{ a.op }};background:{{ a.bg }}" style-hover="background:var(--hover2)">
+              <span style="font-size:12px;color:var(--faint)">{{ a.time }}</span>
+              <div style="min-width:0"><div style="display:flex;align-items:center;gap:7px;min-width:0"><span class="dot" style="background:{{ a.dotBg }};border-color:{{ a.dotBd }}"></span><span class="t1">{{ a.title }}</span></div><div class="t2" style="padding-left:15px">{{ a.sub }}</div></div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <sc-if value="{{ a.tgt }}"><span style="font-size:11px;color:var(--muted)">{{ a.tgtLabel }}</span></sc-if>
+                <sc-if value="{{ a.hasCheck }}"><button class="cb" onClick="{{ a.toggle }}" title="Tick block" aria-label="Tick block" style="border-color:{{ a.cbBd }};background:{{ a.cbBg }}"><sc-if value="{{ a.done }}"><jt-icon name="check" size="11" stroke="3"></jt-icon></sc-if></button></sc-if>
+              </div>
+            </div>
+          </sc-if>
+        </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ wd.isQueue }}">
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--rule);flex-wrap:wrap"><span class="cn" style="flex:1">{{ DW.D.headline }}</span><div class="seg"><sc-for list="{{ DW.D.qfOpts }}" as="o" hint-placeholder-count="4"><button onClick="{{ o.go }}" style="background:{{ o.bg }};color:{{ o.color }}">{{ o.label }}</button></sc-for></div></div>
+        <div class="wb">
+        <sc-for list="{{ DW.D.queue }}" as="r" hint-placeholder-count="5">
+          <div class="row" onClick="{{ r.open }}" style="grid-template-columns:110px minmax(0,1fr) auto;gap:12px">
+            <span style="justify-self:start;font-size:11.5px;font-weight:500;padding:2px 8px;border-radius:999px;background:{{ r.badgeBg }};color:{{ r.badgeColor }};border:1px solid {{ r.badgeBd }};white-space:nowrap">{{ r.reason }}</span>
+            <div style="min-width:0"><div style="display:flex;align-items:baseline;gap:8px;min-width:0"><span class="t1" style="flex:none;max-width:60%">{{ r.title }}</span><span class="t2">{{ r.sub }}</span></div><div class="t2" style="margin-top:2px">{{ r.note }}</div></div>
+            <div style="display:flex;align-items:center"><button class="ib" onClick="{{ r.act1 }}" title="{{ r.act1Tip }}" aria-label="{{ r.act1Tip }}"><jt-icon name="{{ r.act1Icon }}" size="15"></jt-icon></button><button class="ib" onClick="{{ r.act2 }}" title="{{ r.act2Tip }}" aria-label="{{ r.act2Tip }}"><jt-icon name="{{ r.act2Icon }}" size="15"></jt-icon></button></div>
+          </div>
+        </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ wd.isWaiting }}">
+        <div class="wb">
+        <sc-for list="{{ DW.D.waitingMe }}" as="r" hint-placeholder-count="3">
+          <div class="row" onClick="{{ r.open }}" style="grid-template-columns:minmax(0,1fr) auto">
+            <div style="min-width:0"><div style="display:flex;align-items:baseline;gap:6px;min-width:0"><span class="t1" style="flex:none;max-width:60%">{{ r.title }}</span><span class="t2">{{ r.sub }}</span></div><div class="t2" style="margin-top:2px">{{ r.note }}</div></div>
+            <div style="display:flex;align-items:center"><span style="font-size:12px;font-weight:600;min-width:30px;text-align:right;padding-right:4px">{{ r.age }}</span><button class="ib" onClick="{{ r.act1 }}" title="{{ r.act1Tip }}" aria-label="{{ r.act1Tip }}"><jt-icon name="{{ r.act1Icon }}" size="15"></jt-icon></button><button class="ib" onClick="{{ r.act2 }}" title="{{ r.act2Tip }}" aria-label="{{ r.act2Tip }}"><jt-icon name="{{ r.act2Icon }}" size="15"></jt-icon></button></div>
+          </div>
+        </sc-for>
+        <sc-if value="{{ DW.D.noMe }}"><div style="padding:20px 14px;color:var(--muted)">Nothing waiting on you. Good time for outreach.</div></sc-if>
+        </div>
+      </sc-if>
+      <sc-if value="{{ wd.isQuiet }}">
+        <div class="wb">
+        <sc-for list="{{ DW.D.quiet }}" as="r" hint-placeholder-count="3">
+          <div class="row" onClick="{{ r.open }}" style="grid-template-columns:minmax(0,1fr) auto">
+            <div style="min-width:0"><div style="display:flex;align-items:baseline;gap:6px;min-width:0"><span class="t1" style="flex:none;max-width:60%">{{ r.title }}</span><span class="t2">{{ r.sub }}</span></div><div class="t2" style="margin-top:2px">{{ r.note }}</div></div>
+            <div style="display:flex;align-items:center"><span style="font-size:12px;font-weight:600;min-width:30px;text-align:right;padding-right:4px;color:var(--accent-ink)">{{ r.age }}</span><button class="ib" onClick="{{ r.act1 }}" title="{{ r.act1Tip }}" aria-label="{{ r.act1Tip }}"><jt-icon name="{{ r.act1Icon }}" size="15"></jt-icon></button><button class="ib" onClick="{{ r.act2 }}" title="{{ r.act2Tip }}" aria-label="{{ r.act2Tip }}"><jt-icon name="{{ r.act2Icon }}" size="15"></jt-icon></button></div>
+          </div>
+        </sc-for>
+        <sc-if value="{{ DW.D.noQuiet }}"><div style="padding:20px 14px;color:var(--muted)">No quiet threads.</div></sc-if>
+        </div>
+      </sc-if>
+      <sc-if value="{{ wd.isFollowups }}">
+        <div class="wb">
+        <sc-for list="{{ DW.D.follow }}" as="r" hint-placeholder-count="3">
+          <div class="row" onClick="{{ r.open }}" style="grid-template-columns:minmax(0,1fr) auto">
+            <div style="min-width:0"><div style="display:flex;align-items:baseline;gap:6px;min-width:0"><span class="t1" style="flex:none;max-width:60%">{{ r.title }}</span><span class="t2">{{ r.sub }}</span></div><div class="t2" style="margin-top:2px">{{ r.note }}</div></div>
+            <div style="display:flex;align-items:center"><span style="font-size:12px;font-weight:600;padding-right:6px;white-space:nowrap;color:{{ r.ageColor }}">{{ r.age }}</span><button class="ib" onClick="{{ r.act1 }}" title="{{ r.act1Tip }}" aria-label="{{ r.act1Tip }}"><jt-icon name="{{ r.act1Icon }}" size="15"></jt-icon></button><button class="ib" onClick="{{ r.act2 }}" title="{{ r.act2Tip }}" aria-label="{{ r.act2Tip }}"><jt-icon name="{{ r.act2Icon }}" size="15"></jt-icon></button></div>
+          </div>
+        </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ wd.isUpcoming }}">
+        <div class="wb">
+        <sc-for list="{{ DW.D.upcoming }}" as="u" hint-placeholder-count="4">
+          <div class="row" onClick="{{ u.open }}" style="grid-template-columns:40px minmax(0,1fr) auto;gap:12px">
+            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:40px;border-radius:8px;border:1px solid {{ u.numBd }};background:{{ u.numBg }};color:{{ u.numColor }}"><span style="font-size:9.5px;font-weight:600;text-transform:uppercase;line-height:1;opacity:.8">{{ u.dname }}</span><span style="font-size:15px;font-weight:600;line-height:1.15">{{ u.dnum }}</span></div>
+            <div style="min-width:0"><div class="t1">{{ u.kind }} · {{ u.title }}</div><div class="t2">{{ u.sub }}</div></div>
+            <div style="text-align:right"><div style="font-size:12px;font-weight:500">{{ u.time }}</div><div style="font-size:11.5px;color:var(--faint)">{{ u.rel }}</div></div>
+          </div>
+        </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ wd.isTargets }}">
+        <div style="display:flex;flex-direction:column;gap:18px;padding:16px 14px">
+          <sc-for list="{{ DW.D.targets }}" as="t" hint-placeholder-count="3">
+            <div style="display:flex;flex-direction:column;gap:7px">
+              <div style="display:flex;align-items:baseline;gap:6px"><span style="font-weight:500">{{ t.label }}</span><span style="font-size:18px;font-weight:600;letter-spacing:-.02em;margin-left:auto">{{ t.n }}</span><span style="color:var(--faint)">/ {{ t.of }}</span></div>
+              <div style="position:relative"><div class="bar"><div style="width:{{ t.pct }}"></div></div><div title="Expected by now" style="position:absolute;top:-3px;bottom:-3px;width:2px;border-radius:2px;left:{{ t.pace }};background:var(--text)"></div></div>
+              <div style="display:flex;align-items:center;gap:4px"><sc-for list="{{ t.daily }}" as="d" hint-placeholder-count="5"><span style="display:inline-flex;align-items:center;gap:3px;font-size:11px;padding:1px 6px;border-radius:5px;background:{{ d.bg }};color:{{ d.color }}"><span style="font-weight:600">{{ d.d }}</span>{{ d.n }}</span></sc-for><span style="margin-left:auto;font-size:11.5px;font-weight:500;color:{{ t.statusColor }}">{{ t.status }}</span></div>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ wd.isGoals }}">
+        <div class="wb" style="padding:6px 14px 10px">
+          <sc-for list="{{ DW.goals }}" as="g" hint-placeholder-count="3">
+            <div style="display:flex;align-items:center;gap:10px;min-height:32px"><button class="cb" onClick="{{ g.toggle }}" aria-label="Toggle goal" style="border-color:{{ g.cbBd }};background:{{ g.cbBg }}"><sc-if value="{{ g.done }}"><jt-icon name="check" size="11" stroke="3"></jt-icon></sc-if></button><span style="flex:1;color:{{ g.tColor }};text-decoration:{{ g.deco }}">{{ g.text }}</span></div>
+          </sc-for>
+          <sc-if value="{{ DW.noGoals }}"><div style="padding:12px 0;color:var(--muted)">No goals for this week yet. <button class="btn btn-g" onClick="{{ DW.openPlanner }}" style="height:24px;display:inline-flex">Plan the week</button></div></sc-if>
+        </div>
+      </sc-if>
+      <sc-if value="{{ wd.isTasks }}">
+        <div class="wb" style="padding:4px 14px 8px">
+          <sc-for list="{{ DW.tasks }}" as="t" hint-placeholder-count="4">
+            <div style="display:flex;align-items:center;gap:10px;min-height:32px"><button class="cb" onClick="{{ t.toggle }}" aria-label="Toggle task" style="border-color:{{ t.cbBd }};background:{{ t.cbBg }}"><sc-if value="{{ t.done }}"><jt-icon name="check" size="11" stroke="3"></jt-icon></sc-if></button><span class="ell" style="flex:1">{{ t.title }}</span><span style="font-size:11.5px;white-space:nowrap;color:{{ t.whenColor }}">{{ t.when }}</span></div>
+          </sc-for>
+          <sc-if value="{{ DW.noTasks }}"><div style="padding:12px 0;color:var(--muted)">Nothing due in the next few days.</div></sc-if>
+        </div>
+      </sc-if>
+      <sc-if value="{{ wd.isPipeline }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr))">
+          <sc-for list="{{ DW.D.stages }}" as="st" hint-placeholder-count="8">
+            <button onClick="{{ st.go }}" style="display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:12px 14px 14px;border:0;border-right:1px solid var(--rule);background:transparent;text-align:left;opacity:{{ st.op }};min-width:0" style-hover="background:var(--hover)">
+              <span style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--muted)"><span class="dot" style="background:{{ st.dotBg }};border-color:{{ st.dotBd }}"></span>{{ st.name }}</span>
+              <span style="font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1">{{ st.count }}</span>
+              <span style="display:flex;flex-wrap:wrap;gap:3px;min-height:9px"><sc-for list="{{ st.squares }}" as="q" hint-placeholder-count="0"><span title="{{ q.tip }}" style="width:8px;height:8px;border-radius:2px;background:{{ q.bg }};border:1.5px solid {{ q.bd }}"></span></sc-for></span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ wd.isChart }}">
+        <sc-if value="{{ wd.isBar }}">
+          <div style="display:flex;align-items:flex-end;gap:8px;height:190px;padding:14px 16px 10px">
+            <sc-for list="{{ wd.bars }}" as="b" hint-placeholder-count="7">
+              <div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:100%">
+                <span style="font-size:11.5px;font-weight:600">{{ b.n }}</span>
+                <div title="{{ b.label }}: {{ b.n }}" style="width:100%;max-width:44px;height:{{ b.h }};background:{{ b.bg }};border-radius:5px 5px 2px 2px"></div>
+                <span style="font-size:11px;color:{{ b.fg }};white-space:nowrap">{{ b.label }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{ wd.isLine }}">
+          <div style="padding:14px 16px 8px">
+            <div role="img" aria-label="{{ wd.title }} per week" style="width:100%;height:140px;background-image:url(&quot;{{ wd.lineUrl }}&quot;);background-size:100% 100%;background-repeat:no-repeat"></div>
+            <div style="display:flex;justify-content:space-between;margin-top:6px"><sc-for list="{{ wd.dots }}" as="d" hint-placeholder-count="7"><span style="font-size:11px;color:var(--faint);text-align:center"><b style="display:block;color:var(--text);font-weight:600">{{ d.n }}</b>{{ d.label }}</span></sc-for></div>
+          </div>
+        </sc-if>
+      </sc-if>
+      <sc-if value="{{ wd.isView }}">
+        <div class="wb">
+          <sc-for list="{{ wd.rows }}" as="r" hint-placeholder-count="4">
+            <div class="row" onClick="{{ r.open }}" style="grid-template-columns:minmax(0,1fr) auto"><div style="min-width:0"><div class="t1">{{ r.title }}</div><div class="t2">{{ r.sub }}</div></div><span class="cn ell" style="max-width:120px">{{ r.right }}</span></div>
+          </sc-for>
+          <sc-if value="{{ wd.noRows }}"><div style="padding:18px 14px;color:var(--muted)">Nothing in this view right now.</div></sc-if>
+        </div>
+      </sc-if>
+      <sc-if value="{{ wd.isActivity }}">
+        <div class="wb" style="padding:2px 14px 6px">
+          <sc-for list="{{ DW.activity }}" as="t" hint-placeholder-count="5">
+            <div class="tl" onClick="{{ t.go }}" style="cursor:pointer;padding:8px 0">
+              <span class="tli" style="background:{{ t.ibg }};color:{{ t.ic }}"><jt-icon name="{{ t.icon }}" size="14"></jt-icon></span>
+              <div style="min-width:0"><div style="display:flex;gap:8px;align-items:center"><span class="t1">{{ t.whoLabel }}</span><span class="cn" style="margin-left:auto;white-space:nowrap">{{ t.date }}</span></div><div class="t2">{{ t.summary }}</div></div>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ wd.isNote }}">
+        <textarea value="{{ wd.text }}" onChange="{{ wd.onText }}" placeholder="Write anything — it saves as you type." aria-label="Note" style="flex:1;min-height:150px;resize:none;border:0;background:transparent;padding:12px 14px;font-size:13px;line-height:1.55;border-radius:0 0 10px 10px"></textarea>
+      </sc-if>
+    </section>
+  </sc-for>
+  <sc-if value="{{ DW.edit }}">
+    <button onClick="{{ DW.openGallery }}" class="drop" style="min-height:140px;flex-direction:column;font-size:13px"><jt-icon name="plus" size="20"></jt-icon>Add widget</button>
+  </sc-if>
+  </div>
+</div>
+</sc-if>
+
+<!-- ================= CALENDAR ================= -->
+<sc-if value="{{ isPlanner }}">
+<div style="flex:1;min-height:0;display:flex">
+  <div style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">
+    <div style="display:grid;grid-template-columns:{{ P.cols }};border-bottom:1px solid var(--rule);flex:none">
+      <div></div>
+      <sc-for list="{{ P.days }}" as="d" hint-placeholder-count="7">
+        <div style="padding:8px 8px 8px;border-left:1px solid var(--rule);min-width:0;background:{{ d.bg }}">
+          <button onClick="{{ d.goDay }}" title="Open day" style="display:flex;align-items:center;gap:6px;border:0;background:transparent;padding:2px 4px;border-radius:6px" style-hover="background:var(--hover2)">
+            <span style="font-size:11.5px;font-weight:500;color:var(--faint);text-transform:uppercase">{{ d.dname }}</span>
+            <span style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;border-radius:999px;font-weight:600;background:{{ d.numBg }};color:{{ d.numColor }}">{{ d.dnum }}</span>
+          </button>
+          <div style="font-size:11px;color:var(--muted);min-height:16px;padding:2px 4px 0" class="ell">{{ d.tgtText }}</div>
+          <sc-for list="{{ d.due }}" as="x" hint-placeholder-count="0"><button onClick="{{ x.open }}" class="ell" style="display:block;width:100%;text-align:left;border:0;margin-top:3px;padding:2px 6px;border-radius:5px;background:var(--accent-bg);color:var(--accent-ink);font-size:11px">{{ x.label }}</button></sc-for>
+          <sc-for list="{{ d.tasks }}" as="t" hint-placeholder-count="0">
+            <div style="display:flex;align-items:center;gap:6px;padding:3px 4px 0;min-width:0"><button class="cb" onClick="{{ t.toggle }}" aria-label="Toggle task" style="width:13px;height:13px;border-color:{{ t.cbBd }};background:{{ t.cbBg }}"><sc-if value="{{ t.done }}"><jt-icon name="check" size="9" stroke="3"></jt-icon></sc-if></button><span class="ell" style="font-size:11.5px;color:{{ t.tColor }};text-decoration:{{ t.deco }}">{{ t.title }}</span></div>
+          </sc-for>
+          <sc-if value="{{ d.adding }}"><input class="inp" autoFocus="{{ true }}" value="{{ d.addVal }}" onChange="{{ d.onAddVal }}" onKeyDown="{{ d.onAddKey }}" placeholder="Task, Enter to add" style="height:24px;font-size:12px;margin-top:4px;padding:0 6px"></sc-if>
+          <button onClick="{{ d.addTask }}" style="display:flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--faint);font-size:11.5px;padding:3px 4px;margin-top:2px;border-radius:5px" style-hover="color:var(--text);background:var(--hover2)"><jt-icon name="plus" size="12"></jt-icon>Task</button>
+        </div>
+      </sc-for>
+    </div>
+    <div style="flex:1;min-height:0;overflow:auto">
+      <div style="display:grid;grid-template-columns:{{ P.cols }};position:relative;height:{{ P.totalH }}px">
+        <div style="position:relative">
+          <sc-for list="{{ P.hours }}" as="h" hint-placeholder-count="14"><div style="position:absolute;right:8px;top:{{ h.top }}px;transform:translateY(-6px);font-size:10.5px;color:var(--faint)">{{ h.label }}</div></sc-for>
+        </div>
+        <div ref="{{ gridRef }}" style="grid-column:2 / -1;display:grid;grid-template-columns:{{ P.gridCols }};position:relative">
+          <div style="position:absolute;inset:0;pointer-events:none">
+            <sc-for list="{{ P.hours }}" as="h" hint-placeholder-count="14"><div style="position:absolute;left:0;right:0;top:{{ h.top }}px;border-top:1px solid var(--rule)"></div></sc-for>
+          </div>
+          <sc-for list="{{ P.days }}" as="d" hint-placeholder-count="7">
+            <div onDoubleClick="{{ d.dbl }}" title="Double-click to add a block" style="position:relative;border-left:1px solid var(--rule);background:{{ d.bg }};min-width:0">
+              <sc-if value="{{ d.showNow }}"><div style="position:absolute;left:0;right:0;top:{{ d.nowTop }}px;height:2px;background:var(--accent);z-index:8;pointer-events:none"><span style="position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--accent)"></span></div></sc-if>
+              <sc-for list="{{ d.ext }}" as="x" hint-placeholder-count="0"><div class="ext" title="From your calendar: {{ x.title }}" style="top:{{ x.top }}px;height:{{ x.h }}px">{{ x.title }} · {{ x.time }}</div></sc-for>
+              <sc-for list="{{ d.items }}" as="it" hint-placeholder-count="2">
+                <div onPointerDown="{{ it.down }}" style="position:absolute;top:{{ it.top }}px;height:{{ it.h }}px;left:{{ it.left }};width:{{ it.width }};z-index:{{ it.z }};background:{{ it.bg }};color:{{ it.color }};border:1px solid {{ it.bd }};border-radius:6px;box-shadow:{{ it.sh }};opacity:{{ it.op }};padding:3px 7px;overflow:hidden;cursor:grab;user-select:none;display:flex;flex-direction:column;gap:1px">
+                  <div style="display:flex;align-items:center;gap:5px;min-width:0"><sc-if value="{{ it.done }}"><jt-icon name="check" size="11" stroke="3"></jt-icon></sc-if><span class="ell" style="font-size:12px;font-weight:600">{{ it.title }}</span></div>
+                  <sc-if value="{{ it.showTime }}"><span style="font-size:10.5px;color:{{ it.subColor }};opacity:.85">{{ it.time }}</span></sc-if>
+                  <sc-if value="{{ it.tgt }}"><div style="display:flex;align-items:center;gap:4px"><div style="display:flex;gap:2px"><sc-for list="{{ it.segs }}" as="sg" hint-placeholder-count="0"><span class="seg-sq" style="width:5px;height:8px;background:{{ sg.bg }};border-color:{{ sg.bd }}"></span></sc-for></div><span style="font-size:10.5px;color:{{ it.tgtColor }}">{{ it.tgtLabel }}</span></div></sc-if>
+                  <sc-if value="{{ it.showSub }}"><span class="ell" style="font-size:10.5px;color:{{ it.subColor }};opacity:.85">{{ it.sub2 }}</span></sc-if>
+                  <div data-resize="1" style="position:absolute;left:0;right:0;bottom:0;height:6px;cursor:ns-resize"></div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </div>
+  <sc-if value="{{ P.hasPanel }}">
+  <aside class="panel" style="width:320px;flex:none;border-left:1px solid var(--rule);overflow:auto;background:var(--bg)">
+    <sc-if value="{{ P.isBlock }}">
+      <div style="display:flex;align-items:center;gap:8px;padding:12px 10px 8px 16px"><span class="lbl" style="flex:1">{{ P.SB.origin }}</span><button class="ib" onClick="{{ P.SB.del }}" title="Delete block" aria-label="Delete block"><jt-icon name="trash-2" size="15"></jt-icon></button><button class="ib" onClick="{{ P.SB.close }}" title="Close" aria-label="Close"><jt-icon name="chevron-right" size="16"></jt-icon></button></div>
+      <div style="padding:0 16px 16px;display:flex;flex-direction:column;gap:14px">
+        <input class="ghost" aria-label="Block focus" value="{{ P.SB.focus }}" onChange="{{ P.SB.onFocus }}" style="font-size:17px;font-weight:600">
+        <div style="display:flex;align-items:center;gap:8px"><span class="chip">{{ P.SB.day }}</span><input class="inp" type="time" aria-label="Start" value="{{ P.SB.start }}" onChange="{{ P.SB.onStart }}" style="width:112px;height:28px;padding:0 6px"><span style="color:var(--faint)">–</span><input class="inp" type="time" aria-label="End" value="{{ P.SB.end }}" onChange="{{ P.SB.onEnd }}" style="width:112px;height:28px;padding:0 6px"></div>
+        <button class="btn" onClick="{{ P.SB.toggle }}" style="align-self:flex-start"><span class="cb" style="width:14px;height:14px;border-color:{{ P.SB.cbBd }};background:{{ P.SB.cbBg }}"><sc-if value="{{ P.SB.done }}"><jt-icon name="check" size="10" stroke="3"></jt-icon></sc-if></span>{{ P.SB.doneLabel }}</button>
+        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;align-items:center;gap:8px"><span class="lbl" style="flex:1">Target</span><button class="btn btn-g" onClick="{{ P.SB.openMetric }}" style="height:24px">{{ P.SB.metric }}<jt-icon name="chevron-right" size="12"></jt-icon></button></div>
+          <sc-if value="{{ P.SB.hasTarget }}">
+            <div style="display:flex;align-items:center;gap:8px"><div style="display:flex;gap:3px;flex:1;flex-wrap:wrap"><sc-for list="{{ P.SB.segs }}" as="sg" hint-placeholder-count="3"><span class="seg-sq" style="width:10px;height:14px;background:{{ sg.bg }};border-color:{{ sg.bd }}"></span></sc-for></div>
+              <button class="ib" onClick="{{ P.SB.dec }}" aria-label="Decrease" style="width:24px;height:24px">–</button><span style="font-weight:600;min-width:16px;text-align:center">{{ P.SB.tn }}</span><button class="ib" onClick="{{ P.SB.inc }}" aria-label="Increase" style="width:24px;height:24px"><jt-icon name="plus" size="13"></jt-icon></button></div>
+            <div class="t2" style="white-space:normal">{{ P.SB.countLine }}</div>
+          </sc-if>
+        </div>
+        <div><div class="lbl" style="margin-bottom:6px">Tasks</div>
+          <sc-for list="{{ P.SB.tasks }}" as="t" hint-placeholder-count="2">
+            <div style="display:flex;align-items:center;gap:8px;min-height:30px"><button class="cb" onClick="{{ t.toggle }}" aria-label="Toggle task" style="border-color:{{ t.cbBd }};background:{{ t.cbBg }}"><sc-if value="{{ t.done }}"><jt-icon name="check" size="11" stroke="3"></jt-icon></sc-if></button><input class="ghost" aria-label="Task" value="{{ t.title }}" onChange="{{ t.onTitle }}" style="flex:1;color:{{ t.tColor }};text-decoration:{{ t.deco }}"><button class="ib" onClick="{{ t.remove }}" aria-label="Remove task" style="width:24px;height:24px"><jt-icon name="trash-2" size="13"></jt-icon></button></div>
+          </sc-for>
+          <input class="inp" value="{{ P.SB.taskText }}" onChange="{{ P.SB.onTaskText }}" onKeyDown="{{ P.SB.onTaskKey }}" placeholder="Add a task, Enter" style="margin-top:4px">
+        </div>
+        <div><div style="display:flex;align-items:center;margin-bottom:6px"><span class="lbl" style="flex:1">Linked</span><button class="add" onClick="{{ P.SB.addLink }}"><jt-icon name="plus" size="12"></jt-icon>Link</button></div>
+          <sc-for list="{{ P.SB.links }}" as="l" hint-placeholder-count="1">
+            <button class="pi" onClick="{{ l.go }}"><span style="color:var(--muted);display:inline-flex"><jt-icon name="{{ l.icon }}" size="14"></jt-icon></span><span class="t1">{{ l.label }}</span><span class="t2">{{ l.sub }}</span></button>
+          </sc-for>
+        </div>
+        <div><div class="lbl" style="margin-bottom:6px">Notes</div><textarea class="ta" value="{{ P.SB.notes }}" onChange="{{ P.SB.onNotes }}" placeholder="Notes"></textarea></div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ P.isStep }}">
+      <div style="display:flex;align-items:center;gap:8px;padding:12px 10px 8px 16px"><span class="chip" style="background:var(--accent-bg);color:var(--accent-ink)">Interview step</span><div style="flex:1"></div><button class="ib" onClick="{{ P.SS.close }}" title="Close" aria-label="Close"><jt-icon name="chevron-right" size="16"></jt-icon></button></div>
+      <div style="padding:0 16px 16px;display:flex;flex-direction:column;gap:12px">
+        <div><div style="font-size:17px;font-weight:600">{{ P.SS.kind }} · {{ P.SS.org }}</div><div class="t2">{{ P.SS.role }}</div></div>
+        <div class="prop"><span class="lbl">When</span><span>{{ P.SS.when }}</span></div>
+        <div class="prop"><span class="lbl">Duration</span><span>{{ P.SS.dur }}</span></div>
+        <div class="prop"><span class="lbl">Status</span><span>{{ P.SS.status }}</span></div>
+        <div style="display:flex;gap:8px"><button class="btn btn-p" onClick="{{ P.SS.open }}">Open application</button><button class="btn" onClick="{{ P.SS.toggle }}">{{ P.SS.toggleLabel }}</button></div>
+        <div><div class="lbl" style="margin-bottom:4px">People</div><sc-for list="{{ P.SS.contacts }}" as="c" hint-placeholder-count="1"><button class="pi" onClick="{{ c.go }}"><jt-icon name="user" size="14"></jt-icon><span class="t1">{{ c.name }}</span><span class="t2">{{ c.role }}</span></button></sc-for></div>
+        <div><div class="lbl" style="margin-bottom:4px">Prep blocks</div><sc-for list="{{ P.SS.prep }}" as="p" hint-placeholder-count="1"><button class="pi" onClick="{{ p.go }}"><jt-icon name="calendar" size="14"></jt-icon><span class="t1">{{ p.label }}</span></button></sc-for></div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ P.isDay }}">
+      <div style="padding:16px;display:flex;flex-direction:column;gap:14px">
+        <div><div style="font-size:16px;font-weight:600">{{ P.SD.label }}</div><div class="t2">{{ P.SD.routine }} · {{ P.SD.blocksN }} blocks</div></div>
+        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:10px"><div class="lbl">Targets</div>
+          <sc-for list="{{ P.SD.targets }}" as="t" hint-placeholder-count="2">
+            <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div class="t1">{{ t.label }}</div><div class="t2">{{ t.sub }}</div></div><div style="display:flex;gap:2px"><sc-for list="{{ t.segs }}" as="sg" hint-placeholder-count="3"><span class="seg-sq" style="background:{{ sg.bg }};border-color:{{ sg.bd }}"></span></sc-for></div><span style="font-weight:600;min-width:28px;text-align:right">{{ t.n }}</span></div>
+          </sc-for>
+        </div>
+        <div><div class="lbl" style="margin-bottom:6px">Tasks</div>
+          <sc-for list="{{ P.SD.tasks }}" as="t" hint-placeholder-count="3">
+            <div style="display:flex;align-items:center;gap:8px;min-height:30px"><button class="cb" onClick="{{ t.toggle }}" aria-label="Toggle task" style="border-color:{{ t.cbBd }};background:{{ t.cbBg }}"><sc-if value="{{ t.done }}"><jt-icon name="check" size="11" stroke="3"></jt-icon></sc-if></button><span class="ell" style="flex:1;color:{{ t.tColor }};text-decoration:{{ t.deco }}">{{ t.title }}</span><span style="font-size:11.5px;color:var(--faint)">{{ t.sub }}</span></div>
+          </sc-for>
+        </div>
+        <div class="t2" style="white-space:normal">Double-click the grid to add a block. Drag blocks to move, drag the bottom edge to resize.</div>
+      </div>
+    </sc-if>
+  </aside>
+  </sc-if>
+</div>
+</sc-if>
+
+<!-- ================= COLLECTIONS (Pipeline + lists) ================= -->
+<sc-if value="{{ isColl }}">
+<div style="flex:1;min-height:0;display:flex;flex-direction:column;position:relative">
+  <div class="tabh" style="border-bottom:0;padding-bottom:4px">
+    <sc-for list="{{ coll.views }}" as="v" hint-placeholder-count="4"><span class="hov" style="display:inline-flex;align-items:center;box-shadow:inset 0 -2px 0 {{ v.bd }}"><button class="vt" onClick="{{ v.go }}" style="color:{{ v.color }};font-weight:{{ v.fw }};border-radius:6px 6px 0 0">{{ v.label }}</button><sc-if value="{{ v.hasMenu }}"><button class="ib hx" onClick="{{ v.menu }}" title="Rename, update or delete this view" aria-label="View options" style="width:22px;height:22px;margin-left:-4px"><jt-icon name="ellipsis" size="13"></jt-icon></button></sc-if></span></sc-for>
+    <sc-if value="{{ coll.dirty }}"><button class="btn btn-g" onClick="{{ coll.saveView }}" style="height:26px">Save view</button></sc-if>
+    <div style="flex:1"></div>
+    <sc-if value="{{ coll.isDocs }}"><label class="btn" title="Upload a PDF, Word file or image as a new document" style="cursor:pointer"><jt-icon name="upload" size="14"></jt-icon>Upload<input type="file" onChange="{{ coll.upload }}" style="display:none" accept=".pdf,.doc,.docx,.odt,.txt,.md,.rtf,image/*"></label></sc-if>
+    <button class="btn btn-p" onClick="{{ coll.create }}"><jt-icon name="plus" size="14"></jt-icon>{{ coll.newLabel }}</button>
+  </div>
+  <div class="tabh">
+    <div style="display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:1px solid var(--rule);border-radius:7px;background:var(--hover);width:240px;max-width:100%"><span style="color:var(--faint);display:inline-flex"><jt-icon name="search" size="14"></jt-icon></span><input ref="{{ coll.searchRef }}" value="{{ coll.q }}" onChange="{{ coll.onQ }}" placeholder="{{ coll.ph }}" aria-label="{{ coll.ph }}" style="flex:1;min-width:0;border:0;background:transparent;font-size:12.5px"><span class="kbd">/</span></div>
+    <button class="btn btn-g" onClick="{{ coll.openFilter }}" style="color:{{ coll.filterColor }}"><jt-icon name="filter" size="14"></jt-icon>Filter<sc-if value="{{ coll.filterN }}"><span class="chip" style="height:18px;background:var(--accent-bg);color:var(--accent-ink)">{{ coll.filterN }}</span></sc-if></button>
+    <button class="btn btn-g" onClick="{{ coll.openSort }}"><jt-icon name="{{ coll.dirIcon }}" size="14"></jt-icon>{{ coll.sortLabel }}</button>
+    <sc-if value="{{ coll.canGroup }}"><button class="btn btn-g" onClick="{{ coll.openGroup }}"><jt-icon name="group" size="14"></jt-icon>Group<sc-if value="{{ coll.groupLabel }}"><span style="color:var(--text)">: {{ coll.groupLabel }}</span></sc-if></button></sc-if>
+    <sc-for list="{{ coll.chips }}" as="c" hint-placeholder-count="0"><span class="chip-x">{{ c.label }}<button onClick="{{ c.remove }}" aria-label="Remove filter"><jt-icon name="x" size="12" stroke="2"></jt-icon></button></span></sc-for>
+    <sc-if value="{{ coll.hasChips }}"><button class="btn btn-g" onClick="{{ coll.clearChips }}" style="height:24px;font-size:12px">Clear</button></sc-if>
+    <div style="flex:1"></div>
+    <sc-if value="{{ coll.arch.has }}"><button class="btn btn-g" onClick="{{ coll.arch.toggle }}" style="background:{{ coll.arch.bg }};color:{{ coll.arch.fg }}"><jt-icon name="archive" size="14"></jt-icon>{{ coll.arch.label }}</button></sc-if>
+    <span class="cn">{{ coll.count }}</span>
+    <div class="seg"><sc-for list="{{ coll.viewOpts }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.go }}" title="{{ o.tip }}" aria-label="{{ o.tip }}" style="background:{{ o.bg }};color:{{ o.color }}"><jt-icon name="{{ o.icon }}" size="14"></jt-icon></button></sc-for></div>
+  </div>
+  <sc-if value="{{ coll.isTable }}">
+  <div class="mlist" style="flex:1;min-height:0;overflow:auto;padding-bottom:70px">
+    <sc-for list="{{ coll.groups }}" as="g" hint-placeholder-count="1">
+      <sc-if value="{{ g.showHead }}"><div style="display:flex;align-items:center;gap:8px;padding:0 14px;height:32px;background:var(--hover);border-bottom:1px solid var(--rule)"><span class="dot" style="background:{{ g.dotBg }};border-color:{{ g.dotBd }}"></span><span style="font-weight:600;font-size:12.5px">{{ g.label }}</span><span class="cn">{{ g.count }}</span></div></sc-if>
+      <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="6">
+        <div onClick="{{ r.open }}" style="display:flex;align-items:center;gap:12px;padding:10px 12px 10px 14px;border-bottom:1px solid var(--rule);background:{{ r.rowBg }};cursor:pointer">
+          <button class="cb" onClick="{{ r.toggleSel }}" aria-label="Select" style="border-color:{{ r.cbBd }};background:{{ r.cbBg }}"><sc-if value="{{ r.done }}"><jt-icon name="check" size="11" stroke="3"></jt-icon></sc-if></button>
+          <div style="flex:1;min-width:0"><div class="t1">{{ r.c0 }}</div><div class="t2">{{ r.c1 }}</div></div>
+          <div style="text-align:right;max-width:40%"><div class="ell" style="font-size:12px">{{ r.c2 }}</div><div class="ell cn" style="font-size:11.5px">{{ r.c3 }}</div></div>
+        </div>
+      </sc-for>
+    </sc-for>
+    <sc-if value="{{ coll.empty }}"><div style="padding:40px 20px;text-align:center;color:var(--muted)">Nothing here.</div></sc-if>
+  </div>
+  <div class="dtable" style="flex:1;min-height:0;overflow:auto">
+    <div style="min-width:{{ coll.minW }}px">
+      <div style="display:grid;grid-template-columns:{{ coll.gridCols }};gap:12px;padding:0 20px;height:34px;align-items:center;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--bg);z-index:2">
+        <button class="cb" onClick="{{ coll.toggleAll }}" title="Select all" aria-label="Select all rows" style="border-color:{{ coll.allCbBd }};background:{{ coll.allCbBg }}"><sc-if value="{{ coll.allOn }}"><jt-icon name="check" size="11" stroke="3"></jt-icon></sc-if><sc-if value="{{ coll.someOn }}"><span style="width:8px;height:2px;border-radius:2px;background:var(--accent)"></span></sc-if></button>
+        <sc-for list="{{ coll.cols }}" as="c" hint-placeholder-count="7"><button onClick="{{ c.sort }}" style="display:flex;align-items:center;gap:4px;border:0;background:transparent;padding:0;font-size:12px;font-weight:500;color:var(--faint);cursor:{{ c.cursor }};text-align:left;min-width:0" class="ell">{{ c.label }}<sc-if value="{{ c.sorted }}"><jt-icon name="{{ c.dirIcon }}" size="12"></jt-icon></sc-if></button></sc-for>
+        <span></span>
+      </div>
+      <sc-for list="{{ coll.groups }}" as="g" hint-placeholder-count="1">
+        <sc-if value="{{ g.showHead }}"><div style="display:flex;align-items:center;gap:8px;padding:0 20px;height:34px;background:var(--hover);border-bottom:1px solid var(--rule)"><span class="dot" style="background:{{ g.dotBg }};border-color:{{ g.dotBd }}"></span><span style="font-weight:600;font-size:12.5px">{{ g.label }}</span><span class="cn">{{ g.count }}</span></div></sc-if>
+        <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="8">
+          <div class="hov" onClick="{{ r.open }}" style="display:grid;grid-template-columns:{{ coll.gridCols }};gap:12px;padding:0 20px;height:40px;align-items:center;border-bottom:1px solid var(--rule);cursor:pointer;background:{{ r.rowBg }}" style-hover="background:var(--hover)">
+            <button class="cb" onClick="{{ r.toggleSel }}" title="Select" aria-label="Select row" style="border-color:{{ r.cbBd }};background:{{ r.cbBg }}"><sc-if value="{{ r.done }}"><jt-icon name="check" size="11" stroke="3"></jt-icon></sc-if></button>
+            <sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="7">
+              <div style="display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden">
+                <sc-if value="{{ c.dot }}"><span class="dot" style="background:{{ c.dotBg }};border-color:{{ c.dotBd }}"></span></sc-if>
+                <span class="ell" style="font-weight:{{ c.fw }};color:{{ c.color }}">{{ c.t }}</span>
+                <sc-for list="{{ c.tags }}" as="tg" hint-placeholder-count="0"><span class="tag" style="background:{{ tg.bg }};color:{{ tg.fg }}">{{ tg.t }}</span></sc-for>
+              </div>
+            </sc-for>
+            <button class="ib hx" onClick="{{ r.del }}" title="Delete" aria-label="Delete row" style="width:26px;height:26px"><jt-icon name="trash-2" size="14"></jt-icon></button>
+          </div>
+        </sc-for>
+      </sc-for>
+      <sc-if value="{{ coll.empty }}"><div style="padding:48px 20px;text-align:center;color:var(--muted)">Nothing matches. Clear the search or filters.</div></sc-if>
+    </div>
+  </div>
+  <sc-if value="{{ coll.bulk.show }}">
+    <div style="position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-radius:10px;background:var(--surface);box-shadow:var(--shadow)">
+      <span style="font-weight:600;margin-right:6px;white-space:nowrap">{{ coll.bulk.n }}</span>
+      <sc-if value="{{ coll.bulk.canStage }}"><button class="btn btn-g" onClick="{{ coll.bulk.stagePop }}"><jt-icon name="kanban" size="14"></jt-icon>Move to stage</button></sc-if>
+      <button class="btn btn-g" onClick="{{ coll.bulk.tagPop }}"><jt-icon name="tag" size="14"></jt-icon>Add tag</button>
+      <button class="btn btn-g" onClick="{{ coll.bulk.archive }}"><jt-icon name="archive" size="14"></jt-icon>{{ coll.bulk.archLabel }}</button>
+      <button class="btn btn-g btn-d" onClick="{{ coll.bulk.del }}"><jt-icon name="trash-2" size="14"></jt-icon>Delete</button>
+      <button class="ib" onClick="{{ coll.bulk.clear }}" title="Clear selection" aria-label="Clear selection"><jt-icon name="x" size="15" stroke="2"></jt-icon></button>
+    </div>
+  </sc-if>
+  </sc-if>
+  <sc-if value="{{ coll.isKanban }}">
+  <div style="flex:1;min-height:0;overflow:auto;padding:12px 20px 16px">
+    <div onDragEnd="{{ coll.dragEnd }}" style="display:flex;gap:10px;align-items:stretch;min-height:100%">
+      <sc-for list="{{ coll.kcols }}" as="k" hint-placeholder-count="6">
+        <div class="kcol" onDragOver="{{ k.dov }}" onDrop="{{ k.drop }}" style="background:{{ k.bg }}">
+          <div style="display:flex;align-items:center;gap:7px;height:40px;padding:0 6px 0 12px;flex:none">
+            <span class="dot" style="background:{{ k.dotBg }};border-color:{{ k.dotBd }}"></span>
+            <sc-if value="{{ k.isStage }}"><input class="ghost" aria-label="Stage name" value="{{ k.label }}" onChange="{{ k.rename }}" style="font-weight:600;font-size:13px;flex:1;margin:0;padding:3px 5px"></sc-if>
+            <sc-if value="{{ k.notStage }}"><span style="font-weight:600;flex:1">{{ k.label }}</span></sc-if>
+            <span class="cn">{{ k.count }}</span>
+            <sc-if value="{{ k.canAdd }}"><button class="ib" onClick="{{ k.add }}" title="Add application" aria-label="Add application" style="width:24px;height:24px"><jt-icon name="plus" size="14"></jt-icon></button></sc-if>
+            <sc-if value="{{ k.isStage }}"><button class="ib" onClick="{{ k.menu }}" title="Stage menu" aria-label="Stage menu" style="width:24px;height:24px"><jt-icon name="ellipsis" size="13"></jt-icon></button></sc-if>
+          </div>
+          <div style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:0 6px 8px">
+            <sc-if value="{{ k.adding }}"><input class="inp" autoFocus="{{ true }}" value="{{ k.addVal }}" onChange="{{ k.onAddVal }}" onKeyDown="{{ k.onAddKey }}" placeholder="Organization, Enter"></sc-if>
+            <sc-for list="{{ k.cards }}" as="c" hint-placeholder-count="3">
+              <div class="kcard" draggable="{{ c.draggable }}" onDragStart="{{ c.ds }}" onClick="{{ c.open }}" style="opacity:{{ c.op }}">
+                <div style="display:flex;align-items:center;gap:6px;min-width:0"><span class="t1" style="flex:1">{{ c.title }}</span><span style="font-size:11.5px;font-weight:500;color:{{ c.daysColor }}">{{ c.days }}</span></div>
+                <div class="t2">{{ c.sub }}</div>
+                <sc-if value="{{ c.hasWait }}"><div style="display:flex;align-items:center;gap:6px;font-size:12px;color:{{ c.wColor }}"><span class="dot" style="background:{{ c.dotBg }};border-color:{{ c.dotBd }}"></span>{{ c.wLabel }}</div></sc-if>
+                <div style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{ c.chips }}" as="x" hint-placeholder-count="1"><span class="chip">{{ x.t }}</span></sc-for></div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+      <sc-if value="{{ coll.canAddStage }}">
+        <div style="width:240px;flex:none">
+          <sc-if value="{{ coll.stageAdd }}"><input class="inp" autoFocus="{{ true }}" value="{{ coll.stageText }}" onChange="{{ coll.onStageText }}" onKeyDown="{{ coll.onStageKey }}" placeholder="Stage name, Enter"></sc-if>
+          <button class="add" onClick="{{ coll.openStageAdd }}" style="height:32px;border-radius:8px;width:100%;justify-content:center;margin-top:4px"><jt-icon name="plus" size="13"></jt-icon>Add stage</button>
+        </div>
+      </sc-if>
+    </div>
+    <div class="cn" style="margin-top:10px">{{ coll.hint }}</div>
+  </div>
+  </sc-if>
+  <sc-if value="{{ coll.isCal }}">
+  <div style="flex:1;min-height:0;overflow:auto;padding:12px 20px 16px;display:flex;flex-direction:column;gap:8px">
+    <div style="font-weight:600;font-size:14px">{{ coll.monthLabel }}</div>
+    <div class="card" style="overflow:hidden">
+      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--rule)"><sc-for list="{{ coll.dows }}" as="w" hint-placeholder-count="7"><div class="lbl" style="padding:8px 10px">{{ w }}</div></sc-for></div>
+      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--rule)">
+        <sc-for list="{{ coll.calDays }}" as="d" hint-placeholder-count="35">
+          <div style="background:{{ d.bg }};min-height:104px;padding:6px;display:flex;flex-direction:column;gap:3px;min-width:0">
+            <span style="align-self:flex-start;display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:999px;font-size:12px;font-weight:500;background:{{ d.numBg }};color:{{ d.color }}">{{ d.num }}</span>
+            <sc-for list="{{ d.items }}" as="e" hint-placeholder-count="0"><button onClick="{{ e.open }}" class="ell" style="display:block;text-align:left;border:0;padding:2px 6px;border-radius:5px;font-size:11px;background:{{ e.bg }};color:{{ e.color }}">{{ e.label }}</button></sc-for>
+            <span style="font-size:11px;color:var(--faint);padding-left:4px">{{ d.more }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+</div>
+</sc-if>
+
+<!-- ================= APPLICATION ================= -->
+<sc-if value="{{ isApp }}">
+<div style="flex:1;min-height:0;overflow:auto">
+  <div style="display:grid;grid-template-columns:{{ detailCols }};min-height:100%">
+    <div style="padding:24px 28px 32px;display:flex;flex-direction:column;gap:20px;min-width:0">
+      <div>
+        <button onClick="{{ A.orgGo }}" style="display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;padding:2px 6px;margin-left:-6px;border-radius:6px;color:var(--muted);font-size:13px" style-hover="background:var(--hover2);color:var(--text)"><jt-icon name="building-2" size="14"></jt-icon>{{ A.org }} · {{ A.loc }}</button>
+        <input class="ghost" aria-label="Role" value="{{ A.role }}" onChange="{{ A.onRole }}" style="font-size:22px;font-weight:600;letter-spacing:-.015em;margin-top:6px">
+        <div style="display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <span class="chip" style="height:24px;color:{{ A.wColor }}"><span class="dot" style="background:{{ A.dotBg }};border-color:{{ A.dotBd }}"></span>{{ A.wLabel }}</span>
+          <span class="cn">{{ A.waitDays }}</span>
+        </div>
+        <div class="t2" style="margin-top:6px;white-space:normal">{{ A.lastLine }}</div>
+      </div>
+      <section class="card">
+        <div class="ch"><span class="ct">Interview steps</span><span class="cn">{{ A.stepN }}</span><div style="flex:1"></div><button class="add" onClick="{{ A.addStep }}"><jt-icon name="plus" size="12"></jt-icon>Step</button></div>
+        <div style="padding:6px 0">
+          <sc-for list="{{ A.steps }}" as="s" hint-placeholder-count="3">
+            <div style="display:grid;grid-template-columns:20px minmax(0,1fr) 148px 118px auto auto;gap:10px;align-items:center;padding:6px 8px 6px 14px">
+              <span style="display:inline-flex;color:{{ s.ic }}"><jt-icon name="{{ s.icon }}" size="16"></jt-icon></span>
+              <span class="t1">{{ s.kind }}</span>
+              <input class="inp" type="date" aria-label="Date" value="{{ s.dateVal }}" onChange="{{ s.onDate }}" style="height:28px;padding:0 6px">
+              <input class="inp" type="time" aria-label="Time" value="{{ s.timeVal }}" onChange="{{ s.onTime }}" style="height:28px;padding:0 6px">
+              <span style="font-size:12px;font-weight:500;color:{{ s.stColor }};white-space:nowrap">{{ s.status }}</span>
+              <button class="ib" onClick="{{ s.menu }}" title="Step actions" aria-label="Step actions"><jt-icon name="ellipsis" size="15"></jt-icon></button>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+      <section class="card">
+        <div class="ch"><span class="ct">Activity</span><span class="cn">{{ A.interN }}</span><div style="flex:1"></div><button class="btn btn-g" onClick="{{ A.logFull }}" style="height:26px"><jt-icon name="message-square-plus" size="14"></jt-icon>Full log</button></div>
+        <div style="padding:12px 14px;border-bottom:1px solid var(--rule);display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <div class="seg"><sc-for list="{{ A.comp.types }}" as="t" hint-placeholder-count="4"><button onClick="{{ t.pick }}" title="{{ t.tip }}" aria-label="{{ t.tip }}" style="background:{{ t.bg }};color:{{ t.color }}"><jt-icon name="{{ t.icon }}" size="14"></jt-icon></button></sc-for></div>
+            <button class="btn btn-g" onClick="{{ A.comp.flip }}" title="Flip direction" style="height:26px"><jt-icon name="arrow-right" size="13"></jt-icon>{{ A.comp.dirLabel }}</button>
+            <sc-if value="{{ A.comp.canPick }}"><button class="add" onClick="{{ A.comp.pickContact }}"><jt-icon name="user" size="12"></jt-icon>Contact</button></sc-if>
+          </div>
+          <div style="display:flex;gap:8px"><input class="inp" value="{{ A.comp.text }}" onChange="{{ A.comp.onText }}" onKeyDown="{{ A.comp.onKey }}" placeholder="{{ A.comp.ph }}" aria-label="{{ A.comp.ph }}"><button class="btn btn-p" onClick="{{ A.comp.save }}" style="height:30px">Log</button></div>
+          <span class="cn">Enter to log · {{ A.comp.result }}</span>
+        </div>
+        <div style="padding:4px 14px 8px">
+          <sc-for list="{{ A.timeline }}" as="t" hint-placeholder-count="4">
+            <div class="tl hov">
+              <span class="tli" style="background:{{ t.ibg }};color:{{ t.ic }}"><jt-icon name="{{ t.icon }}" size="14"></jt-icon></span>
+              <div style="min-width:0">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-weight:500">{{ t.whoLabel }}</span><span class="cn">{{ t.typeLabel }}</span><sc-if value="{{ t.flag }}"><span class="chip" style="height:18px">{{ t.flag }}</span></sc-if><span class="cn" style="margin-left:auto">{{ t.date }} · {{ t.time }}</span><button class="ib hx" onClick="{{ t.del }}" title="Delete interaction" aria-label="Delete interaction" style="width:22px;height:22px"><jt-icon name="trash-2" size="13"></jt-icon></button></div>
+                <div style="color:var(--muted);margin-top:2px">{{ t.summary }}</div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+      <section>
+        <div class="lbl" style="margin-bottom:6px">Notes</div>
+        <textarea class="ta" value="{{ A.notes }}" onChange="{{ A.onNotes }}" placeholder="Notes about this application" style="min-height:110px"></textarea>
+      </section>
+    </div>
+    <aside style="border-left:{{ railBd }};border-top:{{ railBt }};padding:20px 18px 28px;display:flex;flex-direction:column;gap:20px;background:var(--hover);min-width:0">
+      <div>
+        <div class="lbl" style="margin-bottom:6px">Properties</div>
+        <div class="prop"><span class="lbl">Stage</span><button class="pv" onClick="{{ A.stagePop }}"><span class="dot" style="background:{{ A.stDotBg }};border-color:{{ A.stDotBd }}"></span>{{ A.stage }}</button></div>
+        <div class="prop"><span class="lbl">Organization</span><button class="pv" onClick="{{ A.orgPop }}"><jt-icon name="building-2" size="14"></jt-icon><span class="ell">{{ A.org }}</span></button></div>
+        <div class="prop"><span class="lbl">Source</span><button class="pv" onClick="{{ A.channelPop }}">{{ A.channel }}</button></div>
+        <div class="prop"><span class="lbl">Referred by</span><button class="pv" onClick="{{ A.refPop }}" style="color:{{ A.refColor }}"><span class="ell">{{ A.ref }}</span></button></div>
+        <div class="prop"><span class="lbl">CV</span><button class="pv" onClick="{{ A.cvPop }}" style="color:{{ A.cvColor }}"><jt-icon name="file-text" size="14"></jt-icon><span class="ell">{{ A.cv }}</span></button></div>
+        <div class="prop"><span class="lbl">Applied</span><input class="inp" type="date" aria-label="Applied on" value="{{ A.applied }}" onChange="{{ A.onApplied }}" style="height:28px"></div>
+        <div class="prop"><span class="lbl">Follow up</span><div style="display:flex;gap:4px;align-items:center"><input class="inp" type="date" aria-label="Follow-up date" value="{{ A.followUp }}" onChange="{{ A.onFollow }}" style="height:28px"><sc-if value="{{ A.hasFollow }}"><button class="ib" onClick="{{ A.clearFollow }}" aria-label="Clear follow-up" style="width:24px;height:24px"><jt-icon name="trash-2" size="13"></jt-icon></button></sc-if></div></div>
+        <div class="prop"><span class="lbl">Posting</span><input class="inp" aria-label="Posting link" value="{{ A.link }}" onChange="{{ A.onLink }}" placeholder="https://…" style="height:28px"></div>
+      </div>
+      <div>
+        <div style="display:flex;align-items:center;margin-bottom:6px"><span class="lbl" style="flex:1">Custom fields</span><button class="btn btn-g" onClick="{{ A.cf.manage }}" style="height:22px;font-size:11.5px;padding:0 6px"><jt-icon name="sliders-horizontal" size="12"></jt-icon>Fields</button></div>
+        <sc-for list="{{ A.cf.fields }}" as="f" hint-placeholder-count="2">
+          <div class="prop"><span class="lbl ell" title="{{ f.label }}">{{ f.label }}</span><div style="min-width:0">
+            <sc-if value="{{ f.isText }}"><input class="inp" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="Empty" style="height:28px"></sc-if>
+            <sc-if value="{{ f.isUrl }}"><div style="display:flex;gap:4px;align-items:center"><input class="inp" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="https://…" style="height:28px"><sc-if value="{{ f.hasHref }}"><a class="ib" href="{{ f.href }}" target="_blank" rel="noopener" title="Open link" aria-label="Open link" style="width:24px;height:24px"><jt-icon name="external-link" size="13"></jt-icon></a></sc-if></div></sc-if>
+            <sc-if value="{{ f.isNum }}"><input class="inp" type="number" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="Empty" style="height:28px"></sc-if>
+            <sc-if value="{{ f.isDate }}"><input class="inp" type="date" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" style="height:28px"></sc-if>
+            <sc-if value="{{ f.isLong }}"><textarea class="ta" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="Empty" style="min-height:60px"></textarea></sc-if>
+            <sc-if value="{{ f.isSelect }}"><button class="pv" onClick="{{ f.pick }}" style="color:{{ f.selColor }}">{{ f.selLabel }}<jt-icon name="chevron-down" size="12"></jt-icon></button></sc-if>
+            <sc-if value="{{ f.isCheck }}"><button class="sw" onClick="{{ f.toggle }}" role="switch" aria-checked="{{ f.on }}" aria-label="{{ f.label }}" style="background:{{ f.swBg }}"><span style="left:{{ f.swX }}"></span></button></sc-if>
+          </div></div>
+        </sc-for>
+        <sc-if value="{{ A.cf.none }}"><div class="t2" style="white-space:normal">No custom fields yet.</div></sc-if>
+      </div>
+      <div>
+        <div style="display:flex;align-items:center;margin-bottom:6px"><span class="lbl" style="flex:1">People</span><button class="add" onClick="{{ A.addContact }}"><jt-icon name="plus" size="12"></jt-icon>Add</button></div>
+        <sc-for list="{{ A.contacts }}" as="c" hint-placeholder-count="2">
+          <div onClick="{{ c.go }}" style="display:flex;align-items:center;gap:9px;padding:6px;margin:0 -6px;border-radius:7px;cursor:pointer" style-hover="background:var(--hover2)">
+            <span class="av">{{ c.initials }}</span>
+            <div style="flex:1;min-width:0"><div class="t1">{{ c.name }}</div><div style="display:flex;align-items:center;gap:5px;font-size:12px;color:{{ c.wColor }}"><span class="dot" style="width:6px;height:6px;background:{{ c.dotBg }};border-color:{{ c.dotBd }}"></span><span class="ell">{{ c.role }} · {{ c.wLabel }}</span></div></div>
+            <button class="ib" onClick="{{ c.remove }}" aria-label="Remove contact" style="width:24px;height:24px"><jt-icon name="trash-2" size="13"></jt-icon></button>
+          </div>
+        </sc-for>
+      </div>
+      <div>
+        <div class="lbl" style="margin-bottom:6px">Tags</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap"><sc-for list="{{ A.tags }}" as="t" hint-placeholder-count="2"><span class="tag" style="background:{{ t.bg }};color:{{ t.fg }}">{{ t.label }}<button onClick="{{ t.remove }}" aria-label="Remove tag"><jt-icon name="x" size="11" stroke="2"></jt-icon></button></span></sc-for><button class="add" onClick="{{ A.addTag }}"><jt-icon name="tag" size="12"></jt-icon>Tag</button></div>
+      </div>
+      <div>
+        <div style="display:flex;align-items:center;margin-bottom:6px"><span class="lbl" style="flex:1">Documents</span><button class="add" onClick="{{ A.addDoc }}"><jt-icon name="plus" size="12"></jt-icon>Add</button></div>
+        <sc-for list="{{ A.docs }}" as="d" hint-placeholder-count="1"><button class="pi" onClick="{{ d.go }}" style="margin:0 -8px;width:calc(100% + 16px)"><jt-icon name="file-text" size="14"></jt-icon><span class="t1" style="flex:1">{{ d.name }}</span><sc-if value="{{ d.hasFile }}"><span title="File attached" style="display:inline-flex;color:var(--faint)"><jt-icon name="paperclip" size="13"></jt-icon></span></sc-if><span class="chip">{{ d.v }}</span></button></sc-for>
+      </div>
+      <div>
+        <div style="display:flex;align-items:center;margin-bottom:6px"><span class="lbl" style="flex:1">Projects pitched</span><button class="add" onClick="{{ A.addProject }}"><jt-icon name="plus" size="12"></jt-icon>Add</button></div>
+        <sc-for list="{{ A.projects }}" as="p" hint-placeholder-count="1"><button class="pi" onClick="{{ p.go }}" style="margin:0 -8px;width:calc(100% + 16px)"><jt-icon name="folder-git-2" size="14"></jt-icon><span class="t1">{{ p.name }}</span></button></sc-for>
+      </div>
+    </aside>
+  </div>
+</div>
+</sc-if>
+
+<!-- ================= CONTACT ================= -->
+<sc-if value="{{ isContact }}">
+<div style="flex:1;min-height:0;overflow:auto">
+  <div style="display:grid;grid-template-columns:{{ detailCols }};min-height:100%">
+    <div style="padding:24px 28px 32px;display:flex;flex-direction:column;gap:20px;min-width:0">
+      <div style="display:flex;gap:14px;align-items:flex-start">
+        <span class="av" style="width:48px;height:48px;font-size:16px">{{ C.initials }}</span>
+        <div style="flex:1;min-width:0">
+          <input class="ghost" aria-label="Name" value="{{ C.name }}" onChange="{{ C.onName }}" style="font-size:22px;font-weight:600;letter-spacing:-.015em">
+          <button onClick="{{ C.orgGo }}" style="display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;padding:2px 6px;margin:4px 0 0 -6px;border-radius:6px;color:var(--muted)" style-hover="background:var(--hover2);color:var(--text)"><jt-icon name="building-2" size="14"></jt-icon>{{ C.orgTitle }} · {{ C.org }}</button>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap"><span class="chip" style="height:24px;color:{{ C.wColor }}"><span class="dot" style="background:{{ C.dotBg }};border-color:{{ C.dotBd }}"></span>{{ C.wLabel }}</span><span class="cn">{{ C.waitDays }}</span></div>
+          <div class="t2" style="margin-top:6px;white-space:normal">{{ C.lastLine }}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ C.quick }}" as="q" hint-placeholder-count="4"><button class="btn" onClick="{{ q.go }}"><jt-icon name="{{ q.icon }}" size="14"></jt-icon>{{ q.label }}</button></sc-for></div>
+      <section class="card">
+        <div class="ch"><span class="ct">Activity</span><span class="cn">{{ C.interN }}</span><div style="flex:1"></div><button class="btn btn-g" onClick="{{ C.logFull }}" style="height:26px"><jt-icon name="message-square-plus" size="14"></jt-icon>Full log</button></div>
+        <div style="padding:12px 14px;border-bottom:1px solid var(--rule);display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <div class="seg"><sc-for list="{{ C.comp.types }}" as="t" hint-placeholder-count="4"><button onClick="{{ t.pick }}" title="{{ t.tip }}" aria-label="{{ t.tip }}" style="background:{{ t.bg }};color:{{ t.color }}"><jt-icon name="{{ t.icon }}" size="14"></jt-icon></button></sc-for></div>
+            <button class="btn btn-g" onClick="{{ C.comp.flip }}" title="Flip direction" style="height:26px"><jt-icon name="arrow-right" size="13"></jt-icon>{{ C.comp.dirLabel }}</button>
+          </div>
+          <div style="display:flex;gap:8px"><input class="inp" value="{{ C.comp.text }}" onChange="{{ C.comp.onText }}" onKeyDown="{{ C.comp.onKey }}" placeholder="{{ C.comp.ph }}" aria-label="{{ C.comp.ph }}"><button class="btn btn-p" onClick="{{ C.comp.save }}" style="height:30px">Log</button></div>
+          <span class="cn">Enter to log · {{ C.comp.result }}</span>
+        </div>
+        <div style="padding:4px 14px 8px">
+          <sc-for list="{{ C.timeline }}" as="t" hint-placeholder-count="4">
+            <div class="tl hov" onClick="{{ t.go }}" style="cursor:pointer">
+              <span class="tli" style="background:{{ t.ibg }};color:{{ t.ic }}"><jt-icon name="{{ t.icon }}" size="14"></jt-icon></span>
+              <div style="min-width:0">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-weight:500">{{ t.whoLabel }}</span><sc-if value="{{ t.ctx }}"><span class="chip" style="height:18px">{{ t.ctx }}</span></sc-if><sc-if value="{{ t.flag }}"><span class="chip" style="height:18px">{{ t.flag }}</span></sc-if><span class="cn" style="margin-left:auto">{{ t.date }} · {{ t.time }}</span><button class="ib hx" onClick="{{ t.del }}" title="Delete interaction" aria-label="Delete interaction" style="width:22px;height:22px"><jt-icon name="trash-2" size="13"></jt-icon></button></div>
+                <div style="color:var(--muted);margin-top:2px">{{ t.summary }}</div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+    <aside style="border-left:{{ railBd }};border-top:{{ railBt }};padding:20px 18px 28px;display:flex;flex-direction:column;gap:20px;background:var(--hover);min-width:0">
+      <div>
+        <div class="lbl" style="margin-bottom:6px">Properties</div>
+        <div class="prop"><span class="lbl">Role</span><button class="pv" onClick="{{ C.rolePop }}">{{ C.role }}</button></div>
+        <div class="prop"><span class="lbl">Email</span><input class="inp" aria-label="Email" value="{{ C.email }}" onChange="{{ C.onEmail }}" placeholder="name@company.com" style="height:28px"></div>
+        <div class="prop"><span class="lbl">Phone</span><input class="inp" aria-label="Phone" value="{{ C.phone }}" onChange="{{ C.onPhone }}" placeholder="+972…" style="height:28px"></div>
+        <div class="prop"><span class="lbl">Follow up</span><div style="display:flex;gap:4px;align-items:center"><input class="inp" type="date" aria-label="Follow-up date" value="{{ C.followUp }}" onChange="{{ C.onFollow }}" style="height:28px"><sc-if value="{{ C.hasFollow }}"><button class="ib" onClick="{{ C.clearFollow }}" aria-label="Clear follow-up" style="width:24px;height:24px"><jt-icon name="trash-2" size="13"></jt-icon></button></sc-if></div></div>
+      </div>
+      <div>
+        <div style="display:flex;align-items:center;margin-bottom:6px"><span class="lbl" style="flex:1">Custom fields</span><button class="btn btn-g" onClick="{{ C.cf.manage }}" style="height:22px;font-size:11.5px;padding:0 6px"><jt-icon name="sliders-horizontal" size="12"></jt-icon>Fields</button></div>
+        <sc-for list="{{ C.cf.fields }}" as="f" hint-placeholder-count="2">
+          <div class="prop"><span class="lbl ell" title="{{ f.label }}">{{ f.label }}</span><div style="min-width:0">
+            <sc-if value="{{ f.isText }}"><input class="inp" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="Empty" style="height:28px"></sc-if>
+            <sc-if value="{{ f.isUrl }}"><div style="display:flex;gap:4px;align-items:center"><input class="inp" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="https://…" style="height:28px"><sc-if value="{{ f.hasHref }}"><a class="ib" href="{{ f.href }}" target="_blank" rel="noopener" title="Open link" aria-label="Open link" style="width:24px;height:24px"><jt-icon name="external-link" size="13"></jt-icon></a></sc-if></div></sc-if>
+            <sc-if value="{{ f.isNum }}"><input class="inp" type="number" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="Empty" style="height:28px"></sc-if>
+            <sc-if value="{{ f.isDate }}"><input class="inp" type="date" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" style="height:28px"></sc-if>
+            <sc-if value="{{ f.isLong }}"><textarea class="ta" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="Empty" style="min-height:60px"></textarea></sc-if>
+            <sc-if value="{{ f.isSelect }}"><button class="pv" onClick="{{ f.pick }}" style="color:{{ f.selColor }}">{{ f.selLabel }}<jt-icon name="chevron-down" size="12"></jt-icon></button></sc-if>
+            <sc-if value="{{ f.isCheck }}"><button class="sw" onClick="{{ f.toggle }}" role="switch" aria-checked="{{ f.on }}" aria-label="{{ f.label }}" style="background:{{ f.swBg }}"><span style="left:{{ f.swX }}"></span></button></sc-if>
+          </div></div>
+        </sc-for>
+        <sc-if value="{{ C.cf.none }}"><div class="t2" style="white-space:normal">No custom fields yet.</div></sc-if>
+      </div>
+      <div>
+        <div style="display:flex;align-items:center;margin-bottom:6px"><span class="lbl" style="flex:1">Work history</span><button class="add" onClick="{{ C.addHist }}"><jt-icon name="plus" size="12"></jt-icon>Add</button></div>
+        <sc-for list="{{ C.hist }}" as="h" hint-placeholder-count="2">
+          <div onClick="{{ h.go }}" style="display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px;margin:0 -6px;border-radius:7px;cursor:pointer" style-hover="background:var(--hover2)">
+            <span class="dot" style="margin-top:5px;background:{{ h.dotBg }};border-color:{{ h.dotBd }}"></span>
+            <div style="min-width:0"><div class="t1">{{ h.org }}</div><div class="t2">{{ h.title }} · {{ h.range }}</div></div>
+            <button class="ib" onClick="{{ h.end }}" title="{{ h.endTip }}" aria-label="{{ h.endTip }}" style="width:24px;height:24px"><jt-icon name="circle-check" size="13"></jt-icon></button>
+          </div>
+        </sc-for>
+      </div>
+      <sc-if value="{{ C.hasApps }}">
+      <div>
+        <div class="lbl" style="margin-bottom:6px">Applications</div>
+        <sc-for list="{{ C.apps }}" as="a" hint-placeholder-count="2">
+          <div onClick="{{ a.go }}" style="display:flex;align-items:center;gap:8px;padding:6px;margin:0 -6px;border-radius:7px;cursor:pointer" style-hover="background:var(--hover2)">
+            <span class="dot" style="background:{{ a.dotBg }};border-color:{{ a.dotBd }}"></span>
+            <div style="flex:1;min-width:0"><div class="t1">{{ a.title }}</div><div class="t2">{{ a.sub }}</div></div>
+            <span class="chip">{{ a.rel }}</span>
+          </div>
+        </sc-for>
+      </div>
+      </sc-if>
+      <div>
+        <div class="lbl" style="margin-bottom:6px">Tags</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap"><sc-for list="{{ C.tags }}" as="t" hint-placeholder-count="2"><span class="tag" style="background:{{ t.bg }};color:{{ t.fg }}">{{ t.label }}<button onClick="{{ t.remove }}" aria-label="Remove tag"><jt-icon name="x" size="11" stroke="2"></jt-icon></button></span></sc-for><button class="add" onClick="{{ C.addTag }}"><jt-icon name="tag" size="12"></jt-icon>Tag</button></div>
+      </div>
+    </aside>
+  </div>
+</div>
+</sc-if>
+
+<!-- ================= ORGANIZATION ================= -->
+<sc-if value="{{ isOrg }}">
+<div style="flex:1;min-height:0;overflow:auto;padding:24px 28px 32px;display:flex;flex-direction:column;gap:18px">
+  <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
+    <span style="width:48px;height:48px;border-radius:10px;background:var(--surface2);border:1px solid var(--rule);display:inline-flex;align-items:center;justify-content:center;color:var(--muted);flex:none"><jt-icon name="building-2" size="22"></jt-icon></span>
+    <div style="flex:1;min-width:220px">
+      <input class="ghost" aria-label="Organization name" value="{{ O.name }}" onChange="{{ O.onName }}" style="font-size:22px;font-weight:600;letter-spacing:-.015em">
+      <div style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap">
+        <button class="pv" onClick="{{ O.kindPop }}" style="margin-left:-8px">{{ O.kind }}</button>
+        <span class="cn">{{ O.loc }}</span>
+        <sc-if value="{{ O.site }}"><span class="cn">· {{ O.site }}</span></sc-if>
+      </div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px"><sc-for list="{{ O.tags }}" as="t" hint-placeholder-count="1"><span class="tag" style="background:{{ t.bg }};color:{{ t.fg }}">{{ t.label }}<button onClick="{{ t.remove }}" aria-label="Remove tag"><jt-icon name="x" size="11" stroke="2"></jt-icon></button></span></sc-for><button class="add" onClick="{{ O.addTag }}"><jt-icon name="tag" size="12"></jt-icon>Tag</button></div>
+    </div>
+    <button class="btn btn-p" onClick="{{ O.newApp }}"><jt-icon name="plus" size="14"></jt-icon>New application</button>
+  </div>
+  <textarea class="ta" value="{{ O.note }}" onChange="{{ O.onNote }}" placeholder="What do you know about them? Team, stack, culture…" style="min-height:70px"></textarea>
+  <section class="card" style="padding:12px 16px"><div style="display:flex;align-items:center;margin-bottom:6px"><span class="lbl" style="flex:1">Custom fields</span><button class="btn btn-g" onClick="{{ O.cf.manage }}" style="height:22px;font-size:11.5px;padding:0 6px"><jt-icon name="sliders-horizontal" size="12"></jt-icon>Fields</button></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 24px"><sc-for list="{{ O.cf.fields }}" as="f" hint-placeholder-count="2">
+          <div class="prop"><span class="lbl ell" title="{{ f.label }}">{{ f.label }}</span><div style="min-width:0">
+            <sc-if value="{{ f.isText }}"><input class="inp" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="Empty" style="height:28px"></sc-if>
+            <sc-if value="{{ f.isUrl }}"><div style="display:flex;gap:4px;align-items:center"><input class="inp" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="https://…" style="height:28px"><sc-if value="{{ f.hasHref }}"><a class="ib" href="{{ f.href }}" target="_blank" rel="noopener" title="Open link" aria-label="Open link" style="width:24px;height:24px"><jt-icon name="external-link" size="13"></jt-icon></a></sc-if></div></sc-if>
+            <sc-if value="{{ f.isNum }}"><input class="inp" type="number" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="Empty" style="height:28px"></sc-if>
+            <sc-if value="{{ f.isDate }}"><input class="inp" type="date" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" style="height:28px"></sc-if>
+            <sc-if value="{{ f.isLong }}"><textarea class="ta" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="Empty" style="min-height:60px"></textarea></sc-if>
+            <sc-if value="{{ f.isSelect }}"><button class="pv" onClick="{{ f.pick }}" style="color:{{ f.selColor }}">{{ f.selLabel }}<jt-icon name="chevron-down" size="12"></jt-icon></button></sc-if>
+            <sc-if value="{{ f.isCheck }}"><button class="sw" onClick="{{ f.toggle }}" role="switch" aria-checked="{{ f.on }}" aria-label="{{ f.label }}" style="background:{{ f.swBg }}"><span style="left:{{ f.swX }}"></span></button></sc-if>
+          </div></div>
+        </sc-for>
+        <sc-if value="{{ O.cf.none }}"><div class="t2" style="white-space:normal">No custom fields yet.</div></sc-if></div></section>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start">
+    <section class="card">
+      <div class="ch"><span class="ct">Applications</span><span class="cn">{{ O.appsN }}</span></div>
+      <sc-for list="{{ O.apps }}" as="a" hint-placeholder-count="2">
+        <div class="row" onClick="{{ a.go }}" style="grid-template-columns:minmax(0,1fr) auto">
+          <div style="min-width:0"><div class="t1">{{ a.title }}</div><div class="t2">{{ a.sub }}</div></div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><span class="chip">{{ a.stage }}</span><span style="display:flex;align-items:center;gap:5px;font-size:11.5px;color:{{ a.wColor }}"><span class="dot" style="width:6px;height:6px;background:{{ a.dotBg }};border-color:{{ a.dotBd }}"></span>{{ a.wLabel }}</span></div>
+        </div>
+      </sc-for>
+      <sc-if value="{{ O.noApps }}"><div style="padding:18px 14px;color:var(--muted)">No applications yet.</div></sc-if>
+    </section>
+    <section class="card">
+      <div class="ch"><span class="ct">People</span><span class="cn">{{ O.contactsN }}</span></div>
+      <sc-for list="{{ O.contacts }}" as="c" hint-placeholder-count="2">
+        <div class="row" onClick="{{ c.go }}" style="grid-template-columns:28px minmax(0,1fr) auto">
+          <span class="av">{{ c.initials }}</span>
+          <div style="min-width:0"><div class="t1" style="color:{{ c.color }}">{{ c.name }}</div><div class="t2">{{ c.title }}</div></div>
+          <span class="cn">{{ c.range }}</span>
+        </div>
+      </sc-for>
+      <sc-if value="{{ O.noContacts }}"><div style="padding:18px 14px;color:var(--muted)">No people linked.</div></sc-if>
+    </section>
+    <section class="card">
+      <div class="ch"><span class="ct">Documents sent</span><span class="cn">{{ O.docsN }}</span></div>
+      <sc-for list="{{ O.docs }}" as="d" hint-placeholder-count="2">
+        <div class="row" onClick="{{ d.go }}" style="grid-template-columns:16px minmax(0,1fr) auto">
+          <span style="color:var(--muted);display:inline-flex"><jt-icon name="file-text" size="15"></jt-icon></span>
+          <div style="min-width:0"><div class="t1">{{ d.name }}</div><div class="t2">{{ d.kind }} · {{ d.sub }}</div></div>
+          <span class="chip">{{ d.v }}</span>
+        </div>
+      </sc-for>
+      <sc-if value="{{ O.noDocs }}"><div style="padding:18px 14px;color:var(--muted)">Nothing sent yet.</div></sc-if>
+    </section>
+    <sc-if value="{{ O.hasTl }}">
+    <section class="card">
+      <div class="ch"><span class="ct">Recent activity</span></div>
+      <div style="padding:4px 14px 8px">
+        <sc-for list="{{ O.timeline }}" as="t" hint-placeholder-count="3">
+          <div class="tl hov" onClick="{{ t.go }}" style="cursor:pointer">
+            <span class="tli" style="background:{{ t.ibg }};color:{{ t.ic }}"><jt-icon name="{{ t.icon }}" size="14"></jt-icon></span>
+            <div style="min-width:0"><div style="display:flex;gap:8px;align-items:center"><span class="t1">{{ t.whoLabel }}</span><span class="cn" style="margin-left:auto;white-space:nowrap">{{ t.date }}</span><button class="ib hx" onClick="{{ t.del }}" title="Delete interaction" aria-label="Delete interaction" style="width:22px;height:22px"><jt-icon name="trash-2" size="13"></jt-icon></button></div><div class="t2">{{ t.summary }}</div></div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+    </sc-if>
+  </div>
+</div>
+</sc-if>
+
+<!-- ================= DOC ================= -->
+<sc-if value="{{ isDoc }}">
+<div style="flex:1;min-height:0;overflow:auto;padding:24px 28px 40px;display:flex;flex-direction:column;gap:18px;max-width:1000px">
+  <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
+    <span style="width:48px;height:48px;border-radius:10px;background:var(--surface2);border:1px solid var(--rule);display:inline-flex;align-items:center;justify-content:center;color:var(--muted);flex:none"><jt-icon name="file-text" size="22"></jt-icon></span>
+    <div style="flex:1;min-width:240px">
+      <input class="ghost" aria-label="Document name" value="{{ Dd.name }}" onChange="{{ Dd.onName }}" style="font-size:22px;font-weight:600;letter-spacing:-.015em">
+      <div style="display:flex;gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap">
+        <button class="pv" onClick="{{ Dd.kindPop }}" style="margin-left:-8px">{{ Dd.kind }}<jt-icon name="chevron-down" size="12"></jt-icon></button>
+        <span class="cn">{{ Dd.vN }} versions</span>
+        <sc-if value="{{ Dd.isDefault }}"><span class="chip" style="background:var(--accent-bg);color:var(--accent-ink)"><jt-icon name="check" size="11" stroke="2.5"></jt-icon>Default CV</span></sc-if>
+        <sc-if value="{{ Dd.canDefault }}"><button class="btn btn-g" onClick="{{ Dd.makeDefault }}" style="height:24px">Make default CV</button></sc-if>
+      </div>
+    </div>
+    <label class="btn" style="cursor:pointer"><jt-icon name="upload" size="14"></jt-icon>Upload new version<input type="file" onChange="{{ Dd.newFromFile }}" style="display:none" accept=".pdf,.doc,.docx,.odt,.txt,.md,.rtf,image/*"></label>
+    <button class="btn btn-p" onClick="{{ Dd.addVersion }}"><jt-icon name="plus" size="14"></jt-icon>New version</button>
+  </div>
+  <section class="card" style="padding:14px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+    <sc-if value="{{ Dd.latestFile.has }}">
+      <sc-if value="{{ Dd.latestFile.isImg }}"><span role="img" aria-label="Preview of {{ Dd.latestFile.name }}" style="width:72px;height:92px;border-radius:6px;border:1px solid var(--rule);flex:none;background:center/cover no-repeat;background-image:url(&quot;{{ Dd.latestFile.url }}&quot;)"></span></sc-if>
+      <span style="width:44px;height:52px;border-radius:7px;background:var(--accent-bg);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center;flex:none"><jt-icon name="{{ Dd.latestFile.icon }}" size="20"></jt-icon></span>
+      <div style="flex:1;min-width:180px"><div class="t1">{{ Dd.latestFile.name }}</div><div class="t2">{{ Dd.latestV }} · {{ Dd.latestFile.meta }}</div></div>
+      <button class="btn" onClick="{{ Dd.latestFile.open }}"><jt-icon name="external-link" size="14"></jt-icon>Open</button>
+      <button class="btn" onClick="{{ Dd.latestFile.dl }}"><jt-icon name="download" size="14"></jt-icon>Download</button>
+    </sc-if>
+    <sc-if value="{{ Dd.noLatestFile }}">
+      <label class="drop" style="flex:1"><jt-icon name="upload" size="16"></jt-icon><span>No file on the latest version ({{ Dd.latestV }}). <b style="color:var(--text);font-weight:600">Upload the actual document</b> — PDF, Word or image, up to 8 MB.</span><input type="file" onChange="{{ Dd.attachLatest }}" style="display:none" accept=".pdf,.doc,.docx,.odt,.txt,.md,.rtf,image/*"></label>
+    </sc-if>
+  </section>
+  <section class="card">
+    <div style="display:grid;grid-template-columns:76px 72px minmax(0,1fr) minmax(170px,220px) 70px 130px 30px;gap:12px;padding:0 14px;height:34px;align-items:center;border-bottom:1px solid var(--rule)"><span class="lbl">Version</span><span class="lbl">Date</span><span class="lbl">What changed</span><span class="lbl">File</span><span class="lbl">Pinned</span><span class="lbl">Response rate</span><span></span></div>
+    <sc-for list="{{ Dd.versions }}" as="v" hint-placeholder-count="3">
+      <div class="hov" style="display:grid;grid-template-columns:76px 72px minmax(0,1fr) minmax(170px,220px) 70px 130px 30px;gap:12px;padding:10px 14px;align-items:start;border-bottom:1px solid var(--rule)">
+        <span style="font-weight:600;padding-top:4px">{{ v.v }}<sc-if value="{{ v.latest }}"><span class="chip" style="height:18px;margin-left:6px;background:var(--accent-bg);color:var(--accent-ink)">latest</span></sc-if></span>
+        <span class="cn" style="padding-top:5px">{{ v.date }}</span>
+        <div style="min-width:0"><input class="ghost" aria-label="What changed in {{ v.v }}" value="{{ v.note }}" onChange="{{ v.onNote }}" placeholder="What changed?"><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px"><sc-for list="{{ v.pinned }}" as="p" hint-placeholder-count="0"><button class="chip" onClick="{{ p.go }}" style="cursor:pointer">{{ p.label }}</button></sc-for></div></div>
+        <div style="min-width:0">
+          <sc-if value="{{ v.file.has }}"><div style="display:flex;align-items:center;gap:6px;min-width:0"><span style="color:var(--accent-ink);display:inline-flex"><jt-icon name="{{ v.file.icon }}" size="15"></jt-icon></span><button onClick="{{ v.file.open }}" class="ell" title="Open {{ v.file.name }}" style="border:0;background:transparent;padding:0;color:var(--text);text-align:left;flex:1;min-width:0;text-decoration:underline;text-decoration-color:var(--rule-strong);text-underline-offset:3px">{{ v.file.name }}</button><button class="ib" onClick="{{ v.file.dl }}" title="Download" aria-label="Download file" style="width:24px;height:24px"><jt-icon name="download" size="13"></jt-icon></button><button class="ib hx" onClick="{{ v.removeFile }}" title="Remove file" aria-label="Remove file" style="width:24px;height:24px"><jt-icon name="x" size="13" stroke="2"></jt-icon></button></div><div class="cn" style="font-size:11px;padding-left:21px">{{ v.file.meta }}</div></sc-if>
+          <sc-if value="{{ v.noFile }}"><label class="add" style="cursor:pointer;height:26px"><jt-icon name="paperclip" size="12"></jt-icon>Attach file<input type="file" onChange="{{ v.upload }}" style="display:none" accept=".pdf,.doc,.docx,.odt,.txt,.md,.rtf,image/*"></label></sc-if>
+        </div>
+        <span style="padding-top:5px">{{ v.n }}</span>
+        <div style="padding-top:7px"><sc-if value="{{ Dd.isCv }}"><div style="display:flex;align-items:center;gap:8px"><div class="bar" style="flex:1"><div style="width:{{ v.bar }}"></div></div><span style="font-weight:500;min-width:34px;text-align:right">{{ v.rate }}</span></div></sc-if></div>
+        <sc-if value="{{ v.canDel }}"><button class="ib hx" onClick="{{ v.del }}" title="Delete {{ v.v }}" aria-label="Delete version" style="width:26px;height:26px"><jt-icon name="trash-2" size="14"></jt-icon></button></sc-if>
+      </div>
+    </sc-for>
+  </section>
+  <div class="cn">New links from applications pin the latest version, so you can see which CV gets replies. Files are stored with the version they belong to.</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 24px">
+    <div>
+      <div style="display:flex;align-items:center;margin-bottom:6px"><span class="lbl" style="flex:1">Custom fields</span><button class="btn btn-g" onClick="{{ Dd.cf.manage }}" style="height:22px;font-size:11.5px;padding:0 6px"><jt-icon name="sliders-horizontal" size="12"></jt-icon>Fields</button></div>
+      <sc-for list="{{ Dd.cf.fields }}" as="f" hint-placeholder-count="0"><div class="prop"><span class="lbl ell">{{ f.label }}</span><input class="inp" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" style="height:28px"></div></sc-for>
+      <sc-if value="{{ Dd.cf.none }}"><div class="t2">No custom fields for documents yet.</div></sc-if>
+    </div>
+  </div>
+</div>
+</sc-if>
+
+<!-- ================= PROJECT ================= -->
+<sc-if value="{{ isProject }}">
+<div style="flex:1;min-height:0;overflow:auto;padding:24px 28px 32px;display:flex;flex-direction:column;gap:18px;max-width:960px">
+  <div style="display:flex;gap:14px;align-items:flex-start">
+    <span style="width:48px;height:48px;border-radius:10px;background:var(--surface2);border:1px solid var(--rule);display:inline-flex;align-items:center;justify-content:center;color:var(--muted);flex:none"><jt-icon name="folder-git-2" size="22"></jt-icon></span>
+    <div style="flex:1;min-width:0"><input class="ghost" aria-label="Project name" value="{{ Pj.name }}" onChange="{{ Pj.onName }}" style="font-size:22px;font-weight:600;letter-spacing:-.015em"><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:8px"><sc-for list="{{ Pj.stack }}" as="s" hint-placeholder-count="3"><span class="chip">{{ s }}</span></sc-for></div></div>
+  </div>
+  <div class="prop" style="grid-template-columns:90px minmax(0,1fr)"><span class="lbl">Link</span><input class="inp" aria-label="Project link" value="{{ Pj.link }}" onChange="{{ Pj.onLink }}" placeholder="https://github.com/…"></div>
+  <section class="card" style="padding:12px 16px"><div style="display:flex;align-items:center;margin-bottom:6px"><span class="lbl" style="flex:1">Custom fields</span><button class="btn btn-g" onClick="{{ Pj.cf.manage }}" style="height:22px;font-size:11.5px;padding:0 6px"><jt-icon name="sliders-horizontal" size="12"></jt-icon>Fields</button></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 24px"><sc-for list="{{ Pj.cf.fields }}" as="f" hint-placeholder-count="2">
+          <div class="prop"><span class="lbl ell" title="{{ f.label }}">{{ f.label }}</span><div style="min-width:0">
+            <sc-if value="{{ f.isText }}"><input class="inp" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="Empty" style="height:28px"></sc-if>
+            <sc-if value="{{ f.isUrl }}"><div style="display:flex;gap:4px;align-items:center"><input class="inp" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="https://…" style="height:28px"><sc-if value="{{ f.hasHref }}"><a class="ib" href="{{ f.href }}" target="_blank" rel="noopener" title="Open link" aria-label="Open link" style="width:24px;height:24px"><jt-icon name="external-link" size="13"></jt-icon></a></sc-if></div></sc-if>
+            <sc-if value="{{ f.isNum }}"><input class="inp" type="number" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="Empty" style="height:28px"></sc-if>
+            <sc-if value="{{ f.isDate }}"><input class="inp" type="date" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" style="height:28px"></sc-if>
+            <sc-if value="{{ f.isLong }}"><textarea class="ta" aria-label="{{ f.label }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="Empty" style="min-height:60px"></textarea></sc-if>
+            <sc-if value="{{ f.isSelect }}"><button class="pv" onClick="{{ f.pick }}" style="color:{{ f.selColor }}">{{ f.selLabel }}<jt-icon name="chevron-down" size="12"></jt-icon></button></sc-if>
+            <sc-if value="{{ f.isCheck }}"><button class="sw" onClick="{{ f.toggle }}" role="switch" aria-checked="{{ f.on }}" aria-label="{{ f.label }}" style="background:{{ f.swBg }}"><span style="left:{{ f.swX }}"></span></button></sc-if>
+          </div></div>
+        </sc-for>
+        <sc-if value="{{ Pj.cf.none }}"><div class="t2" style="white-space:normal">No custom fields yet.</div></sc-if></div></section>
+  <div><div class="lbl" style="margin-bottom:6px">Pitch</div><textarea class="ta" value="{{ Pj.desc }}" onChange="{{ Pj.onDesc }}" placeholder="One-paragraph pitch you can reuse in interviews"></textarea></div>
+  <section class="card">
+    <div class="ch"><span class="ct">Pitched in</span><span class="cn">{{ Pj.appsN }}</span></div>
+    <sc-for list="{{ Pj.apps }}" as="a" hint-placeholder-count="2">
+      <div class="row" onClick="{{ a.go }}" style="grid-template-columns:10px minmax(0,1fr) auto"><span class="dot" style="background:{{ a.dotBg }};border-color:{{ a.dotBd }}"></span><div style="min-width:0"><div class="t1">{{ a.title }}</div><div class="t2">{{ a.sub }}</div></div><span class="chip">{{ a.stage }}</span></div>
+    </sc-for>
+    <sc-if value="{{ Pj.noApps }}"><div style="padding:18px 14px;color:var(--muted)">Not pitched anywhere yet. Add it from an application.</div></sc-if>
+  </section>
+</div>
+</sc-if>
+
+<!-- ================= STATS ================= -->
+<sc-if value="{{ isStats }}">
+<div style="flex:1;min-height:0;overflow:auto;padding:16px 20px 28px;display:flex;flex-direction:column;gap:14px">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
+    <sc-for list="{{ S.kpis }}" as="k" hint-placeholder-count="5">
+      <div class="card" style="padding:14px 16px"><div class="lbl">{{ k.label }}</div><div style="font-size:26px;font-weight:600;letter-spacing:-.02em;margin-top:6px">{{ k.value }}</div><div class="t2">{{ k.sub }}</div></div>
+    </sc-for>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;align-items:start">
+    <section class="card">
+      <div class="ch"><span class="ct">Funnel</span></div>
+      <div style="display:flex;align-items:flex-end;gap:10px;height:220px;padding:16px 16px 12px">
+        <sc-for list="{{ S.funnel }}" as="f" hint-placeholder-count="5">
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;height:100%;gap:6px">
+            <div style="height:140px;display:flex;flex-direction:column;justify-content:flex-end;gap:4px"><span style="font-weight:600;font-size:15px">{{ f.n }}</span><div style="height:{{ f.h }};background:var(--accent);opacity:.85;border-radius:6px 6px 2px 2px;max-height:118px"></div></div>
+            <span class="t1" style="font-size:12px">{{ f.label }}</span>
+            <span class="cn" style="font-size:11px;min-height:16px">{{ f.conv }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+    <section class="card">
+      <div class="ch"><span class="ct">Weekly activity</span><div style="flex:1"></div><span style="display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--muted)"><span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:2px;background:var(--accent)"></span>Apps</span><span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:2px;background:var(--rule-strong)"></span>Messages</span><span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:2px;background:var(--text)"></span>Interviews</span></span></div>
+      <div style="display:flex;align-items:flex-end;gap:8px;height:220px;padding:16px 16px 12px">
+        <sc-for list="{{ S.weekly }}" as="w" hint-placeholder-count="6">
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px">
+            <div style="display:flex;align-items:flex-end;gap:2px;height:150px">
+              <div title="{{ w.apps }} applications" style="width:9px;height:{{ w.hA }};background:var(--accent);border-radius:3px 3px 1px 1px"></div>
+              <div title="{{ w.msgs }} messages" style="width:9px;height:{{ w.hM }};background:var(--rule-strong);border-radius:3px 3px 1px 1px"></div>
+              <div title="{{ w.iv }} interviews" style="width:9px;height:{{ w.hI }};background:var(--text);border-radius:3px 3px 1px 1px"></div>
+            </div>
+            <span style="font-size:11px;color:{{ w.color }};white-space:nowrap">{{ w.label }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+    <section class="card">
+      <div class="ch"><span class="ct">Response rate by source</span><span class="cn">best: {{ S.bestSource }}</span></div>
+      <div style="padding:12px 14px;display:flex;flex-direction:column;gap:12px">
+        <sc-for list="{{ S.bySource }}" as="r" hint-placeholder-count="4">
+          <div style="display:grid;grid-template-columns:100px minmax(0,1fr) 44px 40px;gap:10px;align-items:center"><span class="t1">{{ r.label }}</span><div class="bar"><div style="width:{{ r.w }}"></div></div><span style="font-weight:600;text-align:right">{{ r.pct }}</span><span class="cn" style="text-align:right">{{ r.n }}</span></div>
+        </sc-for>
+      </div>
+    </section>
+    <section class="card">
+      <div class="ch"><span class="ct">Response rate by CV</span></div>
+      <div style="padding:12px 14px;display:flex;flex-direction:column;gap:12px">
+        <sc-for list="{{ S.byCv }}" as="r" hint-placeholder-count="3">
+          <div style="display:grid;grid-template-columns:140px minmax(0,1fr) 44px 40px;gap:10px;align-items:center"><span class="t1">{{ r.label }}</span><div class="bar"><div style="width:{{ r.w }}"></div></div><span style="font-weight:600;text-align:right">{{ r.pct }}</span><span class="cn" style="text-align:right">{{ r.n }}</span></div>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+</div>
+</sc-if>
+
+<!-- ================= PLANNER ================= -->
+<sc-if value="{{ isPlan }}">
+<div style="flex:1;min-height:0;display:flex;flex-direction:column">
+  <div class="tabh" style="gap:8px">
+    <div class="seg"><sc-for list="{{ PL.tabs }}" as="t" hint-placeholder-count="2"><button onClick="{{ t.go }}" style="background:{{ t.bg }};color:{{ t.color }}"><jt-icon name="{{ t.icon }}" size="13"></jt-icon>{{ t.label }}</button></sc-for></div>
+    <sc-if value="{{ PL.isWeek }}">
+      <div style="flex:1"></div>
+      <span class="chip" style="background:{{ PL.wk.badgeBg }};color:{{ PL.wk.badgeFg }}">{{ PL.wk.badge }}</span>
+      <span style="font-weight:600;white-space:nowrap">{{ PL.wk.label }}</span>
+      <button class="ib" onClick="{{ PL.wk.prev }}" title="Previous week" aria-label="Previous week"><jt-icon name="chevron-left" size="16"></jt-icon></button>
+      <button class="btn" onClick="{{ PL.wk.today }}">This week</button>
+      <button class="ib" onClick="{{ PL.wk.next }}" title="Next week" aria-label="Next week"><jt-icon name="chevron-right" size="16"></jt-icon></button>
+      <button class="btn btn-g" onClick="{{ PL.wk.openCal }}"><jt-icon name="calendar-range" size="14"></jt-icon>Open in Calendar</button>
+    </sc-if>
+    <sc-if value="{{ PL.isRoutine }}">
+      <span class="cn">{{ PL.totals }}</span>
+      <div style="flex:1"></div>
+      <sc-if value="{{ PL.isDraft }}">
+        <span class="chip" style="background:var(--accent-bg);color:var(--accent-ink)">Unapplied changes</span>
+        <span class="cn">Apply from</span>
+        <div class="seg"><sc-for list="{{ PL.fromOpts }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.go }}" style="background:{{ o.bg }};color:{{ o.color }}">{{ o.label }}</button></sc-for></div>
+        <button class="btn btn-g" onClick="{{ PL.discard }}">Discard</button>
+        <button class="btn btn-p" onClick="{{ PL.apply }}"><jt-icon name="check" size="14"></jt-icon>Apply</button>
+      </sc-if>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{ PL.isWeek }}">
+  <div style="flex:1;min-height:0;overflow:auto;padding:16px 20px 32px">
+    <div class="days7" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:14px">
+      <sc-for list="{{ PL.days }}" as="d" hint-placeholder-count="7">
+        <button onClick="{{ d.go }}" class="card" title="Open in Calendar" style="display:flex;flex-direction:column;gap:5px;padding:10px 10px 12px;text-align:left;opacity:{{ d.op }};min-height:112px" style-hover="border-color:var(--rule-strong)">
+          <span style="display:flex;align-items:center;gap:6px"><span style="font-size:11.5px;font-weight:500;color:var(--faint);text-transform:uppercase">{{ d.dname }}</span><span style="display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:999px;font-weight:600;font-size:12.5px;background:{{ d.numBg }};color:{{ d.numFg }}">{{ d.dnum }}</span></span>
+          <span style="font-size:12px;font-weight:500">{{ d.hours }}</span>
+          <span class="t2" style="white-space:normal;font-size:11.5px">{{ d.tg }}</span>
+          <sc-for list="{{ d.iv }}" as="x" hint-placeholder-count="0"><span class="ell" style="font-size:11px;padding:2px 6px;border-radius:5px;background:var(--accent);color:var(--on-accent)">{{ x }}</span></sc-for>
+        </button>
+      </sc-for>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:9px;background:var(--hover);border:1px solid var(--rule);margin-bottom:16px;flex-wrap:wrap">
+      <jt-icon name="calendar-range" size="15"></jt-icon><span class="cn" style="flex:1">{{ PL.tmpl.line }}</span>
+      <sc-if value="{{ PL.tmpl.canReset }}"><button class="btn btn-g" onClick="{{ PL.tmpl.reset }}" style="height:26px"><jt-icon name="rotate-ccw" size="13"></jt-icon>Reset week to template</button></sc-if>
+      <button class="btn btn-g" onClick="{{ PL.goRoutine }}" style="height:26px">Edit routine</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;align-items:start">
+      <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+        <section class="card">
+          <div class="ch"><span class="ct">Goals</span><span class="chip">{{ PL.goalsDone }}</span><span class="cn">what would make this week a win?</span></div>
+          <div style="padding:6px 14px 12px">
+            <sc-for list="{{ PL.goals }}" as="g" hint-placeholder-count="3">
+              <div class="hov" style="display:flex;align-items:center;gap:10px;min-height:34px">
+                <button class="cb" onClick="{{ g.toggle }}" aria-label="Toggle goal" style="border-color:{{ g.cbBd }};background:{{ g.cbBg }}"><sc-if value="{{ g.done }}"><jt-icon name="check" size="11" stroke="3"></jt-icon></sc-if></button>
+                <input class="ghost" aria-label="Goal" value="{{ g.text }}" onChange="{{ g.onText }}" style="flex:1;margin:0;color:{{ g.tColor }};text-decoration:{{ g.deco }}">
+                <button class="ib hx" onClick="{{ g.del }}" title="Delete goal" aria-label="Delete goal" style="width:24px;height:24px"><jt-icon name="trash-2" size="13"></jt-icon></button>
+              </div>
+            </sc-for>
+            <input class="inp" value="{{ PL.goalAdd.val }}" onChange="{{ PL.goalAdd.onChange }}" onKeyDown="{{ PL.goalAdd.onKey }}" placeholder="{{ PL.goalAdd.ph }}" aria-label="New goal" style="margin-top:6px">
+          </div>
+        </section>
+        <section class="card">
+          <div class="ch"><span class="ct">Focus applications</span><span class="cn">get these moving this week</span><div style="flex:1"></div><button class="add" onClick="{{ PL.addFocus }}"><jt-icon name="plus" size="12"></jt-icon>Add</button></div>
+          <sc-for list="{{ PL.focus }}" as="a" hint-placeholder-count="3">
+            <div class="row hov" onClick="{{ a.open }}" style="grid-template-columns:10px minmax(0,1fr) auto auto">
+              <span class="dot" style="background:{{ a.dotBg }};border-color:{{ a.dotBd }}"></span>
+              <div style="min-width:0"><div style="display:flex;gap:6px;align-items:baseline;min-width:0"><span class="t1" style="flex:none;max-width:55%">{{ a.title }}</span><span class="t2">{{ a.sub }}</span></div><div style="font-size:12px;color:{{ a.wColor }}">{{ a.stage }} · next: {{ a.next }}</div></div>
+              <span></span>
+              <button class="ib hx" onClick="{{ a.remove }}" title="Remove from focus" aria-label="Remove from focus" style="width:24px;height:24px"><jt-icon name="x" size="13" stroke="2"></jt-icon></button>
+            </div>
+          </sc-for>
+          <sc-if value="{{ PL.noFocus }}"><div style="padding:16px 14px;color:var(--muted)">Pick the 3–5 applications that matter most this week.</div></sc-if>
+        </section>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+        <section class="card">
+          <div class="ch"><span class="ct">Targets</span><span class="cn">{{ PL.targetsNote }}</span><div style="flex:1"></div><sc-if value="{{ PL.customTargets }}"><button class="btn btn-g" onClick="{{ PL.resetTargets }}" style="height:24px">Use defaults</button></sc-if></div>
+          <div style="display:flex;flex-direction:column;gap:16px;padding:14px">
+            <sc-for list="{{ PL.targets }}" as="t" hint-placeholder-count="3">
+              <div style="display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:12px;align-items:center">
+                <span style="font-weight:500">{{ t.label }}</span>
+                <div style="position:relative"><div class="bar"><div style="width:{{ t.pct }}"></div></div><sc-if value="{{ t.showPace }}"><div title="Expected by now" style="position:absolute;top:-3px;bottom:-3px;width:2px;left:{{ t.pace }};background:var(--text)"></div></sc-if><div class="cn" style="margin-top:4px;font-size:11.5px">{{ t.n }} done</div></div>
+                <div class="stp"><button onClick="{{ t.dec }}" aria-label="Lower target">–</button><span>{{ t.of }}</span><button onClick="{{ t.inc }}" aria-label="Raise target"><jt-icon name="plus" size="13"></jt-icon></button></div>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+        <section class="card">
+          <div class="ch"><span class="ct">{{ PL.review.title }}</span></div>
+          <div style="padding:6px 14px 14px;display:flex;flex-direction:column;gap:10px">
+            <div>
+              <sc-for list="{{ PL.review.rows }}" as="r" hint-placeholder-count="5">
+                <div style="display:flex;align-items:center;gap:10px;min-height:30px;border-bottom:1px solid var(--rule)"><span style="flex:1;color:var(--muted)">{{ r.label }}</span><span style="font-weight:600">{{ r.val }}</span><span style="min-width:64px;text-align:right;font-size:12px;font-weight:500;color:{{ r.color }}">{{ r.status }}</span></div>
+              </sc-for>
+            </div>
+            <textarea class="ta" value="{{ PL.review.text }}" onChange="{{ PL.review.onText }}" placeholder="What worked? What will you change this week?" aria-label="Week review notes"></textarea>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ PL.isRoutine }}">
+  <div style="flex:1;min-height:0;display:flex">
+    <div class="hscroll" style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">
+      <div style="padding:10px 20px;border-bottom:1px solid var(--rule)" class="help">Your routine is the week you aim for. It fills every new week in the Calendar automatically. Changes here stay as a draft until you <b>Apply</b> them from a date — past days and blocks you edited by hand are never touched.</div>
+      <div class="wgrid" style="display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));border-bottom:1px solid var(--rule);flex:none">
+        <div></div>
+        <sc-for list="{{ PL.days }}" as="d" hint-placeholder-count="7">
+          <div style="display:flex;align-items:center;gap:6px;padding:8px 8px;border-left:1px solid var(--rule);min-width:0"><span style="font-size:12px;font-weight:600">{{ d.short }}</span><span class="cn" style="font-size:11px">{{ d.n }}</span><div style="flex:1"></div><button class="ib" onClick="{{ d.add }}" title="Add a block on {{ d.dname }}" aria-label="Add a block on {{ d.dname }}" style="width:22px;height:22px"><jt-icon name="plus" size="13"></jt-icon></button></div>
+        </sc-for>
+      </div>
+      <div class="wgrid" style="flex:1;min-height:0;overflow:auto">
+        <div style="display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));position:relative;height:{{ PL.totalH }}px">
+          <div style="position:relative"><sc-for list="{{ PL.hours }}" as="h" hint-placeholder-count="14"><div style="position:absolute;right:8px;top:{{ h.top }}px;transform:translateY(-6px);font-size:10.5px;color:var(--faint)">{{ h.label }}</div></sc-for></div>
+          <sc-for list="{{ PL.days }}" as="d" hint-placeholder-count="7">
+            <div style="position:relative;border-left:1px solid var(--rule);min-width:0;background-image:repeating-linear-gradient(to bottom,var(--rule) 0,var(--rule) 1px,transparent 1px,transparent 44px)">
+              <sc-for list="{{ d.items }}" as="it" hint-placeholder-count="3">
+                <button onClick="{{ it.pick }}" style="position:absolute;left:3px;right:3px;top:{{ it.top }}px;height:{{ it.h }}px;background:var(--surface2);color:var(--text);border:1px solid {{ it.bd }};box-shadow:{{ it.sh }};border-radius:6px;padding:3px 7px;overflow:hidden;text-align:left;display:flex;flex-direction:column;gap:1px">
+                  <sc-if value="{{ it.compact }}"><span class="ell" style="font-size:11.5px;max-width:100%"><b style="font-weight:600">{{ it.title }}</b> <span style="color:var(--muted)">{{ it.time }}</span></span></sc-if>
+                  <sc-if value="{{ it.full }}"><span class="ell" style="font-size:12px;font-weight:600;max-width:100%">{{ it.title }}</span><span style="font-size:10.5px;color:var(--muted)">{{ it.time }}</span></sc-if>
+                  <sc-if value="{{ it.showTgt }}"><span class="ell" style="font-size:10.5px;color:var(--accent-ink);max-width:100%">◎ {{ it.tgt }}</span></sc-if>
+                </button>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+    <aside class="panel" style="width:310px;flex:none;border-left:1px solid var(--rule);overflow:auto">
+      <sc-if value="{{ PL.hasSel }}">
+        <div style="display:flex;align-items:center;gap:8px;padding:12px 10px 8px 16px"><span class="lbl" style="flex:1">Template block · {{ PL.sb.day }}</span><button class="ib" onClick="{{ PL.sb.del }}" title="Delete from template" aria-label="Delete from template"><jt-icon name="trash-2" size="15"></jt-icon></button><button class="ib" onClick="{{ PL.sb.close }}" title="Close" aria-label="Close"><jt-icon name="x" size="15" stroke="2"></jt-icon></button></div>
+        <div style="padding:0 16px 16px;display:flex;flex-direction:column;gap:14px">
+          <input class="ghost" aria-label="Block focus" value="{{ PL.sb.focus }}" onChange="{{ PL.sb.onFocus }}" style="font-size:17px;font-weight:600">
+          <div style="display:flex;align-items:center;gap:8px"><input class="inp" type="time" aria-label="Start" value="{{ PL.sb.start }}" onChange="{{ PL.sb.onStart }}" style="width:112px;height:28px;padding:0 6px"><span style="color:var(--faint)">–</span><input class="inp" type="time" aria-label="End" value="{{ PL.sb.end }}" onChange="{{ PL.sb.onEnd }}" style="width:112px;height:28px;padding:0 6px"></div>
+          <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;align-items:center;gap:8px"><span class="lbl" style="flex:1">Target</span><button class="btn btn-g" onClick="{{ PL.sb.metricPop }}" style="height:24px">{{ PL.sb.metric }}<jt-icon name="chevron-down" size="12"></jt-icon></button></div>
+            <sc-if value="{{ PL.sb.hasTarget }}"><div style="display:flex;align-items:center;gap:8px"><span class="cn" style="flex:1">per day, counted from what you log</span><div class="stp"><button onClick="{{ PL.sb.dec }}" aria-label="Lower target">–</button><span>{{ PL.sb.tn }}</span><button onClick="{{ PL.sb.inc }}" aria-label="Raise target"><jt-icon name="plus" size="13"></jt-icon></button></div></div></sc-if>
+          </div>
+          <div><div class="lbl" style="margin-bottom:6px">On these days</div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{ PL.sb.days }}" as="d" hint-placeholder-count="7"><button onClick="{{ d.go }}" title="{{ d.tip }}" aria-label="{{ d.tip }}" style="width:36px;height:28px;border-radius:6px;border:1px solid {{ d.bd }};background:{{ d.bg }};color:{{ d.fg }};font-size:12px;font-weight:500">{{ d.label }}</button></sc-for></div>
+            <div class="cn" style="margin-top:6px;font-size:11.5px">Click a day to copy this block there, or to remove it.</div>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ PL.noSel }}">
+        <div style="padding:16px;display:flex;flex-direction:column;gap:14px">
+          <div><h3 style="margin:0 0 4px;font-size:13.5px">Routine template</h3><div class="help">Click a block to edit it, or + on a day to add one. Blocks can carry a daily target — messages, applications or follow-ups — counted from what you log.</div></div>
+          <div class="card" style="padding:12px"><div class="lbl" style="margin-bottom:4px">Per week</div><div style="font-size:13px">{{ PL.totals }}</div><button class="btn btn-g" onClick="{{ PL.useTotals }}" style="margin-top:8px;height:26px;margin-left:-8px">Use as weekly targets</button></div>
+          <div><div class="lbl" style="margin-bottom:6px">History</div>
+            <sc-for list="{{ PL.log }}" as="l" hint-placeholder-count="2"><div style="display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--rule)"><span style="font-weight:500;white-space:nowrap">{{ l.label }}</span><span class="t2">{{ l.note }}</span></div></sc-for>
+          </div>
+        </div>
+      </sc-if>
+    </aside>
+  </div>
+  </sc-if>
+</div>
+</sc-if>
+
+<!-- ================= ARCHIVE ================= -->
+<sc-if value="{{ isArchive }}">
+<div style="flex:1;min-height:0;display:flex;flex-direction:column">
+  <div class="tabh" style="overflow-x:auto;flex-wrap:nowrap"><div class="seg"><sc-for list="{{ AR.tabs }}" as="t" hint-placeholder-count="5"><button onClick="{{ t.go }}" style="background:{{ t.bg }};color:{{ t.color }}">{{ t.label }}</button></sc-for></div></div>
+  <div class="pad" style="flex:1;min-height:0;overflow:auto;padding:16px 20px 32px;display:flex;flex-direction:column;gap:14px">
+    <sc-if value="{{ AR.isApps }}">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
+        <sc-for list="{{ AR.kpis }}" as="k" hint-placeholder-count="4"><div class="card" style="padding:12px 14px"><div class="lbl">{{ k.label }}</div><div style="font-size:22px;font-weight:600;margin-top:4px">{{ k.value }}</div><div class="t2">{{ k.sub }}</div></div></sc-for>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <div class="seg" style="overflow-x:auto;max-width:100%"><sc-for list="{{ AR.filters }}" as="o" hint-placeholder-count="5"><button onClick="{{ o.go }}" style="background:{{ o.bg }};color:{{ o.color }}">{{ o.label }}</button></sc-for></div>
+        <div style="flex:1"></div>
+        <sc-if value="{{ AR.canArchAll }}"><button class="btn" onClick="{{ AR.archAll }}"><jt-icon name="archive" size="14"></jt-icon>{{ AR.archAllLabel }}</button></sc-if>
+      </div>
+      <section class="card">
+        <sc-for list="{{ AR.rows }}" as="r" hint-placeholder-count="6">
+          <div class="row hov" onClick="{{ r.open }}" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:14px;padding:10px 10px 10px 14px">
+            <div style="min-width:0"><div style="display:flex;align-items:center;gap:8px;min-width:0"><span class="t1">{{ r.title }}</span><span class="tag" style="background:{{ r.badgeBg }};color:{{ r.badgeFg }}">{{ r.stage }}</span><sc-if value="{{ r.isArch }}"><span class="tag" style="background:var(--chip);color:var(--faint)"><jt-icon name="archive" size="10"></jt-icon>archived</span></sc-if></div><div class="t2">{{ r.sub }}</div></div>
+            <div style="min-width:0"><div style="font-size:12.5px">{{ r.dates }} <span class="cn">· {{ r.dur }}</span></div><div class="t2">{{ r.steps }}</div><div class="t2" style="font-style:italic">{{ r.last }}</div></div>
+            <button class="btn btn-g" onClick="{{ r.toggle }}" style="height:28px"><jt-icon name="{{ r.archIcon }}" size="14"></jt-icon><span class="mhide">{{ r.archLabel }}</span></button>
+          </div>
+        </sc-for>
+        <sc-if value="{{ AR.none }}"><div style="padding:24px 16px;color:var(--muted)">Nothing here.</div></sc-if>
+      </section>
+      <div class="cn">Archived applications drop out of lists, the pipeline and the dashboard, but still count in Stats so your response rates stay honest.</div>
+    </sc-if>
+    <sc-if value="{{ AR.isOther }}">
+      <section class="card">
+        <sc-for list="{{ AR.rows }}" as="r" hint-placeholder-count="4">
+          <div class="row hov" onClick="{{ r.open }}" style="grid-template-columns:minmax(0,1fr) auto auto auto">
+            <div style="min-width:0"><div class="t1">{{ r.title }}</div><div class="t2">{{ r.sub }}</div></div>
+            <span class="cn mhide">{{ r.when }}</span>
+            <button class="btn btn-g" onClick="{{ r.restore }}" style="height:28px"><jt-icon name="archive-restore" size="14"></jt-icon><span class="mhide">Restore</span></button>
+            <button class="ib hx" onClick="{{ r.del }}" title="Delete" aria-label="Delete"><jt-icon name="trash-2" size="14"></jt-icon></button>
+          </div>
+        </sc-for>
+        <sc-if value="{{ AR.none }}"><div style="padding:24px 16px;color:var(--muted)">Nothing archived here. Archive from a record’s ••• menu or by selecting rows in a list.</div></sc-if>
+      </section>
+    </sc-if>
+  </div>
+</div>
+</sc-if>
+
+<!-- ================= SETTINGS ================= -->
+<sc-if value="{{ isSettings }}">
+<div class="split" style="flex:1;min-height:0;display:flex">
+  <nav class="side" aria-label="Settings sections">
+    <sc-for list="{{ ST.secs }}" as="x" hint-placeholder-count="6"><button onClick="{{ x.go }}" style="background:{{ x.bg }};color:{{ x.color }}"><jt-icon name="{{ x.icon }}" size="15"></jt-icon>{{ x.label }}</button></sc-for>
+  </nav>
+  <div class="inset" style="flex:1;min-width:0;overflow:auto">
+
+  <sc-if value="{{ ST.isProfile }}">
+  <div class="sec">
+    <div><h2>Profile</h2><div class="help">Used across JobTracker — your name on the sidebar, your pitch when you prep, your targets when you decide on offers.</div></div>
+    <div style="display:flex;align-items:center;gap:16px">
+      <sc-if value="{{ ST.hasAvatar }}"><span role="img" aria-label="Your photo" style="width:64px;height:64px;border-radius:50%;flex:none;background:center/cover no-repeat;background-image:url(&quot;{{ ST.avatar }}&quot;)"></span></sc-if>
+      <sc-if value="{{ ST.noAvatar }}"><span class="av" style="width:64px;height:64px;font-size:20px">{{ ST.initials }}</span></sc-if>
+      <label class="btn" style="cursor:pointer"><jt-icon name="upload" size="14"></jt-icon>Upload photo<input type="file" accept="image/*" onChange="{{ ST.onAvatar }}" style="display:none"></label>
+      <sc-if value="{{ ST.hasAvatar }}"><button class="btn btn-g" onClick="{{ ST.removeAvatar }}">Remove</button></sc-if>
+    </div>
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <h3>About you</h3>
+      <div class="frm"><sc-for list="{{ ST.basic }}" as="f" hint-placeholder-count="5"><label class="fl"><span>{{ f.label }}</span><input class="inp" type="{{ f.type }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="{{ f.ph }}"></label></sc-for></div>
+      <label class="fl"><span>{{ ST.summary.label }}</span><textarea class="ta" value="{{ ST.summary.val }}" onChange="{{ ST.summary.onChange }}" placeholder="Two or three sentences you can reuse in intros and cover letters."></textarea></label>
+    </section>
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <h3>Links</h3>
+      <div class="frm"><sc-for list="{{ ST.links }}" as="f" hint-placeholder-count="3"><label class="fl"><span>{{ f.label }}</span><input class="inp" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="{{ f.ph }}"></label></sc-for></div>
+    </section>
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <h3>What you’re looking for</h3>
+      <div class="fl"><span>Target roles</span><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><sc-for list="{{ ST.roles.items }}" as="c" hint-placeholder-count="2"><span class="chip-x">{{ c.label }}<button onClick="{{ c.remove }}" aria-label="Remove"><jt-icon name="x" size="11" stroke="2"></jt-icon></button></span></sc-for><input class="inp" value="{{ ST.roles.add.val }}" onChange="{{ ST.roles.add.onChange }}" onKeyDown="{{ ST.roles.add.onKey }}" placeholder="{{ ST.roles.add.ph }}" aria-label="Add target role" style="width:200px;height:26px"></div></div>
+      <div class="fl"><span>Locations</span><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><sc-for list="{{ ST.locs.items }}" as="c" hint-placeholder-count="2"><span class="chip-x">{{ c.label }}<button onClick="{{ c.remove }}" aria-label="Remove"><jt-icon name="x" size="11" stroke="2"></jt-icon></button></span></sc-for><input class="inp" value="{{ ST.locs.add.val }}" onChange="{{ ST.locs.add.onChange }}" onKeyDown="{{ ST.locs.add.onKey }}" placeholder="{{ ST.locs.add.ph }}" aria-label="Add location" style="width:200px;height:26px"></div></div>
+      <div class="frm">
+        <label class="fl"><span>Salary — minimum</span><input class="inp" type="number" value="{{ ST.salMin.val }}" onChange="{{ ST.salMin.onChange }}" placeholder="{{ ST.salMin.ph }}"></label>
+        <label class="fl"><span>Salary — target</span><input class="inp" type="number" value="{{ ST.salMax.val }}" onChange="{{ ST.salMax.onChange }}" placeholder="{{ ST.salMax.ph }}"></label>
+        <div class="fl"><span>Currency</span><button class="inp" onClick="{{ ST.curPop }}" style="text-align:left;display:flex;align-items:center;justify-content:space-between">{{ ST.currency }}<jt-icon name="chevron-down" size="13"></jt-icon></button></div>
+        <sc-for list="{{ ST.job }}" as="f" hint-placeholder-count="3"><label class="fl"><span>{{ f.label }}</span><input class="inp" type="{{ f.type }}" value="{{ f.val }}" onChange="{{ f.onChange }}" placeholder="{{ f.ph }}"></label></sc-for>
+        <div class="fl"><span>Default CV</span><button class="inp" onClick="{{ ST.cvPop }}" style="text-align:left;display:flex;align-items:center;justify-content:space-between;color:{{ ST.cvColor }}"><span class="ell">{{ ST.defaultCv }}</span><jt-icon name="chevron-down" size="13"></jt-icon></button></div>
+      </div>
+      <div class="help">The default CV is linked to new applications automatically.</div>
+    </section>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ ST.isPrefs }}">
+  <div class="sec">
+    <div><h2>Preferences</h2></div>
+    <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;border:0;padding:0"><div><h3>Appearance</h3><div class="help">System follows your OS setting. T toggles anywhere.</div></div><div class="seg"><sc-for list="{{ ST.themes }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.go }}" style="background:{{ o.bg }};color:{{ o.color }}"><jt-icon name="{{ o.icon }}" size="13"></jt-icon>{{ o.label }}</button></sc-for></div></div>
+    <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;border:0;padding:0"><div><h3>Start page</h3><div class="help">What opens when you launch JobTracker.</div></div><button class="btn" onClick="{{ ST.landPop }}">{{ ST.landing }}<jt-icon name="chevron-down" size="13"></jt-icon></button></div>
+    <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;border:0;padding:0"><div><h3>Quiet after</h3><div class="help">A thread waiting on them longer than this shows as Quiet and lands in your queue.</div></div><div style="display:flex;align-items:center;gap:8px"><div class="stp"><button onClick="{{ ST.qDec }}" aria-label="Fewer days">–</button><span>{{ ST.quiet }}</span><button onClick="{{ ST.qInc }}" aria-label="More days"><jt-icon name="plus" size="13"></jt-icon></button></div><span class="cn">days</span></div></div>
+    <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;border:0;padding:0"><div><h3>Dashboard layout</h3><div class="help">Customize it from the Dashboard itself. This puts the default widgets back.</div></div><button class="btn" onClick="{{ ST.resetDash }}"><jt-icon name="rotate-ccw" size="14"></jt-icon>Reset layout</button></div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ ST.isCal }}">
+  <div class="sec">
+    <div><h2>Calendar & targets</h2></div>
+    <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;border:0;padding:0"><div><h3>Visible hours</h3><div class="help">The time range shown in the Calendar and the routine editor.</div></div>
+      <div style="display:flex;align-items:center;gap:8px"><div class="stp"><button onClick="{{ ST.dsDec }}" aria-label="Earlier start">–</button><span style="min-width:52px">{{ ST.dayStart }}</span><button onClick="{{ ST.dsInc }}" aria-label="Later start"><jt-icon name="plus" size="13"></jt-icon></button></div><span class="cn">to</span><div class="stp"><button onClick="{{ ST.deDec }}" aria-label="Earlier end">–</button><span style="min-width:52px">{{ ST.dayEnd }}</span><button onClick="{{ ST.deInc }}" aria-label="Later end"><jt-icon name="plus" size="13"></jt-icon></button></div></div></div>
+    <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;border:0;padding:0"><div><h3>Week starts on</h3><div class="help">Calendar weeks, the Planner, weekly targets and reviews follow this.</div></div><div class="seg"><sc-for list="{{ ST.weekStarts }}" as="o" hint-placeholder-count="2"><button onClick="{{ o.go }}" style="background:{{ o.bg }};color:{{ o.color }}">{{ o.label }}</button></sc-for></div></div>
+    <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;border:0;padding:0"><div><h3>Default Calendar view</h3></div><div class="seg"><sc-for list="{{ ST.calViews }}" as="o" hint-placeholder-count="2"><button onClick="{{ o.go }}" style="background:{{ o.bg }};color:{{ o.color }}">{{ o.label }}</button></sc-for></div></div>
+    <section class="card">
+      <div class="ch"><span class="ct">Default weekly targets</span><span class="cn">each week can override these in the Planner</span></div>
+      <sc-for list="{{ ST.targets }}" as="t" hint-placeholder-count="3"><div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><span>{{ t.label }}</span><div class="stp"><button onClick="{{ t.dec }}" aria-label="Lower">–</button><span>{{ t.n }}</span><button onClick="{{ t.inc }}" aria-label="Raise"><jt-icon name="plus" size="13"></jt-icon></button></div></div></sc-for>
+    </section>
+    <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;border:0;padding:0"><div><h3>Weekly routine</h3><div class="help">The template that fills each new week with blocks.</div></div><button class="btn" onClick="{{ ST.openRoutine }}"><jt-icon name="calendar-range" size="14"></jt-icon>Edit routine</button></div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ ST.isSync }}">
+  <div class="sec">
+    <div><h2>Calendar sync</h2><div class="help">Put interviews and blocks in the calendar you already use, and see your busy times inside JobTracker’s Calendar. In this prototype connecting is simulated; the real app uses OAuth for Google and Microsoft and CalDAV for iCloud.</div></div>
+    <sc-for list="{{ ST.SY.providers }}" as="p" hint-placeholder-count="3">
+      <section class="card">
+        <div class="ch" style="height:auto;padding:12px 10px 12px 14px;flex-wrap:wrap">
+          <span style="width:30px;height:30px;border-radius:8px;background:var(--accent-bg);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center"><jt-icon name="calendar" size="15"></jt-icon></span>
+          <div style="flex:1;min-width:160px"><div class="ct">{{ p.name }}</div><div class="t2">{{ p.how }}</div></div>
+          <sc-if value="{{ p.notConnected }}"><button class="btn btn-p" onClick="{{ p.connect }}">Connect</button></sc-if>
+          <sc-if value="{{ p.connected }}"><span class="tag" style="background:var(--tg-green);color:var(--tg-green-fg)"><jt-icon name="check" size="11" stroke="2.5"></jt-icon>Connected</span><button class="btn btn-g" onClick="{{ p.syncNow }}"><jt-icon name="refresh-cw" size="13"></jt-icon>Sync now</button><button class="btn btn-g btn-d" onClick="{{ p.disconnect }}">Disconnect</button></sc-if>
+        </div>
+        <sc-if value="{{ p.connected }}">
+          <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;padding:8px 14px"><span class="t2">{{ p.email }} · calendar “{{ p.cal }}”</span><span class="cn">{{ p.last }}</span></div>
+          <sc-for list="{{ p.toggles }}" as="t" hint-placeholder-count="3"><div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;padding:8px 14px"><span>{{ t.label }}</span><button class="sw" onClick="{{ t.toggle }}" role="switch" aria-checked="{{ t.on }}" aria-label="{{ t.label }}" style="background:{{ t.swBg }}"><span style="left:{{ t.swX }}"></span></button></div></sc-for>
+        </sc-if>
+      </section>
+    </sc-for>
+    <section class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+      <div class="ct">Any other calendar</div>
+      <div class="help">Subscribe with this link in any calendar app that supports iCal feeds, or download a one-off file.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input class="inp" readonly="{{ true }}" value="{{ ST.SY.feed }}" aria-label="Subscribe link" style="flex:1;min-width:220px;font-family:ui-monospace,monospace;font-size:12px"><button class="btn" onClick="{{ ST.SY.copyLink }}"><jt-icon name="copy" size="14"></jt-icon>Copy</button><button class="btn" onClick="{{ ST.SY.ics }}"><jt-icon name="download" size="14"></jt-icon>Export .ics</button></div>
+    </section>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ ST.isRemind }}">
+  <div class="sec">
+    <div><h2>Reminders</h2><div class="help">Delivered as email and browser notifications once connected.</div></div>
+    <section class="card">
+      <sc-for list="{{ ST.toggles }}" as="t" hint-placeholder-count="4">
+        <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;padding:10px 14px"><div><div style="font-weight:500">{{ t.label }}</div><div class="help">{{ t.desc }}</div></div><button class="sw" onClick="{{ t.toggle }}" role="switch" aria-checked="{{ t.on }}" aria-label="{{ t.label }}" style="background:{{ t.swBg }}"><span style="left:{{ t.swX }}"></span></button></div>
+      </sc-for>
+    </section>
+    <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;border:0;padding:0"><div><h3>Digest time</h3></div><input class="inp" type="time" value="{{ ST.digestTime }}" onChange="{{ ST.onDigest }}" aria-label="Digest time" style="width:120px"></div>
+    <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;border:0;padding:0"><div><h3>Interview reminder</h3><div class="help">How long before a scheduled step.</div></div><div class="seg"><sc-for list="{{ ST.leads }}" as="o" hint-placeholder-count="4"><button onClick="{{ o.go }}" style="background:{{ o.bg }};color:{{ o.color }}">{{ o.label }}</button></sc-for></div></div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ ST.isKeys }}">
+  <div class="sec">
+    <div><h2>Keyboard shortcuts</h2><div class="help">Single keys work anywhere except while typing. ? opens this list.</div></div>
+    <sc-for list="{{ ST.keys }}" as="g" hint-placeholder-count="3">
+      <section class="card"><div class="ch"><span class="ct">{{ g.label }}</span></div>
+        <sc-for list="{{ g.keys }}" as="k" hint-placeholder-count="5"><div class="lrow" style="grid-template-columns:minmax(0,1fr) auto"><span>{{ k.d }}</span><span class="kbd" style="font-size:11.5px;padding:2px 7px">{{ k.k }}</span></div></sc-for>
+      </section>
+    </sc-for>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ ST.isData }}">
+  <div class="sec">
+    <div><h2>Data & backup</h2><div class="help" style="color:{{ ST.saveColor }}">{{ ST.saved }} · {{ ST.size }}</div></div>
+    <section class="card"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><sc-for list="{{ ST.counts }}" as="c" hint-placeholder-count="6"><div style="padding:12px 14px;border-right:1px solid var(--rule)"><div class="lbl">{{ c.label }}</div><div style="font-size:20px;font-weight:600;margin-top:2px">{{ c.n }}</div></div></sc-for></div></section>
+    <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;border:0;padding:0"><div><h3>Export</h3><div class="help">Everything — records, uploaded files, plans and settings — as one JSON file.</div></div><button class="btn" onClick="{{ ST.exportData }}"><jt-icon name="download" size="14"></jt-icon>Download backup</button></div>
+    <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;border:0;padding:0"><div><h3>Import</h3><div class="help">Replace your data with a backup file. You can undo right after.</div></div><label class="btn" style="cursor:pointer"><jt-icon name="upload" size="14"></jt-icon>Import backup<input type="file" accept="application/json,.json" onChange="{{ ST.importData }}" style="display:none"></label></div>
+    <section class="card" style="border-color:var(--danger-bg)">
+      <div class="ch"><span class="ct" style="color:var(--danger)">Danger zone</span></div>
+      <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;padding:10px 14px"><div><div style="font-weight:500">Reset to sample data</div><div class="help">Replace everything with the demo workspace.</div></div><button class="btn btn-d" onClick="{{ ST.reset }}">Reset</button></div>
+      <div class="lrow" style="grid-template-columns:minmax(0,1fr) auto;padding:10px 14px"><div><div style="font-weight:500">Delete all records</div><div class="help">Keeps your profile, settings, lists and fields.</div></div><button class="btn btn-d" onClick="{{ ST.wipe }}">Delete all</button></div>
+    </section>
+  </div>
+  </sc-if>
+  </div>
+</div>
+</sc-if>
+
+<!-- ================= FIELDS & LISTS ================= -->
+<sc-if value="{{ isSchema }}">
+<div class="split" style="flex:1;min-height:0;display:flex">
+  <nav class="side" aria-label="Fields and lists sections">
+    <sc-for list="{{ SC.secs }}" as="x" hint-placeholder-count="5"><button onClick="{{ x.go }}" style="background:{{ x.bg }};color:{{ x.color }}"><jt-icon name="{{ x.icon }}" size="15"></jt-icon>{{ x.label }}</button></sc-for>
+  </nav>
+  <div class="inset" style="flex:1;min-width:0;overflow:auto">
+
+  <sc-if value="{{ SC.isTags }}">
+  <div class="sec">
+    <div><h2>Tags</h2><div class="help">Rename a tag and it changes everywhere. Rename it to an existing tag to merge the two.</div></div>
+    <section class="card">
+      <div class="lrow" style="grid-template-columns:28px minmax(0,1fr) 90px 70px 32px;min-height:34px"><span></span><span class="lbl">Name</span><span class="lbl">Color</span><span class="lbl">Used on</span><span></span></div>
+      <sc-for list="{{ SC.tags }}" as="t" hint-placeholder-count="6">
+        <div class="lrow hov" style="grid-template-columns:28px minmax(0,1fr) 90px 70px 32px">
+          <button onClick="{{ t.colorPop }}" title="Change color" aria-label="Change color" style="width:18px;height:18px;border-radius:50%;border:0;background:{{ t.fg }}"></button>
+          <div style="display:flex;align-items:center;gap:8px;min-width:0"><input class="ghost" aria-label="Tag name" value="{{ t.e.val }}" onChange="{{ t.e.onChange }}" onBlur="{{ t.e.onBlur }}" onKeyDown="{{ t.e.onKey }}" style="margin:0;max-width:220px"><span class="tag" style="background:{{ t.bg }};color:{{ t.fg }}">{{ t.label }}</span></div>
+          <button class="pv" onClick="{{ t.colorPop }}" style="margin-left:-8px;font-size:12.5px;color:var(--muted)">{{ t.color }}</button>
+          <span class="cn">{{ t.n }}</span>
+          <button class="ib hx" onClick="{{ t.del }}" title="Delete tag" aria-label="Delete tag" style="width:26px;height:26px"><jt-icon name="trash-2" size="14"></jt-icon></button>
+        </div>
+      </sc-for>
+      <div style="padding:10px 12px"><input class="inp" value="{{ SC.tagAdd.val }}" onChange="{{ SC.tagAdd.onChange }}" onKeyDown="{{ SC.tagAdd.onKey }}" placeholder="{{ SC.tagAdd.ph }}" aria-label="New tag" style="max-width:280px"></div>
+    </section>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ SC.isStages }}">
+  <div class="sec">
+    <div><h2>Pipeline stages</h2><div class="help">The columns of your Pipeline, in order. The category decides whether an application is open, in process, or closed.</div></div>
+    <section class="card">
+      <div class="lrow" style="grid-template-columns:16px minmax(0,1fr) 120px 80px 64px 32px;min-height:34px"><span></span><span class="lbl">Stage</span><span class="lbl">Category</span><span class="lbl">Applications</span><span class="lbl">Order</span><span></span></div>
+      <sc-for list="{{ SC.stages }}" as="t" hint-placeholder-count="8">
+        <div class="lrow hov" style="grid-template-columns:16px minmax(0,1fr) 120px 80px 64px 32px">
+          <span class="dot" style="background:{{ t.dotBg }};border-color:{{ t.dotBd }}"></span>
+          <input class="ghost" aria-label="Stage name" value="{{ t.e.val }}" onChange="{{ t.e.onChange }}" onBlur="{{ t.e.onBlur }}" onKeyDown="{{ t.e.onKey }}" style="margin:0;max-width:260px">
+          <button class="pv" onClick="{{ t.catPop }}" style="margin-left:-8px">{{ t.cat }}<jt-icon name="chevron-down" size="12"></jt-icon></button>
+          <span class="cn">{{ t.n }}</span>
+          <div style="display:flex"><sc-if value="{{ t.canUp }}"><button class="ib" onClick="{{ t.up }}" title="Move up" aria-label="Move up" style="width:26px;height:26px"><jt-icon name="arrow-up" size="13"></jt-icon></button></sc-if><sc-if value="{{ t.canDown }}"><button class="ib" onClick="{{ t.down }}" title="Move down" aria-label="Move down" style="width:26px;height:26px"><jt-icon name="arrow-down" size="13"></jt-icon></button></sc-if></div>
+          <button class="ib hx" onClick="{{ t.del }}" title="Delete stage" aria-label="Delete stage" style="width:26px;height:26px"><jt-icon name="trash-2" size="14"></jt-icon></button>
+        </div>
+      </sc-for>
+      <div style="padding:10px 12px"><input class="inp" value="{{ SC.stageAdd.val }}" onChange="{{ SC.stageAdd.onChange }}" onKeyDown="{{ SC.stageAdd.onKey }}" placeholder="{{ SC.stageAdd.ph }}" aria-label="New stage" style="max-width:280px"></div>
+    </section>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ SC.isLists }}">
+  <div class="sec">
+    <div><h2>Lists</h2><div class="help">The choices offered in menus. Renaming a value updates every record that uses it; removing one moves those records to another value.</div></div>
+    <sc-for list="{{ SC.lists }}" as="L" hint-placeholder-count="5">
+      <section class="card">
+        <div class="ch" style="height:auto;padding:10px 14px;flex-wrap:wrap"><span class="ct">{{ L.label }}</span><span class="cn">{{ L.desc }}</span></div>
+        <sc-for list="{{ L.items }}" as="t" hint-placeholder-count="4">
+          <div class="lrow hov" style="grid-template-columns:minmax(0,1fr) 80px 64px 32px">
+            <input class="ghost" aria-label="Value" value="{{ t.e.val }}" onChange="{{ t.e.onChange }}" onBlur="{{ t.e.onBlur }}" onKeyDown="{{ t.e.onKey }}" style="margin:0;max-width:280px">
+            <span class="cn">{{ t.n }} used</span>
+            <div style="display:flex"><sc-if value="{{ t.canUp }}"><button class="ib" onClick="{{ t.up }}" title="Move up" aria-label="Move up" style="width:26px;height:26px"><jt-icon name="arrow-up" size="13"></jt-icon></button></sc-if><sc-if value="{{ t.canDown }}"><button class="ib" onClick="{{ t.down }}" title="Move down" aria-label="Move down" style="width:26px;height:26px"><jt-icon name="arrow-down" size="13"></jt-icon></button></sc-if></div>
+            <button class="ib hx" onClick="{{ t.del }}" title="Remove" aria-label="Remove value" style="width:26px;height:26px"><jt-icon name="trash-2" size="14"></jt-icon></button>
+          </div>
+        </sc-for>
+        <div style="padding:8px 12px"><input class="inp" value="{{ L.add.val }}" onChange="{{ L.add.onChange }}" onKeyDown="{{ L.add.onKey }}" placeholder="{{ L.add.ph }}" aria-label="Add value" style="max-width:240px;height:28px"></div>
+      </section>
+    </sc-for>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ SC.isFields }}">
+  <div class="sec" style="max-width:900px">
+    <div><h2>Custom fields</h2><div class="help">Add your own properties to any record type. They appear in the record’s side panel; turn on “Table” to add a column to its list.</div></div>
+    <div class="seg" style="align-self:flex-start"><sc-for list="{{ SC.ents }}" as="o" hint-placeholder-count="5"><button onClick="{{ o.go }}" style="background:{{ o.bg }};color:{{ o.color }}">{{ o.label }}</button></sc-for></div>
+    <section class="card">
+      <div class="lrow" style="grid-template-columns:minmax(0,1fr) 130px 80px 64px 64px 32px;min-height:34px"><span class="lbl">Field</span><span class="lbl">Type</span><span class="lbl">Values</span><span class="lbl">Table</span><span class="lbl">Order</span><span></span></div>
+      <sc-for list="{{ SC.fields }}" as="f" hint-placeholder-count="3">
+        <div class="lrow hov" style="grid-template-columns:minmax(0,1fr) 130px 80px 64px 64px 32px;align-items:start;padding-top:8px;padding-bottom:8px">
+          <div style="min-width:0;display:flex;flex-direction:column;gap:6px">
+            <input class="ghost" aria-label="Field name" value="{{ f.e.val }}" onChange="{{ f.e.onChange }}" onBlur="{{ f.e.onBlur }}" onKeyDown="{{ f.e.onKey }}" style="margin:0;max-width:280px;font-weight:500">
+            <sc-if value="{{ f.isSelect }}"><div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center"><sc-for list="{{ f.opts }}" as="o" hint-placeholder-count="3"><span class="chip-x">{{ o.label }}<button onClick="{{ o.remove }}" aria-label="Remove option"><jt-icon name="x" size="11" stroke="2"></jt-icon></button></span></sc-for><input class="inp" value="{{ f.optAdd.val }}" onChange="{{ f.optAdd.onChange }}" onKeyDown="{{ f.optAdd.onKey }}" placeholder="{{ f.optAdd.ph }}" aria-label="Add option" style="width:130px;height:24px;font-size:12px"></div></sc-if>
+          </div>
+          <button class="pv" onClick="{{ f.typePop }}" style="margin-left:-8px">{{ f.typeLabel }}<jt-icon name="chevron-down" size="12"></jt-icon></button>
+          <span class="cn" style="padding-top:6px">{{ f.n }}</span>
+          <div style="padding-top:5px"><button class="sw" onClick="{{ f.toggleTable }}" role="switch" aria-checked="{{ f.on }}" aria-label="Show as table column" style="background:{{ f.swBg }}"><span style="left:{{ f.swX }}"></span></button></div>
+          <div style="display:flex"><sc-if value="{{ f.canUp }}"><button class="ib" onClick="{{ f.up }}" title="Move up" aria-label="Move up" style="width:26px;height:26px"><jt-icon name="arrow-up" size="13"></jt-icon></button></sc-if><sc-if value="{{ f.canDown }}"><button class="ib" onClick="{{ f.down }}" title="Move down" aria-label="Move down" style="width:26px;height:26px"><jt-icon name="arrow-down" size="13"></jt-icon></button></sc-if></div>
+          <button class="ib hx" onClick="{{ f.del }}" title="Delete field" aria-label="Delete field" style="width:26px;height:26px"><jt-icon name="trash-2" size="14"></jt-icon></button>
+        </div>
+      </sc-for>
+      <sc-if value="{{ SC.noFields }}"><div style="padding:16px 14px;color:var(--muted)">No custom fields here yet.</div></sc-if>
+      <div style="padding:10px 12px"><input class="inp" value="{{ SC.fieldAdd.val }}" onChange="{{ SC.fieldAdd.onChange }}" onKeyDown="{{ SC.fieldAdd.onKey }}" placeholder="{{ SC.fieldAdd.ph }}" aria-label="New field" style="max-width:280px"></div>
+    </section>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ SC.isSystem }}">
+  <div class="sec">
+    <div><h2>Built-in</h2><div class="help">These drive JobTracker’s automatic logic, so they can’t be edited.</div></div>
+    <sc-for list="{{ SC.sys }}" as="L" hint-placeholder-count="4">
+      <section class="card" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;align-items:center;gap:8px"><jt-icon name="lock" size="13"></jt-icon><span class="ct">{{ L.label }}</span></div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap"><sc-for list="{{ L.items }}" as="x" hint-placeholder-count="4"><span class="chip">{{ x }}</span></sc-for></div>
+        <div class="help">{{ L.why }}</div>
+      </section>
+    </sc-for>
+  </div>
+  </sc-if>
+  </div>
+</div>
+</sc-if>
+
+  </div>
+</main>
+
+<nav class="tabbar" aria-label="Main">
+  <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5"><button onClick="{{ t.go }}" style="color:{{ t.color }}"><jt-icon name="{{ t.icon }}" size="20"></jt-icon>{{ t.label }}</button></sc-for>
+</nav>
+<sc-if value="{{ moreOpen }}">
+  <div onClick="{{ closeMore }}" style="position:absolute;inset:0;z-index:60;background:var(--scrim);display:flex;align-items:flex-end">
+    <div onClick="{{ stop }}" role="dialog" aria-label="More" style="width:100%;max-height:80vh;overflow:auto;background:var(--surface);border-radius:16px 16px 0 0;padding:8px 10px calc(14px + env(safe-area-inset-bottom))">
+      <div style="width:36px;height:4px;border-radius:2px;background:var(--rule-strong);margin:4px auto 10px"></div>
+      <button onClick="{{ user.open }}" style="display:flex;align-items:center;gap:10px;width:100%;padding:8px;border:0;background:transparent;text-align:left;border-radius:10px"><span class="av" style="width:36px;height:36px">{{ user.initials }}</span><div style="flex:1;min-width:0"><div style="font-weight:600">{{ user.name }}</div><div class="t2">{{ user.title }} · Profile</div></div><jt-icon name="chevron-right" size="16"></jt-icon></button>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px">
+        <sc-for list="{{ moreItems }}" as="it" hint-placeholder-count="9"><button onClick="{{ it.go }}" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border:1px solid var(--rule);border-radius:12px;background:var(--bg);color:var(--text);font-size:12px;font-weight:500"><span style="color:{{ it.ic }};display:inline-flex"><jt-icon name="{{ it.icon }}" size="20"></jt-icon></span>{{ it.label }}</button></sc-for>
+      </div>
+      <button onClick="{{ toggleTheme }}" style="display:flex;align-items:center;gap:10px;width:100%;padding:12px 8px;margin-top:8px;border:0;background:transparent;color:var(--muted);text-align:left"><jt-icon name="{{ themeIcon }}" size="16"></jt-icon>{{ themeTip }}</button>
+    </div>
+  </div>
+</sc-if>
+<sc-if value="{{ inboxOpen }}">
+  <div onClick="{{ IN.close }}" style="position:absolute;inset:0;z-index:57"></div>
+  <div class="inbox" role="dialog" aria-label="Notifications">
+    <div style="display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;border-bottom:1px solid var(--rule)"><span style="font-weight:600;flex:1">Notifications</span><div class="seg"><sc-for list="{{ IN.tabs }}" as="t" hint-placeholder-count="2"><button onClick="{{ t.go }}" style="background:{{ t.bg }};color:{{ t.color }}">{{ t.label }}</button></sc-for></div></div>
+    <div style="overflow:auto;flex:1;min-height:0">
+      <sc-for list="{{ IN.items }}" as="n" hint-placeholder-count="5">
+        <div class="ni hov" onClick="{{ n.open }}" role="button" style="background:{{ n.bg }}">
+          <span style="width:30px;height:30px;border-radius:50%;background:var(--surface2);color:var(--muted);display:inline-flex;align-items:center;justify-content:center"><jt-icon name="{{ n.icon }}" size="14"></jt-icon></span>
+          <div style="min-width:0"><div style="display:flex;gap:6px;align-items:baseline"><span class="ell" style="font-weight:{{ n.fw }};flex:1">{{ n.title }}</span><span class="cn" style="font-size:11px;white-space:nowrap">{{ n.when }}</span></div><div class="t2" style="white-space:normal">{{ n.sub }}</div><div class="cn" style="font-size:11px;margin-top:2px">{{ n.kind }}</div></div>
+          <div style="display:flex;flex-direction:column;gap:2px;align-items:center"><sc-if value="{{ n.unread }}"><span style="width:8px;height:8px;border-radius:50%;background:var(--accent);margin:4px 0"></span></sc-if><button class="ib hx" onClick="{{ n.toggleRead }}" title="{{ n.readTip }}" aria-label="{{ n.readTip }}" style="width:24px;height:24px"><jt-icon name="check" size="13"></jt-icon></button><button class="ib hx" onClick="{{ n.dismiss }}" title="Dismiss" aria-label="Dismiss" style="width:24px;height:24px"><jt-icon name="x" size="13" stroke="2"></jt-icon></button></div>
+        </div>
+      </sc-for>
+      <sc-if value="{{ IN.none }}"><div style="padding:28px 16px;text-align:center;color:var(--muted)">You’re all caught up.</div></sc-if>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid var(--rule)"><button class="btn btn-g" onClick="{{ IN.markAll }}"><jt-icon name="check" size="13"></jt-icon>Mark all read</button><div style="flex:1"></div><button class="btn btn-g" onClick="{{ IN.settings }}"><jt-icon name="settings" size="13"></jt-icon>Reminder settings</button></div>
+  </div>
+</sc-if>
+
+<!-- ================= OVERLAYS ================= -->
+<sc-if value="{{ hasToast }}">
+  <div role="status" style="position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:9px;background:var(--surface);box-shadow:var(--shadow);font-size:12.5px;white-space:nowrap"><span style="color:var(--good);display:inline-flex"><jt-icon name="circle-check" size="15"></jt-icon></span>{{ toast }}<sc-if value="{{ hasUndo }}"><button onClick="{{ undo }}" style="margin-left:6px;border:0;background:var(--hover2);color:var(--text);font-weight:600;font-size:12.5px;padding:3px 10px;border-radius:6px">Undo</button></sc-if></div>
+</sc-if>
+
+<sc-if value="{{ palette }}">
+  <div class="scrim" onClick="{{ pal.close }}">
+    <div class="modal" onClick="{{ stop }}" role="dialog" aria-label="Command palette">
+      <div style="display:flex;align-items:center;gap:10px;padding:0 16px;height:52px;border-bottom:1px solid var(--rule)"><span style="color:var(--faint);display:inline-flex"><jt-icon name="search" size="16"></jt-icon></span><input ref="{{ palRef }}" value="{{ pal.q }}" onChange="{{ pal.onQ }}" onKeyDown="{{ pal.onKey }}" placeholder="Search records, create, or jump to…" aria-label="Command" style="flex:1;border:0;background:transparent;font-size:15px;min-width:0"><span class="kbd">Esc</span></div>
+      <div style="overflow:auto;padding:6px">
+        <sc-for list="{{ pal.rows }}" as="r" hint-placeholder-count="8">
+          <sc-if value="{{ r.header }}"><div class="ph">{{ r.label }}</div></sc-if>
+          <sc-if value="{{ r.item }}">
+            <button class="pi" onClick="{{ r.run }}" onMouseEnter="{{ r.hover }}" style="background:{{ r.bg }};height:36px;box-shadow:inset 2px 0 0 {{ r.bar }}">
+              <span style="color:var(--muted);display:inline-flex"><jt-icon name="{{ r.icon }}" size="15"></jt-icon></span>
+              <span class="ell">{{ r.label }}</span><span class="t2" style="flex:1">{{ r.sub }}</span>
+              <sc-if value="{{ r.hasKbd }}"><span class="kbd">{{ r.kbd }}</span></sc-if>
+            </button>
+          </sc-if>
+        </sc-for>
+        <sc-if value="{{ pal.empty }}"><div style="padding:24px;text-align:center;color:var(--muted)">No matches</div></sc-if>
+      </div>
+      <div style="display:flex;gap:14px;padding:8px 16px;border-top:1px solid var(--rule);font-size:11.5px;color:var(--faint)"><span><span class="kbd">↑↓</span> navigate</span><span><span class="kbd">Enter</span> run</span><span><span class="kbd">Ctrl K</span> toggle</span></div>
+    </div>
+  </div>
+</sc-if>
+
+<sc-if value="{{ hasConfirm }}">
+  <div class="scrim" onClick="{{ confirm.no }}" style="padding-top:18vh">
+    <div class="modal" onClick="{{ stop }}" role="alertdialog" aria-label="{{ confirm.title }}" style="width:min(440px,100%)">
+      <div style="padding:18px 20px 6px;display:flex;gap:12px;align-items:flex-start">
+        <span style="width:34px;height:34px;border-radius:50%;background:var(--danger-bg);color:var(--danger);display:inline-flex;align-items:center;justify-content:center;flex:none"><jt-icon name="trash-2" size="16"></jt-icon></span>
+        <div><div style="font-weight:600;font-size:15px">{{ confirm.title }}</div><div class="help" style="margin-top:4px">{{ confirm.body }}</div></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;padding:14px 16px"><button class="btn" onClick="{{ confirm.no }}">Cancel</button><button class="btn" onClick="{{ confirm.yes }}" autoFocus="{{ true }}" style="background:var(--danger);color:#fff;border-color:transparent">{{ confirm.ok }}</button></div>
+    </div>
+  </div>
+</sc-if>
+
+<sc-if value="{{ hasGallery }}">
+  <div class="scrim" onClick="{{ gallery.close }}" style="padding-top:8vh">
+    <div class="modal" onClick="{{ stop }}" role="dialog" aria-label="Add a widget" style="width:min(760px,100%);max-height:84vh">
+      <div style="display:flex;align-items:center;gap:8px;padding:0 10px 0 18px;height:52px;border-bottom:1px solid var(--rule)"><span style="font-weight:600;font-size:14px;flex:1">Add a widget</span><button class="ib" onClick="{{ gallery.close }}" aria-label="Close"><jt-icon name="x" size="16" stroke="2"></jt-icon></button></div>
+      <div style="overflow:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">
+        <sc-for list="{{ gallery.items }}" as="g" hint-placeholder-count="12">
+          <button onClick="{{ g.add }}" class="card" style="display:flex;flex-direction:column;gap:6px;padding:12px 14px;text-align:left;background:var(--bg)" style-hover="border-color:var(--accent)">
+            <span style="display:flex;align-items:center;gap:8px"><span style="width:28px;height:28px;border-radius:7px;background:var(--accent-bg);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center"><jt-icon name="{{ g.icon }}" size="15"></jt-icon></span><span style="font-weight:600;flex:1">{{ g.name }}</span><sc-if value="{{ g.on }}"><span class="chip" style="height:18px">on dashboard</span></sc-if></span>
+            <span class="help">{{ g.desc }}</span>
+            <span class="cn" style="font-size:11.5px">{{ g.size }}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+</sc-if>
+
+<sc-if value="{{ log }}">
+  <div class="scrim" onClick="{{ log.close }}">
+    <div class="modal" onClick="{{ stop }}" role="dialog" aria-label="Log interaction" style="width:min(560px,100%)">
+      <div style="display:flex;align-items:center;gap:8px;padding:0 10px 0 18px;height:50px;border-bottom:1px solid var(--rule)"><span style="font-weight:600;font-size:14px;flex:1">Log interaction</span><button class="ib" onClick="{{ log.close }}" aria-label="Close"><jt-icon name="x" size="16" stroke="2"></jt-icon></button></div>
+      <div style="padding:16px 18px;display:flex;flex-direction:column;gap:14px;overflow:auto">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <button onClick="{{ log.contactPop }}" class="card" style="display:flex;align-items:center;gap:10px;padding:10px 12px;text-align:left;background:var(--bg)"><jt-icon name="user" size="16"></jt-icon><div style="min-width:0"><div class="t1" style="color:{{ log.contactColor }}">{{ log.contact }}</div><div class="t2">{{ log.contactSub }}</div></div></button>
+          <button onClick="{{ log.appPop }}" class="card" style="display:flex;align-items:center;gap:10px;padding:10px 12px;text-align:left;background:var(--bg)"><jt-icon name="briefcase" size="16"></jt-icon><div style="min-width:0"><div class="t1" style="color:{{ log.appColor }}">{{ log.app }}</div><div class="t2">{{ log.appSub }}</div></div></button>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="lbl" style="width:64px">Type</span><div class="seg"><sc-for list="{{ log.types }}" as="t" hint-placeholder-count="4"><button onClick="{{ t.pick }}" style="background:{{ t.bg }};color:{{ t.color }}"><jt-icon name="{{ t.icon }}" size="13"></jt-icon>{{ t.label }}</button></sc-for></div></div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="lbl" style="width:64px">Who</span><div class="seg"><sc-for list="{{ log.whos }}" as="t" hint-placeholder-count="2"><button onClick="{{ t.pick }}" style="background:{{ t.bg }};color:{{ t.color }}">{{ t.label }}</button></sc-for></div></div>
+        <textarea class="ta" value="{{ log.text }}" onChange="{{ log.onText }}" placeholder="What happened? (optional)" aria-label="Summary" style="min-height:80px"></textarea>
+        <sc-if value="{{ log.showFu }}"><button onClick="{{ log.toggleFu }}" style="display:flex;align-items:center;gap:8px;border:0;background:transparent;padding:0;align-self:flex-start"><span class="cb" style="border-color:{{ log.cbBd }};background:{{ log.cbBg }}"><sc-if value="{{ log.isFu }}"><jt-icon name="check" size="11" stroke="3"></jt-icon></sc-if></span>This is a follow-up nudge</button></sc-if>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="lbl" style="width:64px">Follow up</span><div class="seg"><sc-for list="{{ log.fus }}" as="t" hint-placeholder-count="4"><button onClick="{{ t.pick }}" style="background:{{ t.bg }};color:{{ t.color }}">{{ t.label }}</button></sc-for></div></div>
+        <div style="padding:10px 12px;border-radius:8px;background:var(--hover);border:1px solid var(--rule);display:flex;flex-direction:column;gap:4px;font-size:12.5px"><span>{{ log.result }}</span><sc-if value="{{ log.hasCounts }}"><span style="color:var(--accent-ink)">{{ log.counts }}</span></sc-if></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--rule)"><span class="cn" style="flex:1">Ctrl Enter to save</span><button class="btn" onClick="{{ log.close }}">Cancel</button><button class="btn btn-p" onClick="{{ log.save }}">Save</button></div>
+    </div>
+  </div>
+</sc-if>
+
+<sc-if value="{{ pop }}">
+  <div onClick="{{ closePop }}" style="position:absolute;inset:0;z-index:55"></div>
+  <div class="pop" style="left:{{ pop.x }}px;top:{{ pop.top }};bottom:{{ pop.bot }};width:{{ pop.w }}px">
+    <sc-if value="{{ pop.search }}"><input ref="{{ popRef }}" class="inp" value="{{ pop.q }}" onChange="{{ pop.onQ }}" onKeyDown="{{ pop.onKey }}" placeholder="{{ pop.ph }}" aria-label="{{ pop.ph }}" style="margin-bottom:4px;height:30px"></sc-if>
+    <sc-for list="{{ popItems }}" as="p" hint-placeholder-count="4">
+      <sc-if value="{{ p.header }}"><div class="ph">{{ p.label }}</div></sc-if>
+      <sc-if value="{{ p.item }}">
+        <button class="pi" onClick="{{ p.run }}" style="color:{{ p.color }}">
+          <sc-if value="{{ p.hasIcon }}"><span style="color:inherit;opacity:.75;display:inline-flex"><jt-icon name="{{ p.icon }}" size="14"></jt-icon></span></sc-if>
+          <sc-if value="{{ p.hasSwatch }}"><span style="width:12px;height:12px;border-radius:50%;flex:none;background:{{ p.swatch }}"></span></sc-if>
+          <span class="ell">{{ p.label }}</span><span class="t2" style="flex:1">{{ p.sub }}</span>
+          <sc-if value="{{ p.on }}"><span style="color:var(--accent-ink);display:inline-flex"><jt-icon name="check" size="14" stroke="2.5"></jt-icon></span></sc-if>
+        </button>
+      </sc-if>
+    </sc-for>
+    <sc-if value="{{ popEmpty }}"><div style="padding:10px 8px;color:var(--faint);font-size:12.5px">No matches</div></sc-if>
+  </div>
+</sc-if>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;theme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;dark&quot;,&quot;light&quot;],&quot;default&quot;:&quot;dark&quot;,&quot;tsType&quot;:&quot;'dark'|'light'&quot;,&quot;section&quot;:&quot;Look&quot;},&quot;quietDays&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;min&quot;:2,&quot;max&quot;:30,&quot;default&quot;:7,&quot;unit&quot;:&quot;days&quot;,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Behavior&quot;},&quot;screen&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;dashboard&quot;,&quot;pipeline&quot;,&quot;planner&quot;,&quot;list&quot;,&quot;app&quot;,&quot;contact&quot;,&quot;org&quot;,&quot;doc&quot;,&quot;project&quot;,&quot;stats&quot;],&quot;default&quot;:&quot;dashboard&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Start&quot;},&quot;entity&quot;:{&quot;editor&quot;:null,&quot;default&quot;:&quot;contacts&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;recId&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;string&quot;},&quot;plannerMode&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;string&quot;},&quot;listView&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;string&quot;},&quot;palette&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;boolean&quot;},&quot;paletteQuery&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;string&quot;},&quot;openLog&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;boolean&quot;},&quot;selectBlock&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;boolean&quot;},&quot;embedded&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;boolean&quot;},&quot;keys&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;boolean&quot;}}">
+class Component extends DCLogic {
+  state = { db:null, tick:0, screen:this.props.screen||'dashboard', entity:this.props.entity||'contacts', recId:this.props.recId||null, theme:this.props.theme||'dark', layout:null,
+    plannerMode:this.props.plannerMode||'week', plannerDay:'2026-11-11', weekStart:'2026-11-09', sel:null, palette:!!this.props.palette, pq:this.props.paletteQuery||'', pi:0,
+    log:null, pop:null, tk:{}, saved:{}, toast:null, overCol:null, dragId:null, inlineAdd:null, addVal:'', w:1400, hist:[], comp:{type:'message',who:'me',text:'',contactId:null},
+    taskText:'', dayTask:null, dayTaskText:'', qf:'all', stageAdd:false, stageText:'' };
+  rootRef = React.createRef(); mainRef = React.createRef(); gridRef = React.createRef(); palRef = React.createRef(); popRef = React.createRef(); searchRef = React.createRef();
+  componentDidMount() {
+    const u = p => new URL(p, document.baseURI).href;
+    Promise.resolve([window.JT.M, window.JT.A, window.JT.V, window.JT.X, window.JT.Y]).then(([M, A, V, X, Y]) => {
+      this.M = M; A.install(this); V.install(this); X.install(this); Y.install(this);
+      this.setState({ db: this.loadDb() }, () => { this.afterLoad(); if (this.props.listView) this.setTk(this.state.screen === 'pipeline' ? 'pipeline' : this.state.entity, { view: this.props.listView }, true); });
+    }).catch(e => console.error('JobTracker load failed', e));
+  }
+  componentDidUpdate() { const P = this.__jtPP || { ...this.props }, S = this.__jtPS || { ...this.state }; this.__jtPP = { ...this.props }; this.__jtPS = { ...this.state }; if (this.onUpdate) this.onUpdate(P, S); }
+  componentWillUnmount() { if (this.teardown) this.teardown(); }
+  renderVals() {
+    if (!this.state.db || !this.buildVals) return { ready:false, rootRef:this.rootRef, theme:this.state.theme, rootH:this.props.embedded ? '100%' : '100vh' };
+    const v = this.buildVals();
+    if (v.coll && v.coll.kcols) v.coll.kcols.forEach(k => { k.notStage = !k.isStage; });
+    v.railBd = v.railBd === '0' ? '0' : '1px solid var(--rule)'; v.railBt = v.railBt === '0' ? '0' : '1px solid var(--rule)';
+    if (v.pop) { v.pop.top = v.pop.top || 'auto'; v.pop.bot = v.pop.bot || 'auto'; }
+    return v;
+  }
+}
+</script>
+</body>
+</html>
