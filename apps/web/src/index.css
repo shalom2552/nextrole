@@ -254,6 +254,12 @@
     --spacing-input-date: 12rem;
     --spacing-input-datetime: 14rem;
     --spacing-input-choice: 12rem;
+    /* A text input's height and corner (an input group's too); a text area's least height and padding. */
+    --spacing-input: 1.875rem;
+    --radius-input: 0.375rem;
+    --spacing-textarea: 5.625rem;
+    --spacing-textarea-x: 0.75rem;
+    --spacing-textarea-y: 0.625rem;
     /* Loading placeholders, by what they stand in for. */
     --spacing-loading-row: 2rem;
     --spacing-loading-card: 10rem;
@@ -397,6 +403,39 @@
     width: max-content;
     max-width: calc(100vw - 2 * var(--spacing-page));
     translate: -50% 0;
+}
+
+/* Text inputs, text areas and input groups on the page's own fill, with a stronger border while pointed at and the
+   accent's ring while focused. Unlayered, so it wins over the generated pieces' classes; an invalid or disabled control
+   keeps its own look, and an inline field keeps the size its place gives it. */
+:is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"]):not(:disabled, :has(:disabled)) {
+    background-color: var(--background);
+}
+:is([data-slot="input"], [data-slot="input-group"]):not([data-slot="inline-field"] *) {
+    height: var(--spacing-input);
+}
+:is([data-slot="input"], [data-slot="input-group"]) {
+    border-radius: var(--radius-input);
+}
+[data-slot="textarea"]:not([data-slot="inline-field"] *) {
+    min-height: var(--spacing-textarea);
+    padding: var(--spacing-textarea-y) var(--spacing-textarea-x);
+}
+[data-slot="textarea"] {
+    border-radius: var(--radius-frame);
+}
+:is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group-control"])::placeholder {
+    color: var(--faint);
+}
+:is([data-slot="input"], [data-slot="input-group"]):not(:disabled, :has(:disabled), [aria-invalid="true"], :has([aria-invalid="true"])):hover {
+    border-color: var(--rule-strong);
+}
+:is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"]:has([data-slot="input-group-control"])):not(
+        [aria-invalid="true"],
+        :has([aria-invalid="true"])
+    ):focus-within {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 var(--spacing-focus-ring) var(--primary-tint);
 }
 
 /* An inline field's control (`InlineField`) reads as plain text: no border, fill or ring until pointed at (a soft fill)
