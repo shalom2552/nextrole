@@ -228,14 +228,18 @@
     --spacing-more-item-x: 0.375rem;
     --spacing-more-item-y: 0.875rem;
     --radius-more-item: 0.75rem;
+    /* Room kept around controls inside a box that clips (a sideways scroller), so their focus ring shows whole. */
+    --spacing-focus-ring: 3px;
     /* A row's actions while the row is neither pointed at nor focused (`row-idle`). */
     --opacity-idle: 40%;
     /* A control that cannot be used now. */
     --opacity-disabled: 50%;
-    /* An Option list row: the name's least width and the widest its badge preview gets; the add input's greatest width. */
+    /* An Option list row: the name's least width and its badge preview's column, the same in every list so names and
+       the add input end in one place (none below `sm`, see `:root` below). The add input runs under the move and color
+       buttons, so its text starts that far in (plus the generated Input's own `px-2.5`), under the names. */
     --spacing-option-name-min: 6rem;
-    --spacing-option-badge: 12rem;
-    --spacing-option-add: 17.5rem;
+    --spacing-option-badge: 9rem;
+    --spacing-option-add-indent: calc(2 * var(--spacing-hit) + 2 * var(--spacing-option-columns) + --spacing(2.5));
     /* A link's trailing icon (`UrlLink`) and its gap to the text. */
     --spacing-icon: 0.875rem;
     --spacing-inline: 0.25rem;
@@ -259,6 +263,10 @@
 :root {
     @variant sm {
         --spacing-page: 1.5rem;
+    }
+    /* A phone's option rows leave the badge preview out, keeping the room for the name. */
+    @variant max-sm {
+        --spacing-option-badge: 0rem;
     }
     /* A phone's page title reads a step larger, as its bar holds less, and its toasts sit above its tab bar. */
     @variant max-md {

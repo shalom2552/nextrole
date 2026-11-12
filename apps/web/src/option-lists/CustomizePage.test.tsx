@@ -1,5 +1,5 @@
 import { defineEntityType, entityTypes, organizationTypesList, optionLists, paletteList } from "@jobtracker/shared";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
@@ -112,19 +112,24 @@ test("every option list is on the page: the Palette on Colors, the rest through 
   expect(onLists).toContain(organizationTypesList.slug);
 });
 
-test("edits wait for Save, then go as one save of the whole list", async () => {
+const nameBox = (card: HTMLElement, index: number) => within(card).getAllByRole("textbox", { name: "Name" })[index] as HTMLInputElement;
+
+function rename(card: HTMLElement, index: number, name: string) {
+  const box = nameBox(card, index);
+  box.focus();
+  fireEvent.change(box, { target: { value: name } });
+  fireEvent.keyDown(box, { key: "Enter" });
+}
+
+const toastOf = async (label: string) => (await screen.findByText(label)).closest("li") as HTMLElement;
+
+test("a rename saves on Enter, as one save of the whole list, with no Save button", async () => {
   const palette = await openColors();
-  const save = within(palette).getByRole("button", { name: "Save" });
-  expect(save).toHaveProperty("disabled", true);
+  expect(within(palette).queryByRole("button", { name: "Save" })).toBeNull();
 
-  fireEvent.change(within(palette).getAllByRole("textbox", { name: "Name" })[1] as HTMLElement, { target: { value: "Crimson" } });
-  fireEvent.change(within(palette).getByLabelText("Color of Crimson"), { target: { value: "#dc2626" } });
-  fireEvent.click(within(palette).getByRole("button", { name: "Add color" }));
-  fireEvent.change(within(palette).getAllByRole("textbox", { name: "Name" })[3] as HTMLElement, { target: { value: "Sand" } });
-  expect(api.saves).toEqual([]);
-  fireEvent.click(save);
+  rename(palette, 1, "Crimson");
 
-  const toast = (await screen.findByText("Edited Palette")).closest("li") as HTMLElement;
+  const toast = await toastOf("Edited Palette");
   expect(within(toast).queryByRole("button", { name: "Undo" })).toBeNull();
   expect(api.saves).toEqual([
     {
@@ -132,63 +137,90 @@ test("edits wait for Save, then go as one save of the whole list", async () => {
       body: {
         options: [
           { id: testPalette[0]?.id, name: "Gray", color: "#6b7280", extras: {} },
-          { id: testPalette[1]?.id, name: "Crimson", color: "#dc2626", extras: {} },
+          { id: testPalette[1]?.id, name: "Crimson", color: "#ef4444", extras: {} },
           { id: testPalette[2]?.id, name: "Blue", color: "#3b82f6", extras: {} },
-          { name: "Sand", color: "#9ca3af", extras: {} },
         ],
         deleted: [],
         replacements: {},
       },
     },
   ]);
-  await waitFor(() => expect(names(palette)).toEqual(["Gray", "Crimson", "Blue", "Sand"]));
-  expect(save).toHaveProperty("disabled", true);
+  await waitFor(() => expect(names(palette)).toEqual(["Gray", "Crimson", "Blue"]));
 });
 
-test("Cancel discards every pending edit", async () => {
+test("a name the list refuses shows why at the name and saves nothing; Escape puts it back", async () => {
   const palette = await openColors();
 
-  fireEvent.change(within(palette).getAllByRole("textbox", { name: "Name" })[1] as HTMLElement, { target: { value: "Crimson" } });
-  fireEvent.click(within(palette).getByRole("button", { name: "Add color" }));
-  fireEvent.click(within(palette).getByRole("button", { name: "Cancel" }));
+  rename(palette, 1, "gray");
 
-  expect(names(palette)).toEqual(["Gray", "Red", "Blue"]);
+  const error = await within(palette).findByRole("alert");
+  expect(error.textContent).toBe('There are two colors named "gray".');
+  expect(nameBox(palette, 1).getAttribute("aria-describedby")).toBe(error.id);
   expect(api.saves).toEqual([]);
+  fireEvent.keyDown(nameBox(palette, 1), { key: "Escape" });
+  expect(names(palette)).toEqual(["Gray", "Red", "Blue"]);
 });
 
-test("an unused option is marked for deletion and can be kept after all", async () => {
+test("a color saves when the picker closes on it", async () => {
+  const palette = await openColors();
+
+  fireEvent.change(within(palette).getByLabelText("Color of Red"), { target: { value: "#dc2626" } });
+
+  await toastOf("Edited Palette");
+  expect(api.saves).toHaveLength(1);
+  expect(api.saves[0]?.body.options[1]).toEqual({ id: testPalette[1]?.id, name: "Red", color: "#dc2626", extras: {} });
+});
+
+test("the add input adds an option on Enter and empties for the next", async () => {
+  const palette = await openColors();
+  const add = within(palette).getByRole("textbox", { name: "New color" });
+  expect(add.getAttribute("placeholder")).toBe("New color, Enter");
+
+  fireEvent.change(add, { target: { value: "Sand" } });
+  fireEvent.keyDown(add, { key: "Enter" });
+
+  await toastOf('Added Color "Sand"');
+  expect(add).toHaveProperty("value", "");
+  await waitFor(() => expect(names(palette)).toEqual(["Gray", "Red", "Blue", "Sand"]));
+});
+
+test("the add input refuses a name already in the list and says why", async () => {
+  const palette = await openColors();
+  const add = within(palette).getByRole("textbox", { name: "New color" });
+
+  fireEvent.change(add, { target: { value: "red" } });
+  fireEvent.keyDown(add, { key: "Enter" });
+
+  expect((await within(palette).findByRole("alert")).textContent).toBe('A color named "red" exists.');
+  expect(add).toHaveProperty("value", "red");
+  expect(api.fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});
+
+test("an unused option is deleted at once, and its toast offers Undo", async () => {
   const palette = await openColors();
 
   fireEvent.click(within(palette).getByRole("button", { name: "Delete Red" }));
-  expect(await within(palette).findByText("Deleted on save")).toBeDefined();
-  fireEvent.click(within(palette).getByRole("button", { name: "Keep Red" }));
-  expect(within(palette).queryByText("Deleted on save")).toBeNull();
 
-  fireEvent.click(within(palette).getByRole("button", { name: "Delete Red" }));
-  await within(palette).findByText("Deleted on save");
-  fireEvent.click(within(palette).getByRole("button", { name: "Save" }));
-
-  const toast = (await screen.findByText("Edited Palette")).closest("li") as HTMLElement;
+  const toast = await toastOf("Edited Palette");
   expect(within(toast).getByRole("button", { name: "Undo" })).toBeDefined();
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[1]?.id], replacements: {} });
   expect(api.saves[0]?.body.options.map((option) => option.name)).toEqual(["Gray", "Blue"]);
+  await waitFor(() => expect(names(palette)).toEqual(["Gray", "Blue"]));
 });
 
-test("deleting an option in use asks what replaces it, applied on save", async () => {
+test("deleting an option in use asks what replaces it, then deletes it", async () => {
   const palette = await openColors();
 
   fireEvent.click(within(palette).getByRole("button", { name: "Delete Gray" }));
   const dialog = await screen.findByRole("alertdialog", { name: 'Delete "Gray"?' });
   expect(within(dialog).getByText("3 records use it. Move them to:")).toBeDefined();
   expect(within(dialog).getByRole("button", { name: "Delete" })).toHaveProperty("disabled", true);
+  expect(api.saves).toEqual([]);
   fireEvent.click(within(dialog).getByRole("combobox", { name: "Replacement" }));
   fireEvent.click(await screen.findByRole("option", { name: "Blue" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
-  expect(await within(palette).findByText("Moves 3 records to Blue")).toBeDefined();
-  fireEvent.click(within(palette).getByRole("button", { name: "Save" }));
-
-  await screen.findByText("Edited Palette");
+  await toastOf("Edited Palette");
   expect(api.saves[0]?.body).toMatchObject({
     options: [{ name: "Red" }, { name: "Blue" }],
     deleted: [testPalette[0]?.id],
@@ -196,39 +228,39 @@ test("deleting an option in use asks what replaces it, applied on save", async (
   });
 });
 
-test("an option taking another's records cannot be deleted until that is undone", async () => {
+test("quick edits save one after another, each on the list the one before left", async () => {
   const palette = await openColors();
-  fireEvent.click(within(palette).getByRole("button", { name: "Delete Gray" }));
-  const dialog = await screen.findByRole("alertdialog", { name: 'Delete "Gray"?' });
-  fireEvent.click(within(dialog).getByRole("combobox", { name: "Replacement" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Blue" }));
-  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-  await within(palette).findByText("Moves 3 records to Blue");
 
+  rename(palette, 1, "Crimson");
   fireEvent.click(within(palette).getByRole("button", { name: "Delete Blue" }));
 
-  expect(
-    await within(palette).findByText('"Blue" takes the records of "Gray". Keep that one, or delete it with another replacement, first.'),
-  ).toBeDefined();
-  expect(within(palette).getByRole("button", { name: "Delete Blue" })).toBeDefined();
+  await waitFor(() => expect(api.saves).toHaveLength(2));
+  expect(api.saves.map((save) => save.body.options.map((option) => option.name))).toEqual([
+    ["Gray", "Crimson", "Blue"],
+    ["Gray", "Crimson"],
+  ]);
+  await waitFor(() => expect(names(palette)).toEqual(["Gray", "Crimson"]));
 });
 
-test("a save the list refuses keeps the edits and shows why", async () => {
+test("a row's menu (long press, or right click) holds its color and Delete", async () => {
   const palette = await openColors();
+  const row = nameBox(palette, 1).closest("li") as HTMLElement;
 
-  fireEvent.change(within(palette).getAllByRole("textbox", { name: "Name" })[1] as HTMLElement, { target: { value: "gray" } });
-  fireEvent.click(within(palette).getByRole("button", { name: "Save" }));
+  fireEvent.contextMenu(row);
+  const menu = await screen.findByRole("menu");
+  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Change color", "Delete"]);
+  fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
 
-  expect(await within(palette).findByText('There are two colors named "gray".')).toBeDefined();
-  expect(api.saves).toEqual([]);
-  expect(names(palette)).toEqual(["Gray", "gray", "Blue"]);
+  await toastOf("Edited Palette");
+  expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[1]?.id] });
 });
 
-test("leaving with unsaved edits asks first", async () => {
+test("the row's menu stays out of the way while its name is being typed", async () => {
   const palette = await openColors();
+  const box = nameBox(palette, 1);
 
-  fireEvent.change(within(palette).getAllByRole("textbox", { name: "Name" })[1] as HTMLElement, { target: { value: "Crimson" } });
-  fireEvent.click(screen.getByRole("link", { name: "Settings" }));
+  act(() => box.focus());
+  fireEvent.contextMenu(box);
 
-  expect(await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" })).toBeDefined();
+  expect(screen.queryByRole("menu")).toBeNull();
 });

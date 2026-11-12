@@ -1,7 +1,7 @@
 import { defineOptionList, defineSettings, type Option, paletteList } from "@jobtracker/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { UndoProvider } from "../undo/undo";
@@ -21,8 +21,10 @@ const modes: Option[] = [
   { id: testId(11), name: "Office", position: 1, color: testPalette[1]?.id as string, extras: { onSite: true } },
 ];
 
+let api: ReturnType<typeof fakeOptionListsApi>;
+
 beforeEach(() => {
-  const api = fakeOptionListsApi([paletteList, workModes], {
+  api = fakeOptionListsApi([paletteList, workModes], {
     palette: structuredClone(testPalette),
     "work-modes": structuredClone(modes),
   });
@@ -33,7 +35,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("an extra's label shows once, as its column's header, not on every row", async () => {
+function renderEditor() {
   const router = createRouter({
     routeTree: createRootRoute({ component: () => <OptionListEditor definition={workModes} /> }),
     history: createMemoryHistory(),
@@ -47,8 +49,21 @@ test("an extra's label shows once, as its column's header, not on every row", as
       </UndoProvider>
     </QueryClientProvider>,
   );
-  const card = await screen.findByRole("region", { name: "Work modes" });
+  return screen.findByRole("region", { name: "Work modes" });
+}
+
+test("an extra's label shows once, as its column's header, not on every row", async () => {
+  const card = await renderEditor();
   await within(card).findAllByRole("textbox", { name: "Name" });
 
   expect(within(card).getAllByText("On site")).toHaveLength(1);
+});
+
+test("an extra's choice saves at once", async () => {
+  const card = await renderEditor();
+
+  fireEvent.click(await within(card).findByRole("switch", { name: "On site: Remote" }));
+
+  expect(await screen.findByText("Edited Work modes")).toBeDefined();
+  expect(api.saves[0]?.body.options[0]).toEqual({ id: testId(10), name: "Remote", color: testPalette[0]?.id, extras: { onSite: true } });
 });

@@ -9,9 +9,13 @@ function listPath(definition: OptionListDefinition): string {
   return `/api/option-lists/${definition.slug}`;
 }
 
+export function optionListKey(definition: OptionListDefinition) {
+  return [...optionListsKey, definition.slug];
+}
+
 export function useOptionList(definition: OptionListDefinition) {
   return useQuery({
-    queryKey: [...optionListsKey, definition.slug],
+    queryKey: optionListKey(definition),
     queryFn: () => apiRequest<Option[]>(listPath(definition)),
   });
 }

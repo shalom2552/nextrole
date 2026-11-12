@@ -1,58 +1,27 @@
 import type { OptionListDefinition } from "@jobtracker/shared";
-import { Button } from "@/components/ui/button";
-import { CardSaveFooter } from "../components/CardSaveFooter";
-import { DialogViewBody, useDialogView } from "../components/ResponsiveDialog";
+import { DialogViewBody } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
 import { OptionListRows } from "./OptionListRows";
 import { useOptionListDraft } from "./use-option-list-draft";
 
-interface OptionListEditorProps {
-  definition: OptionListDefinition;
-  onDirtyChange?: (slug: string, dirty: boolean) => void;
-}
-
-// A list's editor as a card with its own Save, on the Customize page.
-export function OptionListEditor({ definition, onDirtyChange }: OptionListEditorProps) {
-  const draft = useOptionListDraft(definition, onDirtyChange);
+// A list's editor as a card, on the Customize page. Every edit saves at once.
+export function OptionListEditor({ definition }: { definition: OptionListDefinition }) {
+  const draft = useOptionListDraft(definition);
 
   return (
-    <TitledCard
-      title={definition.title}
-      level={3}
-      footer={<CardSaveFooter dirty={draft.dirty} saving={draft.saving} error={draft.error} onCancel={draft.cancel} onSave={draft.save} />}
-    >
+    <TitledCard title={definition.title} level={3}>
       <OptionListRows draft={draft} />
     </TitledCard>
   );
 }
 
-// A list's editor as a dialog view (from a picker): Save returns to where it was opened; Cancel asks first when edited.
+// A list's editor as a dialog view (from a picker). Every edit saves at once; back or close returns.
 export function OptionListDialogView({ definition }: { definition: OptionListDefinition }) {
-  const view = useDialogView();
-  const draft = useOptionListDraft(definition, view.markDirty);
+  const draft = useOptionListDraft(definition);
 
   return (
-    <DialogViewBody
-      footer={
-        <>
-          <Button variant="outline" onClick={view.cancel}>
-            Cancel
-          </Button>
-          <Button
-            disabled={!draft.dirty || draft.saving}
-            onClick={async () => {
-              if (await draft.save()) view.close();
-            }}
-          >
-            {draft.saving ? "Saving..." : "Save"}
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-fields">
-        <OptionListRows draft={draft} />
-        {draft.error && <p className="text-body text-destructive">{draft.error}</p>}
-      </div>
+    <DialogViewBody>
+      <OptionListRows draft={draft} />
     </DialogViewBody>
   );
 }

@@ -1,5 +1,5 @@
 import { CheckIcon } from "lucide-react";
-import { useState } from "react";
+import { type Ref, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { usePalette } from "./api";
@@ -10,9 +10,11 @@ interface PalettePickerProps {
   label: string;
   disabled?: boolean;
   onChange: (colorId: string) => void;
+  // The trigger, for opening the picker from elsewhere (a row's menu).
+  ref?: Ref<HTMLButtonElement>;
 }
 
-export function PalettePicker({ value, label, disabled, onChange }: PalettePickerProps) {
+export function PalettePicker({ value, label, disabled, onChange, ref }: PalettePickerProps) {
   const palette = usePalette();
   const [open, setOpen] = useState(false);
   const current = palette.data?.find((color) => color.id === value);
@@ -20,7 +22,7 @@ export function PalettePicker({ value, label, disabled, onChange }: PalettePicke
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="size-hit" aria-label={label} title={current?.name} disabled={disabled}>
+        <Button ref={ref} variant="ghost" size="icon-sm" className="size-hit" aria-label={label} title={current?.name} disabled={disabled}>
           <ColorDot hex={current?.color} className="size-dot" />
         </Button>
       </PopoverTrigger>

@@ -1,7 +1,7 @@
 import { defineOptionList, type Option, paletteList } from "@jobtracker/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -122,33 +122,33 @@ test("a multi option picker toggles options and stays open", async () => {
   expect(picker.textContent).not.toContain("Remote");
 });
 
-test("Edit list opens the list's editor in a dialog; Save closes it", async () => {
+test("Edit list opens the list's editor in a dialog, where a color picked saves at once", async () => {
   renderInApp(SinglePicker);
 
   await open("Work mode");
   fireEvent.click(await screen.findByRole("option", { name: "Edit Work modes..." }));
   const panel = await screen.findByRole("dialog", { name: "Work modes" });
+  expect(within(panel).queryByRole("button", { name: "Save" })).toBeNull();
   fireEvent.click(await within(panel).findByRole("button", { name: "Color of Office" }));
   fireEvent.click(await screen.findByRole("option", { name: "Blue" }));
-  fireEvent.click(within(panel).getByRole("button", { name: "Save" }));
 
   expect(await screen.findByText("Edited Work modes")).toBeDefined();
   expect(api.saves[0]?.body.options[1]).toEqual({ id: testId(11), name: "Office", color: testPalette[2]?.id, extras: {} });
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Work modes" })).toBeNull());
+  expect(screen.getByRole("dialog", { name: "Work modes" })).toBe(panel);
 });
 
-test("closing the editor's dialog with unsaved edits asks first", async () => {
+test("Escape in a name being typed puts it back and keeps the editor's dialog open", async () => {
   renderInApp(SinglePicker);
 
   await open("Work mode");
   fireEvent.click(await screen.findByRole("option", { name: "Edit Work modes..." }));
   const panel = await screen.findByRole("dialog", { name: "Work modes" });
-  fireEvent.change((await within(panel).findAllByRole("textbox", { name: "Name" }))[0] as HTMLElement, {
-    target: { value: "Remote first" },
-  });
-  fireEvent.keyDown(panel, { key: "Escape" });
+  const name = (await within(panel).findAllByRole("textbox", { name: "Name" }))[0] as HTMLInputElement;
+  act(() => name.focus());
+  fireEvent.change(name, { target: { value: "Remote first" } });
+  fireEvent.keyDown(name, { key: "Escape" });
 
-  const confirm = await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" });
-  fireEvent.click(within(confirm).getByRole("button", { name: "Keep editing" }));
-  expect(screen.getByRole("dialog", { name: "Work modes" })).toBeDefined();
+  expect(name.value).toBe("Remote");
+  expect(screen.getByRole("dialog", { name: "Work modes" })).toBe(panel);
+  expect(api.saves).toEqual([]);
 });

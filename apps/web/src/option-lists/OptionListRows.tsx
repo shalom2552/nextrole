@@ -1,42 +1,49 @@
-import { type OptionListDefinition, type SettingDefinition, usageText } from "@jobtracker/shared";
+import type { OptionListDefinition, SettingDefinition } from "@jobtracker/shared";
 import { closestCenter, DndContext, KeyboardSensor, type Modifier, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVerticalIcon, PlusIcon, Trash2Icon, Undo2Icon } from "lucide-react";
-import { type ReactElement, useId, useState } from "react";
+import { GripVerticalIcon, PaletteIcon, Trash2Icon } from "lucide-react";
+import { type KeyboardEvent, type ReactElement, type Ref, useId, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { controlByKind } from "../settings/controls/controls";
+import { InlineField } from "../components/InlineField";
+import { controlByKind, saveOnByKind } from "../settings/controls/controls";
 import type { ControlProps } from "../settings/controls/types";
 import { DeleteOptionDialog } from "./DeleteOptionDialog";
-import { ColorDot } from "./OptionBadge";
+import { ColorDot, OptionBadge } from "./OptionBadge";
 import { PalettePicker } from "./PalettePicker";
-import type { OptionListDraft, OptionRowDraft } from "./use-option-list-draft";
+import type { OptionListDraft, OptionRow as OptionRowData } from "./use-option-list-draft";
 
-// One grid for the whole list, every row on one line: rows share its columns through `subgrid`, so a
-// column is as wide as its widest cell in any row. An extra's label and help are its column header, shown once.
-// Columns: move, color, name, status (a pending delete), each extra, delete. Too narrow for all, it scrolls sideways.
+// One grid for the whole list, every row on one line: rows share its columns through `subgrid`, so a column is as wide
+// as its widest cell in any row. An extra's label and help are its column header, shown once.
+// Columns: move, color, name, badge preview, each extra, delete. Too narrow for all, it scrolls sideways.
 function gridColumns(definition: OptionListDefinition): string {
   const extras = Object.keys(definition.extras).length;
-  return ["auto", "auto", "minmax(var(--spacing-option-name-min), 1fr)", "auto", ...Array(extras).fill("auto"), "auto"].join(" ");
+  return [
+    "auto",
+    "auto",
+    "minmax(var(--spacing-option-name-min), 1fr)",
+    "var(--spacing-option-badge)",
+    ...Array(extras).fill("auto"),
+    "auto",
+  ].join(" ");
 }
 
 const row = "col-span-full grid grid-cols-subgrid items-center";
 
-// A row's move and delete stay quiet until the row is pointed at or focused (`row-idle`, `index.css`).
-const rowAction = "size-hit row-idle:opacity-idle";
-
 // Rows only reorder, so a drag never moves one sideways (which would scroll the list's frame and shift the other rows).
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
+// Every edit saves at once. A row's delete shows while the row is pointed at or focused (a tap focuses it on a touch
+// screen); a long press (or a right click) opens a menu of the row's actions.
 export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   const { definition, list, rows } = draft;
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const extras = Object.entries(definition.extras);
-  const singular = definition.labels.singular.toLowerCase();
   const helpIdBase = useId();
   const helpId = (key: string) => `${helpIdBase}-${key}-help`;
 
@@ -44,41 +51,39 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   if (list.isError) return <p className="text-body text-destructive">{list.error.message}</p>;
 
   return (
-    <div className="overflow-x-auto">
-      <div className="grid min-w-min gap-x-option-columns gap-y-rows" style={{ gridTemplateColumns: gridColumns(definition) }}>
-        {extras.length > 0 && (
-          <div className={cn(row, "text-field-label text-muted-foreground")}>
-            {extras.map(([key, extra], index) => (
-              <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={5 + index} />
-            ))}
-          </div>
-        )}
-        <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragEnd={draft.move}>
-          <SortableContext items={rows.map((option) => option.key)} strategy={verticalListSortingStrategy}>
-            <ul className={cn(row, "gap-y-rows")}>
-              {rows.map((option) => (
-                <OptionRow key={option.key} draft={draft} option={option} helpId={helpId} />
+    <div className="flex flex-col gap-rows">
+      <div className="-m-focus-ring overflow-x-auto p-focus-ring">
+        <div className="grid min-w-min gap-x-option-columns gap-y-rows" style={{ gridTemplateColumns: gridColumns(definition) }}>
+          {extras.length > 0 && (
+            <div className={cn(row, "text-field-label text-muted-foreground")}>
+              {extras.map(([key, extra], index) => (
+                <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={5 + index} />
               ))}
-            </ul>
-          </SortableContext>
-        </DndContext>
-        <button
-          type="button"
-          disabled={!list.data}
-          onClick={draft.add}
-          className={cn(
-            row,
-            "mt-rows h-hit rounded-control border border-dashed text-body text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-disabled",
+            </div>
           )}
-        >
-          <PlusIcon className="size-control-icon justify-self-center" />
-          <span className="col-start-3 col-end-[-1] text-left">Add {singular}</span>
-        </button>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragEnd={draft.move}>
+            <SortableContext items={rows.map((option) => option.id)} strategy={verticalListSortingStrategy}>
+              <ul className={cn(row, "gap-y-rows")}>
+                {rows.map((option) => (
+                  <OptionRow key={option.id} draft={draft} option={option} helpId={helpId} />
+                ))}
+              </ul>
+            </SortableContext>
+          </DndContext>
+          <div className={cn(row, "mt-rows")}>
+            <AddOption draft={draft} />
+          </div>
+        </div>
       </div>
+      {draft.error && (
+        <p role="alert" className="text-body text-destructive">
+          {draft.error}
+        </p>
+      )}
       {draft.deleting && (
         <DeleteOptionDialog
           definition={definition}
-          name={draft.deleting.row.name}
+          name={draft.deleting.option.name}
           usages={draft.deleting.usages}
           candidates={draft.candidates}
           onCancel={draft.cancelDelete}
@@ -127,128 +132,261 @@ function ExtraHeader({ extra, helpId, column }: { extra: SettingDefinition; help
   );
 }
 
-function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: OptionRowDraft; helpId: (key: string) => string }) {
+function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: OptionRowData; helpId: (key: string) => string }) {
   const { definition } = draft;
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: option.key });
-  const label = option.name || `new ${definition.labels.singular.toLowerCase()}`;
-  const dropped = Boolean(option.drop);
-  const onChange = (patch: Partial<OptionRowDraft>) => draft.editRow(option.key, patch);
-  const status = option.drop
-    ? option.drop.replacement
-      ? `Moves ${usageText(option.drop.usages)} to ${draft.nameOf(option.drop.replacement)}`
-      : "Deleted on save"
-    : null;
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: option.id, disabled: option.adding });
+  const [editingName, setEditingName] = useState(false);
+  const colorControl = useRef<HTMLElement>(null);
+  const changeColor = useRef(false);
+  const label = option.name;
+  const colorLabel = `Color of ${label}`;
+  const adding = Boolean(option.adding);
 
   return (
-    <li
-      ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      data-row
-      className={cn(row, "rounded-control bg-card py-option-row-y", isDragging && "relative z-10 shadow-md")}
-    >
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className={cn(rowAction, "cursor-grab touch-none text-muted-foreground")}
-        aria-label={`Move ${label}`}
-        disabled={dropped}
-        {...attributes}
-        {...listeners}
-      >
-        <GripVerticalIcon />
-      </Button>
-      {definition.color === "own" ? (
-        <ColorInput value={option.color} label={`Color of ${label}`} disabled={dropped} onChange={(color) => onChange({ color })} />
-      ) : (
-        <PalettePicker value={option.color} label={`Color of ${label}`} disabled={dropped} onChange={(color) => onChange({ color })} />
-      )}
-      <Input
-        aria-label="Name"
-        value={option.name}
-        disabled={dropped}
-        placeholder={`New ${definition.labels.singular.toLowerCase()}`}
-        className={cn("h-hit max-w-option-name min-w-0", dropped && "line-through")}
-        onChange={(event) => onChange({ name: event.target.value })}
-      />
-      <span className="max-w-option-status truncate text-body text-muted-foreground" title={status ?? undefined}>
-        {status}
-      </span>
-      {Object.entries(definition.extras).map(([key, extra]) => {
-        const id = `${definition.slug}-${option.key}-${key}`;
-        const Control = controlByKind[extra.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
-        return (
-          <span key={key} className={cn("flex justify-center", dropped && "invisible")}>
-            <label htmlFor={id} className="sr-only">
-              {extra.label}: {label}
-            </label>
-            <Control
-              id={id}
-              definition={extra}
-              value={option.extras[key] as never}
-              invalid={false}
-              describedBy={extra.description ? helpId(key) : undefined}
-              onChange={(value) => onChange({ extras: { ...option.extras, [key]: value } })}
+    <ContextMenu>
+      {/* While its name is being typed, the row leaves long press and right click to the text. */}
+      <ContextMenuTrigger asChild disabled={editingName || adding}>
+        <li
+          ref={setNodeRef}
+          style={{ transform: CSS.Transform.toString(transform), transition }}
+          data-row
+          // A tap focuses the row, which shows its delete on a touch screen.
+          tabIndex={-1}
+          className={cn(row, "rounded-control bg-card py-option-row-y outline-none", isDragging && "relative z-10 shadow-md")}
+        >
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="size-hit cursor-grab touch-none text-muted-foreground row-idle:opacity-idle"
+            aria-label={`Move ${label}`}
+            disabled={adding}
+            {...attributes}
+            {...listeners}
+            // A press held on the handle drags; it never opens the row's menu.
+            onPointerDown={(event) => {
+              listeners?.onPointerDown?.(event);
+              event.stopPropagation();
+            }}
+            onContextMenu={(event) => event.stopPropagation()}
+          >
+            <GripVerticalIcon />
+          </Button>
+          {definition.color === "own" ? (
+            <ColorInput
+              ref={colorControl as Ref<HTMLInputElement>}
+              value={option.color}
+              label={colorLabel}
+              disabled={adding}
+              onSave={(color) => draft.update(option.id, { color })}
             />
+          ) : (
+            <PalettePicker
+              ref={colorControl as Ref<HTMLButtonElement>}
+              value={option.color}
+              label={colorLabel}
+              disabled={adding}
+              onChange={(color) => draft.setColor(option.id, color)}
+            />
+          )}
+          <InlineField value={option.name} onSave={(name) => draft.update(option.id, { name })}>
+            {(field) => (
+              <Input
+                id={field.id}
+                aria-label="Name"
+                value={field.value}
+                disabled={adding}
+                aria-invalid={field.invalid || undefined}
+                aria-describedby={field.describedBy}
+                className="h-hit"
+                onChange={(event) => field.onChange(event.target.value)}
+                onFocus={() => setEditingName(true)}
+                onBlur={() => setEditingName(false)}
+              />
+            )}
+          </InlineField>
+          {/* The badge as it shows elsewhere (left out on a phone, see `--spacing-option-badge`). */}
+          <span className="flex min-w-0 justify-end">
+            <OptionBadge aria-hidden name={option.name} hex={draft.hexOf(option.color)} className="min-w-0 shrink max-sm:hidden" />
           </span>
-        );
-      })}
-      {dropped ? (
-        <IconAction label={`Keep ${label}`} hint="Keep" onClick={() => draft.keep(option.key)}>
-          <Undo2Icon />
-        </IconAction>
-      ) : (
-        <IconAction label={`Delete ${label}`} hint="Delete" destructive onClick={() => draft.remove(option)}>
+          {Object.entries(definition.extras).map(([key, extra]) => (
+            <ExtraCell key={key} draft={draft} option={option} extraKey={key} extra={extra} helpId={helpId(key)} />
+          ))}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="size-hit hover:text-destructive row-rest:invisible"
+                aria-label={`Delete ${label}`}
+                disabled={adding}
+                onClick={() => draft.remove(option)}
+              >
+                <Trash2Icon />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Delete</TooltipContent>
+          </Tooltip>
+        </li>
+      </ContextMenuTrigger>
+      <ContextMenuContent
+        onCloseAutoFocus={(event) => {
+          if (!changeColor.current) return;
+          // The color picker opens once the menu has let go of focus, so the menu's return of focus cannot close it.
+          changeColor.current = false;
+          event.preventDefault();
+          colorControl.current?.click();
+        }}
+      >
+        <ContextMenuItem
+          onSelect={() => {
+            changeColor.current = true;
+          }}
+        >
+          <PaletteIcon />
+          Change color
+        </ContextMenuItem>
+        <ContextMenuItem variant="destructive" onSelect={() => draft.remove(option)}>
           <Trash2Icon />
-        </IconAction>
+          Delete
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+interface ExtraCellProps {
+  draft: OptionListDraft;
+  option: OptionRowData;
+  extraKey: string;
+  extra: SettingDefinition;
+  helpId: string;
+}
+
+function ExtraCell({ draft, option, extraKey, extra, helpId }: ExtraCellProps) {
+  const id = `${draft.definition.slug}-${option.id}-${extraKey}`;
+  const Control = controlByKind[extra.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
+  return (
+    <InlineField
+      id={id}
+      value={option.extras[extraKey]}
+      saveOn={saveOnByKind[extra.kind]}
+      className="flex justify-center"
+      onSave={(value) => draft.update(option.id, { extras: { ...option.extras, [extraKey]: value } })}
+    >
+      {(field) => (
+        <>
+          <label htmlFor={field.id} className="sr-only">
+            {extra.label}: {option.name}
+          </label>
+          <Control
+            id={field.id}
+            definition={extra}
+            value={field.value as never}
+            invalid={field.invalid}
+            describedBy={[extra.description ? helpId : undefined, field.describedBy].filter(Boolean).join(" ") || undefined}
+            onChange={field.onChange}
+          />
+        </>
       )}
-    </li>
+    </InlineField>
+  );
+}
+
+// A new option's name: Enter adds it, with the next color; Escape clears it.
+function AddOption({ draft }: { draft: OptionListDraft }) {
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const errorId = useId();
+  const singular = draft.definition.labels.singular.toLowerCase();
+
+  async function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Escape") {
+      setName("");
+      setError(null);
+      return;
+    }
+    if (event.key !== "Enter" || !name.trim()) return;
+    event.preventDefault();
+    const typed = name;
+    setName("");
+    const failure = await draft.add(typed);
+    if (!failure) return;
+    setName((current) => current || typed);
+    setError(failure);
+  }
+
+  return (
+    // While it holds text, Escape clears it rather than closing a dialog around it.
+    // From the row's leading edge to the end of the name column, its text under the names.
+    <div className="col-start-1 col-end-4" data-editing={name ? "" : undefined}>
+      <Input
+        aria-label={`New ${singular}`}
+        placeholder={`New ${singular}, Enter`}
+        value={name}
+        disabled={!draft.list.data}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        className="h-hit ps-option-add-indent"
+        onChange={(event) => {
+          setName(event.target.value);
+          setError(null);
+        }}
+        onKeyDown={onKeyDown}
+      />
+      {error && (
+        <p id={errorId} role="alert" className="mt-label ps-option-add-indent text-caption text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
 // A Palette color's own value, picked natively: a ghost button's look, holding the color as a dot. The input lies
-// invisible over the whole hit area, so a click anywhere on it opens the picker there.
-function ColorInput({ value, label, disabled, onChange }: { value: string; label: string; disabled: boolean; onChange: (color: string) => void }) {
-  return (
-    <span
-      className={cn(
-        buttonVariants({ variant: "ghost", size: "icon-sm" }),
-        "relative size-hit has-disabled:pointer-events-none has-disabled:opacity-disabled has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-      )}
-    >
-      <ColorDot hex={value} className="size-dot" />
-      <input
-        type="color"
-        aria-label={label}
-        value={value}
-        disabled={disabled}
-        className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default"
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </span>
-  );
-}
-
-function IconAction({
+// invisible over the whole hit area, so a click anywhere on it opens the picker there. It saves when the picker closes.
+function ColorInput({
+  value,
   label,
-  hint,
-  destructive = false,
-  onClick,
-  children,
+  disabled,
+  onSave,
+  ref,
 }: {
+  value: string;
   label: string;
-  hint: string;
-  destructive?: boolean;
-  onClick: () => void;
-  children: ReactElement;
+  disabled: boolean;
+  onSave: (color: string) => Promise<string | null>;
+  ref: Ref<HTMLInputElement>;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className={cn(rowAction, destructive && "hover:text-destructive")} aria-label={label} onClick={onClick}>
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{hint}</TooltipContent>
-    </Tooltip>
+    <InlineField value={value} onSave={onSave}>
+      {(field) => (
+        <span
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "icon-sm" }),
+            "relative size-hit has-disabled:pointer-events-none has-disabled:opacity-disabled has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+          )}
+        >
+          <ColorDot hex={field.value} className="size-dot" />
+          <input
+            ref={(input) => {
+              if (typeof ref === "function") ref(input);
+              else if (ref) ref.current = input;
+              if (!input) return;
+              // React's onChange follows every move inside the picker; the native change event is the choice.
+              const choose = () => field.commit(input.value);
+              input.addEventListener("change", choose);
+              return () => input.removeEventListener("change", choose);
+            }}
+            type="color"
+            aria-label={label}
+            value={field.value}
+            disabled={disabled}
+            className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default"
+            onChange={(event) => field.onChange(event.target.value)}
+          />
+        </span>
+      )}
+    </InlineField>
   );
 }

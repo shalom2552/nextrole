@@ -1,5 +1,5 @@
 import { type EntityRecord, type Option, optionLists } from "@jobtracker/shared";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
@@ -150,7 +150,7 @@ test("the dialog needs a name", async () => {
   expect(api.writes).toEqual([]);
 });
 
-test("Edit list in the dialog opens the list editor on top; saving returns to the form with its draft", async () => {
+test("Edit list in the dialog opens the list editor on top; a rename saves there, and Back returns to the form with its draft", async () => {
   await openList();
   fireEvent.click(screen.getByRole("button", { name: "New organization" }));
   const dialog = await screen.findByRole("dialog", { name: "New organization" });
@@ -161,10 +161,12 @@ test("Edit list in the dialog opens the list editor on top; saving returns to th
   expect(screen.queryByRole("listbox")).toBeNull();
   expect(screen.getByRole("dialog", { name: "Organization types" })).toBe(dialog);
   const names = await within(dialog).findAllByRole("textbox", { name: "Name" });
+  act(() => (names[1] as HTMLElement).focus());
   fireEvent.change(names[1] as HTMLElement, { target: { value: "School" } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  fireEvent.keyDown(names[1] as HTMLElement, { key: "Enter" });
 
   expect(await screen.findByText("Edited Organization types")).toBeDefined();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Back" }));
   await screen.findByRole("dialog", { name: "New organization" });
   expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveProperty("value", "Globex");
   await pickOption("Types", "School");
