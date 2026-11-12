@@ -400,10 +400,11 @@
 }
 
 /* An inline field's control (`InlineField`) reads as plain text: no border, fill or ring until pointed at (a soft fill)
-   or focused or invalid (its own box). Unlayered, so it wins over the generated pieces' classes. */
+   or focused, open or invalid (its own box). Unlayered, so it wins over the generated pieces' classes. */
 [data-slot="inline-field"]
-    :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"]):not(
+    :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"], [role="combobox"]):not(
         :focus-within,
+        [aria-expanded="true"],
         [aria-invalid="true"],
         :has([aria-invalid="true"])
     ) {
@@ -412,8 +413,9 @@
     box-shadow: none;
 }
 [data-slot="inline-field"]
-    :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"]):not(
+    :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"], [role="combobox"]):not(
         :focus-within,
+        [aria-expanded="true"],
         [aria-invalid="true"],
         :has([aria-invalid="true"]),
         :disabled
