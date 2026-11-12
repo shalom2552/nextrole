@@ -1,8 +1,8 @@
-import { ListIcon } from "lucide-react";
+import { PaintbrushIcon } from "lucide-react";
 import type { NavItem, PageRoute } from "../shell/AppShell";
-import { ListsPage, type ListsTab, listsBasePath, listsTabPath, listsTabs } from "./ListsPage";
+import { CustomizePage, type CustomizeTab, customizeBasePath, customizeTabPath, customizeTabs } from "./CustomizePage";
 
-const tabPage = (tab: ListsTab): PageRoute => ({ path: listsTabPath(tab), page: () => <ListsPage tab={tab} /> });
-const [first, ...rest] = listsTabs;
+const tabPage = (tab: CustomizeTab): PageRoute => ({ path: customizeTabPath(tab), page: () => <CustomizePage tab={tab} /> });
+const [first, ...rest] = customizeTabs;
 
-export const listsNavItem: NavItem = { path: listsBasePath, label: "Lists", icon: ListIcon, pages: [tabPage(first), ...rest.map(tabPage)] };
+export const customizeNavItem: NavItem = { path: customizeBasePath, label: "Customize", icon: PaintbrushIcon, pages: [tabPage(first), ...rest.map(tabPage)] };

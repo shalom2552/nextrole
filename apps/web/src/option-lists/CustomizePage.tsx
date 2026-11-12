@@ -6,31 +6,31 @@ import { type MarkDirty, useDirtySet } from "../hooks/use-dirty-set";
 import { OptionListEditor } from "./OptionListEditor";
 import { type ListsSection, listsSections } from "./sections";
 
-// A tab per kind of config (decisions D40): each is a sub-route of the Lists page.
-export interface ListsTab {
+// A tab per kind of config (decisions D40): each is a sub-route of the Customize page.
+export interface CustomizeTab {
   slug: string;
   label: string;
   Content: (props: { onDirtyChange: MarkDirty }) => ReactElement;
 }
 
-export const listsBasePath = "/lists";
+export const customizeBasePath = "/customize";
 
-export const listsTabs: readonly [ListsTab, ...ListsTab[]] = [
+export const customizeTabs: readonly [CustomizeTab, ...CustomizeTab[]] = [
   { slug: "lists", label: "Lists", Content: OptionListsTab },
   { slug: "colors", label: "Colors", Content: ColorsTab },
 ];
 
-export function listsTabPath(tab: ListsTab): string {
-  return `${listsBasePath}/${tab.slug}`;
+export function customizeTabPath(tab: CustomizeTab): string {
+  return `${customizeBasePath}/${tab.slug}`;
 }
 
-const nav = { label: "Lists tabs", items: listsTabs.map((tab) => ({ label: tab.label, to: listsTabPath(tab) })) };
+const nav = { label: "Customize tabs", items: customizeTabs.map((tab) => ({ label: tab.label, to: customizeTabPath(tab) })) };
 
-export function ListsPage({ tab }: { tab: ListsTab }) {
+export function CustomizePage({ tab }: { tab: CustomizeTab }) {
   const dirty = useDirtySet();
 
   return (
-    <Page title="Lists" layout="config" nav={nav}>
+    <Page title="Customize" layout="config" nav={nav}>
       <tab.Content onDirtyChange={dirty.mark} />
       <UnsavedChangesGuard when={dirty.any} />
     </Page>

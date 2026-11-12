@@ -12,7 +12,7 @@ import { sectionAnchor } from "./section-anchor";
 // One layout per page kind; below `lg` every layout is the same single column.
 //   collection: lists, boards, calendars; as wide as the screen allows.
 //   record: one record's page; wide enough for two columns of fields.
-//   config: Lists, Settings; a nav rail beside cards at their stock width, anchored left.
+//   config: Customize, Settings; a nav rail beside cards at their stock width, anchored left.
 type PageLayout = { layout: "collection" | "record"; nav?: never } | { layout: "config"; nav: Omit<PageNavProps, "className"> };
 
 // The page one level up (a record's list): an arrow before the title.

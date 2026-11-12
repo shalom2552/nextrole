@@ -287,7 +287,7 @@ Date: 2026-11-12 · Status: accepted
 - Rejected: one wider width for every page, because inputs and lines of text get too long. (user)
 
 ## D40 The Lists page is tabs by kind; each tab's sections come from the registry
-Date: 2026-11-12 · Status: accepted
+Date: 2026-11-12 · Status: accepted; the name "Lists" for the sidebar entry and page superseded by D48
 - Tabs "Lists" and "Colors" (the Palette), "Fields" with #66; each a sub-route, `/lists` opens the first. The sidebar entry and page keep the name "Lists". (user)
 - The Lists tab has a section per entity type with the lists its option fields use; a list several types use shows in each. (user) Why: a new type or field shows up with no layout edit.
 - Rejected: one tab per entity type. (user)
@@ -335,3 +335,9 @@ Date: 2026-11-12 · Status: accepted
 Date: 2026-11-12 · Status: accepted
 - At `lg` the rail (`--spacing-rail`) sits at the panel's left edge with a right border running the panel's height; the cards keep their stock width next to it, no centering. Below `lg` nothing changes. Why: centering left dead space between the sidebar and the rail, and the rail read as loose text. (user)
 - Refines D39's `config` layout; D39 stays accepted.
+
+## D48 The sidebar entry and page are named Customize; its tabs keep Lists and Colors
+Date: 2026-11-12 · Status: accepted
+- Sidebar entry and page title "Customize" (paintbrush icon), routes `/customize`, `/customize/lists`, `/customize/colors`; `/customize` opens the first tab, no redirect from `/lists`. Why: the page holds more than Option lists (Colors, later Fields), so "Lists" named one tab as the whole. (user)
+- Code says Customize for the page and Lists for the Option lists tab.
+- Supersedes: D40's point that the sidebar entry and page keep the name "Lists"

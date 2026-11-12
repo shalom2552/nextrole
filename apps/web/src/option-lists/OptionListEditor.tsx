@@ -12,7 +12,7 @@ interface OptionListEditorProps {
   onDirtyChange?: (slug: string, dirty: boolean) => void;
 }
 
-// A list's editor as a card with its own Save, on the Lists page.
+// A list's editor as a card with its own Save, on the Customize page.
 export function OptionListEditor({ definition, onDirtyChange }: OptionListEditorProps) {
   const draft = useOptionListDraft(definition, onDirtyChange);
   const headingId = useId();

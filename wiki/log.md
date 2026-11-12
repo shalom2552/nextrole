@@ -125,3 +125,6 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 ## [2026-11-12] work | inset frame, sidebar groups, config layout
 - Inset panel that scrolls itself from `md` (decisions D46); config pages anchored left with a bordered rail (decisions D47).
 - Sidebar: separators, header at bar height, entity-type group "Collections". Sideways page scroll fixed (bugs B5).
+
+## [2026-11-12] work | Lists page renamed Customize
+- Sidebar entry, page and routes now Customize (decisions D48, supersedes part of D40); tabs keep Lists and Colors.
