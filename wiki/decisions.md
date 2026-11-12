@@ -193,7 +193,7 @@ Date: 2026-11-11 · Status: accepted
 ## D29 Option lists are edited on the Customize page and from any picker
 Date: 2026-11-11 · Status: accepted
 - Settings keeps behaviour only; the Customize page (sidebar footer, decisions D40, D48) shows the Palette and every list as cards. (user)
-- Each picker quick-adds an option at once (undoable) and has "Edit list" (decisions D38). (user)
+- A picker opens on a "Search or create <item>" field; each use chooses whether a typed name not in the list is added at once (undoable) and whether an "Edit list" button sits beside the field (decisions D38). (user)
 - Each add, rename, color, reorder and delete saves at once, one undo step each (decisions D59); deleting an option in use asks for its replacement first. (user)
 - Rejected: the editor inside Settings, as #63 first said. (user)
 
@@ -269,7 +269,7 @@ Date: 2026-11-12 · Status: accepted
 
 ## D42 Actions that are not primary are bordered icon buttons
 Date: 2026-11-12 · Status: accepted
-- A record's actions sit in the page bar's more menu (decisions D60).
+- A record's actions sit at the top right of its header (decisions D60).
 - Every action that is not primary is a bordered icon button; only `primary` gives a filled button with its label, even when alone. Why: bare icons looked like they floated (user); a per-action flag is explicit where "a lone action keeps its label" changed with the count.
 
 ## D43 Table columns fill the width in proportion to their minimum width; the table scrolls only below the sum
@@ -375,9 +375,11 @@ Date: 2026-11-12 · Status: accepted
 
 ## D60 A record's page: a header with the name and a facts line, a notes box, a fields card, then related cards
 Date: 2026-11-12 · Status: accepted
-- One layout for every record type (`RecordLayout`): the type's icon in a tile, the name large, and a facts line under it; the notes box; a fields card "Details", each property's label left and value right, two to a row from `lg`, long text across both; under it, room for cards of related records (Applications, People, Documents), empty until they exist. (user)
+- One layout for every record type (`RecordLayout`): the type's icon in a tile, the name large, and a facts line under it; the notes box; a fields card under the small grey label "Details", each property's label left and value right, as many to a row as fit, long text across all; under it, room for cards of related records (Applications, People, Documents), empty until they exist. (user)
 - Each type's registry entry places its fields (`recordPage` in `packages/shared`: `facts`, `notes`); the title field is the name, every other field goes to the card in declared order, so a new type is one entry. (user)
-- Delete, and record actions to come, sit in the page bar's more menu (`⋯`), not on the page. (user)
+- The record's actions sit at the header's top right, on the name's row: primary ones (a future "New application") first, then the more menu (`⋯`), always in the corner, which holds Delete. Not in the page bar. (user)
+- A choice on the facts line reads as its plain value: no badge, no chevron. (user)
+- Typed facts read as the design's small faint text with a dot between them; a link shows without its scheme until focused, its open button only while pointed at or focused.
 - An empty value shows a hint in place: a fact its label, a card field its kind's placeholder or "Empty".
 - Rejected: hiding empty fields. (user)
 - The notes box keeps its border; its formatting toolbar shows under the text only while focused, so the text clicked does not move.

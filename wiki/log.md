@@ -22,3 +22,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-12] work | shell nav levels
 - D61: three nav levels by window width (tab bar, icon rail, full sidebar) from Tailwind's `md`/`lg`, asked in JS by the same media query; config rail placement by the main panel's width (user). D30, D39, D41, D56, D58 point at it.
 - Gotchas: `innerWidth` against media queries, Biome and named container variants. Tech-debt sidebar line rewritten.
+
+## [2026-11-12] work | record header and picker like the design
+- User asked: record facts as plain text, a small-label fields card, the record's `⋯` at the header's top right with primary actions to its left, the picker's "Search or create" on top with an optional Edit list button per use (user). D29, D42 and D60 edited.
