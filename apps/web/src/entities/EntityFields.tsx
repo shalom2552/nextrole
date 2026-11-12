@@ -67,7 +67,7 @@ export function EntityFields({ fields, values, errors, onChange, columns }: Enti
         const { Control, wide } = webKindPart(field);
         const spans = columns === 2 && wide;
         return (
-          <Field key={field.key} data-invalid={error ? true : undefined} className={cn(spans && wideField)}>
+          <Field key={field.key} data-invalid={error ? true : undefined} className={cn("gap-label", spans && wideField)}>
             <FieldLabel htmlFor={id} className="text-field-label">
               {field.label}
             </FieldLabel>

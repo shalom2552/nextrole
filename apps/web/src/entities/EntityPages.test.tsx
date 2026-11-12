@@ -252,7 +252,7 @@ test("the record opens read only, every field shown, empty ones as Empty", async
   expect(within(details).getByRole("link", { name: "https://acme.com" }).getAttribute("href")).toBe("https://acme.com");
 });
 
-test("Edit and Delete sit on the Details card, not the page bar; Delete stays while editing", async () => {
+test("Edit and Delete sit on the Details card, not the page bar; Delete stays there while editing", async () => {
   const details = await openAcme();
   const bar = screen.getByRole("heading", { level: 1, name: "Acme" }).closest("header") as HTMLElement;
 
@@ -263,8 +263,8 @@ test("Edit and Delete sit on the Details card, not the page bar; Delete stays wh
 
   fireEvent.click(within(details).getByRole("button", { name: "Edit" }));
   const form = screen.getByRole("region", { name: "Details" });
-  expect(within(form).queryByRole("button", { name: "Edit" })).toBeNull();
   expect(within(form).getByRole("button", { name: "Delete" })).toBeDefined();
+  expect(within(bar).queryByRole("button", { name: "Delete" })).toBeNull();
 });
 
 test("the record's breadcrumb links back to the list", async () => {
@@ -287,10 +287,11 @@ test("fields sit in two columns; rich text takes both, in view and edit alike", 
   expect(wide(screen.getByRole("region", { name: "Details" }))).toEqual(["Notes"]);
 });
 
-test("Edit shows the form and hides Edit; Cancel returns to the read-only card", async () => {
+test("Edit shows the form with View in Edit's place; Cancel returns to the read-only card", async () => {
   const details = await editAcme();
 
   expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(within(details).getByRole("button", { name: "View" })).toBeDefined();
   const location = within(details).getByRole("textbox", { name: "Location" });
   fireEvent.change(location, { target: { value: "Haifa" } });
   fireEvent.click(within(details).getByRole("button", { name: "Cancel" }));
@@ -299,6 +300,36 @@ test("Edit shows the form and hides Edit; Cancel returns to the read-only card",
   expect(within(view).queryByRole("textbox")).toBeNull();
   expect(within(view).getByText("Tel Aviv")).toBeDefined();
   expect(screen.getByRole("button", { name: "Edit" })).toBeDefined();
+  expect(api.writes).toEqual([]);
+});
+
+test("View with no changes returns to the read-only card at once", async () => {
+  const details = await editAcme();
+
+  fireEvent.click(within(details).getByRole("button", { name: "View" }));
+
+  const view = screen.getByRole("region", { name: "Details" });
+  expect(within(view).queryByRole("textbox")).toBeNull();
+  expect(within(view).getByRole("button", { name: "Edit" })).toBeDefined();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("View with changes asks first; Keep editing keeps them, Discard returns to the read-only card without sending", async () => {
+  const details = await editAcme();
+  fireEvent.change(within(details).getByRole("textbox", { name: "Location" }), { target: { value: "Haifa" } });
+
+  fireEvent.click(within(details).getByRole("button", { name: "View" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(within(details).getByRole("textbox", { name: "Location" })).toHaveProperty("value", "Haifa");
+
+  fireEvent.click(within(details).getByRole("button", { name: "View" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+
+  const view = screen.getByRole("region", { name: "Details" });
+  await waitFor(() => expect(within(view).queryByRole("textbox")).toBeNull());
+  expect(within(view).getByText("Tel Aviv")).toBeDefined();
+  expect(within(view).getByRole("button", { name: "Edit" })).toBeDefined();
   expect(api.writes).toEqual([]);
 });
 

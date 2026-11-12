@@ -262,7 +262,7 @@ Date: 2026-11-12 · Status: accepted, superseded in part by D43
 - Rejected: line clamping or wrapping per cell, because rows still change height. (user)
 
 ## D36 The record page opens read-only; Edit turns the Details card into the form
-Date: 2026-11-12 · Status: accepted, superseded in part by D42
+Date: 2026-11-12 · Status: accepted, superseded in part by D42 and D50
 - Each field shows label and value (its kind's `Display`); an empty one shows a muted "Empty". Page actions: Edit (pencil) and Delete (trash). Save or Cancel returns to the read-only card. (user)
 - Fields sit in two columns from `lg`, in view and edit alike; long and rich text take both. (user)
 - Rejected: hiding empty fields. (user)
@@ -299,7 +299,7 @@ Date: 2026-11-12 · Status: accepted
 - Supersedes: D25, its rejection of a side nav
 
 ## D42 Record actions sit on the Details card as bordered buttons; record pages get a back arrow
-Date: 2026-11-12 · Status: accepted, superseded in part by D49
+Date: 2026-11-12 · Status: accepted, superseded in part by D49 and D50
 - Edit and Delete are bordered icon buttons in the Details card's header, Delete red; Edit hides while editing, Delete stays. The page bar keeps page-wide actions only. (user)
 - Every action that is not primary is a bordered icon button; only `primary` gives a filled button with its label, even when alone. Why: bare icons looked like they floated (user); a per-action flag is explicit where "a lone action keeps its label" changed with the count.
 - Record and new record pages show a back arrow before the title, to the type's list (`Page` `back`). (user)
@@ -349,3 +349,12 @@ Date: 2026-11-12 · Status: accepted
 - Built on the shadcn `breadcrumb` primitive (nav landmark, ordered list); the current page is the h1 with `aria-current="page"`, not the primitive's `BreadcrumbPage` span, so the heading stays the page title and no fake disabled link wraps it.
 - Rejected: keeping the arrow beside the breadcrumb, because both lead to the same place.
 - Supersedes: D42, its back arrow
+
+## D50 While editing a record, Edit turns into View; rich text sits in the same frame in view and edit
+Date: 2026-11-12 · Status: accepted
+- The Details card header shows Edit (pencil) in view mode and View (eye) in its place while editing; Delete stays in both. View with no changes returns at once; with changes it asks first (`DiscardChangesDialog`) and sends nothing. Cancel and Save in the footer are unchanged. (user)
+- Why: the way back to view mode sits where the way in was. (user)
+- Rich text renders in one shared frame (`RichTextFrame`: border, radius, padding, least height, text size) in both modes, so switching only adds or removes the toolbar. (user)
+- Labels sit the same gap (`--spacing-label`) above values and controls in both modes; rows still shift by the controls' own height.
+- Rejected: hiding Edit while editing (D42), because the only way back without saving was Cancel at the card's foot.
+- Supersedes: D42, its point that Edit hides while editing; D36, its point that only Save or Cancel leave the form

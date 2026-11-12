@@ -9,6 +9,7 @@ export const spacingTokens = [
   "cards",
   "card",
   "fields",
+  "label",
   "rows",
   "bar",
   "rail",
@@ -16,6 +17,9 @@ export const spacingTokens = [
   "dot",
   "hit",
   "option-name",
+  "rich-text-x",
+  "rich-text-y",
+  "rich-text",
 ] as const;
 export const radiusTokens = ["inset"] as const;
 

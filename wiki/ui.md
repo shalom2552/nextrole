@@ -50,7 +50,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Actions | `apps/web/src/components/Actions.tsx` | every row of buttons (page bar, card header): typed list; bordered icon buttons, red when destructive, `primary` filled with its label; overflow menu (decisions D37, D42) |
 | DataTable | `apps/web/src/components/DataTable.tsx` | every list of records, in a bordered frame: table from `md` (columns fit, decisions D43), stacked rows below; a click anywhere on a row opens it; toolbar slot for the list toolkit (decisions D35) |
 | Entity pages | `apps/web/src/entities/` | every entity type's list, new and record pages, create dialog and Delete; generic, never per type (decisions D32, D36) |
-| EntityFields, useEntityDraft, EntityFormCard, EntityDetailsCard | `apps/web/src/entities/` | a record's fields: form (one or two columns) or read-only card, both with `DetailsHeader` (title and record actions); `field-grid.ts` is the shared grid |
+| EntityFields, useEntityDraft, EntityFormCard, EntityDetailsCard | `apps/web/src/entities/` | a record's fields: form (one or two columns) or read-only card, both with `DetailsHeader` (title and record actions; Edit turns into View while editing, decisions D50); `field-grid.ts` is the shared grid |
 | Field kind parts | `apps/web/src/entities/fields/kinds.ts` | each kind's `Control`, `Display` (record view), list `Cell` and column `minWidth`, `wide`; add a kind here |
 | DiscardChangesDialog | `apps/web/src/components/DiscardChangesDialog.tsx` | asking before unsaved edits are dropped |
 | OptionBadge, ColorDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option or a Palette color anywhere |
@@ -62,7 +62,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every color choice |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |
 | ResponsiveDialog | `apps/web/src/components/ResponsiveDialog.tsx` | every dialog but confirmations: centered from `md`, bottom drawer below, view stack (decisions D38) |
-| RichTextEditor, RichTextView | `apps/web/src/components/rich-text/` | every rich-text field (notes): editor with toolbar; read-only view |
+| RichTextEditor, RichTextView | `apps/web/src/components/rich-text/` | every rich-text field (notes): editor with toolbar; read-only view; both in `RichTextFrame` (decisions D50) |
 | SettingsCard | `apps/web/src/settings/SettingsCard.tsx` | every group of settings; rows by kind, Cancel and Save |
 | Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows the toast; `UndoProvider` binds Ctrl+Z |
 | UnsavedChangesGuard | `apps/web/src/components/UnsavedChangesGuard.tsx` | any form with a Save: asks before leaving the page with edits |

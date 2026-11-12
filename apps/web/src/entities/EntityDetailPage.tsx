@@ -1,9 +1,10 @@
 import { type EntityRecord, type EntityType, entityTitle } from "@jobtracker/shared";
 import { useParams } from "@tanstack/react-router";
-import { PencilIcon } from "lucide-react";
+import { EyeIcon, PencilIcon } from "lucide-react";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Action } from "../components/Actions";
+import { DiscardChangesDialog } from "../components/DiscardChangesDialog";
 import { Page } from "../components/Page";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { useEntity, useUpdateEntity } from "./api";
@@ -28,14 +29,16 @@ export function EntityDetailPage({ type }: { type: EntityType }) {
   return <RecordPage key={record.id} type={type} record={record} />;
 }
 
-// Opens read only; Edit turns the Details card into the form until Save or Cancel. The record's actions sit on that card.
+// Opens read only; Edit turns the Details card into the form until Save, Cancel or View. The record's actions sit on that card.
 function RecordPage({ type, record }: { type: EntityType; record: EntityRecord }) {
   const update = useUpdateEntity(type);
   const remove = useDeleteEntityAction(type, record);
   const [editing, setEditing] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [confirmingView, setConfirmingView] = useState(false);
 
   const edit: Action = { label: "Edit", icon: PencilIcon, onClick: () => setEditing(true) };
+  const view: Action = { label: "View", icon: EyeIcon, onClick: () => (dirty ? setConfirmingView(true) : setEditing(false)) };
 
   return (
     <Page title={entityTitle(type, record.values)} layout="record" parent={listParent(type)}>
@@ -44,7 +47,7 @@ function RecordPage({ type, record }: { type: EntityType; record: EntityRecord }
           type={type}
           mode="update"
           values={record.values}
-          actions={[remove.action]}
+          actions={[view, remove.action]}
           onDirtyChange={setDirty}
           onCancel={() => setEditing(false)}
           onSave={async (values) => {
@@ -56,6 +59,14 @@ function RecordPage({ type, record }: { type: EntityType; record: EntityRecord }
         <EntityDetailsCard type={type} values={record.values} actions={[edit, remove.action]} />
       )}
       {remove.confirm}
+      <DiscardChangesDialog
+        open={confirmingView}
+        onKeepEditing={() => setConfirmingView(false)}
+        onDiscard={() => {
+          setConfirmingView(false);
+          setEditing(false);
+        }}
+      />
       <UnsavedChangesGuard when={editing && dirty} />
     </Page>
   );

@@ -30,6 +30,8 @@
     --spacing-cards: 1rem;
     --spacing-card: 1rem;
     --spacing-fields: 1.25rem;
+    /* A field's label to its value or control, in a record's view and form alike. */
+    --spacing-label: 0.5rem;
     --spacing-rows: 0.25rem;
 
     --spacing-bar: 3rem;
@@ -39,6 +41,10 @@
     --spacing-dot: 1rem;
     --spacing-hit: 2rem;
     --spacing-option-name: 24rem;
+    /* The rich-text frame (`RichTextFrame`): inner padding and the text area's least height, in edit and view alike. */
+    --spacing-rich-text-x: 0.625rem;
+    --spacing-rich-text-y: 0.5rem;
+    --spacing-rich-text: 6rem;
 }
 
 :root {

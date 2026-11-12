@@ -131,3 +131,6 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 
 ## [2026-11-12] work | page bar breadcrumb
 - Record and new record pages show `<list> / <title>` in the page bar; back arrow removed (decisions D49, supersedes part of D42).
+
+## [2026-11-12] work | record Edit/View toggle and rich-text frame
+- While editing, the Details card shows View in Edit's place; rich text shares one frame in view and edit (decisions D50, supersedes part of D36 and D42).

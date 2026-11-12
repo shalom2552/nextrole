@@ -20,7 +20,7 @@ export function EntityDetailsCard({ type, values, actions }: { type: EntityType;
             const { Display, wide } = webKindPart(field);
             const value = values[field.key];
             return (
-              <div key={field.key} className={cn("flex min-w-0 flex-col gap-1", wide && wideField)}>
+              <div key={field.key} className={cn("flex min-w-0 flex-col gap-label", wide && wideField)}>
                 <dt className="text-field-label text-muted-foreground">{field.label}</dt>
                 <dd className="min-w-0 text-body">
                   {isEmptyValue(value) ? <span className="text-muted-foreground/60">Empty</span> : <Display field={field} value={value} />}
