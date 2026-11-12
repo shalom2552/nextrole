@@ -1,5 +1,5 @@
 import { type ChangeSummary, isUuid, type Written } from "@jobtracker/shared";
-import { and, asc, count, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, isNull, lt, max, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
@@ -18,6 +18,7 @@ export interface Journal {
   record: <T>(label: string, write: (tx: JournalTx) => Promise<T>) => Promise<Written<T>>;
   undo: (changeId: string) => Promise<UndoResult>;
   undoLatest: () => Promise<UndoResult>;
+  redoLatest: () => Promise<UndoResult>;
 }
 
 export interface JournalOptions {
@@ -33,6 +34,10 @@ interface RowChange {
   before: unknown;
   after: unknown;
 }
+
+// Undo writes a change's rows back to their before state; redo writes them forward to their after state.
+type Side = "before" | "after";
+const opposite = { before: "after", after: "before" } as const satisfies Record<Side, Side>;
 
 class UndoConflict extends Error {}
 
@@ -108,74 +113,84 @@ export function createJournal(db: JournalDb, { tables, retentionDays }: JournalO
     };
   }
 
-  // Locks the row it checks, so no write can land between this check and the revert.
-  async function isUnchangedSince(tx: JournalTx, row: RowChange): Promise<boolean> {
+  // Whether the row is still in its `side` state. Locks the row it checks, so no write can land between this check
+  // and the write.
+  async function isStill(tx: JournalTx, row: RowChange, side: Side): Promise<boolean> {
     const { name } = tableOf(row);
-    if (row.after === null) {
+    if (row[side] === null) {
       const result = await tx.execute(sql`SELECT 1 FROM ${name} WHERE id = ${row.rowId}`);
       return result.rows.length === 0;
     }
     const result = await tx.execute<{ same: boolean }>(
-      sql`SELECT current IS NOT DISTINCT FROM jsonb_populate_record(NULL::${name}, ${JSON.stringify(row.after)}::jsonb) AS same
+      sql`SELECT current IS NOT DISTINCT FROM jsonb_populate_record(NULL::${name}, ${JSON.stringify(row[side])}::jsonb) AS same
           FROM ${name} AS current WHERE current.id = ${row.rowId} FOR UPDATE`,
     );
     return result.rows[0]?.same === true;
   }
 
-  // Restores parents before children and deletes children before parents, so every foreign key holds
-  // after each statement whatever order Postgres journaled a cascade in.
-  async function revert(tx: JournalTx, net: readonly RowChange[]) {
-    const restored = net.filter((row) => row.before !== null && row.after === null);
-    const updated = net.filter((row) => row.before !== null && row.after !== null);
-    const inserted = net.filter((row) => row.before === null && row.after !== null);
+  // Writes each row to its `to` state. Inserts parents before children and deletes children before parents, so every
+  // foreign key holds after each statement whatever order Postgres journaled a cascade in.
+  async function writeRows(tx: JournalTx, net: readonly RowChange[], to: Side) {
+    const from = opposite[to];
+    const inserted = net.filter((row) => row[to] !== null && row[from] === null);
+    const updated = net.filter((row) => row[to] !== null && row[from] !== null);
+    const deleted = net.filter((row) => row[to] === null && row[from] !== null);
 
-    for (const row of restored.toSorted((a, b) => rankOf(a) - rankOf(b))) {
+    for (const row of inserted.toSorted((a, b) => rankOf(a) - rankOf(b))) {
       const { name, insertable } = tableOf(row);
       await tx.execute(
-        sql`INSERT INTO ${name} (${insertable}) OVERRIDING SYSTEM VALUE SELECT ${insertable} FROM jsonb_populate_record(NULL::${name}, ${JSON.stringify(row.before)}::jsonb)`,
+        sql`INSERT INTO ${name} (${insertable}) OVERRIDING SYSTEM VALUE SELECT ${insertable} FROM jsonb_populate_record(NULL::${name}, ${JSON.stringify(row[to])}::jsonb)`,
       );
     }
     for (const row of updated) {
       const { name, updatable } = tableOf(row);
       await tx.execute(
-        sql`UPDATE ${name} SET (${updatable}) = (SELECT ${updatable} FROM jsonb_populate_record(NULL::${name}, ${JSON.stringify(row.before)}::jsonb)) WHERE id = ${row.rowId}`,
+        sql`UPDATE ${name} SET (${updatable}) = (SELECT ${updatable} FROM jsonb_populate_record(NULL::${name}, ${JSON.stringify(row[to])}::jsonb)) WHERE id = ${row.rowId}`,
       );
     }
-    for (const row of inserted.toReversed().toSorted((a, b) => rankOf(b) - rankOf(a))) {
+    for (const row of deleted.toReversed().toSorted((a, b) => rankOf(b) - rankOf(a))) {
       const { name } = tableOf(row);
       await tx.execute(sql`DELETE FROM ${name} WHERE id = ${row.rowId}`);
     }
   }
 
-  async function undoChange(tx: JournalTx, change: typeof changes.$inferSelect): Promise<UndoResult> {
+  // Undo (`to` before) or redo (`to` after) one change, refused when any of its rows moved on since.
+  async function moveChange(tx: JournalTx, change: typeof changes.$inferSelect, to: Side): Promise<UndoResult> {
     const summary = { id: change.id, label: change.label };
-    if (change.undoneAt) return { ok: false, reason: "already_undone", message: `"${change.label}" was already undone.` };
+    const verb = to === "before" ? "undo" : "redo";
+    if (to === "before" && change.undoneAt) {
+      return { ok: false, reason: "already_undone", message: `"${change.label}" was already undone.` };
+    }
 
     const rows = await tx.select().from(changeRows).where(eq(changeRows.changeId, change.id)).orderBy(asc(changeRows.seq));
     const net = netChanges(rows);
     for (const row of net) {
-      if (!(await isUnchangedSince(tx, row))) {
-        throw new UndoConflict(`Can't undo "${change.label}": something it changed was changed again since.`);
+      if (!(await isStill(tx, row, opposite[to]))) {
+        throw new UndoConflict(`Can't ${verb} "${change.label}": something it changed was changed again since.`);
       }
     }
 
     await setLocal(tx, undoChangeIdSetting, change.id);
-    await revert(tx, net);
+    await writeRows(tx, net, to);
     await setLocal(tx, undoChangeIdSetting, "");
-    await tx.update(changes).set({ undoneAt: sql`now()` }).where(eq(changes.id, change.id));
+    await tx
+      .update(changes)
+      .set({ undoneAt: to === "before" ? sql`now()` : null })
+      .where(eq(changes.id, change.id));
     return { ok: true, change: summary };
   }
 
-  async function undoWhere(
+  async function moveWhere(
     find: (tx: JournalTx, since: SQL) => Promise<typeof changes.$inferSelect | undefined>,
     missing: string,
+    to: Side,
   ): Promise<UndoResult> {
     const since = retentionStart(await retentionDays());
     try {
       return await db.transaction(async (tx): Promise<UndoResult> => {
         const change = await find(tx, since);
         if (!change) return { ok: false, reason: "not_found", message: missing };
-        return undoChange(tx, change);
+        return moveChange(tx, change, to);
       });
     } catch (error) {
       if (error instanceof UndoConflict) return { ok: false, reason: "conflict", message: error.message };
@@ -208,28 +223,56 @@ export function createJournal(db: JournalDb, { tables, retentionDays }: JournalO
     undo(changeId): Promise<UndoResult> {
       const missing = "That change can no longer be undone.";
       if (!isUuid(changeId)) return Promise.resolve({ ok: false, reason: "not_found", message: missing });
-      return undoWhere(async (tx, since) => {
-        const [change] = await tx
-          .select()
-          .from(changes)
-          .where(and(eq(changes.id, changeId), gte(changes.createdAt, since)))
-          .for("update");
-        return change;
-      }, missing);
+      return moveWhere(
+        async (tx, since) => {
+          const [change] = await tx
+            .select()
+            .from(changes)
+            .where(and(eq(changes.id, changeId), gte(changes.createdAt, since)))
+            .for("update");
+          return change;
+        },
+        missing,
+        "before",
+      );
     },
 
     undoLatest(): Promise<UndoResult> {
       // SKIP LOCKED: a second Ctrl+Z while the first runs steps back to the change before it.
-      return undoWhere(async (tx, since) => {
-        const [change] = await tx
-          .select()
-          .from(changes)
-          .where(and(isNull(changes.undoneAt), gte(changes.createdAt, since)))
-          .orderBy(desc(changes.createdAt), desc(changes.id))
-          .limit(1)
-          .for("update", { skipLocked: true });
-        return change;
-      }, "Nothing to undo.");
+      return moveWhere(
+        async (tx, since) => {
+          const [change] = await tx
+            .select()
+            .from(changes)
+            .where(and(isNull(changes.undoneAt), gte(changes.createdAt, since)))
+            .orderBy(desc(changes.createdAt), desc(changes.id))
+            .limit(1)
+            .for("update", { skipLocked: true });
+          return change;
+        },
+        "Nothing to undo.",
+        "before",
+      );
+    },
+
+    redoLatest(): Promise<UndoResult> {
+      // Linear: the last change undone comes back first, and a change made after an undo drops every change undone
+      // before it from reach (a change that wrote nothing leaves no row, so it drops nothing).
+      return moveWhere(
+        async (tx, since) => {
+          const newest = tx.select({ at: max(changes.createdAt) }).from(changes);
+          const [change] = await tx
+            .select()
+            .from(changes)
+            .where(and(gt(changes.undoneAt, sql`(${newest})`), gte(changes.createdAt, since)))
+            .orderBy(desc(changes.undoneAt), desc(changes.id))
+            .limit(1)
+            .for("update", { skipLocked: true });
+          return change;
+        },
+        "Nothing to redo.",
+        "after",
+      );
     },
   };
 }

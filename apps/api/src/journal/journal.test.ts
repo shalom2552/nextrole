@@ -239,3 +239,46 @@ test("two undo-latest calls at once undo two different changes", async () => {
   );
   expect((await snapshot()).orgs).toEqual([]);
 });
+
+test("redo writes an undone change forward again, delete cascades included", async () => {
+  const acme = await seedAcme();
+  const written = await journal.record("Deleted Acme", (tx) => tx.delete(orgs).where(eq(orgs.id, acme.id)));
+  const after = await snapshot();
+
+  await journal.undoLatest();
+  expect(await journal.redoLatest()).toEqual({ ok: true, change: written.change });
+  expect(await snapshot()).toEqual(after);
+  expect(await journal.undoLatest()).toEqual({ ok: true, change: written.change });
+});
+
+test("redo brings back the last undone change first, then reports nothing to redo", async () => {
+  const first = await journal.record("Created Acme", (tx) => tx.insert(orgs).values({ name: "Acme" }));
+  const second = await journal.record("Created Globex", (tx) => tx.insert(orgs).values({ name: "Globex" }));
+  await journal.undoLatest();
+  await journal.undoLatest();
+
+  expect(await journal.redoLatest()).toEqual({ ok: true, change: first.change });
+  expect(await journal.redoLatest()).toEqual({ ok: true, change: second.change });
+  expect(await journal.redoLatest()).toMatchObject({ ok: false, reason: "not_found" });
+  expect((await snapshot()).orgs.map((org) => org.name)).toEqual(["Acme", "Globex"]);
+});
+
+test("a new change after an undo leaves nothing to redo", async () => {
+  await journal.record("Created Acme", (tx) => tx.insert(orgs).values({ name: "Acme" }));
+  await journal.undoLatest();
+  await journal.record("Created Globex", (tx) => tx.insert(orgs).values({ name: "Globex" }));
+
+  expect(await journal.redoLatest()).toMatchObject({ ok: false, reason: "not_found" });
+  expect((await snapshot()).orgs.map((org) => org.name)).toEqual(["Globex"]);
+});
+
+test("redo is refused when a row changed since the undo, and nothing is written", async () => {
+  const acme = await seedAcme();
+  await journal.record("Renamed Acme", (tx) => tx.update(orgs).set({ name: "Acme Corp" }).where(eq(orgs.id, acme.id)));
+  await journal.undoLatest();
+  await withoutJournal(db, (tx) => tx.update(orgs).set({ name: "Acme Ltd" }).where(eq(orgs.id, acme.id)));
+  const current = await snapshot();
+
+  expect(await journal.redoLatest()).toMatchObject({ ok: false, reason: "conflict" });
+  expect(await snapshot()).toEqual(current);
+});

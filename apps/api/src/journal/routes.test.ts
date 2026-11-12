@@ -51,6 +51,25 @@ test("undo latest steps back through changes, then reports nothing to undo", asy
   expect(none.json()).toEqual({ message: "Nothing to undo." });
 });
 
+test("redo latest brings an undone change back, then reports nothing to redo", async () => {
+  await patchSettings({ journalRetentionDays: 12 });
+  const written = await patchSettings({ journalRetentionDays: 14 });
+  await testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest" });
+
+  const redo = () => testApp.app.inject({ method: "POST", url: "/api/changes/redo-latest" });
+
+  const redone = await redo();
+  expect(redone.statusCode).toBe(200);
+  expect(redone.json()).toEqual({ redone: written.json().change });
+  expect(await getSettings()).toEqual({ journalRetentionDays: 14 });
+
+  const none = await redo();
+  expect(none.statusCode).toBe(404);
+  expect(none.json()).toEqual({ message: "Nothing to redo." });
+  await testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest" });
+  await testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest" });
+});
+
 test("a patch that changes nothing has no change to undo", async () => {
   const written = await patchSettings({});
 

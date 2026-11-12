@@ -12,6 +12,8 @@ function undoPath(target: UndoTarget): string {
   return target.kind === "latest" ? "/api/changes/undo-latest" : `/api/changes/${target.id}/undo`;
 }
 
+type Moved = { undone: ChangeSummary } | { redone: ChangeSummary };
+
 const undoToastDuration = 6500;
 const toastDuration = 2800;
 
@@ -21,12 +23,14 @@ function showToast(label: string, data?: ExternalToast) {
   toast.success(label, data);
 }
 
+// Undo a change (the given one, or the latest), or redo the last one undone.
 function useUndo() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (target: UndoTarget) => apiRequest<{ undone: ChangeSummary }>(undoPath(target), { method: "POST" }),
-    onSuccess: ({ undone }) => {
-      showToast(`Undone: ${undone.label}`);
+    mutationFn: (target: UndoTarget | { kind: "redo" }) =>
+      apiRequest<Moved>(target.kind === "redo" ? "/api/changes/redo-latest" : undoPath(target), { method: "POST" }),
+    onSuccess: (moved) => {
+      showToast("undone" in moved ? `Undone: ${moved.undone.label}` : `Redone: ${moved.redone.label}`);
       return queryClient.invalidateQueries();
     },
     onError: (error) => toast.error(error.message),
@@ -68,7 +72,7 @@ export function useUndoableMutation<Data, Variables>({
 
 const nonTextInputs = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"]);
 
-// Text fields keep Ctrl+Z for their own typing undo.
+// Text fields keep Ctrl+Z and Ctrl+Shift+Z for their own typing undo and redo.
 function isTextEntry(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
@@ -80,10 +84,10 @@ function UndoShortcut() {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      const isUndo = event.key.toLowerCase() === "z" && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey;
-      if (!isUndo || event.repeat || isTextEntry(event.target)) return;
+      const isUndoKey = event.key.toLowerCase() === "z" && (event.ctrlKey || event.metaKey) && !event.altKey;
+      if (!isUndoKey || event.repeat || isTextEntry(event.target)) return;
       event.preventDefault();
-      mutate({ kind: "latest" });
+      mutate(event.shiftKey ? { kind: "redo" } : { kind: "latest" });
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
