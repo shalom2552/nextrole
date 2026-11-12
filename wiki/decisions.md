@@ -281,7 +281,8 @@ Date: 2026-11-12 · Status: accepted
 ## D44 Help text appears once, on the field it explains
 Date: 2026-11-12 · Status: accepted
 - Settings and Lists read lean: one setting carried four lines of explanation (page, section, card, field). (user)
-- `PageSection`, settings sections and cards, and Option lists have no description; settings and list extras keep theirs (shown under the label, or as the column header's tooltip).
+- `PageSection`, settings sections and cards have no description; settings and list extras keep theirs (shown under the label, or as the column header's tooltip).
+- An Option list's card carries one short hint after its title in the header row, like the design (`hint` in its definition). The user asked for it (2026-11-12, design parity). (user)
 - Rejected: descriptions at every level, because they repeat each other and bury the controls.
 
 ## D45 Generated shadcn pieces merge classes with the app's own `cn`, which knows the tokens

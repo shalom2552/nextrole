@@ -32,3 +32,7 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-13] work | per-list Color switch
 - decisions D62: Palette-colored lists get a Color switch, off by default, stored as derived settings.
 - ui: OptionBadge and OptionListEditor rows point at it.
+
+## [2026-11-13] work | list card header hint, move handle on the right
+- decisions D44: an Option list's card may carry a short hint in its header row (user asked, design parity).
+- ui: OptionListEditor and TitledCard rows follow.
