@@ -8,15 +8,17 @@ export interface OptionListLabels {
   plural: string;
 }
 
-export interface OptionListDefinition<Slug extends string = string> {
+export interface OptionListDefinition<Slug extends string = string, Color extends ColorSource = ColorSource> {
   slug: Slug;
   title: string;
   labels: OptionListLabels;
-  color: ColorSource;
+  color: Color;
   extras: SettingDefinitions;
 }
 
-export function defineOptionList<const Slug extends string>(definition: OptionListDefinition<Slug>): OptionListDefinition<Slug> {
+export function defineOptionList<const Slug extends string, const Color extends ColorSource>(
+  definition: OptionListDefinition<Slug, Color>,
+): OptionListDefinition<Slug, Color> {
   return definition;
 }
 

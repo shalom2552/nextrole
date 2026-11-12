@@ -36,3 +36,13 @@ export function optionListDefinition(slug: OptionListSlug): OptionListDefinition
   if (!definition) throw new Error(`no option list ${slug}`);
   return definition;
 }
+
+type CamelCase<S extends string> = S extends `${infer Head}-${infer Tail}` ? `${Head}${Capitalize<CamelCase<Tail>>}` : S;
+
+export type ColoredListSlug = Extract<(typeof optionLists)[number], { color: "palette" }>["slug"];
+
+export type OptionListColorKey<Slug extends string = ColoredListSlug> = `${CamelCase<Slug>}Color`;
+
+export function optionListColorKey<Slug extends string>(slug: Slug): OptionListColorKey<Slug> {
+  return `${slug.replace(/-(.)/g, (_, letter: string) => letter.toUpperCase())}Color` as OptionListColorKey<Slug>;
+}

@@ -1,3 +1,5 @@
+import { type OptionListColorKey, optionListColorKey, optionLists } from "../option-lists/registry.js";
+import type { BooleanSetting } from "./boolean.js";
 import { type SettingDefinition, type SettingValue, settingValueError } from "./kinds.js";
 
 export type SettingDefinitions = Readonly<Record<string, SettingDefinition>>;
@@ -33,7 +35,15 @@ export function parseSettingsPatch<D extends SettingDefinitions>(definitions: D,
   return { ok: true, value: input as SettingsPatchOf<D> };
 }
 
+// Whether each Palette-colored list shows its colors. Set from the list's card, so not on the Settings page.
+export const optionListColorSettings = Object.fromEntries(
+  optionLists
+    .filter((list) => list.color === "palette")
+    .map((list) => [optionListColorKey(list.slug), { kind: "boolean", label: `${list.title} color`, default: false }]),
+) as { readonly [K in OptionListColorKey]: BooleanSetting };
+
 export const settingDefinitions = defineSettings({
+  ...optionListColorSettings,
   journalRetentionDays: {
     kind: "integer",
     label: "Keep undo history",
