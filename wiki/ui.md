@@ -25,7 +25,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | What | Where |
 | --- | --- |
 | Colors, radius, fonts (CSS variables) | `apps/web/src/index.css` |
-| Type roles, spacing steps, sizes, opacities; the `row-idle` variant fades a `data-row` element's actions; adding a token: docs/agents/development.md "UI"; tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css` `@theme static` (decisions D45) |
+| Type roles, spacing steps, sizes, opacities; the `row-idle` variant fades a `data-row` element's actions, `row-rest` hides them until hover or focus (a tap on touch); adding a token: docs/agents/development.md "UI"; tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css` `@theme static` (decisions D45) |
 | Theme (dark only today) | `apps/web/index.html` |
 
 ## Primitives (shadcn, generated)
@@ -37,7 +37,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Card, Separator, Skeleton | `apps/web/src/components/ui/` | grouped content with header and footer; dividers; loading placeholders |
 | Command, Popover | `apps/web/src/components/ui/` | searchable lists inside pickers (cmdk); floating panels anchored to a trigger |
 | Dialog, Drawer | `apps/web/src/components/ui/` | only inside ResponsiveDialog; Drawer also holds the phone's More sheet |
-| DropdownMenu | `apps/web/src/components/ui/dropdown-menu.tsx` | menus of actions (the page bar's more menu) |
+| DropdownMenu, ContextMenu | `apps/web/src/components/ui/` | menus of actions (the page bar's more menu); a row's menu on long press or right click (option rows) |
 | Field | `apps/web/src/components/ui/field.tsx` | form fields: label, description, error, field sets |
 | Input, Textarea, Select, Label, InputGroup | `apps/web/src/components/ui/` | text entry; one of fixed choices; labels outside a Field; inputs with a unit or button attached |
 | Sidebar, Sheet, Breadcrumb | `apps/web/src/components/ui/` | app navigation only; the Sidebar from `md` (PhoneNav below); Breadcrumb only inside Page's bar |
@@ -52,13 +52,13 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | AppShell, PhoneNav | `apps/web/src/shell/` | the app frame and nav only, both from one `Nav` (`nav.ts`): from `md` the sidebar (app mark and name, no page header of its own) and the content as an inset panel that scrolls itself, so follow page scroll via `pageScroller()` (decisions D46); below `md` PhoneNav, a bottom tab bar of the `phoneTab` entries plus a More sheet with the rest (decisions D58) |
 | CardSaveFooter | `apps/web/src/components/CardSaveFooter.tsx` | every card with a Save: error, Cancel, Save |
 | Actions | `apps/web/src/components/Actions.tsx` | every row of buttons (page bar, card header): typed list; bordered icon buttons, red when destructive, `primary` filled with its label; overflow menu (decisions D37, D42) |
+| InlineField | `apps/web/src/components/InlineField.tsx` | every value edited in place (decisions D59): any control inside reads as plain text until pointed at or focused (look bound in `index.css`), saves on Enter or leaving it (`saveOn="change"`: at once), Escape reverts, the error shows at the field; setting kinds pick `saveOnByKind` |
 | DataTable | `apps/web/src/components/DataTable.tsx` | every list of records, edge to edge with its own side padding (a `collection` page is unpadded): table from `md` (columns fit, decisions D43), stacked rows below (title and one column under it, one at the right); a click anywhere on a row opens it; toolbar slot for the list toolkit (decisions D35) |
 | Entity pages | `apps/web/src/entities/` | every entity type's list, new and record pages, create dialog and Delete; generic, never per type (decisions D32, D36) |
 | EntityFields, useEntityDraft, EntityFormCard, EntityDetailsCard | `apps/web/src/entities/` | a record's fields: form (one or two columns) or read-only card, both a `TitledCard` "Details" with the record actions (Edit turns into View while editing, decisions D50); `field-grid.ts` is the shared grid |
 | Field kind parts | `apps/web/src/entities/fields/kinds.ts` | each kind's `Control`, `Display` (record view), list `Cell` and column `minWidth`, `placeholder` (URL, email only), `wide`; URL shows `UrlLink` (host, icon, full URL in `title`) in both; add a kind here |
-| DiscardChangesDialog | `apps/web/src/components/DiscardChangesDialog.tsx` | asking before unsaved edits are dropped |
 | OptionBadge, ColorDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option (a pill tinted with its color; with no color, a neutral chip such as "+N") or a Palette color anywhere |
-| OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette: card on the Customize page, view in a dialog; both on `useOptionListDraft` and `OptionListRows` (a Palette color shows as a `ColorDot`, never its hex) |
+| OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette: card on the Customize page, view in a dialog; both on `useOptionListDraft` (each edit saves at once, in turn) and `OptionListRows` (rows on `InlineField`, a badge preview, the add input, delete on hover or tap, a row menu; decisions D59; a Palette color shows as a `ColorDot`, never its hex) |
 | OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field: search, quick-add, Edit list (pushed in a dialog, else its own) (decisions D38) |
 | OverflowList | `apps/web/src/components/OverflowList.tsx` | items on one line: as many as fit, then a "+N" marker |
 | Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title, or a back arrow and a breadcrumb `parent > title` when given a `parent` (decisions D53), typed `actions` (laid out by Actions); sections with a title only |
@@ -71,7 +71,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | RichTextEditor, RichTextView | `apps/web/src/components/rich-text/` | every rich-text field (notes): editor with toolbar; read-only view at body size (the editor stays 16px below `md` so phones do not zoom); both in `RichTextFrame` (decisions D50) |
 | SettingsCard | `apps/web/src/settings/SettingsCard.tsx` | every group of settings; rows by kind, Cancel and Save |
 | Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows one toast, with Undo only when `undoable` (decisions D57); `UndoProvider` binds Ctrl+Z and Ctrl+Shift+Z (redo, decisions D24) |
-| UnsavedChangesGuard | `apps/web/src/components/UnsavedChangesGuard.tsx` | any form with a Save: asks before leaving the page with edits |
+| UnsavedChangesGuard, DiscardChangesDialog | `apps/web/src/components/` | any form with a Save: asks before leaving the page with edits; asking before unsaved edits are dropped |
 
 ## Planned shared pieces
 

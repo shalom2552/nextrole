@@ -191,11 +191,11 @@ Date: 2026-11-11 · Status: accepted
 - Option and multi option fields in the registry name their list (`list`).
 - Rejected: up/down buttons for reorder, because Kanban and the Dashboard need drag anyway; dnd-kit. (user)
 
-## D29 Option lists are edited on the Customize page and from any picker, with a card Save
+## D29 Option lists are edited on the Customize page and from any picker
 Date: 2026-11-11 · Status: accepted
 - Settings keeps behaviour only; the Customize page (sidebar footer, decisions D40, D48) shows the Palette and every list as cards. (user)
 - Each picker quick-adds an option at once (undoable) and has "Edit list" (decisions D38). (user)
-- A card stages adds, renames, colours, reorders and deletes until Save; one Save is one undo step; deleting an option in use asks for its replacement first. (user) Why: same as Settings cards (decisions D25).
+- Each add, rename, color, reorder and delete saves at once, one undo step each (decisions D59); deleting an option in use asks for its replacement first. (user)
 - Rejected: the editor inside Settings, as #63 first said. (user)
 
 ## D30 Pages get a title bar; the sidebar toggle stays out of it
@@ -382,3 +382,16 @@ Date: 2026-11-12 · Status: accepted
 - The page stays the document's scroller below `md` (decisions D46): the bar is fixed, the page ends `--spacing-tab-bar-clear` above the window's edge, and toasts sit above the bar. The bar pads the bottom safe area; `env(safe-area-inset-bottom)` reads 0 until the viewport meta in `apps/web/index.html` gets `viewport-fit=cover`, not set today.
 - Why: the design reference does it this way; the user chose to build it on 2026-11-12. (user)
 - Rejected: keeping the sidebar sheet behind a page bar button as well, because the More sheet already reaches every entry and two ways into the same nav compete.
+
+## D59 Values are edited in place and each saves on its own: no Save button, no edit mode
+Date: 2026-11-12 · Status: accepted
+- A value reads as plain text; pointing at it gives a soft fill, focus gives its input's box. A typed value saves on Enter or on leaving the field, and Escape puts it back; a choice (checkbox, picker, color) saves at once. An invalid value shows its error at the field and is not saved. (user) One piece does it everywhere: `InlineField` (`apps/web/src/components/InlineField.tsx`).
+- Option list rows, on the Customize page and in a picker's editor: each add, rename, color, reorder and delete saves at once; the add row is an input ("New <item>, Enter") running from the row's leading edge to the end of the name column, its text under the names, the same in every list and at every width; a badge preview sits at the row's right (from `sm`); a delete keeps its Undo toast (decisions D57). (user)
+- A row's delete shows on hover or focus with a mouse, and when the row is tapped (focused) on touch; a long press on touch opens a menu of the row's actions (Change color, Delete). (user) Right click opens the same menu, except on a name being typed.
+- Record pages: always editable in place (the name in the header, every Details field, notes); no Edit button, no edit mode; Delete stays. Create flows (the dialog, the new record page) keep their form and Create button. (user)
+- Settings: each setting saves when changed; no card Save. (user)
+- Each save is one change, so Ctrl+Z and Ctrl+Shift+Z cover every one (decisions D24). (user)
+- Escape in a field holding a draft reverts the field instead of closing the dialog around it.
+- Record pages and Settings are converted after the option rows; until then decisions D25, D34, D36, D42 and D50 describe them.
+- Why: the user wants fields that do not look like edit mode until used, which makes edit mode unnecessary; the design reference edits this way. (user)
+- Rejected: staging edits until a card's Save, because the user chose in-place saves on 2026-11-12. (user)
