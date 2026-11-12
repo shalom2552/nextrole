@@ -244,12 +244,22 @@ test("the record opens read only, every field shown, empty ones as Empty", async
   expect(shownFields(details)).toEqual([
     ["Name", "Acme"],
     ["Types", "Employer"],
-    ["Website", "https://acme.com"],
+    ["Website", "acme.com"],
     ["LinkedIn page", "Empty"],
     ["Location", "Tel Aviv"],
     ["Notes", "Empty"],
   ]);
-  expect(within(details).getByRole("link", { name: "https://acme.com" }).getAttribute("href")).toBe("https://acme.com");
+  const site = within(details).getByRole("link", { name: "acme.com" });
+  expect(site.getAttribute("href")).toBe("https://acme.com");
+  expect(site.getAttribute("target")).toBe("_blank");
+  expect(site.getAttribute("title")).toBe("https://acme.com");
+});
+
+test("the URL input hints at the address to type; a text input hints nothing", async () => {
+  const details = await editAcme();
+
+  expect(within(details).getByRole("textbox", { name: "Website" }).getAttribute("placeholder")).toBe("https://…");
+  expect(within(details).getByRole("textbox", { name: "Location" }).getAttribute("placeholder")).toBeNull();
 });
 
 test("Edit and Delete sit on the Details card, not the page bar; Delete stays there while editing", async () => {

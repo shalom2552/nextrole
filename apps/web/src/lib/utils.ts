@@ -17,6 +17,8 @@ export const spacingTokens = [
   "dot",
   "hit",
   "option-name",
+  "icon",
+  "inline",
   "rich-text-x",
   "rich-text-y",
   "rich-text",

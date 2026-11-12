@@ -51,7 +51,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | DataTable | `apps/web/src/components/DataTable.tsx` | every list of records, in a bordered frame: table from `md` (columns fit, decisions D43), stacked rows below; a click anywhere on a row opens it; toolbar slot for the list toolkit (decisions D35) |
 | Entity pages | `apps/web/src/entities/` | every entity type's list, new and record pages, create dialog and Delete; generic, never per type (decisions D32, D36) |
 | EntityFields, useEntityDraft, EntityFormCard, EntityDetailsCard | `apps/web/src/entities/` | a record's fields: form (one or two columns) or read-only card, both with `DetailsHeader` (title and record actions; Edit turns into View while editing, decisions D50); `field-grid.ts` is the shared grid |
-| Field kind parts | `apps/web/src/entities/fields/kinds.ts` | each kind's `Control`, `Display` (record view), list `Cell` and column `minWidth`, `wide`; add a kind here |
+| Field kind parts | `apps/web/src/entities/fields/kinds.ts` | each kind's `Control`, `Display` (record view), list `Cell` and column `minWidth`, `placeholder` (URL, email only), `wide`; URL shows `UrlLink` (host, icon, full URL in `title`) in both; add a kind here |
 | DiscardChangesDialog | `apps/web/src/components/DiscardChangesDialog.tsx` | asking before unsaved edits are dropped |
 | OptionBadge, ColorDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option or a Palette color anywhere |
 | OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette: card on the Customize page, view in a dialog; both on `useOptionListDraft` and `OptionListRows` |

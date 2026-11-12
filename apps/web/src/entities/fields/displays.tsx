@@ -24,16 +24,11 @@ export function CheckboxDisplay({ value }: FieldCellProps<"checkbox">) {
   return value === true ? "Yes" : "No";
 }
 
-export function ContactDisplay({ field, value }: FieldCellProps<"url" | "email" | "phone">) {
+export function ContactDisplay({ field, value }: FieldCellProps<"email" | "phone">) {
   const stored = text(value);
   if (!stored) return null;
   return (
-    <a
-      href={contactHref(field.kind, stored)}
-      target={field.kind === "url" ? "_blank" : undefined}
-      rel="noreferrer"
-      className="break-all underline underline-offset-4"
-    >
+    <a href={contactHref(field.kind, stored)} rel="noreferrer" className="break-all underline underline-offset-4">
       {stored}
     </a>
   );

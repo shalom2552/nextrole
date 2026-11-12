@@ -64,14 +64,14 @@ export function EntityFields({ fields, values, errors, onChange, columns }: Enti
       {fields.map((field) => {
         const id = `${idPrefix}-${field.key}`;
         const error = errors[field.key];
-        const { Control, wide } = webKindPart(field);
+        const { Control, wide, placeholder } = webKindPart(field);
         const spans = columns === 2 && wide;
         return (
           <Field key={field.key} data-invalid={error ? true : undefined} className={cn("gap-label", spans && wideField)}>
             <FieldLabel htmlFor={id} className="text-field-label">
               {field.label}
             </FieldLabel>
-            <Control id={id} field={field} value={values[field.key]} invalid={Boolean(error)} onChange={(value) => onChange(field.key, value)} />
+            <Control id={id} field={field} value={values[field.key]} invalid={Boolean(error)} placeholder={placeholder} onChange={(value) => onChange(field.key, value)} />
             <FieldError>{error}</FieldError>
           </Field>
         );

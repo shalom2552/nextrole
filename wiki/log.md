@@ -134,3 +134,6 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 
 ## [2026-11-12] work | record Edit/View toggle and rich-text frame
 - While editing, the Details card shows View in Edit's place; rich text shares one frame in view and edit (decisions D50, supersedes part of D36 and D42).
+
+## [2026-11-12] work | URL shows its host; field placeholders
+- URL values show the host without `www.` plus an external-link icon, full URL on hover, no underline, in the record and the list. Kind parts may declare a placeholder (URL, email).

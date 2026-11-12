@@ -1,12 +1,12 @@
 import { type DeclaredFieldKind, type FieldOfKind, type Option, optionListDefinition } from "@jobtracker/shared";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { OverflowList } from "../../components/OverflowList";
 import { useOptionList } from "../../option-lists/api";
 import { useOptionHex } from "../../option-lists/colors";
 import { OptionBadge } from "../../option-lists/OptionBadge";
-import { contactHref, shortAddress } from "./href";
+import { contactHref, hostname } from "./href";
 
 export interface FieldCellProps<K extends DeclaredFieldKind> {
   field: FieldOfKind<K>;
@@ -38,18 +38,28 @@ export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {
   return value === true ? <CheckIcon className="size-4" aria-label={field.label} /> : null;
 }
 
-export function ContactCell({ field, value }: FieldCellProps<"url" | "email" | "phone">) {
+// A web address as its host and an external-link icon, the full address on hover; opens in a new tab. Shared by the
+// record display and the list cell.
+export function UrlLink({ url }: { url: string }) {
+  return (
+    <a href={contactHref("url", url)} target="_blank" rel="noreferrer" title={url} className="inline-flex max-w-full items-center gap-inline">
+      <span className="truncate">{hostname(url)}</span>
+      <ExternalLinkIcon className="size-icon shrink-0" aria-hidden />
+    </a>
+  );
+}
+
+export function UrlCell({ value }: FieldCellProps<"url">) {
+  const stored = text(value);
+  return stored && <UrlLink url={stored} />;
+}
+
+export function ContactCell({ field, value }: FieldCellProps<"email" | "phone">) {
   const stored = text(value);
   if (!stored) return null;
   return (
-    <a
-      href={contactHref(field.kind, stored)}
-      target={field.kind === "url" ? "_blank" : undefined}
-      rel="noreferrer"
-      title={stored}
-      className="underline-offset-4 hover:underline"
-    >
-      {field.kind === "url" ? shortAddress(stored) : stored}
+    <a href={contactHref(field.kind, stored)} rel="noreferrer" title={stored} className="underline-offset-4 hover:underline">
+      {stored}
     </a>
   );
 }

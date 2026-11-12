@@ -15,6 +15,8 @@ export interface FieldControlProps<K extends DeclaredFieldKind> {
   field: FieldOfKind<K>;
   value: unknown;
   invalid: boolean;
+  // Hint shown in an empty box; from the kind part.
+  placeholder?: string;
   onChange: (value: unknown) => void;
 }
 
@@ -24,13 +26,13 @@ export type FieldControl<K extends DeclaredFieldKind> = (props: FieldControlProp
 const fromText = (text: string) => (text === "" ? null : text);
 const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
-export function TextControl({ id, value, invalid, onChange }: FieldControlProps<"text">) {
-  return <Input id={id} value={asText(value)} aria-invalid={invalid || undefined} onChange={(event) => onChange(fromText(event.target.value))} />;
+export function TextControl({ id, value, invalid, placeholder, onChange }: FieldControlProps<"text">) {
+  return <Input id={id} value={asText(value)} placeholder={placeholder} aria-invalid={invalid || undefined} onChange={(event) => onChange(fromText(event.target.value))} />;
 }
 
-export function LongTextControl({ id, value, invalid, onChange }: FieldControlProps<"longText">) {
+export function LongTextControl({ id, value, invalid, placeholder, onChange }: FieldControlProps<"longText">) {
   return (
-    <Textarea id={id} value={asText(value)} aria-invalid={invalid || undefined} onChange={(event) => onChange(fromText(event.target.value))} />
+    <Textarea id={id} value={asText(value)} placeholder={placeholder} aria-invalid={invalid || undefined} onChange={(event) => onChange(fromText(event.target.value))} />
   );
 }
 
@@ -98,7 +100,7 @@ interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone">
 }
 
 // A text input with a button that opens the address (site, mail, call) once it is valid.
-function ContactInput({ id, field, value, invalid, onChange, type, icon: Icon, action }: ContactInputProps) {
+function ContactInput({ id, field, value, invalid, placeholder, onChange, type, icon: Icon, action }: ContactInputProps) {
   const parsed = parseFieldValue(field, value);
   const href = parsed.ok && typeof parsed.value === "string" ? contactHref(field.kind, parsed.value) : null;
   return (
@@ -106,6 +108,7 @@ function ContactInput({ id, field, value, invalid, onChange, type, icon: Icon, a
       <InputGroupInput
         id={id}
         type={type}
+        placeholder={placeholder}
         value={asText(value)}
         aria-invalid={invalid || undefined}
         onChange={(event) => onChange(fromText(event.target.value))}

@@ -41,6 +41,9 @@
     --spacing-dot: 1rem;
     --spacing-hit: 2rem;
     --spacing-option-name: 24rem;
+    /* A link's trailing icon (`UrlLink`) and its gap to the text. */
+    --spacing-icon: 0.875rem;
+    --spacing-inline: 0.25rem;
     /* The rich-text frame (`RichTextFrame`): inner padding and the text area's least height, in edit and view alike. */
     --spacing-rich-text-x: 0.625rem;
     --spacing-rich-text-y: 0.5rem;
