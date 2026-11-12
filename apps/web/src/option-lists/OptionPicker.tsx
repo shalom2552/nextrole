@@ -3,10 +3,8 @@ import { Command as CommandPrimitive } from "cmdk";
 import { ChevronDownIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { useAddOption, useOptionList } from "./api";
@@ -19,7 +17,7 @@ interface PickerBase {
   placeholder?: string;
   // A name typed that is not in the list can be added on the spot.
   create?: boolean;
-  // A button beside the search opens the list's editor.
+  // A row under the options opens the list's editor.
   editList?: boolean;
   className?: string;
 }
@@ -121,38 +119,21 @@ export function OptionPicker(props: OptionPickerProps) {
         <PopoverContent
           data-slot="option-picker"
           align="start"
-          className="w-max max-w-[min(var(--spacing-picker-menu-max),var(--radix-popover-content-available-width))] min-w-picker-menu gap-0 rounded-menu p-menu-pad ring-0"
+          collisionPadding={pageGutter()}
+          className="w-max max-w-[min(var(--spacing-picker-menu-max),var(--radix-popover-content-available-width))] min-w-[max(var(--spacing-picker-menu),var(--radix-popover-trigger-width))] gap-0 rounded-menu p-menu-pad ring-0"
         >
           <Command filter={matchesName} className="rounded-none! bg-transparent p-0">
-            <div className="mb-menu-pad flex gap-menu-pad">
-              {/* The hint, unseen, sizes the field so the menu fits it whole. */}
-              <div className="grid min-w-0 flex-1">
-                <span aria-hidden className={cn(searchBox, "invisible whitespace-pre")}>
-                  {hint}
-                </span>
-                <CommandPrimitive.Input
-                  value={search}
-                  onValueChange={setSearch}
-                  placeholder={hint}
-                  className={cn(searchBox, "min-w-0 outline-none transition-colors placeholder:text-faint focus:border-primary focus:ring-3 focus:ring-primary-tint")}
-                />
-              </div>
-              {editList && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Edit ${definition.title}`}
-                      className="size-picker rounded-item text-muted-foreground"
-                      onClick={openEditor}
-                    >
-                      <SlidersHorizontalIcon />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Edit {definition.title}</TooltipContent>
-                </Tooltip>
-              )}
+            {/* The hint, unseen, sizes the field so the menu fits it whole. */}
+            <div className="mb-menu-pad grid">
+              <span aria-hidden className={cn(searchBox, "invisible whitespace-pre")}>
+                {hint}
+              </span>
+              <CommandPrimitive.Input
+                value={search}
+                onValueChange={setSearch}
+                placeholder={hint}
+                className={cn(searchBox, "min-w-0 outline-none transition-colors placeholder:text-faint focus:border-primary focus:ring-3 focus:ring-primary-tint")}
+              />
             </div>
             <CommandList className="max-h-picker-list scroll-py-0">
               {!canCreate && <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>}
@@ -183,6 +164,19 @@ export function OptionPicker(props: OptionPickerProps) {
                 </CommandItem>
               )}
             </CommandList>
+            {editList && (
+              <>
+                <div className="-mx-menu-pad my-menu-pad h-px bg-border" />
+                <button
+                  type="button"
+                  onClick={openEditor}
+                  className={cn(pickerItem, "flex w-full items-center text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted")}
+                >
+                  <SlidersHorizontalIcon className="size-icon opacity-menu-icon" />
+                  <span className="min-w-0 truncate">Edit {definition.title}</span>
+                </button>
+              </>
+            )}
           </Command>
         </PopoverContent>
       </Popover>
@@ -193,6 +187,12 @@ export function OptionPicker(props: OptionPickerProps) {
       )}
     </>
   );
+}
+
+// Radix takes the gap kept from the screen's edge in pixels, so it is read from the page's own padding.
+function pageGutter(): number {
+  const root = getComputedStyle(document.documentElement);
+  return (parseFloat(root.getPropertyValue("--spacing-page")) || 0) * (parseFloat(root.fontSize) || 0);
 }
 
 const searchBox = "col-start-1 row-start-1 h-picker rounded-item border border-input bg-background px-picker-x text-base md:text-body";

@@ -143,6 +143,16 @@ test("Edit list opens the list's editor in a dialog, where a color picked saves 
   expect(screen.getByRole("dialog", { name: "Work modes" })).toBe(panel);
 });
 
+test("the Edit list row stays under the options while a search hides them all", async () => {
+  renderInApp(SinglePicker);
+
+  await open("Work mode");
+  fireEvent.change(screen.getByPlaceholderText("Search or create work mode"), { target: { value: "zzz" } });
+
+  expect(screen.queryByRole("option", { name: "Office" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Edit Work modes" })).toBeDefined();
+});
+
 test("Escape in a name being typed puts it back and keeps the editor's dialog open", async () => {
   renderInApp(SinglePicker);
 
