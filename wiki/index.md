@@ -31,4 +31,5 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 ## Open
 
 - Phase 1 data model settled (decisions D11 to D21); per-entity fields live in the Phase 1 issues. Phases 2 to 5 data models open (#27, #39, #45, #49).
+- UI pass follow-ups: whole-range review of `d6cde5e..b4640a2` not yet run; breadcrumb parent lighter than the title and truncating after it; "Empty" fainter than view labels; view-mode notes at body size; card titles styled from one rule, not per call site; one shared dot-trigger for `ColorInput` and PalettePicker.
 - What counts as a "significant" choice needing approval? Proposed: new dependency, new module boundary, data model change, new pattern or convention.

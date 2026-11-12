@@ -141,3 +141,7 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 ## [2026-11-12] work | quieter Option list rows, Palette dots, drag axis
 - Row move and delete fade until hover or focus (`row-idle` variant, `--opacity-idle`), delete turns red on hover; name input capped; Palette rows show a `ColorDot` over the native picker, no hex.
 - Bug B6 (sideways drag) fixed.
+
+## [2026-11-12] work | ui structure pass closed, follow-ups open
+- Final whole-range review stopped by a usage limit; `npm run check` passes on `b4640a2`. Follow-ups in index Open.
+- Agent prompts include "finish the whole task"; plans list each agent as model, effort and task on one line; effort high unless the task is small and safe. (user)
