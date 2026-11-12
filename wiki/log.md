@@ -25,3 +25,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-12] work | record header and picker like the design
 - User asked: record facts as plain text, a small-label fields card, the record's `⋯` at the header's top right with primary actions to its left, the picker's "Search or create" on top with an optional Edit list button per use (user). D29, D42 and D60 edited.
+
+## [2026-11-13] work | form dialogs hang near the top on phones
+- User approved: phone dialogs drop the bottom drawer for the top modal like confirmations. D38 first point rewritten (user); ui.md rows follow.
