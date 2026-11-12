@@ -5,7 +5,6 @@ import { useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Page } from "../components/Page";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../components/RecordLayout";
-import { TitledCard } from "../components/TitledCard";
 import { useEntity } from "./api";
 import { EntityInlineField, useSaveEntityField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
@@ -30,7 +29,7 @@ export function EntityDetailPage({ type, icon }: { type: EntityType; icon: Lucid
 }
 
 // Every value is edited in place and saves on its own; there is no edit mode. Each field sits where its type's
-// `recordPage` places it. Delete waits in the page bar's more menu.
+// `recordPage` places it. Delete waits in the header's more menu.
 function RecordPage({ type, icon, record }: { type: EntityType; icon: LucideIcon; record: EntityRecord }) {
   const remove = useDeleteEntityAction(type, record);
   const save = useSaveEntityField(type, record.id);
@@ -47,27 +46,31 @@ function RecordPage({ type, icon, record }: { type: EntityType; icon: LucideIcon
     />
   );
   const fact = (field: FieldDefinition) => (
-    <RecordFact key={field.key} label={field.label} htmlFor={`${idPrefix}-${field.key}`}>
+    <RecordFact key={field.key} label={field.label} htmlFor={`${idPrefix}-${field.key}`} typed={webKindPart(field).saveOn === "commit"}>
       {inline(field, field.label)}
     </RecordFact>
   );
 
   return (
-    <Page title={entityTitle(type, record.values)} layout="record" parent={listParent(type)} actions={[{ ...remove.action, inMenu: true }]}>
-      <RecordLayout icon={icon} name={fact(name)} facts={facts.length > 0 ? facts.map(fact) : undefined} notes={notes && inline(notes, notes.label)}>
+    <Page title={entityTitle(type, record.values)} layout="record" parent={listParent(type)}>
+      <RecordLayout
+        icon={icon}
+        name={fact(name)}
+        facts={facts.length > 0 ? facts.map(fact) : undefined}
+        actions={[{ ...remove.action, inMenu: true }]}
+        notes={notes && inline(notes, notes.label)}
+      >
         {card.length > 0 && (
-          <TitledCard title="Details" level={2}>
-            <RecordProperties>
-              {card.map((field) => {
-                const { placeholder = "Empty", wide } = webKindPart(field);
-                return (
-                  <RecordProperty key={field.key} label={field.label} htmlFor={`${idPrefix}-${field.key}`} wide={wide}>
-                    {inline(field, placeholder)}
-                  </RecordProperty>
-                );
-              })}
-            </RecordProperties>
-          </TitledCard>
+          <RecordProperties title="Details">
+            {card.map((field) => {
+              const { placeholder = "Empty", wide } = webKindPart(field);
+              return (
+                <RecordProperty key={field.key} label={field.label} htmlFor={`${idPrefix}-${field.key}`} wide={wide}>
+                  {inline(field, placeholder)}
+                </RecordProperty>
+              );
+            })}
+          </RecordProperties>
         )}
       </RecordLayout>
       {remove.confirm}

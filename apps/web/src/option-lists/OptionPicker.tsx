@@ -1,15 +1,15 @@
 import type { OptionListDefinition } from "@jobtracker/shared";
-import { CheckIcon, ChevronsUpDownIcon, PencilIcon, PlusIcon } from "lucide-react";
+import { Command as CommandPrimitive } from "cmdk";
+import { ChevronDownIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
+import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { useAddOption, useOptionList } from "./api";
-import { useOptionHex } from "./colors";
-import { OptionBadge } from "./OptionBadge";
 import { OptionListDialogView } from "./OptionListEditor";
 
 interface PickerBase {
@@ -17,6 +17,10 @@ interface PickerBase {
   label: string;
   // Shown while nothing is chosen.
   placeholder?: string;
+  // A name typed that is not in the list can be added on the spot.
+  create?: boolean;
+  // A button beside the search opens the list's editor.
+  editList?: boolean;
   className?: string;
 }
 
@@ -40,11 +44,12 @@ function matchesName(_value: string, search: string, keywords?: string[]): numbe
   return keywords?.some((keyword) => keyword.toLowerCase().includes(term)) ? 1 : 0;
 }
 
+// A box that names the chosen options, opening a menu with a search field on top, the options with a check on the
+// chosen ones, and the typed name to add. Edited in place (`InlineField`), the box reads as its value (`index.css`).
 export function OptionPicker(props: OptionPickerProps) {
-  const { definition, label, placeholder = "Choose...", className } = props;
+  const { definition, label, placeholder = "Choose...", create: canAdd = true, editList = false, className } = props;
   const list = useOptionList(definition);
   const addOption = useAddOption(definition);
-  const hexOf = useOptionHex(definition);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const stack = useDialogStack();
@@ -52,10 +57,14 @@ export function OptionPicker(props: OptionPickerProps) {
 
   const options = list.data ?? [];
   const selected = props.multiple ? props.value : props.value ? [props.value] : [];
-  const chosen = options.filter((option) => selected.includes(option.id));
+  const names = options
+    .filter((option) => selected.includes(option.id))
+    .map((option) => option.name)
+    .join(", ");
   const typed = search.trim();
-  const canCreate = typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
-  const plural = definition.labels.plural.toLowerCase();
+  const canCreate = canAdd && typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
+  const item = definition.labels.singular.toLowerCase();
+  const hint = canAdd ? `Search or create ${item}` : `Search ${definition.labels.plural.toLowerCase()}`;
 
   function choose(id: string) {
     if (props.multiple) {
@@ -67,7 +76,8 @@ export function OptionPicker(props: OptionPickerProps) {
   }
 
   // Inside a dialog, the editor is pushed on top of the form, which keeps its draft; elsewhere it opens in its own.
-  function editList() {
+  function openEditor() {
+    setOpen(false);
     if (stack) stack.push({ title: definition.title, content: <OptionListDialogView definition={definition} /> });
     else setEditing(true);
   }
@@ -92,60 +102,91 @@ export function OptionPicker(props: OptionPickerProps) {
         }}
       >
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
+          <button
+            type="button"
             role="combobox"
+            data-slot="option-picker-trigger"
             aria-label={label}
             aria-expanded={open}
-            className={cn("h-auto min-h-picker w-full justify-between gap-icon-label py-picker-y text-body", className)}
+            title={names || undefined}
+            className={cn(
+              "flex h-picker w-full min-w-0 items-center justify-between gap-icon-label rounded-item border border-input bg-background px-picker-x text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary-tint",
+              className,
+            )}
           >
-            <span className="flex min-w-0 flex-wrap gap-chips">
-              {chosen.length === 0 && <span className="text-muted-foreground">{placeholder}</span>}
-              {chosen.map((option) => (
-                <OptionBadge key={option.id} name={option.name} hex={hexOf(option.color)} />
-              ))}
-            </span>
-            <ChevronsUpDownIcon className="text-muted-foreground" />
-          </Button>
+            <span className={cn("min-w-0 truncate", !names && "text-faint")}>{names || placeholder}</span>
+            <ChevronDownIcon className="size-picker-chevron shrink-0" />
+          </button>
         </PopoverTrigger>
-        <PopoverContent className="w-(--radix-popover-trigger-width) min-w-picker-menu p-0" align="start">
-          <Command filter={matchesName}>
-            <CommandInput placeholder={`Search ${plural}`} value={search} onValueChange={setSearch} />
-            <CommandList>
-              <CommandGroup>
-                {options.map((option) => (
-                  <CommandItem key={option.id} value={option.id} keywords={[option.name]} onSelect={() => choose(option.id)}>
-                    <CheckIcon className={cn(!selected.includes(option.id) && "invisible")} />
-                    <OptionBadge name={option.name} hex={hexOf(option.color)} />
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-              {canCreate && (
-                <CommandGroup forceMount>
-                  <CommandItem value="create" onSelect={create} disabled={addOption.isPending}>
-                    <PlusIcon />
-                    Create "{typed}"
-                  </CommandItem>
-                </CommandGroup>
+        <PopoverContent
+          data-slot="option-picker"
+          align="start"
+          className="w-max max-w-[min(var(--spacing-picker-menu-max),var(--radix-popover-content-available-width))] min-w-picker-menu gap-0 rounded-menu p-menu-pad ring-0"
+        >
+          <Command filter={matchesName} className="rounded-none! bg-transparent p-0">
+            <div className="mb-menu-pad flex gap-menu-pad">
+              {/* The hint, unseen, sizes the field so the menu fits it whole. */}
+              <div className="grid min-w-0 flex-1">
+                <span aria-hidden className={cn(searchBox, "invisible whitespace-pre")}>
+                  {hint}
+                </span>
+                <CommandPrimitive.Input
+                  value={search}
+                  onValueChange={setSearch}
+                  placeholder={hint}
+                  className={cn(searchBox, "min-w-0 outline-none transition-colors placeholder:text-faint focus:border-primary focus:ring-3 focus:ring-primary-tint")}
+                />
+              </div>
+              {editList && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Edit ${definition.title}`}
+                      className="size-picker rounded-item text-muted-foreground"
+                      onClick={openEditor}
+                    >
+                      <SlidersHorizontalIcon />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Edit {definition.title}</TooltipContent>
+                </Tooltip>
               )}
-              <CommandSeparator alwaysRender />
-              <CommandGroup forceMount>
+            </div>
+            <CommandList className="max-h-picker-list scroll-py-0">
+              {!canCreate && <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>}
+              {options.map((option) => (
                 <CommandItem
-                  value="edit-list"
-                  onSelect={() => {
-                    setOpen(false);
-                    editList();
-                  }}
+                  key={option.id}
+                  value={option.id}
+                  keywords={[option.name]}
+                  data-checked={selected.includes(option.id)}
+                  onSelect={() => choose(option.id)}
+                  className={pickerItem}
                 >
-                  <PencilIcon />
-                  Edit {definition.title}...
+                  <span className="min-w-0 truncate">{option.name}</span>
                 </CommandItem>
-              </CommandGroup>
+              ))}
+              {canCreate && (
+                <CommandItem
+                  forceMount
+                  value="create"
+                  onSelect={create}
+                  disabled={addOption.isPending}
+                  className={cn(pickerItem, "text-primary-ink data-selected:text-primary-ink")}
+                >
+                  <PlusIcon className="size-icon opacity-menu-icon" />
+                  <span className="min-w-0 truncate">
+                    Create {item} “{typed}”
+                  </span>
+                </CommandItem>
+              )}
             </CommandList>
           </Command>
         </PopoverContent>
       </Popover>
-      {!stack && (
+      {editList && !stack && (
         <ResponsiveDialog open={editing} onOpenChange={setEditing} title={definition.title}>
           <OptionListDialogView definition={definition} />
         </ResponsiveDialog>
@@ -153,3 +194,6 @@ export function OptionPicker(props: OptionPickerProps) {
     </>
   );
 }
+
+const searchBox = "col-start-1 row-start-1 h-picker rounded-item border border-input bg-background px-picker-x text-base md:text-body";
+const pickerItem = "min-h-picker-item gap-icon-label rounded-item px-picker-item-x py-picker-item-y";

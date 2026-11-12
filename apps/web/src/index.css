@@ -38,7 +38,7 @@
     --text-page-title--font-weight: 600;
     /* A record's name at the top of its page. */
     --text-record-title: 1.375rem;
-    --text-record-title--line-height: 1.75rem;
+    --text-record-title--line-height: 1.45;
     --text-record-title--font-weight: 600;
     --text-record-title--letter-spacing: -0.015em;
     --text-section-title: 1.125rem;
@@ -92,6 +92,10 @@
     --text-rich-heading-3: 0.8125rem;
     --text-rich-heading-3--line-height: 1.25rem;
     --text-rich-heading-3--font-weight: 600;
+    /* A menu's note in place of rows ("No matches"). */
+    --text-menu-note: 0.78125rem;
+    --text-menu-note--line-height: 1.125rem;
+    --text-menu-note--font-weight: 400;
     /* Inline code, a little smaller than the text around it. */
     --text-rich-code: 0.9em;
 
@@ -154,7 +158,7 @@
     /* Page widths by layout: one column below `lg` (and a config page's cards), a record's two field columns, a
        collection's widest. */
     --spacing-column: 48rem;
-    --spacing-record: 72rem;
+    --spacing-record: 75.5rem;
     --spacing-collection: 96rem;
     /* The raised panel a config page's sections sit in: corner, margin to the main panel's edges, inner padding and
        its content's greatest width. Margin and padding shrink once the rail moves above it (see `config-page` below). */
@@ -178,21 +182,33 @@
     --spacing-message-y: 2.5rem;
     /* A card's header row. */
     --spacing-card-header: 2.625rem;
-    /* A record's page (`RecordLayout`): the gap between its parts (header, notes, cards), the name to the facts line
-       under it, and the gap between facts. A fact is as wide as its value, but never narrower than `fact-min`. */
+    /* A record's page (`RecordLayout`): its padding at the sides, top and bottom, the gap between its parts (header,
+       notes, cards), the name to the facts line under it, and the gap between facts. A typed fact is as wide as its
+       value, but never narrower than `fact-min`, and pads its text by `fact-x` inside its box. */
+    --spacing-record-x: 1.75rem;
+    --spacing-record-y: 1.5rem;
+    --spacing-record-bottom: 2rem;
     --spacing-record-parts: 1.125rem;
     --spacing-record-facts: 0.375rem;
-    --spacing-fact-gap: 0.125rem;
-    --spacing-fact-min: 3rem;
-    /* A record's fields card: a property's label column and its gap to the value, the least height of a row, and the
+    --spacing-fact-gap: 0.5rem;
+    --spacing-fact-min: 2rem;
+    --spacing-fact-x: 0.375rem;
+    /* A record's fields card: its padding, corner, and its label's row; the least width of a column of properties and
+       the gap between columns; a property's label column and its gap to the value, the least height of a row; the
        least width of a related card. */
+    --spacing-properties-x: 1rem;
+    --spacing-properties-y: 0.75rem;
+    --radius-card: 0.625rem;
+    --spacing-card-label: 1.375rem;
+    --spacing-property-min: 17.5rem;
+    --spacing-property-columns: 1.5rem;
     --spacing-property-label: 6.5rem;
     --spacing-property-gap: 0.5rem;
     --spacing-property: 2rem;
     --spacing-related-card: 20rem;
     /* The type icon beside a record's name. */
     --spacing-tile: 3rem;
-    --spacing-tile-icon: 1.25rem;
+    --spacing-tile-icon: 1.375rem;
     --radius-tile: 0.625rem;
     /* Option badges: height, side padding, corner. */
     --spacing-chip: 1.25rem;
@@ -211,10 +227,26 @@
     --spacing-control-icon: 1rem;
     /* Rows and buttons drawn by the app inside a list editor, matching the generated controls' corner. */
     --radius-control: var(--radius);
-    /* The least height of an option picker's trigger, its padding above and below, and its popover's least width. */
-    --spacing-picker: 2rem;
-    --spacing-picker-y: 0.25rem;
-    --spacing-picker-menu: 14rem;
+    /* An option picker (`OptionPicker`): its box and the search field atop its menu, height and side padding, and the
+       box's chevron; the menu's width, its padding (and the gap under the search), its list's greatest height (the menu
+       stays within 360px) and corner; a row's least height, padding and corner, which the box and search share. */
+    --spacing-picker: 1.875rem;
+    --spacing-picker-x: 0.625rem;
+    --spacing-picker-chevron: 0.8125rem;
+    --spacing-picker-menu: 13.75rem;
+    --spacing-picker-menu-max: 20rem;
+    --spacing-menu-pad: 0.25rem;
+    --spacing-picker-list: 19.875rem;
+    --radius-menu: 0.625rem;
+    --spacing-picker-item: 1.875rem;
+    --spacing-picker-item-x: 0.5rem;
+    --spacing-picker-item-y: 0.25rem;
+    --radius-item: 0.375rem;
+    /* A choice edited in place (a picker on a record's page) reads as its value: its height, its side padding (the
+       value lines up with the text around it, the soft fill reaches past it) and its small chevron. */
+    --spacing-choice: 1.75rem;
+    --spacing-choice-x: 0.5rem;
+    --spacing-choice-chevron: 0.75rem;
     /* Input widths by what they hold. */
     --spacing-input-number: 9rem;
     /* A setting's number is as wide as its digits, but never narrower than this. */
@@ -277,6 +309,8 @@
     --opacity-idle: 40%;
     /* A control that cannot be used now. */
     --opacity-disabled: 50%;
+    /* An icon leading a menu row, a little quieter than its label. */
+    --opacity-menu-icon: 75%;
     /* An Option list row: the name's least width and its badge preview's column, the same in every list so names end
        in one place (none below `sm`, see `:root` below). Under the rows, the add input's padding above and below and
        its greatest width. */
@@ -312,9 +346,11 @@
     @variant max-sm {
         --spacing-option-badge: 0rem;
     }
-    /* A phone's page title reads a step larger, as its bar holds less, and its toasts sit above its tab bar. */
+    /* A phone's page title reads a step larger, as its bar holds less, a record's name a step smaller, and its toasts
+       sit above its tab bar. */
     @variant max-md {
         --text-page-title: 0.9375rem;
+        --text-record-title: 1rem;
         --spacing-toast-offset: calc(var(--spacing-tab-bar-clear) + 0.75rem);
     }
 }
@@ -364,11 +400,10 @@
 }
 
 /* An inline field's control (`InlineField`) reads as plain text: no border, fill or ring until pointed at (a soft fill)
-   or focused, open or invalid (its own box). Unlayered, so it wins over the generated pieces' classes. */
+   or focused or invalid (its own box). Unlayered, so it wins over the generated pieces' classes. */
 [data-slot="inline-field"]
-    :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"], [role="combobox"]):not(
+    :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"]):not(
         :focus-within,
-        [aria-expanded="true"],
         [aria-invalid="true"],
         :has([aria-invalid="true"])
     ) {
@@ -377,14 +412,42 @@
     box-shadow: none;
 }
 [data-slot="inline-field"]
-    :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"], [role="combobox"]):not(
+    :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"]):not(
         :focus-within,
-        [aria-expanded="true"],
         [aria-invalid="true"],
         :has([aria-invalid="true"]),
         :disabled
     ):hover {
     background-color: var(--muted);
+}
+
+/* A choice edited in place (an option picker's box) reads as its value, with a soft fill while pointed at or open and
+   a ring for the keyboard's focus. Its value lines up with the text around it; the fill reaches past it. */
+[data-slot="inline-field"] [data-slot="option-picker-trigger"] {
+    border-width: 0;
+    width: fit-content;
+    max-width: calc(100% + var(--spacing-choice-x));
+    height: var(--spacing-choice);
+    padding-inline: var(--spacing-choice-x);
+    margin-left: calc(-1 * var(--spacing-choice-x));
+}
+[data-slot="inline-field"] [data-slot="option-picker-trigger"]:not(:focus-visible) {
+    background-color: transparent;
+}
+[data-slot="inline-field"] [data-slot="option-picker-trigger"]:is(:hover, [aria-expanded="true"]) {
+    background-color: var(--muted);
+}
+[data-slot="inline-field"] [data-slot="option-picker-trigger"] svg {
+    width: var(--spacing-choice-chevron);
+    height: var(--spacing-choice-chevron);
+}
+
+/* An option picker's check on a chosen row: small, at the row's end, in the accent's ink. */
+[data-slot="option-picker"] [data-slot="command-item"] > svg:last-child {
+    width: var(--spacing-icon);
+    height: var(--spacing-icon);
+    color: var(--primary-ink);
+    stroke-width: 2.5;
 }
 
 /* Rich text edited in place keeps its box but hides its toolbar until focused, then shows it under the text, so the
@@ -398,23 +461,62 @@
     display: none;
 }
 
-/* A record's name (`RecordLayout`) reads at the record title's size. */
+/* A record's name (`RecordLayout`) reads at the record title's size; its box reaches past its text. */
 [data-slot="record-name"] [data-slot="input"] {
     height: auto;
+    padding: var(--spacing-picker-item-y) var(--spacing-fact-x);
+    margin: calc(-1 * var(--spacing-picker-item-y)) calc(-1 * var(--spacing-fact-x));
+    width: calc(100% + 2 * var(--spacing-fact-x));
     font-size: var(--text-record-title);
     line-height: var(--text-record-title--line-height);
     font-weight: var(--text-record-title--font-weight);
     letter-spacing: var(--text-record-title--letter-spacing);
 }
 
-/* Each fact on a record's facts line is as wide as its value, not the line (nor its error message). */
-[data-slot="record-facts"] :is([data-slot="input"], [data-slot="input-group"], [role="combobox"]) {
+/* The facts line: a choice reads as its value with no chevron; a typed fact as small faint text as wide as its value,
+   which lines up with the text around it (its box reaches past it), with a dot between typed facts. A link's open
+   button shows only while the fact is pointed at or focused (on a touch screen, tapped). */
+[data-slot="record-facts"] [data-slot="option-picker-trigger"] svg {
+    display: none;
+}
+[data-slot="record-facts"] :is([data-slot="input"], [data-slot="input-group"]) {
     width: fit-content;
-    max-width: 100%;
+    max-width: calc(100% + 2 * var(--spacing-fact-x) + 2px);
+    height: var(--spacing-choice);
+    margin-inline: calc(-1 * var(--spacing-fact-x) - 1px);
 }
 [data-slot="record-facts"] :is([data-slot="input"], [data-slot="input-group-control"]) {
+    height: 100%;
     field-sizing: content;
     min-width: var(--spacing-fact-min);
+    padding-inline: var(--spacing-fact-x);
+    font-size: var(--text-field-label);
+    line-height: var(--text-field-label--line-height);
+    font-weight: var(--text-field-label--font-weight);
+    color: var(--faint);
+}
+[data-slot="record-facts"] :is([data-slot="input"], [data-slot="input-group-control"])::placeholder {
+    color: var(--faint);
+}
+[data-slot="record-facts"] :is([data-slot="input"], [data-slot="input-group-control"]):focus {
+    color: var(--foreground);
+    @variant max-md {
+        font-size: 1rem;
+    }
+}
+[data-slot="record-facts"] [data-slot="input-group-addon"] {
+    padding-right: var(--spacing-fact-x);
+}
+[data-slot="record-facts"] [data-slot="inline-field"]:not(:hover, :focus-within) [data-slot="input-group-addon"] {
+    display: none;
+}
+[data-slot="record-fact"][data-typed] + [data-slot="record-fact"][data-typed]::before {
+    content: "·";
+    margin-right: var(--spacing-inline);
+    line-height: var(--spacing-choice);
+    font-size: var(--text-field-label);
+    font-weight: var(--text-field-label--font-weight);
+    color: var(--faint);
 }
 
 /* The generated overlays' backdrop, behind every dialog, drawer and sheet: the scrim alone, unblurred, as in the design

@@ -38,6 +38,7 @@ export function EntityInlineField({ id, field, value, placeholder, onSave }: Ent
           invalid={control.invalid}
           describedBy={control.describedBy}
           placeholder={placeholder}
+          inPlace
           onChange={control.onChange}
         />
       )}

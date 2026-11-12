@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
-import { Building2 } from "lucide-react";
-import { expect, test } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { Building2, PlusIcon, TrashIcon } from "lucide-react";
+import { expect, test, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "./RecordLayout";
 
 test("the parts sit in order: name, facts, notes, the record's cards, then related cards", () => {
@@ -28,7 +29,7 @@ test("with no facts or related cards, their areas are left out", () => {
 
 test("a header value is named by its label without showing it; a property shows its label", () => {
   render(
-    <RecordProperties>
+    <RecordProperties title="Details">
       <RecordFact label="Location" htmlFor="location">
         <input id="location" />
       </RecordFact>
@@ -42,4 +43,56 @@ test("a header value is named by its label without showing it; a property shows 
   expect(screen.getByText("Location").className).toContain("sr-only");
   expect(screen.getByRole("textbox", { name: "LinkedIn page" })).toBeDefined();
   expect(screen.getByText("LinkedIn page").closest(".sr-only")).toBeNull();
+});
+
+test("the fields card is a region named by its small label", () => {
+  render(
+    <RecordProperties title="Details">
+      <RecordProperty label="LinkedIn page" htmlFor="linkedin">
+        <input id="linkedin" />
+      </RecordProperty>
+    </RecordProperties>,
+  );
+
+  const card = screen.getByRole("region", { name: "Details" });
+  expect(within(card).getByRole("heading", { name: "Details" })).toBeDefined();
+  expect(within(card).getByRole("textbox", { name: "LinkedIn page" })).toBeDefined();
+});
+
+test("the header's actions sit after the name, primary first and the more menu last, in the corner", async () => {
+  const remove = vi.fn();
+  render(
+    <TooltipProvider>
+      <RecordLayout
+        icon={Building2}
+        name={<p>Name</p>}
+        actions={[
+          { label: "Delete", icon: TrashIcon, variant: "destructive", inMenu: true, onClick: remove },
+          { label: "New application", icon: PlusIcon, primary: true, onClick: () => {} },
+        ]}
+      />
+    </TooltipProvider>,
+  );
+
+  const buttons = screen.getAllByRole("button");
+  expect(buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["New application", "More actions"]);
+  fireEvent.pointerDown(screen.getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false });
+  fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Delete" }));
+  expect(remove).toHaveBeenCalledOnce();
+});
+
+test("a typed fact is marked so a dot parts it from the typed fact before; a choice is not", () => {
+  render(
+    <>
+      <RecordFact label="Types" htmlFor="types">
+        <button type="button" id="types">Employer</button>
+      </RecordFact>
+      <RecordFact label="Location" htmlFor="location" typed>
+        <input id="location" />
+      </RecordFact>
+    </>,
+  );
+
+  expect(screen.getByRole("button", { name: "Types" }).closest("[data-slot=record-fact]")?.hasAttribute("data-typed")).toBe(false);
+  expect(screen.getByRole("textbox", { name: "Location" }).closest("[data-slot=record-fact]")?.hasAttribute("data-typed")).toBe(true);
 });

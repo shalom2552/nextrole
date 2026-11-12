@@ -16,6 +16,7 @@ export const typeRoles = [
   "toast",
   "tab",
   "more-item",
+  "menu-note",
   "rich-heading-1",
   "rich-heading-2",
   "rich-heading-3",
@@ -74,10 +75,19 @@ export const spacingTokens = [
   "line",
   "message-y",
   "card-header",
+  "record-x",
+  "record-y",
+  "record-bottom",
   "record-parts",
   "record-facts",
   "fact-gap",
   "fact-min",
+  "fact-x",
+  "properties-x",
+  "properties-y",
+  "card-label",
+  "property-min",
+  "property-columns",
   "property-label",
   "property-gap",
   "property",
@@ -95,8 +105,18 @@ export const spacingTokens = [
   "hit",
   "control-icon",
   "picker",
-  "picker-y",
+  "picker-x",
+  "picker-chevron",
   "picker-menu",
+  "picker-menu-max",
+  "menu-pad",
+  "picker-list",
+  "picker-item",
+  "picker-item-x",
+  "picker-item-y",
+  "choice",
+  "choice-x",
+  "choice-chevron",
   "input-number",
   "input-digits-min",
   "input-date",
@@ -153,8 +173,8 @@ export const spacingTokens = [
   "toolbar",
   "toolbar-gap",
 ] as const;
-export const radiusTokens = ["inset", "panel", "control", "tile", "chip", "frame", "toast", "toast-button", "more-item", "sheet", "tab", "rich-code"] as const;
-export const opacityTokens = ["idle", "disabled"] as const;
+export const radiusTokens = ["inset", "panel", "control", "tile", "chip", "frame", "toast", "toast-button", "more-item", "sheet", "tab", "rich-code", "menu", "item", "card"] as const;
+export const opacityTokens = ["idle", "disabled", "menu-icon"] as const;
 
 // The app's one class merger. The bare `cn` import resolves here too (`resolve.alias` in `vite.config.ts`), so generated
 // shadcn pieces merge with it as well.

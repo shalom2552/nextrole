@@ -30,9 +30,10 @@ type PageProps = PageLayout & {
   children: ReactNode;
 };
 
-const column = "mx-auto flex w-full max-w-column flex-col gap-sections p-page";
 // Edge to edge: lists run their rows to the panel's sides and pad their own content.
 const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections";
+// A record's page pads itself as the design reference's record pages do, at every width.
+const record = "mx-auto flex w-full max-w-column flex-col gap-sections px-record-x pt-record-y pb-record-bottom lg:max-w-record";
 const pageTitle = "min-w-0 truncate text-page-title";
 
 export function Page({ title, parent, actions = [], children, ...layout }: PageProps) {
@@ -68,7 +69,7 @@ export function Page({ title, parent, actions = [], children, ...layout }: PageP
           </div>
         </div>
       ) : (
-        <div className={layout.layout === "collection" ? collection : cn(column, "lg:max-w-record")}>{children}</div>
+        <div className={layout.layout === "collection" ? collection : record}>{children}</div>
       )}
     </>
   );

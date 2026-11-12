@@ -66,8 +66,7 @@ function typeInto(name: string, text: string) {
 }
 
 async function openMoreMenu() {
-  const bar = screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement;
-  fireEvent.pointerDown(within(bar).getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false });
+  fireEvent.pointerDown(screen.getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false });
   return screen.findByRole("menu");
 }
 
@@ -161,7 +160,7 @@ test("Edit list in the dialog opens the list editor on top; a rename saves there
   const dialog = await screen.findByRole("dialog", { name: "New organization" });
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
   fireEvent.click(within(dialog).getByRole("combobox", { name: "Types" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Edit Organization types..." }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Organization types" }));
 
   expect(screen.queryByRole("listbox")).toBeNull();
   expect(screen.getByRole("dialog", { name: "Organization types" })).toBe(dialog);
@@ -253,15 +252,26 @@ test("a record's page: the name and its facts in the header, the notes box, then
   await openAcme();
 
   expect(box("Name").value).toBe("Acme");
-  expect(screen.getByRole("combobox", { name: "Types" }).textContent).toContain("Employer");
+  expect(screen.getByRole("combobox", { name: "Types" }).textContent).toBe("Employer");
   expect(box("Location").value).toBe("Tel Aviv");
-  expect(box("Website").value).toBe("https://acme.com");
+  expect(box("Website").value).toBe("acme.com");
   expect(screen.getByRole("textbox", { name: "Notes" })).toBeDefined();
   const details = screen.getByRole("region", { name: "Details" });
   expect(within(details).getAllByRole("textbox")).toHaveLength(1);
   expect(within(details).getByRole("textbox", { name: "LinkedIn page" }).getAttribute("placeholder")).toBe("https://…");
   expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+});
+
+test("a link edited in place reads without its scheme until focused, then shows all of it", async () => {
+  await openAcme();
+
+  expect(box("Website").value).toBe("acme.com");
+  act(() => box("Website").focus());
+  expect(box("Website").value).toBe("https://acme.com");
+  act(() => box("Website").blur());
+  expect(box("Website").value).toBe("acme.com");
+  expect(api.writes).toEqual([]);
 });
 
 test("an empty value hints at what it holds: a fact its label, a Details field its kind's hint or Empty", async () => {
@@ -345,9 +355,11 @@ test("a choice saves at once", async () => {
   ]);
 });
 
-test("Delete waits in the page bar's more menu, not on the page", async () => {
+test("Delete waits in the more menu at the record header's top right, not in the page bar", async () => {
   await openAcme();
 
+  const bar = screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement;
+  expect(within(bar).queryByRole("button", { name: "More actions" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   expect(within(await openMoreMenu()).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete"]);
 });

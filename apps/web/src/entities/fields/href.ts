@@ -5,12 +5,16 @@ export function contactHref(kind: "url" | "email" | "phone", value: string): str
   return value;
 }
 
-// A web address as shown: its host without a leading `www.`. A value that does not parse shows as typed, minus scheme,
-// `www.` and trailing slash.
+// A web address as shown: its host without a leading `www.`. A value that does not parse shows bare (`bareUrl`).
 export function hostname(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./i, "");
   } catch {
-    return url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
+    return bareUrl(url);
   }
+}
+
+// A web address without its scheme, a leading `www.` and a trailing slash.
+export function bareUrl(url: string): string {
+  return url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
 }

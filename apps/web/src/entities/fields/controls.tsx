@@ -1,14 +1,14 @@
 import { type DeclaredFieldKind, type FieldOfKind, optionListDefinition, parseFieldValue, type RichTextDoc } from "@jobtracker/shared";
 import { ExternalLinkIcon, MailIcon, PhoneIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Textarea } from "@/components/ui/textarea";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { OptionPicker } from "../../option-lists/OptionPicker";
-import { contactHref } from "./href";
+import { bareUrl, contactHref } from "./href";
 
 export interface FieldControlProps<K extends DeclaredFieldKind> {
   id: string;
@@ -19,6 +19,8 @@ export interface FieldControlProps<K extends DeclaredFieldKind> {
   placeholder?: string;
   // The id of the message explaining an invalid value, while there is one.
   describedBy?: string;
+  // Edited in place (`InlineField`), where it reads as plain text: a link shows without its scheme until focused.
+  inPlace?: boolean;
   onChange: (value: unknown) => void;
 }
 
@@ -130,16 +132,21 @@ interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone">
 }
 
 // A text input with a button that opens the address (site, mail, call) once it is valid.
-function ContactInput({ id, field, value, invalid, placeholder, describedBy, onChange, type, icon: Icon, action }: ContactInputProps) {
+function ContactInput({ id, field, value, invalid, placeholder, describedBy, inPlace, onChange, type, icon: Icon, action }: ContactInputProps) {
+  const [focused, setFocused] = useState(false);
   const parsed = parseFieldValue(field, value);
   const href = parsed.ok && typeof parsed.value === "string" ? contactHref(field.kind, parsed.value) : null;
+  const short = inPlace && !focused && href !== null && field.kind === "url";
   return (
     <InputGroup>
       <InputGroupInput
         id={id}
         type={type}
         placeholder={placeholder}
-        value={asText(value)}
+        value={short ? bareUrl(href) : asText(value)}
+        title={short ? href : undefined}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         onChange={(event) => onChange(fromText(event.target.value))}
@@ -175,6 +182,7 @@ export function SingleOptionControl({ field, value, placeholder, onChange }: Fie
       definition={optionListDefinition(field.list)}
       label={field.label}
       placeholder={placeholder}
+      editList
       value={typeof value === "string" ? value : null}
       onChange={onChange}
     />
@@ -187,6 +195,7 @@ export function MultiOptionControl({ field, value, placeholder, onChange }: Fiel
       definition={optionListDefinition(field.list)}
       label={field.label}
       placeholder={placeholder}
+      editList
       multiple
       value={Array.isArray(value) ? value : []}
       onChange={onChange}
