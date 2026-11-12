@@ -198,6 +198,8 @@
     --spacing-picker-menu: 14rem;
     /* Input widths by what they hold. */
     --spacing-input-number: 9rem;
+    /* A setting's number is as wide as its digits, but never narrower than this. */
+    --spacing-input-digits-min: 2.5rem;
     --spacing-input-date: 12rem;
     --spacing-input-datetime: 14rem;
     --spacing-input-choice: 12rem;

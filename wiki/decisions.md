@@ -158,11 +158,10 @@ Date: 2026-11-11 · Status: accepted
 - Rejected: journaling in api code, because cascades would have to be re-implemented per entity and a missed child would be lost on undo. (user)
 - Rejected: deferrable foreign keys to undo in reverse journal order, because Drizzle cannot declare them; undo orders by foreign key rank instead.
 
-## D25 Settings is one page of sections and cards; each card saves on its own
+## D25 Settings is one page of sections and cards
 Date: 2026-11-11 · Status: accepted
-- Sections (headings) hold cards; a card holds related settings as rows (label and help left, control right) with Cancel and Save. One save is one undo step. Leaving with unsaved edits asks first. (user)
+- Sections (headings) hold cards; a card holds related settings as rows (label and help left, control right). (user) Each setting saves on its own when changed (decisions D59).
 - Placement lives in `settingsLayout` on the web; definitions stay in shared (decisions D27). Section nav: decisions D41.
-- Rejected: saving each field on blur, because the user wants an explicit Save. (user)
 - Rejected: top tabs. (user)
 - Rejected: one sticky save bar for the whole page. (user)
 
@@ -370,7 +369,6 @@ Date: 2026-11-12 · Status: accepted
 - Settings: each setting saves when changed; no card Save. (user)
 - Each save is one change, so Ctrl+Z and Ctrl+Shift+Z cover every one (decisions D24). (user)
 - Escape in a field holding a draft reverts the field instead of closing the dialog around it.
-- Settings is converted after the record pages; until then decisions D25 describes it.
 - Why: the user wants fields that do not look like edit mode until used, which makes edit mode unnecessary; the design reference edits this way. (user)
 - Rejected: staging edits until a card's Save, because the user chose in-place saves on 2026-11-12. (user)
 

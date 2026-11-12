@@ -86,6 +86,7 @@ export const spacingTokens = [
   "picker-y",
   "picker-menu",
   "input-number",
+  "input-digits-min",
   "input-date",
   "input-datetime",
   "input-choice",

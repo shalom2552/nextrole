@@ -26,10 +26,9 @@ const definitions = defineSettings({
 });
 const values = { quietDays: 14, weekStartsMonday: true, snapStep: "15" } as const;
 
-function renderCard(onSave = vi.fn(async () => {})) {
+function renderCard(onSave = vi.fn(async (_patch: object) => {})) {
   render(
     <SettingsCard
-      id="pipeline"
       title="Pipeline"
       definitions={definitions}
       keys={["quietDays", "weekStartsMonday", "snapStep"]}
@@ -40,9 +39,12 @@ function renderCard(onSave = vi.fn(async () => {})) {
   return onSave;
 }
 
-const saveButton = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
-const cancelButton = () => screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement;
 const quietDays = () => screen.getByLabelText("Quiet after") as HTMLInputElement;
+
+function typeQuietDays(value: string) {
+  quietDays().focus();
+  fireEvent.change(quietDays(), { target: { value } });
+}
 
 test("shows each setting with its label, description and unit", () => {
   renderCard();
@@ -55,56 +57,76 @@ test("shows each setting with its label, description and unit", () => {
   expect(screen.getByRole("combobox", { name: "Snap step" }).textContent).toContain("15 minutes");
 });
 
-test("Save and Cancel are off until something changes", () => {
+test("has no Save or Cancel button", () => {
   renderCard();
 
-  expect(saveButton().disabled).toBe(true);
-  expect(cancelButton().disabled).toBe(true);
-
-  fireEvent.change(quietDays(), { target: { value: "20" } });
-
-  expect(saveButton().disabled).toBe(false);
-  expect(cancelButton().disabled).toBe(false);
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
 });
 
-test("Cancel puts back the saved values", () => {
-  renderCard();
-  fireEvent.change(quietDays(), { target: { value: "20" } });
+test("a typed number saves on Enter, that setting alone", async () => {
+  const onSave = renderCard();
 
-  fireEvent.click(cancelButton());
+  typeQuietDays("21");
+  expect(onSave).not.toHaveBeenCalled();
+  fireEvent.keyDown(quietDays(), { key: "Enter" });
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ quietDays: 21 }));
+  expect(onSave).toHaveBeenCalledTimes(1);
+});
+
+test("a typed number saves on leaving the field", async () => {
+  const onSave = renderCard();
+
+  typeQuietDays("21");
+  quietDays().blur();
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ quietDays: 21 }));
+});
+
+test("Escape puts back the saved number", () => {
+  const onSave = renderCard();
+
+  typeQuietDays("21");
+  fireEvent.keyDown(quietDays(), { key: "Escape" });
 
   expect(quietDays().value).toBe("14");
-  expect(saveButton().disabled).toBe(true);
+  expect(onSave).not.toHaveBeenCalled();
 });
 
-test("Save sends only what changed, of every kind", async () => {
+test("a switch saves at once", async () => {
   const onSave = renderCard();
 
-  fireEvent.change(quietDays(), { target: { value: "21" } });
   fireEvent.click(screen.getByRole("switch", { name: "Week starts on Monday" }));
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ weekStartsMonday: false }));
+});
+
+test("a choice saves at once", async () => {
+  const onSave = renderCard();
+
   fireEvent.click(screen.getByRole("combobox", { name: "Snap step" }));
   fireEvent.click(await screen.findByRole("option", { name: "30 minutes" }));
-  fireEvent.click(saveButton());
 
-  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ quietDays: 21, weekStartsMonday: false, snapStep: "30" }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ snapStep: "30" }));
 });
 
-test("an invalid value is shown on its field and nothing is saved", () => {
+test("an invalid value is shown on its field and nothing is saved", async () => {
   const onSave = renderCard();
 
-  fireEvent.change(quietDays(), { target: { value: "0" } });
-  fireEvent.click(saveButton());
+  typeQuietDays("0");
+  fireEvent.keyDown(quietDays(), { key: "Enter" });
 
-  expect(screen.getByText("Quiet after must be a whole number from 1 to 90.")).toBeDefined();
+  expect(await screen.findByText("Quiet after must be a whole number from 1 to 90.")).toBeDefined();
   expect(quietDays().getAttribute("aria-invalid")).toBe("true");
   expect(onSave).not.toHaveBeenCalled();
 });
 
-test("a failed save keeps the edits and shows why", async () => {
+test("a failed save keeps the edit and shows why", async () => {
   renderCard(vi.fn(async () => Promise.reject(new Error("Server is down."))));
 
-  fireEvent.change(quietDays(), { target: { value: "20" } });
-  fireEvent.click(saveButton());
+  typeQuietDays("20");
+  fireEvent.keyDown(quietDays(), { key: "Enter" });
 
   expect(await screen.findByText("Server is down.")).toBeDefined();
   expect(quietDays().value).toBe("20");

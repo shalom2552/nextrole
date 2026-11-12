@@ -72,8 +72,9 @@ async function openSettings() {
 }
 
 async function save(field: HTMLInputElement, value: string) {
+  field.focus();
   fireEvent.change(field, { target: { value } });
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  fireEvent.keyDown(field, { key: "Enter" });
   await screen.findByText("Changed Keep undo history");
 }
 
@@ -155,20 +156,16 @@ test("Ctrl+Z with nothing to undo says so", async () => {
   expect(await screen.findByText("Nothing to undo.")).toBeDefined();
 });
 
-test("leaving with unsaved edits asks first", async () => {
+test("leaving a setting being typed asks nothing: it saves on the way out", async () => {
   const field = await openSettings();
+  field.focus();
   fireEvent.change(field, { target: { value: "45" } });
 
-  fireEvent.click(screen.getByRole("link", { name: "Dashboard" }));
-  const dialog = await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }));
-
-  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-  expect(retention()).toBe("45");
-
-  fireEvent.click(screen.getByRole("link", { name: "Dashboard" }));
-  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard" }));
+  const dashboard = screen.getByRole("link", { name: "Dashboard" });
+  dashboard.focus();
+  fireEvent.click(dashboard);
 
   expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeDefined();
-  expect(api.requests).not.toContain("PATCH /api/settings");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await waitFor(() => expect(api.requests).toContain("PATCH /api/settings"));
 });

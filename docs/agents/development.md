@@ -81,7 +81,7 @@ One typed single-row `settings` table (decisions D19, D27), shown on one Setting
 - From that entry: the api column (`settingColumns`, `apps/api/src/settings/columns.ts`), validation (`parseSettingsPatch`, used by api and web) and the control on the page.
 - Placement: `settingsLayout` (`apps/web/src/settings/layout.ts`), sections of cards of keys. A test fails if a setting is not on the page exactly once.
 - Add a setting: one entry in `settingDefinitions`, its key in a card of `settingsLayout` (or a new card or section there), then `db:generate` (see "Migrations").
-- Kinds: `integer`, `boolean`, `select` (decisions D27). A new kind is: its file in `packages/shared/src/settings/` (definition type and value check), its entries in `kinds.ts` (`SettingDefinition`, `SettingValue`, `valueErrors`, exports), a column in `columnByKind` (api), and a control file plus its entry in `controlByKind` (`apps/web/src/settings/controls/`). The two maps are typed per kind, so a missing entry fails typecheck.
+- Kinds: `integer`, `boolean`, `select` (decisions D27). A new kind is: its file in `packages/shared/src/settings/` (definition type and value check), its entries in `kinds.ts` (`SettingDefinition`, `SettingValue`, `valueErrors`, exports), a column in `columnByKind` (api), and a control file plus its entries in `controlByKind` and `saveOnByKind` (`apps/web/src/settings/controls/`). The maps are typed per kind, so a missing entry fails typecheck.
 - Each card saves on its own (Save, Cancel), one undo step per save. `UnsavedChangesGuard` asks before leaving with unsaved edits.
 - Api: `GET /api/settings`, `PATCH /api/settings` (partial, 400 with `message` on invalid). The row is created on first read, as a system write.
 

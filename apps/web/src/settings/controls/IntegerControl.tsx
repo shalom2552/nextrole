@@ -4,9 +4,10 @@ import type { ControlProps } from "./types";
 
 export function IntegerControl({ id, definition, value, invalid, describedBy, onChange }: ControlProps<IntegerSetting>) {
   return (
-    <InputGroup className="w-input-number">
+    <InputGroup className="w-fit">
       <InputGroupInput
         id={id}
+        className="field-sizing-content min-w-input-digits-min"
         type="number"
         inputMode="numeric"
         min={definition.min}
