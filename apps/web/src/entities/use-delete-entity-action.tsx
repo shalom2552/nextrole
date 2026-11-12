@@ -11,6 +11,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import type { Action } from "../components/Actions";
@@ -54,6 +55,9 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
     <AlertDialog open={references !== null} onOpenChange={(open) => !open && setReferences(null)}>
       <AlertDialogContent>
         <AlertDialogHeader>
+          <AlertDialogMedia>
+            <Trash2Icon />
+          </AlertDialogMedia>
           <AlertDialogTitle>Delete "{entityTitle(type, record.values)}"?</AlertDialogTitle>
           <AlertDialogDescription>{usageText(references ?? 0)} point at it and will change with it.</AlertDialogDescription>
         </AlertDialogHeader>

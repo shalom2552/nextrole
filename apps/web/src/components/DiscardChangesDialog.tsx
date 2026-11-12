@@ -1,3 +1,4 @@
+import { Trash2Icon } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -6,6 +7,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
@@ -20,6 +22,9 @@ export function DiscardChangesDialog({ open, onKeepEditing, onDiscard }: Discard
     <AlertDialog open={open} onOpenChange={(next) => !next && open && onKeepEditing()}>
       <AlertDialogContent>
         <AlertDialogHeader>
+          <AlertDialogMedia>
+            <Trash2Icon />
+          </AlertDialogMedia>
           <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
           <AlertDialogDescription>Your edits have not been saved.</AlertDialogDescription>
         </AlertDialogHeader>

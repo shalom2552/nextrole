@@ -46,8 +46,8 @@ export function useDialogView(): DialogView {
 export function DialogViewBody({ footer, children }: { footer?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto px-dialog-pad pb-dialog-pad">{children}</div>
-      {footer && <div className="flex shrink-0 flex-col-reverse gap-buttons border-t bg-muted/50 p-dialog-pad sm:flex-row sm:justify-end">{footer}</div>}
+      <div className="min-h-0 flex-1 overflow-y-auto px-dialog-x py-dialog-y">{children}</div>
+      {footer && <div className="flex shrink-0 justify-end gap-dialog-buttons border-t px-dialog-foot-x py-dialog-foot-y">{footer}</div>}
     </>
   );
 }
@@ -68,7 +68,7 @@ type Leaving = "back" | "out";
 
 const rootId = 0;
 
-// Every dialog that is not a confirmation: centered from `md`, a bottom drawer below it, with a fixed header.
+// Every dialog that is not a confirmation: a modal near the top from `md`, a bottom drawer below it, with a fixed header.
 // Each opening starts fresh: closing unmounts every view, so drafts kept in them start empty next time.
 // Views stack: the header gets a back arrow and the top view's title. Dismissing (Escape, the overlay, a drag down)
 // goes back one view, and from the first closes. Unsaved edits in what would go ask first.
@@ -149,7 +149,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
           <ArrowLeftIcon />
         </Button>
       )}
-      {mobile ? <DrawerTitle>{top.title}</DrawerTitle> : <DialogTitle>{top.title}</DialogTitle>}
+      {mobile ? <DrawerTitle className="text-dialog-title">{top.title}</DrawerTitle> : <DialogTitle className="text-dialog-title">{top.title}</DialogTitle>}
     </div>
   );
 
@@ -174,8 +174,8 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
       {mobile ? (
         // The keyboard resizes the page (`interactive-widget` in index.html), so the drawer needs no repositioning of its own.
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
-          <DrawerContent aria-describedby={undefined} className="max-h-drawer-height" onEscapeKeyDown={leaveEscapeToField}>
-            <DrawerHeader className="p-dialog-pad text-left">
+          <DrawerContent aria-describedby={undefined} className="max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField}>
+            <DrawerHeader className="h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-left">
               {header}
             </DrawerHeader>
             {content}
@@ -188,7 +188,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
             className="flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog"
             onEscapeKeyDown={leaveEscapeToField}
           >
-            <DialogHeader className="p-dialog-pad pr-dialog-close">
+            <DialogHeader className="h-dialog-head shrink-0 justify-center border-b pl-dialog-x pr-dialog-close">
               {header}
             </DialogHeader>
             {content}
