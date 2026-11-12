@@ -9,9 +9,9 @@ test("an Organization's page: the name, its facts, the notes box, and the rest i
   const placed = recordPageFields(organizationType);
 
   expect(placed.name.key).toBe("name");
-  expect(keys(placed.facts)).toEqual(["types", "location", "website"]);
+  expect(keys(placed.facts)).toEqual(["types", "location"]);
   expect(placed.notes?.key).toBe("notes");
-  expect(keys(placed.card)).toEqual(["linkedin"]);
+  expect(keys(placed.card)).toEqual(["website", "linkedin"]);
 });
 
 test.each(entityTypes.map((type) => [type.slug, type] as const))("%s places each field once, in a place that fits its kind", (_slug, type) => {

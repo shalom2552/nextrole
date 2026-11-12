@@ -15,13 +15,22 @@ const types: Option[] = ["Employer", "Course"].map((name, index) => ({
 }));
 const employer = types[0] as Option;
 const course = types[1] as Option;
+const places: Option[] = ["Haifa", "Tel Aviv"].map((name, index) => ({
+  id: testId(30 + index),
+  name,
+  position: index,
+  color: testPalette[index]?.id as string,
+  extras: {},
+}));
+const haifa = places[0] as Option;
+const telAviv = places[1] as Option;
 
 const acme = testRecord(1, {
   name: "Acme",
   types: [employer.id],
   website: "https://acme.com",
   linkedin: null,
-  location: "Tel Aviv",
+  location: telAviv.id,
   notes: null,
 });
 const bootcamp = testRecord(2, { name: "Bootcamp", types: [course.id], website: null, linkedin: null, location: null, notes: null });
@@ -32,6 +41,7 @@ function setup(organizations: EntityRecord[] = [acme, bootcamp], references: Rec
   const lists = fakeOptionListsApi(optionLists, {
     palette: structuredClone(testPalette),
     "organization-types": structuredClone(types),
+    locations: structuredClone(places),
   });
   api = fakeEntitiesApi({ organizations: structuredClone(organizations) }, lists.fetch, references);
   vi.stubGlobal("fetch", api.fetch);
@@ -140,7 +150,7 @@ test("New organization creates one from the dialog and stays on the list", async
   expect(await screen.findByRole("link", { name: "Globex" })).toBeDefined();
   expect(screen.getByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", types: [course.id] } }]);
+  expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", types: [course.id], location: null } }]);
 });
 
 test("the dialog needs a name", async () => {
@@ -177,7 +187,7 @@ test("Edit list in the dialog opens the list editor on top; a rename saves there
   fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
 
   await screen.findByText('Added Organization "Globex"');
-  expect(api.writes.at(-1)).toEqual({ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", types: [course.id] } });
+  expect(api.writes.at(-1)).toEqual({ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", types: [course.id], location: null } });
 });
 
 test("Full form carries the dialog's values to a page with every field", async () => {
@@ -191,7 +201,7 @@ test("Full form carries the dialog's values to a page with every field", async (
   await screen.findByRole("heading", { level: 1, name: "New organization" });
   const details = screen.getByRole("region", { name: "Details" });
   expect(within(details).getByRole("textbox", { name: "Name" })).toHaveProperty("value", "Globex");
-  fireEvent.change(within(details).getByRole("textbox", { name: "Location" }), { target: { value: "Haifa" } });
+  await pickOption("Location", "Haifa");
   fireEvent.click(within(details).getByRole("button", { name: "Save" }));
 
   await screen.findByRole("heading", { level: 1, name: "Organizations" });
@@ -201,7 +211,7 @@ test("Full form carries the dialog's values to a page with every field", async (
     {
       method: "POST",
       url: "/api/entities/organizations",
-      body: { name: "Globex", types: [], website: null, linkedin: null, location: "Haifa", notes: null },
+      body: { name: "Globex", types: [], website: null, linkedin: null, location: haifa.id, notes: null },
     },
   ]);
 });
@@ -253,11 +263,11 @@ test("a record's page: the name and its facts in the header, the notes box, then
 
   expect(box("Name").value).toBe("Acme");
   expect(screen.getByRole("combobox", { name: "Types" }).textContent).toBe("Employer");
-  expect(box("Location").value).toBe("Tel Aviv");
-  expect(box("Website").value).toBe("acme.com");
+  expect(screen.getByRole("combobox", { name: "Location" }).textContent).toBe("Tel Aviv");
   expect(screen.getByRole("textbox", { name: "Notes" })).toBeDefined();
   const details = screen.getByRole("region", { name: "Details" });
-  expect(within(details).getAllByRole("textbox")).toHaveLength(1);
+  expect(within(details).getAllByRole("textbox")).toHaveLength(2);
+  expect(within(details).getByRole("textbox", { name: "Website" })).toHaveProperty("value", "acme.com");
   expect(within(details).getByRole("textbox", { name: "LinkedIn page" }).getAttribute("placeholder")).toBe("https://…");
   expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
@@ -280,42 +290,42 @@ test("an empty value hints at what it holds: a fact its label, a Details field i
   fireEvent.click(await screen.findByRole("link", { name: "Bootcamp" }));
   await screen.findByRole("heading", { level: 1, name: "Bootcamp" });
 
-  expect(box("Location").getAttribute("placeholder")).toBe("Location");
-  expect(box("Website").getAttribute("placeholder")).toBe("Website");
+  expect(screen.getByRole("combobox", { name: "Location" }).textContent).toBe("Location");
+  expect(box("Website").getAttribute("placeholder")).toBe("https://…");
   expect(box("LinkedIn page").getAttribute("placeholder")).toBe("https://…");
 });
 
 test("a typed value saves alone on Enter, with no Undo in its toast", async () => {
   await openAcme();
 
-  typeInto("Location", "Haifa");
+  typeInto("Name", "Acme Labs");
   expect(api.writes).toEqual([]);
-  fireEvent.keyDown(box("Location"), { key: "Enter" });
+  fireEvent.keyDown(box("Name"), { key: "Enter" });
 
-  const toast = toastOf(await screen.findByText('Edited Organization "Acme"'));
+  const toast = toastOf(await screen.findByText('Edited Organization "Acme Labs"'));
   expect(within(toast).queryByRole("button", { name: "Undo" })).toBeNull();
-  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { location: "Haifa" } }]);
-  expect(box("Location").value).toBe("Haifa");
+  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]);
+  expect(box("Name").value).toBe("Acme Labs");
 });
 
 test("a typed value saves on leaving the field", async () => {
   await openAcme();
 
-  typeInto("Location", "Haifa");
-  act(() => box("Location").blur());
+  typeInto("Name", "Acme Labs");
+  act(() => box("Name").blur());
 
-  await screen.findByText('Edited Organization "Acme"');
-  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { location: "Haifa" } }]);
+  await screen.findByText('Edited Organization "Acme Labs"');
+  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]);
 });
 
 test("Escape puts the saved value back and sends nothing", async () => {
   await openAcme();
 
-  typeInto("Location", "Haifa");
-  fireEvent.keyDown(box("Location"), { key: "Escape" });
-  act(() => box("Location").blur());
+  typeInto("Name", "Acme Labs");
+  fireEvent.keyDown(box("Name"), { key: "Escape" });
+  act(() => box("Name").blur());
 
-  expect(box("Location").value).toBe("Tel Aviv");
+  expect(box("Name").value).toBe("Acme");
   expect(api.writes).toEqual([]);
 });
 
@@ -388,8 +398,8 @@ test("Delete removes an Organization nothing points at, with a toast whose Undo 
 
 test("a new toast replaces the last one", async () => {
   await openAcme();
-  typeInto("Location", "Haifa");
-  fireEvent.keyDown(box("Location"), { key: "Enter" });
+  typeInto("LinkedIn page", "https://linkedin.com/company/acme");
+  fireEvent.keyDown(box("LinkedIn page"), { key: "Enter" });
   await screen.findByText('Edited Organization "Acme"');
 
   await deleteFromMenu();
@@ -420,7 +430,7 @@ test("the full form hints at the address to type in a URL input, and nothing in 
   const details = await openNewPage();
 
   expect(within(details).getByRole("textbox", { name: "Website" }).getAttribute("placeholder")).toBe("https://…");
-  expect(within(details).getByRole("textbox", { name: "Location" }).getAttribute("placeholder")).toBeNull();
+  expect(within(details).getByRole("textbox", { name: "Name" }).getAttribute("placeholder")).toBeNull();
 });
 
 test("the full form's fields sit in two columns; rich text takes both", async () => {
