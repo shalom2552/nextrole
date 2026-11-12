@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/inter";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -18,47 +18,151 @@
 /* Type roles, spacing steps and look-defining sizes. Every name here is listed in `src/lib/utils.ts` too, so the class
    merger lets it replace a piece's own classes. */
 @theme static {
-    --text-page-title: 1.125rem;
-    --text-page-title--line-height: calc(1.75 / 1.125);
+    --text-page-title: 0.875rem;
+    --text-page-title--line-height: 1.25rem;
     --text-page-title--font-weight: 600;
-    --text-section-title: 0.875rem;
-    --text-section-title--line-height: calc(1.25 / 0.875);
-    --text-section-title--font-weight: 500;
-    --text-card-title: 1rem;
-    --text-card-title--line-height: 1.375;
+    /* A record's name at the top of its page. */
+    --text-record-title: 1.375rem;
+    --text-record-title--line-height: 1.75rem;
+    --text-record-title--font-weight: 600;
+    --text-record-title--letter-spacing: -0.015em;
+    --text-section-title: 1.125rem;
+    --text-section-title--line-height: 1.5rem;
+    --text-section-title--font-weight: 600;
+    --text-section-title--letter-spacing: -0.01em;
+    --text-card-title: 0.8125rem;
+    --text-card-title--line-height: 1.25rem;
     --text-card-title--font-weight: 600;
-    --text-field-label: 0.875rem;
-    --text-field-label--line-height: 1.375;
+    /* Field labels, column headers and nav group labels. */
+    --text-field-label: 0.75rem;
+    --text-field-label--line-height: 1rem;
     --text-field-label--font-weight: 500;
-    --text-body: 0.875rem;
-    --text-body--line-height: calc(1.25 / 0.875);
+    --text-body: 0.8125rem;
+    --text-body--line-height: 1.25rem;
     --text-body--font-weight: 400;
+    /* A row's own name: a table's first column, a stacked row's title. */
+    --text-row-title: 0.8125rem;
+    --text-row-title--line-height: 1.25rem;
+    --text-row-title--font-weight: 500;
+    /* A row's second line, under its title. */
+    --text-caption: 0.75rem;
+    --text-caption--line-height: 1rem;
+    --text-caption--font-weight: 400;
+    /* Nav entries: the sidebar and a page's own nav. */
+    --text-nav: 0.8125rem;
+    --text-nav--line-height: 1.25rem;
+    --text-nav--font-weight: 500;
+    /* Option badges and the "+N" after them. */
+    --text-chip: 0.71875rem;
+    --text-chip--line-height: 1rem;
+    --text-chip--font-weight: 500;
+    /* Rich-text headings, by level; levels 3 to 6 share the last. */
+    --text-rich-heading-1: 1.125rem;
+    --text-rich-heading-1--line-height: 1.5rem;
+    --text-rich-heading-1--font-weight: 600;
+    --text-rich-heading-2: 0.9375rem;
+    --text-rich-heading-2--line-height: 1.375rem;
+    --text-rich-heading-2--font-weight: 600;
+    --text-rich-heading-3: 0.8125rem;
+    --text-rich-heading-3--line-height: 1.25rem;
+    --text-rich-heading-3--font-weight: 600;
+    /* Inline code, a little smaller than the text around it. */
+    --text-rich-code: 0.9em;
 
     /* Page padding grows from `sm` (see `:root` below). */
     --spacing-page: 1rem;
-    --spacing-sections: 2.5rem;
-    --spacing-cards: 1rem;
-    --spacing-card: 1rem;
-    --spacing-fields: 1.25rem;
+    --spacing-sections: 1.75rem;
+    --spacing-cards: 0.875rem;
+    --spacing-card: 0.875rem;
+    --spacing-fields: 1rem;
+    /* Two field columns of a record, side by side. */
+    --spacing-field-columns: 2rem;
     /* A field's label to its value or control, in a record's view and form alike. */
-    --spacing-label: 0.5rem;
+    --spacing-label: 0.375rem;
     --spacing-rows: 0.25rem;
+    /* Buttons side by side (`Actions`, a card's footer, a dialog's footer). */
+    --spacing-buttons: 0.375rem;
+    /* Badges or chips side by side. */
+    --spacing-chips: 0.25rem;
+    /* An icon and its label inside a control (a nav entry, a picker row). */
+    --spacing-icon-label: 0.5rem;
     /* An Option list row (`OptionListRows`): the gap between its columns and its own padding above and below. */
     --spacing-option-columns: 0.5rem;
     --spacing-option-row-y: 0.125rem;
 
     --spacing-bar: 3rem;
-    --spacing-rail: 12rem;
+    --spacing-rail: 13.125rem;
+    --spacing-sidebar: 14rem;
+    --spacing-nav-item: 1.875rem;
     --spacing-inset: 0.5rem;
-    --radius-inset: calc(var(--radius) * 1.4);
+    --radius-inset: 0.75rem;
+    /* The raised panel a config page's sections sit in, and its inner padding. */
+    --radius-panel: 0.625rem;
+    --spacing-panel-x: 2rem;
+    --spacing-panel-y: 1.5rem;
+    --spacing-panel: 47.5rem;
+    /* A record list: header row and body rows (`DataTable`), and a cell's side padding. */
+    --spacing-table-head: 2.125rem;
+    --spacing-table-row: 2.5rem;
+    --spacing-cell-x: 0.75rem;
+    /* A stacked list row (below `md`): its padding and the gap between its lines and columns. */
+    --spacing-stacked-y: 0.625rem;
+    --spacing-stacked-gap: 0.75rem;
+    /* A one-line cell or row line. */
+    --spacing-line: 1.5rem;
+    /* An empty or error message in place of rows. */
+    --spacing-message-y: 2.5rem;
+    /* A card's header row. */
+    --spacing-card-header: 2.625rem;
+    /* The type icon beside a record's name. */
+    --spacing-tile: 3rem;
+    --radius-tile: 0.625rem;
+    /* Option badges: height, side padding, corner. */
+    --spacing-chip: 1.25rem;
+    --spacing-chip-x: 0.5rem;
+    --radius-chip: 999px;
     --spacing-dot: 1rem;
+    /* A small Palette dot (inside a picker row) and a swatch in the Palette picker. */
+    --spacing-dot-sm: 0.625rem;
+    --spacing-swatch: 2rem;
+    --spacing-swatch-dot: 1.25rem;
+    --spacing-swatch-gap: 0.25rem;
     --spacing-hit: 2rem;
+    /* The least height of an option picker's trigger, its padding above and below, and its popover's least width. */
+    --spacing-picker: 2rem;
+    --spacing-picker-y: 0.25rem;
+    --spacing-picker-menu: 14rem;
+    /* Input widths by what they hold. */
+    --spacing-input-number: 9rem;
+    --spacing-input-date: 12rem;
+    --spacing-input-datetime: 14rem;
+    --spacing-input-choice: 12rem;
+    /* Loading placeholders, by what they stand in for. */
+    --spacing-loading-row: 2rem;
+    --spacing-loading-card: 10rem;
+    --spacing-loading-list: 6rem;
+    --spacing-loading-record: 20rem;
+    /* Dialogs: width from `md`, and the most height, centered and as a drawer. */
+    --spacing-dialog: 35rem;
+    --spacing-dialog-height: min(85dvh, 48rem);
+    --spacing-drawer-height: 90dvh;
+    /* A dialog's padding, and its header's right padding clear of the close button. */
+    --spacing-dialog-pad: 1rem;
+    --spacing-dialog-close: 3rem;
+    /* A record list's frame and an editor's frame: the rich-text frame. */
+    --radius-frame: 0.5rem;
+    /* Toasts. */
+    --spacing-toast-x: 0.875rem;
+    --spacing-toast-y: 0.5625rem;
+    --radius-toast: 0.5625rem;
+    /* A row's actions while the row is neither pointed at nor focused (`row-idle`). */
+    --opacity-idle: 40%;
+    /* A control that cannot be used now. */
+    --opacity-disabled: 50%;
     /* An Option list row: the name input's least and greatest width, and the widest its pending-delete note gets. */
     --spacing-option-name-min: 6rem;
     --spacing-option-name: 24rem;
     --spacing-option-status: 12rem;
-    /* A row's actions while the row is neither pointed at nor focused (`row-idle`). */
-    --opacity-idle: 40%;
     /* A link's trailing icon (`UrlLink`) and its gap to the text. */
     --spacing-icon: 0.875rem;
     --spacing-inline: 0.25rem;
@@ -66,6 +170,17 @@
     --spacing-rich-text-x: 0.625rem;
     --spacing-rich-text-y: 0.5rem;
     --spacing-rich-text: 6rem;
+    /* Inside rich text: the gap between blocks and between list items, list and quote indents, code padding. */
+    --spacing-rich-block: 0.5rem;
+    --spacing-rich-item: 0.25rem;
+    --spacing-rich-indent: 1.5rem;
+    --spacing-rich-quote: 0.75rem;
+    --spacing-rich-code-x: 0.25rem;
+    --spacing-rich-code: 0.5rem;
+    --radius-rich-code: 0.25rem;
+    /* The formatting toolbar: its padding and the gap between buttons. */
+    --spacing-toolbar: 0.25rem;
+    --spacing-toolbar-gap: 0.125rem;
 }
 
 :root {
@@ -74,15 +189,35 @@
     }
 }
 
+/* Tailwind's own scale, re-tuned to the app's density: generated pieces use `text-xs` and `text-sm` for small and body
+   text, and `shadow-md`/`shadow-lg` for floating panels. Below `md`, inputs keep `text-base` (16px) so phones do not
+   zoom in on focus. */
+@theme {
+    --text-xs: 0.71875rem;
+    --text-xs--line-height: 1rem;
+    --text-sm: 0.8125rem;
+    --text-sm--line-height: 1.25rem;
+    --shadow-md: var(--overlay-shadow);
+    --shadow-lg: var(--overlay-shadow);
+}
+
 /* Binds the generated Card's own padding variable to the card padding step; unlayered, so it wins over the Card's
    utility class. The small Card keeps its generated padding. */
 [data-slot="card"][data-size="default"] {
     --card-spacing: var(--spacing-card);
 }
 
+/* The generated overlays' backdrop, behind every dialog, drawer and sheet. */
+[data-slot="dialog-overlay"],
+[data-slot="alert-dialog-overlay"],
+[data-slot="drawer-overlay"],
+[data-slot="sheet-overlay"] {
+    background-color: var(--scrim);
+}
+
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-sans: 'Inter Variable', system-ui, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -105,6 +240,11 @@
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
+    --color-faint: var(--faint);
+    --color-primary-ink: var(--primary-ink);
+    --color-primary-tint: var(--primary-tint);
+    --color-surface-2: var(--surface-2);
+    --color-rule-strong: var(--rule-strong);
     --color-muted: var(--muted);
     --color-secondary-foreground: var(--secondary-foreground);
     --color-secondary: var(--secondary);
@@ -151,7 +291,14 @@
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
+    --faint: #71757d;
+    --primary-ink: #4a54bd;
+    --primary-tint: rgba(94, 106, 210, 0.11);
+    --surface-2: #eef0f3;
+    --rule-strong: rgba(15, 20, 35, 0.28);
+    --overlay-shadow: 0 16px 40px rgba(20, 20, 40, 0.16), 0 0 0 1px rgba(15, 15, 25, 0.09);
+    --scrim: rgba(20, 20, 30, 0.28);
+    --radius: 0.4375rem;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.205 0 0);
@@ -163,39 +310,46 @@
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --success: oklch(0.72 0.17 150);
+    --background: #18191c;
+    --foreground: #f2f3f5;
+    --card: #1f2024;
+    --card-foreground: #f2f3f5;
+    --popover: #1f2024;
+    --popover-foreground: #f2f3f5;
+    --primary: #7170ff;
+    --primary-foreground: #ffffff;
+    --primary-ink: #a9a8ff;
+    --primary-tint: rgba(113, 112, 255, 0.15);
+    --secondary: #28292e;
+    --secondary-foreground: #f2f3f5;
+    --muted: rgba(255, 255, 255, 0.075);
+    --muted-foreground: #a1a5ad;
+    --faint: #7d828b;
+    --accent: rgba(255, 255, 255, 0.075);
+    --accent-foreground: #f2f3f5;
+    --surface-2: #28292e;
+    --destructive: #ff6b6b;
+    --success: #4cb782;
     --warning: oklch(0.8 0.16 80);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
+    --border: rgba(255, 255, 255, 0.09);
+    --rule-strong: rgba(255, 255, 255, 0.2);
+    --input: rgba(255, 255, 255, 0.09);
+    --ring: #7170ff;
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --sidebar: #121315;
+    --sidebar-foreground: #a1a5ad;
+    --sidebar-primary: #7170ff;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: rgba(255, 255, 255, 0.075);
+    --sidebar-accent-foreground: #f2f3f5;
+    --sidebar-border: rgba(255, 255, 255, 0.09);
+    --sidebar-ring: #7170ff;
+    --overlay-shadow: 0 20px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.09);
+    --scrim: rgba(0, 0, 0, 0.55);
 }
 
 @layer base {
@@ -203,11 +357,16 @@
     @apply border-border outline-ring/50;
     }
   body {
-    @apply bg-background text-foreground;
-    }
+    @apply bg-background text-body text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01";
+    font-variant-numeric: tabular-nums;
+  }
   html {
     @apply font-sans;
-    }
+  }
+  ::selection {
+    background-color: var(--primary-tint);
+  }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
@@ -227,37 +386,37 @@
 
   /* RichTextEditor content. */
   .rich-text > * + * {
-    @apply mt-2;
+    @apply mt-rich-block;
   }
   .rich-text h1 {
-    @apply font-heading text-xl font-semibold;
+    @apply font-heading text-rich-heading-1;
   }
   .rich-text h2 {
-    @apply font-heading text-lg font-semibold;
+    @apply font-heading text-rich-heading-2;
   }
   .rich-text h3,
   .rich-text h4,
   .rich-text h5,
   .rich-text h6 {
-    @apply font-heading font-semibold;
+    @apply font-heading text-rich-heading-3;
   }
   .rich-text ul {
-    @apply list-disc pl-6;
+    @apply list-disc pl-rich-indent;
   }
   .rich-text ol {
-    @apply list-decimal pl-6;
+    @apply list-decimal pl-rich-indent;
   }
   .rich-text li > * + * {
-    @apply mt-1;
+    @apply mt-rich-item;
   }
   .rich-text blockquote {
-    @apply border-l-2 border-border pl-3 text-muted-foreground;
+    @apply border-l-2 border-rule-strong pl-rich-quote text-muted-foreground;
   }
   .rich-text code {
-    @apply rounded bg-muted px-1 font-mono text-[0.9em];
+    @apply rounded-rich-code bg-muted px-rich-code-x font-mono text-rich-code;
   }
   .rich-text pre {
-    @apply overflow-x-auto rounded-md bg-muted p-2;
+    @apply overflow-x-auto rounded-frame bg-muted p-rich-code;
   }
   .rich-text pre code {
     @apply bg-transparent p-0;
@@ -266,10 +425,10 @@
     @apply border-border;
   }
   .rich-text a {
-    @apply text-primary underline underline-offset-2;
+    @apply text-primary-ink underline underline-offset-2;
   }
   .rich-text p.is-editor-empty:first-child::before {
-    @apply pointer-events-none float-left h-0 text-muted-foreground;
+    @apply pointer-events-none float-left h-0 text-faint;
     content: attr(data-placeholder);
   }
 }

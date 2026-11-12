@@ -96,7 +96,7 @@ function NavGroup({ section }: { section: NavSection }) {
   const labelId = useId();
   return (
     <SidebarGroup role="group" aria-labelledby={labelId}>
-      <SidebarGroupLabel id={labelId} className="text-section-title">
+      <SidebarGroupLabel id={labelId} className="text-field-label text-faint">
         {section.label}
       </SidebarGroupLabel>
       <SidebarGroupContent>
