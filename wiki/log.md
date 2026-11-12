@@ -28,3 +28,7 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-13] work | form dialogs hang near the top on phones
 - User approved: phone dialogs drop the bottom drawer for the top modal like confirmations. D38 first point rewritten (user); ui.md rows follow.
+
+## [2026-11-13] work | per-list Color switch
+- decisions D62: Palette-colored lists get a Color switch, off by default, stored as derived settings.
+- ui: OptionBadge and OptionListEditor rows point at it.

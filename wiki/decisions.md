@@ -396,3 +396,10 @@ Date: 2026-11-12 · Status: accepted
 - The design reference switches at 720px and 1000px; the app keeps 768 and 1024 so one set of breakpoints serves every class.
 - Why: the user found the shell buggy when resizing and wants the design's three levels. (user)
 - Rejected: each piece checking the window on its own, because the checks disagreed at the edges.
+
+## D62 Each Palette-colored Option list has a Color switch, off by default; its setting is derived from `optionLists`
+Date: 2026-11-13 · Status: accepted
+- A list with its color off shows its options as neutral badges and hides the row's color control and "Change color"; options keep their stored color, so turning it back on restores them. The Palette has no switch. Organization types and Locations start off: the design shows organization types as plain text; colored badges are for stages and tags. (user)
+- The switch sits in the list card's header, labeled "Color"; Ctrl+Z undoes it like any change. (user)
+- Stored as one boolean setting per list (`optionListColorSettings`, `packages/shared/src/settings/settings.ts`), named from the slug, kept off the Settings page. Why: the settings row is already journaled and typed, and a new list gets its column from `db:generate` with no hand wiring.
+- Rejected: a column on each list's table or a per-list flags table, because each would need its own journaled write path beside settings.
