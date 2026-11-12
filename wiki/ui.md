@@ -15,7 +15,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 - Dark and light mode, dark by default. (user)
 - The accent (`--primary`: primary buttons, the app mark, focus rings) is white by default, not the design reference's purple; an app color the user picks (in Settings) is wanted later. (user)
 - Density follows the design reference (decisions D54). (user)
-- Page width comes from the page's kind, the `layout` of `Page`: `collection` (lists, boards, calendars, Dashboard) is wide, `record` fits two field columns, `config` (Customize, Settings) is a `PageNav` rail beside a raised panel holding the sections (decisions D56). Below `lg` all are one column (decisions D39). (user)
+- Page width comes from the page's kind, the `layout` of `Page`: `collection` (lists, boards, calendars, Dashboard) is wide, `record` fits two field columns, `config` (Customize, Settings) is a `PageNav` rail beside a raised panel holding the sections, the rail above it when the main panel is narrow (decisions D56). Below `lg` the others are one column (decisions D39). (user)
 - Text stays lean: pages, sections and cards carry a title only; help text sits once, on the field or setting it explains, and only when its label is not enough (decisions D44). (user)
 - Rows never wrap: table rows, stacked list rows and editor rows are one line of one height. Text truncates (full value on hover), option lists collapse to "+N" (`OverflowList`), a hint repeated per row becomes a column header shown once. Widths come from the column, never the content. (user)
 - shadcn primitives are added by CLI only (docs/agents/development.md "UI"); app-level pieces wrap them under `apps/web/src/components/`.
@@ -49,7 +49,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 
 | Piece | Where | Use for |
 | --- | --- | --- |
-| AppShell, PhoneNav | `apps/web/src/shell/` | the app frame and nav only, both from one `Nav` (`nav.ts`): from `md` the sidebar (app mark and name, no page header of its own) and the content as an inset panel that scrolls itself, so follow page scroll via `pageScroller()` (decisions D46); below `md` PhoneNav, a bottom tab bar of the `phoneTab` entries plus a More sheet with the rest (decisions D58) |
+| AppShell, PhoneNav | `apps/web/src/shell/` | the app frame and nav only, both from one `Nav` (`nav.ts`), at the level `useShellLevel` gives (decisions D61): below `md` PhoneNav, a bottom tab bar of the `phoneTab` entries plus a More sheet with the rest (decisions D58); from `md` the sidebar, an icon rail until `lg`, and the content as an inset panel that scrolls itself (follow page scroll via `pageScroller()`, decisions D46) and is the `main` container (`@container/main`) pages lay out by |
 | CardSaveFooter | `apps/web/src/components/CardSaveFooter.tsx` | every card with a Save: error, Cancel, Save |
 | Actions | `apps/web/src/components/Actions.tsx` | every row of buttons (page bar, card header): typed list; bordered icon buttons, red when destructive, `primary` filled with its label; overflow menu, where `inMenu` actions always sit (decisions D37, D42) |
 | InlineField | `apps/web/src/components/InlineField.tsx` | every value edited in place (decisions D59): any control inside reads as plain text until pointed at or focused (look bound in `index.css`), saves on Enter or leaving it (`saveOn="change"`: at once), Escape reverts, the error shows at the field; setting kinds pick `saveOnByKind` |
@@ -64,7 +64,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title, or a back arrow and a breadcrumb `parent > title` when given a `parent` (decisions D53), typed `actions` (laid out by Actions); sections with a title only |
 | RecordLayout | `apps/web/src/components/RecordLayout.tsx` | every record's page (decisions D60): header (icon tile, name, facts line; `RecordFact` labels for assistive tech only), notes, its cards (`RecordProperties` and `RecordProperty`: label left, value right), a `related` slot for related cards; name size and fact widths bound in `index.css` |
 | TitledCard | `apps/web/src/components/TitledCard.tsx` | every card with a title: header bar (title, optional actions) ruled off from the content, optional footer, `flush` content for rows ruled edge to edge; a region named by its title |
-| PageNav | `apps/web/src/components/PageNav.tsx` | a page's own nav (sub-routes or section anchors), each item with an optional icon: rail at `lg`, sideways bar below; on config pages it holds still while the raised panel scrolls its content (decisions D56) |
+| PageNav | `apps/web/src/components/PageNav.tsx` | a page's own nav (sub-routes or section anchors), each item with an optional icon: a rail once the main panel is `rail-beside` wide (container query), else a sideways bar; on config pages it holds still while the raised panel scrolls its content (decisions D56) |
 | PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every color choice |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |
 | ResponsiveDialog | `apps/web/src/components/ResponsiveDialog.tsx` | every dialog but confirmations: centered from `md`, bottom drawer below, view stack (decisions D38) |

@@ -18,3 +18,7 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 - User approved: back arrow on record pages (D53, replacing D49), design density (D54), the phone tab bar and More sheet (D58; D30 points at it), inline editing (D59; D29 loses its card Save), record pages laid out like the design with Delete in the page bar menu (D60 replaces D36, D50 and D55, deleted; D34 and D42 rewritten).
 - Config pages: D56 (icon rail, raised panel) replaces D47, deleted; D39 points at it; the Colors tab gets a section title; only the panel's content scrolls, D46 points at D56 (user).
 - Toasts: D57 (one at a time, bottom center, Undo only on deletes, archives and bulk changes); D15 and D24 point at it; D24 gains linear redo on Ctrl+Shift+Z (user).
+
+## [2026-11-12] work | shell nav levels
+- D61: three nav levels by window width (tab bar, icon rail, full sidebar) from Tailwind's `md`/`lg`, asked in JS by the same media query; config rail placement by the main panel's width (user). D30, D39, D41, D56, D58 point at it.
+- Gotchas: `innerWidth` against media queries, Biome and named container variants. Tech-debt sidebar line rewritten.

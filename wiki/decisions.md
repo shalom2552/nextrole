@@ -200,7 +200,7 @@ Date: 2026-11-11 · Status: accepted
 ## D30 Pages get a title bar; the sidebar toggle stays out of it
 Date: 2026-11-11 · Status: accepted
 - Each page shows its title in a bar at the top; the bar also holds page-wide actions (decisions D37). (user)
-- The sidebar toggle stays in the sidebar. Why: the bar and the sidebar stay independent across mobile and desktop. (user) Below `md` the bar has no trigger: the tab bar replaces the sidebar (decisions D58).
+- The sidebar toggle stays in the sidebar. Why: the bar and the sidebar stay independent across mobile and desktop. (user) Below `md` the bar has no trigger: the tab bar replaces the sidebar (decisions D58). The toggle shows from `lg` only; between `md` and `lg` the sidebar is always its icon rail (decisions D61).
 - Rejected: the toggle in the bar at every size, because of that coupling. (user)
 
 ## D31 The rich-text schema lives in `packages/shared`; the api validates documents and derives their plain text
@@ -254,7 +254,7 @@ Date: 2026-11-12 · Status: accepted
 
 ## D39 Page width follows the page's kind
 Date: 2026-11-12 · Status: accepted
-- `collection` is wide (capped at 1536px), `record` fits two field columns, `config` is a nav rail beside a raised panel (decisions D56). Below `lg` all are one column. (user)
+- `collection` is wide (capped at 1536px), `record` fits two field columns, `config` is a nav rail beside a raised panel (decisions D56). Below `lg` the others are one column. (user)
 - Rejected: one wider width for every page, because inputs and lines of text get too long. (user)
 
 ## D40 The Customize page is tabs by kind; each tab's sections come from the registry
@@ -265,7 +265,7 @@ Date: 2026-11-12 · Status: accepted
 
 ## D41 Settings gets a nav rail of its sections
 Date: 2026-11-12 · Status: accepted
-- `PageNav` links to each section: a rail at `lg`; below, a sticky bar under the page bar that scrolls sideways and marks the section in view. (user)
+- `PageNav` links to each section and marks the one in view: a rail beside the panel, or a bar above it that scrolls sideways when the main panel is narrow (decisions D56). (user)
 
 ## D42 Actions that are not primary are bordered icon buttons
 Date: 2026-11-12 · Status: accepted
@@ -335,7 +335,8 @@ Date: 2026-11-12 · Status: accepted
 
 ## D56 Config pages: an icon rail beside a raised panel holding the sections
 Date: 2026-11-12 · Status: accepted
-- At `lg` the `PageNav` rail (an icon per item, no border) sits at the main panel's left; the sections sit beside it in a raised panel (`bg-card`, border, `--radius-panel`) that fills the height, content capped at `--spacing-panel`. Below `lg` the rail is a sticky sideways bar with the panel under it, closer to the edges. (user)
+- The `PageNav` rail (an icon per item, no border) sits at the main panel's left; the sections sit beside it in a raised panel (`bg-card`, border, `--radius-panel`) that fills the height, content capped at `--spacing-panel`. When the main panel is narrower than `--container-rail-beside` the rail is a sideways bar above the panel, which sits closer to the edges. (user)
+- The switch follows the main panel's width, not the window's (decisions D61), so a collapsed sidebar leaves the rail beside the panel. (user)
 - Every section has a title, the Colors tab's included, so the panel never opens untitled. (user)
 - The page bar, the rail and the panel's frame hold still; only the content inside the panel scrolls, at every width, as in the design reference. (user) Below `md` the page takes the window's height above the tab bar so the document does not scroll. The panel is marked as a page scroller nested in the shell's, so `pageScroller()`, the section anchors and the router's scroll reset follow it.
 - Why: the design reference lays config pages out this way; the user chose it on 2026-11-12. (user)
@@ -352,7 +353,7 @@ Date: 2026-11-12 · Status: accepted
 
 ## D58 Below `md` a bottom tab bar and a More sheet replace the sidebar; both draw from the one nav registry
 Date: 2026-11-12 · Status: accepted
-- Below `md` the sidebar gives way to a tab bar fixed to the bottom: the nav entries marked `phoneTab`, then More, which opens a bottom sheet with every other entry. From `md` the sidebar is unchanged.
+- Below `md` the sidebar gives way to a tab bar fixed to the bottom: the nav entries marked `phoneTab`, then More, which opens a bottom sheet with every other entry. From `md` the sidebar (decisions D61).
 - One `Nav` (`apps/web/src/shell/nav.ts`) feeds the sidebar, the tab bar and the sheet; adding a tab is `phoneTab: true` on an entry. Why: the user wants new tabs to plug in with one entry. (user)
 - Only destinations that have a page link: Dashboard, Calendar, Pipeline as tabs. The design reference's Planner tab, profile row, theme switch, search, counts and Log stay out until built.
 - The tab keeps the sidebar's name ("Dashboard", not the design reference's "Home"), so one page has one name.
@@ -383,3 +384,13 @@ Date: 2026-11-12 · Status: accepted
 - Why: the design reference lays record pages out this way, and the user wants the app to look like it. (user)
 - Rejected: the Details card alone under the header, and the record's actions as bordered buttons on that card. (user)
 - Supersedes: D36, D50, D55
+
+## D61 The shell has three nav levels by window width: a tab bar below `md`, an icon rail from `md`, the full sidebar from `lg`
+Date: 2026-11-12 · Status: accepted
+- Below `md` the tab bar and More sheet (decisions D58); from `md` to `lg` the sidebar is always its icon rail, with no toggle; from `lg` the full sidebar, which its toggle collapses to the same rail (decisions D30). (user)
+- The rail is the design reference's: 56px, entries the same size open or collapsed, so the icons hold still. (user)
+- The edges are Tailwind's `md` and `lg`. Code asks the same media query as the classes (`useBelow`, `apps/web/src/hooks/use-below.ts`), and so does the generated sidebar's `useIsMobile`. Why: checks on `window.innerWidth`, which rounds, disagreed with CSS while resizing (no tab bar, or the panel short of the window's bottom).
+- Layout inside the main panel follows the main panel's width (`@container/main` on the shell's panel), not the window's.
+- The design reference switches at 720px and 1000px; the app keeps 768 and 1024 so one set of breakpoints serves every class.
+- Why: the user found the shell buggy when resizing and wants the design's three levels. (user)
+- Rejected: each piece checking the window on its own, because the checks disagreed at the edges.
