@@ -190,9 +190,9 @@ Date: 2026-11-11 · Status: accepted
 - Option and multi option fields in the registry name their list (`list`).
 - Rejected: up/down buttons for reorder, because Kanban and the Dashboard need drag anyway; dnd-kit. (user)
 
-## D29 Option lists are edited on the Customize page and from any picker
+## D29 Option lists are edited on the Fields & lists page and from any picker
 Date: 2026-11-11 · Status: accepted
-- Settings keeps behaviour only; the Customize page (sidebar footer, decisions D40, D48) shows the Palette and every list as cards. (user)
+- Settings keeps behaviour only; the Fields & lists page (sidebar footer, decisions D40, D48) shows the Palette and every list as cards. (user)
 - A picker opens on a "Search or create <item>" field; each use chooses whether a typed name not in the list is added at once (undoable) and whether an "Edit list" button sits beside the field (decisions D38). (user)
 - Each add, rename, color, reorder and delete saves at once, one undo step each (decisions D59); deleting an option in use asks for its replacement first. (user)
 - Rejected: the editor inside Settings, as #63 first said. (user)
@@ -257,7 +257,7 @@ Date: 2026-11-12 · Status: accepted
 - `collection` is wide (capped at 1536px), `record` fits two field columns, `config` is a nav rail beside a raised panel (decisions D56). Below `lg` the others are one column. (user)
 - Rejected: one wider width for every page, because inputs and lines of text get too long. (user)
 
-## D40 The Customize page is tabs by kind; each tab's sections come from the registry
+## D40 The Fields & lists page is tabs by kind; each tab's sections come from the registry
 Date: 2026-11-12 · Status: accepted
 - Tabs "Lists" and "Colors" (the Palette), "Fields" with #66; each a sub-route, the page's own path opens the first. (user)
 - The Lists tab has a section per entity type with the lists its option fields use; a list several types use shows in each. (user) Why: a new type or field shows up with no layout edit.
@@ -297,10 +297,10 @@ Date: 2026-11-12 · Status: accepted
 - Tone: sidebar and frame, then the panel (`--background`), then cards (`--card`); cards read apart from the panel with the existing `--card` (checked in Chromium), so it stays.
 - Rejected: the document scrolling behind a fixed frame, because the sticky bar then slides out of the frame's rounded top.
 
-## D48 The sidebar entry and page are named Customize; its tabs keep Lists and Colors
+## D48 The sidebar entry and page are named Fields & lists; its tabs keep Lists and Colors
 Date: 2026-11-12 · Status: accepted
-- Sidebar entry and page title "Customize" (paintbrush icon), routes `/customize`, `/customize/lists`, `/customize/colors`; `/customize` opens the first tab, no redirect from `/lists`. Why: the page holds more than Option lists (Colors, later Fields), so "Lists" named one tab as the whole. (user)
-- Code says Customize for the page and Lists for the Option lists tab.
+- Sidebar entry and page title "Fields & lists" (sliders-horizontal icon), routes `/fields`, `/fields/lists`, `/fields/colors`; `/fields` opens the first tab, no redirect from `/lists`. Why: the page holds more than Option lists (Colors, later Fields), so "Lists" named one tab as the whole. (user)
+- Code says Fields for the page and Lists for the Option lists tab.
 
 ## D51 The Planner is a Workspace page for planning the week; the Calendar stays the only place time is edited
 Date: 2026-11-12 · Status: accepted
@@ -364,7 +364,7 @@ Date: 2026-11-12 · Status: accepted
 ## D59 Values are edited in place and each saves on its own: no Save button, no edit mode
 Date: 2026-11-12 · Status: accepted
 - A value reads as plain text; pointing at it gives a soft fill, focus gives its input's box. A typed value saves on Enter or on leaving the field, and Escape puts it back; a choice (checkbox, picker, color) saves at once. An invalid value shows its error at the field and is not saved. (user) One piece does it everywhere: `InlineField` (`apps/web/src/components/InlineField.tsx`).
-- Option list rows, on the Customize page and in a picker's editor: each add, rename, color, reorder and delete saves at once; rows run edge to edge, ruled apart; under them the add row is a plain input ("New <item>, Enter", without ", Enter" on a phone); a badge preview sits at the row's right (from `sm`); a delete's toast names the option and keeps its Undo (decisions D57). (user)
+- Option list rows, on the Fields & lists page and in a picker's editor: each add, rename, color, reorder and delete saves at once; rows run edge to edge, ruled apart; under them the add row is a plain input ("New <item>, Enter", without ", Enter" on a phone); a badge preview sits at the row's right (from `sm`); a delete's toast names the option and keeps its Undo (decisions D57). (user)
 - A row's delete shows on hover or focus with a mouse; on touch it always shows, dimmed until the row is tapped (focused); a long press on touch opens a menu of the row's actions (Change color, Delete). (user) Right click opens the same menu, except on a name being typed.
 - Record pages: always editable in place (the name in the header, every Details field, notes); no Edit button, no edit mode; Delete stays. Create flows (the dialog, the new record page) keep their form and Create button. (user)
 - Settings: each setting saves when changed; no card Save. (user)
