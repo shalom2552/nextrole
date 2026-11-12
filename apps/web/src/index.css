@@ -93,7 +93,12 @@
     --spacing-bar: 3rem;
     /* The page bar's side padding below `md`, where its first item is an icon button with its own padding. */
     --spacing-bar-x: 0.5rem;
+    /* A config page's nav rail (`PageNav` at `lg`): width, padding (its items' side padding too), item height and gap. */
     --spacing-rail: 13.125rem;
+    --spacing-rail-x: 0.625rem;
+    --spacing-rail-y: 1rem;
+    --spacing-rail-item: 2rem;
+    --spacing-rail-gap: 0.125rem;
     --spacing-sidebar: 14rem;
     --spacing-nav-item: 1.875rem;
     /* The app's mark beside its name in the sidebar. */
@@ -105,8 +110,10 @@
     --spacing-column: 48rem;
     --spacing-record: 72rem;
     --spacing-collection: 96rem;
-    /* The raised panel a config page's sections sit in, and its inner padding. */
+    /* The raised panel a config page's sections sit in: corner, margin to the main panel's edges, inner padding and
+       its content's greatest width. Margin and padding shrink below `lg` (see `:root` below). */
     --radius-panel: 0.625rem;
+    --spacing-panel-margin: 0.625rem;
     --spacing-panel-x: 2rem;
     --spacing-panel-y: 1.5rem;
     --spacing-panel: 47.5rem;
@@ -139,7 +146,13 @@
     --spacing-swatch: 2rem;
     --spacing-swatch-dot: 1.25rem;
     --spacing-swatch-gap: 0.25rem;
+    /* The check on the chosen swatch. */
+    --spacing-swatch-check: 0.75rem;
     --spacing-hit: 2rem;
+    /* An icon inside a control (a nav entry, an add button), as the generated buttons size theirs. */
+    --spacing-control-icon: 1rem;
+    /* Rows and buttons drawn by the app inside a list editor, matching the generated controls' corner. */
+    --radius-control: var(--radius);
     /* The least height of an option picker's trigger, its padding above and below, and its popover's least width. */
     --spacing-picker: 2rem;
     --spacing-picker-y: 0.25rem;
@@ -202,6 +215,12 @@
     /* A phone's page title reads a step larger, as its bar holds less. */
     @variant max-md {
         --text-page-title: 0.9375rem;
+    }
+    /* A config page's panel sits closer to the edges, as a phone has less room. */
+    @variant max-lg {
+        --spacing-panel-margin: 0.5rem;
+        --spacing-panel-x: 1rem;
+        --spacing-panel-y: 1rem;
     }
 }
 

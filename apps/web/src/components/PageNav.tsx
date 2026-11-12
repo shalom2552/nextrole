@@ -1,4 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
+import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -6,7 +7,7 @@ import { pageScroller } from "./page-scroller";
 import { sectionAnchor } from "./section-anchor";
 
 // A sub-route of the page, or a `PageSection` on it (by the section's id).
-export type PageNavItem = { label: string; to: string; section?: never } | { label: string; section: string; to?: never };
+export type PageNavItem = { label: string; icon?: LucideIcon } & ({ to: string; section?: never } | { section: string; to?: never });
 
 export interface PageNavProps {
   label: string;
@@ -22,12 +23,12 @@ export function PageNav({ label, items, className }: PageNavProps) {
 
   return (
     <nav aria-label={label} className={className}>
-      <ul className="flex h-bar items-center gap-1 overflow-x-auto [scrollbar-width:none] lg:h-auto lg:flex-col lg:items-stretch lg:overflow-visible">
+      <ul className="flex h-bar items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] lg:h-auto lg:flex-col lg:items-stretch lg:overflow-visible">
         {items.map((item) => {
           const current = item.to !== undefined ? pathname === item.to : item.section === shownSection;
           const classes = cn(
-            buttonVariants({ variant: "ghost", size: "sm" }),
-            "shrink-0 text-nav lg:w-full lg:justify-start",
+            buttonVariants({ variant: "ghost" }),
+            "h-rail-item shrink-0 gap-icon-label px-rail-x text-nav lg:w-full lg:justify-start",
             current ? "bg-muted text-foreground" : "text-muted-foreground",
           );
           return (
@@ -35,6 +36,7 @@ export function PageNav({ label, items, className }: PageNavProps) {
               {item.to !== undefined ? (
                 <ScrollIntoViewWhen current={current}>
                   <Link to={item.to} aria-current={current ? "page" : undefined} className={classes}>
+                    {item.icon && <item.icon />}
                     {item.label}
                   </Link>
                 </ScrollIntoViewWhen>
@@ -51,6 +53,7 @@ export function PageNav({ label, items, className }: PageNavProps) {
                       setShownSection(item.section);
                     }}
                   >
+                    {item.icon && <item.icon />}
                     {item.label}
                   </a>
                 </ScrollIntoViewWhen>

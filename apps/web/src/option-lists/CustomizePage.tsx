@@ -1,4 +1,5 @@
 import { entityTypes, paletteList } from "@jobtracker/shared";
+import { ListIcon, type LucideIcon, PaletteIcon } from "lucide-react";
 import { type ReactElement, useCallback } from "react";
 import { Page, PageSection } from "../components/Page";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
@@ -10,21 +11,22 @@ import { type ListsSection, listsSections } from "./sections";
 export interface CustomizeTab {
   slug: string;
   label: string;
+  icon: LucideIcon;
   Content: (props: { onDirtyChange: MarkDirty }) => ReactElement;
 }
 
 export const customizeBasePath = "/customize";
 
 export const customizeTabs: readonly [CustomizeTab, ...CustomizeTab[]] = [
-  { slug: "lists", label: "Lists", Content: OptionListsTab },
-  { slug: "colors", label: "Colors", Content: ColorsTab },
+  { slug: "lists", label: "Lists", icon: ListIcon, Content: OptionListsTab },
+  { slug: "colors", label: "Colors", icon: PaletteIcon, Content: ColorsTab },
 ];
 
 export function customizeTabPath(tab: CustomizeTab): string {
   return `${customizeBasePath}/${tab.slug}`;
 }
 
-const nav = { label: "Customize tabs", items: customizeTabs.map((tab) => ({ label: tab.label, to: customizeTabPath(tab) })) };
+const nav = { label: "Customize tabs", items: customizeTabs.map((tab) => ({ label: tab.label, icon: tab.icon, to: customizeTabPath(tab) })) };
 
 export function CustomizePage({ tab }: { tab: CustomizeTab }) {
   const dirty = useDirtySet();
@@ -62,5 +64,9 @@ function ListsSectionCards({ section, onDirtyChange }: { section: ListsSection; 
 
 // The Palette every option color comes from (decisions D13).
 function ColorsTab({ onDirtyChange }: { onDirtyChange: MarkDirty }) {
-  return <OptionListEditor definition={paletteList} onDirtyChange={onDirtyChange} />;
+  return (
+    <PageSection id="colors" title="Colors">
+      <OptionListEditor definition={paletteList} onDirtyChange={onDirtyChange} />
+    </PageSection>
+  );
 }

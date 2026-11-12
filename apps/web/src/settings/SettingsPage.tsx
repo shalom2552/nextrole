@@ -15,9 +15,9 @@ export function SettingsPage() {
     <Page
       title="Settings"
       layout="config"
-      nav={{ label: "Settings sections", items: settingsLayout.map((section) => ({ label: section.title, section: section.id })) }}
+      nav={{ label: "Settings sections", items: settingsLayout.map((section) => ({ label: section.title, icon: section.icon, section: section.id })) }}
     >
-      {settings.isPending && <Skeleton className="h-40" />}
+      {settings.isPending && <Skeleton className="h-loading-card" />}
       {settings.isError && <p className="text-destructive">{settings.error.message}</p>}
       {settings.data &&
         settingsLayout.map((section) => (

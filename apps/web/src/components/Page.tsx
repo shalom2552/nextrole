@@ -13,7 +13,7 @@ import { sectionAnchor } from "./section-anchor";
 // One layout per page kind; below `lg` every layout is the same single column.
 //   collection: lists, boards, calendars; as wide as the screen allows, unpadded.
 //   record: one record's page; wide enough for two columns of fields.
-//   config: Customize, Settings; a nav rail beside cards at their stock width, anchored left.
+//   config: Customize, Settings; a nav rail beside a raised panel that holds the sections.
 type PageLayout = { layout: "collection" | "record"; nav?: never } | { layout: "config"; nav: Omit<PageNavProps, "className"> };
 
 // The page one level up (a record's list): the breadcrumb's first step, before the title. A page with a parent also
@@ -45,13 +45,14 @@ export function Page({ title, parent, actions = [], children, ...layout }: PageP
         {actions.length > 0 && <Actions actions={actions} className="ml-auto" />}
       </header>
       {layout.layout === "config" ? (
-        // At `lg` the rail sits against the panel's left edge with a border down its side, the cards beside it
-        // (decisions D47). The rail's wrapper only draws that border; below `lg` it drops out so the nav sticks.
-        <div className="w-full lg:grid lg:flex-1 lg:grid-cols-[var(--spacing-rail)_minmax(0,var(--container-3xl))] lg:gap-x-page lg:pr-page">
-          <div className="max-lg:contents lg:border-r">
-            <PageNav {...layout.nav} className="sticky top-bar z-10 border-b bg-background px-page lg:border-b-0 lg:p-page" />
+        <div className="flex w-full flex-1 flex-col lg:flex-row">
+          <PageNav
+            {...layout.nav}
+            className="sticky top-bar z-10 border-b bg-background px-bar-x lg:w-rail lg:shrink-0 lg:self-start lg:border-b-0 lg:px-rail-x lg:py-rail-y"
+          />
+          <div className="mx-panel-margin mb-panel-margin flex-1 rounded-panel border bg-card lg:mt-panel-margin lg:ml-0">
+            <div className="flex max-w-panel flex-col gap-sections px-panel-x py-panel-y">{children}</div>
           </div>
-          <div className={cn(column, "lg:mx-0 lg:px-0")}>{children}</div>
         </div>
       ) : (
         <div className={layout.layout === "collection" ? collection : cn(column, "lg:max-w-record")}>{children}</div>
@@ -119,14 +120,14 @@ export function PageSection({ id, title, children }: PageSectionProps) {
   const anchor = sectionAnchor(id);
   const headingId = `${anchor}-heading`;
   return (
-    // Lands a page padding below the page bar, and below `lg` below PageNav's bar under it (also `h-bar`), when PageNav
-    // jumps here; PageNav also reads it.
+    // When PageNav jumps here, lands where the first section sits: below the page bar, and below `lg` also below
+    // PageNav's bar (also `h-bar`), then the config panel's margin and padding. PageNav also reads it.
     <section
       id={anchor}
       aria-labelledby={headingId}
-      className="flex scroll-mt-[calc(var(--spacing-bar)*2+var(--spacing-page))] flex-col gap-cards lg:scroll-mt-[calc(var(--spacing-bar)+var(--spacing-page))]"
+      className="flex scroll-mt-[calc(var(--spacing-bar)*2+var(--spacing-panel-y))] flex-col gap-cards lg:scroll-mt-[calc(var(--spacing-bar)+var(--spacing-panel-margin)+var(--spacing-panel-y))]"
     >
-      <h2 id={headingId} className="text-section-title text-muted-foreground">
+      <h2 id={headingId} className="text-section-title">
         {title}
       </h2>
       {children}
