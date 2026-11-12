@@ -1,12 +1,13 @@
-import { type EntityRecord, type EntityType, entityTitle, type FieldDefinition } from "@jobtracker/shared";
+import { type EntityRecord, type EntityType, type EntityValues, entityTitle, type FieldDefinition } from "@jobtracker/shared";
 import { useParams } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Action } from "../components/Actions";
 import { Page } from "../components/Page";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../components/RecordLayout";
 import { useEntity } from "./api";
-import { EntityInlineField, useSaveEntityField } from "./EntityInlineField";
+import { EntityInlineField, type SaveField, useSaveEntityField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
 import { listParent } from "./paths";
 import { recordPageFields } from "./record-page";
@@ -28,11 +29,39 @@ export function EntityDetailPage({ type, icon }: { type: EntityType; icon: Lucid
   return <RecordPage key={record.id} type={type} icon={icon} record={record} />;
 }
 
-// Every value is edited in place and saves on its own; there is no edit mode. Each field sits where its type's
-// `recordPage` places it. Delete waits in the header's more menu.
+// Every value is edited in place and saves on its own; there is no edit mode. Delete waits in the header's more menu.
 function RecordPage({ type, icon, record }: { type: EntityType; icon: LucideIcon; record: EntityRecord }) {
   const remove = useDeleteEntityAction(type, record);
   const save = useSaveEntityField(type, record.id);
+
+  return (
+    <EntityRecordView
+      type={type}
+      icon={icon}
+      title={entityTitle(type, record.values)}
+      values={record.values}
+      actions={[{ ...remove.action, inMenu: true }]}
+      onSave={save}
+    >
+      {remove.confirm}
+    </EntityRecordView>
+  );
+}
+
+interface EntityRecordViewProps {
+  type: EntityType;
+  icon: LucideIcon;
+  title: string;
+  values: EntityValues;
+  actions: readonly Action[];
+  onSave: SaveField;
+  errors?: Partial<Record<string, string>>;
+  namePlaceholder?: string;
+  children?: ReactNode;
+}
+
+// A record's page, saved or a draft: each field sits where its type's `recordPage` places it.
+export function EntityRecordView({ type, icon, title, values, actions, onSave, errors = {}, namePlaceholder, children }: EntityRecordViewProps) {
   const idPrefix = useId();
   const { name, facts, notes, card } = recordPageFields(type);
 
@@ -40,24 +69,25 @@ function RecordPage({ type, icon, record }: { type: EntityType; icon: LucideIcon
     <EntityInlineField
       id={`${idPrefix}-${field.key}`}
       field={field}
-      value={record.values[field.key]}
+      value={values[field.key]}
       placeholder={placeholder}
-      onSave={save}
+      error={errors[field.key]}
+      onSave={onSave}
     />
   );
-  const fact = (field: FieldDefinition) => (
+  const fact = (field: FieldDefinition, placeholder = field.label) => (
     <RecordFact key={field.key} label={field.label} htmlFor={`${idPrefix}-${field.key}`} typed={webKindPart(field).saveOn === "commit"}>
-      {inline(field, field.label)}
+      {inline(field, placeholder)}
     </RecordFact>
   );
 
   return (
-    <Page title={entityTitle(type, record.values)} layout="record" parent={listParent(type)}>
+    <Page title={title} layout="record" parent={listParent(type)}>
       <RecordLayout
         icon={icon}
-        name={fact(name)}
-        facts={facts.length > 0 ? facts.map(fact) : undefined}
-        actions={[{ ...remove.action, inMenu: true }]}
+        name={fact(name, namePlaceholder)}
+        facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
+        actions={actions}
         notes={notes && inline(notes, notes.label)}
       >
         {card.length > 0 && (
@@ -73,7 +103,7 @@ function RecordPage({ type, icon, record }: { type: EntityType; icon: LucideIcon
           </RecordProperties>
         )}
       </RecordLayout>
-      {remove.confirm}
+      {children}
     </Page>
   );
 }

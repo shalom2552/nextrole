@@ -28,7 +28,7 @@ export function entityNavItems<Slug extends string>(
 export function entityPageRoutes<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): PageRoute[] {
   return types.flatMap((type) => [
     { path: listPath(type), page: () => <EntityListPage type={type} /> },
-    { path: newPath(type), page: () => <EntityNewPage type={type} /> },
+    { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} /> },
     { path: recordPath(type, "$id"), page: () => <EntityDetailPage type={type} icon={parts[type.slug].icon} /> },
   ]);
 }

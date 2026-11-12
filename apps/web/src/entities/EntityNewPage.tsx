@@ -1,36 +1,60 @@
-import { type EntityType, type EntityValues, emptyEntityValues } from "@jobtracker/shared";
+import { type EntityType, type EntityValues, emptyEntityValues, parseEntityValues } from "@jobtracker/shared";
 import { useLocation, useNavigate } from "@tanstack/react-router";
+import { Check, type LucideIcon, X } from "lucide-react";
 import { useState } from "react";
-import { Page } from "../components/Page";
+import { toast } from "sonner";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { useCreateEntity } from "./api";
-import { EntityFormCard } from "./EntityFormCard";
-import { listParent, listPath, newLabel } from "./paths";
+import { EntityRecordView } from "./EntityDetailPage";
+import { useEntityDraft } from "./EntityFields";
+import type { SaveField } from "./EntityInlineField";
+import { listPath, newLabel, recordPath } from "./paths";
 
-// A new record with every field. Save creates it and returns to the list; Cancel leaves, asking first when edited.
-export function EntityNewPage({ type }: { type: EntityType }) {
+// A new record as a draft of its own page: edits stay here until Save creates it and opens its page.
+export function EntityNewPage({ type, icon }: { type: EntityType; icon: LucideIcon }) {
   const carried = useLocation({ select: (location) => location.state.entityDraft });
   const [initialEdits] = useState<EntityValues>(() => carried ?? {});
   const [empty] = useState(() => emptyEntityValues(type));
+  const draft = useEntityDraft(type, type.fields, empty, initialEdits);
   const create = useCreateEntity(type);
   const navigate = useNavigate();
-  const [dirty, setDirty] = useState(false);
+
+  const editField: SaveField = async (field, value) => {
+    const parsed = parseEntityValues(type, { [field.key]: value }, "update");
+    if (!parsed.ok) return parsed.errors[field.key] ?? parsed.message;
+    draft.edit(field.key, value);
+    return null;
+  };
+
+  async function save() {
+    const payload = draft.check(draft.shown);
+    if (!payload) return;
+    let id: string;
+    try {
+      id = (await create.mutateAsync(payload)).data.id;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create it.");
+      return;
+    }
+    // The draft is saved, so the unsaved-changes guard has nothing to protect.
+    await navigate({ to: recordPath(type, id), ignoreBlocker: true });
+  }
 
   return (
-    <Page title={newLabel(type)} layout="record" parent={listParent(type)}>
-      <EntityFormCard
-        type={type}
-        values={empty}
-        initialEdits={initialEdits}
-        onDirtyChange={setDirty}
-        onCancel={() => navigate({ to: listPath(type) })}
-        onSave={async (values) => {
-          await create.mutateAsync(values);
-          // The edits are saved, so the unsaved-changes guard has nothing to protect.
-          await navigate({ to: listPath(type), ignoreBlocker: true });
-        }}
-      />
-      <UnsavedChangesGuard when={dirty} />
-    </Page>
+    <EntityRecordView
+      type={type}
+      icon={icon}
+      title={newLabel(type)}
+      values={draft.shown}
+      errors={draft.errors}
+      namePlaceholder={newLabel(type)}
+      actions={[
+        { label: "Save", icon: Check, primary: true, disabled: create.isPending, onClick: save },
+        { label: "Cancel", icon: X, onClick: () => navigate({ to: listPath(type) }) },
+      ]}
+      onSave={editField}
+    >
+      <UnsavedChangesGuard when={draft.dirty} />
+    </EntityRecordView>
   );
 }

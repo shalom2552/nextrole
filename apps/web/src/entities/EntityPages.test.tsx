@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeEntitiesApi, testRecord } from "./fake-api";
-import { wideField } from "./field-grid";
 
 const types: Option[] = ["Employer", "Course"].map((name, index) => ({
   id: testId(20 + index),
@@ -190,7 +189,7 @@ test("Edit list in the dialog opens the list editor on top; a rename saves there
   expect(api.writes.at(-1)).toEqual({ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", types: [course.id], location: null } });
 });
 
-test("Full form carries the dialog's values to a page with every field", async () => {
+test("Full form carries the dialog's values to a draft of the record's page; Save creates it and opens its page", async () => {
   await openList();
 
   fireEvent.click(screen.getByRole("button", { name: "New organization" }));
@@ -199,19 +198,23 @@ test("Full form carries the dialog's values to a page with every field", async (
   fireEvent.click(within(dialog).getByRole("button", { name: "Full form" }));
 
   await screen.findByRole("heading", { level: 1, name: "New organization" });
-  const details = screen.getByRole("region", { name: "Details" });
-  expect(within(details).getByRole("textbox", { name: "Name" })).toHaveProperty("value", "Globex");
+  expect(box("Name").value).toBe("Globex");
+  expect(screen.getByRole("textbox", { name: "Notes" })).toBeDefined();
+  expect(within(screen.getByRole("region", { name: "Details" })).getByRole("textbox", { name: "Website" })).toBeDefined();
   await pickOption("Location", "Haifa");
-  fireEvent.click(within(details).getByRole("button", { name: "Save" }));
+  typeInto("Website", "https://globex.com");
+  act(() => box("Website").blur());
+  expect(api.writes).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-  await screen.findByRole("heading", { level: 1, name: "Organizations" });
-  expect(await screen.findByRole("link", { name: "Globex" })).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 1, name: "Globex" })).toBeDefined();
+  expect(await screen.findByText('Added Organization "Globex"')).toBeDefined();
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(api.writes).toEqual([
     {
       method: "POST",
       url: "/api/entities/organizations",
-      body: { name: "Globex", types: [], website: null, linkedin: null, location: haifa.id, notes: null },
+      body: { name: "Globex", types: [], website: "https://globex.com", linkedin: null, location: haifa.id, notes: null },
     },
   ]);
 });
@@ -221,13 +224,23 @@ async function openNewPage() {
   fireEvent.click(screen.getByRole("button", { name: "New organization" }));
   fireEvent.click(within(await screen.findByRole("dialog", { name: "New organization" })).getByRole("button", { name: "Full form" }));
   await screen.findByRole("heading", { level: 1, name: "New organization" });
-  return screen.getByRole("region", { name: "Details" });
 }
 
-test("Cancel on the full form returns to the list", async () => {
-  const details = await openNewPage();
+test("the draft's name hints New organization, and Save without one shows the error there and sends nothing", async () => {
+  await openNewPage();
 
-  fireEvent.click(within(details).getByRole("button", { name: "Cancel" }));
+  expect(box("Name").getAttribute("placeholder")).toBe("New organization");
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(box("Name").getAttribute("aria-invalid")).toBe("true");
+  expect(api.writes).toEqual([]);
+});
+
+test("Cancel on the full form returns to the list", async () => {
+  await openNewPage();
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
   expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
   expect(api.writes).toEqual([]);
@@ -242,16 +255,17 @@ test("the full form's breadcrumb links back to the list", async () => {
 });
 
 test("Cancel on the full form asks first when something was typed", async () => {
-  const details = await openNewPage();
-  fireEvent.change(within(details).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
+  await openNewPage();
+  typeInto("Name", "Globex");
+  act(() => box("Name").blur());
 
-  fireEvent.click(within(details).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   const confirm = await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" });
   fireEvent.click(within(confirm).getByRole("button", { name: "Keep editing" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-  expect(within(details).getByRole("textbox", { name: "Name" })).toHaveProperty("value", "Globex");
+  expect(box("Name").value).toBe("Globex");
 
-  fireEvent.click(within(details).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard" }));
 
   expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
@@ -424,20 +438,6 @@ test("Delete asks first when other records point at the Organization", async () 
 
   await screen.findByRole("heading", { level: 1, name: "Organizations" });
   expect(api.writes).toHaveLength(1);
-});
-
-test("the full form hints at the address to type in a URL input, and nothing in a text input", async () => {
-  const details = await openNewPage();
-
-  expect(within(details).getByRole("textbox", { name: "Website" }).getAttribute("placeholder")).toBe("https://…");
-  expect(within(details).getByRole("textbox", { name: "Name" }).getAttribute("placeholder")).toBeNull();
-});
-
-test("the full form's fields sit in two columns; rich text takes both", async () => {
-  const details = await openNewPage();
-
-  const wide = [...details.querySelectorAll(`[class~="${wideField}"]`)].map((item) => item.querySelector("label, [data-slot=field-label]")?.textContent);
-  expect(wide).toEqual(["Notes"]);
 });
 
 test("a record that no longer exists says so", async () => {

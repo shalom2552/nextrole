@@ -3,7 +3,7 @@ import { InlineField } from "../components/InlineField";
 import { useUpdateEntity } from "./api";
 import { webKindPart } from "./fields/kinds";
 
-type SaveField = (field: FieldDefinition, value: unknown) => Promise<string | null>;
+export type SaveField = (field: FieldDefinition, value: unknown) => Promise<string | null>;
 
 // Saves one field of a record on its own. The shared parser checks it first, so an invalid value is never sent; its
 // message comes back for the field to show.
@@ -22,14 +22,15 @@ interface EntityInlineFieldProps {
   field: FieldDefinition;
   value: unknown;
   placeholder?: string;
+  error?: string;
   onSave: SaveField;
 }
 
 // One field of a record, edited in place with its kind's control and saved when its kind saves (`saveOn`).
-export function EntityInlineField({ id, field, value, placeholder, onSave }: EntityInlineFieldProps) {
+export function EntityInlineField({ id, field, value, placeholder, error, onSave }: EntityInlineFieldProps) {
   const { Control, saveOn, equals } = webKindPart(field);
   return (
-    <InlineField id={id} value={value} saveOn={saveOn} equals={equals} onSave={(next) => onSave(field, next)}>
+    <InlineField id={id} value={value} saveOn={saveOn} equals={equals} error={error} onSave={(next) => onSave(field, next)}>
       {(control) => (
         <Control
           id={control.id}

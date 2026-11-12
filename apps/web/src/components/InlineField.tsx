@@ -25,6 +25,8 @@ interface InlineFieldProps<T> {
   onSave: (value: T) => string | null | Promise<string | null>;
   saveOn?: InlineSaveOn;
   equals?: (a: T, b: T) => boolean;
+  // An error found outside the field, such as an unsaved record's check on Save; the field's own error wins.
+  error?: string;
   id?: string;
   className?: string;
   children: (control: InlineFieldControl<T>) => ReactNode;
@@ -32,12 +34,13 @@ interface InlineFieldProps<T> {
 
 // A value edited in place: its control reads as plain text until pointed at or focused (the look is bound in
 // `index.css` on `data-slot="inline-field"`), and saves on its own, with no Save button or edit mode.
-export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Object.is, id, className, children }: InlineFieldProps<T>) {
+export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Object.is, error: outsideError, id, className, children }: InlineFieldProps<T>) {
   const ownId = useId();
   const controlId = id ?? ownId;
   const errorId = `${controlId}-error`;
   const [draft, setDraftState] = useState<{ value: T } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [ownError, setError] = useState<string | null>(null);
+  const error = ownError ?? outsideError ?? null;
   // The draft as last typed and the value being saved, read by handlers that run before a render catches up.
   const latest = useRef<{ value: T } | null>(null);
   const saving = useRef<{ value: T } | null>(null);
