@@ -1,9 +1,8 @@
 import type { EntityType, EntityValues, EntityWriteMode } from "@jobtracker/shared";
-import { useEffect, useId, useState } from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import { useEffect, useState } from "react";
 import type { Action } from "../components/Actions";
 import { CardSaveFooter } from "../components/CardSaveFooter";
-import { DetailsHeader } from "./DetailsHeader";
+import { TitledCard } from "../components/TitledCard";
 import { EntityFields, useEntityDraft } from "./EntityFields";
 
 interface EntityFormCardProps {
@@ -19,12 +18,11 @@ interface EntityFormCardProps {
   actions?: readonly Action[];
 }
 
-// Every field of a record in one card, saved with Save (decisions D25).
+// Every field of a record in one card, saved with Save.
 export function EntityFormCard({ type, mode, values, initialEdits, onSave, onDirtyChange, onCancel, actions }: EntityFormCardProps) {
   const draft = useEntityDraft(type, type.fields, values, initialEdits);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const headingId = useId();
 
   useEffect(() => onDirtyChange(draft.dirty), [draft.dirty, onDirtyChange]);
   // Closing the card (Cancel or Save on a record's page) drops its edits.
@@ -52,19 +50,22 @@ export function EntityFormCard({ type, mode, values, initialEdits, onSave, onDir
   }
 
   return (
-    <Card role="region" aria-labelledby={headingId}>
-      <DetailsHeader headingId={headingId} actions={actions} />
-      <CardContent>
-        <EntityFields fields={type.fields} values={draft.shown} errors={draft.errors} onChange={draft.edit} columns={2} />
-      </CardContent>
-      <CardSaveFooter
-        dirty={draft.dirty}
-        saving={saving}
-        error={saveError}
-        cancelEnabled={onCancel ? !saving : undefined}
-        onCancel={cancel}
-        onSave={save}
-      />
-    </Card>
+    <TitledCard
+      title="Details"
+      level={2}
+      actions={actions}
+      footer={
+        <CardSaveFooter
+          dirty={draft.dirty}
+          saving={saving}
+          error={saveError}
+          cancelEnabled={onCancel ? !saving : undefined}
+          onCancel={cancel}
+          onSave={save}
+        />
+      }
+    >
+      <EntityFields fields={type.fields} values={draft.shown} errors={draft.errors} onChange={draft.edit} columns={2} />
+    </TitledCard>
   );
 }

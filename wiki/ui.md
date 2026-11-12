@@ -54,7 +54,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Actions | `apps/web/src/components/Actions.tsx` | every row of buttons (page bar, card header): typed list; bordered icon buttons, red when destructive, `primary` filled with its label; overflow menu (decisions D37, D42) |
 | DataTable | `apps/web/src/components/DataTable.tsx` | every list of records, edge to edge with its own side padding (a `collection` page is unpadded): table from `md` (columns fit, decisions D43), stacked rows below (title and one column under it, one at the right); a click anywhere on a row opens it; toolbar slot for the list toolkit (decisions D35) |
 | Entity pages | `apps/web/src/entities/` | every entity type's list, new and record pages, create dialog and Delete; generic, never per type (decisions D32, D36) |
-| EntityFields, useEntityDraft, EntityFormCard, EntityDetailsCard | `apps/web/src/entities/` | a record's fields: form (one or two columns) or read-only card, both with `DetailsHeader` (title and record actions; Edit turns into View while editing, decisions D50); `field-grid.ts` is the shared grid |
+| EntityFields, useEntityDraft, EntityFormCard, EntityDetailsCard | `apps/web/src/entities/` | a record's fields: form (one or two columns) or read-only card, both a `TitledCard` "Details" with the record actions (Edit turns into View while editing, decisions D50); `field-grid.ts` is the shared grid |
 | Field kind parts | `apps/web/src/entities/fields/kinds.ts` | each kind's `Control`, `Display` (record view), list `Cell` and column `minWidth`, `placeholder` (URL, email only), `wide`; URL shows `UrlLink` (host, icon, full URL in `title`) in both; add a kind here |
 | DiscardChangesDialog | `apps/web/src/components/DiscardChangesDialog.tsx` | asking before unsaved edits are dropped |
 | OptionBadge, ColorDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option (a pill tinted with its color; with no color, a neutral chip such as "+N") or a Palette color anywhere |
@@ -62,6 +62,8 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field: search, quick-add, Edit list (pushed in a dialog, else its own) (decisions D38) |
 | OverflowList | `apps/web/src/components/OverflowList.tsx` | items on one line: as many as fit, then a "+N" marker |
 | Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title, or a back arrow and a breadcrumb `parent > title` when given a `parent` (decisions D53), typed `actions` (laid out by Actions) and the sidebar trigger below `md` (decisions D30); sections with a title only |
+| RecordHeader | `apps/web/src/components/RecordHeader.tsx` | the top of a record's page: type icon tile and the record's name, large (decisions D55) |
+| TitledCard | `apps/web/src/components/TitledCard.tsx` | every card with a title: header bar (title, optional actions) ruled off from the content, optional footer; a region named by its title |
 | PageNav | `apps/web/src/components/PageNav.tsx` | a page's own nav (sub-routes or section anchors): rail at `lg`, sticky sideways bar below |
 | PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every color choice |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |

@@ -127,6 +127,7 @@
     --spacing-card-header: 2.625rem;
     /* The type icon beside a record's name. */
     --spacing-tile: 3rem;
+    --spacing-tile-icon: 1.25rem;
     --radius-tile: 0.625rem;
     /* Option badges: height, side padding, corner. */
     --spacing-chip: 1.25rem;

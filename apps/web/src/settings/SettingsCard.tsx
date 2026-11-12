@@ -6,7 +6,6 @@ import {
   type SettingsPatchOf,
 } from "@jobtracker/shared";
 import { Fragment, type ReactElement, useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Field,
   FieldContent,
@@ -17,6 +16,7 @@ import {
   FieldSeparator,
 } from "@/components/ui/field";
 import { CardSaveFooter } from "../components/CardSaveFooter";
+import { TitledCard } from "../components/TitledCard";
 import type { MarkDirty } from "../hooks/use-dirty-set";
 import { controlByKind } from "./controls/controls";
 import type { ControlProps } from "./controls/types";
@@ -82,30 +82,26 @@ export function SettingsCard<D extends SettingDefinitions>({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle role="heading" aria-level={3} className="text-card-title">
-          {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <FieldGroup className="gap-fields">
-          {keys.map((key, index) => (
-            <Fragment key={key}>
-              {index > 0 && <FieldSeparator />}
-              <SettingRow
-                settingKey={key}
-                definition={definitions[key] as SettingDefinition}
-                value={key in edits ? edits[key] : values[key]}
-                error={errors[key]}
-                onChange={(value) => edit(key, value)}
-              />
-            </Fragment>
-          ))}
-        </FieldGroup>
-      </CardContent>
-      <CardSaveFooter dirty={dirty} saving={saving} error={saveError} onCancel={cancel} onSave={save} />
-    </Card>
+    <TitledCard
+      title={title}
+      level={3}
+      footer={<CardSaveFooter dirty={dirty} saving={saving} error={saveError} onCancel={cancel} onSave={save} />}
+    >
+      <FieldGroup className="gap-fields">
+        {keys.map((key, index) => (
+          <Fragment key={key}>
+            {index > 0 && <FieldSeparator />}
+            <SettingRow
+              settingKey={key}
+              definition={definitions[key] as SettingDefinition}
+              value={key in edits ? edits[key] : values[key]}
+              error={errors[key]}
+              onChange={(value) => edit(key, value)}
+            />
+          </Fragment>
+        ))}
+      </FieldGroup>
+    </TitledCard>
   );
 }
 

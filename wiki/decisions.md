@@ -351,3 +351,10 @@ Date: 2026-11-12 · Status: accepted
 - Below `md`, inputs stay 16px so phones do not zoom on focus.
 - Why: the user chose the design reference's density over the stock Card size kept on 2026-11-11. (user)
 - Rejected: keeping stock card and control sizes with only colors changed, because the app would not read like the design. (user)
+
+## D55 A record's page opens with a header: its type's icon and its name, large
+Date: 2026-11-12 · Status: accepted
+- `RecordHeader` sits above the Details card. The name shows there, in the page bar and as the Name field. (user)
+- The header's name is hidden from assistive tech; the page bar's h1 already names the page.
+- Why: the design reference opens record pages this way; the user chose it over keeping the card alone. (user)
+- Rejected: Details card only, waiting for more to show in a header. (user)

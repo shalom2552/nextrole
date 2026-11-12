@@ -1,11 +1,12 @@
 import { type EntityRecord, type EntityType, entityTitle } from "@jobtracker/shared";
 import { useParams } from "@tanstack/react-router";
-import { EyeIcon, PencilIcon } from "lucide-react";
+import { EyeIcon, type LucideIcon, PencilIcon } from "lucide-react";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Action } from "../components/Actions";
 import { DiscardChangesDialog } from "../components/DiscardChangesDialog";
 import { Page } from "../components/Page";
+import { RecordHeader } from "../components/RecordHeader";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { useEntity, useUpdateEntity } from "./api";
 import { EntityDetailsCard } from "./EntityDetailsCard";
@@ -13,7 +14,7 @@ import { EntityFormCard } from "./EntityFormCard";
 import { listParent } from "./paths";
 import { useDeleteEntityAction } from "./use-delete-entity-action";
 
-export function EntityDetailPage({ type }: { type: EntityType }) {
+export function EntityDetailPage({ type, icon }: { type: EntityType; icon: LucideIcon }) {
   const { id } = useParams({ strict: false }) as { id: string };
   const entity = useEntity(type, id);
   const record = entity.data;
@@ -21,16 +22,16 @@ export function EntityDetailPage({ type }: { type: EntityType }) {
   if (!record) {
     return (
       <Page title={type.labels.singular} layout="record" parent={listParent(type)}>
-        {entity.isError ? <p className="text-muted-foreground">{entity.error.message}</p> : <Skeleton className="h-80 w-full" />}
+        {entity.isError ? <p className="text-muted-foreground">{entity.error.message}</p> : <Skeleton className="h-loading-record w-full" />}
       </Page>
     );
   }
 
-  return <RecordPage key={record.id} type={type} record={record} />;
+  return <RecordPage key={record.id} type={type} icon={icon} record={record} />;
 }
 
-// Opens read only; Edit turns the Details card into the form until Save, Cancel or View. The record's actions sit on that card.
-function RecordPage({ type, record }: { type: EntityType; record: EntityRecord }) {
+// Opens read only, under its header; Edit turns the Details card into the form until Save, Cancel or View. The record's actions sit on that card.
+function RecordPage({ type, icon, record }: { type: EntityType; icon: LucideIcon; record: EntityRecord }) {
   const update = useUpdateEntity(type);
   const remove = useDeleteEntityAction(type, record);
   const [editing, setEditing] = useState(false);
@@ -40,8 +41,11 @@ function RecordPage({ type, record }: { type: EntityType; record: EntityRecord }
   const edit: Action = { label: "Edit", icon: PencilIcon, onClick: () => setEditing(true) };
   const view: Action = { label: "View", icon: EyeIcon, onClick: () => (dirty ? setConfirmingView(true) : setEditing(false)) };
 
+  const title = entityTitle(type, record.values);
+
   return (
-    <Page title={entityTitle(type, record.values)} layout="record" parent={listParent(type)}>
+    <Page title={title} layout="record" parent={listParent(type)}>
+      <RecordHeader icon={icon} title={title} />
       {editing ? (
         <EntityFormCard
           type={type}

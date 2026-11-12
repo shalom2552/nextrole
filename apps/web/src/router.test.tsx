@@ -55,14 +55,12 @@ test("each entity type in nav gets a Collections entry that opens its page", asy
     fixtureType("interactions", "Interaction", "Interactions", false),
     fixtureType("contacts", "Contact", "Contacts", true),
   ];
-  renderApp(
-    entityNavItems(types, {
-      organizations: { icon: Building2 },
-      interactions: { icon: MessageSquare },
-      contacts: { icon: Users },
-    }),
-    entityPageRoutes(types),
-  );
+  const parts = {
+    organizations: { icon: Building2 },
+    interactions: { icon: MessageSquare },
+    contacts: { icon: Users },
+  };
+  renderApp(entityNavItems(types, parts), entityPageRoutes(types, parts));
 
   const collections = await screen.findByRole("group", { name: "Collections" });
   expect(screen.queryByRole("link", { name: "Interactions" })).toBeNull();

@@ -55,6 +55,7 @@ export const spacingTokens = [
   "message-y",
   "card-header",
   "tile",
+  "tile-icon",
   "chip",
   "chip-x",
   "dot",
