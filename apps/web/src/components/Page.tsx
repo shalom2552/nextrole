@@ -1,9 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { type Action, Actions } from "./Actions";
 import { PageNav, type PageNavProps } from "./PageNav";
@@ -15,28 +13,28 @@ import { sectionAnchor } from "./section-anchor";
 //   config: Customize, Settings; a nav rail beside cards at their stock width, anchored left.
 type PageLayout = { layout: "collection" | "record"; nav?: never } | { layout: "config"; nav: Omit<PageNavProps, "className"> };
 
-// The page one level up (a record's list): an arrow before the title.
-export interface BackTo {
+// The page one level up (a record's list): the breadcrumb's first step, before the title.
+export interface PageParent {
   to: string;
   label: string;
 }
 
 type PageProps = PageLayout & {
   title: string;
-  back?: BackTo;
+  parent?: PageParent;
   actions?: readonly Action[];
   children: ReactNode;
 };
 
 const column = "mx-auto flex w-full max-w-3xl flex-col gap-sections p-page";
+const pageTitle = "min-w-0 truncate text-page-title";
 
-export function Page({ title, back, actions = [], children, ...layout }: PageProps) {
+export function Page({ title, parent, actions = [], children, ...layout }: PageProps) {
   return (
     <>
       <header className="sticky top-0 z-20 flex h-bar shrink-0 items-center gap-2 border-b bg-background px-2 md:px-page">
         <SidebarTrigger className="md:hidden" />
-        {back && <BackLink {...back} />}
-        <h1 className="min-w-0 truncate text-page-title">{title}</h1>
+        {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
         {actions.length > 0 && <Actions actions={actions} className="ml-auto" />}
       </header>
       {layout.layout === "config" ? (
@@ -55,18 +53,24 @@ export function Page({ title, back, actions = [], children, ...layout }: PagePro
   );
 }
 
-function BackLink({ to, label }: BackTo) {
+// `Parent / Title` on one line: the parent and separator stay whole, the title truncates.
+function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="md:-ml-2" asChild>
-          <Link to={to} aria-label={label}>
-            <ArrowLeftIcon />
-          </Link>
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <Breadcrumb className="min-w-0">
+      <BreadcrumbList className="flex-nowrap text-page-title">
+        <BreadcrumbItem className="shrink-0">
+          <BreadcrumbLink asChild>
+            <Link to={parent.to}>{parent.label}</Link>
+          </BreadcrumbLink>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator className="shrink-0">/</BreadcrumbSeparator>
+        <BreadcrumbItem className="min-w-0">
+          <h1 aria-current="page" className={cn(pageTitle, "text-foreground")}>
+            {title}
+          </h1>
+        </BreadcrumbItem>
+      </BreadcrumbList>
+    </Breadcrumb>
   );
 }
 

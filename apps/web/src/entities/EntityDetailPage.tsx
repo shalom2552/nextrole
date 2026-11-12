@@ -9,7 +9,7 @@ import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { useEntity, useUpdateEntity } from "./api";
 import { EntityDetailsCard } from "./EntityDetailsCard";
 import { EntityFormCard } from "./EntityFormCard";
-import { backToList } from "./paths";
+import { listParent } from "./paths";
 import { useDeleteEntityAction } from "./use-delete-entity-action";
 
 export function EntityDetailPage({ type }: { type: EntityType }) {
@@ -19,7 +19,7 @@ export function EntityDetailPage({ type }: { type: EntityType }) {
 
   if (!record) {
     return (
-      <Page title={type.labels.singular} layout="record" back={backToList(type)}>
+      <Page title={type.labels.singular} layout="record" parent={listParent(type)}>
         {entity.isError ? <p className="text-muted-foreground">{entity.error.message}</p> : <Skeleton className="h-80 w-full" />}
       </Page>
     );
@@ -38,7 +38,7 @@ function RecordPage({ type, record }: { type: EntityType; record: EntityRecord }
   const edit: Action = { label: "Edit", icon: PencilIcon, onClick: () => setEditing(true) };
 
   return (
-    <Page title={entityTitle(type, record.values)} layout="record" back={backToList(type)}>
+    <Page title={entityTitle(type, record.values)} layout="record" parent={listParent(type)}>
       {editing ? (
         <EntityFormCard
           type={type}

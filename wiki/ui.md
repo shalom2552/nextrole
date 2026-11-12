@@ -36,7 +36,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | DropdownMenu | `apps/web/src/components/ui/dropdown-menu.tsx` | menus of actions (the page bar's more menu) |
 | Field | `apps/web/src/components/ui/field.tsx` | form fields: label, description, error, field sets |
 | Input, Textarea, Select, Label, InputGroup | `apps/web/src/components/ui/` | text entry; one of fixed choices; labels outside a Field; inputs with a unit or button attached |
-| Sidebar, Sheet | `apps/web/src/components/ui/` | app navigation only; Sheet is the mobile sidebar |
+| Sidebar, Sheet, Breadcrumb | `apps/web/src/components/ui/` | app navigation only; Sheet is the mobile sidebar; Breadcrumb only inside Page's bar |
 | Sonner (Toaster) | `apps/web/src/components/ui/sonner.tsx` | toasts; mounted once by UndoProvider; icon colors per type in `index.css` |
 | Table | `apps/web/src/components/ui/table.tsx` | only inside DataTable |
 | Tooltip | `apps/web/src/components/ui/tooltip.tsx` | labels on icon buttons; an option list extra's help, which also opens on tap |
@@ -57,7 +57,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette: card on the Customize page, view in a dialog; both on `useOptionListDraft` and `OptionListRows` |
 | OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field: search, quick-add, Edit list (pushed in a dialog, else its own) (decisions D38) |
 | OverflowList | `apps/web/src/components/OverflowList.tsx` | items on one line: as many as fit, then a "+N" marker |
-| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with `back` arrow, title, typed `actions` (laid out by Actions) and the sidebar trigger below `md` (decisions D30); sections with a title only |
+| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title, or a breadcrumb `parent / title` when given a `parent` (decisions D49), typed `actions` (laid out by Actions) and the sidebar trigger below `md` (decisions D30); sections with a title only |
 | PageNav | `apps/web/src/components/PageNav.tsx` | a page's own nav (sub-routes or section anchors): rail at `lg`, sticky sideways bar below |
 | PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every color choice |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |

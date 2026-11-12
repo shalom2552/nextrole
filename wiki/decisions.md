@@ -299,7 +299,7 @@ Date: 2026-11-12 · Status: accepted
 - Supersedes: D25, its rejection of a side nav
 
 ## D42 Record actions sit on the Details card as bordered buttons; record pages get a back arrow
-Date: 2026-11-12 · Status: accepted
+Date: 2026-11-12 · Status: accepted, superseded in part by D49
 - Edit and Delete are bordered icon buttons in the Details card's header, Delete red; Edit hides while editing, Delete stays. The page bar keeps page-wide actions only. (user)
 - Every action that is not primary is a bordered icon button; only `primary` gives a filled button with its label, even when alone. Why: bare icons looked like they floated (user); a per-action flag is explicit where "a lone action keeps its label" changed with the count.
 - Record and new record pages show a back arrow before the title, to the type's list (`Page` `back`). (user)
@@ -341,3 +341,11 @@ Date: 2026-11-12 · Status: accepted
 - Sidebar entry and page title "Customize" (paintbrush icon), routes `/customize`, `/customize/lists`, `/customize/colors`; `/customize` opens the first tab, no redirect from `/lists`. Why: the page holds more than Option lists (Colors, later Fields), so "Lists" named one tab as the whole. (user)
 - Code says Customize for the page and Lists for the Option lists tab.
 - Supersedes: D40's point that the sidebar entry and page keep the name "Lists"
+
+## D49 Record-level pages show a breadcrumb `<list> / <title>` in the page bar instead of a back arrow
+Date: 2026-11-12 · Status: accepted
+- `Page` takes a `parent` (label and link); the bar shows the parent as a link, a `/`, then the title as the h1. Pages without a parent show the title alone. Record and new record pages pass their type's list. Why: an arrow did not say where the record sits; the list name does, and is the same one click back. (user)
+- The parent and separator never shrink; the title truncates, so the bar stays one line on a phone. (user)
+- Built on the shadcn `breadcrumb` primitive (nav landmark, ordered list); the current page is the h1 with `aria-current="page"`, not the primitive's `BreadcrumbPage` span, so the heading stays the page title and no fake disabled link wraps it.
+- Rejected: keeping the arrow beside the breadcrumb, because both lead to the same place.
+- Supersedes: D42, its back arrow

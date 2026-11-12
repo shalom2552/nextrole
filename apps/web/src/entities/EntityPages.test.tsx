@@ -210,10 +210,10 @@ test("Cancel on the full form returns to the list", async () => {
   expect(api.writes).toEqual([]);
 });
 
-test("the full form's back arrow returns to the list", async () => {
+test("the full form's breadcrumb links back to the list", async () => {
   await openNewPage();
 
-  fireEvent.click(screen.getByRole("link", { name: "Back to Organizations" }));
+  fireEvent.click(within(screen.getByRole("navigation", { name: "breadcrumb" })).getByRole("link", { name: "Organizations" }));
 
   expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
 });
@@ -267,12 +267,12 @@ test("Edit and Delete sit on the Details card, not the page bar; Delete stays wh
   expect(within(form).getByRole("button", { name: "Delete" })).toBeDefined();
 });
 
-test("the record's back arrow returns to the list", async () => {
+test("the record's breadcrumb links back to the list", async () => {
   await openAcme();
 
-  const back = screen.getByRole("link", { name: "Back to Organizations" });
-  expect(back.getAttribute("href")).toBe("/organizations");
-  fireEvent.click(back);
+  const list = within(screen.getByRole("navigation", { name: "breadcrumb" })).getByRole("link", { name: "Organizations" });
+  expect(list.getAttribute("href")).toBe("/organizations");
+  fireEvent.click(list);
 
   expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
 });
@@ -325,7 +325,7 @@ test("after a save, leaving the page does not ask", async () => {
   fireEvent.click(within(details).getByRole("button", { name: "Save" }));
   await screen.findByText('Edited Organization "Acme"');
 
-  fireEvent.click(screen.getByRole("link", { name: "Organizations" }));
+  fireEvent.click(within(screen.getByRole("group", { name: "Collections" })).getByRole("link", { name: "Organizations" }));
 
   expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
   expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -335,7 +335,7 @@ test("leaving while editing with changes asks first", async () => {
   const details = await editAcme();
   fireEvent.change(within(details).getByRole("textbox", { name: "Location" }), { target: { value: "Haifa" } });
 
-  fireEvent.click(screen.getByRole("link", { name: "Organizations" }));
+  fireEvent.click(within(screen.getByRole("group", { name: "Collections" })).getByRole("link", { name: "Organizations" }));
 
   expect(await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" })).toBeDefined();
 });
