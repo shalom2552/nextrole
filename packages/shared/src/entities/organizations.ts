@@ -9,10 +9,10 @@ export const organizationType = defineEntityType({
     { key: "types", label: "Types", kind: "multiOption", list: "organization-types" },
     { key: "website", label: "Website", kind: "url" },
     { key: "linkedin", label: "LinkedIn page", kind: "url" },
-    { key: "location", label: "Location", kind: "text" },
+    { key: "location", label: "Location", kind: "singleOption", list: "locations" },
     { key: "notes", label: "Notes", kind: "richText" },
   ],
   searchable: ["name", "location", "notes"],
-  recordPage: { facts: ["types", "location", "website"], notes: "notes" },
+  recordPage: { facts: ["types", "location"], notes: "notes" },
   capabilities: { taggable: true, linkable: true, inNav: true },
 });

@@ -15,10 +15,16 @@ const badges = pgTable("badges", {
 
 let testApp: TestApp;
 let types: Option[];
+let telAviv: string;
+let haifa: string;
 
 beforeAll(async () => {
   testApp = await createTestApp({ schema: { badges } });
   types = (await testApp.app.inject({ method: "GET", url: "/api/option-lists/organization-types" })).json();
+  const addLocation = async (name: string) =>
+    (await testApp.app.inject({ method: "POST", url: "/api/option-lists/locations", payload: { name } })).json().data.id;
+  telAviv = await addLocation("Tel Aviv");
+  haifa = await addLocation("Haifa");
 });
 
 afterAll(async () => {
@@ -63,7 +69,7 @@ test("creating an Organization stores every field and is one undoable change", a
     name: "Acme",
     types: [typeId("Recruiting agency"), typeId("Employer")],
     website: "acme.com",
-    location: "Tel Aviv",
+    location: telAviv,
     notes: paragraph("Big on Rust"),
   });
 
@@ -79,7 +85,7 @@ test("creating an Organization stores every field and is one undoable change", a
       types: [typeId("Employer"), typeId("Recruiting agency")],
       website: "https://acme.com",
       linkedin: null,
-      location: "Tel Aviv",
+      location: telAviv,
       notes: paragraph("Big on Rust"),
     },
   });
@@ -114,7 +120,7 @@ test("an invalid Organization is refused with a message per field", async () => 
 });
 
 test("an edit changes only the fields it names, types included, and undoes in one step", async () => {
-  const acme = await create({ name: "Acme", types: [typeId("Employer")], location: "Haifa" });
+  const acme = await create({ name: "Acme", types: [typeId("Employer")], location: haifa });
 
   const response = await request("PATCH", `/api/entities/organizations/${acme.id}`, {
     name: "Acme Ltd",
@@ -124,7 +130,7 @@ test("an edit changes only the fields it names, types included, and undoes in on
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
   expect(change.label).toBe('Edited Organization "Acme Ltd"');
-  expect(data.values).toMatchObject({ name: "Acme Ltd", types: [typeId("Course")], location: "Haifa" });
+  expect(data.values).toMatchObject({ name: "Acme Ltd", types: [typeId("Course")], location: haifa });
 
   await request("POST", `/api/changes/${change.id}/undo`);
   expect((await get(acme.id)).json()).toEqual(acme);
