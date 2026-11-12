@@ -226,13 +226,12 @@ Date: 2026-11-11 · Status: accepted
 - Relation cannot be declared until #12 adds its target property and picker. Why: a relation without a target means nothing.
 - Rejected: kinds added by the ticket that first uses them, because forms and lists would be reworked as each arrives. (user)
 
-## D34 Records: quick create in a dialog or a full page, edit in one card, delete at once unless referenced
+## D34 Records: quick create in a dialog or a full page, edited in place, delete at once unless referenced
 Date: 2026-11-11 · Status: accepted
 - New opens a dialog with the title and option fields; "Full form" carries them to a page with every field. (user)
-- The record page is one Details card (decisions D36) that edits with Cancel and Save, as Settings (decisions D25). (user)
-- Delete (placed per decisions D42) undoes from the toast; it asks first only when other records point at the record (decisions D15). (user)
-- Why: quick capture stays one step, every field stays one click away, and edits behave like every other card in the app. (user)
-- Rejected: saving each field on its own. (user, decisions D25)
+- The record page edits each value in place (decisions D59), laid out per decisions D60. (user)
+- Delete (placed per decisions D60) undoes from the toast; it asks first only when other records point at the record (decisions D15). (user)
+- Why: quick capture stays one step and every field stays one click away. (user)
 
 ## D35 Record lists use one `DataTable` on `@tanstack/react-table`; every row is one line
 Date: 2026-11-12 · Status: accepted
@@ -240,12 +239,6 @@ Date: 2026-11-12 · Status: accepted
 - Rows never wrap: columns size per decisions D43, text truncates, option badges collapse to "+N". (user) Why: tags and hints made rows taller and uneven; the fix belongs in the shared pieces, not per cell. (user)
 - Why the engine: the list toolkit (#13 to #15) adds sort, filter and grouping as table features without rewriting the table. (user)
 - Rejected: line clamping or wrapping per cell, because rows still change height. (user)
-
-## D36 The record page opens read-only; Edit turns the Details card into the form
-Date: 2026-11-12 · Status: accepted
-- Each field shows label and value (its kind's `Display`); an empty one shows a muted "Empty". Save, Cancel or View (decisions D50) returns to the read-only card. (user)
-- Fields sit in two columns from `lg`, in view and edit alike; long and rich text take both. (user)
-- Rejected: hiding empty fields. (user)
 
 ## D37 Page buttons are a typed list that `Page` lays out
 Date: 2026-11-12 · Status: accepted
@@ -275,9 +268,9 @@ Date: 2026-11-12 · Status: accepted
 Date: 2026-11-12 · Status: accepted
 - `PageNav` links to each section: a rail at `lg`; below, a sticky bar under the page bar that scrolls sideways and marks the section in view. (user)
 
-## D42 Record actions sit on the Details card as bordered buttons
+## D42 Actions that are not primary are bordered icon buttons
 Date: 2026-11-12 · Status: accepted
-- Edit (View while editing, decisions D50) and Delete are bordered icon buttons in the Details card's header, Delete red. The page bar keeps page-wide actions only. (user)
+- A record's actions sit in the page bar's more menu (decisions D60).
 - Every action that is not primary is a bordered icon button; only `primary` gives a filled button with its label, even when alone. Why: bare icons looked like they floated (user); a per-action flag is explicit where "a lone action keeps its label" changed with the count.
 
 ## D43 Table columns fill the width in proportion to their minimum width; the table scrolls only below the sum
@@ -310,14 +303,6 @@ Date: 2026-11-12 · Status: accepted
 - Sidebar entry and page title "Customize" (paintbrush icon), routes `/customize`, `/customize/lists`, `/customize/colors`; `/customize` opens the first tab, no redirect from `/lists`. Why: the page holds more than Option lists (Colors, later Fields), so "Lists" named one tab as the whole. (user)
 - Code says Customize for the page and Lists for the Option lists tab.
 
-## D50 While editing a record, Edit turns into View; rich text sits in the same frame in view and edit
-Date: 2026-11-12 · Status: accepted
-- The Details card header shows Edit (pencil) in view mode and View (eye) in its place while editing; Delete stays in both. View with no changes returns at once; with changes it asks first (`DiscardChangesDialog`) and sends nothing. Cancel and Save in the footer are unchanged. (user)
-- Why: the way back to view mode sits where the way in was. (user)
-- Rich text renders in one shared frame (`RichTextFrame`: border, radius, padding, least height, text size) in both modes, so switching only adds or removes the toolbar. (user)
-- Labels sit the same gap (`--spacing-label`) above values and controls in both modes; rows still shift by the controls' own height.
-- Rejected: hiding Edit while editing, because the only way back without saving was Cancel at the card's foot.
-
 ## D51 The Planner is a Workspace page for planning the week; the Calendar stays the only place time is edited
 Date: 2026-11-12 · Status: accepted
 - Planner tabs: Week plan (day summary, week goals, focus Applications, last-week review) and Routine template. Its day cards open the Calendar. (user)
@@ -348,13 +333,6 @@ Date: 2026-11-12 · Status: accepted
 - Below `md`, inputs stay 16px so phones do not zoom on focus.
 - Why: the user chose the design reference's density over the stock Card size kept on 2026-11-11. (user)
 - Rejected: keeping stock card and control sizes with only colors changed, because the app would not read like the design. (user)
-
-## D55 A record's page opens with a header: its type's icon and its name, large
-Date: 2026-11-12 · Status: accepted
-- `RecordHeader` sits above the Details card. The name shows there, in the page bar and as the Name field. (user)
-- The header's name is hidden from assistive tech; the page bar's h1 already names the page.
-- Why: the design reference opens record pages this way; the user chose it over keeping the card alone. (user)
-- Rejected: Details card only, waiting for more to show in a header. (user)
 
 ## D56 Config pages: an icon rail beside a raised panel holding the sections
 Date: 2026-11-12 · Status: accepted
@@ -392,6 +370,18 @@ Date: 2026-11-12 · Status: accepted
 - Settings: each setting saves when changed; no card Save. (user)
 - Each save is one change, so Ctrl+Z and Ctrl+Shift+Z cover every one (decisions D24). (user)
 - Escape in a field holding a draft reverts the field instead of closing the dialog around it.
-- Record pages and Settings are converted after the option rows; until then decisions D25, D34, D36, D42 and D50 describe them.
+- Settings is converted after the record pages; until then decisions D25 describes it.
 - Why: the user wants fields that do not look like edit mode until used, which makes edit mode unnecessary; the design reference edits this way. (user)
 - Rejected: staging edits until a card's Save, because the user chose in-place saves on 2026-11-12. (user)
+
+## D60 A record's page: a header with the name and a facts line, a notes box, a fields card, then related cards
+Date: 2026-11-12 · Status: accepted
+- One layout for every record type (`RecordLayout`): the type's icon in a tile, the name large, and a facts line under it; the notes box; a fields card "Details", each property's label left and value right, two to a row from `lg`, long text across both; under it, room for cards of related records (Applications, People, Documents), empty until they exist. (user)
+- Each type's registry entry places its fields (`recordPage` in `packages/shared`: `facts`, `notes`); the title field is the name, every other field goes to the card in declared order, so a new type is one entry. (user)
+- Delete, and record actions to come, sit in the page bar's more menu (`⋯`), not on the page. (user)
+- An empty value shows a hint in place: a fact its label, a card field its kind's placeholder or "Empty".
+- Rejected: hiding empty fields. (user)
+- The notes box keeps its border; its formatting toolbar shows under the text only while focused, so the text clicked does not move.
+- Why: the design reference lays record pages out this way, and the user wants the app to look like it. (user)
+- Rejected: the Details card alone under the header, and the record's actions as bordered buttons on that card. (user)
+- Supersedes: D36, D50, D55
