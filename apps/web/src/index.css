@@ -96,6 +96,9 @@
     --text-menu-note: 0.78125rem;
     --text-menu-note--line-height: 1.125rem;
     --text-menu-note--font-weight: 400;
+    --text-button: 0.78125rem;
+    --text-button--line-height: 1rem;
+    --text-button--font-weight: 500;
     /* Inline code, a little smaller than the text around it. */
     --text-rich-code: 0.9em;
 
@@ -223,6 +226,11 @@
     /* The check on the chosen swatch. */
     --spacing-swatch-check: 0.75rem;
     --spacing-hit: 2rem;
+    /* A button's height, side padding and icon-to-label gap; below `md`, an icon button's least size, for a finger. */
+    --spacing-button: 1.75rem;
+    --spacing-button-x: 0.625rem;
+    --spacing-button-gap: 0.375rem;
+    --spacing-icon-button-touch: 2.125rem;
     /* An icon inside a control (a nav entry, an add button), as the generated buttons size theirs. */
     --spacing-control-icon: 1rem;
     /* Rows and buttons drawn by the app inside a list editor, matching the generated controls' corner. */
@@ -618,6 +626,64 @@
     color: var(--faint);
 }
 
+/* Buttons as the design draws them. A menu's or tooltip's trigger replaces a button's `data-slot`, so these key on the
+   variant and size it also sets. Unlayered, so it wins over the generated classes. An input group's buttons keep the
+   group's sizes. */
+:is(button, a)[data-variant][data-size]:not([data-slot="input-group"] *) {
+    border-radius: var(--radius-item);
+}
+:is(button, a)[data-variant]:is([data-size="default"], [data-size="sm"]):not([data-slot="input-group"] *) {
+    height: var(--spacing-button);
+    gap: var(--spacing-button-gap);
+    padding-inline: var(--spacing-button-x);
+    font-size: var(--text-button);
+    line-height: var(--text-button--line-height);
+    font-weight: var(--text-button--font-weight);
+}
+:is(button, a)[data-variant]:is([data-size="default"], [data-size="sm"]):not([data-slot="input-group"] *) svg:not([class*="size-"]) {
+    width: var(--spacing-icon);
+    height: var(--spacing-icon);
+}
+:is(button, a)[data-variant][data-size^="icon"]:not([data-slot="input-group"] *) {
+    @variant max-md {
+        min-width: var(--spacing-icon-button-touch);
+        min-height: var(--spacing-icon-button-touch);
+    }
+}
+:is(button, a)[data-variant="default"][data-size] {
+    border-color: transparent;
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+:is(button, a)[data-variant="default"][data-size]:hover {
+    background-color: var(--primary-hover);
+}
+:is(button, a):is([data-variant="outline"], [data-variant="destructive"])[data-size] {
+    border-color: var(--border);
+    background-color: var(--card);
+    color: var(--foreground);
+}
+:is(button, a)[data-variant="outline"][data-size]:is(:hover, [aria-expanded="true"]) {
+    border-color: var(--rule-strong);
+    background-color: var(--surface-2);
+}
+:is(button, a)[data-variant="destructive"][data-size] {
+    color: var(--destructive);
+}
+:is(button, a)[data-variant="destructive"][data-size]:hover {
+    border-color: transparent;
+    background-color: var(--destructive-tint);
+}
+/* A call site that colors its ghost button (a delete's red on hover) marks that color important to win over these. */
+:is(button, a)[data-variant="ghost"][data-size] {
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--muted-foreground);
+}
+:is(button, a)[data-variant="ghost"][data-size]:is(:hover, [aria-expanded="true"]) {
+    background-color: var(--muted);
+    color: var(--foreground);
+}
 /* The generated overlays' backdrop, behind every dialog, drawer and sheet: the scrim alone, unblurred, as in the design
    reference. */
 [data-slot="dialog-overlay"],
@@ -720,6 +786,8 @@
     --primary-ink: oklch(0.205 0 0);
     --primary-tint: rgba(15, 20, 35, 0.11);
     --surface-2: #eef0f3;
+    --primary-hover: oklch(0.145 0 0);
+    --destructive-tint: rgba(207, 52, 52, 0.08);
     --rule-strong: rgba(15, 20, 35, 0.28);
     --overlay-shadow: 0 16px 40px rgba(20, 20, 40, 0.16), 0 0 0 1px rgba(15, 15, 25, 0.09);
     --scrim: rgba(20, 20, 30, 0.28);
@@ -753,6 +821,8 @@
     --accent: rgba(255, 255, 255, 0.075);
     --accent-foreground: #f2f3f5;
     --surface-2: #28292e;
+    --primary-hover: oklch(0.97 0 0);
+    --destructive-tint: rgba(255, 107, 107, 0.12);
     --destructive: #ff6b6b;
     --success: #4cb782;
     --warning: oklch(0.8 0.16 80);

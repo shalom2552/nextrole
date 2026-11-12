@@ -63,7 +63,7 @@ test("an action that is not primary is a bordered icon button, even alone", () =
 
   const button = within(bar).getByRole("button", { name: "Delete" });
   expect(button.textContent).toBe("");
-  expect(button.dataset.variant).toBe("outline");
+  expect(button.dataset.variant).toBe("destructive");
 });
 
 test("several actions: the primary keeps its label, the others are icon buttons", () => {

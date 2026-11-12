@@ -216,7 +216,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="size-hit hover:text-destructive row-idle:invisible row-rest:opacity-idle"
+                className="size-hit hover:text-destructive! row-idle:invisible row-rest:opacity-idle"
                 aria-label={`Delete ${label}`}
                 disabled={adding}
                 onClick={() => draft.remove(option)}

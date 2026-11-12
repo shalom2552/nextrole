@@ -22,9 +22,6 @@ export type Action = ActionBase & ({ onClick: () => void; to?: never } | { to: s
 // How many actions stay visible before the rest go into the more menu.
 const visibleLimit = { narrow: 2, wide: 3 };
 
-const destructiveOutline =
-  "border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive dark:border-destructive/50 dark:hover:bg-destructive/20";
-
 // A row of buttons: the page's top bar and card headers. Actions keep their order, in the row and in the more menu;
 // the last buttons overflow first.
 export function Actions({ actions, className }: { actions: readonly Action[]; className?: string }) {
@@ -67,9 +64,8 @@ function ActionButton({ action, labeled }: { action: Action; labeled: boolean })
   );
   const button = (
     <Button
-      variant={primary ? variant : "outline"}
+      variant={primary || variant === "destructive" ? variant : "outline"}
       size={labeled ? "sm" : "icon-sm"}
-      className={cn(!primary && variant === "destructive" && destructiveOutline)}
       disabled={disabled}
       aria-label={labeled ? undefined : label}
       onClick={action.onClick}
