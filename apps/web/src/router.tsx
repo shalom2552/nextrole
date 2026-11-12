@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter, type RouterHistory, redirect } from "@tanstack/react-router";
+import { pageScrollerSelector } from "./components/page-scroller";
 import { entityNav as defaultEntityNav, entityPages as defaultEntityPages } from "./entities/parts";
 import { footerPages } from "./footer";
 import { AppShell, type NavItem, type NavSection, type PageRoute } from "./shell/AppShell";
@@ -14,7 +15,7 @@ interface AppRouterOptions {
 export function createAppRouter({ entityNav = defaultEntityNav, entityPages = defaultEntityPages, history }: AppRouterOptions = {}) {
   const sections: NavSection[] = [
     { label: "Workspace", items: workspacePages },
-    { label: "Entities", items: entityNav },
+    { label: "Collections", items: entityNav },
   ];
 
   const rootRoute = createRootRoute({ component: () => <AppShell sections={sections} footer={footerPages} /> });
@@ -40,5 +41,10 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
       : [],
   );
 
-  return createRouter({ routeTree: rootRoute.addChildren([...pageRoutes, ...redirects]), history });
+  // A new page opens at its top, whichever element scrolls the page.
+  return createRouter({
+    routeTree: rootRoute.addChildren([...pageRoutes, ...redirects]),
+    history,
+    scrollToTopSelectors: ["window", pageScrollerSelector],
+  });
 }

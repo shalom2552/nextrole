@@ -21,6 +21,8 @@ Object.defineProperty(window, "matchMedia", {
 });
 
 window.scrollTo = () => {};
+// The router scrolls the page's panel to the top on navigation; jsdom has no element scrolling.
+Element.prototype.scrollTo = () => {};
 
 // Radix Select scrolls to and captures the pointer on its options; jsdom has neither.
 Element.prototype.scrollIntoView = () => {};

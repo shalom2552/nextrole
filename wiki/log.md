@@ -121,3 +121,7 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 ## [2026-11-12] work | type, spacing and size tokens
 - Token groups and the app's class merger for generated pieces: decisions D45, `wiki/ui.md` Tokens.
 - New page `gotchas`; tech-debt bullet for tokens generated markup must match.
+
+## [2026-11-12] work | inset frame, sidebar groups, config layout
+- Inset panel that scrolls itself from `md` (decisions D46); config pages anchored left with a bordered rail (decisions D47).
+- Sidebar: separators, header at bar height, entity-type group "Collections". Sideways page scroll fixed (bugs B5).

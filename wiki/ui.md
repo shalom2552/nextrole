@@ -45,7 +45,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 
 | Piece | Where | Use for |
 | --- | --- | --- |
-| AppShell | `apps/web/src/shell/AppShell.tsx` | the sidebar frame and nav only; no header of its own |
+| AppShell | `apps/web/src/shell/AppShell.tsx` | the sidebar frame and nav only; no header of its own; from `md` the content is an inset panel that scrolls itself, so follow page scroll via `pageScroller()` (decisions D46) |
 | CardSaveFooter | `apps/web/src/components/CardSaveFooter.tsx` | every card with a Save: error, Cancel, Save |
 | Actions | `apps/web/src/components/Actions.tsx` | every row of buttons (page bar, card header): typed list; bordered icon buttons, red when destructive, `primary` filled with its label; overflow menu (decisions D37, D42) |
 | DataTable | `apps/web/src/components/DataTable.tsx` | every list of records, in a bordered frame: table from `md` (columns fit, decisions D43), stacked rows below; a click anywhere on a row opens it; toolbar slot for the list toolkit (decisions D35) |

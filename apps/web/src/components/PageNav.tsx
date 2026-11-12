@@ -2,6 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { pageScroller } from "./page-scroller";
 import { sectionAnchor } from "./section-anchor";
 
 // A sub-route of the page, or a `PageSection` on it (by the section's id).
@@ -90,15 +91,15 @@ function useSectionInView(ids: readonly string[]) {
     let frame = 0;
     function update() {
       frame = 0;
-      const root = document.scrollingElement ?? document.documentElement;
-      const atBottom = root.scrollTop > 0 && root.scrollTop + window.innerHeight >= root.scrollHeight - 2;
+      const { element: scroller, top: scrollerTop } = pageScroller();
+      const atBottom = scroller.scrollTop > 0 && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
       if (atBottom) return setShown(sectionIds.at(-1));
       let reached = sectionIds[0];
       for (const id of sectionIds) {
         const section = document.getElementById(sectionAnchor(id));
         if (!section) continue;
         const landsAt = Number.parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
-        if (section.getBoundingClientRect().top <= landsAt + reachedSlack) reached = id;
+        if (section.getBoundingClientRect().top - scrollerTop <= landsAt + reachedSlack) reached = id;
       }
       setShown(reached);
     }

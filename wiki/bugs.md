@@ -22,3 +22,7 @@ Date: 2026-11-11 · Status: fixed
 - Cause: the option row wraps, and the name input kept a 160 px basis (`basis-40`), so below about 400 px the row overflowed and the last button wrapped.
 - Fix: extras and the Delete or Keep button wrap together as one right-aligned group below the name, which keeps a minimum width; the "Deleted on save" or "Moves ..." note takes its own line below the row (`OptionRow`, `apps/web/src/option-lists/OptionListEditor.tsx`). Checked in a browser from 280 px to desktop.
 
+## B5 From `md` with the sidebar open, a wide list scrolls the whole page sideways under the sidebar
+Date: 2026-11-12 · Status: fixed
+- Cause: `SidebarInset` is a flex child, so its minimum width followed its content: the table's column-sum `minWidth` (decisions D43). The panel grew past the viewport, the document scrolled sideways, the first column slid under the fixed sidebar and the sticky page bar painted over the sidebar's top.
+- Fix: the app shell passes `min-w-0` to `SidebarInset` (`apps/web/src/shell/AppShell.tsx`), so the table scrolls in its own frame. Checked in Chromium at 800 px on the Organizations list; the panel's own scroll (decisions D46) also zeroes the minimum from `md`, `min-w-0` keeps it explicit.

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { defineEntityType } from "@jobtracker/shared";
 import { Building2, MessageSquare, Users } from "lucide-react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -49,7 +49,7 @@ test("each Workspace entry opens its page", async () => {
   }
 });
 
-test("each entity type in nav gets an Entities entry that opens its page", async () => {
+test("each entity type in nav gets a Collections entry that opens its page", async () => {
   const types = [
     fixtureType("organizations", "Organization", "Organizations", true),
     fixtureType("interactions", "Interaction", "Interactions", false),
@@ -64,10 +64,10 @@ test("each entity type in nav gets an Entities entry that opens its page", async
     entityPageRoutes(types),
   );
 
-  expect(await screen.findByText("Entities")).toBeDefined();
+  const collections = await screen.findByRole("group", { name: "Collections" });
   expect(screen.queryByRole("link", { name: "Interactions" })).toBeNull();
   for (const name of ["Organizations", "Contacts"]) {
-    fireEvent.click(await screen.findByRole("link", { name }));
+    fireEvent.click(within(collections).getByRole("link", { name }));
     expect(await screen.findByRole("heading", { level: 1, name })).toBeDefined();
   }
 });

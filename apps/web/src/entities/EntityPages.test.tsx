@@ -83,8 +83,11 @@ async function pickOption(label: string, name: string) {
   fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
 }
 
-test("Organizations opens from Entities with every Organization and its main fields", async () => {
-  await openList();
+test("Organizations opens from Collections with every Organization and its main fields", async () => {
+  render(<App />);
+  const collections = await screen.findByRole("group", { name: "Collections" });
+  fireEvent.click(await within(collections).findByRole("link", { name: "Organizations" }));
+  await screen.findByRole("heading", { level: 1, name: "Organizations" });
 
   const rows = await screen.findAllByRole("row");
   await within(rows[1] as HTMLElement).findAllByText("Employer");

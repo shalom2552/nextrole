@@ -324,3 +324,14 @@ Date: 2026-11-12 · Status: accepted
 - The app's merger is `createCn` taught the token names, a type role replacing size, weight and leading (`apps/web/src/lib/utils.ts`). `resolve.alias` in `apps/web/vite.config.ts` points the bare `cn` import at it, so generated files stay as the CLI wrote them. (user)
 - Rejected: hand-editing generated files, because the CLI owns them (user); a wrapper per primitive, because it doubles every piece; `paths` in tsconfig, because in dev Vite's dep optimizer resolves the installed package first.
 
+## D46 From `md` the content is an inset panel that scrolls inside itself; below `md` it is full-bleed and the document scrolls
+Date: 2026-11-12 · Status: accepted
+- The shadcn Sidebar's `inset` variant: a rounded panel with a margin on the sidebar color (`--spacing-inset`, `--radius-inset`). Why: content on the window color looked like it floated. (user)
+- The panel is the page's scroll container from `md`, so the sticky page bar stays inside the rounded frame. (user) Anything that follows the page's scroll asks `pageScroller()` (`apps/web/src/components/page-scroller.ts`); the router resets it to the top on navigation (`scrollToTopSelectors` in `apps/web/src/router.tsx`).
+- Tone: sidebar and frame, then the panel (`--background`), then cards (`--card`); cards read apart from the panel with the existing `--card` (checked in Chromium), so it stays.
+- Rejected: the document scrolling behind a fixed frame, because the sticky bar then slides out of the frame's rounded top.
+
+## D47 Config pages anchor left: the rail against the sidebar with a border, cards beside it
+Date: 2026-11-12 · Status: accepted
+- At `lg` the rail (`--spacing-rail`) sits at the panel's left edge with a right border running the panel's height; the cards keep their stock width next to it, no centering. Below `lg` nothing changes. Why: centering left dead space between the sidebar and the rail, and the rail read as loose text. (user)
+- Refines D39's `config` layout; D39 stays accepted.

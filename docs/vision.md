@@ -101,7 +101,7 @@ Also, not drawn:
   - **Pipeline**: kanban of Applications by Stage.
   - **Docs**: the one Document library. Upload, download, new versions.
   - **Stats**: full analysis.
-- **Entities**: one entry per entity type (Organizations, Contacts, Applications, Projects, ...), generated from the list of types, so a new type appears without designing a new tab.
+- **Collections**: one entry per entity type (Organizations, Contacts, Applications, Projects, ...), generated from the list of types, so a new type appears without designing a new tab.
 
 ## Platform and access
 

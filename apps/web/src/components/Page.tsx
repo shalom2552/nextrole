@@ -12,7 +12,7 @@ import { sectionAnchor } from "./section-anchor";
 // One layout per page kind; below `lg` every layout is the same single column.
 //   collection: lists, boards, calendars; as wide as the screen allows.
 //   record: one record's page; wide enough for two columns of fields.
-//   config: Lists, Settings; a nav rail beside cards at their stock width.
+//   config: Lists, Settings; a nav rail beside cards at their stock width, anchored left.
 type PageLayout = { layout: "collection" | "record"; nav?: never } | { layout: "config"; nav: Omit<PageNavProps, "className"> };
 
 // The page one level up (a record's list): an arrow before the title.
@@ -40,12 +40,13 @@ export function Page({ title, back, actions = [], children, ...layout }: PagePro
         {actions.length > 0 && <Actions actions={actions} className="ml-auto" />}
       </header>
       {layout.layout === "config" ? (
-        <div className="w-full lg:mx-auto lg:grid lg:max-w-6xl lg:grid-cols-[var(--spacing-rail)_minmax(0,48rem)] lg:justify-center lg:gap-8 lg:px-page">
-          <PageNav
-            {...layout.nav}
-            className="sticky top-bar z-10 border-b bg-background px-page lg:self-start lg:border-0 lg:px-0 lg:py-page"
-          />
-          <div className={cn(column, "lg:px-0")}>{children}</div>
+        // At `lg` the rail sits against the panel's left edge with a border down its side, the cards beside it
+        // (decisions D47). The rail's wrapper only draws that border; below `lg` it drops out so the nav sticks.
+        <div className="w-full lg:grid lg:flex-1 lg:grid-cols-[var(--spacing-rail)_minmax(0,var(--container-3xl))] lg:gap-x-page lg:pr-page">
+          <div className="max-lg:contents lg:border-r">
+            <PageNav {...layout.nav} className="sticky top-bar z-10 border-b bg-background px-page lg:border-b-0 lg:p-page" />
+          </div>
+          <div className={cn(column, "lg:mx-0 lg:px-0")}>{children}</div>
         </div>
       ) : (
         <div className={cn(column, layout.layout === "collection" ? "lg:max-w-(--breakpoint-2xl)" : "lg:max-w-6xl")}>{children}</div>
