@@ -3,7 +3,6 @@ import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { type Action, Actions } from "./Actions";
@@ -38,8 +37,12 @@ const pageTitle = "min-w-0 truncate text-page-title";
 export function Page({ title, parent, actions = [], children, ...layout }: PageProps) {
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-bar shrink-0 items-center gap-buttons border-b bg-background px-bar-x md:px-page">
-        <SidebarTrigger className="text-muted-foreground md:hidden" />
+      <header
+        className={cn(
+          "sticky top-0 z-20 flex h-bar shrink-0 items-center gap-buttons border-b bg-background",
+          parent ? "px-bar-x md:px-page" : "px-page",
+        )}
+      >
         {parent && <BackButton parent={parent} />}
         {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
         {actions.length > 0 && <Actions actions={actions} className="ml-auto" />}

@@ -1,0 +1,46 @@
+import { Building2, CalendarDays, FileText, LayoutDashboard, Settings } from "lucide-react";
+import { expect, test } from "vitest";
+import { entityNav } from "../entities/parts";
+import { footerPages } from "../footer";
+import { workspacePages } from "../workspace";
+import { isCurrent, type Nav, phoneNav } from "./nav";
+
+const nav: Nav = {
+  sections: [
+    {
+      label: "Workspace",
+      items: [
+        { path: "/", label: "Dashboard", icon: LayoutDashboard, phoneTab: true },
+        { path: "/docs", label: "Docs", icon: FileText },
+        { path: "/calendar", label: "Calendar", icon: CalendarDays, phoneTab: true },
+      ],
+    },
+    { label: "Collections", items: [{ path: "/organizations", label: "Organizations", icon: Building2, phoneTab: true }] },
+  ],
+  footer: [{ path: "/settings", label: "Settings", icon: Settings }],
+};
+
+const labels = (items: readonly { label: string }[]) => items.map((item) => item.label);
+
+test("entries marked phoneTab are the tabs, in nav order across sections", () => {
+  expect(labels(phoneNav(nav).tabs)).toEqual(["Dashboard", "Calendar", "Organizations"]);
+});
+
+test("every other entry goes to More, in nav order, the footer last", () => {
+  expect(labels(phoneNav(nav).more)).toEqual(["Docs", "Settings"]);
+});
+
+test("the app's phone tabs leave room for More: four at most", () => {
+  const tabs = [...workspacePages, ...entityNav, ...footerPages].filter((item) => item.phoneTab);
+  expect(tabs.length).toBeLessThanOrEqual(4);
+});
+
+test("an entry is current on its path and below it; the root only on itself", () => {
+  const [dashboard, docs] = nav.sections[0]?.items ?? [];
+  if (!dashboard || !docs) throw new Error("fixture is missing entries");
+  expect(isCurrent(docs, "/docs")).toBe(true);
+  expect(isCurrent(docs, "/docs/1")).toBe(true);
+  expect(isCurrent(docs, "/docsx")).toBe(false);
+  expect(isCurrent(dashboard, "/")).toBe(true);
+  expect(isCurrent(dashboard, "/docs")).toBe(false);
+});

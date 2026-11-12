@@ -56,6 +56,13 @@
     --text-chip: 0.71875rem;
     --text-chip--line-height: 1rem;
     --text-chip--font-weight: 500;
+    /* The phone's tab bar labels and the entries in its More sheet. */
+    --text-tab: 0.65625rem;
+    --text-tab--line-height: 0.875rem;
+    --text-tab--font-weight: 500;
+    --text-more-item: 0.75rem;
+    --text-more-item--line-height: 1rem;
+    --text-more-item--font-weight: 500;
     /* A toast's message and its Undo button. */
     --text-toast: 0.78125rem;
     --text-toast--line-height: 1.25rem;
@@ -95,7 +102,8 @@
     --spacing-option-row-y: 0.125rem;
 
     --spacing-bar: 3rem;
-    /* The page bar's side padding below `md`, where its first item is an icon button with its own padding. */
+    /* The page bar's side padding below `md` when its first item is the back arrow, an icon button with its own
+       padding. */
     --spacing-bar-x: 0.5rem;
     /* A config page's nav rail (`PageNav` at `lg`): width, padding (its items' side padding too), item height and gap. */
     --spacing-rail: 13.125rem;
@@ -188,6 +196,23 @@
     --spacing-toast-button-x: 0.625rem;
     --spacing-toast-button-y: 0.1875rem;
     --radius-toast-button: 0.375rem;
+    /* The phone's tab bar (below `md`): a tab's height, the bar's side padding, a tab's icon and its gap to the label.
+       The bar also pads the window's bottom safe area; the page ends `tab-bar-clear` above the window's edge. */
+    --spacing-tab-bar: 3.5rem;
+    --spacing-tab-bar-x: 0.25rem;
+    --spacing-tab-icon: 1.25rem;
+    --spacing-tab-gap: 0.1875rem;
+    --spacing-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --spacing-tab-bar-clear: calc(var(--spacing-tab-bar) + var(--spacing-safe-bottom));
+    /* The More sheet: side padding, the gap above its grid, bottom padding over the safe area, the gap between
+       entries (and an entry's icon to its label), and an entry's padding and corner. */
+    --spacing-more-x: 0.625rem;
+    --spacing-more-y: 0.5rem;
+    --spacing-more-bottom: calc(0.875rem + var(--spacing-safe-bottom));
+    --spacing-more-gap: 0.375rem;
+    --spacing-more-item-x: 0.375rem;
+    --spacing-more-item-y: 0.875rem;
+    --radius-more-item: 0.75rem;
     /* A row's actions while the row is neither pointed at nor focused (`row-idle`). */
     --opacity-idle: 40%;
     /* A control that cannot be used now. */
@@ -220,9 +245,10 @@
     @variant sm {
         --spacing-page: 1.5rem;
     }
-    /* A phone's page title reads a step larger, as its bar holds less. */
+    /* A phone's page title reads a step larger, as its bar holds less, and its toasts sit above its tab bar. */
     @variant max-md {
         --text-page-title: 0.9375rem;
+        --spacing-toast-offset: calc(var(--spacing-tab-bar-clear) + 0.75rem);
     }
     /* A config page's panel sits closer to the edges, as a phone has less room. */
     @variant max-lg {

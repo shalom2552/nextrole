@@ -80,7 +80,6 @@ test("past three actions the rest go into the more menu", async () => {
   const bar = renderPage(five(onClick));
 
   expect(names(bar)).toEqual([
-    "Toggle Sidebar",
     "New thing",
     "Edit",
     "Share",
@@ -98,7 +97,6 @@ test("below sm, past two actions the rest go into the more menu", () => {
   const bar = renderPage(five());
 
   expect(names(bar)).toEqual([
-    "Toggle Sidebar",
     "New thing",
     "Edit",
     "More actions",

@@ -1,5 +1,5 @@
 import { PaintbrushIcon } from "lucide-react";
-import type { NavItem, PageRoute } from "../shell/AppShell";
+import type { NavItem, PageRoute } from "../shell/nav";
 import { CustomizePage, type CustomizeTab, customizeBasePath, customizeTabPath, customizeTabs } from "./CustomizePage";
 
 const tabPage = (tab: CustomizeTab): PageRoute => ({ path: customizeTabPath(tab), page: () => <CustomizePage tab={tab} /> });

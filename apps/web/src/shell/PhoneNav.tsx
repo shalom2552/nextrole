@@ -1,0 +1,74 @@
+import { Link, useLocation } from "@tanstack/react-router";
+import { EllipsisIcon, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { isCurrent, type Nav, type NavItem, phoneNav } from "./nav";
+
+const tabClasses =
+  "flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-control text-tab text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:text-foreground aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
+
+// Below `md`, in place of the sidebar: a tab bar fixed to the bottom with the entries marked `phoneTab`, then More,
+// which opens a sheet with every other entry. More reads as current while one of its entries is.
+export function PhoneNav({ nav }: { nav: Nav }) {
+  const { pathname } = useLocation();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const { tabs, more } = phoneNav(nav);
+  const close = () => setMoreOpen(false);
+
+  return (
+    <>
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar px-tab-bar-x pb-safe-bottom">
+        {tabs.map((item) => (
+          <Link key={item.path} to={item.path} aria-current={isCurrent(item, pathname) ? "page" : undefined} className={tabClasses}>
+            <TabLabel icon={item.icon} label={item.label} />
+          </Link>
+        ))}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
+          aria-current={more.some((item) => isCurrent(item, pathname)) ? "page" : undefined}
+          className={tabClasses}
+          onClick={() => setMoreOpen(true)}
+        >
+          <TabLabel icon={EllipsisIcon} label="More" />
+        </button>
+      </nav>
+      <Drawer open={moreOpen} onOpenChange={setMoreOpen}>
+        <DrawerContent className="px-more-x pb-more-bottom">
+          <DrawerTitle className="sr-only">More</DrawerTitle>
+          <ul className="mt-more-y grid min-h-0 grid-cols-3 gap-more-gap overflow-y-auto">
+            {more.map((item) => (
+              <li key={item.path}>
+                <MoreLink item={item} current={isCurrent(item, pathname)} onClick={close} />
+              </li>
+            ))}
+          </ul>
+        </DrawerContent>
+      </Drawer>
+    </>
+  );
+}
+
+function TabLabel({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
+  return (
+    <>
+      <Icon aria-hidden />
+      <span className="max-w-full truncate">{label}</span>
+    </>
+  );
+}
+
+function MoreLink({ item, current, onClick }: { item: NavItem; current: boolean; onClick: () => void }) {
+  return (
+    <Link
+      to={item.path}
+      aria-current={current ? "page" : undefined}
+      onClick={onClick}
+      className="flex flex-col items-center gap-more-gap rounded-more-item border bg-background px-more-item-x py-more-item-y text-more-item outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:border-rule-strong aria-[current=page]:bg-muted [&_svg]:size-tab-icon"
+    >
+      <item.icon aria-hidden />
+      <span className="max-w-full truncate">{item.label}</span>
+    </Link>
+  );
+}

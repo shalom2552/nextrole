@@ -1,7 +1,7 @@
 import { type EntityParts, type EntityType, entityTypes } from "@jobtracker/shared";
 import { Building2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { NavItem, PageRoute } from "../shell/AppShell";
+import type { NavItem, PageRoute } from "../shell/nav";
 import { EntityDetailPage } from "./EntityDetailPage";
 import { EntityListPage } from "./EntityListPage";
 import { EntityNewPage } from "./EntityNewPage";

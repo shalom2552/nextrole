@@ -2,7 +2,8 @@ import { createRootRoute, createRoute, createRouter, type RouterHistory, redirec
 import { pageScrollerSelector } from "./components/page-scroller";
 import { entityNav as defaultEntityNav, entityPages as defaultEntityPages } from "./entities/parts";
 import { footerPages } from "./footer";
-import { AppShell, type NavItem, type NavSection, type PageRoute } from "./shell/AppShell";
+import { AppShell } from "./shell/AppShell";
+import type { Nav, NavItem, PageRoute } from "./shell/nav";
 import { PlaceholderPage } from "./shell/PlaceholderPage";
 import { workspacePages } from "./workspace";
 
@@ -13,12 +14,15 @@ interface AppRouterOptions {
 }
 
 export function createAppRouter({ entityNav = defaultEntityNav, entityPages = defaultEntityPages, history }: AppRouterOptions = {}) {
-  const sections: NavSection[] = [
-    { label: "Workspace", items: workspacePages },
-    { label: "Collections", items: entityNav },
-  ];
+  const nav: Nav = {
+    sections: [
+      { label: "Workspace", items: workspacePages },
+      { label: "Collections", items: entityNav },
+    ],
+    footer: footerPages,
+  };
 
-  const rootRoute = createRootRoute({ component: () => <AppShell sections={sections} footer={footerPages} /> });
+  const rootRoute = createRootRoute({ component: () => <AppShell nav={nav} /> });
   // Entity nav entries open pages from `entityPages`; every other entry is its own page, or its sub-pages.
   const navItems = [...workspacePages, ...footerPages];
   const pages: PageRoute[] = [

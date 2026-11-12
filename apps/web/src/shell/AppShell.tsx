@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
-import { BriefcaseBusinessIcon, type LucideIcon } from "lucide-react";
-import { type CSSProperties, type ReactElement, useId } from "react";
+import { BriefcaseBusinessIcon } from "lucide-react";
+import { type CSSProperties, useId } from "react";
 import { pageScrollerProps } from "@/components/page-scroller";
 import {
   Sidebar,
@@ -19,45 +19,24 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
-
-// An entry opens its `page`, or with `pages` (sub-routes such as tabs) its first one; with neither, a placeholder.
-export interface NavItem {
-  path: string;
-  label: string;
-  icon: LucideIcon;
-  page?: () => ReactElement;
-  pages?: readonly [PageRoute, ...PageRoute[]];
-}
-
-export interface PageRoute {
-  path: string;
-  page: () => ReactElement;
-}
-
-// An entry is current on its own path and on every path under it (sub-routes, records).
-function isCurrent(item: NavItem, pathname: string): boolean {
-  return pathname === item.path || (item.path !== "/" && pathname.startsWith(`${item.path}/`));
-}
-
-export interface NavSection {
-  label: string;
-  items: readonly NavItem[];
-}
+import { useBelow } from "../hooks/use-below";
+import { isCurrent, type Nav, type NavItem, type NavSection } from "./nav";
+import { PhoneNav } from "./PhoneNav";
 
 interface AppShellProps {
-  sections: readonly NavSection[];
-  footer: readonly NavItem[];
+  nav: Nav;
 }
 
 // From `md` the content is a rounded, outlined panel inset on the sidebar color, and the page scrolls inside it; below
-// `md` it is full-bleed and the document scrolls. `min-w-0` lets the panel shrink below its content's width, so a wide
-// table scrolls in its own frame instead of the page scrolling sideways.
+// `md` it is full-bleed, the document scrolls, and it ends clear of the phone's tab bar. `min-w-0` lets the panel
+// shrink below its content's width, so a wide table scrolls in its own frame instead of the page scrolling sideways.
 const panelClasses =
-  "min-w-0 md:overflow-y-auto md:peer-data-[variant=inset]:m-inset md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-inset md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-inset";
+  "min-w-0 max-md:pb-tab-bar-clear md:overflow-y-auto md:peer-data-[variant=inset]:m-inset md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-inset md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-inset";
 
 const sidebarWidth = { "--sidebar-width": "var(--spacing-sidebar)" } as CSSProperties;
 
-export function AppShell({ sections, footer }: AppShellProps) {
+export function AppShell({ nav }: AppShellProps) {
+  const phone = useBelow("md");
   return (
     <TooltipProvider>
       <SidebarProvider className="md:h-svh" style={sidebarWidth}>
@@ -72,17 +51,18 @@ export function AppShell({ sections, footer }: AppShellProps) {
             <SidebarTrigger className="text-muted-foreground" />
           </SidebarHeader>
           <SidebarContent>
-            {sections.map((section) => (
+            {nav.sections.map((section) => (
               <NavGroup key={section.label} section={section} />
             ))}
           </SidebarContent>
           <SidebarFooter>
-            <NavMenu items={footer} />
+            <NavMenu items={nav.footer} />
           </SidebarFooter>
         </Sidebar>
         <SidebarInset {...pageScrollerProps} className={panelClasses}>
           <Outlet />
         </SidebarInset>
+        {phone && <PhoneNav nav={nav} />}
       </SidebarProvider>
     </TooltipProvider>
   );

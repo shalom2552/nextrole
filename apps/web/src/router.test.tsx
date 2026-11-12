@@ -5,7 +5,7 @@ import { defineEntityType } from "@jobtracker/shared";
 import { Building2, MessageSquare, Users } from "lucide-react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { entityNavItems, entityPageRoutes } from "./entities/parts";
-import type { NavItem, PageRoute } from "./shell/AppShell";
+import type { NavItem, PageRoute } from "./shell/nav";
 import { createAppRouter } from "./router";
 
 beforeEach(() => {
