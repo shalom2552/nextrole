@@ -193,6 +193,8 @@ export const spacingTokens = [
   "option-add-y",
   "option-add",
   "focus-ring",
+  "focus-outline",
+  "focus-offset",
   "icon",
   "inline",
   "rich-text-x",

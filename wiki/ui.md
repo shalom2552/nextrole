@@ -15,6 +15,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 - Dark and light mode, dark by default. (user)
 - The accent (`--primary`: primary buttons, the app mark, focus rings) is white by default, not the design reference's purple; an app color the user picks (in Settings) is wanted later. (user)
 - Density follows the design reference (decisions D54). (user)
+- Icons take their stroke from `--stroke-icon` and keyboard focus is one outline (`index.css`, unlayered, over the generated ring); inputs, text areas and select boxes keep the border-and-tint focus. Do not set either per piece.
 - Page width comes from the page's kind, the `layout` of `Page`: `collection` (lists, boards, calendars, Dashboard) is wide, `record` fits two field columns, `config` (Fields & lists, Settings) is a `PageNav` rail beside a raised panel holding the sections, the rail above it when the main panel is narrow (decisions D56). Below `lg` the others are one column (decisions D39). (user)
 - Text stays lean: pages, sections and cards carry a title only; help text sits once, on the field or setting it explains, and only when its label is not enough (decisions D44). (user)
 - Rows never wrap: table rows, stacked list rows and editor rows are one line of one height. Text truncates (full value on hover), option lists collapse to "+N" (`OverflowList`), a hint repeated per row becomes a column header shown once. Widths come from the column, never the content. (user)

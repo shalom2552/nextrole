@@ -356,6 +356,11 @@
     --spacing-grabber-bottom: 0.625rem;
     /* Room kept around controls inside a box that clips (a sideways scroller), so their focus ring shows whole. */
     --spacing-focus-ring: 3px;
+    /* A keyboard-focused control's outline: its width, and the gap between it and the control. */
+    --spacing-focus-outline: 2px;
+    --spacing-focus-offset: 1px;
+    /* The line weight of every icon. */
+    --stroke-icon: 1.75;
     /* A row's actions while the row is neither pointed at nor focused (`row-idle`). */
     --opacity-idle: 40%;
     /* A control that cannot be used now. */
@@ -743,11 +748,28 @@
     color: var(--faint);
 }
 
+/* Icons draw at the design's weight. Zero specificity, so a rule that sets a weight on purpose (the checks) wins. */
+:where(svg.lucide) {
+    stroke-width: var(--stroke-icon);
+}
+
+/* Keyboard focus as the design draws it: an outline just outside the control, in place of the generated ring. Text
+   inputs, text areas and select boxes keep their focus border and tint above. */
+:focus-visible:not(input, textarea, [data-slot="select-trigger"], [data-slot="input-group-control"]) {
+    outline: var(--spacing-focus-outline) solid var(--ring);
+    outline-offset: var(--spacing-focus-offset);
+    --tw-ring-shadow: 0 0 #0000;
+}
+:is(input, textarea, [data-slot="select-trigger"], [data-slot="input-group-control"]):focus-visible {
+    outline: none;
+}
+
 /* Buttons as the design draws them. A menu's or tooltip's trigger replaces a button's `data-slot`, so these key on the
    variant and size it also sets. Unlayered, so it wins over the generated classes. An input group's buttons keep the
    group's sizes. */
 :is(button, a)[data-variant][data-size]:not([data-slot="input-group"] *) {
     border-radius: var(--radius-item);
+    translate: none;
 }
 :is(button, a)[data-variant]:is([data-size="default"], [data-size="sm"]):not([data-slot="input-group"] *) {
     height: var(--spacing-button);
