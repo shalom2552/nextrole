@@ -260,7 +260,7 @@ Date: 2026-11-12 · Status: accepted
 
 ## D39 Page width follows the page's kind
 Date: 2026-11-12 · Status: accepted
-- `collection` is wide (capped at 1536px), `record` fits two field columns, `config` is a nav rail beside cards at their stock width. Below `lg` all are one column. (user)
+- `collection` is wide (capped at 1536px), `record` fits two field columns, `config` is a nav rail beside a raised panel (decisions D56). Below `lg` all are one column. (user)
 - Rejected: one wider width for every page, because inputs and lines of text get too long. (user)
 
 ## D40 The Customize page is tabs by kind; each tab's sections come from the registry
@@ -302,11 +302,6 @@ Date: 2026-11-12 · Status: accepted
 - The panel is the page's scroll container from `md`, so the sticky page bar stays inside the rounded frame. (user) Anything that follows the page's scroll asks `pageScroller()` (`apps/web/src/components/page-scroller.ts`); the router resets it to the top on navigation (`scrollToTopSelectors` in `apps/web/src/router.tsx`).
 - Tone: sidebar and frame, then the panel (`--background`), then cards (`--card`); cards read apart from the panel with the existing `--card` (checked in Chromium), so it stays.
 - Rejected: the document scrolling behind a fixed frame, because the sticky bar then slides out of the frame's rounded top.
-
-## D47 Config pages anchor left: the rail against the sidebar with a border, cards beside it
-Date: 2026-11-12 · Status: accepted
-- At `lg` the rail (`--spacing-rail`) sits at the panel's left edge with a right border running the panel's height; the cards keep their stock width next to it, no centering. Below `lg` nothing changes. Why: centering left dead space between the sidebar and the rail, and the rail read as loose text. (user)
-- Refines D39's `config` layout; D39 stays accepted.
 
 ## D48 The sidebar entry and page are named Customize; its tabs keep Lists and Colors
 Date: 2026-11-12 · Status: accepted
@@ -358,3 +353,12 @@ Date: 2026-11-12 · Status: accepted
 - The header's name is hidden from assistive tech; the page bar's h1 already names the page.
 - Why: the design reference opens record pages this way; the user chose it over keeping the card alone. (user)
 - Rejected: Details card only, waiting for more to show in a header. (user)
+
+## D56 Config pages: an icon rail beside a raised panel holding the sections
+Date: 2026-11-12 · Status: accepted
+- At `lg` the `PageNav` rail (an icon per item, no border) sits at the main panel's left; the sections sit beside it in a raised panel (`bg-card`, border, `--radius-panel`) that fills the height, content capped at `--spacing-panel`. Below `lg` the rail is a sticky sideways bar with the panel under it, closer to the edges. (user)
+- Every section has a title, the Colors tab's included, so the panel never opens untitled. (user)
+- The main panel stays the scroll container (decisions D46): the rail sticks under the page bar and the panel grows with its sections. Why: the design reference scrolls the raised panel itself, a second scroller that `pageScroller()` and the section anchors would not follow.
+- Why: the design reference lays config pages out this way; the user chose it on 2026-11-12. (user)
+- Rejected: the rail with a right border and the cards on the main panel, because it did not read like the design. (user)
+- Supersedes: D47

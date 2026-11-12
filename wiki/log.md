@@ -16,3 +16,4 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-12] work | UI aligned with the design reference
 - User approved: back arrow on record pages (D53, replacing D49), design density (D54), config pages in a raised panel, toasts with Undo on deletes only, a record header.
+- Config pages: D56 (icon rail, raised panel) replaces D47, deleted; D39 points at it; the Colors tab gets a section title (user).

@@ -15,7 +15,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 - Dark and light mode, dark by default. (user)
 - The accent (`--primary`: primary buttons, the app mark, focus rings) is white by default, not the design reference's purple; an app color the user picks (in Settings) is wanted later. (user)
 - Density follows the design reference (decisions D54). (user)
-- Page width comes from the page's kind, the `layout` of `Page`: `collection` (lists, boards, calendars, Dashboard) is wide, `record` fits two field columns, `config` (Customize, Settings) is cards beside a `PageNav` rail. Below `lg` all are one column (decisions D39). (user)
+- Page width comes from the page's kind, the `layout` of `Page`: `collection` (lists, boards, calendars, Dashboard) is wide, `record` fits two field columns, `config` (Customize, Settings) is a `PageNav` rail beside a raised panel holding the sections (decisions D56). Below `lg` all are one column (decisions D39). (user)
 - Text stays lean: pages, sections and cards carry a title only; help text sits once, on the field or setting it explains, and only when its label is not enough (decisions D44). (user)
 - Rows never wrap: table rows, stacked list rows and editor rows are one line of one height. Text truncates (full value on hover), option lists collapse to "+N" (`OverflowList`), a hint repeated per row becomes a column header shown once. Widths come from the column, never the content. (user)
 - shadcn primitives are added by CLI only (docs/agents/development.md "UI"); app-level pieces wrap them under `apps/web/src/components/`.
@@ -64,7 +64,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title, or a back arrow and a breadcrumb `parent > title` when given a `parent` (decisions D53), typed `actions` (laid out by Actions) and the sidebar trigger below `md` (decisions D30); sections with a title only |
 | RecordHeader | `apps/web/src/components/RecordHeader.tsx` | the top of a record's page: type icon tile and the record's name, large (decisions D55) |
 | TitledCard | `apps/web/src/components/TitledCard.tsx` | every card with a title: header bar (title, optional actions) ruled off from the content, optional footer; a region named by its title |
-| PageNav | `apps/web/src/components/PageNav.tsx` | a page's own nav (sub-routes or section anchors): rail at `lg`, sticky sideways bar below |
+| PageNav | `apps/web/src/components/PageNav.tsx` | a page's own nav (sub-routes or section anchors), each item with an optional icon: rail at `lg`, sticky sideways bar below |
 | PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every color choice |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |
 | ResponsiveDialog | `apps/web/src/components/ResponsiveDialog.tsx` | every dialog but confirmations: centered from `md`, bottom drawer below, view stack (decisions D38) |
