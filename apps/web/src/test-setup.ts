@@ -7,9 +7,22 @@ afterEach(() => {
   toast.dismiss();
 });
 
+// Width queries (`useBelow`'s `(width < 48rem)`) are answered from `window.innerWidth`, which a test sets; others never
+// match.
+function matchesWidth(query: string): boolean {
+  const range = /^\(width (<|>=) ([\d.]+)rem\)$/.exec(query);
+  if (!range) return false;
+  const edge = Number(range[2]) * 16;
+  return range[1] === "<" ? window.innerWidth < edge : window.innerWidth >= edge;
+}
+
 Object.defineProperty(window, "matchMedia", {
+  configurable: true,
+  writable: true,
   value: (query: string): MediaQueryList => ({
-    matches: false,
+    get matches() {
+      return matchesWidth(query);
+    },
     media: query,
     onchange: null,
     addEventListener: () => {},

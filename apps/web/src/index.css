@@ -30,8 +30,8 @@
     }
 }
 
-/* Type roles, spacing steps and look-defining sizes. Every name here is listed in `src/lib/utils.ts` too, so the class
-   merger lets it replace a piece's own classes. */
+/* Type roles, spacing steps and look-defining sizes. Every type, spacing, radius and opacity name here is listed in
+   `src/lib/utils.ts` too, so the class merger lets it replace a piece's own classes. */
 @theme static {
     --text-page-title: 0.875rem;
     --text-page-title--line-height: 1.25rem;
@@ -122,16 +122,33 @@
     /* The page bar's side padding below `md` when its first item is the back arrow, an icon button with its own
        padding. */
     --spacing-bar-x: 0.5rem;
-    /* A config page's nav rail (`PageNav` at `lg`): width, padding (its items' side padding too), item height and gap. */
+    /* A config page's nav rail (`PageNav` beside the panel): width, padding (its items' side padding too), item height
+       and gap. The rail sits beside the panel once the main panel is `rail-beside` wide (a container size), else it is
+       a bar above it. */
+    --container-rail-beside: 42rem;
     --spacing-rail: 13.125rem;
     --spacing-rail-x: 0.625rem;
     --spacing-rail-y: 1rem;
     --spacing-rail-item: 2rem;
     --spacing-rail-gap: 0.125rem;
+    --spacing-rail-icon-gap: 0.5625rem;
+    /* The sidebar: open and collapsed to its icon rail (always so between `md` and `lg`), its side padding and header
+       height; a nav group's padding above and below and its label's height; a nav entry's height, side padding (the
+       same open or collapsed, so the icons hold still) and icon-to-label gap. */
     --spacing-sidebar: 14rem;
+    --spacing-sidebar-icon: 3.5rem;
+    --spacing-sidebar-x: 0.625rem;
+    --spacing-sidebar-header: 3.25rem;
+    --spacing-nav-group-top: 0.375rem;
+    --spacing-nav-group-bottom: 0.625rem;
+    --spacing-nav-label: 1.75rem;
     --spacing-nav-item: 1.875rem;
-    /* The app's mark beside its name in the sidebar. */
-    --spacing-brand: 1.5rem;
+    --spacing-nav-item-x: 0.625rem;
+    --spacing-nav-gap: 0.625rem;
+    /* The app's mark beside its name in the sidebar, its glyph, and its inset, which centers it over the nav icons. */
+    --spacing-brand: 1.375rem;
+    --spacing-brand-icon: 0.8125rem;
+    --spacing-brand-x: 0.375rem;
     --spacing-inset: 0.5rem;
     --radius-inset: 0.75rem;
     /* Page widths by layout: one column below `lg` (and a config page's cards), a record's two field columns, a
@@ -140,7 +157,7 @@
     --spacing-record: 72rem;
     --spacing-collection: 96rem;
     /* The raised panel a config page's sections sit in: corner, margin to the main panel's edges, inner padding and
-       its content's greatest width. Margin and padding shrink below `lg` (see `:root` below). */
+       its content's greatest width. Margin and padding shrink once the rail moves above it (see `config-page` below). */
     --radius-panel: 0.625rem;
     --spacing-panel-margin: 0.625rem;
     --spacing-panel-x: 2rem;
@@ -227,14 +244,18 @@
     --spacing-toast-button-x: 0.625rem;
     --spacing-toast-button-y: 0.1875rem;
     --radius-toast-button: 0.375rem;
-    /* The phone's tab bar (below `md`): a tab's height, the bar's side padding, a tab's icon and its gap to the label.
-       The bar also pads the window's bottom safe area; the page ends `tab-bar-clear` above the window's edge. */
-    --spacing-tab-bar: 3.5rem;
+    /* The phone's tab bar (below `md`): a tab's height and corner, the bar's padding, a tab's icon and its gap to the
+       label. The bar also pads the window's bottom safe area; the page ends `tab-bar-clear` above the window's edge,
+       clear of the bar and its top border. */
+    --spacing-tab-bar: 3.375rem;
+    --radius-tab: 0.5rem;
     --spacing-tab-bar-x: 0.25rem;
+    --spacing-tab-bar-y: 0.125rem;
+    --spacing-tab-bar-bottom: calc(var(--spacing-tab-bar-y) + var(--spacing-safe-bottom));
     --spacing-tab-icon: 1.25rem;
     --spacing-tab-gap: 0.1875rem;
     --spacing-safe-bottom: env(safe-area-inset-bottom, 0px);
-    --spacing-tab-bar-clear: calc(var(--spacing-tab-bar) + var(--spacing-safe-bottom));
+    --spacing-tab-bar-clear: calc(var(--spacing-tab-bar) + 2 * var(--spacing-tab-bar-y) + 1px + var(--spacing-safe-bottom));
     /* The More sheet: side padding, the gap above its grid, bottom padding over the safe area, the gap between
        entries (and an entry's icon to its label), and an entry's padding and corner. */
     --spacing-more-x: 0.625rem;
@@ -244,6 +265,12 @@
     --spacing-more-item-x: 0.375rem;
     --spacing-more-item-y: 0.875rem;
     --radius-more-item: 0.75rem;
+    /* A bottom sheet's top corners, and its grab handle: size and margin above and below. */
+    --radius-sheet: 1rem;
+    --spacing-grabber: 2.25rem;
+    --spacing-grabber-height: 0.25rem;
+    --spacing-grabber-top: 0.25rem;
+    --spacing-grabber-bottom: 0.625rem;
     /* Room kept around controls inside a box that clips (a sideways scroller), so their focus ring shows whole. */
     --spacing-focus-ring: 3px;
     /* A row's actions while the row is neither pointed at nor focused (`row-idle`). */
@@ -290,8 +317,12 @@
         --text-page-title: 0.9375rem;
         --spacing-toast-offset: calc(var(--spacing-tab-bar-clear) + 0.75rem);
     }
-    /* A config page's panel sits closer to the edges, as a phone has less room. */
-    @variant max-lg {
+}
+
+/* A config page's panel sits closer to the edges once its rail moves above it, as there is less room. The page's
+   nearest container is the main panel (`@container/main`); the name is left out as the linter cannot parse it here. */
+[data-slot="config-page"] {
+    @variant @max-rail-beside {
         --spacing-panel-margin: 0.5rem;
         --spacing-panel-x: 1rem;
         --spacing-panel-y: 1rem;
@@ -386,12 +417,23 @@
     min-width: var(--spacing-fact-min);
 }
 
-/* The generated overlays' backdrop, behind every dialog, drawer and sheet. */
+/* The generated overlays' backdrop, behind every dialog, drawer and sheet: the scrim alone, unblurred, as in the design
+   reference. */
 [data-slot="dialog-overlay"],
 [data-slot="alert-dialog-overlay"],
 [data-slot="drawer-overlay"],
 [data-slot="sheet-overlay"] {
     background-color: var(--scrim);
+    backdrop-filter: none;
+}
+
+/* A bottom drawer's grab handle, the generated drawer's first child, which no class from outside reaches. */
+[data-slot="drawer-content"][data-vaul-drawer-direction="bottom"] > :first-child {
+    width: var(--spacing-grabber);
+    height: var(--spacing-grabber-height);
+    margin: var(--spacing-grabber-top) auto var(--spacing-grabber-bottom);
+    border-radius: var(--radius-chip);
+    background-color: var(--rule-strong);
 }
 
 @theme inline {

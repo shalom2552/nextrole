@@ -15,7 +15,8 @@ export interface PageNavProps {
   className?: string;
 }
 
-// The page's own nav: a rail on the left at `lg`, a bar on top that scrolls sideways below it.
+// The page's own nav, inside a config page: a rail on the left once the main panel has the room, else a bar on top that
+// scrolls sideways.
 export function PageNav({ label, items, className }: PageNavProps) {
   const { pathname } = useLocation();
   const sections = items.flatMap((item) => (item.section === undefined ? [] : [item.section]));
@@ -23,12 +24,12 @@ export function PageNav({ label, items, className }: PageNavProps) {
 
   return (
     <nav aria-label={label} className={className}>
-      <ul className="flex h-bar items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] lg:h-auto lg:flex-col lg:items-stretch lg:overflow-visible">
+      <ul className="flex h-bar items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] @rail-beside/main:h-auto @rail-beside/main:flex-col @rail-beside/main:items-stretch @rail-beside/main:overflow-visible">
         {items.map((item) => {
           const current = item.to !== undefined ? pathname === item.to : item.section === shownSection;
           const classes = cn(
             buttonVariants({ variant: "ghost" }),
-            "h-rail-item shrink-0 gap-icon-label px-rail-x text-nav lg:w-full lg:justify-start",
+            "h-rail-item shrink-0 gap-rail-icon-gap px-rail-x text-nav @rail-beside/main:w-full @rail-beside/main:justify-start",
             current ? "bg-muted text-foreground" : "text-muted-foreground",
           );
           return (

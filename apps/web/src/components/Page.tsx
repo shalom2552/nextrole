@@ -10,7 +10,7 @@ import { pageScrollerProps } from "./page-scroller";
 import { PageNav, type PageNavProps } from "./PageNav";
 import { sectionAnchor } from "./section-anchor";
 
-// One layout per page kind; below `lg` every layout is the same single column.
+// One layout per page kind; below `lg` the collection and record layouts are the same single column.
 //   collection: lists, boards, calendars; as wide as the screen allows, unpadded.
 //   record: one record's page; wide enough for two columns of fields.
 //   config: Customize, Settings; a nav rail beside a raised panel that holds the sections.
@@ -51,15 +51,18 @@ export function Page({ title, parent, actions = [], children, ...layout }: PageP
       {layout.layout === "config" ? (
         // The bars, the rail and the panel's frame hold still; only the panel's content scrolls. From `md` the shell's
         // panel has a fixed height to fill; below `md` the document would scroll, so the page takes the window's
-        // height above the tab bar.
-        <div className="flex min-h-0 w-full flex-1 flex-col max-md:h-[calc(100dvh-var(--spacing-bar)-var(--spacing-tab-bar-clear))] max-md:flex-none lg:flex-row">
+        // height above the tab bar. The rail sits beside the panel when the main panel has the room, else above it.
+        <div
+          data-slot="config-page"
+          className="flex min-h-0 w-full flex-1 flex-col max-md:h-[calc(100dvh-var(--spacing-bar)-var(--spacing-tab-bar-clear))] max-md:flex-none @rail-beside/main:flex-row"
+        >
           <PageNav
             {...layout.nav}
-            className="shrink-0 border-b px-bar-x lg:w-rail lg:self-start lg:border-b-0 lg:px-rail-x lg:py-rail-y"
+            className="shrink-0 border-b px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:border-b-0 @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y"
           />
           <div
             {...pageScrollerProps}
-            className="mx-panel-margin mb-panel-margin min-h-0 flex-1 overflow-y-auto rounded-panel border bg-card lg:mt-panel-margin lg:ml-0"
+            className="mx-panel-margin mb-panel-margin min-h-0 flex-1 overflow-y-auto rounded-panel border bg-card @rail-beside/main:mt-panel-margin @rail-beside/main:ml-0"
           >
             <div className="flex max-w-panel flex-col gap-sections px-panel-x py-panel-y">{children}</div>
           </div>

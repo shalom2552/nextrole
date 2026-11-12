@@ -5,7 +5,7 @@ import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { isCurrent, type Nav, type NavItem, phoneNav } from "./nav";
 
 const tabClasses =
-  "flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-control text-tab text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:text-foreground aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
+  "flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-tab text-tab text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:text-foreground aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
 
 // Below `md`, in place of the sidebar: a tab bar fixed to the bottom with the entries marked `phoneTab`, then More,
 // which opens a sheet with every other entry. More reads as current while one of its entries is.
@@ -17,7 +17,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
 
   return (
     <>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar px-tab-bar-x pb-safe-bottom">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar px-tab-bar-x pt-tab-bar-y pb-tab-bar-bottom">
         {tabs.map((item) => (
           <Link key={item.path} to={item.path} aria-current={isCurrent(item, pathname) ? "page" : undefined} className={tabClasses}>
             <TabLabel icon={item.icon} label={item.label} />
@@ -35,7 +35,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
         </button>
       </nav>
       <Drawer open={moreOpen} onOpenChange={setMoreOpen}>
-        <DrawerContent className="px-more-x pb-more-bottom">
+        <DrawerContent className="px-more-x pt-more-y pb-more-bottom data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0">
           <DrawerTitle className="sr-only">More</DrawerTitle>
           <ul className="mt-more-y grid min-h-0 grid-cols-3 gap-more-gap overflow-y-auto">
             {more.map((item) => (

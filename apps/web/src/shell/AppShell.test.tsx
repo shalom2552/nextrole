@@ -1,0 +1,68 @@
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { createAppRouter } from "../router";
+import { useShellLevel } from "./AppShell";
+
+const startWidth = window.innerWidth;
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", async () => Response.json([]));
+});
+
+afterEach(() => {
+  window.innerWidth = startWidth;
+  vi.unstubAllGlobals();
+});
+
+async function renderAppAt(width: number) {
+  window.innerWidth = width;
+  const router = createAppRouter({ entityNav: [], history: createMemoryHistory({ initialEntries: ["/"] }) });
+  render(<RouterProvider router={router} />);
+  await screen.findByRole("heading", { level: 1, name: "Dashboard" });
+}
+
+function sidebarState() {
+  return document.querySelector('[data-slot="sidebar"]')?.getAttribute("data-state");
+}
+
+test("the level follows the window: tab bar below 768, rail to 1023, full sidebar from 1024", () => {
+  for (const [width, level] of [
+    [390, "phone"],
+    [767, "phone"],
+    [768, "rail"],
+    [1023, "rail"],
+    [1024, "full"],
+  ] as const) {
+    window.innerWidth = width;
+    expect(renderHook(() => useShellLevel()).result.current).toBe(level);
+  }
+});
+
+test("between md and lg the sidebar is a rail with no toggle, and the shortcut leaves it so", async () => {
+  await renderAppAt(900);
+
+  expect(sidebarState()).toBe("collapsed");
+  expect(screen.queryByRole("button", { name: "Toggle Sidebar" })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
+
+  fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+  expect(sidebarState()).toBe("collapsed");
+});
+
+test("from lg the sidebar is open and its toggle collapses it to the rail", async () => {
+  await renderAppAt(1280);
+
+  expect(sidebarState()).toBe("expanded");
+  fireEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+  expect(sidebarState()).toBe("collapsed");
+  fireEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+  expect(sidebarState()).toBe("expanded");
+});
+
+test("below md there is no sidebar", async () => {
+  await renderAppAt(500);
+
+  expect(document.querySelector('[data-slot="sidebar"]')).toBeNull();
+  expect(screen.getByRole("navigation", { name: "Main" })).toBeDefined();
+});
