@@ -28,14 +28,14 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-async function openCustomize() {
+async function openFields() {
   render(<App />);
-  fireEvent.click(await screen.findByRole("link", { name: "Customize" }));
-  return screen.findByRole("navigation", { name: "Customize tabs" });
+  fireEvent.click(await screen.findByRole("link", { name: "Fields & lists" }));
+  return screen.findByRole("navigation", { name: "Fields & lists tabs" });
 }
 
 async function openColors() {
-  const tabs = await openCustomize();
+  const tabs = await openFields();
   fireEvent.click(within(tabs).getByRole("link", { name: "Colors" }));
   await screen.findByDisplayValue("Gray");
   return screen.getByRole("region", { name: "Palette" });
@@ -46,11 +46,11 @@ const names = (card: HTMLElement) =>
     .getAllByRole("textbox", { name: "Name" })
     .map((input) => (input as HTMLInputElement).value);
 
-test("Customize opens on its Lists tab, a section per entity type with the lists its fields use", async () => {
-  const tabs = await openCustomize();
+test("Fields & lists opens on its Lists tab, a section per entity type with the lists its fields use", async () => {
+  const tabs = await openFields();
 
-  expect(screen.getByRole("heading", { level: 1, name: "Customize" })).toBeDefined();
-  expect(window.location.pathname).toBe("/customize/lists");
+  expect(screen.getByRole("heading", { level: 1, name: "Fields & lists" })).toBeDefined();
+  expect(window.location.pathname).toBe("/fields/lists");
   expect(within(tabs).getByRole("link", { name: "Lists" }).getAttribute("aria-current")).toBe("page");
   const section = screen.getByRole("region", { name: "Organizations" });
   expect(within(section).getByRole("region", { name: "Organization types" })).toBeDefined();
@@ -60,7 +60,7 @@ test("Customize opens on its Lists tab, a section per entity type with the lists
 test("the Colors tab holds the Palette and its colors", async () => {
   const palette = await openColors();
 
-  expect(window.location.pathname).toBe("/customize/colors");
+  expect(window.location.pathname).toBe("/fields/colors");
   expect(names(palette)).toEqual(["Gray", "Red", "Blue"]);
   expect(within(palette).getByLabelText("Color of Red")).toHaveProperty("value", "#ef4444");
 });
@@ -72,12 +72,12 @@ test("Palette rows show each color as a control named for its row, never as a he
   expect(within(palette).queryByText(/#[0-9a-f]{6}/i)).toBeNull();
 });
 
-test("the bare Customize address opens the first tab", async () => {
-  window.history.replaceState(null, "", "/customize");
+test("the bare Fields & lists address opens the first tab", async () => {
+  window.history.replaceState(null, "", "/fields");
   render(<App />);
 
   expect(await screen.findByRole("region", { name: "Organization types" })).toBeDefined();
-  expect(window.location.pathname).toBe("/customize/lists");
+  expect(window.location.pathname).toBe("/fields/lists");
 });
 
 test("sections come from the registry: a list shows under every type that uses it, a type without option fields has none", () => {
@@ -187,7 +187,7 @@ test("the add input adds an option on Enter and empties for the next", async () 
 
 test("on a phone the add input's placeholder leaves out Enter", async () => {
   vi.stubGlobal("innerWidth", 390);
-  window.history.replaceState(null, "", "/customize/colors");
+  window.history.replaceState(null, "", "/fields/colors");
   render(<App />);
   await screen.findByDisplayValue("Gray");
   const palette = screen.getByRole("region", { name: "Palette" });

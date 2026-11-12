@@ -4,7 +4,7 @@ import { TitledCard } from "../components/TitledCard";
 import { OptionListRows } from "./OptionListRows";
 import { useOptionListDraft } from "./use-option-list-draft";
 
-// A list's editor as a card, on the Customize page. Every edit saves at once.
+// A list's editor as a card, on the Fields & lists page. Every edit saves at once.
 export function OptionListEditor({ definition }: { definition: OptionListDefinition }) {
   const draft = useOptionListDraft(definition);
 

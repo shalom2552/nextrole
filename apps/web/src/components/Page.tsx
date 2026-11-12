@@ -13,7 +13,7 @@ import { sectionAnchor } from "./section-anchor";
 // One layout per page kind; below `lg` the collection and record layouts are the same single column.
 //   collection: lists, boards, calendars; as wide as the screen allows, unpadded.
 //   record: one record's page; wide enough for two columns of fields.
-//   config: Customize, Settings; a nav rail beside a raised panel that holds the sections.
+//   config: Fields & lists, Settings; a nav rail beside a raised panel that holds the sections.
 type PageLayout = { layout: "collection" | "record"; nav?: never } | { layout: "config"; nav: Omit<PageNavProps, "className"> };
 
 // The page one level up (a record's list): the breadcrumb's first step, before the title. A page with a parent also

@@ -5,30 +5,30 @@ import { Page, PageSection } from "../components/Page";
 import { OptionListEditor } from "./OptionListEditor";
 import { type ListsSection, listsSections } from "./sections";
 
-// A tab per kind of config: each is a sub-route of the Customize page.
-export interface CustomizeTab {
+// A tab per kind of config: each is a sub-route of the Fields & lists page.
+export interface FieldsTab {
   slug: string;
   label: string;
   icon: LucideIcon;
   Content: () => ReactElement;
 }
 
-export const customizeBasePath = "/customize";
+export const fieldsBasePath = "/fields";
 
-export const customizeTabs: readonly [CustomizeTab, ...CustomizeTab[]] = [
+export const fieldsTabs: readonly [FieldsTab, ...FieldsTab[]] = [
   { slug: "lists", label: "Lists", icon: ListIcon, Content: OptionListsTab },
   { slug: "colors", label: "Colors", icon: PaletteIcon, Content: ColorsTab },
 ];
 
-export function customizeTabPath(tab: CustomizeTab): string {
-  return `${customizeBasePath}/${tab.slug}`;
+export function fieldsTabPath(tab: FieldsTab): string {
+  return `${fieldsBasePath}/${tab.slug}`;
 }
 
-const nav = { label: "Customize tabs", items: customizeTabs.map((tab) => ({ label: tab.label, icon: tab.icon, to: customizeTabPath(tab) })) };
+const nav = { label: "Fields & lists tabs", items: fieldsTabs.map((tab) => ({ label: tab.label, icon: tab.icon, to: fieldsTabPath(tab) })) };
 
-export function CustomizePage({ tab }: { tab: CustomizeTab }) {
+export function FieldsPage({ tab }: { tab: FieldsTab }) {
   return (
-    <Page title="Customize" layout="config" nav={nav}>
+    <Page title="Fields & lists" layout="config" nav={nav}>
       <tab.Content />
     </Page>
   );

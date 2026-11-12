@@ -61,7 +61,7 @@ test("More opens a sheet with every other entry, and an entry there opens its pa
   fireEvent.click(within(await tabBar()).getByRole("button", { name: "More" }));
 
   const sheet = await screen.findByRole("dialog", { name: "More" });
-  expect(within(sheet).getAllByRole("link").map((link) => link.textContent)).toEqual(["Docs", "Stats", "Organizations", "Customize", "Settings"]);
+  expect(within(sheet).getAllByRole("link").map((link) => link.textContent)).toEqual(["Docs", "Stats", "Organizations", "Fields & lists", "Settings"]);
 
   fireEvent.click(within(sheet).getByRole("link", { name: "Stats" }));
 

@@ -1,8 +1,8 @@
-import { PaintbrushIcon } from "lucide-react";
+import { SlidersHorizontalIcon } from "lucide-react";
 import type { NavItem, PageRoute } from "../shell/nav";
-import { CustomizePage, type CustomizeTab, customizeBasePath, customizeTabPath, customizeTabs } from "./CustomizePage";
+import { FieldsPage, type FieldsTab, fieldsBasePath, fieldsTabPath, fieldsTabs } from "./FieldsPage";
 
-const tabPage = (tab: CustomizeTab): PageRoute => ({ path: customizeTabPath(tab), page: () => <CustomizePage tab={tab} /> });
-const [first, ...rest] = customizeTabs;
+const tabPage = (tab: FieldsTab): PageRoute => ({ path: fieldsTabPath(tab), page: () => <FieldsPage tab={tab} /> });
+const [first, ...rest] = fieldsTabs;
 
-export const customizeNavItem: NavItem = { path: customizeBasePath, label: "Customize", icon: PaintbrushIcon, pages: [tabPage(first), ...rest.map(tabPage)] };
+export const fieldsNavItem: NavItem = { path: fieldsBasePath, label: "Fields & lists", icon: SlidersHorizontalIcon, pages: [tabPage(first), ...rest.map(tabPage)] };

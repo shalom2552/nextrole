@@ -27,7 +27,7 @@ const messageOf = (failure: unknown) => (failure instanceof Error ? failure.mess
 
 // A list as its editor shows it: the saved list with every edit applied the moment it is made. Each edit (add, rename,
 // color, extra, reorder, delete) is its own save and undo step. Saves go one at a time, each built on the list as the
-// one before left it, so quick edits never undo each other. Used by the card on the Customize page and the dialog view.
+// one before left it, so quick edits never undo each other. Used by the card on the Fields & lists page and the dialog view.
 export function useOptionListDraft(definition: OptionListDefinition) {
   const list = useOptionList(definition);
   const saveList = useSaveOptionList(definition);

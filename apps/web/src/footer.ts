@@ -1,5 +1,5 @@
-import { customizeNavItem } from "./option-lists/nav";
+import { fieldsNavItem } from "./option-lists/nav";
 import { settingsNavItem } from "./settings/nav";
 import type { NavItem } from "./shell/nav";
 
-export const footerPages: readonly NavItem[] = [customizeNavItem, settingsNavItem];
+export const footerPages: readonly NavItem[] = [fieldsNavItem, settingsNavItem];
