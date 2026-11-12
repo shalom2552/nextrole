@@ -36,6 +36,7 @@ function fixtureType<const Slug extends string>(slug: Slug, singular: string, pl
     titleField: "name",
     fields: [{ key: "name", label: "Name", kind: "text" }],
     searchable: ["name"],
+    recordPage: { facts: [] },
     capabilities: { taggable: true, linkable: true, inNav },
   });
 }

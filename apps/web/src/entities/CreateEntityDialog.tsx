@@ -35,7 +35,7 @@ function CreateEntityView({ type }: { type: EntityType }) {
   const formId = useId();
 
   async function submit() {
-    const payload = draft.check(draft.shown, "create");
+    const payload = draft.check(draft.shown);
     if (!payload) return;
     setError(null);
     try {

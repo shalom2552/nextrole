@@ -1,17 +1,16 @@
-import { type EntityRecord, type EntityType, entityTitle } from "@jobtracker/shared";
+import { type EntityRecord, type EntityType, entityTitle, type FieldDefinition } from "@jobtracker/shared";
 import { useParams } from "@tanstack/react-router";
-import { EyeIcon, type LucideIcon, PencilIcon } from "lucide-react";
-import { useState } from "react";
+import type { LucideIcon } from "lucide-react";
+import { useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Action } from "../components/Actions";
-import { DiscardChangesDialog } from "../components/DiscardChangesDialog";
 import { Page } from "../components/Page";
-import { RecordHeader } from "../components/RecordHeader";
-import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
-import { useEntity, useUpdateEntity } from "./api";
-import { EntityDetailsCard } from "./EntityDetailsCard";
-import { EntityFormCard } from "./EntityFormCard";
+import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../components/RecordLayout";
+import { TitledCard } from "../components/TitledCard";
+import { useEntity } from "./api";
+import { EntityInlineField, useSaveEntityField } from "./EntityInlineField";
+import { webKindPart } from "./fields/kinds";
 import { listParent } from "./paths";
+import { recordPageFields } from "./record-page";
 import { useDeleteEntityAction } from "./use-delete-entity-action";
 
 export function EntityDetailPage({ type, icon }: { type: EntityType; icon: LucideIcon }) {
@@ -30,48 +29,48 @@ export function EntityDetailPage({ type, icon }: { type: EntityType; icon: Lucid
   return <RecordPage key={record.id} type={type} icon={icon} record={record} />;
 }
 
-// Opens read only, under its header; Edit turns the Details card into the form until Save, Cancel or View. The record's actions sit on that card.
+// Every value is edited in place and saves on its own; there is no edit mode. Each field sits where its type's
+// `recordPage` places it. Delete waits in the page bar's more menu.
 function RecordPage({ type, icon, record }: { type: EntityType; icon: LucideIcon; record: EntityRecord }) {
-  const update = useUpdateEntity(type);
   const remove = useDeleteEntityAction(type, record);
-  const [editing, setEditing] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const [confirmingView, setConfirmingView] = useState(false);
+  const save = useSaveEntityField(type, record.id);
+  const idPrefix = useId();
+  const { name, facts, notes, card } = recordPageFields(type);
 
-  const edit: Action = { label: "Edit", icon: PencilIcon, onClick: () => setEditing(true) };
-  const view: Action = { label: "View", icon: EyeIcon, onClick: () => (dirty ? setConfirmingView(true) : setEditing(false)) };
-
-  const title = entityTitle(type, record.values);
+  const inline = (field: FieldDefinition, placeholder?: string) => (
+    <EntityInlineField
+      id={`${idPrefix}-${field.key}`}
+      field={field}
+      value={record.values[field.key]}
+      placeholder={placeholder}
+      onSave={save}
+    />
+  );
+  const fact = (field: FieldDefinition) => (
+    <RecordFact key={field.key} label={field.label} htmlFor={`${idPrefix}-${field.key}`}>
+      {inline(field, field.label)}
+    </RecordFact>
+  );
 
   return (
-    <Page title={title} layout="record" parent={listParent(type)}>
-      <RecordHeader icon={icon} title={title} />
-      {editing ? (
-        <EntityFormCard
-          type={type}
-          mode="update"
-          values={record.values}
-          actions={[view, remove.action]}
-          onDirtyChange={setDirty}
-          onCancel={() => setEditing(false)}
-          onSave={async (values) => {
-            await update.mutateAsync({ id: record.id, values });
-            setEditing(false);
-          }}
-        />
-      ) : (
-        <EntityDetailsCard type={type} values={record.values} actions={[edit, remove.action]} />
-      )}
+    <Page title={entityTitle(type, record.values)} layout="record" parent={listParent(type)} actions={[{ ...remove.action, inMenu: true }]}>
+      <RecordLayout icon={icon} name={fact(name)} facts={facts.length > 0 ? facts.map(fact) : undefined} notes={notes && inline(notes, notes.label)}>
+        {card.length > 0 && (
+          <TitledCard title="Details" level={2}>
+            <RecordProperties>
+              {card.map((field) => {
+                const { placeholder = "Empty", wide } = webKindPart(field);
+                return (
+                  <RecordProperty key={field.key} label={field.label} htmlFor={`${idPrefix}-${field.key}`} wide={wide}>
+                    {inline(field, placeholder)}
+                  </RecordProperty>
+                );
+              })}
+            </RecordProperties>
+          </TitledCard>
+        )}
+      </RecordLayout>
       {remove.confirm}
-      <DiscardChangesDialog
-        open={confirmingView}
-        onKeepEditing={() => setConfirmingView(false)}
-        onDiscard={() => {
-          setConfirmingView(false);
-          setEditing(false);
-        }}
-      />
-      <UnsavedChangesGuard when={editing && dirty} />
     </Page>
   );
 }

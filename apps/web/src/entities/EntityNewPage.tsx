@@ -20,7 +20,6 @@ export function EntityNewPage({ type }: { type: EntityType }) {
     <Page title={newLabel(type)} layout="record" parent={listParent(type)}>
       <EntityFormCard
         type={type}
-        mode="create"
         values={empty}
         initialEdits={initialEdits}
         onDirtyChange={setDirty}

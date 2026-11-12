@@ -90,6 +90,7 @@ test("sections come from the registry: a list shows under every type that uses i
       titleField: "name",
       fields: [{ key: "name", label: "Name", kind: "text" }, ...fields],
       searchable: ["name"],
+      recordPage: { facts: [] },
       capabilities: { taggable: true, linkable: true, inNav: true },
     });
 

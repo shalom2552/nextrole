@@ -15,6 +15,8 @@ import { OptionListDialogView } from "./OptionListEditor";
 interface PickerBase {
   definition: OptionListDefinition;
   label: string;
+  // Shown while nothing is chosen.
+  placeholder?: string;
   className?: string;
 }
 
@@ -39,7 +41,7 @@ function matchesName(_value: string, search: string, keywords?: string[]): numbe
 }
 
 export function OptionPicker(props: OptionPickerProps) {
-  const { definition, label, className } = props;
+  const { definition, label, placeholder = "Choose...", className } = props;
   const list = useOptionList(definition);
   const addOption = useAddOption(definition);
   const hexOf = useOptionHex(definition);
@@ -98,7 +100,7 @@ export function OptionPicker(props: OptionPickerProps) {
             className={cn("h-auto min-h-picker w-full justify-between gap-icon-label py-picker-y text-body", className)}
           >
             <span className="flex min-w-0 flex-wrap gap-chips">
-              {chosen.length === 0 && <span className="text-muted-foreground">Choose...</span>}
+              {chosen.length === 0 && <span className="text-muted-foreground">{placeholder}</span>}
               {chosen.map((option) => (
                 <OptionBadge key={option.id} name={option.name} hex={hexOf(option.color)} />
               ))}

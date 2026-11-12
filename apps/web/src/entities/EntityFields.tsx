@@ -1,7 +1,6 @@
 import {
   type EntityType,
   type EntityValues,
-  type EntityWriteMode,
   type FieldDefinition,
   parseEntityValues,
 } from "@jobtracker/shared";
@@ -38,9 +37,9 @@ export function useEntityDraft(type: EntityType, fields: readonly FieldDefinitio
       setEdits({});
       setErrors({});
     },
-    // The payload when it parses; otherwise its errors show by their fields.
-    check(payload: EntityValues, mode: EntityWriteMode): EntityValues | null {
-      const parsed = parseEntityValues(type, payload, mode);
+    // The new record's values when they parse; otherwise their errors show by their fields.
+    check(payload: EntityValues): EntityValues | null {
+      const parsed = parseEntityValues(type, payload, "create");
       if (parsed.ok) return payload;
       setErrors(parsed.errors);
       return null;

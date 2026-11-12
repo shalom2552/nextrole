@@ -21,6 +21,7 @@ const people = defineEntityType({
     { key: "colors", label: "Colors", kind: "multiOption", list: "palette" },
   ],
   searchable: ["name"],
+  recordPage: { facts: [] },
   capabilities: { taggable: true, linkable: true, inNav: true },
 });
 

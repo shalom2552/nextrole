@@ -9,6 +9,7 @@ const fixtureTypes = [
     titleField: "name",
     fields: [{ key: "name", label: "Name", kind: "text" }],
     searchable: ["name"],
+    recordPage: { facts: [] },
     capabilities: { taggable: true, linkable: true, inNav: true },
   }),
   defineEntityType({
@@ -17,6 +18,7 @@ const fixtureTypes = [
     titleField: "name",
     fields: [{ key: "name", label: "Name", kind: "text" }],
     searchable: ["name"],
+    recordPage: { facts: [] },
     capabilities: { taggable: true, linkable: true, inNav: true },
   }),
 ] as const;
@@ -47,6 +49,7 @@ test("title and searchable fields must be declared fields", () => {
     titleField: "title",
     fields: [{ key: "roleTitle", label: "Role title", kind: "text" }],
     searchable: ["roleTitle"],
+    recordPage: { facts: [] },
   });
 
   defineEntityType({
@@ -55,6 +58,27 @@ test("title and searchable fields must be declared fields", () => {
     fields: [{ key: "roleTitle", label: "Role title", kind: "text" }],
     // @ts-expect-error searchable field not among the fields
     searchable: ["roleTitle", "salary"],
+    recordPage: { facts: [] },
+  });
+});
+
+test("a record page places only declared fields", () => {
+  defineEntityType({
+    ...shapeBase,
+    titleField: "roleTitle",
+    fields: [{ key: "roleTitle", label: "Role title", kind: "text" }],
+    searchable: ["roleTitle"],
+    // @ts-expect-error a fact not among the fields
+    recordPage: { facts: ["salary"] },
+  });
+
+  defineEntityType({
+    ...shapeBase,
+    titleField: "roleTitle",
+    fields: [{ key: "roleTitle", label: "Role title", kind: "text" }],
+    searchable: ["roleTitle"],
+    // @ts-expect-error notes not among the fields
+    recordPage: { facts: [], notes: "notes" },
   });
 });
 
@@ -69,6 +93,7 @@ test("only date fields take a date role", () => {
       { key: "salary", label: "Salary", kind: "number", role: "start" },
     ],
     searchable: ["roleTitle"],
+    recordPage: { facts: [] },
   });
 
   expect(type.fields).toHaveLength(3);
@@ -90,6 +115,7 @@ test("option fields name their Option list; other fields cannot", () => {
       { key: "notes", label: "Notes", kind: "longText", list: "palette" },
     ],
     searchable: ["roleTitle"],
+    recordPage: { facts: [] },
   });
 
   expect(type.fields).toHaveLength(6);
@@ -108,6 +134,7 @@ test("rich-text fields take neither a role nor a list", () => {
       { key: "brief", label: "Brief", kind: "richText", list: "palette" },
     ],
     searchable: ["roleTitle", "notes"],
+    recordPage: { facts: [] },
   });
 
   expect(type.fields).toHaveLength(4);
@@ -126,6 +153,7 @@ test("only date fields take a time; relation fields wait for their target (#12)"
       { key: "employer", label: "Employer", kind: "relation" },
     ],
     searchable: ["roleTitle"],
+    recordPage: { facts: [] },
   });
 
   expect(type.fields).toHaveLength(4);

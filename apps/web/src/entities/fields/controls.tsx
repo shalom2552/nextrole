@@ -15,8 +15,10 @@ export interface FieldControlProps<K extends DeclaredFieldKind> {
   field: FieldOfKind<K>;
   value: unknown;
   invalid: boolean;
-  // Hint shown in an empty box; from the kind part.
+  // Hint shown in an empty box: the kind part's, or the place's own (a record's page).
   placeholder?: string;
+  // The id of the message explaining an invalid value, while there is one.
+  describedBy?: string;
   onChange: (value: unknown) => void;
 }
 
@@ -26,21 +28,37 @@ export type FieldControl<K extends DeclaredFieldKind> = (props: FieldControlProp
 const fromText = (text: string) => (text === "" ? null : text);
 const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
-export function TextControl({ id, value, invalid, placeholder, onChange }: FieldControlProps<"text">) {
-  return <Input id={id} value={asText(value)} placeholder={placeholder} aria-invalid={invalid || undefined} onChange={(event) => onChange(fromText(event.target.value))} />;
-}
-
-export function LongTextControl({ id, value, invalid, placeholder, onChange }: FieldControlProps<"longText">) {
+export function TextControl({ id, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"text">) {
   return (
-    <Textarea id={id} value={asText(value)} placeholder={placeholder} aria-invalid={invalid || undefined} onChange={(event) => onChange(fromText(event.target.value))} />
+    <Input
+      id={id}
+      value={asText(value)}
+      placeholder={placeholder}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
+      onChange={(event) => onChange(fromText(event.target.value))}
+    />
   );
 }
 
-export function RichTextControl({ field, value, onChange }: FieldControlProps<"richText">) {
-  return <RichTextEditor label={field.label} value={(value as RichTextDoc | null) ?? null} onChange={onChange} />;
+export function LongTextControl({ id, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"longText">) {
+  return (
+    <Textarea
+      id={id}
+      value={asText(value)}
+      placeholder={placeholder}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
+      onChange={(event) => onChange(fromText(event.target.value))}
+    />
+  );
 }
 
-export function NumberControl({ id, value, invalid, onChange }: FieldControlProps<"number">) {
+export function RichTextControl({ field, value, placeholder, onChange }: FieldControlProps<"richText">) {
+  return <RichTextEditor label={field.label} value={(value as RichTextDoc | null) ?? null} placeholder={placeholder} onChange={onChange} />;
+}
+
+export function NumberControl({ id, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"number">) {
   return (
     <Input
       id={id}
@@ -48,7 +66,9 @@ export function NumberControl({ id, value, invalid, onChange }: FieldControlProp
       inputMode="decimal"
       className="w-input-number"
       value={typeof value === "number" && !Number.isNaN(value) ? String(value) : ""}
+      placeholder={placeholder}
       aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
       onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
     />
   );
@@ -64,7 +84,7 @@ function localDateTime(value: unknown): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function DateControl({ id, field, value, invalid, onChange }: FieldControlProps<"date">) {
+export function DateControl({ id, field, value, invalid, describedBy, onChange }: FieldControlProps<"date">) {
   if (field.time) {
     return (
       <Input
@@ -73,6 +93,7 @@ export function DateControl({ id, field, value, invalid, onChange }: FieldContro
         className="w-input-datetime"
         value={localDateTime(value)}
         aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         onChange={(event) => onChange(event.target.value === "" ? null : new Date(event.target.value).toISOString())}
       />
     );
@@ -84,13 +105,22 @@ export function DateControl({ id, field, value, invalid, onChange }: FieldContro
       className="w-input-date"
       value={asText(value)}
       aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
       onChange={(event) => onChange(fromText(event.target.value))}
     />
   );
 }
 
-export function CheckboxControl({ id, value, invalid, onChange }: FieldControlProps<"checkbox">) {
-  return <Checkbox id={id} checked={value === true} aria-invalid={invalid || undefined} onCheckedChange={(checked) => onChange(checked === true)} />;
+export function CheckboxControl({ id, value, invalid, describedBy, onChange }: FieldControlProps<"checkbox">) {
+  return (
+    <Checkbox
+      id={id}
+      checked={value === true}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
+      onCheckedChange={(checked) => onChange(checked === true)}
+    />
+  );
 }
 
 interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone"> {
@@ -100,7 +130,7 @@ interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone">
 }
 
 // A text input with a button that opens the address (site, mail, call) once it is valid.
-function ContactInput({ id, field, value, invalid, placeholder, onChange, type, icon: Icon, action }: ContactInputProps) {
+function ContactInput({ id, field, value, invalid, placeholder, describedBy, onChange, type, icon: Icon, action }: ContactInputProps) {
   const parsed = parseFieldValue(field, value);
   const href = parsed.ok && typeof parsed.value === "string" ? contactHref(field.kind, parsed.value) : null;
   return (
@@ -111,6 +141,7 @@ function ContactInput({ id, field, value, invalid, placeholder, onChange, type, 
         placeholder={placeholder}
         value={asText(value)}
         aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         onChange={(event) => onChange(fromText(event.target.value))}
       />
       {href && (
@@ -138,22 +169,24 @@ export function PhoneControl(props: FieldControlProps<"phone">) {
   return <ContactInput {...props} type="tel" icon={PhoneIcon} action="Call" />;
 }
 
-export function SingleOptionControl({ field, value, onChange }: FieldControlProps<"singleOption">) {
+export function SingleOptionControl({ field, value, placeholder, onChange }: FieldControlProps<"singleOption">) {
   return (
     <OptionPicker
       definition={optionListDefinition(field.list)}
       label={field.label}
+      placeholder={placeholder}
       value={typeof value === "string" ? value : null}
       onChange={onChange}
     />
   );
 }
 
-export function MultiOptionControl({ field, value, onChange }: FieldControlProps<"multiOption">) {
+export function MultiOptionControl({ field, value, placeholder, onChange }: FieldControlProps<"multiOption">) {
   return (
     <OptionPicker
       definition={optionListDefinition(field.list)}
       label={field.label}
+      placeholder={placeholder}
       multiple
       value={Array.isArray(value) ? value : []}
       onChange={onChange}

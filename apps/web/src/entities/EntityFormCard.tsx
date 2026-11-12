@@ -1,41 +1,29 @@
-import type { EntityType, EntityValues, EntityWriteMode } from "@jobtracker/shared";
+import type { EntityType, EntityValues } from "@jobtracker/shared";
 import { useEffect, useState } from "react";
-import type { Action } from "../components/Actions";
 import { CardSaveFooter } from "../components/CardSaveFooter";
 import { TitledCard } from "../components/TitledCard";
 import { EntityFields, useEntityDraft } from "./EntityFields";
 
 interface EntityFormCardProps {
   type: EntityType;
-  // "create" sends every field; "update" sends only the fields that changed.
-  mode: EntityWriteMode;
   values: EntityValues;
   initialEdits?: EntityValues;
   onSave: (values: EntityValues) => Promise<unknown>;
   onDirtyChange: (dirty: boolean) => void;
-  // Replaces Cancel's reset, and works without edits: for pages Cancel leaves.
-  onCancel?: () => void;
-  actions?: readonly Action[];
+  // Leaves the form; works without edits.
+  onCancel: () => void;
 }
 
-// Every field of a record in one card, saved with Save.
-export function EntityFormCard({ type, mode, values, initialEdits, onSave, onDirtyChange, onCancel, actions }: EntityFormCardProps) {
+// Every field of a new record in one card, created with Save.
+export function EntityFormCard({ type, values, initialEdits, onSave, onDirtyChange, onCancel }: EntityFormCardProps) {
   const draft = useEntityDraft(type, type.fields, values, initialEdits);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => onDirtyChange(draft.dirty), [draft.dirty, onDirtyChange]);
-  // Closing the card (Cancel or Save on a record's page) drops its edits.
-  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
-
-  function cancel() {
-    if (onCancel) return onCancel();
-    draft.reset();
-    setSaveError(null);
-  }
 
   async function save() {
-    const payload = draft.check(mode === "create" ? draft.shown : draft.changed, mode);
+    const payload = draft.check(draft.shown);
     if (!payload) return;
     setSaving(true);
     setSaveError(null);
@@ -53,17 +41,7 @@ export function EntityFormCard({ type, mode, values, initialEdits, onSave, onDir
     <TitledCard
       title="Details"
       level={2}
-      actions={actions}
-      footer={
-        <CardSaveFooter
-          dirty={draft.dirty}
-          saving={saving}
-          error={saveError}
-          cancelEnabled={onCancel ? !saving : undefined}
-          onCancel={cancel}
-          onSave={save}
-        />
-      }
+      footer={<CardSaveFooter dirty={draft.dirty} saving={saving} error={saveError} cancelEnabled={!saving} onCancel={onCancel} onSave={save} />}
     >
       <EntityFields fields={type.fields} values={draft.shown} errors={draft.errors} onChange={draft.edit} columns={2} />
     </TitledCard>

@@ -51,12 +51,20 @@ export interface EntityCapabilities {
   inNav: boolean;
 }
 
+// Where a record's page shows each field: the title field as its name, `facts` on the line under the name, `notes`
+// (a rich-text field) in the box below, and every other field in the fields card, in declared order.
+export interface RecordPagePlacement<Key extends string = string> {
+  facts: readonly Key[];
+  notes?: Key;
+}
+
 export interface EntityType<Slug extends string = string, Key extends string = string> {
   slug: Slug;
   labels: EntityLabels;
   titleField: NoInfer<Key>;
   fields: readonly FieldDefinition<Key>[];
   searchable: readonly NoInfer<Key>[];
+  recordPage: RecordPagePlacement<NoInfer<Key>>;
   capabilities: EntityCapabilities;
 }
 

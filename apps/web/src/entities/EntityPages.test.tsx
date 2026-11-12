@@ -54,13 +54,25 @@ async function openAcme() {
   await openList();
   fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
   await screen.findByRole("heading", { level: 1, name: "Acme" });
-  return screen.getByRole("region", { name: "Details" });
+  await screen.findByText("Employer");
 }
 
-async function editAcme() {
-  await openAcme();
-  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-  return screen.getByRole("region", { name: "Details" });
+const box = (name: string) => screen.getByRole("textbox", { name }) as HTMLInputElement;
+
+// Types into a field edited in place, as a person would: focus, then the new text.
+function typeInto(name: string, text: string) {
+  act(() => box(name).focus());
+  fireEvent.change(box(name), { target: { value: text } });
+}
+
+async function openMoreMenu() {
+  const bar = screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement;
+  fireEvent.pointerDown(within(bar).getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false });
+  return screen.findByRole("menu");
+}
+
+async function deleteFromMenu() {
+  fireEvent.click(within(await openMoreMenu()).getByRole("menuitem", { name: "Delete" }));
 }
 
 // The toast showing `message`.
@@ -75,13 +87,6 @@ function shownText(element: Element): string {
   const copy = element.cloneNode(true) as Element;
   for (const hidden of copy.querySelectorAll("[aria-hidden]")) hidden.remove();
   return copy.textContent ?? "";
-}
-
-// Each field of the read-only Details card as label and value.
-function shownFields(details: HTMLElement) {
-  return within(details)
-    .getAllByRole("term")
-    .map((term) => [term.textContent, shownText(term.nextElementSibling as Element)]);
 }
 
 async function pickOption(label: string, name: string) {
@@ -244,46 +249,107 @@ test("Cancel on the full form asks first when something was typed", async () => 
   expect(api.writes).toEqual([]);
 });
 
-test("the record opens read only, every field shown, empty ones as Empty", async () => {
-  const details = await openAcme();
+test("a record's page: the name and its facts in the header, the notes box, then the other fields in Details", async () => {
+  await openAcme();
 
-  expect(within(details).queryByRole("textbox")).toBeNull();
-  expect(within(details).queryByRole("button", { name: "Save" })).toBeNull();
-  await within(details).findByText("Employer");
-  expect(shownFields(details)).toEqual([
-    ["Name", "Acme"],
-    ["Types", "Employer"],
-    ["Website", "acme.com"],
-    ["LinkedIn page", "Empty"],
-    ["Location", "Tel Aviv"],
-    ["Notes", "Empty"],
+  expect(box("Name").value).toBe("Acme");
+  expect(screen.getByRole("combobox", { name: "Types" }).textContent).toContain("Employer");
+  expect(box("Location").value).toBe("Tel Aviv");
+  expect(box("Website").value).toBe("https://acme.com");
+  expect(screen.getByRole("textbox", { name: "Notes" })).toBeDefined();
+  const details = screen.getByRole("region", { name: "Details" });
+  expect(within(details).getAllByRole("textbox")).toHaveLength(1);
+  expect(within(details).getByRole("textbox", { name: "LinkedIn page" }).getAttribute("placeholder")).toBe("https://…");
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+});
+
+test("an empty value hints at what it holds: a fact its label, a Details field its kind's hint or Empty", async () => {
+  setup([bootcamp]);
+  await openList();
+  fireEvent.click(await screen.findByRole("link", { name: "Bootcamp" }));
+  await screen.findByRole("heading", { level: 1, name: "Bootcamp" });
+
+  expect(box("Location").getAttribute("placeholder")).toBe("Location");
+  expect(box("Website").getAttribute("placeholder")).toBe("Website");
+  expect(box("LinkedIn page").getAttribute("placeholder")).toBe("https://…");
+});
+
+test("a typed value saves alone on Enter, with no Undo in its toast", async () => {
+  await openAcme();
+
+  typeInto("Location", "Haifa");
+  expect(api.writes).toEqual([]);
+  fireEvent.keyDown(box("Location"), { key: "Enter" });
+
+  const toast = toastOf(await screen.findByText('Edited Organization "Acme"'));
+  expect(within(toast).queryByRole("button", { name: "Undo" })).toBeNull();
+  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { location: "Haifa" } }]);
+  expect(box("Location").value).toBe("Haifa");
+});
+
+test("a typed value saves on leaving the field", async () => {
+  await openAcme();
+
+  typeInto("Location", "Haifa");
+  act(() => box("Location").blur());
+
+  await screen.findByText('Edited Organization "Acme"');
+  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { location: "Haifa" } }]);
+});
+
+test("Escape puts the saved value back and sends nothing", async () => {
+  await openAcme();
+
+  typeInto("Location", "Haifa");
+  fireEvent.keyDown(box("Location"), { key: "Escape" });
+  act(() => box("Location").blur());
+
+  expect(box("Location").value).toBe("Tel Aviv");
+  expect(api.writes).toEqual([]);
+});
+
+test("the name saves in place and the page bar follows it", async () => {
+  await openAcme();
+
+  typeInto("Name", "Acme Labs");
+  fireEvent.keyDown(box("Name"), { key: "Enter" });
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Acme Labs" })).toBeDefined();
+  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]);
+});
+
+test("an invalid value shows its error at the field and is not sent", async () => {
+  await openAcme();
+
+  typeInto("Website", "ftp://acme");
+  fireEvent.keyDown(box("Website"), { key: "Enter" });
+  expect(await screen.findByText("Website must be a web address like https://example.com.")).toBeDefined();
+  expect(box("Website").getAttribute("aria-invalid")).toBe("true");
+
+  typeInto("Name", "");
+  fireEvent.keyDown(box("Name"), { key: "Enter" });
+  expect(await screen.findByText("Name is required.")).toBeDefined();
+  expect(api.writes).toEqual([]);
+});
+
+test("a choice saves at once", async () => {
+  await openAcme();
+
+  fireEvent.click(screen.getByRole("combobox", { name: "Types" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Course" }));
+
+  await screen.findByText('Edited Organization "Acme"');
+  expect(api.writes).toEqual([
+    { method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { types: [employer.id, course.id] } },
   ]);
-  const site = within(details).getByRole("link", { name: "acme.com" });
-  expect(site.getAttribute("href")).toBe("https://acme.com");
-  expect(site.getAttribute("target")).toBe("_blank");
-  expect(site.getAttribute("title")).toBe("https://acme.com");
 });
 
-test("the URL input hints at the address to type; a text input hints nothing", async () => {
-  const details = await editAcme();
+test("Delete waits in the page bar's more menu, not on the page", async () => {
+  await openAcme();
 
-  expect(within(details).getByRole("textbox", { name: "Website" }).getAttribute("placeholder")).toBe("https://…");
-  expect(within(details).getByRole("textbox", { name: "Location" }).getAttribute("placeholder")).toBeNull();
-});
-
-test("Edit and Delete sit on the Details card, not the page bar; Delete stays there while editing", async () => {
-  const details = await openAcme();
-  const bar = screen.getByRole("heading", { level: 1, name: "Acme" }).closest("header") as HTMLElement;
-
-  expect(within(details).getByRole("button", { name: "Edit" })).toBeDefined();
-  expect(within(details).getByRole("button", { name: "Delete" })).toBeDefined();
-  expect(within(bar).queryByRole("button", { name: "Edit" })).toBeNull();
-  expect(within(bar).queryByRole("button", { name: "Delete" })).toBeNull();
-
-  fireEvent.click(within(details).getByRole("button", { name: "Edit" }));
-  const form = screen.getByRole("region", { name: "Details" });
-  expect(within(form).getByRole("button", { name: "Delete" })).toBeDefined();
-  expect(within(bar).queryByRole("button", { name: "Delete" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  expect(within(await openMoreMenu()).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete"]);
 });
 
 test("the record's breadcrumb links back to the list", async () => {
@@ -296,115 +362,10 @@ test("the record's breadcrumb links back to the list", async () => {
   expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
 });
 
-test("fields sit in two columns; rich text takes both, in view and edit alike", async () => {
-  const details = await openAcme();
-  const wide = (region: HTMLElement) =>
-    [...region.querySelectorAll(`[class~="${wideField}"]`)].map((item) => item.querySelector("dt, label, [data-slot=field-label]")?.textContent);
-
-  expect(wide(details)).toEqual(["Notes"]);
-  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-  expect(wide(screen.getByRole("region", { name: "Details" }))).toEqual(["Notes"]);
-});
-
-test("Edit shows the form with View in Edit's place; Cancel returns to the read-only card", async () => {
-  const details = await editAcme();
-
-  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
-  expect(within(details).getByRole("button", { name: "View" })).toBeDefined();
-  const location = within(details).getByRole("textbox", { name: "Location" });
-  fireEvent.change(location, { target: { value: "Haifa" } });
-  fireEvent.click(within(details).getByRole("button", { name: "Cancel" }));
-
-  const view = screen.getByRole("region", { name: "Details" });
-  expect(within(view).queryByRole("textbox")).toBeNull();
-  expect(within(view).getByText("Tel Aviv")).toBeDefined();
-  expect(screen.getByRole("button", { name: "Edit" })).toBeDefined();
-  expect(api.writes).toEqual([]);
-});
-
-test("View with no changes returns to the read-only card at once", async () => {
-  const details = await editAcme();
-
-  fireEvent.click(within(details).getByRole("button", { name: "View" }));
-
-  const view = screen.getByRole("region", { name: "Details" });
-  expect(within(view).queryByRole("textbox")).toBeNull();
-  expect(within(view).getByRole("button", { name: "Edit" })).toBeDefined();
-  expect(screen.queryByRole("alertdialog")).toBeNull();
-});
-
-test("View with changes asks first; Keep editing keeps them, Discard returns to the read-only card without sending", async () => {
-  const details = await editAcme();
-  fireEvent.change(within(details).getByRole("textbox", { name: "Location" }), { target: { value: "Haifa" } });
-
-  fireEvent.click(within(details).getByRole("button", { name: "View" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
-  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-  expect(within(details).getByRole("textbox", { name: "Location" })).toHaveProperty("value", "Haifa");
-
-  fireEvent.click(within(details).getByRole("button", { name: "View" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
-
-  const view = screen.getByRole("region", { name: "Details" });
-  await waitFor(() => expect(within(view).queryByRole("textbox")).toBeNull());
-  expect(within(view).getByText("Tel Aviv")).toBeDefined();
-  expect(within(view).getByRole("button", { name: "Edit" })).toBeDefined();
-  expect(api.writes).toEqual([]);
-});
-
-test("an edit waits for Save, sends only what changed, then returns to the read-only card", async () => {
-  const details = await editAcme();
-  const save = within(details).getByRole("button", { name: "Save" });
-  expect(save).toHaveProperty("disabled", true);
-  expect(within(details).getByRole("textbox", { name: "Website" })).toHaveProperty("value", "https://acme.com");
-
-  fireEvent.change(within(details).getByRole("textbox", { name: "Location" }), { target: { value: "Haifa" } });
-  expect(api.writes).toEqual([]);
-  fireEvent.click(save);
-
-  const toast = toastOf(await screen.findByText('Edited Organization "Acme"'));
-  expect(within(toast).queryByRole("button", { name: "Undo" })).toBeNull();
-  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { location: "Haifa" } }]);
-  const view = screen.getByRole("region", { name: "Details" });
-  expect(await within(view).findByText("Haifa")).toBeDefined();
-  expect(within(view).queryByRole("textbox")).toBeNull();
-});
-
-test("after a save, leaving the page does not ask", async () => {
-  const details = await editAcme();
-  fireEvent.change(within(details).getByRole("textbox", { name: "Location" }), { target: { value: "Haifa" } });
-  fireEvent.click(within(details).getByRole("button", { name: "Save" }));
-  await screen.findByText('Edited Organization "Acme"');
-
-  fireEvent.click(within(screen.getByRole("group", { name: "Collections" })).getByRole("link", { name: "Organizations" }));
-
-  expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
-  expect(screen.queryByRole("alertdialog")).toBeNull();
-});
-
-test("leaving while editing with changes asks first", async () => {
-  const details = await editAcme();
-  fireEvent.change(within(details).getByRole("textbox", { name: "Location" }), { target: { value: "Haifa" } });
-
-  fireEvent.click(within(screen.getByRole("group", { name: "Collections" })).getByRole("link", { name: "Organizations" }));
-
-  expect(await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" })).toBeDefined();
-});
-
-test("an invalid edit shows its error by the field and is not sent", async () => {
-  const details = await editAcme();
-
-  fireEvent.change(within(details).getByRole("textbox", { name: "Website" }), { target: { value: "ftp://acme" } });
-  fireEvent.click(within(details).getByRole("button", { name: "Save" }));
-
-  expect(await within(details).findByText("Website must be a web address like https://example.com.")).toBeDefined();
-  expect(api.writes).toEqual([]);
-});
-
 test("Delete removes an Organization nothing points at, with a toast whose Undo undoes it", async () => {
   await openAcme();
 
-  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  await deleteFromMenu();
 
   await screen.findByRole("heading", { level: 1, name: "Organizations" });
   const toast = toastOf(await screen.findByText('Deleted Organization "Acme"'));
@@ -414,12 +375,12 @@ test("Delete removes an Organization nothing points at, with a toast whose Undo 
 });
 
 test("a new toast replaces the last one", async () => {
-  const details = await editAcme();
-  fireEvent.change(within(details).getByRole("textbox", { name: "Location" }), { target: { value: "Haifa" } });
-  fireEvent.click(within(details).getByRole("button", { name: "Save" }));
+  await openAcme();
+  typeInto("Location", "Haifa");
+  fireEvent.keyDown(box("Location"), { key: "Enter" });
   await screen.findByText('Edited Organization "Acme"');
 
-  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  await deleteFromMenu();
 
   expect(await screen.findByText('Deleted Organization "Acme"')).toBeDefined();
   await waitFor(() => expect(screen.queryByText('Edited Organization "Acme"')).toBeNull());
@@ -429,17 +390,32 @@ test("Delete asks first when other records point at the Organization", async () 
   setup([acme], { [acme.id]: 2 });
   await openAcme();
 
-  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  await deleteFromMenu();
   const confirm = await screen.findByRole("alertdialog", { name: 'Delete "Acme"?' });
   expect(within(confirm).getByText("2 records point at it and will change with it.")).toBeDefined();
   fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
   expect(api.writes).toEqual([]);
 
-  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await deleteFromMenu();
   fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
 
   await screen.findByRole("heading", { level: 1, name: "Organizations" });
   expect(api.writes).toHaveLength(1);
+});
+
+test("the full form hints at the address to type in a URL input, and nothing in a text input", async () => {
+  const details = await openNewPage();
+
+  expect(within(details).getByRole("textbox", { name: "Website" }).getAttribute("placeholder")).toBe("https://…");
+  expect(within(details).getByRole("textbox", { name: "Location" }).getAttribute("placeholder")).toBeNull();
+});
+
+test("the full form's fields sit in two columns; rich text takes both", async () => {
+  const details = await openNewPage();
+
+  const wide = [...details.querySelectorAll(`[class~="${wideField}"]`)].map((item) => item.querySelector("label, [data-slot=field-label]")?.textContent);
+  expect(wide).toEqual(["Notes"]);
 });
 
 test("a record that no longer exists says so", async () => {
