@@ -334,6 +334,17 @@
     --spacing-option-badge: 9rem;
     --spacing-option-add-y: 0.625rem;
     --spacing-option-add: 17.5rem;
+    /* A checkbox: its border, its check, and its corner. A switch: its track, its knob, and the knob's gap to the track's
+       end (the knob travels the track less the knob and both gaps). */
+    --spacing-checkbox-border: 1.5px;
+    --spacing-checkbox-check: 0.6875rem;
+    --radius-checkbox: 0.25rem;
+    --spacing-switch-width: 1.875rem;
+    --spacing-switch-height: 1.125rem;
+    --spacing-switch-knob: 0.875rem;
+    --spacing-switch-inset: 0.125rem;
+    --color-switch-knob: #fff;
+    --shadow-switch-knob: 0 1px 2px rgba(0, 0, 0, 0.3);
     /* A link's trailing icon (`UrlLink`) and its gap to the text. */
     --spacing-icon: 0.875rem;
     --spacing-inline: 0.25rem;
@@ -555,6 +566,50 @@
     height: var(--spacing-icon);
     color: var(--primary-ink);
     stroke-width: 2.5;
+}
+
+/* A checkbox is a bordered square that fills with the accent when checked, and a switch a pill whose knob slides; both
+   unlayered so they win over the generated pieces' classes. An invalid or focused unchecked box keeps its own border. */
+[data-slot="checkbox"] {
+    border-width: var(--spacing-checkbox-border);
+    border-radius: var(--radius-checkbox);
+    background-color: transparent;
+    transition: none;
+}
+[data-slot="checkbox"][data-state="unchecked"]:not([aria-invalid="true"], :focus-visible) {
+    border-color: var(--rule-strong);
+}
+[data-slot="checkbox"][data-state="checked"] {
+    border-color: var(--primary);
+    background-color: var(--primary);
+}
+[data-slot="checkbox-indicator"] svg {
+    width: var(--spacing-checkbox-check);
+    height: var(--spacing-checkbox-check);
+    stroke-width: 3;
+}
+[data-slot="switch"][data-size="default"] {
+    width: var(--spacing-switch-width);
+    height: var(--spacing-switch-height);
+    border-width: 0;
+    background-color: var(--rule-strong);
+    transition-property: background-color;
+    transition-timing-function: ease;
+}
+[data-slot="switch"][data-size="default"][data-state="checked"] {
+    background-color: var(--primary);
+}
+[data-slot="switch"][data-size="default"] > [data-slot="switch-thumb"] {
+    width: var(--spacing-switch-knob);
+    height: var(--spacing-switch-knob);
+    margin-left: var(--spacing-switch-inset);
+    background-color: var(--color-switch-knob);
+    box-shadow: var(--shadow-switch-knob);
+    translate: 0;
+    transition-timing-function: ease;
+}
+[data-slot="switch"][data-size="default"] > [data-slot="switch-thumb"][data-state="checked"] {
+    translate: calc(var(--spacing-switch-width) - var(--spacing-switch-knob) - 2 * var(--spacing-switch-inset));
 }
 
 /* Rich text edited in place keeps its box but hides its toolbar until focused, then shows it under the text, so the
