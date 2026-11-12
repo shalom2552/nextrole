@@ -7,6 +7,22 @@ The user is not a web designer or developer, and often names a solution when the
 - If a request has a clearly better way or a real downside (phone use, accessibility, existing patterns), say so before building: the problem, the alternative, why. Once, in plain words, then build what the user decides. (user)
 - Taste calls with no downside: just build them.
 - Background agents put the concern in their report.
+- Answer first, briefly. Multi-step answers as numbered steps.
+
+## Code
+
+- Strict YAGNI: build only what was asked. No unasked features or boilerplate.
+- Comments say why, only when the code can't: a trap, an ordering constraint, a workaround, a lint-ignore reason. Never what a function, prop or variable does. (user)
+
+## Writing
+
+- Commits, PRs and docs: short, plain, human. No em dashes, emojis or AI buzzwords. (user)
+
+## Safety
+
+- Git is read-only unless the user asks: no commits, branches, resets or pushes without it. (user)
+- Never delete files, drop databases or overwrite data without asking. (user)
+- Never run sudo; ask the user to run it.
 
 ## Wiki
 
