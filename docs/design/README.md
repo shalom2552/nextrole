@@ -4,7 +4,7 @@ A clickable prototype of the whole app, made in Claude Design. It shows how the 
 
 ## How to treat it
 
-- Loose reference, not a spec. Take the look, layout and behavior; improve on them and fill the gaps they miss.
+- Match the look of every piece we build: cards, controls, hints, spacing. Behavior and layout may differ where a wiki decision says so; improve only where it is clearly better, and say so.
 - The wiki's decisions (`wiki/decisions.md`) and the user win over it.
 - Write app code fresh. The prototype code is buggy; read it only to understand intended behavior.
 - Read-only: the folder stays exactly as exported. Record anything you learn from it in the wiki.
