@@ -148,11 +148,13 @@ Date: 2026-11-11 · Status: accepted
 - Why: caching, refetch and invalidation in one place; undo (decisions D15) refreshes every screen by invalidating all queries. (user)
 - Rejected: a hand-rolled "data changed" event, because each entity would wire its own refetch.
 
-## D24 The change journal is captured by one generic Postgres trigger; undo is a stack without redo
+## D24 The change journal is captured by one generic Postgres trigger; undo is a stack with linear redo
 Date: 2026-11-11 · Status: accepted
 - A row trigger on every journaled table writes before and after JSON into `change_rows`, keyed by a transaction-local change id the api sets. Why: it sees writes Postgres makes itself (cascades, SET NULL), which the api never sees. (user)
 - Triggers are attached by the api after migrations, to every table in `schema.ts`. Why: no per-table SQL (as decisions D20), and a new table cannot be missed.
-- Undo restores the exact before state, `updated_at` included, and is refused when any affected row changed since. A toast's Undo (where decisions D57 offers it) undoes its own change; Ctrl+Z undoes the latest not yet undone. No redo. (user)
+- Undo restores the exact before state, `updated_at` included, and is refused when any affected row changed since. A toast's Undo (where decisions D57 offers it) undoes its own change; Ctrl+Z undoes the latest not yet undone. (user)
+- Ctrl+Shift+Z redoes the last change undone, writing its after state back under the same check; linear, not a tree: a new change puts every change undone before it out of reach. (user) The change keeps its journal row and place, so undo and redo walk one stack.
+- Rejected: an undo tree, because redo should stay linear. (user)
 - Rejected: journaling in api code, because cascades would have to be re-implemented per entity and a missed child would be lost on undo. (user)
 - Rejected: deferrable foreign keys to undo in reverse journal order, because Drizzle cannot declare them; undo orders by foreign key rank instead.
 
