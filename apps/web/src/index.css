@@ -243,6 +243,7 @@
     --spacing-picker-chevron: 0.8125rem;
     --spacing-picker-menu: 13.75rem;
     --spacing-picker-menu-max: 20rem;
+    --spacing-record-menu: 14.375rem;
     --spacing-menu-pad: 0.25rem;
     --spacing-picker-list: 19.875rem;
     --radius-menu: 0.625rem;
@@ -566,6 +567,33 @@
     height: var(--spacing-icon);
     color: var(--primary-ink);
     stroke-width: 2.5;
+}
+
+/* A menu of actions draws as the option picker's menu: the same surface, corner and padding, rows with the same height,
+   padding and corner, a small icon set back, and a hover that stays neutral on a destructive row too. The record's menu
+   is a fixed width. Unlayered, so it wins over the generated pieces' classes. */
+:is([data-slot="dropdown-menu-content"], [data-slot="context-menu-content"]) {
+    min-width: var(--spacing-picker-menu);
+    padding: var(--spacing-menu-pad);
+    border-radius: var(--radius-menu);
+    --tw-ring-shadow: 0 0 #0000;
+}
+[data-slot="dropdown-menu-content"] {
+    width: var(--spacing-record-menu);
+}
+:is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"]) {
+    min-height: var(--spacing-picker-item);
+    gap: var(--spacing-icon-label);
+    padding: var(--spacing-picker-item-y) var(--spacing-picker-item-x);
+    border-radius: var(--radius-item);
+}
+:is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"])[data-variant="destructive"]:focus {
+    background-color: var(--accent);
+}
+:is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"]) svg {
+    width: var(--spacing-icon);
+    height: var(--spacing-icon);
+    opacity: var(--opacity-menu-icon);
 }
 
 /* A checkbox is a bordered square that fills with the accent when checked, and a switch a pill whose knob slides; both
