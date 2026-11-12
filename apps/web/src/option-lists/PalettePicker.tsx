@@ -24,8 +24,8 @@ export function PalettePicker({ value, label, disabled, onChange }: PalettePicke
           <ColorDot hex={current?.color} className="size-dot" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-2">
-        <div role="listbox" aria-label="Palette" className="grid grid-cols-6 gap-1">
+      <PopoverContent className="w-auto p-swatch-gap">
+        <div role="listbox" aria-label="Palette" className="grid grid-cols-6 gap-swatch-gap">
           {palette.data?.map((color) => (
             <button
               key={color.id}
@@ -34,14 +34,14 @@ export function PalettePicker({ value, label, disabled, onChange }: PalettePicke
               aria-selected={color.id === value}
               aria-label={color.name}
               title={color.name}
-              className="relative flex size-8 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="relative flex size-swatch items-center justify-center rounded-control hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               onClick={() => {
                 onChange(color.id);
                 setOpen(false);
               }}
             >
-              <ColorDot hex={color.color} className="size-5" />
-              {color.id === value && <CheckIcon className="absolute size-3 text-background" />}
+              <ColorDot hex={color.color} className="size-swatch-dot" />
+              {color.id === value && <CheckIcon className="absolute size-swatch-check text-background" />}
             </button>
           ))}
         </div>

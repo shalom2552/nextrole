@@ -4,7 +4,7 @@ import type { ControlProps } from "./types";
 
 export function IntegerControl({ id, definition, value, invalid, describedBy, onChange }: ControlProps<IntegerSetting>) {
   return (
-    <InputGroup className="w-36">
+    <InputGroup className="w-input-number">
       <InputGroupInput
         id={id}
         type="number"

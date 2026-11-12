@@ -121,7 +121,7 @@ function SettingRow({ settingKey, definition, value, error, onChange }: SettingR
   return (
     <Field orientation="responsive" data-invalid={error ? true : undefined}>
       <FieldContent>
-        <FieldLabel htmlFor={id} className="text-field-label">
+        <FieldLabel htmlFor={id} className="text-card-title">
           {definition.label}
         </FieldLabel>
         {definition.description && <FieldDescription id={descriptionId}>{definition.description}</FieldDescription>}

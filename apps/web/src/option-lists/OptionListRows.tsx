@@ -16,7 +16,7 @@ import { ColorDot } from "./OptionBadge";
 import { PalettePicker } from "./PalettePicker";
 import type { OptionListDraft, OptionRowDraft } from "./use-option-list-draft";
 
-// One grid for the whole list, every row on one line (wiki/ui.md): rows share its columns through `subgrid`, so a
+// One grid for the whole list, every row on one line: rows share its columns through `subgrid`, so a
 // column is as wide as its widest cell in any row. An extra's label and help are its column header, shown once.
 // Columns: move, color, name, status (a pending delete), each extra, delete. Too narrow for all, it scrolls sideways.
 function gridColumns(definition: OptionListDefinition): string {
@@ -40,7 +40,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   const helpIdBase = useId();
   const helpId = (key: string) => `${helpIdBase}-${key}-help`;
 
-  if (list.isPending) return <Skeleton className="h-24" />;
+  if (list.isPending) return <Skeleton className="h-loading-list" />;
   if (list.isError) return <p className="text-body text-destructive">{list.error.message}</p>;
 
   return (
@@ -68,10 +68,10 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
           onClick={draft.add}
           className={cn(
             row,
-            "mt-rows h-hit rounded-md border border-dashed text-body text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50",
+            "mt-rows h-hit rounded-control border border-dashed text-body text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-disabled",
           )}
         >
-          <PlusIcon className="size-4 justify-self-center" />
+          <PlusIcon className="size-control-icon justify-self-center" />
           <span className="col-start-3 col-end-[-1] text-left">Add {singular}</span>
         </button>
       </div>
@@ -144,7 +144,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       data-row
-      className={cn(row, "rounded-md bg-card py-option-row-y", isDragging && "relative z-10 shadow-md")}
+      className={cn(row, "rounded-control bg-card py-option-row-y", isDragging && "relative z-10 shadow-md")}
     >
       <Button
         variant="ghost"
@@ -212,7 +212,7 @@ function ColorInput({ value, label, disabled, onChange }: { value: string; label
     <span
       className={cn(
         buttonVariants({ variant: "ghost", size: "icon-sm" }),
-        "relative size-hit has-disabled:pointer-events-none has-disabled:opacity-50 has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+        "relative size-hit has-disabled:pointer-events-none has-disabled:opacity-disabled has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
       )}
     >
       <ColorDot hex={value} className="size-dot" />
