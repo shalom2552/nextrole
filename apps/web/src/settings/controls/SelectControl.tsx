@@ -8,7 +8,7 @@ export function SelectControl({ id, definition, value, invalid, describedBy, onC
       <SelectTrigger id={id} className="w-input-choice" aria-invalid={invalid || undefined} aria-describedby={describedBy}>
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent position="popper" align="start">
         {definition.options.map((option) => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}

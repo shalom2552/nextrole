@@ -116,6 +116,7 @@ export const spacingTokens = [
   "picker-item-y",
   "choice",
   "choice-x",
+  "choice-gap",
   "choice-chevron",
   "input-number",
   "input-digits-min",

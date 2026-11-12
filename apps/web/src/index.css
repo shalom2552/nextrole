@@ -243,9 +243,11 @@
     --spacing-picker-item-y: 0.25rem;
     --radius-item: 0.375rem;
     /* A choice edited in place (a picker on a record's page) reads as its value: its height, its side padding (the
-       value lines up with the text around it, the soft fill reaches past it) and its small chevron. */
+       value lines up with the text around it, the soft fill reaches past it), the gap before its small chevron and the
+       chevron. */
     --spacing-choice: 1.75rem;
     --spacing-choice-x: 0.5rem;
+    --spacing-choice-gap: 0.4375rem;
     --spacing-choice-chevron: 0.75rem;
     /* Input widths by what they hold. */
     --spacing-input-number: 9rem;
@@ -462,29 +464,85 @@
     background-color: var(--muted);
 }
 
-/* A choice edited in place (an option picker's box) reads as its value, with a soft fill while pointed at or open and
+/* A choice edited in place (an option picker's or a select's box) reads as its value, with a soft fill while pointed at or open and
    a ring for the keyboard's focus. Its value lines up with the text around it; the fill reaches past it. */
-[data-slot="inline-field"] [data-slot="option-picker-trigger"] {
+[data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"]) {
     border-width: 0;
+    border-radius: var(--radius-item);
+    gap: var(--spacing-choice-gap);
     width: fit-content;
     max-width: calc(100% + var(--spacing-choice-x));
     height: var(--spacing-choice);
     padding-inline: var(--spacing-choice-x);
     margin-left: calc(-1 * var(--spacing-choice-x));
 }
-[data-slot="inline-field"] [data-slot="option-picker-trigger"]:not(:focus-visible) {
+[data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"]):not(:focus-visible) {
     background-color: transparent;
 }
-[data-slot="inline-field"] [data-slot="option-picker-trigger"]:is(:hover, [aria-expanded="true"]) {
+[data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"]):is(:hover, [aria-expanded="true"]) {
     background-color: var(--muted);
 }
-[data-slot="inline-field"] [data-slot="option-picker-trigger"] svg {
+[data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"]) svg {
     width: var(--spacing-choice-chevron);
     height: var(--spacing-choice-chevron);
 }
 
 /* An option picker's check on a chosen row: small, at the row's end, in the accent's ink. */
 [data-slot="option-picker"] [data-slot="command-item"] > svg:last-child {
+    width: var(--spacing-icon);
+    height: var(--spacing-icon);
+    color: var(--primary-ink);
+    stroke-width: 2.5;
+}
+
+/* A select draws as an option picker: a box like a text input's, a menu under it, and rows with the check at their end
+   in the accent's ink. Unlayered, so it wins over the generated pieces' classes. */
+[data-slot="select-trigger"] {
+    height: var(--spacing-picker);
+    padding: 0 var(--spacing-picker-x);
+    color: var(--foreground);
+    gap: var(--spacing-icon-label);
+    border-radius: var(--radius-item);
+    background-color: var(--background);
+}
+[data-slot="select-trigger"]:not(:disabled, [aria-invalid="true"]):hover {
+    border-color: var(--rule-strong);
+}
+[data-slot="select-trigger"]:not([aria-invalid="true"]):focus-visible {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 var(--spacing-focus-ring) var(--primary-tint);
+}
+[data-slot="select-trigger"][data-placeholder] [data-slot="select-value"] {
+    color: var(--faint);
+}
+[data-slot="select-trigger"] svg {
+    width: var(--spacing-picker-chevron);
+    height: var(--spacing-picker-chevron);
+    color: currentColor;
+}
+[data-slot="select-content"] {
+    min-width: var(--spacing-picker-menu);
+    padding: var(--spacing-menu-pad);
+    border-radius: var(--radius-menu);
+    --tw-ring-shadow: 0 0 #0000;
+}
+/* The generated menu is at least as wide as its box inside its padding; this keeps the menu itself that wide. */
+[data-slot="select-content"] [data-radix-select-viewport] {
+    min-width: calc(var(--radix-select-trigger-width) - 2 * var(--spacing-menu-pad));
+}
+[data-slot="select-item"] {
+    min-height: var(--spacing-picker-item);
+    gap: var(--spacing-icon-label);
+    padding: var(--spacing-picker-item-y) calc(2 * var(--spacing-picker-item-x) + var(--spacing-icon)) var(--spacing-picker-item-y)
+        var(--spacing-picker-item-x);
+    border-radius: var(--radius-item);
+}
+[data-slot="select-item"] > span:first-child {
+    right: var(--spacing-picker-item-x);
+    width: var(--spacing-icon);
+    height: var(--spacing-icon);
+}
+[data-slot="select-item"] > span:first-child svg {
     width: var(--spacing-icon);
     height: var(--spacing-icon);
     color: var(--primary-ink);
