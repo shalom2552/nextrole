@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
 import { useCreateEntity } from "./api";
 import { EntityFields, useEntityDraft } from "./EntityFields";
-import { listPath, newPath } from "./paths";
+import { listPath, newPath, newLabel } from "./paths";
 
 interface CreateEntityDialogProps {
   type: EntityType;
@@ -16,7 +16,7 @@ interface CreateEntityDialogProps {
 // A quick create: the title and option fields here, every field on the full form.
 export function CreateEntityDialog({ type, open, onOpenChange }: CreateEntityDialogProps) {
   return (
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={`New ${type.labels.singular}`}>
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={newLabel(type)}>
       <CreateEntityView type={type} />
     </ResponsiveDialog>
   );

@@ -117,6 +117,8 @@
     /* A stacked list row (below `md`): its padding and the gap between its lines and columns. */
     --spacing-stacked-y: 0.625rem;
     --spacing-stacked-gap: 0.75rem;
+    /* A stacked row's right-hand column. */
+    --spacing-fact: 7.5rem;
     /* A one-line cell or row line. */
     --spacing-line: 1.5rem;
     /* An empty or error message in place of rows. */
@@ -258,6 +260,9 @@
     --color-primary-tint: var(--primary-tint);
     --color-surface-2: var(--surface-2);
     --color-rule-strong: var(--rule-strong);
+    /* An option's color (`--option-color`, set where it is shown) as a badge's fill and text. */
+    --color-option-tint: color-mix(in oklch, var(--option-color) 18%, transparent);
+    --color-option-ink: color-mix(in oklch, var(--option-color) 55%, var(--foreground));
     --color-muted: var(--muted);
     --color-secondary-foreground: var(--secondary-foreground);
     --color-secondary: var(--secondary);

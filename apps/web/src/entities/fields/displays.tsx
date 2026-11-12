@@ -37,7 +37,7 @@ export function ContactDisplay({ field, value }: FieldCellProps<"email" | "phone
 export function OptionDisplay({ field, value }: FieldCellProps<"singleOption" | "multiOption">) {
   const { chosen, hexOf } = useChosenOptions(field, optionIds(value));
   return (
-    <span className="flex flex-wrap gap-1">
+    <span className="flex flex-wrap gap-chips">
       {chosen.map((option) => (
         <OptionBadge key={option.id} name={option.name} hex={hexOf(option.color)} />
       ))}

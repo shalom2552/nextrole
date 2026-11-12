@@ -50,6 +50,7 @@ export const spacingTokens = [
   "cell-x",
   "stacked-y",
   "stacked-gap",
+  "fact",
   "line",
   "message-y",
   "card-header",

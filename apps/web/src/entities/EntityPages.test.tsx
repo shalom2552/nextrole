@@ -116,11 +116,11 @@ test("an empty list says so", async () => {
   expect(await screen.findByText("No organizations yet.")).toBeDefined();
 });
 
-test("New Organization creates one from the dialog and stays on the list", async () => {
+test("New organization creates one from the dialog and stays on the list", async () => {
   await openList();
 
-  fireEvent.click(screen.getByRole("button", { name: "New Organization" }));
-  const dialog = await screen.findByRole("dialog", { name: "New Organization" });
+  fireEvent.click(screen.getByRole("button", { name: "New organization" }));
+  const dialog = await screen.findByRole("dialog", { name: "New organization" });
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
   await pickOption("Types", "Course");
   fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
@@ -135,8 +135,8 @@ test("New Organization creates one from the dialog and stays on the list", async
 test("the dialog needs a name", async () => {
   await openList();
 
-  fireEvent.click(screen.getByRole("button", { name: "New Organization" }));
-  const dialog = await screen.findByRole("dialog", { name: "New Organization" });
+  fireEvent.click(screen.getByRole("button", { name: "New organization" }));
+  const dialog = await screen.findByRole("dialog", { name: "New organization" });
   fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
 
   expect(await within(dialog).findByText("Name is required.")).toBeDefined();
@@ -145,8 +145,8 @@ test("the dialog needs a name", async () => {
 
 test("Edit list in the dialog opens the list editor on top; saving returns to the form with its draft", async () => {
   await openList();
-  fireEvent.click(screen.getByRole("button", { name: "New Organization" }));
-  const dialog = await screen.findByRole("dialog", { name: "New Organization" });
+  fireEvent.click(screen.getByRole("button", { name: "New organization" }));
+  const dialog = await screen.findByRole("dialog", { name: "New organization" });
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
   fireEvent.click(within(dialog).getByRole("combobox", { name: "Types" }));
   fireEvent.click(await screen.findByRole("option", { name: "Edit Organization types..." }));
@@ -158,7 +158,7 @@ test("Edit list in the dialog opens the list editor on top; saving returns to th
   fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
   expect(await screen.findByText("Edited Organization types")).toBeDefined();
-  await screen.findByRole("dialog", { name: "New Organization" });
+  await screen.findByRole("dialog", { name: "New organization" });
   expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveProperty("value", "Globex");
   await pickOption("Types", "School");
   fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
@@ -170,12 +170,12 @@ test("Edit list in the dialog opens the list editor on top; saving returns to th
 test("Full form carries the dialog's values to a page with every field", async () => {
   await openList();
 
-  fireEvent.click(screen.getByRole("button", { name: "New Organization" }));
-  const dialog = await screen.findByRole("dialog", { name: "New Organization" });
+  fireEvent.click(screen.getByRole("button", { name: "New organization" }));
+  const dialog = await screen.findByRole("dialog", { name: "New organization" });
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Full form" }));
 
-  await screen.findByRole("heading", { level: 1, name: "New Organization" });
+  await screen.findByRole("heading", { level: 1, name: "New organization" });
   const details = screen.getByRole("region", { name: "Details" });
   expect(within(details).getByRole("textbox", { name: "Name" })).toHaveProperty("value", "Globex");
   fireEvent.change(within(details).getByRole("textbox", { name: "Location" }), { target: { value: "Haifa" } });
@@ -195,9 +195,9 @@ test("Full form carries the dialog's values to a page with every field", async (
 
 async function openNewPage() {
   await openList();
-  fireEvent.click(screen.getByRole("button", { name: "New Organization" }));
-  fireEvent.click(within(await screen.findByRole("dialog", { name: "New Organization" })).getByRole("button", { name: "Full form" }));
-  await screen.findByRole("heading", { level: 1, name: "New Organization" });
+  fireEvent.click(screen.getByRole("button", { name: "New organization" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "New organization" })).getByRole("button", { name: "Full form" }));
+  await screen.findByRole("heading", { level: 1, name: "New organization" });
   return screen.getByRole("region", { name: "Details" });
 }
 

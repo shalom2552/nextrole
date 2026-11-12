@@ -1,7 +1,7 @@
-import type { CSSProperties } from "react";
+import type { ComponentProps, CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
-// User colors come from the Palette (decisions D13); a missing one shows neutral.
+// User colors come from the Palette; a missing one shows neutral.
 function colorStyle(hex: string | undefined): CSSProperties {
   return { "--option-color": hex ?? "var(--muted-foreground)" } as CSSProperties;
 }
@@ -11,21 +11,24 @@ export function ColorDot({ hex, className }: { hex: string | undefined; classNam
     <span
       aria-hidden
       style={colorStyle(hex)}
-      className={cn("inline-block size-3 shrink-0 rounded-full bg-(--option-color)", className)}
+      className={cn("inline-block size-dot shrink-0 rounded-chip bg-(--option-color)", className)}
     />
   );
 }
 
-export function OptionBadge({ name, hex, className }: { name: string; hex: string | undefined; className?: string }) {
+type OptionBadgeProps = Omit<ComponentProps<"span">, "children"> & { name: string; hex: string | undefined };
+
+// A pill tinted with the option's color; its text mixes that color with the foreground, so any Palette color reads.
+export function OptionBadge({ name, hex, className, style, ...props }: OptionBadgeProps) {
   return (
     <span
-      style={colorStyle(hex)}
+      style={{ ...colorStyle(hex), ...style }}
       className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-md border border-(--option-color)/50 bg-(--option-color)/15 px-1.5 py-0.5 text-xs font-medium",
+        "inline-flex h-chip max-w-full shrink-0 items-center rounded-chip bg-option-tint px-chip-x text-chip text-option-ink",
         className,
       )}
+      {...props}
     >
-      <ColorDot hex={hex} className="size-2" />
       <span className="truncate">{name}</span>
     </span>
   );

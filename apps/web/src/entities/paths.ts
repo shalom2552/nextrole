@@ -13,6 +13,11 @@ export function newPath(type: EntityType): string {
   return `/${type.slug}/new`;
 }
 
+// Sentence case, as every label in the app: "New organization".
+export function newLabel(type: EntityType): string {
+  return `New ${type.labels.singular.toLowerCase()}`;
+}
+
 export function recordPath(type: EntityType, id: string): string {
   return `/${type.slug}/${id}`;
 }

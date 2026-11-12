@@ -65,7 +65,7 @@ export function OverflowList<T>({ items, getKey, renderItem, renderMore, classNa
 
   return (
     <div ref={container} className={cn("relative flex h-full min-w-0 items-center overflow-hidden", className)}>
-      <ul className="flex min-w-0 items-center gap-1">
+      <ul className="flex min-w-0 items-center gap-chips">
         {shown.map((item) => (
           <li key={getKey(item)} className="flex min-w-0">
             {renderItem(item)}
@@ -74,7 +74,7 @@ export function OverflowList<T>({ items, getKey, renderItem, renderMore, classNa
         {hidden.length > 0 && <li className="flex shrink-0">{renderMore(hidden)}</li>}
       </ul>
       {/* Every item at its natural width, plus the widest marker, to measure what fits. */}
-      <div ref={measure} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 flex gap-1 whitespace-nowrap">
+      <div ref={measure} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 flex gap-chips whitespace-nowrap">
         {items.map((item) => (
           <span key={getKey(item)} className="flex shrink-0">
             {renderItem(item)}

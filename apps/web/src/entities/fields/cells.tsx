@@ -13,7 +13,7 @@ export interface FieldCellProps<K extends DeclaredFieldKind> {
   value: unknown;
 }
 
-// One line, always: rows keep one height (wiki/ui.md). Text truncates in its column; option lists collapse.
+// One line, always: rows keep one height. Text truncates in its column; option lists collapse.
 export type FieldCell<K extends DeclaredFieldKind> = (props: FieldCellProps<K>) => ReactNode;
 
 export const text = (value: unknown) => (typeof value === "string" ? value : null);
@@ -35,7 +35,7 @@ export function DateCell({ field, value }: FieldCellProps<"date">) {
 }
 
 export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {
-  return value === true ? <CheckIcon className="size-4" aria-label={field.label} /> : null;
+  return value === true ? <CheckIcon className="size-icon" aria-label={field.label} /> : null;
 }
 
 // A web address as its host and an external-link icon, the full address on hover; opens in a new tab. Shared by the
@@ -85,7 +85,7 @@ function OptionBadgeLine({ field, ids }: { field: OptionField; ids: readonly str
       renderMore={(hidden) => (
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="relative rounded-md border px-1.5 py-0.5 text-xs font-medium text-muted-foreground">+{hidden.length}</span>
+            <OptionBadge name={`+${hidden.length}`} hex={undefined} />
           </TooltipTrigger>
           <TooltipContent>{hidden.map((option) => option.name).join(", ")}</TooltipContent>
         </Tooltip>

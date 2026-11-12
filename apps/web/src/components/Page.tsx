@@ -11,7 +11,7 @@ import { PageNav, type PageNavProps } from "./PageNav";
 import { sectionAnchor } from "./section-anchor";
 
 // One layout per page kind; below `lg` every layout is the same single column.
-//   collection: lists, boards, calendars; as wide as the screen allows.
+//   collection: lists, boards, calendars; as wide as the screen allows, unpadded.
 //   record: one record's page; wide enough for two columns of fields.
 //   config: Customize, Settings; a nav rail beside cards at their stock width, anchored left.
 type PageLayout = { layout: "collection" | "record"; nav?: never } | { layout: "config"; nav: Omit<PageNavProps, "className"> };
@@ -31,6 +31,8 @@ type PageProps = PageLayout & {
 };
 
 const column = "mx-auto flex w-full max-w-column flex-col gap-sections p-page";
+// Edge to edge: lists run their rows to the panel's sides and pad their own content.
+const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections";
 const pageTitle = "min-w-0 truncate text-page-title";
 
 export function Page({ title, parent, actions = [], children, ...layout }: PageProps) {
@@ -52,7 +54,7 @@ export function Page({ title, parent, actions = [], children, ...layout }: PageP
           <div className={cn(column, "lg:mx-0 lg:px-0")}>{children}</div>
         </div>
       ) : (
-        <div className={cn(column, layout.layout === "collection" ? "lg:max-w-collection" : "lg:max-w-record")}>{children}</div>
+        <div className={layout.layout === "collection" ? collection : cn(column, "lg:max-w-record")}>{children}</div>
       )}
     </>
   );

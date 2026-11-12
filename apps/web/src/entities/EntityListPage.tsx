@@ -6,7 +6,7 @@ import { Page } from "../components/Page";
 import { useEntityList } from "./api";
 import { CreateEntityDialog } from "./CreateEntityDialog";
 import { listedFields } from "./fields/kinds";
-import { recordPath } from "./paths";
+import { recordPath, newLabel } from "./paths";
 
 const noRecords: readonly EntityRecord[] = [];
 
@@ -33,7 +33,7 @@ export function EntityListPage({ type }: { type: EntityType }) {
     <Page
       title={type.labels.plural}
       layout="collection"
-      actions={[{ label: `New ${type.labels.singular}`, icon: PlusIcon, primary: true, onClick: () => setCreating(true) }]}
+      actions={[{ label: newLabel(type), icon: PlusIcon, primary: true, onClick: () => setCreating(true) }]}
     >
       <DataTable
         rows={list.data ?? noRecords}

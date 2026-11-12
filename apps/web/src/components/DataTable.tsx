@@ -30,35 +30,36 @@ export interface DataTableProps<Row> {
 }
 
 // Every cell is one line of one height, whatever it holds (text, badges, nothing), so every row matches.
-const line = "h-6 truncate leading-6";
+const line = "h-line truncate leading-(--spacing-line)";
 
-// Columns besides the primary one shown under each row's title below `md`.
+// Columns besides the primary one shown with each row's title below `md`.
 const stackedSecondary = 2;
 
 // Registered once: the list toolkit adds sorting, filtering and grouping here.
 const features = tableFeatures({});
 
-// Rows of records, one line each, in a bordered frame: a table from `md`, a stacked list below. A click anywhere on
-// a row opens it. Cells never wrap; content that does not fit truncates (text) or collapses (OverflowList).
+// Rows of records, one line each, edge to edge in the page with a rule between rows: a table from `md`, a stacked list
+// below. A click anywhere on a row opens it. Cells never wrap; content that does not fit truncates (text) or collapses
+// (OverflowList). It brings its own side padding, so it sits in a page section without any.
 export function DataTable<Row extends RowData>({ rows, columns, rowId, rowLink, loading, error, emptyMessage, toolbar }: DataTableProps<Row>) {
   const stacked = useBelow("md");
   const primary = columns.find((column) => column.primary) ?? columns[0];
   const rowsProps = { rows, primary, columns, rowId, rowLink };
 
   return (
-    <div className="flex flex-col gap-4">
-      {toolbar}
-      <div className="overflow-hidden rounded-lg border">
+    <div className="flex flex-col">
+      {toolbar && <div className="border-b px-page py-rows">{toolbar}</div>}
+      <div>
         {loading ? (
-          <div role="status" aria-label="Loading" className="flex flex-col gap-2 p-3">
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
+          <div role="status" aria-label="Loading" className="flex flex-col gap-rows px-page py-rows">
+            <Skeleton className="h-loading-row w-full" />
+            <Skeleton className="h-loading-row w-full" />
+            <Skeleton className="h-loading-row w-full" />
           </div>
         ) : error ? (
-          <p className="px-4 py-10 text-center text-sm text-destructive">{error}</p>
+          <p className="px-page py-message-y text-center text-body text-destructive">{error}</p>
         ) : rows.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground">{emptyMessage}</p>
+          <p className="px-page py-message-y text-center text-body text-muted-foreground">{emptyMessage}</p>
         ) : stacked ? (
           <StackedRows {...rowsProps} />
         ) : (
@@ -100,7 +101,7 @@ interface RowsProps<Row> {
   rowLink: (row: Row) => string;
 }
 
-const cellPadding = "px-3 first:pl-4 last:pr-4";
+const cellPadding = "px-cell-x first:pl-page last:pr-page";
 
 function TableRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink }: RowsProps<Row>) {
   const definitions = useMemo<ColumnDef<typeof features, Row>[]>(
@@ -110,7 +111,7 @@ function TableRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink
         header: column.header,
         cell: ({ row }) =>
           column === primary ? (
-            <Link to={rowLink(row.original)} className="block truncate font-medium underline-offset-4 hover:underline">
+            <Link to={rowLink(row.original)} className="block truncate text-row-title leading-(--spacing-line) underline-offset-4 hover:underline">
               {column.cell(row.original)}
             </Link>
           ) : (
@@ -132,11 +133,11 @@ function TableRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink
           <col key={column.id} style={{ width: `${(column.minWidth / minWidth) * 100}%` }} />
         ))}
       </colgroup>
-      <TableHeader className="bg-muted/40">
+      <TableHeader>
         {table.getHeaderGroups().map((group) => (
           <TableRow key={group.id} className="hover:bg-transparent">
             {group.headers.map((header) => (
-              <TableHead key={header.id} className={`truncate text-muted-foreground ${cellPadding}`}>
+              <TableHead key={header.id} className={cn("h-table-head truncate text-field-label text-faint", cellPadding)}>
                 <table.FlexRender header={header} />
               </TableHead>
             ))}
@@ -145,9 +146,9 @@ function TableRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink
       </TableHeader>
       <TableBody>
         {table.getRowModel().rows.map((row) => (
-          <TableRow key={row.id} className="cursor-pointer" {...openRow(row.original)}>
+          <TableRow key={row.id} className="h-table-row cursor-pointer" {...openRow(row.original)}>
             {row.getAllCells().map((cell) => (
-              <TableCell key={cell.id} className={cellPadding}>
+              <TableCell key={cell.id} className={cn("py-0 text-body", cellPadding)}>
                 <div className={line}>
                   <table.FlexRender cell={cell} />
                 </div>
@@ -160,29 +161,26 @@ function TableRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink
   );
 }
 
+// Below `md`: the title with the first other column under it, the second at the right, as a phone list reads.
 function StackedRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink }: RowsProps<Row>) {
-  const secondary = columns.filter((column) => column !== primary).slice(0, stackedSecondary);
+  const [subtitle, fact] = columns.filter((column) => column !== primary).slice(0, stackedSecondary);
   const openRow = useOpenRow(rowLink);
 
   return (
-    <ul className="divide-y">
+    <ul className="divide-y border-b">
       {rows.map((row) => (
-        <li key={rowId(row)} className="flex cursor-pointer flex-col gap-1 px-4 py-2.5 transition-colors hover:bg-muted/50" {...openRow(row)}>
-          <Link to={rowLink(row)} className={cn(line, "font-medium")}>
-            {primary?.cell(row)}
-          </Link>
-          {secondary.length > 0 && (
-            <div
-              className="grid h-6 gap-3 text-sm text-muted-foreground"
-              style={{ gridTemplateColumns: `repeat(${secondary.length}, minmax(0, 1fr))` }}
-            >
-              {secondary.map((column) => (
-                <div key={column.id} className={line}>
-                  {column.cell(row)}
-                </div>
-              ))}
-            </div>
-          )}
+        <li
+          key={rowId(row)}
+          className="grid cursor-pointer grid-cols-[minmax(0,1fr)_var(--spacing-fact)] items-center gap-x-stacked-gap px-page py-stacked-y transition-colors hover:bg-muted/50"
+          {...openRow(row)}
+        >
+          <div className="flex min-w-0 flex-col">
+            <Link to={rowLink(row)} className={cn("text-row-title", line)}>
+              {primary?.cell(row)}
+            </Link>
+            {subtitle && <div className={cn("text-caption text-muted-foreground", line)}>{subtitle.cell(row)}</div>}
+          </div>
+          {fact && <div className={cn("text-right text-caption text-muted-foreground", line)}>{fact.cell(row)}</div>}
         </li>
       ))}
     </ul>
