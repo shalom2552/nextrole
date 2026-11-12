@@ -22,7 +22,7 @@ It is not tied to one kind of role. Targets can be any software job (backend, em
 
 ## Non-goals
 
-- Multi-user, teams or sharing.
+- Multi-user or teams.
 - Discovering jobs: scraping job boards, LinkedIn automation.
 - Managing Projects or practice (LeetCode, topics). Projects are referenced and linked, not tracked.
 - Email reminders.
@@ -97,9 +97,11 @@ Also, not drawn:
 
 - **Workspace**: fixed views that combine data.
   - **Dashboard**: the home page. An overview, not a replacement for other views: today's agenda, Waiting on me, Quiet, Follow-ups due, upcoming Interview steps, weekly Target progress, a pipeline snapshot, key stats, saved views, sticky notes. The user adds, drags, resizes and removes Widgets and picks a layout; the layout is saved. A new Widget kind is one file and appears in the add menu.
-  - **Calendar**: Day, Week and Month. Every dated item on one editable board (Blocks, Tasks, Interview steps, due Follow-ups): drag to move, resize, click to edit or create, snapping to a set step. Planning happens here; there is no separate Planner.
+  - **Calendar**: Day, Week and Month. Every dated item on one editable board (Blocks, Tasks, Interview steps, due Follow-ups): drag to move, resize, click to edit or create, snapping to a set step. Time is edited here; the week is planned on the Planner.
+  - **Planner**: the week: day summary, week goals, focus Applications, last-week review, and the Routine template. Target progress is the sum of the week's Block Targets.
   - **Pipeline**: kanban of Applications by Stage.
   - **Docs**: the one Document library. Upload, download, new versions.
+  - **Archive**: archived records by type, with Restore, and finished Applications with their outcomes.
   - **Stats**: full analysis.
 - **Collections**: one entry per entity type (Organizations, Contacts, Applications, Projects, ...), generated from the list of types, so a new type appears without designing a new tab.
 
@@ -108,13 +110,13 @@ Also, not drawn:
 - Desktop first. Fully responsive, close to native feel on mobile, installable on Android. On a phone, the Dashboard and quick capture (log an Interaction, tick a Block) come first; phone numbers and emails on Contacts open directly.
 - HTTPS only.
 - Reachable only through the user's tailnet. No login while that holds.
-- Reminders are in-app (Dashboard). Push notifications later, for time-critical things (interview in 1h, Block starting).
+- Reminders are in-app: Dashboard Widgets and a Notifications inbox, in the browser's time zone. Push notifications later, for time-critical things (interview in 1h, Block starting).
 
 ## Data
 
 - Losing data is worse than any missing feature. Automatic backups of data and Documents are core.
 - Everything can be exported in readable formats.
-- After the search ends, data stays, ready for the next search. There is no separate archive: old records are told apart by date.
+- After the search ends, data stays, ready for the next search. Finished records can be archived: hidden from lists, the Dashboard and Notifications, never deleted, and restorable.
 
 ## Phases
 
@@ -122,18 +124,18 @@ Small, reviewable phases; each leaves the app working. Order is by how much dail
 
 0. **Skeleton.** Empty app and environment (dev with hot reload, persistent data, tailnet access over HTTPS) to review structure and conventions.
 1. **CRM core.** Foundations every later phase builds on (entity registry, undo, settings, Option lists and Palette, rich-text notes and @mentions, custom fields), then Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline, Waiting and Quiet. Customizable Dashboard starts here.
-2. **Calendar.** Routine, Blocks, Targets, Tasks on the Calendar (Day, Week, Month).
+2. **Calendar.** Routine, Blocks, Targets, Tasks on the Calendar (Day, Week, Month); the Planner for the week; calendar export and Google Calendar busy times.
 3. **Docs.** Document library with versions, CV links on Applications.
 4. **Interview steps.**
 5. **Projects and Tags.**
 6. **Stats.**
+7. **Polish.** Touch gestures on the phone, first run and empty states.
 
-Later: push notifications, Google Calendar.
+Later: push notifications; read-only sharing (for example with a career coach); start page and Calendar display preferences; job-posting capture; email sync for Interactions; spreadsheet import.
 
 ## Open questions
 
 - **Name.** JobTracker for now.
 - **Auth.** Needed only if the app is ever reachable outside the tailnet.
-- **Google Calendar.** Show Google events on the Calendar (read-only?) and an "add to Google Calendar" action on Blocks and Interview steps. How the integration works is unexplored.
 - **Importing Interactions** from Gmail or LinkedIn messages.
 - **Data model details** for Phases 2 to 5: designed and approved per phase, per [engineering](../wiki/engineering.md). Phase 1 is settled in [decisions D11 to D19](../wiki/decisions.md); stack and deployment in D4, backups in D7.

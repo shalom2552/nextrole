@@ -22,7 +22,7 @@ Empty app, dev environment, persistent data, tailnet access. Proves the stack an
 
 ## Phase 1 — CRM core
 
-Foundations first (registry, undo, settings, Option lists, notes, custom fields), then Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline, Waiting/Quiet, customizable Dashboard. The daily driver.
+Foundations first (registry, undo, settings, Option lists, notes, custom fields), then Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline, Waiting/Quiet, Notifications, customizable Dashboard, Profile, Archive. The daily driver.
 
 - [x] #9 Phase 1 data model
 - [x] #60 Entity-type registry and shared package
@@ -44,20 +44,26 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [ ] #67 People on an Application
 - [ ] #18 Source channels and Application Source
 - [ ] #19 Stage history
+- [ ] #73 Bulk actions
 - [ ] #20 Kanban view type and Pipeline
 - [ ] #21 Interactions
+- [ ] #74 Message templates
 - [ ] #22 Waiting on me, Waiting on them, Quiet
+- [ ] #75 Notifications inbox and reminder settings
 - [ ] #68 Dashboard layout and Widget base
 - [ ] #23 Dashboard v1
 - [ ] #69 Sticky note Widget
 - [ ] #70 Saved view Widget
+- [ ] #71 Light theme and theme switch
+- [ ] #72 Profile in Settings and the sidebar profile button
 - [ ] #24 Command palette
+- [ ] #76 Archive
 - [ ] #25 Mobile quick capture: log an Interaction
-- [ ] #26 Export all data
+- [ ] #26 Export and import all data
 
 ## Phase 2 — Calendar
 
-Routine, Blocks, Targets, Tasks on one editable Calendar (Day, Week, Month). Run the day and the week from inside the app.
+Routine, Blocks, Targets, Tasks on one editable Calendar (Day, Week, Month), the Planner for the week, calendar export and Google busy times. Run the day and the week from inside the app.
 
 - [ ] #27 Phase 2 data model
 - [ ] #29 Calendar page with Week view and Blocks
@@ -71,6 +77,10 @@ Routine, Blocks, Targets, Tasks on one editable Calendar (Day, Week, Month). Run
 - [ ] #36 Targets auto-counted from activity
 - [ ] #37 Dashboard: today's agenda and Target progress
 - [ ] #38 Mobile quick capture: tick a Block or Task
+- [ ] #77 Planner: week plan
+- [ ] #78 Planner: last-week review
+- [ ] #79 Calendar export and subscribe feed
+- [ ] #80 Google Calendar busy times
 
 ## Phase 3 — Docs
 
@@ -90,6 +100,8 @@ Interview tracking on Applications, Calendar and Dashboard.
 - [ ] #45 Phase 4 data model
 - [ ] #46 Interview steps on Applications
 - [ ] #47 Interview steps on the Calendar and Dashboard
+- [ ] #81 Interview step prep and debrief
+- [ ] #82 Offer comparison
 
 ## Phase 5 — Projects and Tags
 
@@ -111,3 +123,11 @@ Know what works: weekly output, pipeline conversion, response rates.
 - [ ] #57 Response rate by Source
 - [ ] #58 Response rate by CV version
 - [ ] #59 Dashboard key stats widget
+- [ ] #83 Activity heatmap and streaks
+
+## Phase 7 — Polish
+
+Touch gestures on the phone and a first run that guides an empty workspace.
+
+- [ ] #84 Touch drag and long-press menus
+- [ ] #85 Onboarding and empty states

@@ -9,3 +9,7 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 - ui Rules: look at the design reference before building or restyling a screen, may improve on it, decisions stay until the user approves a change (user).
 - New engineering rule: code never cites the wiki (user).
 - Theme: dark and light mode, dark by default (user), replacing dark only from issue #8.
+
+## [2026-11-12] work | design reference features ticketed
+- User approved design features as issues #71 to #85 and folded smaller ones into open issues; roadmap and vision updated (user).
+- Decisions: D17 narrowed, D51 Planner page, D52 Archive (user). Glossary: Planner, Archived, Notification; re-applying is a new Application (user).

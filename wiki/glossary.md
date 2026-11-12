@@ -2,7 +2,7 @@
 
 _Kind: current. Cap: 80 lines._
 
-**Application**: one candidacy at a Company, from first interest to outcome; the hub of the job hunt. May name a role title and link, or none (e.g. a referral not yet mapped to an opening). One referral mapped to two openings is two Applications. (user) _Avoid_: Role, Opportunity, Job.
+**Application**: one candidacy at a Company, from first interest to outcome; the hub of the job hunt. May name a role title and link, or none (e.g. a referral not yet mapped to an opening). One referral mapped to two openings is two Applications. Applying again to the same opening later is a new Application. (user) _Avoid_: Role, Opportunity, Job.
 
 **Organization**: any org in the job hunt, with one or more Organization types from an Option list (employer, academy/bootcamp, course, association, recruiting agency, ...). An Application is always at an Organization with a type that can employ. (user) _Avoid_: Company (casual synonym for an employer only), org-type Contact.
 
@@ -24,7 +24,7 @@ _Kind: current. Cap: 80 lines._
 
 **Tag**: a user-defined label from one global set, usable on any entity. (user) _Avoid_: Category, Label.
 
-**Calendar**: the one editable time view (Day, Week, Month) showing every dated item: Blocks, Tasks, Interview steps, due Follow-ups. Drag, resize, click to edit or create. Also a view type on any entity list with a date. (user) _Avoid_: Planner, Schedule.
+**Calendar**: the one editable time view (Day, Week, Month) showing every dated item: Blocks, Tasks, Interview steps, due Follow-ups. Drag, resize, click to edit or create. Also a view type on any entity list with a date. (user) _Avoid_: Schedule.
 
 **Routine**: the per-weekday template of Blocks that lays out each day; any single day can be edited without changing the Routine. (user) _Avoid_: Schedule.
 
@@ -49,3 +49,9 @@ _Kind: current. Cap: 80 lines._
 **Custom field**: a field the user adds to an entity type from the UI; works like a built-in field in forms, lists, views and export. (user) _Avoid_: Property, Attribute.
 
 **Widget**: one self-contained Dashboard tile (Waiting on me, a saved view, a sticky note, ...), added, moved and resized by the user. (user) _Avoid_: Card, Panel.
+
+**Planner**: the Workspace page for planning one week: day summary, week goals, focus Applications, last-week review, and the Routine template. Time itself is edited on the Calendar. (user) _Avoid_: Schedule, Week view (that is a Calendar view).
+
+**Archived**: a record hidden from lists, the Dashboard and Notifications by default, never deleted, restorable from its page or the Archive page. (user) _Avoid_: Deleted, Closed (an Application's outcome is its Stage category).
+
+**Notification**: one item in the Notifications inbox saying something needs the user (Follow-up due, Quiet, reply owed, daily digest, upcoming Interview step), derived from the data; can be read, unread or dismissed. In-app only. (user) _Avoid_: Alert.

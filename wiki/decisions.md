@@ -119,12 +119,12 @@ Date: 2026-11-11 · Status: accepted
 - A Follow-up overrides the latest Interaction. Logging an Interaction offers clear (default), keep or move for the subject's Follow-up. (user)
 - Rejected: a Thread entity grouped by hand, because it is an extra chore. A per-Interaction "awaiting reply" flag, because it cannot express Waiting on me. (user)
 
-## D17 Calendar replaces the Planner: one editable calendar component for all dated items
+## D17 One editable calendar component for all dated items
 Date: 2026-11-11 · Status: accepted
 - The Workspace Calendar (Day, Week, Month) shows every dated type with a toggle per type; the Calendar view type on an entity list is the same component for one type. (user)
 - Fully editable in place: drag, resize, click to edit or create; drags snap to a step set in settings. (user)
 - Dated items come from the registry's date roles (decisions D11), so a new dated type appears without Calendar changes.
-- Rejected: a separate Planner mode, because an editable calendar already does planning. (user)
+- Time is edited only on the Calendar; the week is planned on the Planner (decisions D51).
 
 ## D18 Notes are one rich-text field per record, stored as editor JSON with a mentions table
 Date: 2026-11-11 · Status: accepted
@@ -327,3 +327,17 @@ Date: 2026-11-12 · Status: accepted
 - Rich text renders in one shared frame (`RichTextFrame`: border, radius, padding, least height, text size) in both modes, so switching only adds or removes the toolbar. (user)
 - Labels sit the same gap (`--spacing-label`) above values and controls in both modes; rows still shift by the controls' own height.
 - Rejected: hiding Edit while editing, because the only way back without saving was Cancel at the card's foot.
+
+## D51 The Planner is a Workspace page for planning the week; the Calendar stays the only place time is edited
+Date: 2026-11-12 · Status: accepted
+- Planner tabs: Week plan (day summary, week goals, focus Applications, last-week review) and Routine template. Its day cards open the Calendar. (user)
+- Week Target progress is the sum of the week's Block Targets; no separate weekly Target numbers or per-week overrides. (user) Why: in the design reference the two sources disagree and nothing reconciles them.
+- Why: chosen by the user over the options below when reviewing the design reference.
+- Rejected: Planner parts only as Dashboard Widgets with no Planner page; dropping the week plan. (user)
+
+## D52 Records can be archived: hidden by default, never deleted, restorable
+Date: 2026-11-12 · Status: accepted
+- Any record can be archived. Lists, Dashboard Widgets and Notifications leave archived records out; lists have a Show archived toggle; the command palette still finds them, marked and ranked after live ones. (user)
+- An Archive page lists archived records by type with Restore, and finished Applications (`won` or `lost` Stage) with Archive all finished. (user)
+- Why: chosen by the user over the options below when reviewing the design reference; it reverses the vision line "no separate archive".
+- Rejected: no archive, telling old records apart by date. Rejected: an outcomes page that hides nothing. (user)
