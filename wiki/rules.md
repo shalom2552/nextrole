@@ -122,5 +122,8 @@ If the trap can recur elsewhere, also add a `gotchas` bullet.
 ### tech-debt (current, cap 60)
 `- **<shortcut>**: why it was unavoidable; what the real fix needs; pointer. (YYYY-MM-DD)` Delete the bullet once paid.
 
+### Writing
+- Project writing rules and lint traps: [writing](writing.md); where they differ from the rules above, they win. (user)
+
 ### Privacy
 - The repo may go public: no names of the user's other projects, private hosts, tailnet names, IPs, usernames or home paths in tracked files. Say "an earlier setup" or leave it out. (user)

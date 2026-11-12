@@ -7,11 +7,6 @@ Date: 2026-11-10 · Status: accepted
 - Why: referrals often have no specific opening yet; a role title and link on the Application covers the rest. One referral mapped to two openings is two Applications. (user)
 - Rejected: Role as its own entity, because it only pays off for roles never applied to or applied to twice.
 
-## D2 Fields are defined in code; no user-defined custom fields
-Date: 2026-11-10 · Status: superseded by D14
-- Why: keeps typing, filtering and stats fully working; the user and agents edit code anyway. Adding a field must stay a small, self-contained change. (user)
-- Rejected: UI-defined custom fields (e.g. JSONB), because of weaker typing and querying. Hybrid, because it carries both costs.
-
 ## D3 Pipeline Stages are user-editable, each mapped to a fixed Stage category
 Date: 2026-11-10 · Status: accepted
 - Why: columns can be added, renamed, reordered and coloured from the UI, while stats and waiting logic read the fixed category (`open`, `active`, `won`, `lost`) and survive renames. (user)
@@ -104,7 +99,6 @@ Date: 2026-11-11 · Status: accepted
 
 ## D14 Users add custom fields to any entity type from the UI
 Date: 2026-11-11 · Status: accepted
-- Supersedes: D2
 - Why: the user wants to configure, not ask for code changes. Built-in fields stay in code where logic depends on them. (user)
 - Definitions live in one table (entity type, key, label, kind, position), editable from the UI. Values live in a JSONB column per entity table; relation values in a join table so links keep integrity.
 - Kinds: text, long text, number, date (optional time), checkbox, URL, email, phone, single option, multi option, relation. (user)
@@ -143,25 +137,11 @@ Date: 2026-11-11 · Status: accepted
 - One column per setting (Quiet days, grace window, Calendar snap step, journal retention, ...), with defaults. Settings of one record (a Stage's colour) live on that record. (user)
 - Rejected: key-value or JSON settings, because the database stops checking types and defaults.
 
-
 ## D20 `updated_at` is set by Drizzle in `baseColumns()`, not by a database trigger
 Date: 2026-11-11 · Status: accepted
 - Why: defined once with no per-table SQL; every write goes through the api and Drizzle, undo included (decisions D15). (user)
 - Trap: raw SQL edits (psql, hand-written bulk fixes) leave `updated_at` stale.
 - Rejected: a Postgres trigger per table, because Drizzle does not generate triggers and each migration would need hand-written SQL. (user)
-
-## D21 Per-kind field properties are added by the ticket that first needs them
-Date: 2026-11-11 · Status: superseded by D33
-- The registry field shape (decisions D11) ships with key, label, kind and date role. Relation target, option list reference, date "with time" and the built-in or custom marker are added by #63, #66 or the first entity that uses them. (user)
-- Why: each is an extra property on one kind, so existing entries never change; the exact form (e.g. how an option list is identified) is set by those tickets. (user)
-- Rejected: adding them now, because option list identity would be guessed before #63 defines it.
-
-## D22 Each setting is declared once in `packages/shared`; its column, validation and form field derive from it
-Date: 2026-11-11 · Status: superseded by D27
-- Why: adding a setting is one entry plus its section, with type, bounds and default defined once (engineering, Single source of truth; #62 "one column and one form field").
-- The single row is created by the api on first read, not seeded by a migration. Why: the dev `api` applies a migration as soon as it is generated, so a hand-added seed never runs (docs/agents/development.md "Migrations").
-- Kinds are added when a setting first needs one (as decisions D21).
-- Rejected: column in `schema.ts` plus a hand-written form field and validator, because bounds and defaults would be repeated in three places.
 
 ## D23 TanStack Query is the web's server-data layer
 Date: 2026-11-11 · Status: accepted
@@ -177,11 +157,11 @@ Date: 2026-11-11 · Status: accepted
 - Rejected: deferrable foreign keys to undo in reverse journal order, because Drizzle cannot declare them; undo orders by foreign key rank instead.
 
 ## D25 Settings is one page of sections and cards; each card saves on its own
-Date: 2026-11-11 · Status: accepted, superseded in part by D41
+Date: 2026-11-11 · Status: accepted
 - Sections (headings) hold cards; a card holds related settings as rows (label and help left, control right) with Cancel and Save. One save is one undo step. Leaving with unsaved edits asks first. (user)
-- Placement lives in `settingsLayout` on the web; definitions stay in shared (decisions D27).
+- Placement lives in `settingsLayout` on the web; definitions stay in shared (decisions D27). Section nav: decisions D41.
 - Rejected: saving each field on blur, because the user wants an explicit Save. (user)
-- Rejected: a side nav of categories, and top tabs. (user)
+- Rejected: top tabs. (user)
 - Rejected: one sticky save bar for the whole page. (user)
 
 ## D26 Writes outside a change fail; system writes opt out explicitly
@@ -192,11 +172,10 @@ Date: 2026-11-11 · Status: accepted
 
 ## D27 Each setting is declared once in `packages/shared`; setting kinds ship complete, not when first used
 Date: 2026-11-11 · Status: accepted
-- Supersedes: D22
 - A setting's definition gives its column, validation and control; its place on the page is a card in `settingsLayout` (decisions D25).
 - Kinds `integer`, `boolean` and `select` ship now, before any setting uses the last two, each one file per app part. Why: the Settings page is built finished, not shaped by its one setting (engineering, Built to expand). (user)
 - The single row is created by the api on first read, as a system write (decisions D26).
-- Rejected: adding kinds when a setting first needs one (D22), because the page would be rebuilt as each arrives. (user)
+- Rejected: adding kinds when a setting first needs one, because the page would be rebuilt as each arrives. (user)
 
 ## D28 Option lists are declared once in `packages/shared`; each gets its table from one helper and one generic api
 Date: 2026-11-11 · Status: accepted
@@ -207,19 +186,19 @@ Date: 2026-11-11 · Status: accepted
 - The Palette itself stores a hex per colour and is seeded by migration.
 - A save names the options it deletes. Why: a save from a stale list must not drop an option added since.
 - Deleting an option in use moves its records to a chosen replacement: every foreign key pointing at the list's table is found from the schema, so a new referencing table needs no extra step.
-- Option and multi option fields in the registry name their list (`list`), as decisions D21 left to this ticket.
+- Option and multi option fields in the registry name their list (`list`).
 - Rejected: up/down buttons for reorder, because Kanban and the Dashboard need drag anyway; dnd-kit. (user)
 
-## D29 Option lists are edited on their own Lists page and from any picker, with a card Save
-Date: 2026-11-11 · Status: accepted, superseded in part by D38, D40
-- Settings keeps behaviour only; the Lists page (sidebar footer) shows the Palette and every list as cards, grouped by the entity that uses them. (user)
-- Each picker quick-adds an option at once (undoable) and has "Edit list" opening the same card in a side panel. (user)
+## D29 Option lists are edited on the Customize page and from any picker, with a card Save
+Date: 2026-11-11 · Status: accepted
+- Settings keeps behaviour only; the Customize page (sidebar footer, decisions D40, D48) shows the Palette and every list as cards. (user)
+- Each picker quick-adds an option at once (undoable) and has "Edit list" (decisions D38). (user)
 - A card stages adds, renames, colours, reorders and deletes until Save; one Save is one undo step; deleting an option in use asks for its replacement first. (user) Why: same as Settings cards (decisions D25).
 - Rejected: the editor inside Settings, as #63 first said. (user)
 
 ## D30 Pages get a title bar; the sidebar toggle stays out of it
 Date: 2026-11-11 · Status: accepted
-- Each page shows its title in a bar at the top; what else goes in the bar is open. (user)
+- Each page shows its title in a bar at the top; the bar also holds page-wide actions (decisions D37). (user)
 - The sidebar toggle stays in the sidebar; below `md` the bar keeps the trigger mobile has today. Why: the bar and the sidebar stay independent across mobile and desktop. (user)
 - Rejected: the toggle in the bar at every size, because of that coupling. (user)
 
@@ -243,34 +222,32 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-11 · Status: accepted
 - All kinds but relation get parser, columns, control and cell with #10, before most are used; date takes `time` for a date and time. (user)
 - Relation cannot be declared until #12 adds its target property and picker. Why: a relation without a target means nothing.
-- Rejected: kinds added by the ticket that first uses them (D21), because forms and lists would be reworked as each arrives. (user)
-- Supersedes: D21
+- Rejected: kinds added by the ticket that first uses them, because forms and lists would be reworked as each arrives. (user)
 
 ## D34 Records: quick create in a dialog or a full page, edit in one card, delete at once unless referenced
-Date: 2026-11-11 · Status: accepted, superseded in part by D36, D42
+Date: 2026-11-11 · Status: accepted
 - New opens a dialog with the title and option fields; "Full form" carries them to a page with every field. (user)
-- The record page is one Details card with Cancel and Save, as Settings (decisions D25). (user)
-- Delete sits in the page's top bar and undoes from the toast; it asks first only when other records point at the record (decisions D15). (user) The top bar holds page buttons, settling what decisions D30 left open.
+- The record page is one Details card (decisions D36) that edits with Cancel and Save, as Settings (decisions D25). (user)
+- Delete (placed per decisions D42) undoes from the toast; it asks first only when other records point at the record (decisions D15). (user)
 - Why: quick capture stays one step, every field stays one click away, and edits behave like every other card in the app. (user)
 - Rejected: saving each field on its own. (user, decisions D25)
 
 ## D35 Record lists use one `DataTable` on `@tanstack/react-table`; every row is one line
-Date: 2026-11-12 · Status: accepted, superseded in part by D43
+Date: 2026-11-12 · Status: accepted
 - `DataTable` (headless `@tanstack/react-table` under the shadcn `Table`) shows every record list: a table from `md`, a stacked list below (title, then two more columns; the whole row is the link). (user)
-- Rows never wrap: columns take their width from the field kind (fixed table layout), text truncates, option badges collapse to "+N". (user) Why: tags and hints made rows taller and uneven; the fix belongs in the shared pieces, not per cell. (user)
+- Rows never wrap: columns size per decisions D43, text truncates, option badges collapse to "+N". (user) Why: tags and hints made rows taller and uneven; the fix belongs in the shared pieces, not per cell. (user)
 - Why the engine: the list toolkit (#13 to #15) adds sort, filter and grouping as table features without rewriting the table. (user)
 - Rejected: line clamping or wrapping per cell, because rows still change height. (user)
 
 ## D36 The record page opens read-only; Edit turns the Details card into the form
-Date: 2026-11-12 · Status: accepted, superseded in part by D42 and D50
-- Each field shows label and value (its kind's `Display`); an empty one shows a muted "Empty". Page actions: Edit (pencil) and Delete (trash). Save or Cancel returns to the read-only card. (user)
+Date: 2026-11-12 · Status: accepted
+- Each field shows label and value (its kind's `Display`); an empty one shows a muted "Empty". Save, Cancel or View (decisions D50) returns to the read-only card. (user)
 - Fields sit in two columns from `lg`, in view and edit alike; long and rich text take both. (user)
 - Rejected: hiding empty fields. (user)
-- Supersedes: D34, its point that the record page is always the form
 
 ## D37 Page buttons are a typed list that `Page` lays out
-Date: 2026-11-12 · Status: accepted, superseded in part by D42
-- One action keeps icon and label (icon only below `sm`). Several: the primary keeps its label, the rest are icon buttons with tooltips; past three (two below `sm`) the rest go into a "More actions" menu. (user)
+Date: 2026-11-12 · Status: accepted
+- Below `sm` every action is an icon button. Past three actions (two below `sm`) the rest go into a "More actions" menu. Button look: decisions D42. (user)
 - Why: screens never style their own bar buttons, and more buttons cannot crowd the bar on a phone. (user)
 - Rejected: a floating action button. (user)
 
@@ -279,38 +256,33 @@ Date: 2026-11-12 · Status: accepted
 - Centered from `md`, a bottom drawer below; the viewport's `interactive-widget=resizes-content` keeps it above the Android keyboard. (user)
 - A view can push another: back arrow and the top title; views below stay mounted with their drafts; leaving a view with unsaved edits asks first. Dismissing goes back one view before it closes the dialog.
 - "Edit list" in a picker pushes the list editor inside a dialog, or opens it in its own dialog elsewhere. (user)
-- Rejected: the side sheet over the dialog (decisions D29), because two overlays stacked. (user)
+- Rejected: a side sheet over the dialog, because two overlays stacked. (user)
 
 ## D39 Page width follows the page's kind
 Date: 2026-11-12 · Status: accepted
 - `collection` is wide (capped at 1536px), `record` fits two field columns, `config` is a nav rail beside cards at their stock width. Below `lg` all are one column. (user)
 - Rejected: one wider width for every page, because inputs and lines of text get too long. (user)
 
-## D40 The Lists page is tabs by kind; each tab's sections come from the registry
-Date: 2026-11-12 · Status: accepted; the name "Lists" for the sidebar entry and page superseded by D48
-- Tabs "Lists" and "Colors" (the Palette), "Fields" with #66; each a sub-route, `/lists` opens the first. The sidebar entry and page keep the name "Lists". (user)
+## D40 The Customize page is tabs by kind; each tab's sections come from the registry
+Date: 2026-11-12 · Status: accepted
+- Tabs "Lists" and "Colors" (the Palette), "Fields" with #66; each a sub-route, the page's own path opens the first. (user)
 - The Lists tab has a section per entity type with the lists its option fields use; a list several types use shows in each. (user) Why: a new type or field shows up with no layout edit.
 - Rejected: one tab per entity type. (user)
-- Supersedes: D29, its grouping by a hand-written layout
 
 ## D41 Settings gets a nav rail of its sections
 Date: 2026-11-12 · Status: accepted
 - `PageNav` links to each section: a rail at `lg`; below, a sticky bar under the page bar that scrolls sideways and marks the section in view. (user)
-- Supersedes: D25, its rejection of a side nav
 
-## D42 Record actions sit on the Details card as bordered buttons; record pages get a back arrow
-Date: 2026-11-12 · Status: accepted, superseded in part by D49 and D50
-- Edit and Delete are bordered icon buttons in the Details card's header, Delete red; Edit hides while editing, Delete stays. The page bar keeps page-wide actions only. (user)
+## D42 Record actions sit on the Details card as bordered buttons
+Date: 2026-11-12 · Status: accepted
+- Edit (View while editing, decisions D50) and Delete are bordered icon buttons in the Details card's header, Delete red. The page bar keeps page-wide actions only. (user)
 - Every action that is not primary is a bordered icon button; only `primary` gives a filled button with its label, even when alone. Why: bare icons looked like they floated (user); a per-action flag is explicit where "a lone action keeps its label" changed with the count.
-- Record and new record pages show a back arrow before the title, to the type's list (`Page` `back`). (user)
-- Supersedes: D36, its Edit and Delete as page actions; D37, its rule that a lone action keeps its label
 
 ## D43 Table columns fill the width in proportion to their minimum width; the table scrolls only below the sum
 Date: 2026-11-12 · Status: accepted
 - The table must fit its space instead of scrolling sideways when there is room. (user) Each kind gives a column `minWidth`; columns share the width in that proportion, so the table only scrolls when narrower than all minimums together.
 - Rows still never wrap (decisions D35): cells truncate.
 - Rejected: column priorities that hide columns as the width shrinks, because data disappears without notice; offered to the user as the alternative.
-- Supersedes: D35, its fixed pixel width per column
 
 ## D44 Help text appears once, on the field it explains
 Date: 2026-11-12 · Status: accepted
@@ -340,15 +312,13 @@ Date: 2026-11-12 · Status: accepted
 Date: 2026-11-12 · Status: accepted
 - Sidebar entry and page title "Customize" (paintbrush icon), routes `/customize`, `/customize/lists`, `/customize/colors`; `/customize` opens the first tab, no redirect from `/lists`. Why: the page holds more than Option lists (Colors, later Fields), so "Lists" named one tab as the whole. (user)
 - Code says Customize for the page and Lists for the Option lists tab.
-- Supersedes: D40's point that the sidebar entry and page keep the name "Lists"
 
 ## D49 Record-level pages show a breadcrumb `<list> / <title>` in the page bar instead of a back arrow
 Date: 2026-11-12 · Status: accepted
 - `Page` takes a `parent` (label and link); the bar shows the parent as a link, a `/`, then the title as the h1. Pages without a parent show the title alone. Record and new record pages pass their type's list. Why: an arrow did not say where the record sits; the list name does, and is the same one click back. (user)
 - The parent and separator never shrink; the title truncates, so the bar stays one line on a phone. (user)
 - Built on the shadcn `breadcrumb` primitive (nav landmark, ordered list); the current page is the h1 with `aria-current="page"`, not the primitive's `BreadcrumbPage` span, so the heading stays the page title and no fake disabled link wraps it.
-- Rejected: keeping the arrow beside the breadcrumb, because both lead to the same place.
-- Supersedes: D42, its back arrow
+- Rejected: a back arrow, alone or beside the breadcrumb, because it does not say where the record sits.
 
 ## D50 While editing a record, Edit turns into View; rich text sits in the same frame in view and edit
 Date: 2026-11-12 · Status: accepted
@@ -356,5 +326,4 @@ Date: 2026-11-12 · Status: accepted
 - Why: the way back to view mode sits where the way in was. (user)
 - Rich text renders in one shared frame (`RichTextFrame`: border, radius, padding, least height, text size) in both modes, so switching only adds or removes the toolbar. (user)
 - Labels sit the same gap (`--spacing-label`) above values and controls in both modes; rows still shift by the controls' own height.
-- Rejected: hiding Edit while editing (D42), because the only way back without saving was Cancel at the card's foot.
-- Supersedes: D42, its point that Edit hides while editing; D36, its point that only Save or Cancel leave the form
+- Rejected: hiding Edit while editing, because the only way back without saving was Cancel at the card's foot.

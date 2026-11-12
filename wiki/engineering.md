@@ -45,10 +45,11 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 - Follow existing conventions before inventing new ones. (user)
 - A new convention is recorded on the wiki when introduced. (user)
+- Code never cites the wiki: no decision IDs (D<n>) or wiki page names in comments. (user)
 - Tests sit next to the code they test, as `*.test.ts` or `*.test.tsx`.
 - US English spelling everywhere: code, UI text, docs, wiki (color, behavior). History pages keep their old wording. (user)
 - Commit messages are a subject line only; the one exception is `Closes #<n>` in the body (see Roadmap upkeep). (user)
-- Frontend conventions (nav lists, `shell/`, shadcn via CLI only, `.browser/` scratch): docs/agents/development.md "UI" and "Browser checks".
+- Frontend conventions (nav lists, `.browser/` scratch): docs/agents/development.md "UI" and "Browser checks".
 - Entity-type registry, its api and web parts, and `baseColumns()` on every table: docs/agents/development.md "Entity types" and "Migrations".
 - Settings, undo and web server data: docs/agents/development.md "Settings", "Change journal (undo)" and "Server data (web)".
 
@@ -56,7 +57,12 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 - Setup, run and test are reproducible and behave the same on every machine. (user)
 - The steps live in the repo (README, scripts), not the wiki; the wiki points at them.
-- README steps are very short and non-technical; Detail goes in `docs/agents/`. (user)
+- What goes in README and what in `docs/agents/`: AGENTS.md "Docs". (user)
+
+## Agents
+
+- Prompts for subagents include "finish the whole task". (user)
+- Plans list each agent on one line: model, effort, task. Effort is high unless the task is small and safe. (user)
 
 ## Wiki upkeep
 

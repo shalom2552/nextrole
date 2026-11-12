@@ -7,9 +7,12 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 ## Rules
 
 - Before building UI, check this page; use the listed piece if one fits. (user)
+- Before building or restyling a screen, look at the design reference (`docs/design/README.md`); you may improve on it. (user)
+- Existing decisions stay until the user approves changing them, even where the design reference differs. (user)
 - A screen composes catalog pieces; it never styles a one-off copy of a dialog, button, picker or list. (user)
 - A new reusable piece gets a row here in the same change that creates it; a removed one loses its row. (user)
 - Every visual value comes from a named token, never a literal in a component: colors, radius, fonts, type scale, spacing, padding, and the sizes that define the look (bars, rails, dots, hit areas, input widths). One token change restyles every place that uses it. User-facing colors (Stages, Tags, options) come from the Palette (decisions D13), not tokens. (user)
+- Dark and light mode, dark by default. (user)
 - Cards keep the stock Card size; reviewed for density on 2026-11-11 and left as is. (user)
 - Page width comes from the page's kind, the `layout` of `Page`: `collection` (lists, boards, calendars, Dashboard) is wide, `record` fits two field columns, `config` (Customize, Settings) is cards beside a `PageNav` rail. Below `lg` all are one column (decisions D39). (user)
 - Text stays lean: pages, sections and cards carry a title only; help text sits once, on the field or setting it explains, and only when its label is not enough (decisions D44). (user)
@@ -21,8 +24,8 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | What | Where |
 | --- | --- |
 | Colors, radius, fonts (CSS variables) | `apps/web/src/index.css` |
-| Type roles (`text-<role>`), spacing steps and sizes (`--spacing-*`), `--opacity-idle` with the `row-idle` variant (a `data-row` element's quiet actions, full on touch screens); tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css` `@theme static`; the class merger knows them (decisions D45) |
-| Dark mode switch | `apps/web/index.html` (decisions D4; dark only for now) |
+| Type roles, spacing steps, sizes, opacities; the `row-idle` variant fades a `data-row` element's actions; adding a token: docs/agents/development.md "UI"; tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css` `@theme static` (decisions D45) |
+| Theme (dark only today) | `apps/web/index.html` |
 
 ## Primitives (shadcn, generated)
 
@@ -69,12 +72,6 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 
 ## Planned shared pieces
 
-Built once by the issue named, then reused everywhere. Move a row up to "App pieces" when it lands.
+Built once by the issue named, then reused everywhere. When one lands, give it a row under "App pieces" and drop it here.
 
-- #65: @mention completion in RichTextEditor.
-- #12: relation picker and shared record search.
-- #28: generic link display.
-- #13 to #15: list toolkit (search, sort, filter, group, saved views, view switch) in DataTable's toolbar.
-- #20: Kanban view.
-- #68: Dashboard Widget base.
-- #29: Calendar component.
+- #65 @mention completion in RichTextEditor; #12 relation picker and shared record search; #28 generic link display; #13 to #15 list toolkit (search, sort, filter, group, saved views, view switch) in DataTable's toolbar; #20 Kanban view; #68 Dashboard Widget base; #29 Calendar component.
