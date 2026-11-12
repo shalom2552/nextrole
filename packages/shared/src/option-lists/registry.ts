@@ -1,4 +1,3 @@
-import { defineSettings } from "../settings/settings.js";
 import { defineOptionList, type OptionListDefinition } from "./definition.js";
 
 export const paletteList = defineOptionList({
@@ -14,14 +13,7 @@ export const organizationTypesList = defineOptionList({
   title: "Organization types",
   labels: { singular: "Organization type", plural: "Organization types" },
   color: "palette",
-  extras: defineSettings({
-    canEmploy: {
-      kind: "boolean",
-      label: "Can employ",
-      description: "Applications can be at Organizations of this type.",
-      default: false,
-    },
-  }),
+  extras: {},
 });
 
 // A list joins with the ticket that builds its entity.

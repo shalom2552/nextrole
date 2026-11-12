@@ -54,14 +54,8 @@ async function get(id: string) {
   return request("GET", `/api/entities/organizations/${id}`);
 }
 
-test("Organization types start with the defaults; only Employer can employ", () => {
-  expect(types.map((type) => [type.name, type.extras.canEmploy])).toEqual([
-    ["Employer", true],
-    ["Academy/bootcamp", false],
-    ["Course", false],
-    ["Association", false],
-    ["Recruiting agency", false],
-  ]);
+test("Organization types start with the defaults", () => {
+  expect(types.map((type) => type.name)).toEqual(["Employer", "Academy/bootcamp", "Course", "Association", "Recruiting agency"]);
 });
 
 test("creating an Organization stores every field and is one undoable change", async () => {

@@ -13,7 +13,7 @@ beforeEach(() => {
     name,
     position: index,
     color: testPalette[index]?.id as string,
-    extras: { canEmploy: index === 0 },
+    extras: {},
   }));
   api = fakeOptionListsApi(
     optionLists,
@@ -110,14 +110,6 @@ test("every option list is on the page: the Palette on Colors, the rest through 
 
   expect([paletteList.slug, ...new Set(onLists)].toSorted()).toEqual(optionLists.map((list) => list.slug).toSorted());
   expect(onLists).toContain(organizationTypesList.slug);
-});
-
-test("an extra's label shows once, as its column's header, not on every row", async () => {
-  await openCustomize();
-  const card = screen.getByRole("region", { name: "Organization types" });
-  await within(card).findAllByRole("textbox", { name: "Name" });
-
-  expect(within(card).getAllByText("Can employ")).toHaveLength(1);
 });
 
 test("edits wait for Save, then go as one save of the whole list", async () => {

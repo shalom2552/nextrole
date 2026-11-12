@@ -179,7 +179,7 @@ Date: 2026-11-11 · Status: accepted
 
 ## D28 Option lists are declared once in `packages/shared`; each gets its table from one helper and one generic api
 Date: 2026-11-11 · Status: accepted
-- `optionLists` holds each list's slug, labels, colour source and extras; extras reuse setting kinds, so Stage category or `can_employ` get column, validation and control from the setting kind code (decisions D27).
+- `optionLists` holds each list's slug, labels, colour source and extras; extras reuse setting kinds, so an extra such as Stage category gets column, validation and control from the setting kind code (decisions D27).
 - Lists join with their entity's ticket; #63 ships the mechanism and the Palette only. (user)
 - Why: same as entity types (decisions D11), no table before its feature.
 - Every option has a Palette colour; a new option gets the next one in turn. (user)

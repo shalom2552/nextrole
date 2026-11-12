@@ -11,7 +11,7 @@ const types: Option[] = ["Employer", "Course"].map((name, index) => ({
   name,
   position: index,
   color: testPalette[index]?.id as string,
-  extras: { canEmploy: index === 0 },
+  extras: {},
 }));
 const employer = types[0] as Option;
 const course = types[1] as Option;
