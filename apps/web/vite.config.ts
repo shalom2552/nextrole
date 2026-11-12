@@ -1,6 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { minimal2023Preset } from "@vite-pwa/assets-generator/config";
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 
@@ -54,6 +55,8 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), pwa()],
   resolve: {
     tsconfigPaths: true,
+    // Generated shadcn pieces import the bare `cn`; this gives them the app's merger, which knows the tokens (decisions D45).
+    alias: [{ find: /^cn$/, replacement: fileURLToPath(new URL("./src/lib/utils.ts", import.meta.url)) }],
   },
   server: mode === "test" ? {} : devServer(),
   test: {

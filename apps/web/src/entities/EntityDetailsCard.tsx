@@ -15,14 +15,14 @@ export function EntityDetailsCard({ type, values, actions }: { type: EntityType;
     <Card role="region" aria-labelledby={headingId}>
       <DetailsHeader headingId={headingId} actions={actions} />
       <CardContent>
-        <dl className={cn("flex flex-col gap-5", fieldGrid)}>
+        <dl className={cn("flex flex-col gap-fields", fieldGrid)}>
           {type.fields.map((field) => {
             const { Display, wide } = webKindPart(field);
             const value = values[field.key];
             return (
               <div key={field.key} className={cn("flex min-w-0 flex-col gap-1", wide && wideField)}>
-                <dt className="text-sm text-muted-foreground">{field.label}</dt>
-                <dd className="min-w-0">
+                <dt className="text-field-label text-muted-foreground">{field.label}</dt>
+                <dd className="min-w-0 text-body">
                   {isEmptyValue(value) ? <span className="text-muted-foreground/60">Empty</span> : <Display field={field} value={value} />}
                 </dd>
               </div>

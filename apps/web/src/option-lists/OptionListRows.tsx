@@ -38,7 +38,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
 
   return (
     <div className="overflow-x-auto">
-      <div className="grid min-w-min gap-x-2 gap-y-1" style={{ gridTemplateColumns: gridColumns(definition) }}>
+      <div className="grid min-w-min gap-x-2 gap-y-rows" style={{ gridTemplateColumns: gridColumns(definition) }}>
         {extras.length > 0 && (
           <div className={cn(row, "text-xs text-muted-foreground")}>
             {extras.map(([key, extra], index) => (
@@ -48,7 +48,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
         )}
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={draft.move}>
           <SortableContext items={rows.map((option) => option.key)} strategy={verticalListSortingStrategy}>
-            <ul className={cn(row, "gap-y-1")}>
+            <ul className={cn(row, "gap-y-rows")}>
               {rows.map((option) => (
                 <OptionRow key={option.key} draft={draft} option={option} helpId={helpId} />
               ))}
@@ -61,7 +61,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
           onClick={draft.add}
           className={cn(
             row,
-            "mt-1 h-8 rounded-md border border-dashed text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50",
+            "mt-rows h-8 rounded-md border border-dashed text-body text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50",
           )}
         >
           <PlusIcon className="size-4 justify-self-center" />

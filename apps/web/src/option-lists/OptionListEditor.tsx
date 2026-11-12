@@ -20,7 +20,7 @@ export function OptionListEditor({ definition, onDirtyChange }: OptionListEditor
   return (
     <Card role="region" aria-labelledby={headingId}>
       <CardHeader>
-        <CardTitle id={headingId} role="heading" aria-level={3}>
+        <CardTitle id={headingId} role="heading" aria-level={3} className="text-card-title">
           {definition.title}
         </CardTitle>
       </CardHeader>

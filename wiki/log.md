@@ -113,3 +113,11 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 ## [2026-11-12] work | shared ui patterns, review fixes
 - Two-axis code review (standards, spec); fixes landed in shared pieces: `ResponsiveDialog` starts each opening fresh, option list extra help opens on tap and describes its controls.
 - Decisions D25, D29, D34 to D37 marked superseded in part; `wiki/ui.md` and `docs/agents/development.md` brought in line with the code.
+
+## [2026-11-12] work | ui structure pass planned
+- Token rule widened to type scale, spacing, padding and look-defining sizes (`wiki/ui.md` Rules). (user)
+- Agreed: inset frame, tokens, sidebar groups, Customize page, record Edit/View, two layout bugs; decisions land with the implementation. (user)
+
+## [2026-11-12] work | type, spacing and size tokens
+- Token groups and the app's class merger for generated pieces: decisions D45, `wiki/ui.md` Tokens.
+- New page `gotchas`; tech-debt bullet for tokens generated markup must match.

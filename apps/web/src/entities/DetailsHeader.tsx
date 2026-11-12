@@ -5,7 +5,7 @@ import { type Action, Actions } from "../components/Actions";
 export function DetailsHeader({ headingId, actions = [] }: { headingId: string; actions?: readonly Action[] }) {
   return (
     <CardHeader className="items-center">
-      <CardTitle id={headingId} role="heading" aria-level={2}>
+      <CardTitle id={headingId} role="heading" aria-level={2} className="text-card-title">
         Details
       </CardTitle>
       {actions.length > 0 && (

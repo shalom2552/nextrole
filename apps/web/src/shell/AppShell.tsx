@@ -54,7 +54,7 @@ export function AppShell({ sections, footer }: AppShellProps) {
       <SidebarProvider>
         <Sidebar collapsible="icon">
           <SidebarHeader className="flex-row items-center justify-between">
-            <span className="px-2 text-lg font-semibold group-data-[collapsible=icon]:hidden">JobTracker</span>
+            <span className="px-2 text-page-title group-data-[collapsible=icon]:hidden">JobTracker</span>
             <SidebarTrigger />
           </SidebarHeader>
           <SidebarContent>
@@ -77,7 +77,7 @@ export function AppShell({ sections, footer }: AppShellProps) {
 function NavGroup({ section }: { section: NavSection }) {
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
+      <SidebarGroupLabel className="text-section-title">{section.label}</SidebarGroupLabel>
       <SidebarGroupContent>
         <NavMenu items={section.items} />
       </SidebarGroupContent>

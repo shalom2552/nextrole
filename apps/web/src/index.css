@@ -5,6 +5,54 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Type roles, spacing steps and look-defining sizes. Every name here is listed in `src/lib/utils.ts` too, so the class
+   merger lets it replace a piece's own classes. */
+@theme static {
+    --text-page-title: 1.125rem;
+    --text-page-title--line-height: calc(1.75 / 1.125);
+    --text-page-title--font-weight: 600;
+    --text-section-title: 0.875rem;
+    --text-section-title--line-height: calc(1.25 / 0.875);
+    --text-section-title--font-weight: 500;
+    --text-card-title: 1rem;
+    --text-card-title--line-height: 1.375;
+    --text-card-title--font-weight: 600;
+    --text-field-label: 0.875rem;
+    --text-field-label--line-height: 1.375;
+    --text-field-label--font-weight: 500;
+    --text-body: 0.875rem;
+    --text-body--line-height: calc(1.25 / 0.875);
+    --text-body--font-weight: 400;
+
+    /* Page padding grows from `sm` (see `:root` below). */
+    --spacing-page: 1rem;
+    --spacing-sections: 2.5rem;
+    --spacing-cards: 1rem;
+    --spacing-card: 1rem;
+    --spacing-fields: 1.25rem;
+    --spacing-rows: 0.25rem;
+
+    --spacing-bar: 3rem;
+    --spacing-rail: 12rem;
+    --spacing-inset: 0.5rem;
+    --radius-inset: calc(var(--radius) * 1.4);
+    --spacing-dot: 1rem;
+    --spacing-hit: 2rem;
+    --spacing-option-name: 24rem;
+}
+
+:root {
+    @variant sm {
+        --spacing-page: 1.5rem;
+    }
+}
+
+/* Binds the generated Card's own padding variable to the card padding step; unlayered, so it wins over the Card's
+   utility class. The small Card keeps its generated padding. */
+[data-slot="card"][data-size="default"] {
+    --card-spacing: var(--spacing-card);
+}
+
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: 'Geist Variable', sans-serif;

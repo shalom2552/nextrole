@@ -28,22 +28,22 @@ type PageProps = PageLayout & {
   children: ReactNode;
 };
 
-const column = "mx-auto flex w-full max-w-3xl flex-col gap-10 p-4 sm:p-6";
+const column = "mx-auto flex w-full max-w-3xl flex-col gap-sections p-page";
 
 export function Page({ title, back, actions = [], children, ...layout }: PageProps) {
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-2 md:px-6">
+      <header className="sticky top-0 z-20 flex h-bar shrink-0 items-center gap-2 border-b bg-background px-2 md:px-page">
         <SidebarTrigger className="md:hidden" />
         {back && <BackLink {...back} />}
-        <h1 className="min-w-0 truncate text-lg font-semibold">{title}</h1>
+        <h1 className="min-w-0 truncate text-page-title">{title}</h1>
         {actions.length > 0 && <Actions actions={actions} className="ml-auto" />}
       </header>
       {layout.layout === "config" ? (
-        <div className="w-full lg:mx-auto lg:grid lg:max-w-6xl lg:grid-cols-[12rem_minmax(0,48rem)] lg:justify-center lg:gap-8 lg:px-6">
+        <div className="w-full lg:mx-auto lg:grid lg:max-w-6xl lg:grid-cols-[var(--spacing-rail)_minmax(0,48rem)] lg:justify-center lg:gap-8 lg:px-page">
           <PageNav
             {...layout.nav}
-            className="sticky top-12 z-10 border-b bg-background px-4 sm:px-6 lg:self-start lg:border-0 lg:px-0 lg:py-6"
+            className="sticky top-bar z-10 border-b bg-background px-page lg:self-start lg:border-0 lg:px-0 lg:py-page"
           />
           <div className={cn(column, "lg:px-0")}>{children}</div>
         </div>
@@ -80,9 +80,14 @@ export function PageSection({ id, title, children }: PageSectionProps) {
   const anchor = sectionAnchor(id);
   const headingId = `${anchor}-heading`;
   return (
-    // Clears the page bar, and below `lg` the nav bar under it, when PageNav jumps here; PageNav also reads it.
-    <section id={anchor} aria-labelledby={headingId} className="flex scroll-mt-28 flex-col gap-4 lg:scroll-mt-18">
-      <h2 id={headingId} className="text-lg font-semibold">
+    // Lands a page padding below the page bar, and below `lg` below PageNav's bar under it (also `h-bar`), when PageNav
+    // jumps here; PageNav also reads it.
+    <section
+      id={anchor}
+      aria-labelledby={headingId}
+      className="flex scroll-mt-[calc(var(--spacing-bar)*2+var(--spacing-page))] flex-col gap-cards lg:scroll-mt-[calc(var(--spacing-bar)+var(--spacing-page))]"
+    >
+      <h2 id={headingId} className="text-section-title text-muted-foreground">
         {title}
       </h2>
       {children}

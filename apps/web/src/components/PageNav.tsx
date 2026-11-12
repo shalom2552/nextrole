@@ -21,12 +21,12 @@ export function PageNav({ label, items, className }: PageNavProps) {
 
   return (
     <nav aria-label={label} className={className}>
-      <ul className="flex gap-1 overflow-x-auto py-2 [scrollbar-width:none] lg:flex-col lg:overflow-visible lg:py-0">
+      <ul className="flex h-bar items-center gap-1 overflow-x-auto [scrollbar-width:none] lg:h-auto lg:flex-col lg:items-stretch lg:overflow-visible">
         {items.map((item) => {
           const current = item.to !== undefined ? pathname === item.to : item.section === shownSection;
           const classes = cn(
             buttonVariants({ variant: "ghost", size: "sm" }),
-            "shrink-0 lg:w-full lg:justify-start",
+            "shrink-0 text-section-title lg:w-full lg:justify-start",
             current ? "bg-muted text-foreground" : "text-muted-foreground",
           );
           return (

@@ -84,12 +84,12 @@ export function SettingsCard<D extends SettingDefinitions>({
   return (
     <Card>
       <CardHeader>
-        <CardTitle role="heading" aria-level={3}>
+        <CardTitle role="heading" aria-level={3} className="text-card-title">
           {title}
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <FieldGroup>
+        <FieldGroup className="gap-fields">
           {keys.map((key, index) => (
             <Fragment key={key}>
               {index > 0 && <FieldSeparator />}
@@ -125,7 +125,9 @@ function SettingRow({ settingKey, definition, value, error, onChange }: SettingR
   return (
     <Field orientation="responsive" data-invalid={error ? true : undefined}>
       <FieldContent>
-        <FieldLabel htmlFor={id}>{definition.label}</FieldLabel>
+        <FieldLabel htmlFor={id} className="text-field-label">
+          {definition.label}
+        </FieldLabel>
         {definition.description && <FieldDescription id={descriptionId}>{definition.description}</FieldDescription>}
         <FieldError>{error}</FieldError>
       </FieldContent>

@@ -9,7 +9,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 - Before building UI, check this page; use the listed piece if one fits. (user)
 - A screen composes catalog pieces; it never styles a one-off copy of a dialog, button, picker or list. (user)
 - A new reusable piece gets a row here in the same change that creates it; a removed one loses its row. (user)
-- Colors, radius and fonts come from tokens, never literals in components. User-facing colors (Stages, Tags, options) come from the Palette (decisions D13), not tokens. (user)
+- Every visual value comes from a named token, never a literal in a component: colors, radius, fonts, type scale, spacing, padding, and the sizes that define the look (bars, rails, dots, hit areas, input widths). One token change restyles every place that uses it. User-facing colors (Stages, Tags, options) come from the Palette (decisions D13), not tokens. (user)
 - Cards keep the stock Card size; reviewed for density on 2026-11-11 and left as is. (user)
 - Page width comes from the page's kind, the `layout` of `Page`: `collection` (lists, boards, calendars, Dashboard) is wide, `record` fits two field columns, `config` (Lists, Settings) is cards beside a `PageNav` rail. Below `lg` all are one column (decisions D39). (user)
 - Text stays lean: pages, sections and cards carry a title only; help text sits once, on the field or setting it explains, and only when its label is not enough (decisions D44). (user)
@@ -21,6 +21,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | What | Where |
 | --- | --- |
 | Colors, radius, fonts (CSS variables) | `apps/web/src/index.css` |
+| Type roles (`text-<role>`), spacing steps and sizes (`--spacing-*`); tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css` `@theme static`; the class merger knows them (decisions D45) |
 | Dark mode switch | `apps/web/index.html` (decisions D4; dark only for now) |
 
 ## Primitives (shadcn, generated)
@@ -29,13 +30,12 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | --- | --- | --- |
 | AlertDialog | `apps/web/src/components/ui/alert-dialog.tsx` | confirmations that need an answer |
 | Button, Toggle, Checkbox, Switch | `apps/web/src/components/ui/` | every button and icon button; on/off buttons in a toolbar; yes/no fields in forms; on/off settings |
-| Card | `apps/web/src/components/ui/card.tsx` | grouped content with header and footer |
+| Card, Separator, Skeleton | `apps/web/src/components/ui/` | grouped content with header and footer; dividers; loading placeholders |
 | Command, Popover | `apps/web/src/components/ui/` | searchable lists inside pickers (cmdk); floating panels anchored to a trigger |
 | Dialog, Drawer | `apps/web/src/components/ui/` | only inside ResponsiveDialog |
 | DropdownMenu | `apps/web/src/components/ui/dropdown-menu.tsx` | menus of actions (the page bar's more menu) |
 | Field | `apps/web/src/components/ui/field.tsx` | form fields: label, description, error, field sets |
 | Input, Textarea, Select, Label, InputGroup | `apps/web/src/components/ui/` | text entry; one of fixed choices; labels outside a Field; inputs with a unit or button attached |
-| Separator, Skeleton | `apps/web/src/components/ui/` | dividers; loading placeholders |
 | Sidebar, Sheet | `apps/web/src/components/ui/` | app navigation only; Sheet is the mobile sidebar |
 | Sonner (Toaster) | `apps/web/src/components/ui/sonner.tsx` | toasts; mounted once by UndoProvider; icon colors per type in `index.css` |
 | Table | `apps/web/src/components/ui/table.tsx` | only inside DataTable |

@@ -26,6 +26,7 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 | [decisions](decisions.md) | history | changing the domain model or a settled design choice |
 | [tech-debt](tech-debt.md) | current | before a change near a listed shortcut; when paying one off |
 | [bugs](bugs.md) | history | a test or the app fails in a way that may have happened before |
+| [gotchas](gotchas.md) | current | a library, tool or generated file behaves unexpectedly; before working around one |
 
 ## Open
 

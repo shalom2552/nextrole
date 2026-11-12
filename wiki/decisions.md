@@ -318,3 +318,9 @@ Date: 2026-11-12 · Status: accepted
 - `PageSection`, settings sections and cards, and Option lists have no description; settings and list extras keep theirs (shown under the label, or as the column header's tooltip).
 - Rejected: descriptions at every level, because they repeat each other and bury the controls.
 
+## D45 Generated shadcn pieces merge classes with the app's own `cn`, which knows the tokens
+Date: 2026-11-12 · Status: accepted
+- Why: type roles, spacing steps and sizes are Tailwind theme variables (`text-card-title`, `gap-fields`, `h-bar`). The `cn` package's default merger does not know custom names, so a role passed to a generated piece kept its own `text-base font-medium leading-snug` and CSS order decided.
+- The app's merger is `createCn` taught the token names, a type role replacing size, weight and leading (`apps/web/src/lib/utils.ts`). `resolve.alias` in `apps/web/vite.config.ts` points the bare `cn` import at it, so generated files stay as the CLI wrote them. (user)
+- Rejected: hand-editing generated files, because the CLI owns them (user); a wrapper per primitive, because it doubles every piece; `paths` in tsconfig, because in dev Vite's dep optimizer resolves the installed package first.
+
