@@ -9,7 +9,7 @@ export function OptionListEditor({ definition }: { definition: OptionListDefinit
   const draft = useOptionListDraft(definition);
 
   return (
-    <TitledCard title={definition.title} level={3}>
+    <TitledCard title={definition.title} level={3} flush>
       <OptionListRows draft={draft} />
     </TitledCard>
   );

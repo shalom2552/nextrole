@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { InlineField } from "../components/InlineField";
+import { useBelow } from "../hooks/use-below";
 import { controlByKind, saveOnByKind } from "../settings/controls/controls";
 import type { ControlProps } from "../settings/controls/types";
 import { DeleteOptionDialog } from "./DeleteOptionDialog";
@@ -33,13 +34,14 @@ function gridColumns(definition: OptionListDefinition): string {
   ].join(" ");
 }
 
-const row = "col-span-full grid grid-cols-subgrid items-center";
+// Rows run edge to edge, each ruled off below; the subgrid's padding widens the first and last columns alike.
+const row = "col-span-full grid grid-cols-subgrid items-center border-b px-option-row-x py-option-row-y";
 
 // Rows only reorder, so a drag never moves one sideways (which would scroll the list's frame and shift the other rows).
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
-// Every edit saves at once. A row's delete shows while the row is pointed at or focused (a tap focuses it on a touch
-// screen); a long press (or a right click) opens a menu of the row's actions.
+// Every edit saves at once. With a mouse a row's delete shows while the row is pointed at or focused; on a touch screen
+// it always shows, dimmed until the row is tapped. A long press (or a right click) opens a menu of the row's actions.
 export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   const { definition, list, rows } = draft;
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
@@ -51,9 +53,9 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   if (list.isError) return <p className="text-body text-destructive">{list.error.message}</p>;
 
   return (
-    <div className="flex flex-col gap-rows">
-      <div className="-m-focus-ring overflow-x-auto p-focus-ring">
-        <div className="grid min-w-min gap-x-option-columns gap-y-rows" style={{ gridTemplateColumns: gridColumns(definition) }}>
+    <div className="flex flex-col">
+      <div className="-my-focus-ring overflow-x-auto py-focus-ring">
+        <div className="grid min-w-min gap-x-option-columns" style={{ gridTemplateColumns: gridColumns(definition) }}>
           {extras.length > 0 && (
             <div className={cn(row, "text-field-label text-muted-foreground")}>
               {extras.map(([key, extra], index) => (
@@ -63,20 +65,18 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
           )}
           <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragEnd={draft.move}>
             <SortableContext items={rows.map((option) => option.id)} strategy={verticalListSortingStrategy}>
-              <ul className={cn(row, "gap-y-rows")}>
+              <ul className="col-span-full grid grid-cols-subgrid">
                 {rows.map((option) => (
                   <OptionRow key={option.id} draft={draft} option={option} helpId={helpId} />
                 ))}
               </ul>
             </SortableContext>
           </DndContext>
-          <div className={cn(row, "mt-rows")}>
-            <AddOption draft={draft} />
-          </div>
         </div>
       </div>
+      <AddOption draft={draft} />
       {draft.error && (
-        <p role="alert" className="text-body text-destructive">
+        <p role="alert" className="px-option-row-x pb-option-add-y text-body text-destructive">
           {draft.error}
         </p>
       )}
@@ -152,7 +152,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
           data-row
           // A tap focuses the row, which shows its delete on a touch screen.
           tabIndex={-1}
-          className={cn(row, "rounded-control bg-card py-option-row-y outline-none", isDragging && "relative z-10 shadow-md")}
+          className={cn(row, "bg-card outline-none", isDragging && "relative z-10 rounded-control shadow-md")}
         >
           <Button
             variant="ghost"
@@ -216,7 +216,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="size-hit hover:text-destructive row-rest:invisible"
+                className="size-hit hover:text-destructive row-idle:invisible row-rest:opacity-idle"
                 aria-label={`Delete ${label}`}
                 disabled={adding}
                 onClick={() => draft.remove(option)}
@@ -298,6 +298,8 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
   const [error, setError] = useState<string | null>(null);
   const errorId = useId();
   const singular = draft.definition.labels.singular.toLowerCase();
+  // A phone's keyboard names its Enter key otherwise.
+  const phone = useBelow("md");
 
   async function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
@@ -318,16 +320,15 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
 
   return (
     // While it holds text, Escape clears it rather than closing a dialog around it.
-    // From the row's leading edge to the end of the name column, its text under the names.
-    <div className="col-start-1 col-end-4" data-editing={name ? "" : undefined}>
+    <div className="px-option-row-x py-option-add-y" data-editing={name ? "" : undefined}>
       <Input
         aria-label={`New ${singular}`}
-        placeholder={`New ${singular}, Enter`}
+        placeholder={phone ? `New ${singular}` : `New ${singular}, Enter`}
         value={name}
         disabled={!draft.list.data}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className="h-hit ps-option-add-indent"
+        className="max-w-option-add"
         onChange={(event) => {
           setName(event.target.value);
           setError(null);
@@ -335,7 +336,7 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
         onKeyDown={onKeyDown}
       />
       {error && (
-        <p id={errorId} role="alert" className="mt-label ps-option-add-indent text-caption text-destructive">
+        <p id={errorId} role="alert" className="mt-label text-caption text-destructive">
           {error}
         </p>
       )}

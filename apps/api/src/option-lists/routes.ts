@@ -32,6 +32,14 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], jou
     }
   }
 
+  // A save that deletes is named by what it deletes, so its toast says what Undo brings back.
+  async function saveLabel(store: OptionListStore, deleted: readonly string[]): Promise<string> {
+    const { definition } = store;
+    if (deleted.length > 1) return `Deleted ${deleted.length} ${definition.labels.plural.toLowerCase()}`;
+    const name = deleted[0] && (await store.list(db)).find((option) => option.id === deleted[0])?.name;
+    return name ? `Deleted ${definition.labels.singular} "${name}"` : `Edited ${definition.title}`;
+  }
+
   return async (app: FastifyInstance) => {
     app.get<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {
       const store = find(request.params.slug, reply);
@@ -56,9 +64,10 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], jou
       if (!store) return reply;
       const save = parseOptionListSave(store.definition, request.body);
       if (!save.ok) return reply.code(400).send({ message: save.message });
+      const label = await saveLabel(store, save.value.deleted);
       return refusing(
         reply,
-        () => journal.record(`Edited ${store.definition.title}`, (tx) => store.save(tx, save.value)),
+        () => journal.record(label, (tx) => store.save(tx, save.value)),
         `${store.definition.title} changed since it was loaded. Reload and try again.`,
       );
     });

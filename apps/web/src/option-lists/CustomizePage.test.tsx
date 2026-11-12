@@ -185,6 +185,16 @@ test("the add input adds an option on Enter and empties for the next", async () 
   await waitFor(() => expect(names(palette)).toEqual(["Gray", "Red", "Blue", "Sand"]));
 });
 
+test("on a phone the add input's placeholder leaves out Enter", async () => {
+  vi.stubGlobal("innerWidth", 390);
+  window.history.replaceState(null, "", "/customize/colors");
+  render(<App />);
+  await screen.findByDisplayValue("Gray");
+  const palette = screen.getByRole("region", { name: "Palette" });
+
+  expect(within(palette).getByRole("textbox", { name: "New color" }).getAttribute("placeholder")).toBe("New color");
+});
+
 test("the add input refuses a name already in the list and says why", async () => {
   const palette = await openColors();
   const add = within(palette).getByRole("textbox", { name: "New color" });
@@ -197,12 +207,12 @@ test("the add input refuses a name already in the list and says why", async () =
   expect(api.fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
 });
 
-test("an unused option is deleted at once, and its toast offers Undo", async () => {
+test("an unused option is deleted at once, and its toast names it and offers Undo", async () => {
   const palette = await openColors();
 
   fireEvent.click(within(palette).getByRole("button", { name: "Delete Red" }));
 
-  const toast = await toastOf("Edited Palette");
+  const toast = await toastOf('Deleted Color "Red"');
   expect(within(toast).getByRole("button", { name: "Undo" })).toBeDefined();
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[1]?.id], replacements: {} });
   expect(api.saves[0]?.body.options.map((option) => option.name)).toEqual(["Gray", "Blue"]);
@@ -221,7 +231,7 @@ test("deleting an option in use asks what replaces it, then deletes it", async (
   fireEvent.click(await screen.findByRole("option", { name: "Blue" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
-  await toastOf("Edited Palette");
+  await toastOf('Deleted Color "Gray"');
   expect(api.saves[0]?.body).toMatchObject({
     options: [{ name: "Red" }, { name: "Blue" }],
     deleted: [testPalette[0]?.id],
@@ -252,7 +262,7 @@ test("a row's menu (long press, or right click) holds its color and Delete", asy
   expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Change color", "Delete"]);
   fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
 
-  await toastOf("Edited Palette");
+  await toastOf('Deleted Color "Red"');
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[1]?.id] });
 });
 

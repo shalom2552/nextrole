@@ -112,9 +112,11 @@
     --spacing-chips: 0.25rem;
     /* An icon and its label inside a control (a nav entry, a picker row). */
     --spacing-icon-label: 0.5rem;
-    /* An Option list row (`OptionListRows`): the gap between its columns and its own padding above and below. */
+    /* An Option list row (`OptionListRows`): the gap between its columns and its own padding, above and below and at
+       its ends (rows run edge to edge, ruled apart). */
     --spacing-option-columns: 0.5rem;
-    --spacing-option-row-y: 0.125rem;
+    --spacing-option-row-y: 0.3125rem;
+    --spacing-option-row-x: 0.625rem;
 
     --spacing-bar: 3rem;
     /* The page bar's side padding below `md` when its first item is the back arrow, an icon button with its own
@@ -248,12 +250,13 @@
     --opacity-idle: 40%;
     /* A control that cannot be used now. */
     --opacity-disabled: 50%;
-    /* An Option list row: the name's least width and its badge preview's column, the same in every list so names and
-       the add input end in one place (none below `sm`, see `:root` below). The add input runs under the move and color
-       buttons, so its text starts that far in (plus the generated Input's own `px-2.5`), under the names. */
+    /* An Option list row: the name's least width and its badge preview's column, the same in every list so names end
+       in one place (none below `sm`, see `:root` below). Under the rows, the add input's padding above and below and
+       its greatest width. */
     --spacing-option-name-min: 6rem;
     --spacing-option-badge: 9rem;
-    --spacing-option-add-indent: calc(2 * var(--spacing-hit) + 2 * var(--spacing-option-columns) + --spacing(2.5));
+    --spacing-option-add-y: 0.625rem;
+    --spacing-option-add: 17.5rem;
     /* A link's trailing icon (`UrlLink`) and its gap to the text. */
     --spacing-icon: 0.875rem;
     --spacing-inline: 0.25rem;
