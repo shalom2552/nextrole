@@ -41,7 +41,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Field | `apps/web/src/components/ui/field.tsx` | form fields: label, description, error, field sets |
 | Input, Textarea, Select, Label, InputGroup | `apps/web/src/components/ui/` | text entry; one of fixed choices; labels outside a Field; inputs with a unit or button attached |
 | Sidebar, Sheet, Breadcrumb | `apps/web/src/components/ui/` | app navigation only; Sheet is the mobile sidebar; Breadcrumb only inside Page's bar |
-| Sonner (Toaster) | `apps/web/src/components/ui/sonner.tsx` | toasts; mounted once by UndoProvider; icon colors per type in `index.css` |
+| Sonner (Toaster) | `apps/web/src/components/ui/sonner.tsx` | toasts; mounted once by UndoProvider, which sets placement, count, durations and the look (unstyled, token classes); centering and icon colors in `index.css` |
 | Table | `apps/web/src/components/ui/table.tsx` | only inside DataTable |
 | Tooltip | `apps/web/src/components/ui/tooltip.tsx` | labels on icon buttons; an option list extra's help, which also opens on tap |
 
@@ -70,7 +70,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | ResponsiveDialog | `apps/web/src/components/ResponsiveDialog.tsx` | every dialog but confirmations: centered from `md`, bottom drawer below, view stack (decisions D38) |
 | RichTextEditor, RichTextView | `apps/web/src/components/rich-text/` | every rich-text field (notes): editor with toolbar; read-only view; both in `RichTextFrame` (decisions D50) |
 | SettingsCard | `apps/web/src/settings/SettingsCard.tsx` | every group of settings; rows by kind, Cancel and Save |
-| Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows the toast; `UndoProvider` binds Ctrl+Z |
+| Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows one toast, with Undo only when `undoable` (decisions D57); `UndoProvider` binds Ctrl+Z |
 | UnsavedChangesGuard | `apps/web/src/components/UnsavedChangesGuard.tsx` | any form with a Save: asks before leaving the page with edits |
 
 ## Planned shared pieces

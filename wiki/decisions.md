@@ -108,7 +108,7 @@ Date: 2026-11-11 · Status: accepted
 
 ## D15 Every change is undoable through a server change journal; deletes are hard
 Date: 2026-11-11 · Status: accepted
-- Each write records before and after state; undo writes the before state back. Undo from a toast or Ctrl+Z, covering edits, moves, deletes with their cascades, and bulk actions. Retention is a setting. (user)
+- Each write records before and after state; undo writes the before state back. Undo with Ctrl+Z, or the toast's Undo where decisions D57 offers it, covering edits, moves, deletes with their cascades, and bulk actions. Retention is a setting. (user)
 - Confirm dialogs remain only where an action affects other records (cascades, deleting an option in use). (user)
 - Rejected: soft delete, because every query and unique index would have to filter it.
 - Rejected: delaying deletes in the browser, because closing the tab inside the window loses or skips the change.
@@ -152,7 +152,7 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-11 · Status: accepted
 - A row trigger on every journaled table writes before and after JSON into `change_rows`, keyed by a transaction-local change id the api sets. Why: it sees writes Postgres makes itself (cascades, SET NULL), which the api never sees. (user)
 - Triggers are attached by the api after migrations, to every table in `schema.ts`. Why: no per-table SQL (as decisions D20), and a new table cannot be missed.
-- Undo restores the exact before state, `updated_at` included, and is refused when any affected row changed since. Toast undoes its own change; Ctrl+Z undoes the latest not yet undone. No redo. (user)
+- Undo restores the exact before state, `updated_at` included, and is refused when any affected row changed since. A toast's Undo (where decisions D57 offers it) undoes its own change; Ctrl+Z undoes the latest not yet undone. No redo. (user)
 - Rejected: journaling in api code, because cascades would have to be re-implemented per entity and a missed child would be lost on undo. (user)
 - Rejected: deferrable foreign keys to undo in reverse journal order, because Drizzle cannot declare them; undo orders by foreign key rank instead.
 
@@ -362,3 +362,11 @@ Date: 2026-11-12 · Status: accepted
 - Why: the design reference lays config pages out this way; the user chose it on 2026-11-12. (user)
 - Rejected: the rail with a right border and the cards on the main panel, because it did not read like the design. (user)
 - Supersedes: D47
+
+## D57 Toasts: one at a time at the bottom center; an Undo button only on deletes, archives and bulk changes; Ctrl+Z undoes any change
+Date: 2026-11-12 · Status: accepted
+- A new toast replaces the last. With Undo it stays 6.5s, without 2.8s, as in the design reference. (user)
+- A write offers Undo through `useUndoableMutation`'s `undoable`: a record delete, and an option list save that deletes options. Archive (#76) and bulk actions (#73) pass it when built.
+- Edits and other changes get a toast without the button; Ctrl+Z still undoes them (decisions D24). (user)
+- Why: the design reference does it this way; the user chose it on 2026-11-12. (user)
+- Rejected: an Undo button on every toast, because it did not follow the design. (user)
