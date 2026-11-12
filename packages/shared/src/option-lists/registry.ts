@@ -24,7 +24,7 @@ export const organizationTypesList = defineOptionList({
   }),
 });
 
-// A list joins with the ticket that builds its entity (decisions D28).
+// A list joins with the ticket that builds its entity.
 export const optionLists = [paletteList, organizationTypesList] as const satisfies readonly OptionListDefinition[];
 
 export type OptionListSlug = (typeof optionLists)[number]["slug"];

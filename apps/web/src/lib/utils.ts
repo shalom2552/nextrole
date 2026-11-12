@@ -114,7 +114,7 @@ export const radiusTokens = ["inset", "panel", "control", "tile", "chip", "frame
 export const opacityTokens = ["idle", "disabled"] as const;
 
 // The app's one class merger. The bare `cn` import resolves here too (`resolve.alias` in `vite.config.ts`), so generated
-// shadcn pieces merge with it as well (decisions D45).
+// shadcn pieces merge with it as well.
 export const cn = createCn({
   extend: {
     theme: { spacing: [...spacingTokens], radius: [...radiusTokens] },

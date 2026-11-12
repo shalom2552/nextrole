@@ -7,7 +7,7 @@ import { type MarkDirty, useDirtySet } from "../hooks/use-dirty-set";
 import { OptionListEditor } from "./OptionListEditor";
 import { type ListsSection, listsSections } from "./sections";
 
-// A tab per kind of config (decisions D40): each is a sub-route of the Customize page.
+// A tab per kind of config: each is a sub-route of the Customize page.
 export interface CustomizeTab {
   slug: string;
   label: string;
@@ -62,7 +62,7 @@ function ListsSectionCards({ section, onDirtyChange }: { section: ListsSection; 
   );
 }
 
-// The Palette every option color comes from (decisions D13).
+// The Palette every option color comes from.
 function ColorsTab({ onDirtyChange }: { onDirtyChange: MarkDirty }) {
   return (
     <PageSection id="colors" title="Colors">

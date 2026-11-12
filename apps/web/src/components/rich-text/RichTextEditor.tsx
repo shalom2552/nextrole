@@ -13,7 +13,7 @@ interface RichTextEditorProps {
   placeholder?: string;
 }
 
-// The editor for every rich-text field (decisions D18, D31). An empty document reads as null.
+// The editor for every rich-text field. An empty document reads as null.
 export function RichTextEditor({ label, value, onChange, placeholder }: RichTextEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;

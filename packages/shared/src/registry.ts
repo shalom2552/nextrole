@@ -1,7 +1,7 @@
 import { organizationType } from "./entities/organizations.js";
 import type { EntitySlugOf, EntityType } from "./entity-types.js";
 
-// A type joins when its phase builds its table (decisions D11).
+// A type joins when its phase builds its table.
 export const entityTypes = [organizationType] as const satisfies readonly EntityType[];
 
 export type EntitySlug = EntitySlugOf<typeof entityTypes>;

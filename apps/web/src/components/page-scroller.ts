@@ -1,4 +1,4 @@
-// From `md` the page scrolls inside the app shell's inset panel, below `md` the document scrolls (decisions D46). The
+// From `md` the page scrolls inside the app shell's inset panel, below `md` the document scrolls. The
 // shell marks the panel; pieces that follow the page's scroll ask here which element scrolls it.
 const attribute = "data-page-scroller";
 export const pageScrollerProps = { [attribute]: "" };

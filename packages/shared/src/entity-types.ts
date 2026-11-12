@@ -23,8 +23,8 @@ interface FieldBase<Key extends string> {
 
 type OptionFieldKind = "singleOption" | "multiOption";
 
-// A relation needs its target type, which the relation picker ticket (#12) adds as its own variant
-// (decisions D21), so a relation field cannot be declared before then.
+// A relation needs its target type, which the relation picker ticket (#12) adds as its own variant, so a relation
+// field cannot be declared before then.
 export type FieldDefinition<Key extends string = string> =
   | (FieldBase<Key> & { kind: "date"; role?: DateRole; time?: boolean; list?: never })
   | (FieldBase<Key> & { kind: "singleOption"; list: OptionListSlug; role?: never; time?: never })

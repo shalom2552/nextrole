@@ -43,7 +43,7 @@ function toSave(rows: readonly OptionRowDraft[]): OptionListSave {
   };
 }
 
-// A list's staged edits (adds, renames, colors, order, deletes) until one Save sends them all (decisions D29).
+// A list's staged edits (adds, renames, colors, order, deletes) until one Save sends them all.
 // Used by every shell of the editor: the card on the Customize page and the view in a dialog.
 export function useOptionListDraft(definition: OptionListDefinition, onDirtyChange?: MarkDirty) {
   const list = useOptionList(definition);
