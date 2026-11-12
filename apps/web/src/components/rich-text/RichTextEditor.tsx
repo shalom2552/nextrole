@@ -2,7 +2,7 @@ import { type RichTextDoc, richTextExtensions } from "@jobtracker/shared";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useRef } from "react";
-import { RichTextFrame, richTextContent } from "./RichTextFrame";
+import { RichTextFrame, richTextEditorContent } from "./RichTextFrame";
 import { RichTextToolbar } from "./RichTextToolbar";
 import { showsValue } from "./shows-value";
 
@@ -26,7 +26,7 @@ export function RichTextEditor({ label, value, onChange, placeholder }: RichText
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": label,
-        class: richTextContent,
+        class: richTextEditorContent,
       },
     },
     onUpdate: ({ editor }) => onChangeRef.current(editor.isEmpty ? null : editor.getJSON()),

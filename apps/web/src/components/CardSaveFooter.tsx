@@ -13,8 +13,8 @@ interface CardSaveFooterProps {
 
 export function CardSaveFooter({ dirty, saving, error, cancelEnabled = dirty && !saving, onCancel, onSave }: CardSaveFooterProps) {
   return (
-    <CardFooter className="justify-end gap-2 border-t">
-      {error && <p className="mr-auto text-sm text-destructive">{error}</p>}
+    <CardFooter className="justify-end gap-buttons border-t">
+      {error && <p className="mr-auto text-body text-destructive">{error}</p>}
       <Button variant="outline" disabled={!cancelEnabled} onClick={onCancel}>
         Cancel
       </Button>

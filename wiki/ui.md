@@ -68,7 +68,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every color choice |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |
 | ResponsiveDialog | `apps/web/src/components/ResponsiveDialog.tsx` | every dialog but confirmations: centered from `md`, bottom drawer below, view stack (decisions D38) |
-| RichTextEditor, RichTextView | `apps/web/src/components/rich-text/` | every rich-text field (notes): editor with toolbar; read-only view; both in `RichTextFrame` (decisions D50) |
+| RichTextEditor, RichTextView | `apps/web/src/components/rich-text/` | every rich-text field (notes): editor with toolbar; read-only view at body size (the editor stays 16px below `md` so phones do not zoom); both in `RichTextFrame` (decisions D50) |
 | SettingsCard | `apps/web/src/settings/SettingsCard.tsx` | every group of settings; rows by kind, Cancel and Save |
 | Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows one toast, with Undo only when `undoable` (decisions D57); `UndoProvider` binds Ctrl+Z |
 | UnsavedChangesGuard | `apps/web/src/components/UnsavedChangesGuard.tsx` | any form with a Save: asks before leaving the page with edits |

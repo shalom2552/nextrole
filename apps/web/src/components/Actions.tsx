@@ -31,7 +31,7 @@ export function Actions({ actions, className }: { actions: readonly Action[]; cl
   const inMenu = actions.slice(shown.length);
 
   return (
-    <div className={cn("flex shrink-0 items-center gap-1.5", className)}>
+    <div className={cn("flex shrink-0 items-center gap-buttons", className)}>
       {shown.map((action) => (
         <ActionButton key={action.label} action={action} labeled={!narrow && action.primary === true} />
       ))}

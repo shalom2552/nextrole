@@ -46,8 +46,8 @@ export function useDialogView(): DialogView {
 export function DialogViewBody({ footer, children }: { footer?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{children}</div>
-      {footer && <div className="flex shrink-0 flex-col-reverse gap-2 border-t bg-muted/50 p-4 sm:flex-row sm:justify-end">{footer}</div>}
+      <div className="min-h-0 flex-1 overflow-y-auto px-dialog-pad pb-dialog-pad">{children}</div>
+      {footer && <div className="flex shrink-0 flex-col-reverse gap-buttons border-t bg-muted/50 p-dialog-pad sm:flex-row sm:justify-end">{footer}</div>}
     </>
   );
 }
@@ -143,7 +143,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
   }, []);
 
   const header = (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-buttons">
       {pushed.length > 0 && (
         <Button ref={focusOnMount} variant="ghost" size="icon-sm" aria-label="Back" onClick={() => request("back")}>
           <ArrowLeftIcon />
@@ -174,8 +174,8 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
       {mobile ? (
         // The keyboard resizes the page (`interactive-widget` in index.html), so the drawer needs no repositioning of its own.
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
-          <DrawerContent aria-describedby={undefined} className="max-h-[90dvh]">
-            <DrawerHeader className="text-left">
+          <DrawerContent aria-describedby={undefined} className="max-h-drawer-height">
+            <DrawerHeader className="p-dialog-pad text-left">
               {header}
             </DrawerHeader>
             {content}
@@ -183,8 +183,8 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
         </Drawer>
       ) : (
         <Dialog open={open} onOpenChange={dismiss}>
-          <DialogContent aria-describedby={undefined} className="flex max-h-[min(85dvh,48rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-            <DialogHeader className="p-4 pr-12">
+          <DialogContent aria-describedby={undefined} className="flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog">
+            <DialogHeader className="p-dialog-pad pr-dialog-close">
               {header}
             </DialogHeader>
             {content}

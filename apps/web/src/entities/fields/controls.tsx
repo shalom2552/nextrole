@@ -46,7 +46,7 @@ export function NumberControl({ id, value, invalid, onChange }: FieldControlProp
       id={id}
       type="number"
       inputMode="decimal"
-      className="w-48"
+      className="w-input-number"
       value={typeof value === "number" && !Number.isNaN(value) ? String(value) : ""}
       aria-invalid={invalid || undefined}
       onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
@@ -70,7 +70,7 @@ export function DateControl({ id, field, value, invalid, onChange }: FieldContro
       <Input
         id={id}
         type="datetime-local"
-        className="w-56"
+        className="w-input-datetime"
         value={localDateTime(value)}
         aria-invalid={invalid || undefined}
         onChange={(event) => onChange(event.target.value === "" ? null : new Date(event.target.value).toISOString())}
@@ -81,7 +81,7 @@ export function DateControl({ id, field, value, invalid, onChange }: FieldContro
     <Input
       id={id}
       type="date"
-      className="w-48"
+      className="w-input-date"
       value={asText(value)}
       aria-invalid={invalid || undefined}
       onChange={(event) => onChange(fromText(event.target.value))}

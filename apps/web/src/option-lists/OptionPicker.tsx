@@ -95,9 +95,9 @@ export function OptionPicker(props: OptionPickerProps) {
             role="combobox"
             aria-label={label}
             aria-expanded={open}
-            className={cn("h-auto min-h-8 w-full justify-between gap-2 py-1 font-normal", className)}
+            className={cn("h-auto min-h-picker w-full justify-between gap-icon-label py-picker-y text-body", className)}
           >
-            <span className="flex min-w-0 flex-wrap gap-1">
+            <span className="flex min-w-0 flex-wrap gap-chips">
               {chosen.length === 0 && <span className="text-muted-foreground">Choose...</span>}
               {chosen.map((option) => (
                 <OptionBadge key={option.id} name={option.name} hex={hexOf(option.color)} />
@@ -106,7 +106,7 @@ export function OptionPicker(props: OptionPickerProps) {
             <ChevronsUpDownIcon className="text-muted-foreground" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-(--radix-popover-trigger-width) min-w-56 p-0" align="start">
+        <PopoverContent className="w-(--radix-popover-trigger-width) min-w-picker-menu p-0" align="start">
           <Command filter={matchesName}>
             <CommandInput placeholder={`Search ${plural}`} value={search} onValueChange={setSearch} />
             <CommandList>

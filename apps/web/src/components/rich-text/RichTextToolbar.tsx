@@ -34,7 +34,7 @@ export function RichTextToolbar({ editor }: { editor: Editor }) {
 
   return (
     <TooltipProvider>
-      <div role="toolbar" aria-label="Formatting" className="flex gap-0.5 overflow-x-auto border-b border-input p-1">
+      <div role="toolbar" aria-label="Formatting" className="flex gap-toolbar-gap overflow-x-auto border-b border-input p-toolbar">
         {actions.map((action, index) => (
           <Tooltip key={action.type}>
             <TooltipTrigger asChild>
