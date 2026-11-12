@@ -199,12 +199,15 @@
     --spacing-card-header: 2.625rem;
     --spacing-card-header-y: 0.625rem;
     --spacing-card-hint: 0.5rem;
-    /* A record's page (`RecordLayout`): its padding at the sides, top and bottom, the gap between its parts (header,
-       notes, cards), the name to the facts line under it, and the gap between facts. A typed fact is as wide as its
-       value, but never narrower than `fact-min`, and pads its text by `fact-x` inside its box. */
+    /* A record's page (`RecordLayout`): its padding at the sides, top and bottom (tighter on phones), the gap between
+       its parts (header, notes, cards), the name to the facts line under it, and the gap between facts. A typed fact
+       is as wide as its value, but never narrower than `fact-min`, and pads its text by `fact-x` inside its box. */
     --spacing-record-x: 1.75rem;
     --spacing-record-y: 1.5rem;
     --spacing-record-bottom: 2rem;
+    --spacing-record-phone-x: 0.875rem;
+    --spacing-record-phone-y: 1rem;
+    --spacing-record-phone-bottom: 1.75rem;
     --spacing-record-parts: 1.125rem;
     --spacing-record-facts: 0.375rem;
     --spacing-fact-gap: 0.5rem;

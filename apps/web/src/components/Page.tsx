@@ -32,8 +32,10 @@ type PageProps = PageLayout & {
 
 // Edge to edge: lists run their rows to the panel's sides and pad their own content.
 const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections";
-// A record's page pads itself as the design reference's record pages do, at every width.
-const record = "mx-auto flex w-full max-w-column flex-col gap-sections px-record-x pt-record-y pb-record-bottom lg:max-w-record";
+// A record's page pads itself as the design reference's record pages do; on phones as its padded phone pages do, so
+// the cards keep more of the narrow screen.
+const record =
+  "mx-auto flex w-full max-w-column flex-col gap-sections px-record-phone-x pt-record-phone-y pb-record-phone-bottom md:px-record-x md:pt-record-y md:pb-record-bottom lg:max-w-record";
 const pageTitle = "min-w-0 truncate text-page-title";
 
 export function Page({ title, parent, actions = [], children, ...layout }: PageProps) {
