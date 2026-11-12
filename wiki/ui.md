@@ -36,11 +36,11 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Button, Toggle, Checkbox, Switch | `apps/web/src/components/ui/` | every button and icon button; on/off buttons in a toolbar; yes/no fields in forms; on/off settings |
 | Card, Separator, Skeleton | `apps/web/src/components/ui/` | grouped content with header and footer; dividers; loading placeholders |
 | Command, Popover | `apps/web/src/components/ui/` | searchable lists inside pickers (cmdk); floating panels anchored to a trigger |
-| Dialog, Drawer | `apps/web/src/components/ui/` | only inside ResponsiveDialog |
+| Dialog, Drawer | `apps/web/src/components/ui/` | only inside ResponsiveDialog; Drawer also holds the phone's More sheet |
 | DropdownMenu | `apps/web/src/components/ui/dropdown-menu.tsx` | menus of actions (the page bar's more menu) |
 | Field | `apps/web/src/components/ui/field.tsx` | form fields: label, description, error, field sets |
 | Input, Textarea, Select, Label, InputGroup | `apps/web/src/components/ui/` | text entry; one of fixed choices; labels outside a Field; inputs with a unit or button attached |
-| Sidebar, Sheet, Breadcrumb | `apps/web/src/components/ui/` | app navigation only; Sheet is the mobile sidebar; Breadcrumb only inside Page's bar |
+| Sidebar, Sheet, Breadcrumb | `apps/web/src/components/ui/` | app navigation only; the Sidebar from `md` (PhoneNav below); Breadcrumb only inside Page's bar |
 | Sonner (Toaster) | `apps/web/src/components/ui/sonner.tsx` | toasts; mounted once by UndoProvider, which sets placement, count, durations and the look (unstyled, token classes); centering and icon colors in `index.css` |
 | Table | `apps/web/src/components/ui/table.tsx` | only inside DataTable |
 | Tooltip | `apps/web/src/components/ui/tooltip.tsx` | labels on icon buttons; an option list extra's help, which also opens on tap |
@@ -49,7 +49,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 
 | Piece | Where | Use for |
 | --- | --- | --- |
-| AppShell | `apps/web/src/shell/AppShell.tsx` | the sidebar frame and nav only; the app mark and name, no page header of its own; from `md` the content is an inset panel that scrolls itself, so follow page scroll via `pageScroller()` (decisions D46) |
+| AppShell, PhoneNav | `apps/web/src/shell/` | the app frame and nav only, both from one `Nav` (`nav.ts`): from `md` the sidebar (app mark and name, no page header of its own) and the content as an inset panel that scrolls itself, so follow page scroll via `pageScroller()` (decisions D46); below `md` PhoneNav, a bottom tab bar of the `phoneTab` entries plus a More sheet with the rest (decisions D58) |
 | CardSaveFooter | `apps/web/src/components/CardSaveFooter.tsx` | every card with a Save: error, Cancel, Save |
 | Actions | `apps/web/src/components/Actions.tsx` | every row of buttons (page bar, card header): typed list; bordered icon buttons, red when destructive, `primary` filled with its label; overflow menu (decisions D37, D42) |
 | DataTable | `apps/web/src/components/DataTable.tsx` | every list of records, edge to edge with its own side padding (a `collection` page is unpadded): table from `md` (columns fit, decisions D43), stacked rows below (title and one column under it, one at the right); a click anywhere on a row opens it; toolbar slot for the list toolkit (decisions D35) |
@@ -61,7 +61,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette: card on the Customize page, view in a dialog; both on `useOptionListDraft` and `OptionListRows` (a Palette color shows as a `ColorDot`, never its hex) |
 | OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field: search, quick-add, Edit list (pushed in a dialog, else its own) (decisions D38) |
 | OverflowList | `apps/web/src/components/OverflowList.tsx` | items on one line: as many as fit, then a "+N" marker |
-| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title, or a back arrow and a breadcrumb `parent > title` when given a `parent` (decisions D53), typed `actions` (laid out by Actions) and the sidebar trigger below `md` (decisions D30); sections with a title only |
+| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title, or a back arrow and a breadcrumb `parent > title` when given a `parent` (decisions D53), typed `actions` (laid out by Actions); sections with a title only |
 | RecordHeader | `apps/web/src/components/RecordHeader.tsx` | the top of a record's page: type icon tile and the record's name, large (decisions D55) |
 | TitledCard | `apps/web/src/components/TitledCard.tsx` | every card with a title: header bar (title, optional actions) ruled off from the content, optional footer; a region named by its title |
 | PageNav | `apps/web/src/components/PageNav.tsx` | a page's own nav (sub-routes or section anchors), each item with an optional icon: rail at `lg`, sticky sideways bar below |

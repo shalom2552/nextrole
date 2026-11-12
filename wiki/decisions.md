@@ -199,7 +199,7 @@ Date: 2026-11-11 · Status: accepted
 ## D30 Pages get a title bar; the sidebar toggle stays out of it
 Date: 2026-11-11 · Status: accepted
 - Each page shows its title in a bar at the top; the bar also holds page-wide actions (decisions D37). (user)
-- The sidebar toggle stays in the sidebar; below `md` the bar keeps the trigger mobile has today. Why: the bar and the sidebar stay independent across mobile and desktop. (user)
+- The sidebar toggle stays in the sidebar. Why: the bar and the sidebar stay independent across mobile and desktop. (user) Below `md` the bar has no trigger: the tab bar replaces the sidebar (decisions D58).
 - Rejected: the toggle in the bar at every size, because of that coupling. (user)
 
 ## D31 The rich-text schema lives in `packages/shared`; the api validates documents and derives their plain text
@@ -370,3 +370,13 @@ Date: 2026-11-12 · Status: accepted
 - Edits and other changes get a toast without the button; Ctrl+Z still undoes them (decisions D24). (user)
 - Why: the design reference does it this way; the user chose it on 2026-11-12. (user)
 - Rejected: an Undo button on every toast, because it did not follow the design. (user)
+
+## D58 Below `md` a bottom tab bar and a More sheet replace the sidebar; both draw from the one nav registry
+Date: 2026-11-12 · Status: accepted
+- Below `md` the sidebar gives way to a tab bar fixed to the bottom: the nav entries marked `phoneTab`, then More, which opens a bottom sheet with every other entry. From `md` the sidebar is unchanged.
+- One `Nav` (`apps/web/src/shell/nav.ts`) feeds the sidebar, the tab bar and the sheet; adding a tab is `phoneTab: true` on an entry. Why: the user wants new tabs to plug in with one entry. (user)
+- Only destinations that have a page link: Dashboard, Calendar, Pipeline as tabs. The design reference's Planner tab, profile row, theme switch, search, counts and Log stay out until built.
+- The tab keeps the sidebar's name ("Dashboard", not the design reference's "Home"), so one page has one name.
+- The page stays the document's scroller below `md` (decisions D46): the bar is fixed, the page ends `--spacing-tab-bar-clear` above the window's edge, and toasts sit above the bar. The bar pads the bottom safe area; `env(safe-area-inset-bottom)` reads 0 until the viewport meta in `apps/web/index.html` gets `viewport-fit=cover`, not set today.
+- Why: the design reference does it this way; the user chose to build it on 2026-11-12. (user)
+- Rejected: keeping the sidebar sheet behind a page bar button as well, because the More sheet already reaches every entry and two ways into the same nav compete.
