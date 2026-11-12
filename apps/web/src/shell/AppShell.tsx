@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
-import type { LucideIcon } from "lucide-react";
-import { Fragment, type ReactElement, useId } from "react";
+import { BriefcaseBusinessIcon, type LucideIcon } from "lucide-react";
+import { type CSSProperties, type ReactElement, useId } from "react";
 import { pageScrollerProps } from "@/components/page-scroller";
 import {
   Sidebar,
@@ -15,7 +15,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
-  SidebarSeparator,
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -50,30 +49,33 @@ interface AppShellProps {
   footer: readonly NavItem[];
 }
 
-// From `md` the content is a rounded panel inset on the sidebar color, and the page scrolls inside it; below `md` it is
-// full-bleed and the document scrolls (decisions D46). `min-w-0` lets the panel shrink below its content's width, so a
-// wide table scrolls in its own frame instead of the page scrolling sideways.
+// From `md` the content is a rounded, outlined panel inset on the sidebar color, and the page scrolls inside it; below
+// `md` it is full-bleed and the document scrolls. `min-w-0` lets the panel shrink below its content's width, so a wide
+// table scrolls in its own frame instead of the page scrolling sideways.
 const panelClasses =
-  "min-w-0 md:overflow-y-auto md:peer-data-[variant=inset]:m-inset md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-inset md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-inset";
+  "min-w-0 md:overflow-y-auto md:peer-data-[variant=inset]:m-inset md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-inset md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-inset";
+
+const sidebarWidth = { "--sidebar-width": "var(--spacing-sidebar)" } as CSSProperties;
 
 export function AppShell({ sections, footer }: AppShellProps) {
   return (
     <TooltipProvider>
-      <SidebarProvider className="md:h-svh">
+      <SidebarProvider className="md:h-svh" style={sidebarWidth}>
         <Sidebar variant="inset" collapsible="icon">
           <SidebarHeader className="h-bar flex-row items-center justify-between">
-            <span className="px-2 text-page-title group-data-[collapsible=icon]:hidden">JobTracker</span>
-            <SidebarTrigger />
+            <span className="flex min-w-0 items-center gap-icon-label px-2 text-page-title group-data-[collapsible=icon]:hidden">
+              <span aria-hidden className="flex size-brand shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                <BriefcaseBusinessIcon className="size-icon" />
+              </span>
+              JobTracker
+            </span>
+            <SidebarTrigger className="text-muted-foreground" />
           </SidebarHeader>
           <SidebarContent>
-            {sections.map((section, index) => (
-              <Fragment key={section.label}>
-                {index > 0 && <NavSeparator />}
-                <NavGroup section={section} />
-              </Fragment>
+            {sections.map((section) => (
+              <NavGroup key={section.label} section={section} />
             ))}
           </SidebarContent>
-          <NavSeparator />
           <SidebarFooter>
             <NavMenu items={footer} />
           </SidebarFooter>
@@ -84,12 +86,6 @@ export function AppShell({ sections, footer }: AppShellProps) {
       </SidebarProvider>
     </TooltipProvider>
   );
-}
-
-// The generated separator's `w-auto` loses to its primitive's `data-horizontal:w-full`, so with its side margins it
-// would stick out past the sidebar's right edge.
-function NavSeparator() {
-  return <SidebarSeparator className="data-horizontal:w-auto" />;
 }
 
 function NavGroup({ section }: { section: NavSection }) {
@@ -114,7 +110,7 @@ function NavMenu({ items }: { items: readonly NavItem[] }) {
     <SidebarMenu>
       {items.map((item) => (
         <SidebarMenuItem key={item.path}>
-          <SidebarMenuButton asChild isActive={isCurrent(item, pathname)} tooltip={item.label}>
+          <SidebarMenuButton asChild isActive={isCurrent(item, pathname)} tooltip={item.label} className="h-nav-item text-nav">
             <Link to={item.path} onClick={() => setOpenMobile(false)}>
               <item.icon />
               <span>{item.label}</span>

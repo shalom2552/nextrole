@@ -1,7 +1,10 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
+import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { type Action, Actions } from "./Actions";
 import { PageNav, type PageNavProps } from "./PageNav";
@@ -13,7 +16,8 @@ import { sectionAnchor } from "./section-anchor";
 //   config: Customize, Settings; a nav rail beside cards at their stock width, anchored left.
 type PageLayout = { layout: "collection" | "record"; nav?: never } | { layout: "config"; nav: Omit<PageNavProps, "className"> };
 
-// The page one level up (a record's list): the breadcrumb's first step, before the title.
+// The page one level up (a record's list): the breadcrumb's first step, before the title. A page with a parent also
+// gets a back arrow, which returns to wherever the user came from.
 export interface PageParent {
   to: string;
   label: string;
@@ -26,14 +30,15 @@ type PageProps = PageLayout & {
   children: ReactNode;
 };
 
-const column = "mx-auto flex w-full max-w-3xl flex-col gap-sections p-page";
+const column = "mx-auto flex w-full max-w-column flex-col gap-sections p-page";
 const pageTitle = "min-w-0 truncate text-page-title";
 
 export function Page({ title, parent, actions = [], children, ...layout }: PageProps) {
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-bar shrink-0 items-center gap-2 border-b bg-background px-2 md:px-page">
-        <SidebarTrigger className="md:hidden" />
+      <header className="sticky top-0 z-20 flex h-bar shrink-0 items-center gap-buttons border-b bg-background px-bar-x md:px-page">
+        <SidebarTrigger className="text-muted-foreground md:hidden" />
+        {parent && <BackButton parent={parent} />}
         {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
         {actions.length > 0 && <Actions actions={actions} className="ml-auto" />}
       </header>
@@ -47,23 +52,50 @@ export function Page({ title, parent, actions = [], children, ...layout }: PageP
           <div className={cn(column, "lg:mx-0 lg:px-0")}>{children}</div>
         </div>
       ) : (
-        <div className={cn(column, layout.layout === "collection" ? "lg:max-w-(--breakpoint-2xl)" : "lg:max-w-6xl")}>{children}</div>
+        <div className={cn(column, layout.layout === "collection" ? "lg:max-w-collection" : "lg:max-w-record")}>{children}</div>
       )}
     </>
   );
 }
 
-// `Parent / Title` on one line: the parent and separator stay whole, the title truncates.
+// Back to the previous page in this tab's history, which may be a different list, a search or another record. Opened
+// with no history in the app (a new tab, a bookmark), it goes to the parent instead.
+function BackButton({ parent }: { parent: PageParent }) {
+  const router = useRouter();
+  const navigate = useNavigate();
+  const canGoBack = useCanGoBack();
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Back"
+          className="shrink-0 text-muted-foreground"
+          onClick={() => (canGoBack ? router.history.back() : navigate({ to: parent.to }))}
+        >
+          <ArrowLeftIcon />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>Back</TooltipContent>
+    </Tooltip>
+  );
+}
+
+// `Parent > Title` on one line: the parent and separator stay whole, the title truncates. The parent reads quieter
+// than the title.
 function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }) {
   return (
     <Breadcrumb className="min-w-0">
-      <BreadcrumbList className="flex-nowrap text-page-title">
+      <BreadcrumbList className="flex-nowrap gap-inline text-nav">
         <BreadcrumbItem className="shrink-0">
-          <BreadcrumbLink asChild>
+          <BreadcrumbLink asChild className="text-muted-foreground">
             <Link to={parent.to}>{parent.label}</Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
-        <BreadcrumbSeparator className="shrink-0">/</BreadcrumbSeparator>
+        <BreadcrumbSeparator className="shrink-0 text-faint">
+          <ChevronRightIcon />
+        </BreadcrumbSeparator>
         <BreadcrumbItem className="min-w-0">
           <h1 aria-current="page" className={cn(pageTitle, "text-foreground")}>
             {title}

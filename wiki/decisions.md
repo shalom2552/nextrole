@@ -313,13 +313,6 @@ Date: 2026-11-12 · Status: accepted
 - Sidebar entry and page title "Customize" (paintbrush icon), routes `/customize`, `/customize/lists`, `/customize/colors`; `/customize` opens the first tab, no redirect from `/lists`. Why: the page holds more than Option lists (Colors, later Fields), so "Lists" named one tab as the whole. (user)
 - Code says Customize for the page and Lists for the Option lists tab.
 
-## D49 Record-level pages show a breadcrumb `<list> / <title>` in the page bar instead of a back arrow
-Date: 2026-11-12 · Status: accepted
-- `Page` takes a `parent` (label and link); the bar shows the parent as a link, a `/`, then the title as the h1. Pages without a parent show the title alone. Record and new record pages pass their type's list. Why: an arrow did not say where the record sits; the list name does, and is the same one click back. (user)
-- The parent and separator never shrink; the title truncates, so the bar stays one line on a phone. (user)
-- Built on the shadcn `breadcrumb` primitive (nav landmark, ordered list); the current page is the h1 with `aria-current="page"`, not the primitive's `BreadcrumbPage` span, so the heading stays the page title and no fake disabled link wraps it.
-- Rejected: a back arrow, alone or beside the breadcrumb, because it does not say where the record sits.
-
 ## D50 While editing a record, Edit turns into View; rich text sits in the same frame in view and edit
 Date: 2026-11-12 · Status: accepted
 - The Details card header shows Edit (pencil) in view mode and View (eye) in its place while editing; Delete stays in both. View with no changes returns at once; with changes it asks first (`DiscardChangesDialog`) and sends nothing. Cancel and Save in the footer are unchanged. (user)
@@ -341,3 +334,20 @@ Date: 2026-11-12 · Status: accepted
 - An Archive page lists archived records by type with Restore, and finished Applications (`won` or `lost` Stage) with Archive all finished. (user)
 - Why: chosen by the user over the options below when reviewing the design reference; it reverses the vision line "no separate archive".
 - Rejected: no archive, telling old records apart by date. Rejected: an outcomes page that hides nothing. (user)
+
+## D53 Record-level pages show a back arrow and a breadcrumb `<list> > <title>` in the page bar
+Date: 2026-11-12 · Status: accepted
+- `Page` takes a `parent` (label and link). The bar shows a back arrow, then the parent as a link, a chevron, then the title as the h1; the parent reads quieter than the title. Pages without a parent show the title alone. Record and new record pages pass their type's list. (user)
+- The arrow goes back in the tab's history, to wherever the user came from (another record, a search), not up the breadcrumb; opened with no history in the app it goes to the parent. (user) The breadcrumb says where the record sits. (user)
+- The parent and separator never shrink; the title truncates, so the bar stays one line on a phone. (user)
+- Built on the shadcn `breadcrumb` primitive (nav landmark, ordered list); the current page is the h1 with `aria-current="page"`, not the primitive's `BreadcrumbPage` span, so the heading stays the page title and no fake disabled link wraps it.
+- Why: the design reference has both, and the user approved the arrow on 2026-11-12. Chevron and quieter parent follow the design reference.
+- Rejected: the arrow going to the parent, because the breadcrumb already does that. (user)
+- Supersedes: D49
+
+## D54 Density follows the design reference
+Date: 2026-11-12 · Status: accepted
+- Body text 13px in Inter, card padding and header 14px and 42px, table rows 40px, nav items 30px; buttons and inputs keep the generated heights on the re-tuned scale. Tailwind's own `text-xs`, `text-sm` and shadows are re-tuned in `apps/web/src/index.css` so generated pieces follow without hand edits. (user)
+- Below `md`, inputs stay 16px so phones do not zoom on focus.
+- Why: the user chose the design reference's density over the stock Card size kept on 2026-11-11. (user)
+- Rejected: keeping stock card and control sizes with only colors changed, because the app would not read like the design. (user)

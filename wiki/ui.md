@@ -13,7 +13,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 - A new reusable piece gets a row here in the same change that creates it; a removed one loses its row. (user)
 - Every visual value comes from a named token, never a literal in a component: colors, radius, fonts, type scale, spacing, padding, and the sizes that define the look (bars, rails, dots, hit areas, input widths). One token change restyles every place that uses it. User-facing colors (Stages, Tags, options) come from the Palette (decisions D13), not tokens. (user)
 - Dark and light mode, dark by default. (user)
-- Cards keep the stock Card size; reviewed for density on 2026-11-11 and left as is. (user)
+- Density follows the design reference (decisions D54). (user)
 - Page width comes from the page's kind, the `layout` of `Page`: `collection` (lists, boards, calendars, Dashboard) is wide, `record` fits two field columns, `config` (Customize, Settings) is cards beside a `PageNav` rail. Below `lg` all are one column (decisions D39). (user)
 - Text stays lean: pages, sections and cards carry a title only; help text sits once, on the field or setting it explains, and only when its label is not enough (decisions D44). (user)
 - Rows never wrap: table rows, stacked list rows and editor rows are one line of one height. Text truncates (full value on hover), option lists collapse to "+N" (`OverflowList`), a hint repeated per row becomes a column header shown once. Widths come from the column, never the content. (user)
@@ -48,7 +48,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 
 | Piece | Where | Use for |
 | --- | --- | --- |
-| AppShell | `apps/web/src/shell/AppShell.tsx` | the sidebar frame and nav only; no header of its own; from `md` the content is an inset panel that scrolls itself, so follow page scroll via `pageScroller()` (decisions D46) |
+| AppShell | `apps/web/src/shell/AppShell.tsx` | the sidebar frame and nav only; the app mark and name, no page header of its own; from `md` the content is an inset panel that scrolls itself, so follow page scroll via `pageScroller()` (decisions D46) |
 | CardSaveFooter | `apps/web/src/components/CardSaveFooter.tsx` | every card with a Save: error, Cancel, Save |
 | Actions | `apps/web/src/components/Actions.tsx` | every row of buttons (page bar, card header): typed list; bordered icon buttons, red when destructive, `primary` filled with its label; overflow menu (decisions D37, D42) |
 | DataTable | `apps/web/src/components/DataTable.tsx` | every list of records, in a bordered frame: table from `md` (columns fit, decisions D43), stacked rows below; a click anywhere on a row opens it; toolbar slot for the list toolkit (decisions D35) |
@@ -60,7 +60,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette: card on the Customize page, view in a dialog; both on `useOptionListDraft` and `OptionListRows` (a Palette color shows as a `ColorDot`, never its hex) |
 | OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field: search, quick-add, Edit list (pushed in a dialog, else its own) (decisions D38) |
 | OverflowList | `apps/web/src/components/OverflowList.tsx` | items on one line: as many as fit, then a "+N" marker |
-| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title, or a breadcrumb `parent / title` when given a `parent` (decisions D49), typed `actions` (laid out by Actions) and the sidebar trigger below `md` (decisions D30); sections with a title only |
+| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title, or a back arrow and a breadcrumb `parent > title` when given a `parent` (decisions D53), typed `actions` (laid out by Actions) and the sidebar trigger below `md` (decisions D30); sections with a title only |
 | PageNav | `apps/web/src/components/PageNav.tsx` | a page's own nav (sub-routes or section anchors): rail at `lg`, sticky sideways bar below |
 | PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every color choice |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |

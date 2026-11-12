@@ -91,11 +91,20 @@
     --spacing-option-row-y: 0.125rem;
 
     --spacing-bar: 3rem;
+    /* The page bar's side padding below `md`, where its first item is an icon button with its own padding. */
+    --spacing-bar-x: 0.5rem;
     --spacing-rail: 13.125rem;
     --spacing-sidebar: 14rem;
     --spacing-nav-item: 1.875rem;
+    /* The app's mark beside its name in the sidebar. */
+    --spacing-brand: 1.5rem;
     --spacing-inset: 0.5rem;
     --radius-inset: 0.75rem;
+    /* Page widths by layout: one column below `lg` (and a config page's cards), a record's two field columns, a
+       collection's widest. */
+    --spacing-column: 48rem;
+    --spacing-record: 72rem;
+    --spacing-collection: 96rem;
     /* The raised panel a config page's sections sit in, and its inner padding. */
     --radius-panel: 0.625rem;
     --spacing-panel-x: 2rem;
@@ -186,6 +195,10 @@
 :root {
     @variant sm {
         --spacing-page: 1.5rem;
+    }
+    /* A phone's page title reads a step larger, as its bar holds less. */
+    @variant max-md {
+        --text-page-title: 0.9375rem;
     }
 }
 

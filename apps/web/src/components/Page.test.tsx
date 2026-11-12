@@ -45,6 +45,7 @@ function renderPages(path: string) {
   ];
   const router = createAppRouter({ entityNav: [], entityPages, history: createMemoryHistory({ initialEntries: [path] }) });
   render(<RouterProvider router={router} />);
+  return router;
 }
 
 test("the page bar's breadcrumb links the parent, then shows the title", async () => {
@@ -62,9 +63,28 @@ test("the page bar's breadcrumb links the parent, then shows the title", async (
   expect(await screen.findByRole("heading", { level: 1, name: "Things" })).toBeDefined();
 });
 
+test("the back arrow returns to the page the user came from, not the parent", async () => {
+  const router = renderPages("/");
+  await screen.findByRole("heading", { level: 1, name: "Dashboard" });
+  await router.navigate({ to: "/things/1" });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Back" }));
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeDefined();
+});
+
+test("opened with no history, the back arrow goes to the parent", async () => {
+  renderPages("/things/1");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Back" }));
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Things" })).toBeDefined();
+});
+
 test("a page without a parent shows the title alone", async () => {
   renderPages("/things");
 
   expect(await screen.findByRole("heading", { level: 1, name: "Things" })).toBeDefined();
   expect(screen.queryByRole("navigation", { name: "breadcrumb" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
 });

@@ -13,3 +13,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-12] work | design reference features ticketed
 - User approved design features as issues #71 to #85 and folded smaller ones into open issues; roadmap and vision updated (user).
 - Decisions: D17 narrowed, D51 Planner page, D52 Archive (user). Glossary: Planner, Archived, Notification; re-applying is a new Application (user).
+
+## [2026-11-12] work | UI aligned with the design reference
+- User approved: back arrow on record pages (D53, replacing D49), design density (D54), config pages in a raised panel, toasts with Undo on deletes only, a record header.
