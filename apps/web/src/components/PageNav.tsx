@@ -79,8 +79,8 @@ function ScrollIntoViewWhen({ current, children }: { current: boolean; children:
   );
 }
 
-// A section counts as reached once its top is within this of where a jump to it lands it (its scroll margin, which
-// clears the bars above it; set on `PageSection`).
+// A section counts as reached once its top is within this of where a jump to it lands it (its scroll margin, set on
+// `PageSection`).
 const reachedSlack = 16;
 
 // The last section whose top has scrolled past the bars; the last one once the page is at its bottom.

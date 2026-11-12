@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute, createRouter, type RouterHistory, redirect } from "@tanstack/react-router";
-import { pageScrollerSelector } from "./components/page-scroller";
+import { pageScrollerSelectors } from "./components/page-scroller";
 import { entityNav as defaultEntityNav, entityPages as defaultEntityPages } from "./entities/parts";
 import { footerPages } from "./footer";
 import { AppShell } from "./shell/AppShell";
@@ -49,6 +49,6 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
   return createRouter({
     routeTree: rootRoute.addChildren([...pageRoutes, ...redirects]),
     history,
-    scrollToTopSelectors: ["window", pageScrollerSelector],
+    scrollToTopSelectors: ["window", ...pageScrollerSelectors],
   });
 }
