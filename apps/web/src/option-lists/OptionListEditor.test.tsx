@@ -67,3 +67,19 @@ test("an extra's choice saves at once", async () => {
   expect(await screen.findByText("Edited Work modes")).toBeDefined();
   expect(api.saves[0]?.body.options[0]).toEqual({ id: testId(10), name: "Remote", color: testPalette[0]?.id, extras: { onSite: true } });
 });
+
+test("a list with its color off shows no color controls, and its Color switch turns them on", async () => {
+  api.settings.workModesColor = false;
+  const card = await renderEditor();
+  await within(card).findAllByRole("textbox", { name: "Name" });
+
+  const toggle = within(card).getByRole("switch", { name: "Color" });
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  expect(within(card).queryByRole("button", { name: "Color of Remote" })).toBeNull();
+
+  fireEvent.click(toggle);
+
+  expect(await within(card).findByRole("button", { name: "Color of Remote" })).toBeDefined();
+  expect(api.settings.workModesColor).toBe(true);
+  expect(api.saves).toHaveLength(0);
+});

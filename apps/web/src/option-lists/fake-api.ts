@@ -1,4 +1,4 @@
-import type { Option, OptionListDefinition, OptionListSave } from "@jobtracker/shared";
+import { type Option, type OptionListDefinition, type OptionListSave, optionListColorKey } from "@jobtracker/shared";
 import { type Mock, vi } from "vitest";
 
 export function testId(n: number): string {
@@ -17,9 +17,11 @@ interface FakeOptionListsApi {
   fetch: Mock<(url: string, init?: RequestInit) => Promise<Response>>;
   lists: Record<string, Option[]>;
   saves: { slug: string; body: OptionListSave }[];
+  settings: Record<string, unknown>;
 }
 
-// A stand-in for the option list api: lists by slug, saves recorded, usage counts by option id.
+// A stand-in for the option list api: lists by slug, saves recorded, usage counts by option id. Every list starts with
+// its color on.
 export function fakeOptionListsApi(
   definitions: readonly OptionListDefinition[],
   lists: Record<string, Option[]>,
@@ -29,9 +31,16 @@ export function fakeOptionListsApi(
   let nextId = 100;
   let nextChange = 1;
   const change = (label: string) => ({ id: `change-${nextChange++}`, label });
+  const settings: Record<string, unknown> = Object.fromEntries(
+    definitions.filter((list) => list.color === "palette").map((list) => [optionListColorKey(list.slug), true]),
+  );
 
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
+    if (url === "/api/settings") {
+      if (method === "PATCH") Object.assign(settings, JSON.parse(String(init?.body)));
+      return Response.json(method === "PATCH" ? { data: settings, change: change("Changed setting") } : settings);
+    }
     const usageMatch = url.match(/^\/api\/option-lists\/([^/]+)\/([^/]+)\/usages$/);
     if (method === "GET" && usageMatch) return Response.json({ count: usages[usageMatch[2] as string] ?? 0 });
 
@@ -72,5 +81,5 @@ export function fakeOptionListsApi(
     return Response.json({ message: "not found" }, { status: 404 });
   });
 
-  return { fetch, lists, saves };
+  return { fetch, lists, saves, settings };
 }

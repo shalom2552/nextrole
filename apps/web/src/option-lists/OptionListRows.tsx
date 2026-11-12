@@ -21,12 +21,13 @@ import type { OptionListDraft, OptionRow as OptionRowData } from "./use-option-l
 
 // One grid for the whole list, every row on one line: rows share its columns through `subgrid`, so a column is as wide
 // as its widest cell in any row. An extra's label and help are its column header, shown once.
-// Columns: move, color, name, badge preview, each extra, delete. Too narrow for all, it scrolls sideways.
-function gridColumns(definition: OptionListDefinition): string {
+// Columns: move, color (while the list has color), name, badge preview, each extra, delete. Too narrow for all, it
+// scrolls sideways.
+function gridColumns(definition: OptionListDefinition, colored: boolean): string {
   const extras = Object.keys(definition.extras).length;
   return [
     "auto",
-    "auto",
+    ...(colored ? ["auto"] : []),
     "minmax(var(--spacing-option-name-min), 1fr)",
     "var(--spacing-option-badge)",
     ...Array(extras).fill("auto"),
@@ -55,11 +56,11 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   return (
     <div className="flex flex-col">
       <div className="-my-focus-ring overflow-x-auto py-focus-ring">
-        <div className="grid min-w-min gap-x-option-columns" style={{ gridTemplateColumns: gridColumns(definition) }}>
+        <div className="grid min-w-min gap-x-option-columns" style={{ gridTemplateColumns: gridColumns(definition, draft.colored) }}>
           {extras.length > 0 && (
             <div className={cn(row, "text-field-label text-muted-foreground")}>
               {extras.map(([key, extra], index) => (
-                <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={5 + index} />
+                <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={(draft.colored ? 5 : 4) + index} />
               ))}
             </div>
           )}
@@ -171,7 +172,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
           >
             <GripVerticalIcon />
           </Button>
-          {definition.color === "own" ? (
+          {!draft.colored ? null : definition.color === "own" ? (
             <ColorInput
               ref={colorControl as Ref<HTMLInputElement>}
               value={option.color}
@@ -237,14 +238,16 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
           colorControl.current?.click();
         }}
       >
-        <ContextMenuItem
-          onSelect={() => {
-            changeColor.current = true;
-          }}
-        >
-          <PaletteIcon />
-          Change color
-        </ContextMenuItem>
+        {draft.colored && (
+          <ContextMenuItem
+            onSelect={() => {
+              changeColor.current = true;
+            }}
+          >
+            <PaletteIcon />
+            Change color
+          </ContextMenuItem>
+        )}
         <ContextMenuItem variant="destructive" onSelect={() => draft.remove(option)}>
           <Trash2Icon />
           Delete

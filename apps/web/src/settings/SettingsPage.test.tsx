@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { settingDefinitions } from "@jobtracker/shared";
+import { optionListColorSettings, settingDefinitions } from "@jobtracker/shared";
 import { App } from "../App";
 
 interface Change {
@@ -90,10 +90,11 @@ test("Settings opens from the sidebar, grouped in sections", async () => {
   expect(screen.getByRole("heading", { level: 3, name: "Undo history" })).toBeDefined();
 });
 
-test("every setting appears on the page exactly once", async () => {
+test("every setting but the lists' color switches appears on the page exactly once", async () => {
   await openSettings();
 
-  for (const definition of Object.values(settingDefinitions)) {
+  for (const [key, definition] of Object.entries(settingDefinitions)) {
+    if (Object.hasOwn(optionListColorSettings, key)) continue;
     expect(screen.getAllByLabelText(definition.label)).toHaveLength(1);
   }
 });

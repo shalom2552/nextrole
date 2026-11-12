@@ -8,6 +8,8 @@ interface TitledCardProps {
   // The heading level in the page's outline.
   level: 2 | 3;
   actions?: readonly Action[];
+  // A control of the card's own in the header, after the actions (a switch).
+  control?: ReactNode;
   // Under the content, usually a `CardSaveFooter`.
   footer?: ReactNode;
   // Content runs to the card's edges and right under the header (rows that rule themselves apart).
@@ -17,7 +19,7 @@ interface TitledCardProps {
 
 // A card with its title (and actions) in a header bar ruled off from the content. Every titled card is one, so titles
 // look the same everywhere. The card is a region named by its title.
-export function TitledCard({ title, level, actions = [], footer, flush = false, children }: TitledCardProps) {
+export function TitledCard({ title, level, actions = [], control, footer, flush = false, children }: TitledCardProps) {
   const headingId = useId();
   return (
     <Card role="region" aria-labelledby={headingId} className={cn("pt-0", flush && "gap-0 pb-0")}>
@@ -25,9 +27,10 @@ export function TitledCard({ title, level, actions = [], footer, flush = false, 
         <CardTitle id={headingId} role="heading" aria-level={level} className="text-card-title">
           {title}
         </CardTitle>
-        {actions.length > 0 && (
-          <CardAction className="row-span-1 self-center">
-            <Actions actions={actions} />
+        {(actions.length > 0 || control) && (
+          <CardAction className="row-span-1 flex items-center gap-icon-label self-center">
+            {actions.length > 0 && <Actions actions={actions} />}
+            {control}
           </CardAction>
         )}
       </CardHeader>

@@ -4,7 +4,7 @@ import { arrayMove } from "@dnd-kit/sortable";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { fetchOptionUsages, optionListKey, useAddOption, useOptionList, useSaveOptionList } from "./api";
-import { useOptionHex } from "./colors";
+import { useListColored, useOptionHex } from "./colors";
 import type { ReplacementCandidate } from "./DeleteOptionDialog";
 
 // An option as the editor shows it; `adding` until its quick-add is saved.
@@ -34,6 +34,7 @@ export function useOptionListDraft(definition: OptionListDefinition) {
   const addOption = useAddOption(definition);
   const queryClient = useQueryClient();
   const hexOf = useOptionHex(definition);
+  const colored = useListColored(definition);
   const [pending, setPending] = useState<Pending[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ option: Option; usages: number } | null>(null);
@@ -127,6 +128,7 @@ export function useOptionListDraft(definition: OptionListDefinition) {
     deleting,
     candidates,
     hexOf,
+    colored,
     update,
     setColor: (id: string, color: string) => void report(update(id, { color })),
     move,
