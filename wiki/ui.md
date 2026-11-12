@@ -21,7 +21,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | What | Where |
 | --- | --- |
 | Colors, radius, fonts (CSS variables) | `apps/web/src/index.css` |
-| Type roles (`text-<role>`), spacing steps and sizes (`--spacing-*`); tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css` `@theme static`; the class merger knows them (decisions D45) |
+| Type roles (`text-<role>`), spacing steps and sizes (`--spacing-*`), `--opacity-idle` with the `row-idle` variant (a `data-row` element's quiet actions, full on touch screens); tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css` `@theme static`; the class merger knows them (decisions D45) |
 | Dark mode switch | `apps/web/index.html` (decisions D4; dark only for now) |
 
 ## Primitives (shadcn, generated)
@@ -54,7 +54,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Field kind parts | `apps/web/src/entities/fields/kinds.ts` | each kind's `Control`, `Display` (record view), list `Cell` and column `minWidth`, `placeholder` (URL, email only), `wide`; URL shows `UrlLink` (host, icon, full URL in `title`) in both; add a kind here |
 | DiscardChangesDialog | `apps/web/src/components/DiscardChangesDialog.tsx` | asking before unsaved edits are dropped |
 | OptionBadge, ColorDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option or a Palette color anywhere |
-| OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette: card on the Customize page, view in a dialog; both on `useOptionListDraft` and `OptionListRows` |
+| OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette: card on the Customize page, view in a dialog; both on `useOptionListDraft` and `OptionListRows` (a Palette color shows as a `ColorDot`, never its hex) |
 | OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field: search, quick-add, Edit list (pushed in a dialog, else its own) (decisions D38) |
 | OverflowList | `apps/web/src/components/OverflowList.tsx` | items on one line: as many as fit, then a "+N" marker |
 | Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title, or a breadcrumb `parent / title` when given a `parent` (decisions D49), typed `actions` (laid out by Actions) and the sidebar trigger below `md` (decisions D30); sections with a title only |

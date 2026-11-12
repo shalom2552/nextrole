@@ -20,8 +20,8 @@ export function PalettePicker({ value, label, disabled, onChange }: PalettePicke
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={label} title={current?.name} disabled={disabled}>
-          <ColorDot hex={current?.color} className="size-4" />
+        <Button variant="ghost" size="icon-sm" className="size-hit" aria-label={label} title={current?.name} disabled={disabled}>
+          <ColorDot hex={current?.color} className="size-dot" />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-2">

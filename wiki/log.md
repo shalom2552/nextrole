@@ -137,3 +137,7 @@ _Kind: history. One entry per session that wrote to the wiki, newest last. Recen
 
 ## [2026-11-12] work | URL shows its host; field placeholders
 - URL values show the host without `www.` plus an external-link icon, full URL on hover, no underline, in the record and the list. Kind parts may declare a placeholder (URL, email).
+
+## [2026-11-12] work | quieter Option list rows, Palette dots, drag axis
+- Row move and delete fade until hover or focus (`row-idle` variant, `--opacity-idle`), delete turns red on hover; name input capped; Palette rows show a `ColorDot` over the native picker, no hex.
+- Bug B6 (sideways drag) fixed.

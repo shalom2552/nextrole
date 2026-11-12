@@ -26,3 +26,8 @@ Date: 2026-11-11 · Status: fixed
 Date: 2026-11-12 · Status: fixed
 - Cause: `SidebarInset` is a flex child, so its minimum width followed its content: the table's column-sum `minWidth` (decisions D43). The panel grew past the viewport, the document scrolled sideways, the first column slid under the fixed sidebar and the sticky page bar painted over the sidebar's top.
 - Fix: the app shell passes `min-w-0` to `SidebarInset` (`apps/web/src/shell/AppShell.tsx`), so the table scrolls in its own frame. Checked in Chromium at 800 px on the Organizations list; the panel's own scroll (decisions D46) also zeroes the minimum from `md`, `min-w-0` keeps it explicit.
+
+## B6 Dragging an Option list row moves it sideways too, scrolling the list's frame
+Date: 2026-11-12 · Status: fixed
+- Cause: dnd-kit's `DndContext` follows the pointer on both axes; `verticalListSortingStrategy` only lays out the other rows. A row dragged right grew the `overflow-x-auto` frame (scroll width 506 vs 356 px at 420 px wide), so a scrollbar appeared and the rows shifted.
+- Fix: an inline modifier on the `DndContext` zeroes the transform's `x` (`verticalOnly`, `apps/web/src/option-lists/OptionListRows.tsx`). Checked in Chromium at 420 and 1280 px with a diagonal pointer drag.

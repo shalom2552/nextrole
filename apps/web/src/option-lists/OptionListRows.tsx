@@ -1,10 +1,10 @@
 import { type OptionListDefinition, type SettingDefinition, usageText } from "@jobtracker/shared";
-import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { closestCenter, DndContext, KeyboardSensor, type Modifier, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon, PlusIcon, Trash2Icon, Undo2Icon } from "lucide-react";
 import { type ReactElement, useId, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { controlByKind } from "../settings/controls/controls";
 import type { ControlProps } from "../settings/controls/types";
 import { DeleteOptionDialog } from "./DeleteOptionDialog";
+import { ColorDot } from "./OptionBadge";
 import { PalettePicker } from "./PalettePicker";
 import type { OptionListDraft, OptionRowDraft } from "./use-option-list-draft";
 
@@ -20,10 +21,16 @@ import type { OptionListDraft, OptionRowDraft } from "./use-option-list-draft";
 // Columns: move, color, name, status (a pending delete), each extra, delete. Too narrow for all, it scrolls sideways.
 function gridColumns(definition: OptionListDefinition): string {
   const extras = Object.keys(definition.extras).length;
-  return ["auto", "auto", "minmax(6rem, 1fr)", "auto", ...Array(extras).fill("auto"), "auto"].join(" ");
+  return ["auto", "auto", "minmax(var(--spacing-option-name-min), 1fr)", "auto", ...Array(extras).fill("auto"), "auto"].join(" ");
 }
 
 const row = "col-span-full grid grid-cols-subgrid items-center";
+
+// A row's move and delete stay quiet until the row is pointed at or focused (`row-idle`, `index.css`).
+const rowAction = "size-hit row-idle:opacity-idle";
+
+// Rows only reorder, so a drag never moves one sideways (which would scroll the list's frame and shift the other rows).
+const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   const { definition, list, rows } = draft;
@@ -34,19 +41,19 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   const helpId = (key: string) => `${helpIdBase}-${key}-help`;
 
   if (list.isPending) return <Skeleton className="h-24" />;
-  if (list.isError) return <p className="text-sm text-destructive">{list.error.message}</p>;
+  if (list.isError) return <p className="text-body text-destructive">{list.error.message}</p>;
 
   return (
     <div className="overflow-x-auto">
-      <div className="grid min-w-min gap-x-2 gap-y-rows" style={{ gridTemplateColumns: gridColumns(definition) }}>
+      <div className="grid min-w-min gap-x-option-columns gap-y-rows" style={{ gridTemplateColumns: gridColumns(definition) }}>
         {extras.length > 0 && (
-          <div className={cn(row, "text-xs text-muted-foreground")}>
+          <div className={cn(row, "text-field-label text-muted-foreground")}>
             {extras.map(([key, extra], index) => (
               <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={5 + index} />
             ))}
           </div>
         )}
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={draft.move}>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragEnd={draft.move}>
           <SortableContext items={rows.map((option) => option.key)} strategy={verticalListSortingStrategy}>
             <ul className={cn(row, "gap-y-rows")}>
               {rows.map((option) => (
@@ -61,7 +68,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
           onClick={draft.add}
           className={cn(
             row,
-            "mt-rows h-8 rounded-md border border-dashed text-body text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50",
+            "mt-rows h-hit rounded-md border border-dashed text-body text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50",
           )}
         >
           <PlusIcon className="size-4 justify-self-center" />
@@ -136,12 +143,13 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn(row, "rounded-md bg-card py-0.5", isDragging && "relative z-10 shadow-md")}
+      data-row
+      className={cn(row, "rounded-md bg-card py-option-row-y", isDragging && "relative z-10 shadow-md")}
     >
       <Button
         variant="ghost"
         size="icon-sm"
-        className="cursor-grab touch-none text-muted-foreground"
+        className={cn(rowAction, "cursor-grab touch-none text-muted-foreground")}
         aria-label={`Move ${label}`}
         disabled={dropped}
         {...attributes}
@@ -150,17 +158,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
         <GripVerticalIcon />
       </Button>
       {definition.color === "own" ? (
-        <label className="flex items-center gap-2">
-          <input
-            type="color"
-            aria-label={`Color of ${label}`}
-            value={option.color}
-            disabled={dropped}
-            className="size-7 cursor-pointer rounded-md border-0 bg-transparent p-0.5"
-            onChange={(event) => onChange({ color: event.target.value })}
-          />
-          <span className="hidden font-mono text-xs text-muted-foreground sm:inline">{option.color}</span>
-        </label>
+        <ColorInput value={option.color} label={`Color of ${label}`} disabled={dropped} onChange={(color) => onChange({ color })} />
       ) : (
         <PalettePicker value={option.color} label={`Color of ${label}`} disabled={dropped} onChange={(color) => onChange({ color })} />
       )}
@@ -169,10 +167,10 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
         value={option.name}
         disabled={dropped}
         placeholder={`New ${definition.labels.singular.toLowerCase()}`}
-        className={cn("h-8 min-w-0", dropped && "line-through")}
+        className={cn("h-hit max-w-option-name min-w-0", dropped && "line-through")}
         onChange={(event) => onChange({ name: event.target.value })}
       />
-      <span className="max-w-48 truncate text-xs text-muted-foreground" title={status ?? undefined}>
+      <span className="max-w-option-status truncate text-body text-muted-foreground" title={status ?? undefined}>
         {status}
       </span>
       {Object.entries(definition.extras).map(([key, extra]) => {
@@ -199,7 +197,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
           <Undo2Icon />
         </IconAction>
       ) : (
-        <IconAction label={`Delete ${label}`} hint="Delete" onClick={() => draft.remove(option)}>
+        <IconAction label={`Delete ${label}`} hint="Delete" destructive onClick={() => draft.remove(option)}>
           <Trash2Icon />
         </IconAction>
       )}
@@ -207,11 +205,46 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
   );
 }
 
-function IconAction({ label, hint, onClick, children }: { label: string; hint: string; onClick: () => void; children: ReactElement }) {
+// A Palette color's own value, picked natively: a ghost button's look, holding the color as a dot. The input lies
+// invisible over the whole hit area, so a click anywhere on it opens the picker there.
+function ColorInput({ value, label, disabled, onChange }: { value: string; label: string; disabled: boolean; onChange: (color: string) => void }) {
+  return (
+    <span
+      className={cn(
+        buttonVariants({ variant: "ghost", size: "icon-sm" }),
+        "relative size-hit has-disabled:pointer-events-none has-disabled:opacity-50 has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+      )}
+    >
+      <ColorDot hex={value} className="size-dot" />
+      <input
+        type="color"
+        aria-label={label}
+        value={value}
+        disabled={disabled}
+        className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default"
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </span>
+  );
+}
+
+function IconAction({
+  label,
+  hint,
+  destructive = false,
+  onClick,
+  children,
+}: {
+  label: string;
+  hint: string;
+  destructive?: boolean;
+  onClick: () => void;
+  children: ReactElement;
+}) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
+        <Button variant="ghost" size="icon-sm" className={cn(rowAction, destructive && "hover:text-destructive")} aria-label={label} onClick={onClick}>
           {children}
         </Button>
       </TooltipTrigger>

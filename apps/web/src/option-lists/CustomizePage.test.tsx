@@ -65,6 +65,13 @@ test("the Colors tab holds the Palette and its colors", async () => {
   expect(within(palette).getByLabelText("Color of Red")).toHaveProperty("value", "#ef4444");
 });
 
+test("Palette rows show each color as a control named for its row, never as a hex code", async () => {
+  const palette = await openColors();
+
+  for (const name of ["Gray", "Red", "Blue"]) expect(within(palette).getByLabelText(`Color of ${name}`)).toBeDefined();
+  expect(within(palette).queryByText(/#[0-9a-f]{6}/i)).toBeNull();
+});
+
 test("the bare Customize address opens the first tab", async () => {
   window.history.replaceState(null, "", "/customize");
   render(<App />);

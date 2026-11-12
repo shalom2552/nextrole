@@ -5,6 +5,16 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Inside a `data-row` element that is neither hovered nor holds focus. Only on devices that hover: touch screens have
+   no hover to reveal what it hides. */
+@custom-variant row-idle {
+    @media (hover: hover) {
+        [data-row]:not(:hover, :focus-within) & {
+            @slot;
+        }
+    }
+}
+
 /* Type roles, spacing steps and look-defining sizes. Every name here is listed in `src/lib/utils.ts` too, so the class
    merger lets it replace a piece's own classes. */
 @theme static {
@@ -33,6 +43,9 @@
     /* A field's label to its value or control, in a record's view and form alike. */
     --spacing-label: 0.5rem;
     --spacing-rows: 0.25rem;
+    /* An Option list row (`OptionListRows`): the gap between its columns and its own padding above and below. */
+    --spacing-option-columns: 0.5rem;
+    --spacing-option-row-y: 0.125rem;
 
     --spacing-bar: 3rem;
     --spacing-rail: 12rem;
@@ -40,7 +53,12 @@
     --radius-inset: calc(var(--radius) * 1.4);
     --spacing-dot: 1rem;
     --spacing-hit: 2rem;
+    /* An Option list row: the name input's least and greatest width, and the widest its pending-delete note gets. */
+    --spacing-option-name-min: 6rem;
     --spacing-option-name: 24rem;
+    --spacing-option-status: 12rem;
+    /* A row's actions while the row is neither pointed at nor focused (`row-idle`). */
+    --opacity-idle: 40%;
     /* A link's trailing icon (`UrlLink`) and its gap to the text. */
     --spacing-icon: 0.875rem;
     --spacing-inline: 0.25rem;
