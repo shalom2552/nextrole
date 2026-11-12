@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Textarea } from "@/components/ui/textarea";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
+import { nativeInput } from "../../components/native-input";
 import { OptionPicker } from "../../option-lists/OptionPicker";
 import { bareUrl, contactHref } from "./href";
 
@@ -34,6 +35,7 @@ export function TextControl({ id, value, invalid, placeholder, describedBy, onCh
   return (
     <Input
       id={id}
+      {...nativeInput.text}
       value={asText(value)}
       placeholder={placeholder}
       aria-invalid={invalid || undefined}
@@ -47,6 +49,7 @@ export function LongTextControl({ id, value, invalid, placeholder, describedBy, 
   return (
     <Textarea
       id={id}
+      {...nativeInput.longText}
       value={asText(value)}
       placeholder={placeholder}
       aria-invalid={invalid || undefined}
@@ -64,8 +67,7 @@ export function NumberControl({ id, value, invalid, placeholder, describedBy, on
   return (
     <Input
       id={id}
-      type="number"
-      inputMode="decimal"
+      {...nativeInput.number}
       className="w-input-number"
       value={typeof value === "number" && !Number.isNaN(value) ? String(value) : ""}
       placeholder={placeholder}
@@ -126,13 +128,13 @@ export function CheckboxControl({ id, value, invalid, describedBy, onChange }: F
 }
 
 interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone"> {
-  type: "url" | "email" | "tel";
+  native: (typeof nativeInput)["url" | "email" | "phone"];
   icon: LucideIcon;
   action: string;
 }
 
 // A text input with a button that opens the address (site, mail, call) once it is valid.
-function ContactInput({ id, field, value, invalid, placeholder, describedBy, inPlace, onChange, type, icon: Icon, action }: ContactInputProps) {
+function ContactInput({ id, field, value, invalid, placeholder, describedBy, inPlace, onChange, native, icon: Icon, action }: ContactInputProps) {
   const [focused, setFocused] = useState(false);
   const parsed = parseFieldValue(field, value);
   const href = parsed.ok && typeof parsed.value === "string" ? contactHref(field.kind, parsed.value) : null;
@@ -141,7 +143,7 @@ function ContactInput({ id, field, value, invalid, placeholder, describedBy, inP
     <InputGroup>
       <InputGroupInput
         id={id}
-        type={type}
+        {...native}
         placeholder={placeholder}
         value={short ? bareUrl(href) : asText(value)}
         title={short ? href : undefined}
@@ -165,15 +167,15 @@ function ContactInput({ id, field, value, invalid, placeholder, describedBy, inP
 }
 
 export function UrlControl(props: FieldControlProps<"url">) {
-  return <ContactInput {...props} type="url" icon={ExternalLinkIcon} action="Open" />;
+  return <ContactInput {...props} native={nativeInput.url} icon={ExternalLinkIcon} action="Open" />;
 }
 
 export function EmailControl(props: FieldControlProps<"email">) {
-  return <ContactInput {...props} type="email" icon={MailIcon} action="Email" />;
+  return <ContactInput {...props} native={nativeInput.email} icon={MailIcon} action="Email" />;
 }
 
 export function PhoneControl(props: FieldControlProps<"phone">) {
-  return <ContactInput {...props} type="tel" icon={PhoneIcon} action="Call" />;
+  return <ContactInput {...props} native={nativeInput.phone} icon={PhoneIcon} action="Call" />;
 }
 
 export function SingleOptionControl({ field, value, placeholder, onChange }: FieldControlProps<"singleOption">) {

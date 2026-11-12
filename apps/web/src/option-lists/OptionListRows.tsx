@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { InlineField } from "../components/InlineField";
+import { nativeInput } from "../components/native-input";
 import { useBelow } from "../hooks/use-below";
 import { controlByKind, saveOnByKind } from "../settings/controls/controls";
 import type { ControlProps } from "../settings/controls/types";
@@ -176,6 +177,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
             {(field) => (
               <Input
                 id={field.id}
+                {...nativeInput.text}
                 aria-label="Name"
                 value={field.value}
                 disabled={adding}
@@ -325,6 +327,7 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
     // While it holds text, Escape clears it rather than closing a dialog around it.
     <div data-slot="option-add" className="px-option-row-x py-option-add-y" data-editing={name ? "" : undefined}>
       <Input
+        {...nativeInput.text}
         aria-label={`New ${singular}`}
         placeholder={phone ? `New ${singular}` : `New ${singular}, Enter`}
         value={name}

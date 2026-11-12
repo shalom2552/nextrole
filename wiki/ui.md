@@ -6,8 +6,8 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 
 ## Rules
 
-- Before building UI, check this page; use the listed piece if one fits. (user)
-- Before building or restyling a screen, look at the design reference (`docs/design/README.md`); you may improve on it. (user)
+- Before building UI, check this page and use a listed piece if one fits; before building or restyling a screen, look at the design reference (`docs/design/README.md`); you may improve on it. (user)
+- Every text input takes its native attributes (type, inputmode, autocomplete, autocapitalize, autocorrect, spellcheck, enterkeyhint) from its kind's entry in `nativeInput` (`apps/web/src/components/native-input.ts`), never per field or per platform. Autofill is off: no field holds the user's own details. (user)
 - Existing decisions stay until the user approves changing them, even where the design reference differs. (user)
 - A screen composes catalog pieces; it never styles a one-off copy of a dialog, button, picker or list. (user)
 - A new reusable piece gets a row here in the same change that creates it; a removed one loses its row. (user)

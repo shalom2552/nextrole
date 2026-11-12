@@ -1,5 +1,6 @@
 import type { IntegerSetting } from "@jobtracker/shared";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { nativeInput } from "../../components/native-input";
 import type { ControlProps } from "./types";
 
 export function IntegerControl({ id, definition, value, invalid, describedBy, onChange }: ControlProps<IntegerSetting>) {
@@ -8,8 +9,7 @@ export function IntegerControl({ id, definition, value, invalid, describedBy, on
       <InputGroupInput
         id={id}
         className="field-sizing-content min-w-input-digits-min"
-        type="number"
-        inputMode="numeric"
+        {...nativeInput.integer}
         min={definition.min}
         max={definition.max}
         step={1}
