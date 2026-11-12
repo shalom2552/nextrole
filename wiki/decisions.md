@@ -299,7 +299,7 @@ Date: 2026-11-12 · Status: accepted
 ## D46 From `md` the content is an inset panel that scrolls inside itself; below `md` it is full-bleed and the document scrolls
 Date: 2026-11-12 · Status: accepted
 - The shadcn Sidebar's `inset` variant: a rounded panel with a margin on the sidebar color (`--spacing-inset`, `--radius-inset`). Why: content on the window color looked like it floated. (user)
-- The panel is the page's scroll container from `md`, so the sticky page bar stays inside the rounded frame. (user) Anything that follows the page's scroll asks `pageScroller()` (`apps/web/src/components/page-scroller.ts`); the router resets it to the top on navigation (`scrollToTopSelectors` in `apps/web/src/router.tsx`).
+- The panel is the page's scroll container from `md`, so the sticky page bar stays inside the rounded frame. (user) Config pages scroll inside their raised panel instead, at every width (decisions D56). Anything that follows the page's scroll asks `pageScroller()` (`apps/web/src/components/page-scroller.ts`); the router resets it to the top on navigation (`scrollToTopSelectors` in `apps/web/src/router.tsx`).
 - Tone: sidebar and frame, then the panel (`--background`), then cards (`--card`); cards read apart from the panel with the existing `--card` (checked in Chromium), so it stays.
 - Rejected: the document scrolling behind a fixed frame, because the sticky bar then slides out of the frame's rounded top.
 
@@ -358,7 +358,7 @@ Date: 2026-11-12 · Status: accepted
 Date: 2026-11-12 · Status: accepted
 - At `lg` the `PageNav` rail (an icon per item, no border) sits at the main panel's left; the sections sit beside it in a raised panel (`bg-card`, border, `--radius-panel`) that fills the height, content capped at `--spacing-panel`. Below `lg` the rail is a sticky sideways bar with the panel under it, closer to the edges. (user)
 - Every section has a title, the Colors tab's included, so the panel never opens untitled. (user)
-- The main panel stays the scroll container (decisions D46): the rail sticks under the page bar and the panel grows with its sections. Why: the design reference scrolls the raised panel itself, a second scroller that `pageScroller()` and the section anchors would not follow.
+- The page bar, the rail and the panel's frame hold still; only the content inside the panel scrolls, at every width, as in the design reference. (user) Below `md` the page takes the window's height above the tab bar so the document does not scroll. The panel is marked as a page scroller nested in the shell's, so `pageScroller()`, the section anchors and the router's scroll reset follow it.
 - Why: the design reference lays config pages out this way; the user chose it on 2026-11-12. (user)
 - Rejected: the rail with a right border and the cards on the main panel, because it did not read like the design. (user)
 - Supersedes: D47

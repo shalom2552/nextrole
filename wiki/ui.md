@@ -64,7 +64,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title, or a back arrow and a breadcrumb `parent > title` when given a `parent` (decisions D53), typed `actions` (laid out by Actions); sections with a title only |
 | RecordHeader | `apps/web/src/components/RecordHeader.tsx` | the top of a record's page: type icon tile and the record's name, large (decisions D55) |
 | TitledCard | `apps/web/src/components/TitledCard.tsx` | every card with a title: header bar (title, optional actions) ruled off from the content, optional footer; a region named by its title |
-| PageNav | `apps/web/src/components/PageNav.tsx` | a page's own nav (sub-routes or section anchors), each item with an optional icon: rail at `lg`, sticky sideways bar below |
+| PageNav | `apps/web/src/components/PageNav.tsx` | a page's own nav (sub-routes or section anchors), each item with an optional icon: rail at `lg`, sideways bar below; on config pages it holds still while the raised panel scrolls its content (decisions D56) |
 | PalettePicker | `apps/web/src/option-lists/PalettePicker.tsx` | every color choice |
 | PlaceholderPage | `apps/web/src/shell/PlaceholderPage.tsx` | pages not built yet |
 | ResponsiveDialog | `apps/web/src/components/ResponsiveDialog.tsx` | every dialog but confirmations: centered from `md`, bottom drawer below, view stack (decisions D38) |
