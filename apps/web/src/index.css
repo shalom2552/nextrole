@@ -15,6 +15,21 @@
     }
 }
 
+/* Inside a `data-row` element at rest: not pointed at (on devices that hover) and holding no focus. On a touch screen a
+   tap focuses the row, which shows what this hides. */
+@custom-variant row-rest {
+    @media (hover: hover) {
+        [data-row]:not(:hover, :focus-within) & {
+            @slot;
+        }
+    }
+    @media (hover: none) {
+        [data-row]:not(:focus-within) & {
+            @slot;
+        }
+    }
+}
+
 /* Type roles, spacing steps and look-defining sizes. Every name here is listed in `src/lib/utils.ts` too, so the class
    merger lets it replace a piece's own classes. */
 @theme static {
@@ -217,10 +232,10 @@
     --opacity-idle: 40%;
     /* A control that cannot be used now. */
     --opacity-disabled: 50%;
-    /* An Option list row: the name input's least and greatest width, and the widest its pending-delete note gets. */
+    /* An Option list row: the name's least width and the widest its badge preview gets; the add input's greatest width. */
     --spacing-option-name-min: 6rem;
-    --spacing-option-name: 24rem;
-    --spacing-option-status: 12rem;
+    --spacing-option-badge: 12rem;
+    --spacing-option-add: 17.5rem;
     /* A link's trailing icon (`UrlLink`) and its gap to the text. */
     --spacing-icon: 0.875rem;
     --spacing-inline: 0.25rem;
@@ -290,6 +305,30 @@
     width: max-content;
     max-width: calc(100vw - 2 * var(--spacing-page));
     translate: -50% 0;
+}
+
+/* An inline field's control (`InlineField`) reads as plain text: no border, fill or ring until pointed at (a soft fill)
+   or focused, open or invalid (its own box). Unlayered, so it wins over the generated pieces' classes. */
+[data-slot="inline-field"]
+    :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"], [role="combobox"]):not(
+        :focus-within,
+        [aria-expanded="true"],
+        [aria-invalid="true"],
+        :has([aria-invalid="true"])
+    ) {
+    border-color: transparent;
+    background-color: transparent;
+    box-shadow: none;
+}
+[data-slot="inline-field"]
+    :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"], [role="combobox"]):not(
+        :focus-within,
+        [aria-expanded="true"],
+        [aria-invalid="true"],
+        :has([aria-invalid="true"]),
+        :disabled
+    ):hover {
+    background-color: var(--muted);
 }
 
 /* The generated overlays' backdrop, behind every dialog, drawer and sheet. */

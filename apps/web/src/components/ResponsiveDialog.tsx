@@ -174,7 +174,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
       {mobile ? (
         // The keyboard resizes the page (`interactive-widget` in index.html), so the drawer needs no repositioning of its own.
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
-          <DrawerContent aria-describedby={undefined} className="max-h-drawer-height">
+          <DrawerContent aria-describedby={undefined} className="max-h-drawer-height" onEscapeKeyDown={leaveEscapeToField}>
             <DrawerHeader className="p-dialog-pad text-left">
               {header}
             </DrawerHeader>
@@ -183,7 +183,11 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
         </Drawer>
       ) : (
         <Dialog open={open} onOpenChange={dismiss}>
-          <DialogContent aria-describedby={undefined} className="flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog">
+          <DialogContent
+            aria-describedby={undefined}
+            className="flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog"
+            onEscapeKeyDown={leaveEscapeToField}
+          >
             <DialogHeader className="p-dialog-pad pr-dialog-close">
               {header}
             </DialogHeader>
@@ -202,6 +206,11 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
       <UnsavedChangesGuard when={open && anyDirty} />
     </>
   );
+}
+
+// Escape in a field holding a draft puts the field back (`InlineField`) instead of dismissing the view.
+function leaveEscapeToField(event: KeyboardEvent) {
+  if (event.target instanceof Element && event.target.closest("[data-editing]")) event.preventDefault();
 }
 
 const focusOnMount = (button: HTMLButtonElement | null) => button?.focus();
