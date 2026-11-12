@@ -13,6 +13,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 - A new reusable piece gets a row here in the same change that creates it; a removed one loses its row. (user)
 - Every visual value comes from a named token, never a literal in a component: colors, radius, fonts, type scale, spacing, padding, and the sizes that define the look (bars, rails, dots, hit areas, input widths). One token change restyles every place that uses it. User-facing colors (Stages, Tags, options) come from the Palette (decisions D13), not tokens. (user)
 - Dark and light mode, dark by default. (user)
+- The accent (`--primary`: primary buttons, the app mark, focus rings) is white by default, not the design reference's purple; an app color the user picks (in Settings) is wanted later. (user)
 - Density follows the design reference (decisions D54). (user)
 - Page width comes from the page's kind, the `layout` of `Page`: `collection` (lists, boards, calendars, Dashboard) is wide, `record` fits two field columns, `config` (Customize, Settings) is cards beside a `PageNav` rail. Below `lg` all are one column (decisions D39). (user)
 - Text stays lean: pages, sections and cards carry a title only; help text sits once, on the field or setting it explains, and only when its label is not enough (decisions D44). (user)
