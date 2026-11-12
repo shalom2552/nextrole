@@ -142,7 +142,7 @@ export const spacingTokens = [
   "loading-record",
   "dialog",
   "dialog-height",
-  "drawer-height",
+  "dialog-height-phone",
   "dialog-top",
   "confirm-top",
   "dialog-top-phone",

@@ -2,8 +2,6 @@ import { ArrowLeftIcon } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
-import { useBelow } from "../hooks/use-below";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { UnsavedChangesGuard } from "./UnsavedChangesGuard";
 
@@ -68,12 +66,11 @@ type Leaving = "back" | "out";
 
 const rootId = 0;
 
-// Every dialog that is not a confirmation: a modal near the top from `md`, a bottom drawer below it, with a fixed header.
+// Every dialog that is not a confirmation: a modal hung near the top, closer on phones, with a fixed header.
 // Each opening starts fresh: closing unmounts every view, so drafts kept in them start empty next time.
-// Views stack: the header gets a back arrow and the top view's title. Dismissing (Escape, the overlay, a drag down)
+// Views stack: the header gets a back arrow and the top view's title. Dismissing (Escape, the overlay)
 // goes back one view, and from the first closes. Unsaved edits in what would go ask first.
 export function ResponsiveDialog({ open, onOpenChange, title, children }: ResponsiveDialogProps) {
-  const mobile = useBelow("md");
   const [pushed, setPushed] = useState<StackedView[]>([]);
   const [dirty, setDirty] = useState<ReadonlyMap<number, ReadonlySet<string>>>(new Map());
   const [leaving, setLeaving] = useState<Leaving | null>(null);
@@ -149,7 +146,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
           <ArrowLeftIcon />
         </Button>
       )}
-      {mobile ? <DrawerTitle className="text-dialog-title">{top.title}</DrawerTitle> : <DialogTitle className="text-dialog-title">{top.title}</DialogTitle>}
+      <DialogTitle className="text-dialog-title">{top.title}</DialogTitle>
     </div>
   );
 
@@ -171,30 +168,18 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
 
   return (
     <>
-      {mobile ? (
-        // The keyboard resizes the page (`interactive-widget` in index.html), so the drawer needs no repositioning of its own.
-        <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
-          <DrawerContent aria-describedby={undefined} className="max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField}>
-            <DrawerHeader className="h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-left">
-              {header}
-            </DrawerHeader>
-            {content}
-          </DrawerContent>
-        </Drawer>
-      ) : (
-        <Dialog open={open} onOpenChange={dismiss}>
-          <DialogContent
-            aria-describedby={undefined}
-            className="flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog"
-            onEscapeKeyDown={leaveEscapeToField}
-          >
-            <DialogHeader className="h-dialog-head shrink-0 justify-center border-b pl-dialog-x pr-dialog-close">
-              {header}
-            </DialogHeader>
-            {content}
-          </DialogContent>
-        </Dialog>
-      )}
+      <Dialog open={open} onOpenChange={dismiss}>
+        <DialogContent
+          aria-describedby={undefined}
+          className="flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog"
+          onEscapeKeyDown={leaveEscapeToField}
+        >
+          <DialogHeader className="h-dialog-head shrink-0 justify-center border-b pl-dialog-x pr-dialog-close">
+            {header}
+          </DialogHeader>
+          {content}
+        </DialogContent>
+      </Dialog>
       <DiscardChangesDialog
         open={leaving !== null}
         onKeepEditing={() => setLeaving(null)}
