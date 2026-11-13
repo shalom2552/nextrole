@@ -247,6 +247,13 @@
     --spacing-swatch-gap: 0.25rem;
     /* The check on the chosen swatch. */
     --spacing-swatch-check: 0.75rem;
+    /* An accent swatch in Settings: its color dot, the gap and ring around the chosen one, the space between swatches.
+       The swatch is the dot plus its ring, so its edge lines up with other row controls. */
+    --spacing-accent-swatch-dot: 1.5rem;
+    --spacing-accent-swatch-gap: 0.125rem;
+    --spacing-accent-swatch-ring: 0.125rem;
+    --spacing-accent-swatch: calc(var(--spacing-accent-swatch-dot) + 2 * (var(--spacing-accent-swatch-gap) + var(--spacing-accent-swatch-ring)));
+    --spacing-accent-swatches: 0.375rem;
     /* A button's height, side padding and icon-to-label gap; below `md`, an icon button's least size, for a finger. */
     --spacing-button: 1.75rem;
     --spacing-button-x: 0.625rem;
@@ -849,6 +856,19 @@
 /* Icons draw at the design's weight. Zero specificity, so a rule that sets a weight on purpose (the checks) wins. */
 :where(svg.lucide) {
     stroke-width: var(--stroke-icon);
+}
+
+/* An accent swatch's ring sits on its dot as an outline, so the gap shows whatever is behind it: the chosen one in the
+   text color, a hovered one in its own color. Keyboard focus outlines the whole swatch, as on any control. */
+[data-slot="accent-swatch-dot"] {
+    outline: var(--spacing-accent-swatch-ring) solid transparent;
+    outline-offset: var(--spacing-accent-swatch-gap);
+}
+[data-slot="accent-swatch"]:hover > [data-slot="accent-swatch-dot"] {
+    outline-color: var(--primary);
+}
+[data-slot="accent-swatch"][data-state="checked"] > [data-slot="accent-swatch-dot"] {
+    outline-color: var(--foreground);
 }
 
 /* Keyboard focus as the design draws it: an outline just outside the control, in place of the generated ring. Text

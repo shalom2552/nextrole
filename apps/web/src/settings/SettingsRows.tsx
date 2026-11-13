@@ -8,9 +8,10 @@ import {
 import type { ReactElement } from "react";
 import { Card } from "@/components/ui/card";
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { cn } from "@/lib/utils";
 import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
-import { controlByKind, saveOnByKind } from "./controls/controls";
+import { controlByKind, layoutByKind, saveOnByKind } from "./controls/controls";
 import type { ControlProps } from "./controls/types";
 
 interface SettingsRowsProps<D extends SettingDefinitions> {
@@ -56,11 +57,15 @@ function SettingRow({ settingKey, definition, value, onSave }: SettingRowProps) 
   const id = `setting-${settingKey}`;
   const descriptionId = definition.description ? `${id}-description` : undefined;
   const Control = controlByKind[definition.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
+  const stack = layoutByKind[definition.kind] === "stack";
 
   return (
     <Field
       orientation="horizontal"
-      className="min-h-setting-row items-center gap-setting-columns border-b py-option-row-y pr-option-row-end pl-option-row-x last:border-b-0 has-[>[data-slot=field-content]]:items-center"
+      className={cn(
+        "min-h-setting-row items-center gap-setting-columns border-b py-option-row-y pr-option-row-end pl-option-row-x last:border-b-0 has-[>[data-slot=field-content]]:items-center",
+        stack && "@max-rail-beside/main:flex-col @max-rail-beside/main:items-stretch @max-rail-beside/main:has-[>[data-slot=field-content]]:items-stretch",
+      )}
     >
       <FieldContent>
         <FieldLabel htmlFor={id} className="text-setting-title">
@@ -77,7 +82,7 @@ function SettingRow({ settingKey, definition, value, onSave }: SettingRowProps) 
         value={value}
         saveOn={saveOnByKind[definition.kind]}
         onSave={onSave}
-        className="flex shrink-0 flex-col items-end text-right"
+        className={cn("flex shrink-0 flex-col items-end text-right", stack && "@max-rail-beside/main:items-start @max-rail-beside/main:text-left")}
       >
         {(control) => (
           <Control

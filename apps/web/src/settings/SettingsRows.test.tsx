@@ -190,14 +190,13 @@ test("swatches are a radio group named by the setting, one radio per color, the 
   expect(radios.map((radio) => radio.getAttribute("aria-label"))).toEqual(["White", "Blue", "Red"]);
   expect(screen.getByRole("radio", { name: "Blue" }).getAttribute("aria-checked")).toBe("true");
   expect(screen.getByRole("radio", { name: "White" }).getAttribute("aria-checked")).toBe("false");
-  expect(screen.getByRole("radio", { name: "Blue" }).querySelector("svg")).not.toBeNull();
-  expect(screen.getByRole("radio", { name: "White" }).querySelector("svg")).toBeNull();
 });
 
 test("each swatch shows its own color", () => {
   renderSwatches();
 
-  expect(screen.getByRole("radio", { name: "Red" }).style.getPropertyValue("--primary")).toBe("oklch(0.68 0.17 25)");
+  const dot = screen.getByRole("radio", { name: "Red" }).firstElementChild as HTMLElement;
+  expect(dot.style.getPropertyValue("--primary")).toBe("oklch(0.68 0.17 25)");
 });
 
 test("a picked swatch saves its key at once", async () => {

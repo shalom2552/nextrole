@@ -20,3 +20,13 @@ export const saveOnByKind: { [K in SettingKind]: InlineSaveOn } = {
   select: "change",
   swatch: "change",
 };
+
+// "stack": a control too wide to share a narrow row with its label goes under it once the rail sits above the panel.
+export type SettingRowLayout = "inline" | "stack";
+
+export const layoutByKind: { [K in SettingKind]: SettingRowLayout } = {
+  integer: "inline",
+  boolean: "inline",
+  select: "inline",
+  swatch: "stack",
+};
