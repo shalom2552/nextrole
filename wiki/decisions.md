@@ -281,7 +281,7 @@ Date: 2026-11-12 · Status: accepted
 ## D44 Help text appears once, on the field it explains
 Date: 2026-11-12 · Status: accepted
 - Settings and Lists read lean: one setting carried four lines of explanation (page, section, card, field). (user)
-- `PageSection`, settings sections and cards have no description; settings and list extras keep theirs (shown under the label, or as the column header's tooltip).
+- Settings sections and cards have no description; settings and list extras keep theirs (shown under the label, or as the column header's tooltip). Since 2026-11-13 a Fields & lists tab's section has one short description under its title, like the design (D63). (user)
 - An Option list's card carries one short hint after its title in the header row, like the design (`hint` in its definition). The user asked for it (2026-11-12, design parity). (user)
 - Rejected: descriptions at every level, because they repeat each other and bury the controls.
 
@@ -407,7 +407,7 @@ Date: 2026-11-13 · Status: accepted
 
 ## D63 Fields & lists tabs are Lists, Colors, Built-in; Built-in has a card per entity type
 Date: 2026-11-13 · Status: accepted
-- A section per entity type (title: plural label) with a locked, read-only "Built-in fields" card (lock, label, kind), then the lists the type owns. Lists tab: shared lists only. Routes `/fields/fields`, `/fields/lists`, `/fields/colors`. (user)
-- In force (2026-11-13, user feedback on the first layout): tabs are Lists (every list but the Palette), Colors, Built-in, routes `/fields/lists` (first), `/fields/colors`, `/fields/built-in`. Built-in stacks one locked card of fields per entity type from `entityTypes`, no sub-tabs (user: not needed); a new type appears with no edit. Each tab's section has a short description under its title, like the design. Custom fields (#66) join as their own tab beside Built-in.
+- Tabs Lists (every list but the Palette), Colors, Built-in; routes `/fields/lists` (first), `/fields/colors`, `/fields/built-in`. Built-in stacks one locked card of fields per entity type from `entityTypes`, no sub-tabs; a new type appears with no edit. Each tab's section has a short description under its title, like the design. Custom fields (#66) join as their own tab. (user)
+- Before 2026-11-13 feedback: a section per entity type with its built-in fields and owned lists, and a Lists tab of shared lists only (superseded).
 - Every field is built-in until custom fields (#66); no add-field control yet.
 - Supersedes: D40
