@@ -14,13 +14,13 @@ const badges = pgTable("badges", {
 });
 
 let testApp: TestApp;
-let types: Option[];
+let kinds: Option[];
 let telAviv: string;
 let haifa: string;
 
 beforeAll(async () => {
   testApp = await createTestApp({ schema: { badges } });
-  types = (await testApp.app.inject({ method: "GET", url: "/api/option-lists/organization-types" })).json();
+  kinds = (await testApp.app.inject({ method: "GET", url: "/api/option-lists/organization-kinds" })).json();
   const addLocation = async (name: string) =>
     (await testApp.app.inject({ method: "POST", url: "/api/option-lists/locations", payload: { name } })).json().data.id;
   telAviv = await addLocation("Tel Aviv");
@@ -38,9 +38,9 @@ beforeEach(async () => {
   });
 });
 
-function typeId(name: string): string {
-  const found = types.find((type) => type.name === name);
-  if (!found) throw new Error(`no type ${name}`);
+function kindId(name: string): string {
+  const found = kinds.find((kind) => kind.name === name);
+  if (!found) throw new Error(`no kind ${name}`);
   return found.id;
 }
 
@@ -60,14 +60,14 @@ async function get(id: string) {
   return request("GET", `/api/entities/organizations/${id}`);
 }
 
-test("Organization types start with the defaults", () => {
-  expect(types.map((type) => type.name)).toEqual(["Employer", "Academy/bootcamp", "Course", "Association", "Recruiting agency"]);
+test("Organization kinds start with the defaults", () => {
+  expect(kinds.map((kind) => kind.name)).toEqual(["Employer", "Academy/bootcamp", "Course", "Association", "Recruiting agency"]);
 });
 
 test("creating an Organization stores every field and is one undoable change", async () => {
   const response = await request("POST", "/api/entities/organizations", {
     name: "Acme",
-    types: [typeId("Recruiting agency"), typeId("Employer")],
+    kinds: [kindId("Recruiting agency"), kindId("Employer")],
     website: "acme.com",
     location: telAviv,
     notes: paragraph("Big on Rust"),
@@ -82,7 +82,7 @@ test("creating an Organization stores every field and is one undoable change", a
     updatedAt: expect.any(String),
     values: {
       name: "Acme",
-      types: [typeId("Employer"), typeId("Recruiting agency")],
+      kinds: [kindId("Employer"), kindId("Recruiting agency")],
       website: "https://acme.com",
       linkedin: null,
       location: telAviv,
@@ -97,13 +97,13 @@ test("creating an Organization stores every field and is one undoable change", a
 
 test("the list holds every Organization, by name ignoring case", async () => {
   await create({ name: "beta" });
-  await create({ name: "Acme", types: [typeId("Employer")] });
+  await create({ name: "Acme", kinds: [kindId("Employer")] });
   await create({ name: "Gamma" });
 
   const response = await request("GET", "/api/entities/organizations");
 
-  expect(response.json().map((record: EntityRecord) => [record.values.name, record.values.types])).toEqual([
-    ["Acme", [typeId("Employer")]],
+  expect(response.json().map((record: EntityRecord) => [record.values.name, record.values.kinds])).toEqual([
+    ["Acme", [kindId("Employer")]],
     ["beta", []],
     ["Gamma", []],
   ]);
@@ -119,25 +119,25 @@ test("an invalid Organization is refused with a message per field", async () => 
   });
 });
 
-test("an edit changes only the fields it names, types included, and undoes in one step", async () => {
-  const acme = await create({ name: "Acme", types: [typeId("Employer")], location: haifa });
+test("an edit changes only the fields it names, kinds included, and undoes in one step", async () => {
+  const acme = await create({ name: "Acme", kinds: [kindId("Employer")], location: haifa });
 
   const response = await request("PATCH", `/api/entities/organizations/${acme.id}`, {
     name: "Acme Ltd",
-    types: [typeId("Course")],
+    kinds: [kindId("Course")],
   });
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
   expect(change.label).toBe('Edited Organization "Acme Ltd"');
-  expect(data.values).toMatchObject({ name: "Acme Ltd", types: [typeId("Course")], location: haifa });
+  expect(data.values).toMatchObject({ name: "Acme Ltd", kinds: [kindId("Course")], location: haifa });
 
   await request("POST", `/api/changes/${change.id}/undo`);
   expect((await get(acme.id)).json()).toEqual(acme);
 });
 
-test("deleting an Organization removes it with its types; undo brings both back", async () => {
-  const acme = await create({ name: "Acme", types: [typeId("Employer"), typeId("Course")] });
+test("deleting an Organization removes it with its kinds; undo brings both back", async () => {
+  const acme = await create({ name: "Acme", kinds: [kindId("Employer"), kindId("Course")] });
 
   const response = await request("DELETE", `/api/entities/organizations/${acme.id}`);
 
@@ -149,8 +149,8 @@ test("deleting an Organization removes it with its types; undo brings both back"
   expect((await get(acme.id)).json()).toEqual(acme);
 });
 
-test("references count other records pointing at an Organization, not its own types", async () => {
-  const acme = await create({ name: "Acme", types: [typeId("Employer")] });
+test("references count other records pointing at an Organization, not its own kinds", async () => {
+  const acme = await create({ name: "Acme", kinds: [kindId("Employer")] });
   const references = () => request("GET", `/api/entities/organizations/${acme.id}/references`);
   expect((await references()).json()).toEqual({ count: 0 });
 
@@ -159,17 +159,17 @@ test("references count other records pointing at an Organization, not its own ty
   expect((await references()).json()).toEqual({ count: 1 });
 });
 
-test("a type deleted since the page loaded is refused", async () => {
+test("a kind deleted since the page loaded is refused", async () => {
   const response = await request("POST", "/api/entities/organizations", {
     name: "Acme",
-    types: ["0190a1b2-0000-7000-8000-000000000001"],
+    kinds: ["0190a1b2-0000-7000-8000-000000000001"],
   });
 
   expect(response.statusCode).toBe(409);
   expect(response.json()).toEqual({ message: "An option was deleted since this page was loaded. Reload and try again." });
 });
 
-test("unknown types and records are not found", async () => {
+test("unknown kinds and records are not found", async () => {
   expect((await request("GET", "/api/entities/moods")).json()).toEqual({ message: "There is no entity type moods." });
   expect((await get("0190a1b2-0000-7000-8000-000000000001")).statusCode).toBe(404);
   expect((await get("not-an-id")).json()).toEqual({ message: "There is no such Organization." });

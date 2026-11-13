@@ -94,7 +94,7 @@ Every Option list and the Palette work the same way (decisions D28, D29, D40). C
 - A field that picks from a list: `kind: "singleOption"` or `"multiOption"` with `list: <slug>` in the registry, stored as a foreign key to the list's table (multi: a link table, see "Fields and records").
 - Deleting an option in use moves its records to a replacement through every foreign key pointing at the list's table, found from the schema (`createReferences`, `apps/api/src/db/references.ts`). A record that already holds the replacement under a unique key loses the duplicate link.
 - Names are unique per list ignoring case. Every option has a color; a new one takes the next Palette color in turn (`nextColor`).
-- Color switch: each list with `color: "palette"` gets a boolean setting from `optionListColorSettings` (`packages/shared/src/settings/settings.ts`, key from the slug, e.g. `organizationTypesColor`), default off and left out of `settingsLayout`. Off, `useOptionHex` (`apps/web/src/option-lists/colors.ts`) gives no hex, so badges show neutral, and the editor hides each row's color control. A new list's switch needs only the `db:generate` below.
+- Color switch: each list with `color: "palette"` gets a boolean setting from `optionListColorSettings` (`packages/shared/src/settings/settings.ts`, key from the slug, e.g. `organizationKindsColor`), default off and left out of `settingsLayout`. Off, `useOptionHex` (`apps/web/src/option-lists/colors.ts`) gives no hex, so badges show neutral, and the editor hides each row's color control. A new list's switch needs only the `db:generate` below.
 - Api: `GET /api/option-lists/:slug`; `POST` `{ name }` quick-adds; `PUT` `{ options, deleted, replacements }` saves the whole list in its new order as one change, and is refused when an option it neither keeps nor deletes was added since; `GET /api/option-lists/:slug/:id/usages` counts records. Refusals are 400 or 409 with `message`.
 - Web: `OptionPicker` (search or create on top; each use turns `create` and `editList` on or off), `OptionListEditor` (the card on the Fields & lists page) and `OptionListDialogView` (the same editor pushed in a `ResponsiveDialog`), `PalettePicker`, `OptionBadge`. The editor has no Save: `useOptionListDraft` sends each edit at once (a `PUT` of the whole list, or a `POST` for an add), one at a time, each built on the list the last one left, and shows it before the server answers. Fields & lists page tabs: `fieldsTabs` in `apps/web/src/option-lists/FieldsPage.tsx`, each a sub-route of `/fields`.
 - Tests that need a list with records: `createTestApp({ schema, optionLists })` (`apps/api/src/test-app.ts`) adds fixture tables and lists on top of the app's own.
@@ -153,6 +153,8 @@ docker compose run --rm deps npm run db:generate -w @jobtracker/api
 Commit the generated files. `api` watches `apps/api/drizzle/` and applies them on reload.
 
 Never hand-edit a generated migration: the running `api` applies it the moment `db:generate` writes it, so a later edit never runs on the dev database. Seed data goes in its own `--custom` migration, generated while `api` is stopped.
+
+A table or column rename makes `db:generate` ask "create or rename?" in an interactive prompt. Instead, write the `RENAME` statements in a `--custom` migration (with `api` stopped), make its snapshot the previous one with the new names (keep the generated `id` and `prevId`), then run `db:generate`: it must say "No schema changes". Example: `0012_organization_types_to_kinds.sql`, which also renames the undo journal's table names and keys.
 
 ## Traps
 

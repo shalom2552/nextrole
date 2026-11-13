@@ -5,15 +5,15 @@ import { App } from "../App";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeEntitiesApi, testRecord } from "./fake-api";
 
-const types: Option[] = ["Employer", "Course"].map((name, index) => ({
+const kinds: Option[] = ["Employer", "Course"].map((name, index) => ({
   id: testId(20 + index),
   name,
   position: index,
   color: testPalette[index]?.id as string,
   extras: {},
 }));
-const employer = types[0] as Option;
-const course = types[1] as Option;
+const employer = kinds[0] as Option;
+const course = kinds[1] as Option;
 const places: Option[] = ["Haifa", "Tel Aviv"].map((name, index) => ({
   id: testId(30 + index),
   name,
@@ -26,20 +26,20 @@ const telAviv = places[1] as Option;
 
 const acme = testRecord(1, {
   name: "Acme",
-  types: [employer.id],
+  kinds: [employer.id],
   website: "https://acme.com",
   linkedin: null,
   location: telAviv.id,
   notes: null,
 });
-const bootcamp = testRecord(2, { name: "Bootcamp", types: [course.id], website: null, linkedin: null, location: null, notes: null });
+const bootcamp = testRecord(2, { name: "Bootcamp", kinds: [course.id], website: null, linkedin: null, location: null, notes: null });
 
 let api: ReturnType<typeof fakeEntitiesApi>;
 
 function setup(organizations: EntityRecord[] = [acme, bootcamp], references: Record<string, number> = {}) {
   const lists = fakeOptionListsApi(optionLists, {
     palette: structuredClone(testPalette),
-    "organization-types": structuredClone(types),
+    "organization-kinds": structuredClone(kinds),
     locations: structuredClone(places),
   });
   api = fakeEntitiesApi({ organizations: structuredClone(organizations) }, lists.fetch, references);
@@ -113,7 +113,7 @@ test("Organizations opens from Collections with every Organization and its main 
   await within(rows[1] as HTMLElement).findAllByText("Employer");
   expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
     "Name",
-    "Types",
+    "Kinds",
     "Website",
     "LinkedIn page",
     "Location",
@@ -142,14 +142,14 @@ test("New organization creates one from the dialog and stays on the list", async
   fireEvent.click(screen.getByRole("button", { name: "New organization" }));
   const dialog = await screen.findByRole("dialog", { name: "New organization" });
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
-  await pickOption("Types", "Course");
+  await pickOption("Kinds", "Course");
   fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
 
   expect(await screen.findByText('Added Organization "Globex"')).toBeDefined();
   expect(await screen.findByRole("link", { name: "Globex" })).toBeDefined();
   expect(screen.getByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", types: [course.id], location: null } }]);
+  expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", kinds: [course.id], location: null } }]);
 });
 
 test("the dialog needs a name", async () => {
@@ -168,25 +168,25 @@ test("Edit list in the dialog opens the list editor on top; a rename saves there
   fireEvent.click(screen.getByRole("button", { name: "New organization" }));
   const dialog = await screen.findByRole("dialog", { name: "New organization" });
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
-  fireEvent.click(within(dialog).getByRole("combobox", { name: "Types" }));
+  fireEvent.click(within(dialog).getByRole("combobox", { name: "Kinds" }));
   fireEvent.click(await screen.findByRole("button", { name: "Edit list" }));
 
   expect(screen.queryByRole("listbox")).toBeNull();
-  expect(screen.getByRole("dialog", { name: "Organization types" })).toBe(dialog);
+  expect(screen.getByRole("dialog", { name: "Organization kinds" })).toBe(dialog);
   const names = await within(dialog).findAllByRole("textbox", { name: "Name" });
   act(() => (names[1] as HTMLElement).focus());
   fireEvent.change(names[1] as HTMLElement, { target: { value: "School" } });
   fireEvent.keyDown(names[1] as HTMLElement, { key: "Enter" });
 
-  expect(await screen.findByText("Edited Organization types")).toBeDefined();
+  expect(await screen.findByText("Edited Organization kinds")).toBeDefined();
   fireEvent.click(within(dialog).getByRole("button", { name: "Back" }));
   await screen.findByRole("dialog", { name: "New organization" });
   expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveProperty("value", "Globex");
-  await pickOption("Types", "School");
+  await pickOption("Kinds", "School");
   fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
 
   await screen.findByText('Added Organization "Globex"');
-  expect(api.writes.at(-1)).toEqual({ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", types: [course.id], location: null } });
+  expect(api.writes.at(-1)).toEqual({ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", kinds: [course.id], location: null } });
 });
 
 test("Full form carries the dialog's values to a draft of the record's page; Save creates it and opens its page", async () => {
@@ -214,7 +214,7 @@ test("Full form carries the dialog's values to a draft of the record's page; Sav
     {
       method: "POST",
       url: "/api/entities/organizations",
-      body: { name: "Globex", types: [], website: "https://globex.com", linkedin: null, location: haifa.id, notes: null },
+      body: { name: "Globex", kinds: [], website: "https://globex.com", linkedin: null, location: haifa.id, notes: null },
     },
   ]);
 });
@@ -276,7 +276,7 @@ test("a record's page: the name and its facts in the header, the notes box, then
   await openAcme();
 
   expect(box("Name").value).toBe("Acme");
-  expect(screen.getByRole("combobox", { name: "Types" }).textContent).toBe("Employer");
+  expect(screen.getByRole("combobox", { name: "Kinds" }).textContent).toBe("Employer");
   expect(screen.getByRole("combobox", { name: "Location" }).textContent).toBe("Tel Aviv");
   expect(screen.getByRole("textbox", { name: "Notes" })).toBeDefined();
   const details = screen.getByRole("region", { name: "Details" });
@@ -370,12 +370,12 @@ test("an invalid value shows its error at the field and is not sent", async () =
 test("a choice saves at once", async () => {
   await openAcme();
 
-  fireEvent.click(screen.getByRole("combobox", { name: "Types" }));
+  fireEvent.click(screen.getByRole("combobox", { name: "Kinds" }));
   fireEvent.click(await screen.findByRole("option", { name: "Course" }));
 
   await screen.findByText('Edited Organization "Acme"');
   expect(api.writes).toEqual([
-    { method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { types: [employer.id, course.id] } },
+    { method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { kinds: [employer.id, course.id] } },
   ]);
 });
 

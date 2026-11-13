@@ -9,7 +9,7 @@ test("an Organization's page: the name, its facts, the notes box, and the rest i
   const placed = recordPageFields(organizationType);
 
   expect(placed.name.key).toBe("name");
-  expect(keys(placed.facts)).toEqual(["types", "location"]);
+  expect(keys(placed.facts)).toEqual(["kinds", "location"]);
   expect(placed.notes?.key).toBe("notes");
   expect(keys(placed.card)).toEqual(["website", "linkedin"]);
 });

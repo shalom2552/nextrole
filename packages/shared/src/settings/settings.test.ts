@@ -78,7 +78,7 @@ test("a setting with an invalid default is rejected when defined", () => {
 
 test("each Palette-colored list has a color setting, off by default; the Palette has none", () => {
   expect(optionListColorSettings).toEqual({
-    organizationTypesColor: { kind: "boolean", label: "Organization types color", default: false },
+    organizationKindsColor: { kind: "boolean", label: "Organization kinds color", default: false },
     locationsColor: { kind: "boolean", label: "Locations color", default: false },
   });
 });

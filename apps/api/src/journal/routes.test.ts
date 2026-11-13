@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
-const colorsOff = { organizationTypesColor: false, locationsColor: false };
+const colorsOff = { organizationKindsColor: false, locationsColor: false };
 
 let testApp: TestApp;
 

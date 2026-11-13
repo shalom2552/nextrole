@@ -1,4 +1,4 @@
-import { defineEntityType, entityTypes, organizationTypesList, optionLists, paletteList } from "@jobtracker/shared";
+import { defineEntityType, entityTypes, organizationKindsList, optionLists, paletteList } from "@jobtracker/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
@@ -8,7 +8,7 @@ import { listsSections } from "./sections";
 let api: ReturnType<typeof fakeOptionListsApi>;
 
 beforeEach(() => {
-  const organizationTypes = ["Employer", "Course"].map((name, index) => ({
+  const organizationKinds = ["Employer", "Course"].map((name, index) => ({
     id: testId(20 + index),
     name,
     position: index,
@@ -17,7 +17,7 @@ beforeEach(() => {
   }));
   api = fakeOptionListsApi(
     optionLists,
-    { palette: structuredClone(testPalette), "organization-types": organizationTypes },
+    { palette: structuredClone(testPalette), "organization-kinds": organizationKinds },
     { [testPalette[0]?.id as string]: 3 },
   );
   vi.stubGlobal("fetch", api.fetch);
@@ -53,7 +53,7 @@ test("Fields & lists opens on its Lists tab, a section per entity type with the 
   expect(window.location.pathname).toBe("/fields/lists");
   expect(within(tabs).getByRole("link", { name: "Lists" }).getAttribute("aria-current")).toBe("page");
   const section = screen.getByRole("region", { name: "Organizations" });
-  expect(within(section).getByRole("region", { name: "Organization types" })).toBeDefined();
+  expect(within(section).getByRole("region", { name: "Organization kinds" })).toBeDefined();
   expect(screen.queryByRole("region", { name: "Palette" })).toBeNull();
 });
 
@@ -76,12 +76,12 @@ test("the bare Fields & lists address opens the first tab", async () => {
   window.history.replaceState(null, "", "/fields");
   render(<App />);
 
-  expect(await screen.findByRole("region", { name: "Organization types" })).toBeDefined();
+  expect(await screen.findByRole("region", { name: "Organization kinds" })).toBeDefined();
   expect(window.location.pathname).toBe("/fields/lists");
 });
 
 test("sections come from the registry: a list shows under every type that uses it, a type without option fields has none", () => {
-  const field = (key: string, list: "palette" | "organization-types", multi = false) =>
+  const field = (key: string, list: "palette" | "organization-kinds", multi = false) =>
     ({ key, label: key, kind: multi ? "multiOption" : "singleOption", list }) as const;
   const type = (slug: string, plural: string, fields: readonly ReturnType<typeof field>[]) =>
     defineEntityType({
@@ -95,14 +95,14 @@ test("sections come from the registry: a list shows under every type that uses i
     });
 
   const sections = listsSections([
-    type("companies", "Companies", [field("kind", "organization-types"), field("kinds", "organization-types", true)]),
+    type("companies", "Companies", [field("kind", "organization-kinds"), field("kinds", "organization-kinds", true)]),
     type("notes", "Notes", []),
-    type("tags", "Tags", [field("color", "palette"), field("kind", "organization-types")]),
+    type("tags", "Tags", [field("color", "palette"), field("kind", "organization-kinds")]),
   ]);
 
   expect(sections.map((section) => [section.title, section.lists.map((list) => list.slug)])).toEqual([
-    ["Companies", ["organization-types"]],
-    ["Tags", ["palette", "organization-types"]],
+    ["Companies", ["organization-kinds"]],
+    ["Tags", ["palette", "organization-kinds"]],
   ]);
 });
 
@@ -110,7 +110,7 @@ test("every option list is on the page: the Palette on Colors, the rest through 
   const onLists = listsSections(entityTypes).flatMap((section) => section.lists.map((list) => list.slug));
 
   expect([paletteList.slug, ...new Set(onLists)].toSorted()).toEqual(optionLists.map((list) => list.slug).toSorted());
-  expect(onLists).toContain(organizationTypesList.slug);
+  expect(onLists).toContain(organizationKindsList.slug);
 });
 
 const nameBox = (card: HTMLElement, index: number) => within(card).getAllByRole("textbox", { name: "Name" })[index] as HTMLInputElement;
