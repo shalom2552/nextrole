@@ -2,6 +2,7 @@ import type { ChangeSummary, Written } from "@jobtracker/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
 import { type ExternalToast, toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { apiRequest } from "../api/client";
 import { documentTheme } from "../theme";
@@ -56,7 +57,19 @@ export function useUndoableMutation<Data, Variables>({
           change.label,
           offersUndo
             ? {
-                action: { label: "Undo", onClick: () => undo.mutate({ kind: "change", id: change.id }) },
+                action: (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="ms-buttons shrink-0"
+                    onClick={() => {
+                      toast.dismiss();
+                      undo.mutate({ kind: "change", id: change.id });
+                    }}
+                  >
+                    Undo
+                  </Button>
+                ),
                 duration: undoToastDuration,
               }
             : undefined,
@@ -109,11 +122,9 @@ export function UndoProvider({ children }: { children: ReactNode }) {
           unstyled: true,
           classNames: {
             toast:
-              "flex items-center gap-icon-label rounded-toast bg-popover px-toast-x py-toast-y font-sans text-toast text-popover-foreground shadow-lg",
+              "flex items-center gap-icon-label rounded-menu bg-popover px-toast-x py-toast-y font-sans text-toast text-popover-foreground shadow-lg",
             icon: "flex shrink-0",
             content: "min-w-0",
-            actionButton:
-              "ms-buttons shrink-0 rounded-toast-button bg-muted px-toast-button-x py-toast-button-y text-toast font-semibold text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
           },
         }}
       />

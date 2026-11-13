@@ -8,7 +8,7 @@ const definitions = defineSettings({
     kind: "integer",
     label: "Quiet after",
     description: "Waiting on them turns Quiet after this.",
-    unit: "days",
+    unit: { one: "day", other: "days" },
     min: 1,
     max: 90,
     default: 14,
@@ -53,6 +53,12 @@ test("shows each setting with its label, description and unit", () => {
   expect(screen.getByText("days")).toBeDefined();
   expect(screen.getByRole("switch", { name: "Week starts on Monday" }).getAttribute("aria-checked")).toBe("true");
   expect(screen.getByRole("combobox", { name: "Snap step" }).textContent).toContain("15 minutes");
+});
+
+test("the unit is singular for one", () => {
+  render(<SettingsRows definitions={definitions} keys={["quietDays"]} values={{ ...values, quietDays: 1 }} onSave={vi.fn(async () => {})} />);
+
+  expect(screen.getByText("day")).toBeDefined();
 });
 
 test("has no Save or Cancel button", () => {

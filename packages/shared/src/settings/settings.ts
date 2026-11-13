@@ -48,7 +48,7 @@ export const settingDefinitions = defineSettings({
     kind: "integer",
     label: "Keep undo history",
     description: "Changes older than this can no longer be undone.",
-    unit: "days",
+    unit: { one: "day", other: "days" },
     min: 1,
     max: 3650,
     default: 30,

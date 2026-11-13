@@ -2,7 +2,7 @@ import type { SettingBase } from "./base.js";
 
 export interface IntegerSetting extends SettingBase {
   kind: "integer";
-  unit?: string;
+  unit?: { one: string; other: string };
   min: number;
   max: number;
   default: number;

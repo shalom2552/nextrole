@@ -5,6 +5,7 @@ import { nativeInput } from "../../components/native-input";
 import type { ControlProps } from "./types";
 
 const wholeNumber = /^-?\d+$/;
+const plurals = new Intl.PluralRules("en");
 
 export function IntegerControl({ id, name, definition, value, invalid, describedBy, onChange }: ControlProps<IntegerSetting>) {
   // The typed text, kept apart from the number so half-typed text ("-", "12a") is not wiped; only a valid number goes up.
@@ -33,7 +34,7 @@ export function IntegerControl({ id, name, definition, value, invalid, described
         }}
         onBlur={() => setText(null)}
       />
-      {definition.unit && <span className="text-field-label text-faint">{definition.unit}</span>}
+      {definition.unit && <span className="text-field-label text-faint">{plurals.select(value) === "one" ? definition.unit.one : definition.unit.other}</span>}
     </div>
   );
 }

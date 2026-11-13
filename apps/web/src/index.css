@@ -103,9 +103,6 @@
     --text-dialog-title: 0.875rem;
     --text-dialog-title--line-height: 1.45;
     --text-dialog-title--font-weight: 600;
-    --text-confirm-title: 0.9375rem;
-    --text-confirm-title--line-height: 1.45;
-    --text-confirm-title--font-weight: 600;
     --text-help: 0.78125rem;
     --text-help--line-height: 1.5;
     --text-help--font-weight: 400;
@@ -255,7 +252,7 @@
     --spacing-button: 1.75rem;
     --spacing-button-x: 0.625rem;
     --spacing-button-gap: 0.375rem;
-    --spacing-icon-button-touch: 2.125rem;
+    --spacing-button-touch: 2.125rem;
     /* An icon inside a control (a nav entry, an add button), as the generated buttons size theirs. */
     --spacing-control-icon: 1rem;
     /* Rows and buttons drawn by the app inside a list editor, matching the generated controls' corner. */
@@ -341,14 +338,10 @@
     --spacing-confirm-foot-y: 0.875rem;
     /* A record list's frame and an editor's frame: the rich-text frame. */
     --radius-frame: 0.5rem;
-    /* Toasts: the gap to the window's bottom edge, the toast's padding and radius, and its Undo button's. */
+    /* Toasts: the gap to the window's bottom edge and the toast's padding. Its corner is the menu's, as both float. */
     --spacing-toast-offset: calc(1.5rem + var(--spacing-safe-bottom));
     --spacing-toast-x: 0.875rem;
     --spacing-toast-y: 0.5625rem;
-    --radius-toast: 0.5625rem;
-    --spacing-toast-button-x: 0.625rem;
-    --spacing-toast-button-y: 0.1875rem;
-    --radius-toast-button: 0.375rem;
     /* The phone's tab bar (below `md`): a tab's height and corner, the bar's padding, a tab's icon and its gap to the
        label. The bar also pads the window's bottom safe area; the page ends `tab-bar-clear` above the window's edge,
        clear of the bar and its top border. */
@@ -887,8 +880,13 @@
 }
 :is(button, a)[data-variant][data-size^="icon"]:not([data-slot="input-group"] *) {
     @variant max-md {
-        min-width: var(--spacing-icon-button-touch);
-        min-height: var(--spacing-icon-button-touch);
+        min-width: var(--spacing-button-touch);
+        min-height: var(--spacing-button-touch);
+    }
+}
+:is(button, a)[data-variant]:is([data-size="default"], [data-size="sm"]):not([data-slot="input-group"] *) {
+    @variant max-md {
+        min-height: var(--spacing-button-touch);
     }
 }
 :is(button, a)[data-variant][data-size^="icon"]:is([data-slot="contact-input"] > *) {
@@ -991,9 +989,9 @@
     grid-column: 2;
 }
 [data-slot="alert-dialog-title"] {
-    font-size: var(--text-confirm-title);
-    line-height: var(--text-confirm-title--line-height);
-    font-weight: var(--text-confirm-title--font-weight);
+    font-size: var(--text-dialog-title);
+    line-height: var(--text-dialog-title--line-height);
+    font-weight: var(--text-dialog-title--font-weight);
 }
 [data-slot="alert-dialog-description"] {
     font-size: var(--text-help);
@@ -1012,7 +1010,7 @@
 /* The confirming delete is the design's filled danger button, unlike a delete elsewhere. */
 button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:is(*, :hover) {
     border-color: transparent;
-    background-color: var(--destructive);
+    background-color: var(--destructive-fill);
     color: var(--on-destructive);
 }
 
@@ -1113,6 +1111,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --rule-strong: rgba(15, 20, 35, 0.28);
     --overlay-shadow: 0 16px 40px rgba(20, 20, 40, 0.16), 0 0 0 1px rgba(15, 15, 25, 0.09);
     --scrim: rgba(20, 20, 30, 0.28);
+    --destructive-fill: var(--destructive);
     --on-destructive: #ffffff;
     --radius: 0.4375rem;
     --sidebar: oklch(0.985 0 0);
@@ -1168,6 +1167,8 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --sidebar-ring: oklch(0.556 0 0);
     --overlay-shadow: 0 20px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.09);
     --scrim: rgba(0, 0, 0, 0.55);
+    /* The text red (`--destructive`) is too light to carry white text: this one holds 4.5:1 against it. */
+    --destructive-fill: #d63838;
     --on-destructive: #ffffff;
 }
 
