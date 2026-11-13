@@ -66,7 +66,7 @@ async function openAcme() {
   await screen.findByText("Employer");
 }
 
-const box = (name: string) => screen.getByRole("textbox", { name }) as HTMLInputElement;
+const box = (name: string) => screen.getByRole("textbox", { name }) as HTMLTextAreaElement;
 
 function typeInto(name: string, text: string) {
   act(() => box(name).focus());

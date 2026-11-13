@@ -45,7 +45,7 @@ async function openColors() {
 const names = (card: HTMLElement) =>
   within(card)
     .getAllByRole("textbox", { name: "Name" })
-    .map((input) => (input as HTMLInputElement).value);
+    .map((input) => (input as HTMLTextAreaElement).value);
 
 test("Fields & lists opens on its Lists tab: every list but the Palette, with what lists are for", async () => {
   const tabs = await openFields();
@@ -130,7 +130,7 @@ test("every option list is on the page: the Palette on Colors, the rest on Lists
   expect(onLists).toContain(locationsList.slug);
 });
 
-const nameBox = (card: HTMLElement, index: number) => within(card).getAllByRole("textbox", { name: "Name" })[index] as HTMLInputElement;
+const nameBox = (card: HTMLElement, index: number) => within(card).getAllByRole("textbox", { name: "Name" })[index] as HTMLTextAreaElement;
 
 function rename(card: HTMLElement, index: number, name: string) {
   const box = nameBox(card, index);

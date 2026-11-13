@@ -50,7 +50,7 @@ function Harness({
   );
 }
 
-const nameBox = () => screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement;
+const nameBox = () => screen.getByRole("textbox", { name: "Name" }) as HTMLTextAreaElement;
 
 function type(text: string) {
   nameBox().focus();

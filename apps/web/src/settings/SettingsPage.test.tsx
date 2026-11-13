@@ -67,17 +67,17 @@ afterEach(() => {
 async function openSettings() {
   render(<App />);
   fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
-  return (await screen.findByLabelText("Keep undo history")) as HTMLInputElement;
+  return (await screen.findByLabelText("Keep undo history")) as HTMLTextAreaElement;
 }
 
-async function save(field: HTMLInputElement, value: string) {
+async function save(field: HTMLTextAreaElement, value: string) {
   field.focus();
   fireEvent.change(field, { target: { value } });
   fireEvent.keyDown(field, { key: "Enter" });
   await screen.findByText("Changed Keep undo history");
 }
 
-const retention = () => (screen.getByLabelText("Keep undo history") as HTMLInputElement).value;
+const retention = () => (screen.getByLabelText("Keep undo history") as HTMLTextAreaElement).value;
 
 test("Settings opens from the sidebar, grouped in sections", async () => {
   render(<App />);

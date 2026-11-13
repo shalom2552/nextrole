@@ -178,7 +178,7 @@ test("Escape in a name being typed puts it back and keeps the editor's dialog op
   await open("Work mode");
   fireEvent.click(await screen.findByRole("button", { name: "Edit list" }));
   const panel = await screen.findByRole("dialog", { name: "Work modes" });
-  const name = (await within(panel).findAllByRole("textbox", { name: "Name" }))[0] as HTMLInputElement;
+  const name = (await within(panel).findAllByRole("textbox", { name: "Name" }))[0] as HTMLTextAreaElement;
   act(() => name.focus());
   fireEvent.change(name, { target: { value: "Remote first" } });
   fireEvent.keyDown(name, { key: "Escape" });
