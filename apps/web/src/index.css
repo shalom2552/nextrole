@@ -140,23 +140,23 @@
     --spacing-option-row-x: 0.75rem;
     --spacing-option-row-end: 0.625rem;
 
+    /* The hairline border of cards, inputs and panels: what an offset that cancels a border is made of. */
+    --spacing-hairline: 1px;
     --spacing-bar: 3rem;
     /* The page bar's side padding below `md` when its first item is the back arrow, an icon button with its own
        padding. */
     --spacing-bar-x: 0.5rem;
-    /* A config page's nav rail (`PageNav` beside the panel): width, padding (its items' side padding too), item height
-       and gap. The rail sits beside the panel once the main panel is `rail-beside` wide (a container size), else it is
-       a bar above it. */
+    /* A config page's nav rail (`PageNav` beside the panel): width, padding and the gap between items. Its items are the
+       sidebar's (`nav-item`). The rail sits beside the panel once the main panel is `rail-beside` wide (a container
+       size), else it is a bar above it. */
     --container-rail-beside: 42rem;
     --spacing-rail: 13.125rem;
     --spacing-rail-x: 0.625rem;
     --spacing-rail-y: 1rem;
-    --spacing-rail-item: 2rem;
     --spacing-rail-gap: 0.125rem;
-    --spacing-rail-icon-gap: 0.5625rem;
     /* The sidebar: open and collapsed to its icon rail (always so between `md` and `lg`), its side padding and header
        height; a nav group's padding above and below and its label's height; a nav entry's height, side padding (the
-       same open or collapsed, so the icons hold still) and icon-to-label gap. */
+       same open or collapsed, so the icons hold still) and icon-to-label gap. A page nav's items share them. */
     --spacing-sidebar: 14rem;
     --spacing-sidebar-icon: 3.5rem;
     --spacing-sidebar-x: 0.625rem;
@@ -231,9 +231,9 @@
     --spacing-property-gap: 0.5rem;
     --spacing-property: 2rem;
     --spacing-related-card: 20rem;
-    /* The type icon beside a record's name, as tall as the name (its box's two 1px borders included) and the facts line
+    /* The type icon beside a record's name, as tall as the name (its box's two borders included) and the facts line
        under it. */
-    --spacing-tile: calc(var(--text-record-title) * var(--text-record-title--line-height) + 2px + var(--spacing-record-facts) + var(--spacing-choice));
+    --spacing-tile: calc(var(--text-record-title) * var(--text-record-title--line-height) + 2 * var(--spacing-hairline) + var(--spacing-record-facts) + var(--spacing-choice));
     --spacing-tile-icon: 1.375rem;
     --radius-tile: 0.625rem;
     /* Option badges: height, side padding, corner. */
@@ -247,7 +247,6 @@
     --spacing-swatch-gap: 0.25rem;
     /* The check on the chosen swatch. */
     --spacing-swatch-check: 0.75rem;
-    --spacing-hit: 2rem;
     /* A button's height, side padding and icon-to-label gap; below `md`, an icon button's least size, for a finger. */
     --spacing-button: 1.75rem;
     --spacing-button-x: 0.625rem;
@@ -261,7 +260,7 @@
        box's chevron; the menu's least and greatest width (it follows its box between them), its padding (and the gap
        under the search), its list's greatest height (seven and a half rows, so the cut row shows it scrolls) and corner;
        a row's least height, padding and corner, which the box and search share. */
-    --spacing-picker: 1.875rem;
+    --spacing-picker: var(--spacing-input);
     --spacing-picker-x: 0.625rem;
     --spacing-picker-chevron: 0.8125rem;
     --spacing-picker-menu: 13.75rem;
@@ -274,9 +273,9 @@
     --spacing-picker-item-x: 0.5rem;
     --spacing-picker-item-y: 0.25rem;
     --radius-item: 0.375rem;
-    /* A choice edited in place (a picker on a record's page) reads as its value: its height, its side padding (the
-       value lines up with the text around it, the soft fill reaches past it), the gap before its small chevron and the
-       chevron. */
+    /* A value edited in place (a picker or text on a record's page, a setting, an option's name) reads as plain text:
+       one height for all of them, its side padding (the value lines up with the text around it, the soft fill reaches
+       past it), the gap before a picker's small chevron and the chevron. */
     --spacing-choice: 1.75rem;
     --spacing-choice-x: 0.5rem;
     --spacing-choice-gap: 0.4375rem;
@@ -288,11 +287,10 @@
     --spacing-input-date: 12rem;
     --spacing-input-datetime: 14rem;
     --spacing-input-choice: 12rem;
-    /* A text input's height and corner (an input group's too); a text area's least height and padding. */
+    /* A form's text input's height (a picker box and a list's add input too) and corner (an input group's too); a text
+       area's least height and padding. */
     --spacing-input: 1.875rem;
     --radius-input: 0.375rem;
-    /* A contact input's box inside an inline field, as tall as the generated input there. */
-    --spacing-inline-input: 2rem;
     --spacing-textarea: 5.625rem;
     --spacing-input-x: 0.4375rem;
     --spacing-textarea-x: 0.75rem;
@@ -350,10 +348,14 @@
     --spacing-tab-bar-x: 0.25rem;
     --spacing-tab-bar-y: 0.125rem;
     --spacing-tab-bar-bottom: calc(var(--spacing-tab-bar-y) + var(--spacing-safe-bottom));
+    --spacing-tab-bar-left: calc(var(--spacing-tab-bar-x) + var(--spacing-safe-left));
+    --spacing-tab-bar-right: calc(var(--spacing-tab-bar-x) + var(--spacing-safe-right));
     --spacing-tab-icon: 1.25rem;
     --spacing-tab-gap: 0.1875rem;
     --spacing-safe-bottom: env(safe-area-inset-bottom, 0px);
     --spacing-safe-top: env(safe-area-inset-top, 0px);
+    --spacing-safe-left: env(safe-area-inset-left, 0px);
+    --spacing-safe-right: env(safe-area-inset-right, 0px);
     --spacing-tab-bar-clear: calc(var(--spacing-tab-bar) + 2 * var(--spacing-tab-bar-y) + 1px + var(--spacing-safe-bottom));
     /* The More sheet: side padding, the gap above its grid, bottom padding over the safe area, the gap between
        entries (and an entry's icon to its label), and an entry's padding and corner. */
@@ -391,7 +393,12 @@
     --spacing-option-badge: 9rem;
     --spacing-option-add-y: 0.5rem;
     --spacing-option-add: 15rem;
-    --spacing-option-add-input: 1.75rem;
+    /* An icon button in an option row (move, color, delete): the page bar's icon button, a finger's size on a phone. */
+    --spacing-option-handle: var(--spacing-button);
+    /* The add input's start, so its text lines up with the names above: the row's padding, a handle and a gap (a colored
+       list has a color's handle and gap more). */
+    --spacing-option-add-x: calc(var(--spacing-option-row-x) + var(--spacing-option-handle) + var(--spacing-option-columns));
+    --spacing-option-add-colored-x: calc(var(--spacing-option-add-x) + var(--spacing-option-handle) + var(--spacing-option-columns));
     /* A checkbox: its border, its check, and its corner. A switch: its track, its knob, and the knob's gap to the track's
        end (the knob travels the track less the knob and both gaps). */
     --spacing-checkbox-border: 1.5px;
@@ -438,6 +445,7 @@
         --text-record-title: 1rem;
         --spacing-properties-x: 0.75rem;
         --spacing-property-label: 5.5rem;
+        --spacing-option-handle: var(--spacing-button-touch);
         --spacing-toast-offset: calc(var(--spacing-tab-bar-clear) + 0.75rem);
     }
 }
@@ -507,20 +515,14 @@
 :is([data-slot="input"], [data-slot="line-input"]) {
     padding-inline: var(--spacing-input-x);
 }
-[data-slot="option-add"] [data-slot="input"] {
-    height: var(--spacing-option-add-input);
-}
 /* A line input's text sits in the middle of its box only when its line is as tall as the box inside the border. */
 [data-slot="line-input"] {
-    --line-box: var(--spacing-hit);
+    --line-box: var(--spacing-choice);
     height: var(--line-box);
-    line-height: calc(var(--line-box) - 2px);
+    line-height: calc(var(--line-box) - 2 * var(--spacing-hairline));
 }
 [data-slot="line-input"]:not([data-slot="inline-field"] *) {
     --line-box: var(--spacing-input);
-}
-[data-slot="option-add"] [data-slot="line-input"] {
-    --line-box: var(--spacing-option-add-input);
 }
 [data-slot="textarea"]:not([data-slot="inline-field"] *) {
     min-height: var(--spacing-textarea);
@@ -580,7 +582,7 @@
         height: var(--spacing-input);
     }
     [data-slot="inline-field"] [data-slot="contact-input"] {
-        height: var(--spacing-inline-input);
+        height: var(--spacing-choice);
     }
     [data-slot="contact-input"]:not(:has(:disabled), :has([aria-invalid="true"])):hover {
         border-color: var(--rule-strong);
@@ -776,8 +778,8 @@
 [data-slot="record-name"] :is([data-slot="input"], [data-slot="line-input"]) {
     height: auto;
     padding: var(--spacing-picker-item-y) var(--spacing-fact-x);
-    margin: calc(-1 * var(--spacing-picker-item-y)) calc(-1 * var(--spacing-fact-x) - 1px);
-    width: calc(100% + 2 * var(--spacing-fact-x) + 2px);
+    margin: calc(-1 * var(--spacing-picker-item-y)) calc(-1 * var(--spacing-fact-x) - var(--spacing-hairline));
+    width: calc(100% + 2 * var(--spacing-fact-x) + 2 * var(--spacing-hairline));
     font-size: var(--text-record-title);
     line-height: var(--text-record-title--line-height);
     font-weight: var(--text-record-title--font-weight);
@@ -792,9 +794,9 @@
 }
 [data-slot="record-facts"] :is([data-slot="input"], [data-slot="line-input"], [data-slot="contact-input"]) {
     width: fit-content;
-    max-width: calc(100% + 2 * var(--spacing-fact-x) + 2px);
+    max-width: calc(100% + 2 * var(--spacing-fact-x) + 2 * var(--spacing-hairline));
     height: var(--spacing-choice);
-    margin-inline: calc(-1 * var(--spacing-fact-x) - 1px);
+    margin-inline: calc(-1 * var(--spacing-fact-x) - var(--spacing-hairline));
 }
 [data-slot="record-facts"] :is([data-slot="input"], [data-slot="line-input"]) {
     height: 100%;
@@ -819,7 +821,7 @@
     flex: 0 1 auto;
 }
 [data-slot="record-facts"] [data-slot="contact-input"] > a {
-    margin-left: calc(var(--spacing-fact-x) + 1px);
+    margin-left: calc(var(--spacing-fact-x) + var(--spacing-hairline));
 }
 @variant max-md {
     [data-slot="record-facts"] [data-slot="contact-input"] > :is([data-slot="input"], [data-slot="line-input"]) {

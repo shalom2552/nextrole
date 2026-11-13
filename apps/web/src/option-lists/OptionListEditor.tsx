@@ -13,7 +13,7 @@ export function OptionListEditor({ definition }: { definition: OptionListDefinit
   const toggleId = useId();
   const toggle = definition.color === "palette" && (
     <span className="flex items-center gap-icon-label">
-      <label htmlFor={toggleId} className="text-field-label text-muted-foreground">
+      <label htmlFor={toggleId} className="text-field-label text-faint">
         Color
       </label>
       <Switch id={toggleId} checked={draft.colored} onCheckedChange={setColored} />

@@ -51,7 +51,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
       <div className="-my-focus-ring overflow-x-auto py-focus-ring">
         <div className="grid min-w-min gap-x-option-columns" style={{ gridTemplateColumns: gridColumns(definition, draft.colored) }}>
           {extras.length > 0 && (
-            <div className={cn(row, "text-field-label text-muted-foreground")}>
+            <div className={cn(row, "text-field-label text-faint")}>
               {extras.map(([key, extra], index) => (
                 <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={(draft.colored ? 5 : 4) + index} />
               ))}
@@ -149,7 +149,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
           <Button
             variant="ghost"
             size="icon-sm"
-            className="size-hit cursor-grab touch-none text-muted-foreground row-idle:opacity-idle"
+            className="cursor-grab touch-none text-muted-foreground row-idle:opacity-idle"
             aria-label={`Move ${label}`}
             disabled={adding}
             {...attributes}
@@ -209,7 +209,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="size-hit hover:text-destructive! row-idle:invisible row-rest:opacity-idle"
+                className="hover:text-destructive! row-idle:invisible row-rest:opacity-idle"
                 aria-label={`Delete ${label}`}
                 disabled={adding}
                 onClick={() => draft.remove(option)}
@@ -313,7 +313,7 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
 
   return (
     // While it holds text, Escape clears it rather than closing a dialog around it.
-    <div data-slot="option-add" className="px-option-row-x py-option-add-y" data-editing={name ? "" : undefined}>
+    <div data-slot="option-add" className={cn("py-option-add-y pr-option-row-x", draft.colored ? "pl-option-add-colored-x" : "pl-option-add-x")} data-editing={name ? "" : undefined}>
       <LineInput
         {...nativeInput.text}
         name={inputName(draft.definition.slug, "new-option")}
@@ -360,7 +360,7 @@ function ColorInput({
         <span
           className={cn(
             buttonVariants({ variant: "ghost", size: "icon-sm" }),
-            "relative size-hit has-disabled:pointer-events-none has-disabled:opacity-disabled has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+            "relative size-option-handle has-disabled:pointer-events-none has-disabled:opacity-disabled has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
           )}
         >
           <ColorDot hex={field.value} className="size-dot" />

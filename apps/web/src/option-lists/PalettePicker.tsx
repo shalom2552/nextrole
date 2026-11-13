@@ -21,7 +21,7 @@ export function PalettePicker({ value, label, disabled, onChange, ref }: Palette
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button ref={ref} variant="ghost" size="icon-sm" className="size-hit" aria-label={label} title={current?.name} disabled={disabled}>
+        <Button ref={ref} variant="ghost" size="icon-sm" aria-label={label} title={current?.name} disabled={disabled}>
           <ColorDot hex={current?.color} className="size-dot" />
         </Button>
       </PopoverTrigger>

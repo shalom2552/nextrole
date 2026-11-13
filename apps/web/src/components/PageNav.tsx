@@ -26,7 +26,7 @@ export function PageNav({ label, items, className }: PageNavProps) {
           const current = item.to !== undefined ? pathname === item.to : item.section === shownSection;
           const classes = cn(
             buttonVariants({ variant: "ghost" }),
-            "h-rail-item shrink-0 gap-rail-icon-gap px-rail-x text-nav @rail-beside/main:w-full @rail-beside/main:justify-start",
+            "h-nav-item shrink-0 gap-nav-gap rounded-item px-nav-item-x text-nav @rail-beside/main:w-full @rail-beside/main:justify-start",
             current ? "bg-muted text-foreground" : "text-muted-foreground",
           );
           return (

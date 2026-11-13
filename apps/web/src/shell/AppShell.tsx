@@ -55,11 +55,11 @@ export function AppShell({ nav }: AppShellProps) {
       <SidebarProvider
         open={expanded && level === "full"}
         onOpenChange={(open) => level === "full" && setExpanded(open)}
-        className="md:h-svh"
+        className="pr-safe-right pl-safe-left md:h-svh"
         style={sidebarWidths}
       >
         {level !== "phone" && (
-          <Sidebar variant="inset" collapsible="icon" className="p-0 group-data-[collapsible=icon]:w-sidebar-icon">
+          <Sidebar variant="inset" collapsible="icon" className="data-[side=left]:left-safe-left p-0 group-data-[collapsible=icon]:w-sidebar-icon">
             <SidebarHeader className="h-sidebar-header flex-row items-center justify-between px-sidebar-x py-0 group-data-[collapsible=icon]:justify-center">
               {(level === "rail" || expanded) && <Brand />}
               {level === "full" && <SidebarTrigger className="text-muted-foreground" />}
@@ -112,9 +112,9 @@ function NavGroup({ section }: { section: NavSection }) {
 }
 
 // An entry keeps one size and padding open or collapsed, so its icon never moves; collapsed, only the icon fits. The
-// current one reads bold, as in the design reference.
+// current one keeps its weight, or its text would shift as it takes the mark.
 const navButton =
-  "h-nav-item gap-nav-gap px-nav-item-x text-nav data-active:font-bold group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:px-nav-item-x!";
+  "h-nav-item gap-nav-gap rounded-item px-nav-item-x text-nav group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:px-nav-item-x!";
 
 function NavMenu({ items }: { items: readonly NavItem[] }) {
   const { pathname } = useLocation();

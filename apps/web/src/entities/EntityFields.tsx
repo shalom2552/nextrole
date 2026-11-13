@@ -66,7 +66,7 @@ export function EntityFields({ type, fields, values, errors, onChange, columns }
         const spans = columns === 2 && wide;
         return (
           <Field key={field.key} data-invalid={error ? true : undefined} className={cn("gap-label", spans && wideField)}>
-            <FieldLabel htmlFor={id} className="text-field-label">
+            <FieldLabel htmlFor={id} className="text-field-label text-faint">
               {field.label}
             </FieldLabel>
             <Control id={id} name={inputName(type.slug, field.key)} field={field} value={values[field.key]} invalid={Boolean(error)} placeholder={placeholder} onChange={(value) => onChange(field.key, value)} />

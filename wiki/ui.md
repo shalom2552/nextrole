@@ -26,7 +26,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | What | Where |
 | --- | --- |
 | Colors, radius, fonts (CSS variables) | `apps/web/src/index.css` |
-| Type roles, spacing steps, sizes, opacities; the `row-idle` variant fades a `data-row` element's actions, `row-rest` hides them until hover or focus (a tap on touch); the safe-area insets `--spacing-safe-top` and `-bottom` (`viewport-fit=cover` in `index.html`); adding a token: docs/agents/development.md "UI"; tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css`: `@theme static` holds the app's tokens (decisions D45); the plain `@theme` re-tunes Tailwind's `text-xs`, `text-sm` and shadows (decisions D54) |
+| Type roles, spacing steps, sizes, opacities; the `row-idle` variant fades a `data-row` element's actions, `row-rest` hides them until hover or focus (a tap on touch); one height for every value edited in place (`--spacing-choice`) and one for form controls (`--spacing-input`, the picker box too); the sidebar's and `PageNav`'s items share `--spacing-nav-item` and keep their weight when current; the safe-area insets `--spacing-safe-top`, `-bottom`, `-left` and `-right` (`viewport-fit=cover` in `index.html`; the shell and tab bar pad all four); adding a token: docs/agents/development.md "UI"; tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css`: `@theme static` holds the app's tokens (decisions D45); the plain `@theme` re-tunes Tailwind's `text-xs`, `text-sm` and shadows (decisions D54) |
 | Theme (dark only today) | `apps/web/index.html` |
 
 ## Primitives (shadcn, generated)

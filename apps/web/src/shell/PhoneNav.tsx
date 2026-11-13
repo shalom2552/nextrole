@@ -15,7 +15,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
 
   return (
     <>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar px-tab-bar-x pt-tab-bar-y pb-tab-bar-bottom">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar pr-tab-bar-right pl-tab-bar-left pt-tab-bar-y pb-tab-bar-bottom">
         {tabs.map((item) => (
           <Link key={item.path} to={item.path} aria-current={isCurrent(item, pathname) ? "page" : undefined} className={tabClasses}>
             <TabLabel icon={item.icon} label={item.label} />

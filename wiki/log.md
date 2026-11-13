@@ -67,3 +67,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-13] work | LineInput: one-row textarea for app text fields
 - Tries the textarea workaround for Android accessory buttons (ui, `docs/agents/research/chrome-autofill.md`); unverified on a device.
+
+## [2026-11-13] work | Round 9d UI consistency
+- One nav item look, one in-place and one form height, field labels faint, left and right safe-area insets (ui Tokens).
