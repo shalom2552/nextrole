@@ -37,7 +37,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], jou
     const { definition } = store;
     if (deleted.length > 1) return `Deleted ${deleted.length} ${definition.labels.plural.toLowerCase()}`;
     const name = deleted[0] && (await store.list(db)).find((option) => option.id === deleted[0])?.name;
-    return name ? `Deleted ${definition.labels.singular} "${name}"` : `Edited ${definition.title}`;
+    return name ? `Deleted "${name}"` : `Edited ${definition.title}`;
   }
 
   return async (app: FastifyInstance) => {
@@ -54,7 +54,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], jou
       if (!name.ok) return reply.code(400).send({ message: name.message });
       return refusing(
         reply,
-        () => journal.record(`Added ${labels.singular} "${name.value}"`, (tx) => store.add(tx, name.value)),
+        () => journal.record(`Added "${name.value}"`, (tx) => store.add(tx, name.value)),
         `A ${labels.singular.toLowerCase()} named "${name.value}" exists.`,
       );
     });

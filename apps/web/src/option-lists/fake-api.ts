@@ -62,7 +62,7 @@ export function fakeOptionListsApi(
         extras: {},
       };
       lists[slug] = [...current, option];
-      return Response.json({ data: option, change: change(`Added ${definition.labels.singular} "${name}"`) });
+      return Response.json({ data: option, change: change(`Added "${name}"`) });
     }
     if (method === "PUT") {
       const body = JSON.parse(String(init?.body)) as OptionListSave;
@@ -75,7 +75,7 @@ export function fakeOptionListsApi(
         color: draft.color,
         extras: draft.extras,
       }));
-      const label = deleted ? `Deleted ${definition.labels.singular} "${deleted.name}"` : `Edited ${definition.title}`;
+      const label = deleted ? `Deleted "${deleted.name}"` : `Edited ${definition.title}`;
       return Response.json({ data: lists[slug], change: change(label) });
     }
     return Response.json({ message: "not found" }, { status: 404 });
