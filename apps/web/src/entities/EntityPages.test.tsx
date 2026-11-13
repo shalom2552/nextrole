@@ -355,17 +355,20 @@ test("the name saves in place and the page bar follows it", async () => {
   expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]);
 });
 
-test("an invalid value shows its error at the field and is not sent", async () => {
+test("an invalid value goes back to the saved one with a toast giving the reason, and is not sent", async () => {
   await openAcme();
+  const saved = box("Website").value;
 
   typeInto("Website", "ftp://acme");
   fireEvent.keyDown(box("Website"), { key: "Enter" });
   expect(await screen.findByText("Website must be a web address like https://example.com.")).toBeDefined();
-  expect(box("Website").getAttribute("aria-invalid")).toBe("true");
+  await waitFor(() => expect(box("Website").value).toBe(saved));
+  expect(box("Website").getAttribute("aria-invalid")).toBeNull();
 
   typeInto("Name", "");
   fireEvent.keyDown(box("Name"), { key: "Enter" });
   expect(await screen.findByText("Name is required.")).toBeDefined();
+  await waitFor(() => expect(box("Name").value).toBe("Acme"));
   expect(api.writes).toEqual([]);
 });
 

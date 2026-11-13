@@ -25,6 +25,9 @@ interface InlineFieldProps<T> {
   onSave: (value: T) => string | null | Promise<string | null>;
   saveOn?: InlineSaveOn;
   equals?: (a: T, b: T) => boolean;
+  // Given, a value `onSave` refuses is put back to the saved one and the reason goes here, instead of staying as a
+  // draft with an error under the field.
+  onReject?: (message: string) => void;
   // An error found outside the field, such as an unsaved record's check on Save; the field's own error wins.
   error?: string;
   id?: string;
@@ -34,7 +37,7 @@ interface InlineFieldProps<T> {
 
 // A value edited in place: its control reads as plain text until pointed at or focused (the look is bound in
 // `index.css` on `data-slot="inline-field"`), and saves on its own, with no Save button or edit mode.
-export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Object.is, error: outsideError, id, className, children }: InlineFieldProps<T>) {
+export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Object.is, onReject, error: outsideError, id, className, children }: InlineFieldProps<T>) {
   const ownId = useId();
   const controlId = id ?? ownId;
   const errorId = `${controlId}-error`;
@@ -61,6 +64,13 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
     let failure: string | null;
     try {
       failure = await onSave(next);
+      if (failure && onReject) {
+        saving.current = null;
+        setDraft(null);
+        setError(null);
+        onReject(failure);
+        return;
+      }
     } catch (thrown) {
       failure = thrown instanceof Error ? thrown.message : "Could not save.";
     }

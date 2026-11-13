@@ -1,4 +1,5 @@
 import { type EntityType, type FieldDefinition, parseEntityValues } from "@jobtracker/shared";
+import { toast } from "sonner";
 import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
 import { useUpdateEntity } from "./api";
@@ -32,7 +33,7 @@ interface EntityInlineFieldProps {
 export function EntityInlineField({ type, id, field, value, placeholder, error, onSave }: EntityInlineFieldProps) {
   const { Control, saveOn, equals } = webKindPart(field);
   return (
-    <InlineField id={id} value={value} saveOn={saveOn} equals={equals} error={error} onSave={(next) => onSave(field, next)}>
+    <InlineField id={id} value={value} saveOn={saveOn} equals={equals} error={error} onSave={(next) => onSave(field, next)} onReject={(message) => toast.error(message)}>
       {(control) => (
         <Control
           id={control.id}
