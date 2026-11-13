@@ -52,7 +52,7 @@ export function DeleteOptionDialog({ definition, name, usages, candidates, onCon
               <SelectTrigger aria-label="Replacement" className="mt-confirm-gap w-full">
                 <SelectValue placeholder={`Choose a ${singular}`} />
               </SelectTrigger>
-              <SelectContent position="popper" align="start">
+              <SelectContent position="popper" align="start" className="[--select-min:0px]">
                 {candidates.map((candidate) => (
                   <SelectItem key={candidate.id} value={candidate.id}>
                     <OptionBadge name={candidate.name} hex={candidate.hex} />

@@ -454,7 +454,7 @@
     @variant @max-rail-beside {
         --spacing-panel-margin: 0.5rem;
         --spacing-panel-x: 1rem;
-        /* With the panel's 1px border, the rail's gap to the first card equals the gap between cards. */
+        /* With the panel's 1px border, the first card's gap to the panel's top edge equals the gap between cards. */
         --spacing-panel-y: calc(var(--spacing-cards) - 1px);
     }
 }
@@ -660,9 +660,10 @@
     border-radius: var(--radius-menu);
     --tw-ring-shadow: 0 0 #0000;
 }
-/* The generated menu is at least as wide as its box inside its padding; this keeps the menu itself that wide. */
+/* The generated menu is at least as wide as its box inside its padding; this keeps the menu itself that wide. A menu
+   under a box that spans a narrow screen sets `--select-min` to 0 to fit its rows instead. */
 [data-slot="select-content"] [data-radix-select-viewport] {
-    min-width: calc(var(--radix-select-trigger-width) - 2 * var(--spacing-menu-pad));
+    min-width: var(--select-min, calc(var(--radix-select-trigger-width) - 2 * var(--spacing-menu-pad)));
 }
 [data-slot="select-item"] {
     min-height: var(--spacing-picker-item);
