@@ -261,8 +261,9 @@
     /* Rows and buttons drawn by the app inside a list editor, matching the generated controls' corner. */
     --radius-control: var(--radius);
     /* An option picker (`OptionPicker`): its box and the search field atop its menu, height and side padding, and the
-       box's chevron; the menu's width, its padding (and the gap under the search), its list's greatest height (the menu
-       stays within 360px) and corner; a row's least height, padding and corner, which the box and search share. */
+       box's chevron; the menu's least and greatest width (it follows its box between them), its padding (and the gap
+       under the search), its list's greatest height (seven and a half rows, so the cut row shows it scrolls) and corner;
+       a row's least height, padding and corner, which the box and search share. */
     --spacing-picker: 1.875rem;
     --spacing-picker-x: 0.625rem;
     --spacing-picker-chevron: 0.8125rem;
@@ -270,7 +271,7 @@
     --spacing-picker-menu-max: 20rem;
     --spacing-record-menu: 14.375rem;
     --spacing-menu-pad: 0.25rem;
-    --spacing-picker-list: 19.875rem;
+    --spacing-picker-list: 14.0625rem;
     --radius-menu: 0.625rem;
     --spacing-picker-item: 1.875rem;
     --spacing-picker-item-x: 0.5rem;

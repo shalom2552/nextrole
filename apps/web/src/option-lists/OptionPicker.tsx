@@ -113,9 +113,9 @@ export function OptionPicker(props: OptionPickerProps) {
           data-slot="option-picker"
           align="start"
           collisionPadding={pageGutter()}
-          className="w-[max(var(--spacing-picker-menu-max),var(--radix-popover-trigger-width))] max-w-(--radix-popover-content-available-width) gap-0 rounded-menu p-menu-pad ring-0"
+          className="w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-(--radix-popover-content-available-height) gap-0 rounded-menu p-menu-pad ring-0"
         >
-          <Command filter={matchesName} className="rounded-none! bg-transparent p-0">
+          <Command filter={matchesName} className="min-h-0 rounded-none! bg-transparent p-0">
             {searchable && (
               <CommandPrimitive.Input
                 {...nativeInput.search}
@@ -127,7 +127,7 @@ export function OptionPicker(props: OptionPickerProps) {
                 className="mb-menu-pad h-picker w-full min-w-0 rounded-item border border-input bg-background px-picker-x text-base outline-none transition-colors placeholder:text-faint focus:border-primary focus:ring-3 focus:ring-primary-tint md:text-body"
               />
             )}
-            <CommandList className="max-h-picker-list scroll-py-0">
+            <CommandList className="max-h-picker-list min-h-0 scroll-py-0">
               {searchable && !canCreate && <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>}
               {options.map((option) => (
                 <CommandItem
