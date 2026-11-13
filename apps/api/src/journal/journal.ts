@@ -40,6 +40,7 @@ const opposite = { before: "after", after: "before" } as const satisfies Record<
 
 class UndoConflict extends Error {}
 
+// Postgres refusals that mean later data stands in the way of the undo.
 const conflictCodes = new Map<string, string>([
   [errorCodes.undoOutsideChange, "Can't undo: later changes depend on it."],
   ["23503", "Can't undo: other records still point at it."],
@@ -63,6 +64,7 @@ function retentionStart(days: number) {
   return sql`now() - make_interval(days => ${days})`;
 }
 
+// Depth in the foreign key graph: a table ranks above every journaled table it references.
 function foreignKeyRanks(tables: readonly PgTable[]): Map<string, number> {
   const ranks = new Map<string, number>();
   const rank = (table: PgTable, path: readonly PgTable[]): number => {

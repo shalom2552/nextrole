@@ -46,6 +46,7 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
   return createRouter({
     routeTree: rootRoute.addChildren([...pageRoutes, ...redirects]),
     history,
+    // A new page opens at its top, whichever element scrolls the page.
     scrollToTopSelectors: ["window", ...pageScrollerSelectors],
   });
 }

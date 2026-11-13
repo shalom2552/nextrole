@@ -32,6 +32,7 @@ const stackedSecondary = 3;
 
 const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 
+// Registered once: the list toolkit adds sorting, filtering and grouping here.
 const features = tableFeatures({});
 
 export function DataTable<Row extends RowData>({ rows, columns, rowId, rowLink, loading, error, emptyMessage, toolbar }: DataTableProps<Row>) {
@@ -63,6 +64,7 @@ export function DataTable<Row extends RowData>({ rows, columns, rowId, rowLink, 
   );
 }
 
+// A click that ends a text selection does nothing.
 function useOpenRow<Row>(rowLink: (row: Row) => string) {
   const navigate = useNavigate();
   return (row: Row) => {

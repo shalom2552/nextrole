@@ -17,6 +17,7 @@ interface DialogStack {
 }
 
 interface DialogView {
+  // Several forms per view are keyed apart.
   markDirty: (key: string, dirty: boolean) => void;
   cancel: () => void;
   close: () => void;
@@ -59,6 +60,7 @@ type Leaving = "back" | "out";
 
 const rootId = 0;
 
+// Each opening starts fresh: closing unmounts every view, so drafts kept in them start empty next time.
 export function ResponsiveDialog({ open, onOpenChange, title, children }: ResponsiveDialogProps) {
   const mobile = useBelow("md");
   const [pushed, setPushed] = useState<StackedView[]>([]);
@@ -194,6 +196,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
   );
 }
 
+// Escape in a field holding a draft puts the field back (InlineField) instead of dismissing the view.
 function leaveEscapeToField(event: KeyboardEvent) {
   if (event.target instanceof Element && event.target.closest("[data-editing]")) event.preventDefault();
 }
