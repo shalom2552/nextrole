@@ -91,7 +91,7 @@ Date: 2026-11-11 · Status: accepted
 
 ## D13 Option lists share one shape, each in its own table; colours come from an editable palette
 Date: 2026-11-11 · Status: accepted
-- Option lists: Stages, Source channels, Organization types, Contact types, contact method kinds, Interaction mediums, work modes, Application roles; later Document kinds, Interview step types. Shape: name, position, palette colour, plus extras per list (Stage category, the Organization type `can_employ` flag). (user)
+- Option lists: Stages, Source channels, Organization kinds, Contact types, contact method kinds, Interaction mediums, work modes, Application roles; later Document kinds, Interview step types. Shape: name, position, palette colour, plus extras per list (Stage category, the Organization kind `can_employ` flag). (user)
 - A picker with 7 or more options quick-adds a value from its search; shorter lists add through the picker's Edit list row. Deleting a value in use asks for a replacement and moves its records. (user)
 - Fixed meanings logic depends on stay in code and are not editable: Stage categories, `can_employ`, Interaction kind and direction. (user)
 - The palette is itself an option list; every colour in the app is picked from it, so changing one updates every use. (user)
@@ -216,7 +216,7 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-11 · Status: accepted
 - Each field kind has one parser (shared), one storage part (api) and one control and list cell (web); one api (`/api/entities/:slug`) and one set of list, new and record pages serve every type. A type adds only its registry entry, tables and icon. (user)
 - Why: the list toolkit, custom fields (decisions D14), search and export all read the registry, so per-type code would be rebuilt into this anyway.
-- A multi option field is a link table named `<type>_<field>_links`. Why: `<type>_<field>` (`organizations_types`) reads like the option list's own table (`organization_types`). (user)
+- A multi option field is a link table named `<type>_<field>_links`. Why: `<type>_<field>` (`organizations_kinds`) reads like the option list's own table (`organization_kinds`). (user)
 - Rejected: hand-written table, routes and pages per entity, because Contacts, Applications and the rest would repeat them. (user)
 
 ## D33 Field kinds ship complete now; relation arrives with its picker
@@ -400,7 +400,7 @@ Date: 2026-11-12 · Status: accepted
 
 ## D62 Each Palette-colored Option list has a Color switch, off by default; its setting is derived from `optionLists`
 Date: 2026-11-13 · Status: accepted
-- A list with its color off shows its options as neutral badges and hides the row's color control and "Change color"; options keep their stored color, so turning it back on restores them. The Palette has no switch. Organization types and Locations start off: the design shows organization types as plain text; colored badges are for stages and tags. (user)
+- A list with its color off shows its options as neutral badges and hides the row's color control and "Change color"; options keep their stored color, so turning it back on restores them. The Palette has no switch. Organization kinds and Locations start off: the design shows organization kinds as plain text; colored badges are for stages and tags. (user)
 - The switch sits in the list card's header, labeled "Color"; Ctrl+Z undoes it like any change. (user)
 - Stored as one boolean setting per list (`optionListColorSettings`, `packages/shared/src/settings/settings.ts`), named from the slug, kept off the Settings page. Why: the settings row is already journaled and typed, and a new list gets its column from `db:generate` with no hand wiring.
 - Rejected: a column on each list's table or a per-list flags table, because each would need its own journaled write path beside settings.

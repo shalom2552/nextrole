@@ -46,3 +46,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-13] work | inputs get scoped names and labels for Android autofill
 - ui native-input rule: every text input gets an `inputName` name and a label.
+
+## [2026-11-13] work | Organization types renamed to Organization kinds
+- glossary, decisions D-entries on option lists, link table names and list colors say "kind" (user approved the rename).

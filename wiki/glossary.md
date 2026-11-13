@@ -4,7 +4,7 @@ _Kind: current. Cap: 80 lines._
 
 **Application**: one candidacy at a Company, from first interest to outcome; the hub of the job hunt. May name a role title and link, or none (e.g. a referral not yet mapped to an opening). One referral mapped to two openings is two Applications. Applying again to the same opening later is a new Application. (user) _Avoid_: Role, Opportunity, Job.
 
-**Organization**: any org in the job hunt, with one or more Organization types from an Option list (employer, academy/bootcamp, course, association, recruiting agency, ...). An Application is always at an Organization with a type that can employ. (user) _Avoid_: Company (casual synonym for an employer only), org-type Contact.
+**Organization**: any org in the job hunt, with one or more Organization kinds from an Option list (employer, academy/bootcamp, course, association, recruiting agency, ...). An Application is always at an Organization with a type that can employ. (user) _Avoid_: Company (casual synonym for an employer only), org-type Contact.
 
 **Contact**: a person in the job-hunt network, with one or more Contact types from an Option list (friend, recruiter, HR, engineer, ...), with or without an Organization. Links to Organizations are dated, so job moves keep history. Always a person; the Contacts list is everyone, like a phone's contacts app. (user) _Avoid_: Person, Lead.
 
@@ -42,7 +42,7 @@ _Kind: current. Cap: 80 lines._
 
 **Source**: how an Application came about: a channel from an Option list (referral, LinkedIn, academy, agency, direct, meetup, ...) plus optionally the referring Contact and/or Organization. (user) _Avoid_: Channel (that is one part of a Source), Origin.
 
-**Option list**: a user-editable list of values a field picks from (Stages, Source channels, Organization types, Contact types, Interaction mediums, ...): add, rename, reorder, color, quick-add from any picker. (user) _Avoid_: Enum (fixed in code), Lookup, Dropdown.
+**Option list**: a user-editable list of values a field picks from (Stages, Source channels, Organization kinds, Contact types, Interaction mediums, ...): add, rename, reorder, color, quick-add from any picker. (user) _Avoid_: Enum (fixed in code), Lookup, Dropdown.
 
 **Palette**: the editable set of colors every colored thing in the app picks from. (user) _Avoid_: Theme.
 
