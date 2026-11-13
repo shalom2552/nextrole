@@ -86,7 +86,7 @@ Also, not drawn:
 
 - **One toolkit everywhere.** Every entity list has the same search, filter (incl. Tags), sort, group, saved views and view switch (table, kanban, calendar where the data fits). A search bar looks and behaves the same in Docs as in Contacts.
 - **Create inline.** Every relation picker, option picker and @mention can search existing records or create a new one on the spot.
-- **Undo everything.** Every change can be undone from a toast or Ctrl+Z. Dialogs only where an action affects other records.
+- **Undo everything.** Every change can be undone with Ctrl+Z and redone with Ctrl+Shift+Z. A toast offers Undo only on deletes, archives and bulk changes. Dialogs only where an action affects other records.
 - **Configurable, not coded.** Option lists, colors, custom fields, thresholds, snap steps, visible columns, saved views and the Dashboard layout are all set in the app. Code holds only what logic depends on.
 - **Direct manipulation.** Drag, resize, click to edit. The Calendar is a live board, not a static table of hours. The kanban is a view type, and the Pipeline is a saved kanban view of Applications grouped by Stage.
 - **Icons first.** Common actions are icon buttons (add, edit, delete, add to calendar) with tooltips; text where an icon would be unclear.
