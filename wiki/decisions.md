@@ -159,7 +159,7 @@ Date: 2026-11-11 · Status: accepted
 - Rejected: deferrable foreign keys to undo in reverse journal order, because Drizzle cannot declare them; undo orders by foreign key rank instead.
 
 ## D25 Settings is one page of sections and cards
-Date: 2026-11-11 · Status: accepted
+Date: 2026-11-11 · Status: superseded by D64
 - Sections (headings) hold cards; a card holds related settings as rows (label and help left, control right). (user) Each setting saves on its own when changed (decisions D59).
 - Placement lives in `settingsLayout` on the web; definitions stay in shared (decisions D27). Section nav: decisions D41.
 - Rejected: top tabs. (user)
@@ -264,7 +264,7 @@ Date: 2026-11-12 · Status: superseded by D63
 - Rejected: one tab per entity type. (user)
 
 ## D41 Settings gets a nav rail of its sections
-Date: 2026-11-12 · Status: accepted
+Date: 2026-11-12 · Status: superseded by D64
 - `PageNav` links to each section and marks the one in view: a rail beside the panel, or a bar above it that scrolls sideways when the main panel is narrow (decisions D56). (user)
 
 ## D42 Actions that are not primary are bordered icon buttons
@@ -411,3 +411,9 @@ Date: 2026-11-13 · Status: accepted
 - Before 2026-11-13 feedback: a section per entity type with its built-in fields and owned lists, and a Lists tab of shared lists only (superseded).
 - Every field is built-in until custom fields (#66); no add-field control yet.
 - Supersedes: D40
+
+## D64 Settings shows one section per view, as sub-routes like Fields & lists
+Date: 2026-11-13 · Status: accepted
+- `/settings/<section>` from `settingsLayout`, `/settings` opens the first; `PageNav` links the sections; each section's settings are ruled rows in one card. Approved by the user on 2026-11-13. (user)
+- Why: a scroll-spy rail over two short sections did nothing visible, and macOS, GitHub and Linear show one section per view.
+- Supersedes: D25, D41
