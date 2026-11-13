@@ -188,6 +188,7 @@ export const spacingTokens = [
   "tab-icon",
   "tab-gap",
   "safe-bottom",
+  "safe-top",
   "tab-bar-clear",
   "more-x",
   "more-y",
