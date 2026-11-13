@@ -245,8 +245,7 @@
     --spacing-chip-x: 0.5rem;
     --radius-chip: 999px;
     --spacing-dot: 1rem;
-    /* A small Palette dot (inside a picker row) and a swatch in the Palette picker. */
-    --spacing-dot-sm: 0.625rem;
+    /* A swatch in the Palette picker. */
     --spacing-swatch: 2rem;
     --spacing-swatch-dot: 1.25rem;
     --spacing-swatch-gap: 0.25rem;
