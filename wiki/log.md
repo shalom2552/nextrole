@@ -52,3 +52,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-13] work | Organization field is Kind, singular
 - field key and label `kind`; link table `organizations_kind_links`; the list keeps plural names (user).
+
+## [2026-11-13] work | Organization Kind is one option
+- `kind` is a singleOption like `location`; migrations 0014 to 0016 convert and drop `organizations_kind_links`; its undo rows are deleted.

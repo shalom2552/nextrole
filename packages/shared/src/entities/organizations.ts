@@ -6,7 +6,7 @@ export const organizationType = defineEntityType({
   titleField: "name",
   fields: [
     { key: "name", label: "Name", kind: "text" },
-    { key: "kind", label: "Kind", kind: "multiOption", list: "organization-kinds" },
+    { key: "kind", label: "Kind", kind: "singleOption", list: "organization-kinds" },
     { key: "website", label: "Website", kind: "url" },
     { key: "linkedin", label: "LinkedIn page", kind: "url" },
     { key: "location", label: "Location", kind: "singleOption", list: "locations" },

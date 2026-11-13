@@ -67,7 +67,7 @@ test("Organization kinds start with the defaults", () => {
 test("creating an Organization stores every field and is one undoable change", async () => {
   const response = await request("POST", "/api/entities/organizations", {
     name: "Acme",
-    kind: [kindId("Recruiting agency"), kindId("Employer")],
+    kind: kindId("Recruiting agency"),
     website: "acme.com",
     location: telAviv,
     notes: paragraph("Big on Rust"),
@@ -82,7 +82,7 @@ test("creating an Organization stores every field and is one undoable change", a
     updatedAt: expect.any(String),
     values: {
       name: "Acme",
-      kind: [kindId("Employer"), kindId("Recruiting agency")],
+      kind: kindId("Recruiting agency"),
       website: "https://acme.com",
       linkedin: null,
       location: telAviv,
@@ -97,15 +97,15 @@ test("creating an Organization stores every field and is one undoable change", a
 
 test("the list holds every Organization, by name ignoring case", async () => {
   await create({ name: "beta" });
-  await create({ name: "Acme", kind: [kindId("Employer")] });
+  await create({ name: "Acme", kind: kindId("Employer") });
   await create({ name: "Gamma" });
 
   const response = await request("GET", "/api/entities/organizations");
 
   expect(response.json().map((record: EntityRecord) => [record.values.name, record.values.kind])).toEqual([
-    ["Acme", [kindId("Employer")]],
-    ["beta", []],
-    ["Gamma", []],
+    ["Acme", kindId("Employer")],
+    ["beta", null],
+    ["Gamma", null],
   ]);
 });
 
@@ -120,24 +120,24 @@ test("an invalid Organization is refused with a message per field", async () => 
 });
 
 test("an edit changes only the fields it names, kind included, and undoes in one step", async () => {
-  const acme = await create({ name: "Acme", kind: [kindId("Employer")], location: haifa });
+  const acme = await create({ name: "Acme", kind: kindId("Employer"), location: haifa });
 
   const response = await request("PATCH", `/api/entities/organizations/${acme.id}`, {
     name: "Acme Ltd",
-    kind: [kindId("Course")],
+    kind: kindId("Course"),
   });
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
   expect(change.label).toBe('Edited Organization "Acme Ltd"');
-  expect(data.values).toMatchObject({ name: "Acme Ltd", kind: [kindId("Course")], location: haifa });
+  expect(data.values).toMatchObject({ name: "Acme Ltd", kind: kindId("Course"), location: haifa });
 
   await request("POST", `/api/changes/${change.id}/undo`);
   expect((await get(acme.id)).json()).toEqual(acme);
 });
 
-test("deleting an Organization removes it with its kind; undo brings both back", async () => {
-  const acme = await create({ name: "Acme", kind: [kindId("Employer"), kindId("Course")] });
+test("deleting an Organization removes it; undo brings it back", async () => {
+  const acme = await create({ name: "Acme", kind: kindId("Employer") });
 
   const response = await request("DELETE", `/api/entities/organizations/${acme.id}`);
 
@@ -150,7 +150,7 @@ test("deleting an Organization removes it with its kind; undo brings both back",
 });
 
 test("references count other records pointing at an Organization, not its own kind", async () => {
-  const acme = await create({ name: "Acme", kind: [kindId("Employer")] });
+  const acme = await create({ name: "Acme", kind: kindId("Employer") });
   const references = () => request("GET", `/api/entities/organizations/${acme.id}/references`);
   expect((await references()).json()).toEqual({ count: 0 });
 
@@ -162,7 +162,7 @@ test("references count other records pointing at an Organization, not its own ki
 test("a kind deleted since the page loaded is refused", async () => {
   const response = await request("POST", "/api/entities/organizations", {
     name: "Acme",
-    kind: ["0190a1b2-0000-7000-8000-000000000001"],
+    kind: "0190a1b2-0000-7000-8000-000000000001",
   });
 
   expect(response.statusCode).toBe(409);

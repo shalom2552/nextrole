@@ -26,13 +26,13 @@ const telAviv = places[1] as Option;
 
 const acme = testRecord(1, {
   name: "Acme",
-  kind: [employer.id],
+  kind: employer.id,
   website: "https://acme.com",
   linkedin: null,
   location: telAviv.id,
   notes: null,
 });
-const bootcamp = testRecord(2, { name: "Bootcamp", kind: [course.id], website: null, linkedin: null, location: null, notes: null });
+const bootcamp = testRecord(2, { name: "Bootcamp", kind: course.id, website: null, linkedin: null, location: null, notes: null });
 
 let api: ReturnType<typeof fakeEntitiesApi>;
 
@@ -142,14 +142,15 @@ test("New organization creates one from the dialog and stays on the list", async
   fireEvent.click(screen.getByRole("button", { name: "New organization" }));
   const dialog = await screen.findByRole("dialog", { name: "New organization" });
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
-  await pickOption("Kind", "Course");
+  fireEvent.click(within(dialog).getByRole("combobox", { name: "Kind" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Course" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
 
   expect(await screen.findByText('Added Organization "Globex"')).toBeDefined();
   expect(await screen.findByRole("link", { name: "Globex" })).toBeDefined();
   expect(screen.getByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", kind: [course.id], location: null } }]);
+  expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", kind: course.id, location: null } }]);
 });
 
 test("the dialog needs a name", async () => {
@@ -182,11 +183,12 @@ test("Edit list in the dialog opens the list editor on top; a rename saves there
   fireEvent.click(within(dialog).getByRole("button", { name: "Back" }));
   await screen.findByRole("dialog", { name: "New organization" });
   expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveProperty("value", "Globex");
-  await pickOption("Kind", "School");
+  fireEvent.click(within(dialog).getByRole("combobox", { name: "Kind" }));
+  fireEvent.click(await screen.findByRole("option", { name: "School" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
 
   await screen.findByText('Added Organization "Globex"');
-  expect(api.writes.at(-1)).toEqual({ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", kind: [course.id], location: null } });
+  expect(api.writes.at(-1)).toEqual({ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", kind: course.id, location: null } });
 });
 
 test("Full form carries the dialog's values to a draft of the record's page; Save creates it and opens its page", async () => {
@@ -214,7 +216,7 @@ test("Full form carries the dialog's values to a draft of the record's page; Sav
     {
       method: "POST",
       url: "/api/entities/organizations",
-      body: { name: "Globex", kind: [], website: "https://globex.com", linkedin: null, location: haifa.id, notes: null },
+      body: { name: "Globex", kind: null, website: "https://globex.com", linkedin: null, location: haifa.id, notes: null },
     },
   ]);
 });
@@ -375,7 +377,7 @@ test("a choice saves at once", async () => {
 
   await screen.findByText('Edited Organization "Acme"');
   expect(api.writes).toEqual([
-    { method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { kind: [employer.id, course.id] } },
+    { method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { kind: course.id } },
   ]);
 });
 
