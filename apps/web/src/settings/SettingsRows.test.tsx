@@ -38,7 +38,7 @@ function renderRows(onSave = vi.fn(async (_patch: object) => {})) {
   return onSave;
 }
 
-const quietDays = () => screen.getByLabelText("Quiet after") as HTMLInputElement;
+const quietDays = () => screen.getByLabelText("Quiet after") as HTMLTextAreaElement;
 
 function typeQuietDays(value: string) {
   quietDays().focus();
@@ -109,15 +109,43 @@ test("a choice saves at once", async () => {
   await waitFor(() => expect(onSave).toHaveBeenCalledWith({ snapStep: "30" }));
 });
 
-test("an invalid value is shown on its field and nothing is saved", async () => {
+test("a number outside the range is not saved and the box goes back on leaving", async () => {
   const onSave = renderRows();
 
   typeQuietDays("0");
+  expect(quietDays().value).toBe("0");
   fireEvent.keyDown(quietDays(), { key: "Enter" });
 
-  expect(await screen.findByText("Quiet after must be a whole number from 1 to 90.")).toBeDefined();
-  expect(quietDays().getAttribute("aria-invalid")).toBe("true");
+  await waitFor(() => expect(quietDays().value).toBe("14"));
   expect(onSave).not.toHaveBeenCalled();
+});
+
+test.each(["12a", "-", "1e", " ", "1.5"])("typing %j keeps the text, saves nothing, and reverts on leaving", async (typed) => {
+  const onSave = renderRows();
+
+  typeQuietDays(typed);
+  expect(quietDays().value).toBe(typed);
+  quietDays().blur();
+
+  await waitFor(() => expect(quietDays().value).toBe("14"));
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+test("an invalid draft does not undo the last valid number", async () => {
+  const onSave = renderRows();
+
+  typeQuietDays("30");
+  typeQuietDays("30x");
+  expect(quietDays().value).toBe("30x");
+  quietDays().blur();
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ quietDays: 30 }));
+});
+
+test("the number keyboard is asked for", () => {
+  renderRows();
+
+  expect(quietDays().getAttribute("inputmode")).toBe("numeric");
 });
 
 test("a failed save keeps the edit and shows why", async () => {
