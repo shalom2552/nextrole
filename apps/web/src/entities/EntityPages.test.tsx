@@ -401,10 +401,18 @@ test("the record's breadcrumb links back to the list", async () => {
   expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
 });
 
-test("Delete removes an Organization nothing points at, with a toast whose Undo undoes it", async () => {
+async function confirmDelete() {
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+}
+
+test("Delete asks first even when nothing points at the Organization, then a toast's Undo undoes it", async () => {
   await openAcme();
 
   await deleteFromMenu();
+  const confirm = await screen.findByRole("alertdialog", { name: 'Delete "Acme"?' });
+  expect(within(confirm).getByText("You can undo it right after.")).toBeDefined();
+  expect(api.writes).toEqual([]);
+  fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
 
   await screen.findByRole("heading", { level: 1, name: "Organizations" });
   const toast = toastOf(await screen.findByText('Deleted Organization "Acme"'));
@@ -420,12 +428,13 @@ test("a new toast replaces the last one", async () => {
   await screen.findByText('Edited Organization "Acme"');
 
   await deleteFromMenu();
+  await confirmDelete();
 
   expect(await screen.findByText('Deleted Organization "Acme"')).toBeDefined();
   await waitFor(() => expect(screen.queryByText('Edited Organization "Acme"')).toBeNull());
 });
 
-test("Delete asks first when other records point at the Organization", async () => {
+test("Delete says how many records point at the Organization", async () => {
   setup([acme], { [acme.id]: 2 });
   await openAcme();
 
@@ -437,7 +446,7 @@ test("Delete asks first when other records point at the Organization", async () 
 
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   await deleteFromMenu();
-  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+  await confirmDelete();
 
   await screen.findByRole("heading", { level: 1, name: "Organizations" });
   expect(api.writes).toHaveLength(1);

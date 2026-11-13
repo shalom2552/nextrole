@@ -3,18 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import type { Action } from "../components/Actions";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { fetchEntityReferences, useDeleteEntity } from "./api";
 import { listPath } from "./paths";
 
@@ -31,9 +21,7 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
   async function start() {
     setChecking(true);
     try {
-      const count = await fetchEntityReferences(type, record.id);
-      if (count > 0) setReferences(count);
-      else deleteNow();
+      setReferences(await fetchEntityReferences(type, record.id));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not delete it.");
     } finally {
@@ -50,23 +38,14 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
   };
 
   const confirm = (
-    <AlertDialog open={references !== null} onOpenChange={(open) => !open && setReferences(null)}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogMedia>
-            <Trash2Icon />
-          </AlertDialogMedia>
-          <AlertDialogTitle>Delete "{entityTitle(type, record.values)}"?</AlertDialogTitle>
-          <AlertDialogDescription>{usageText(references ?? 0)} point at it and will change with it.</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={deleteNow}>
-            Delete
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={references !== null}
+      title={`Delete "${entityTitle(type, record.values)}"?`}
+      body={references ? `${usageText(references)} point at it and will change with it.` : "You can undo it right after."}
+      confirmLabel="Delete"
+      onConfirm={deleteNow}
+      onCancel={() => setReferences(null)}
+    />
   );
 
   return { action, confirm };

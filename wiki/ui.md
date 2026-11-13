@@ -71,6 +71,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | SettingsRows | `apps/web/src/settings/SettingsRows.tsx` | a Settings section's settings as the design's plain rows (name and hint left, control right, no card, side by side on phones too); by kind, each on `InlineField` and saved alone (decisions D59) |
 | Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows one toast, with Undo only when `undoable` (decisions D57); `UndoProvider` binds Ctrl+Z and Ctrl+Shift+Z (redo, decisions D24) |
 | UnsavedChangesGuard, DiscardChangesDialog | `apps/web/src/components/` | any form with a Save: asks before leaving the page with edits; asking before unsaved edits are dropped |
+| ConfirmDialog | `apps/web/src/components/ConfirmDialog.tsx` | every confirmation: title, body, red confirm label, cancel, optional extra content (DiscardChangesDialog, record Delete always, option Delete when in use) |
 
 ## Planned shared pieces
 
