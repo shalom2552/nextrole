@@ -27,14 +27,13 @@ const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections";
 const record =
   "mx-auto flex w-full max-w-column flex-col gap-sections px-record-phone-x pt-record-phone-y pb-record-phone-bottom md:px-record-x md:pt-record-y md:pb-record-bottom lg:max-w-record";
 const pageTitle = "min-w-0 truncate text-page-title";
-const belowBar = "top-[calc(var(--spacing-bar)+var(--spacing-safe-top))]";
 
 export function Page({ title, parent, actions = [], children, ...layout }: PageProps) {
   return (
     <>
       <header
         className={cn(
-          "sticky top-0 z-20 flex h-[calc(var(--spacing-bar)+var(--spacing-safe-top))] shrink-0 pt-safe-top items-center gap-buttons border-b bg-background",
+          "sticky top-0 z-20 flex h-bar-clear shrink-0 pt-safe-top items-center gap-buttons border-b bg-background",
           parent ? "px-bar-x md:px-page" : "px-page",
         )}
       >
@@ -49,10 +48,7 @@ export function Page({ title, parent, actions = [], children, ...layout }: PageP
         <div data-slot="config-page" className="flex w-full flex-1 flex-col @rail-beside/main:flex-row">
           <PageNav
             {...layout.nav}
-            className={cn(
-              "sticky z-10 shrink-0 border-b bg-background px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:border-b-0 @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y",
-              belowBar,
-            )}
+            className="sticky top-bar-clear z-10 shrink-0 border-b bg-background px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:border-b-0 @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y"
           />
           <div className="m-panel-margin flex max-w-panel flex-1 flex-col gap-sections rounded-panel border bg-card px-panel-x py-panel-y @rail-beside/main:ml-0">
             {children}

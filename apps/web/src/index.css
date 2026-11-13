@@ -143,6 +143,8 @@
     /* The hairline border of cards, inputs and panels: what an offset that cancels a border is made of. */
     --spacing-hairline: 1px;
     --spacing-bar: 3rem;
+    /* The page bar's full height with the top safe-area inset it pads: what sticks under it starts here. */
+    --spacing-bar-clear: calc(var(--spacing-bar) + var(--spacing-safe-top));
     /* The page bar's side padding below `md` when its first item is the back arrow, an icon button with its own
        padding. */
     --spacing-bar-x: 0.5rem;
@@ -796,7 +798,7 @@
 
 /* The facts line: a choice reads as its value with no chevron; a typed fact as small faint text as wide as its value,
    which lines up with the text around it (its box reaches past it), with a dot between typed facts. A link's open
-   button shows only while the fact is pointed at or focused (on a touch screen, tapped). */
+   button and a date's clear button show only while the fact is pointed at or focused (on a touch screen, tapped). */
 [data-slot="record-facts"] [data-slot="option-picker-trigger"] svg {
     display: none;
 }
@@ -841,7 +843,7 @@
         margin-left: 0;
     }
 }
-[data-slot="record-facts"] [data-slot="inline-field"]:not(:hover, :focus-within) [data-slot="contact-input"] > a {
+[data-slot="record-facts"] [data-slot="inline-field"]:not(:hover, :focus-within) :is([data-slot="contact-input"] > a, [data-slot="date-input"] > button) {
     display: none;
 }
 [data-slot="record-fact"][data-typed] + [data-slot="record-fact"][data-typed]::before {
@@ -1208,7 +1210,8 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     /* Accent text stays light enough to read on the dark page, however dark the accent. */
     --primary-ink: oklch(from var(--primary) max(l, 0.75) c h);
     --primary-tint: oklch(from var(--primary-ink) l c h / 0.15);
-    --ring: oklch(from var(--primary-ink) calc(l * 0.6) c h);
+    /* Dimmer than the ink, but at least 3:1 against the card and panels for every accent swatch. */
+    --ring: oklch(from var(--primary-ink) calc(l * 0.8) c h);
 }
 
 @layer base {

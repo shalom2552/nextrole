@@ -14,6 +14,7 @@ export function DiscardChangesDialog({ open, onKeepEditing, onDiscard }: Discard
       body="Your edits have not been saved."
       confirmLabel="Discard"
       cancelLabel="Keep editing"
+      purpose="discard"
       onConfirm={onDiscard}
       onCancel={onKeepEditing}
     />

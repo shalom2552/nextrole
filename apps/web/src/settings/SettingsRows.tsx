@@ -32,15 +32,15 @@ export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, 
   return (
     <Card className="gap-0 rounded-card py-0">
       <FieldGroup className="gap-0">
-      {keys.map((key) => (
-        <SettingRow
-          key={key}
-          settingKey={key}
-          definition={definitions[key] as SettingDefinition}
-          value={values[key]}
-          onSave={(value) => save(key, value)}
-        />
-      ))}
+        {keys.map((key) => (
+          <SettingRow
+            key={key}
+            settingKey={key}
+            definition={definitions[key] as SettingDefinition}
+            value={values[key]}
+            onSave={(value) => save(key, value)}
+          />
+        ))}
       </FieldGroup>
     </Card>
   );

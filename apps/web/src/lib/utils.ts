@@ -47,6 +47,7 @@ export const spacingTokens = [
   "option-row-end",
   "hairline",
   "bar",
+  "bar-clear",
   "bar-x",
   "rail",
   "rail-x",

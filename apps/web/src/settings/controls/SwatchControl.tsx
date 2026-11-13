@@ -1,11 +1,10 @@
 import type { SwatchSetting } from "@jobtracker/shared";
 import { RadioGroup } from "radix-ui";
 import type { CSSProperties } from "react";
-import { documentTheme } from "../../theme";
+import { swatchColor } from "../accent";
 import type { ControlProps } from "./types";
 
 export function SwatchControl({ id, definition, value, invalid, describedBy, onChange }: ControlProps<SwatchSetting>) {
-  const theme = documentTheme();
   return (
     <RadioGroup.Root
       id={id}
@@ -29,7 +28,7 @@ export function SwatchControl({ id, definition, value, invalid, describedBy, onC
           <span
             data-slot="accent-swatch-dot"
             data-accent=""
-            style={{ "--primary": swatch.color[theme] ?? swatch.color.dark } as CSSProperties}
+            style={{ "--primary": swatchColor(swatch) } as CSSProperties}
             className="size-accent-swatch-dot rounded-full bg-primary"
           />
         </RadioGroup.Item>

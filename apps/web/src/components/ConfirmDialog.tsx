@@ -1,4 +1,4 @@
-import { Trash2Icon } from "lucide-react";
+import { Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   AlertDialog,
@@ -12,6 +12,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+const icons = { delete: Trash2Icon, discard: TriangleAlertIcon };
+
 interface ConfirmDialogProps {
   open: boolean;
   title: ReactNode;
@@ -19,6 +21,7 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   cancelLabel?: string;
   confirmDisabled?: boolean;
+  purpose?: keyof typeof icons;
   onConfirm: () => void;
   onCancel: () => void;
   children?: ReactNode;
@@ -31,16 +34,18 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = "Cancel",
   confirmDisabled,
+  purpose = "delete",
   onConfirm,
   onCancel,
   children,
 }: ConfirmDialogProps) {
+  const Icon = icons[purpose];
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && open && onCancel()}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogMedia>
-            <Trash2Icon />
+            <Icon />
           </AlertDialogMedia>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{body}</AlertDialogDescription>

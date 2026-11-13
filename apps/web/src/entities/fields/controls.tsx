@@ -101,7 +101,7 @@ export function DateControl({ id, name, field, value, invalid, describedBy, onCh
     input.current?.focus();
   }
   return (
-    <div className="flex min-w-0 items-center gap-inline">
+    <div data-slot="date-input" className="flex min-w-0 items-center gap-inline">
       <Input
         ref={input}
         id={id}

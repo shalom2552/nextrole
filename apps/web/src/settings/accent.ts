@@ -1,4 +1,4 @@
-import { settingDefinitions, type SwatchSetting } from "@jobtracker/shared";
+import { settingDefinitions, type Swatch, type SwatchSetting } from "@jobtracker/shared";
 import { useEffect } from "react";
 import { documentTheme } from "../theme";
 import { useSettings } from "./api";
@@ -6,8 +6,13 @@ import { useSettings } from "./api";
 const accent: SwatchSetting = settingDefinitions.accentColor;
 const storageKey = "accentColor";
 
-export function applyAccent(key: string) {
-  const color = accent.swatches.find((swatch) => swatch.value === key)?.color[documentTheme()];
+export function swatchColor(swatch: Swatch) {
+  return swatch.color[documentTheme()] ?? swatch.color.dark;
+}
+
+function applyAccent(key: string) {
+  const swatch = accent.swatches.find((candidate) => candidate.value === key);
+  const color = swatch && swatchColor(swatch);
   const style = document.documentElement.style;
   if (color) style.setProperty("--primary", color);
   else style.removeProperty("--primary");
