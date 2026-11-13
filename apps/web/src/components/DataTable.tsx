@@ -16,7 +16,8 @@ export interface DataTableColumn<Row> {
   primary?: boolean;
   // Below `md`, shown at the right of the row. Without any, the first columns after the title are used.
   fact?: boolean;
-  cell: (row: Row) => ReactNode;
+  // `plain` is set for the right-hand facts of a phone row, where option values show as plain text.
+  cell: (row: Row, plain?: boolean) => ReactNode;
 }
 
 export interface DataTableProps<Row> {
@@ -190,8 +191,8 @@ function StackedRows<Row extends RowData>({ rows, primary, columns, rowId, rowLi
           </div>
           {fact && (
             <div className="flex min-w-0 flex-col text-right text-caption text-muted-foreground">
-              <div className={stackedLine}>{fact.cell(row)}</div>
-              {fact2 && <div className={stackedLine}>{fact2.cell(row)}</div>}
+              <div className={stackedLine}>{fact.cell(row, true)}</div>
+              {fact2 && <div className={stackedLine}>{fact2.cell(row, true)}</div>}
             </div>
           )}
         </li>

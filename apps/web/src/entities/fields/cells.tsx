@@ -11,6 +11,8 @@ import { contactHref, hostname } from "./href";
 export interface FieldCellProps<K extends DeclaredFieldKind> {
   field: FieldOfKind<K>;
   value: unknown;
+  // Option values as plain text instead of badges, for the phone list's right-hand facts.
+  plain?: boolean;
 }
 
 // One line, always: rows keep one height. Text truncates in its column; option lists collapse.
@@ -100,7 +102,13 @@ function optionIds(value: unknown): readonly string[] {
   return Array.isArray(value) ? value : [];
 }
 
-export function OptionCell({ field, value }: FieldCellProps<"singleOption" | "multiOption">) {
+function OptionText({ field, ids }: { field: OptionField; ids: readonly string[] }) {
+  const { chosen } = useChosenOptions(field, ids);
+  return chosen.map((option) => option.name).join(", ");
+}
+
+export function OptionCell({ field, value, plain }: FieldCellProps<"singleOption" | "multiOption">) {
   const ids = optionIds(value);
-  return ids.length > 0 ? <OptionBadgeLine field={field} ids={ids} /> : null;
+  if (ids.length === 0) return null;
+  return plain ? <OptionText field={field} ids={ids} /> : <OptionBadgeLine field={field} ids={ids} />;
 }

@@ -20,7 +20,8 @@ function entityColumns(type: EntityType): DataTableColumn<EntityRecord>[] {
     minWidth,
     primary: field.key === type.titleField,
     fact: type.recordPage.facts.includes(field.key),
-    cell: (record) => (field.key === type.titleField ? entityTitle(type, record.values) : <Cell field={field} value={record.values[field.key]} />),
+    cell: (record, plain) =>
+      field.key === type.titleField ? entityTitle(type, record.values) : <Cell field={field} value={record.values[field.key]} plain={plain} />,
   }));
 }
 
