@@ -1175,7 +1175,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --secondary-foreground: #f2f3f5;
     --muted: rgba(255, 255, 255, 0.075);
     --muted-foreground: #a1a5ad;
-    --faint: #7d828b;
+    --faint: #8c919a;
     --accent: rgba(255, 255, 255, 0.075);
     --accent-foreground: #f2f3f5;
     --surface-2: #28292e;
