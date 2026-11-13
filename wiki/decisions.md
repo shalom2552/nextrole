@@ -234,7 +234,7 @@ Date: 2026-11-11 · Status: accepted
 
 ## D35 Record lists use one `DataTable` on `@tanstack/react-table`; every row is one line
 Date: 2026-11-12 · Status: accepted
-- `DataTable` (headless `@tanstack/react-table` under the shadcn `Table`) shows every record list: a table from `md`, a stacked list below (title, then two more columns; the whole row is the link). (user)
+- `DataTable` (headless `@tanstack/react-table` under the shadcn `Table`) shows every record list: a table from `md`, a stacked list below. (user)
 - Rows never wrap: columns size per decisions D43, text truncates, option badges collapse to "+N". (user) Why: tags and hints made rows taller and uneven; the fix belongs in the shared pieces, not per cell. (user)
 - Why the engine: the list toolkit (#13 to #15) adds sort, filter and grouping as table features without rewriting the table. (user)
 - Rejected: line clamping or wrapping per cell, because rows still change height. (user)
