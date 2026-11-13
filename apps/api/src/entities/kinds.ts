@@ -7,13 +7,10 @@ import { richTextColumns, richTextValues } from "../rich-text/columns.js";
 export type Row = Record<string, unknown>;
 
 export interface KindContext {
-  // The type's title field, which every record must have.
   required: boolean;
   lists: OptionListParts<ApiOptionListPart>;
 }
 
-// How one field kind is stored: its columns on the record table, the column values for a value from
-// `parseFieldValue`, and the wire value read back from a row.
 interface KindPart<K extends DeclaredFieldKind> {
   columns: (field: FieldOfKind<K>, context: KindContext) => Record<string, PgColumnBuilderBase>;
   write: (field: FieldOfKind<K>, value: unknown) => Row;
@@ -46,7 +43,6 @@ export const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
     read: (field, row) => row[field.key] ?? null,
   },
   number: { columns: (field) => ({ [field.key]: doublePrecision(snakeCase(field.key)) }), ...asIs },
-  // A date is a calendar day ("2026-11-11"); with time it is an instant, sent as ISO 8601 in UTC.
   date: {
     columns: (field) => ({
       [field.key]: field.time

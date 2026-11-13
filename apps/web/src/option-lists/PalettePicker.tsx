@@ -10,7 +10,6 @@ interface PalettePickerProps {
   label: string;
   disabled?: boolean;
   onChange: (colorId: string) => void;
-  // The trigger, for opening the picker from elsewhere (a row's menu).
   ref?: Ref<HTMLButtonElement>;
 }
 

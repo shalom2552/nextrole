@@ -5,7 +5,6 @@ import { Page, PageSection } from "../components/Page";
 import { OptionListEditor } from "./OptionListEditor";
 import { type ListsSection, listsSections } from "./sections";
 
-// A tab per kind of config: each is a sub-route of the Fields & lists page.
 export interface FieldsTab {
   slug: string;
   label: string;
@@ -34,7 +33,6 @@ export function FieldsPage({ tab }: { tab: FieldsTab }) {
   );
 }
 
-// Every Option list, under each entity type that uses it.
 function OptionListsTab() {
   return (
     <>
@@ -55,7 +53,6 @@ function ListsSectionCards({ section }: { section: ListsSection }) {
   );
 }
 
-// The Palette every option color comes from.
 function ColorsTab() {
   return (
     <PageSection id="colors" title="Colors">

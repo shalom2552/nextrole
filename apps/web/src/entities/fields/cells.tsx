@@ -11,11 +11,9 @@ import { contactHref, hostname } from "./href";
 export interface FieldCellProps<K extends DeclaredFieldKind> {
   field: FieldOfKind<K>;
   value: unknown;
-  // Option values as plain text instead of badges, for the phone list's right-hand facts.
   plain?: boolean;
 }
 
-// One line, always: rows keep one height. Text truncates in its column; option lists collapse.
 export type FieldCell<K extends DeclaredFieldKind> = (props: FieldCellProps<K>) => ReactNode;
 
 const text = (value: unknown) => (typeof value === "string" ? value : null);
@@ -40,8 +38,6 @@ export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {
   return value === true ? <CheckIcon className="size-icon" aria-label={field.label} /> : null;
 }
 
-// A web address as its host and an external-link icon, the full address on hover; opens in a new tab. Shared by the
-// record display and the list cell.
 export function UrlLink({ url }: { url: string }) {
   return (
     <a href={contactHref("url", url)} target="_blank" rel="noreferrer" title={url} className="inline-flex max-w-full items-center gap-inline">
@@ -68,7 +64,6 @@ export function ContactCell({ field, value }: FieldCellProps<"email" | "phone">)
 
 type OptionField = FieldOfKind<"singleOption" | "multiOption">;
 
-// The chosen options in the list's order.
 function useChosenOptions(field: OptionField, ids: readonly string[]) {
   const definition = optionListDefinition(field.list);
   const options = useOptionList(definition);
@@ -76,7 +71,6 @@ function useChosenOptions(field: OptionField, ids: readonly string[]) {
   return { chosen: (options.data ?? []).filter((option) => ids.includes(option.id)), hexOf };
 }
 
-// As many badges as fit the column, then "+N" naming the rest on hover.
 function OptionBadgeLine({ field, ids }: { field: OptionField; ids: readonly string[] }) {
   const { chosen, hexOf } = useChosenOptions(field, ids);
   return (
@@ -96,7 +90,6 @@ function OptionBadgeLine({ field, ids }: { field: OptionField; ids: readonly str
   );
 }
 
-// A single or multi option value as the ids it holds.
 function optionIds(value: unknown): readonly string[] {
   if (typeof value === "string") return [value];
   return Array.isArray(value) ? value : [];

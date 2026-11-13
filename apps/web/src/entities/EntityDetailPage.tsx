@@ -29,7 +29,6 @@ export function EntityDetailPage({ type, icon }: { type: EntityType; icon: Lucid
   return <RecordPage key={record.id} type={type} icon={icon} record={record} />;
 }
 
-// Every value is edited in place and saves on its own; there is no edit mode. Delete waits in the header's more menu.
 function RecordPage({ type, icon, record }: { type: EntityType; icon: LucideIcon; record: EntityRecord }) {
   const remove = useDeleteEntityAction(type, record);
   const save = useSaveEntityField(type, record.id);
@@ -60,7 +59,6 @@ interface EntityRecordViewProps {
   children?: ReactNode;
 }
 
-// A record's page, saved or a draft: each field sits where its type's `recordPage` places it.
 export function EntityRecordView({ type, icon, title, values, actions, onSave, errors = {}, namePlaceholder, children }: EntityRecordViewProps) {
   const idPrefix = useId();
   const { name, facts, notes, card } = recordPageFields(type);

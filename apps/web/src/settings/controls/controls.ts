@@ -12,7 +12,6 @@ export const controlByKind: { [K in SettingKind]: (props: ControlProps<SettingOf
   select: SelectControl,
 };
 
-// How each kind saves when edited in place (`InlineField`): a typed number on Enter or leaving it, a choice at once.
 export const saveOnByKind: { [K in SettingKind]: InlineSaveOn } = {
   integer: "commit",
   boolean: "change",

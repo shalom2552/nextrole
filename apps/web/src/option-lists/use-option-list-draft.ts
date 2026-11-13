@@ -7,7 +7,6 @@ import { fetchOptionUsages, optionListKey, useAddOption, useOptionList, useSaveO
 import { useListColored, useOptionHex } from "./colors";
 import type { ReplacementCandidate } from "./DeleteOptionDialog";
 
-// An option as the editor shows it; `adding` until its quick-add is saved.
 export interface OptionRow extends Option {
   adding?: boolean;
 }
@@ -66,7 +65,6 @@ export function useOptionListDraft(definition: OptionListDefinition) {
 
   const report = (done: Promise<string | null>) => done.then((message) => message && setError(message));
 
-  // Resolves to why it was not saved, or null once saved.
   function update(id: string, edit: OptionEdit): Promise<string | null> {
     const apply = <O extends Option>(options: O[]) => options.map((option) => (option.id === id ? { ...option, ...edit } : option));
     const checked = parseOptionListSave(definition, toSave(apply(saved)));
@@ -90,7 +88,6 @@ export function useOptionListDraft(definition: OptionListDefinition) {
     void report(enqueue(without, (options) => saveList.mutateAsync(toSave(without(options), [id], replacement ? { [id]: replacement } : {}))));
   }
 
-  // Deletes at once when nothing uses it; otherwise asks what replaces it first.
   async function remove(option: Option) {
     setError(null);
     try {
@@ -102,7 +99,6 @@ export function useOptionListDraft(definition: OptionListDefinition) {
     }
   }
 
-  // Adds an option with the next color; resolves to why it was not added, or null.
   function add(input: string): Promise<string | null> {
     const name = parseOptionName(definition, { name: input });
     if (!name.ok) return Promise.resolve(name.message);

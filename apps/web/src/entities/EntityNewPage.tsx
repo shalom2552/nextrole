@@ -10,7 +10,6 @@ import { useEntityDraft } from "./EntityFields";
 import type { SaveField } from "./EntityInlineField";
 import { listPath, newLabel, recordPath } from "./paths";
 
-// A new record as a draft of its own page: edits stay here until Save creates it and opens its page.
 export function EntityNewPage({ type, icon }: { type: EntityType; icon: LucideIcon }) {
   const carried = useLocation({ select: (location) => location.state.entityDraft });
   const [initialEdits] = useState<EntityValues>(() => carried ?? {});

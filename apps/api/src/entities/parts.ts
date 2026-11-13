@@ -3,7 +3,6 @@ import { apiOptionListParts } from "../option-lists/parts.js";
 import type { EntityRegistration } from "./store.js";
 import { type EntityTables, entityTables } from "./table.js";
 
-// Each type's tables; `schema.ts` exports every one of them, so migrations and the journal see them.
 export type ApiEntityPart = EntityTables;
 
 export const apiEntityParts: EntityParts<ApiEntityPart> = {

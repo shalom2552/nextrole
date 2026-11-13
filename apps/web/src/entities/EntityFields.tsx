@@ -13,7 +13,6 @@ import { webKindPart } from "./fields/kinds";
 
 type Errors = Partial<Record<string, string>>;
 
-// Edits to some of a record's fields on top of `values`, checked with the shared parser before they are sent.
 export function useEntityDraft(type: EntityType, fields: readonly FieldDefinition[], values: EntityValues, initialEdits: EntityValues = {}) {
   const [edits, setEdits] = useState<EntityValues>(initialEdits);
   const [errors, setErrors] = useState<Errors>({});
@@ -38,7 +37,6 @@ export function useEntityDraft(type: EntityType, fields: readonly FieldDefinitio
       setEdits({});
       setErrors({});
     },
-    // The new record's values when they parse; otherwise their errors show by their fields.
     check(payload: EntityValues): EntityValues | null {
       const parsed = parseEntityValues(type, payload, "create");
       if (parsed.ok) return payload;
@@ -54,7 +52,6 @@ interface EntityFieldsProps {
   values: EntityValues;
   errors: Errors;
   onChange: (key: string, value: unknown) => void;
-  // Two columns from `lg` on a record's page; one in narrow places such as a dialog.
   columns: 1 | 2;
 }
 

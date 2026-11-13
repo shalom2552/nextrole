@@ -28,8 +28,6 @@ interface AppShellProps {
 
 export type ShellLevel = "phone" | "rail" | "full";
 
-// The app's nav by the window's width, on the same breakpoints as the `md:` and `lg:` classes: below `md` the phone's
-// tab bar, from `md` the sidebar as an icon rail, from `lg` the full sidebar, which its toggle can still collapse.
 export function useShellLevel(): ShellLevel {
   const phone = useBelow("md");
   const narrow = useBelow("lg");
@@ -85,7 +83,6 @@ export function AppShell({ nav }: AppShellProps) {
   );
 }
 
-// The app's mark, over the nav icons' column, and its name beside it while the sidebar is open.
 function Brand() {
   return (
     <span className="flex min-w-0 items-center gap-nav-gap px-brand-x text-page-title text-foreground">

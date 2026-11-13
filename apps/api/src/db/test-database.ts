@@ -34,7 +34,6 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   };
 }
 
-// Creates the tables that `to` has beyond `from`, for fixture tables no migration knows.
 export async function createSchemaTables(
   run: (statement: string) => Promise<unknown>,
   from: Record<string, unknown>,

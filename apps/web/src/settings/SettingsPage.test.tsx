@@ -9,7 +9,6 @@ interface Change {
   before: number;
 }
 
-// A stand-in api: settings plus a change journal, as the real one behaves.
 function fakeApi() {
   const state = { journalRetentionDays: 30 };
   const journal: Change[] = [];

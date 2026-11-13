@@ -8,7 +8,6 @@ interface Fit {
   gap: number;
 }
 
-// How many items fit on one line, leaving room for the more marker when some do not. At least one shows (it truncates).
 export function fitCount({ available, widths, moreWidth, gap }: Fit): number {
   const total = widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(widths.length - 1, 0);
   if (total <= available) return widths.length;
@@ -26,12 +25,10 @@ interface OverflowListProps<T> {
   items: readonly T[];
   getKey: (item: T) => string;
   renderItem: (item: T) => ReactNode;
-  // The marker for the items that do not fit.
   renderMore: (hidden: readonly T[]) => ReactNode;
   className?: string;
 }
 
-// Items on one line, never wrapping: as many as fit its width, then a marker for the rest.
 // Its width must not depend on its content (a fixed table column, a flex item with a zero basis).
 export function OverflowList<T>({ items, getKey, renderItem, renderMore, className }: OverflowListProps<T>) {
   const container = useRef<HTMLDivElement>(null);
@@ -73,7 +70,6 @@ export function OverflowList<T>({ items, getKey, renderItem, renderMore, classNa
         ))}
         {hidden.length > 0 && <li className="flex shrink-0">{renderMore(hidden)}</li>}
       </ul>
-      {/* Every item at its natural width, plus the widest marker, to measure what fits. */}
       <div ref={measure} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 flex gap-chips whitespace-nowrap">
         {items.map((item) => (
           <span key={getKey(item)} className="flex shrink-0">

@@ -20,7 +20,6 @@ export interface OptionListRegistration {
   table: OptionTable;
 }
 
-// A save or add the current data refuses; the route answers with `status` and `message`.
 export class OptionListRefusal extends Error {
   constructor(
     readonly status: 404 | 409,

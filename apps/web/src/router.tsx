@@ -23,14 +23,12 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
   };
 
   const rootRoute = createRootRoute({ component: () => <AppShell nav={nav} /> });
-  // Entity nav entries open pages from `entityPages`; every other entry is its own page, or its sub-pages.
   const navItems = [...workspacePages, ...footerPages];
   const pages: PageRoute[] = [
     ...navItems.flatMap((item) => item.pages ?? [{ path: item.path, page: item.page ?? (() => <PlaceholderPage title={item.label} />) }]),
     ...entityPages,
   ];
   const pageRoutes = pages.map((page) => createRoute({ getParentRoute: () => rootRoute, path: page.path, component: page.page }));
-  // An entry with sub-pages opens the first.
   const redirects = navItems.flatMap((item) =>
     item.pages
       ? [
@@ -45,7 +43,6 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
       : [],
   );
 
-  // A new page opens at its top, whichever element scrolls the page.
   return createRouter({
     routeTree: rootRoute.addChildren([...pageRoutes, ...redirects]),
     history,

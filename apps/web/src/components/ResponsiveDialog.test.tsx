@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { expect, test, vi } from "vitest";
 import { DialogViewBody, ResponsiveDialog, useDialogStack, useDialogView } from "./ResponsiveDialog";
 
-// A pushed view with its own edits: reports them as unsaved, and Save closes it.
 function DetailView() {
   const view = useDialogView();
   const [text, setText] = useState("");

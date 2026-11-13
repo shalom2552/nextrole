@@ -2,7 +2,6 @@ import { type OptionListDefinition, optionListColorKey, type SettingsPatch } fro
 import { useSettings, useUpdateSettings } from "../settings/api";
 import { usePalette } from "./api";
 
-// Whether a list shows its colors: the Palette always does; any other list once its color setting is on.
 export function useListColored(definition: OptionListDefinition): boolean {
   const settings = useSettings();
   if (definition.color === "own") return true;
@@ -15,7 +14,6 @@ export function useSetListColored(definition: OptionListDefinition) {
   return (colored: boolean) => update.mutate({ [optionListColorKey(definition.slug)]: colored } as SettingsPatch);
 }
 
-// The hex an option shows: its Palette color's, or its own for the Palette itself. None while the list's color is off.
 export function useOptionHex(definition: OptionListDefinition): (color: string) => string | undefined {
   const palette = usePalette();
   const colored = useListColored(definition);

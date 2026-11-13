@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 import { pageScroller } from "./page-scroller";
 import { sectionAnchor } from "./section-anchor";
 
-// A sub-route of the page, or a `PageSection` on it (by the section's id).
 export type PageNavItem = { label: string; icon?: LucideIcon } & ({ to: string; section?: never } | { section: string; to?: never });
 
 export interface PageNavProps {
@@ -15,8 +14,6 @@ export interface PageNavProps {
   className?: string;
 }
 
-// The page's own nav, inside a config page: a rail on the left once the main panel has the room, else a bar on top that
-// scrolls sideways.
 export function PageNav({ label, items, className }: PageNavProps) {
   const { pathname } = useLocation();
   const sections = items.flatMap((item) => (item.section === undefined ? [] : [item.section]));
@@ -67,7 +64,6 @@ export function PageNav({ label, items, className }: PageNavProps) {
   );
 }
 
-// Keeps the current item visible in the sideways-scrolling bar.
 function ScrollIntoViewWhen({ current, children }: { current: boolean; children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -84,7 +80,6 @@ function ScrollIntoViewWhen({ current, children }: { current: boolean; children:
 // `PageSection`).
 const reachedSlack = 16;
 
-// The last section whose top has scrolled past the bars; the last one once the page is at its bottom.
 function useSectionInView(ids: readonly string[]) {
   const [shown, setShown] = useState<string | undefined>(ids[0]);
   const key = ids.join(" ");

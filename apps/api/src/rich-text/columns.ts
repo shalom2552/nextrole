@@ -2,8 +2,6 @@ import type { RichText, RichTextDoc } from "@jobtracker/shared";
 import { jsonb, text } from "drizzle-orm/pg-core";
 import { snakeCase } from "../db/columns.js";
 
-// A rich-text field is two columns: the editor document under its key, and the plain text derived from it
-// under `<key>Text`, which search reads.
 export type RichTextTextKey<Key extends string> = `${Key}Text`;
 
 export function richTextTextKey<const Key extends string>(key: Key): RichTextTextKey<Key> {

@@ -10,7 +10,6 @@ export interface EntityRegistration extends EntityTables {
   type: EntityType;
 }
 
-// The record was deleted between the route finding it and the write.
 export class RecordGone extends Error {}
 
 export interface EntityStore {
@@ -18,7 +17,6 @@ export interface EntityStore {
   list: (db: JournalDb) => Promise<EntityRecord[]>;
   get: (db: JournalDb | JournalTx, id: string) => Promise<EntityRecord | undefined>;
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
-  // `values` holds only the fields that change. Throws RecordGone when the record no longer exists.
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
   remove: (tx: JournalTx, id: string) => Promise<void>;
   // Other records pointing at this one; its own option links are part of it and do not count.
@@ -44,7 +42,6 @@ export function createEntityStore({ type, table, optionLinks }: EntityRegistrati
     return link;
   }
 
-  // Each multi option field's option ids per record, in the list's order.
   async function readLinks(db: Db, ids: readonly string[]): Promise<Map<string, Row>> {
     const byRecord = new Map<string, Row>(ids.map((id) => [id, {}]));
     if (ids.length === 0) return byRecord;

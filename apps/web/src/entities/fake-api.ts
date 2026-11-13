@@ -14,7 +14,6 @@ export function testRecord(n: number, values: EntityRecord["values"]): EntityRec
   return { id: testId(n), createdAt: "2026-11-11T09:00:00.000Z", updatedAt: "2026-11-11T09:00:00.000Z", values };
 }
 
-// A stand-in for the entity api: records by slug, writes recorded, reference counts by id. Other urls go to `fallback`.
 export function fakeEntitiesApi(
   records: Record<string, EntityRecord[]>,
   fallback: Fetch,

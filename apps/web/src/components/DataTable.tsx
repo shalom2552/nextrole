@@ -9,14 +9,9 @@ import { useBelow } from "../hooks/use-below";
 export interface DataTableColumn<Row> {
   id: string;
   header: string;
-  // The narrowest the column gets, in pixels. Columns share the table's width in proportion to it, so the table
-  // fills its space; it scrolls sideways only when the space is narrower than every minimum together.
   minWidth: number;
-  // The row's name: a real link to the row, and each row's title below `md`.
   primary?: boolean;
-  // Below `md`, shown at the right of the row. Without any, the first columns after the title are used.
   fact?: boolean;
-  // `plain` is set for the right-hand facts of a phone row, where option values show as plain text.
   cell: (row: Row, plain?: boolean) => ReactNode;
 }
 
@@ -28,24 +23,17 @@ export interface DataTableProps<Row> {
   loading: boolean;
   error: string | null;
   emptyMessage: string;
-  // Above the rows: the list toolkit (search, sort, filter, views).
   toolbar?: ReactNode;
 }
 
-// Every cell is one line of one height, whatever it holds (text, badges, nothing), so every row matches.
 const line = "h-line truncate leading-(--spacing-line)";
 
-// Columns besides the primary one shown with each row's title below `md`.
 const stackedSecondary = 3;
 
 const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 
-// Registered once: the list toolkit adds sorting, filtering and grouping here.
 const features = tableFeatures({});
 
-// Rows of records, one line each, edge to edge in the page with a rule between rows: a table from `md`, a stacked list
-// below. A click anywhere on a row opens it. Cells never wrap; content that does not fit truncates (text) or collapses
-// (OverflowList). It brings its own side padding, so it sits in a page section without any.
 export function DataTable<Row extends RowData>({ rows, columns, rowId, rowLink, loading, error, emptyMessage, toolbar }: DataTableProps<Row>) {
   const stacked = useBelow("md");
   const primary = columns.find((column) => column.primary) ?? columns[0];
@@ -75,8 +63,6 @@ export function DataTable<Row extends RowData>({ rows, columns, rowId, rowLink, 
   );
 }
 
-// Clicks on a row that land on nothing of their own (a link, a button) open the row; with Ctrl, Cmd, Shift or the
-// middle button, in a new tab, as a link would. A click that ends a text selection does nothing.
 function useOpenRow<Row>(rowLink: (row: Row) => string) {
   const navigate = useNavigate();
   return (row: Row) => {
@@ -166,7 +152,6 @@ function TableRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink
   );
 }
 
-// Below `md`: the title with the first other column under it, the next two at the right, as a phone list reads.
 function StackedRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink }: RowsProps<Row>) {
   const others = columns.filter((column) => column !== primary);
   const flagged = others.filter((column) => column.fact);

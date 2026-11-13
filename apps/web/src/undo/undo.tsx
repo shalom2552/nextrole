@@ -17,13 +17,11 @@ type Moved = { undone: ChangeSummary } | { redone: ChangeSummary };
 const undoToastDuration = 6500;
 const toastDuration = 2800;
 
-// One toast at a time: a new one replaces the last rather than queuing behind it.
 function showToast(label: string, data?: ExternalToast) {
   toast.dismiss();
   toast.success(label, data);
 }
 
-// Undo a change (the given one, or the latest), or redo the last one undone.
 function useUndo() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -40,7 +38,6 @@ function useUndo() {
 interface UndoableMutationOptions<Data, Variables> {
   mutationFn: (variables: Variables) => Promise<Written<Data>>;
   onSuccess?: (data: Data) => unknown;
-  // Whether the toast offers an Undo button. Ctrl+Z undoes the change either way.
   undoable?: boolean | ((variables: Variables) => boolean);
 }
 

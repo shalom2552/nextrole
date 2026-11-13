@@ -14,7 +14,6 @@ import { OptionListDialogView } from "./OptionListEditor";
 interface PickerBase {
   definition: OptionListDefinition;
   label: string;
-  // Shown while nothing is chosen.
   placeholder?: string;
   className?: string;
 }
@@ -39,9 +38,6 @@ function matchesName(_value: string, search: string, keywords?: string[]): numbe
   return keywords?.some((keyword) => keyword.toLowerCase().includes(term)) ? 1 : 0;
 }
 
-// A box that names the chosen options, opening a menu of the options with a check on the chosen ones and a row that
-// opens the list's editor. A long list adds a search field on top, which also offers the typed name to add. Edited in
-// place (`InlineField`), the box reads as its value (`index.css`).
 export function OptionPicker(props: OptionPickerProps) {
   const { definition, label, placeholder = "Choose...", className } = props;
   const list = useOptionList(definition);

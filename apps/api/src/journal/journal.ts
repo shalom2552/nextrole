@@ -35,13 +35,11 @@ interface RowChange {
   after: unknown;
 }
 
-// Undo writes a change's rows back to their before state; redo writes them forward to their after state.
 type Side = "before" | "after";
 const opposite = { before: "after", after: "before" } as const satisfies Record<Side, Side>;
 
 class UndoConflict extends Error {}
 
-// Postgres refusals that mean later data stands in the way of the undo.
 const conflictCodes = new Map<string, string>([
   [errorCodes.undoOutsideChange, "Can't undo: later changes depend on it."],
   ["23503", "Can't undo: other records still point at it."],
@@ -65,7 +63,6 @@ function retentionStart(days: number) {
   return sql`now() - make_interval(days => ${days})`;
 }
 
-// Depth in the foreign key graph: a table ranks above every journaled table it references.
 function foreignKeyRanks(tables: readonly PgTable[]): Map<string, number> {
   const ranks = new Map<string, number>();
   const rank = (table: PgTable, path: readonly PgTable[]): number => {
@@ -84,7 +81,6 @@ function foreignKeyRanks(tables: readonly PgTable[]): Map<string, number> {
   return ranks;
 }
 
-// One net change per row: its state before the change's first write and after its last.
 function netChanges(rows: readonly ChangeRow[]): RowChange[] {
   const byRow = new Map<string, RowChange>();
   for (const row of rows) {
@@ -154,7 +150,6 @@ export function createJournal(db: JournalDb, { tables, retentionDays }: JournalO
     }
   }
 
-  // Undo (`to` before) or redo (`to` after) one change, refused when any of its rows moved on since.
   async function moveChange(tx: JournalTx, change: typeof changes.$inferSelect, to: Side): Promise<UndoResult> {
     const summary = { id: change.id, label: change.label };
     const verb = to === "before" ? "undo" : "redo";

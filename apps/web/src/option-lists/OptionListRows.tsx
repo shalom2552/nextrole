@@ -19,10 +19,6 @@ import { ColorDot, OptionBadge } from "./OptionBadge";
 import { PalettePicker } from "./PalettePicker";
 import type { OptionListDraft, OptionRow as OptionRowData } from "./use-option-list-draft";
 
-// One grid for the whole list, every row on one line: rows share its columns through `subgrid`, so a column is as wide
-// as its widest cell in any row. An extra's label and help are its column header, shown once.
-// Columns: move, color (while the list has color), name, badge preview, each extra, delete. Too narrow for all, it
-// scrolls sideways.
 function gridColumns(definition: OptionListDefinition, colored: boolean): string {
   const extras = Object.keys(definition.extras).length;
   return [
@@ -35,14 +31,11 @@ function gridColumns(definition: OptionListDefinition, colored: boolean): string
   ].join(" ");
 }
 
-// Rows run edge to edge, each ruled off below; the subgrid's padding widens the first and last columns.
 const row = "col-span-full grid min-h-option-row grid-cols-subgrid items-center border-b py-option-row-y pr-option-row-end pl-option-row-x";
 
 // Rows only reorder, so a drag never moves one sideways (which would scroll the list's frame and shift the other rows).
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
-// Every edit saves at once. With a mouse a row's delete shows while the row is pointed at or focused; on a touch screen
-// it always shows, dimmed until the row is tapped. A long press (or a right click) opens a menu of the row's actions.
 export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   const { definition, list, rows } = draft;
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
@@ -95,8 +88,6 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   );
 }
 
-// An extra's label over its column. Its help shows on hover, focus or tap (touch has no hover), and describes the
-// column's controls to screen readers.
 function ExtraHeader({ extra, helpId, column }: { extra: SettingDefinition; helpId: string; column: number }) {
   const [open, setOpen] = useState(false);
   const place = { gridColumnStart: column };
@@ -207,7 +198,6 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
               />
             )}
           </InlineField>
-          {/* The badge as it shows elsewhere (left out on a phone, see `--spacing-option-badge`). */}
           <span className="flex min-w-0 justify-end">
             <OptionBadge aria-hidden name={option.name} hex={draft.hexOf(option.color)} className="min-w-0 shrink max-sm:hidden" />
           </span>
@@ -298,7 +288,6 @@ function ExtraCell({ draft, option, extraKey, extra, helpId }: ExtraCellProps) {
   );
 }
 
-// A new option's name: Enter adds it, with the next color; Escape clears it.
 function AddOption({ draft }: { draft: OptionListDraft }) {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);

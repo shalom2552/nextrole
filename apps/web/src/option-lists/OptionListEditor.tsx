@@ -7,7 +7,6 @@ import { useSetListColored } from "./colors";
 import { OptionListRows } from "./OptionListRows";
 import { useOptionListDraft } from "./use-option-list-draft";
 
-// A list's editor as a card, on the Fields & lists page. Every edit saves at once.
 export function OptionListEditor({ definition }: { definition: OptionListDefinition }) {
   const draft = useOptionListDraft(definition);
   const setColored = useSetListColored(definition);
@@ -28,7 +27,6 @@ export function OptionListEditor({ definition }: { definition: OptionListDefinit
   );
 }
 
-// A list's editor as a dialog view (from a picker). Every edit saves at once; back or close returns.
 export function OptionListDialogView({ definition }: { definition: OptionListDefinition }) {
   const draft = useOptionListDraft(definition);
 

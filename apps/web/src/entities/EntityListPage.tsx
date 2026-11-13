@@ -10,7 +10,6 @@ import { recordPath, newLabel } from "./paths";
 
 const noRecords: readonly EntityRecord[] = [];
 
-// The title first, then every field with a list cell, in registry order. The record page facts sit at the right on a phone.
 function entityColumns(type: EntityType): DataTableColumn<EntityRecord>[] {
   const listed = listedFields(type.fields);
   const isTitle = ({ field }: (typeof listed)[number]) => field.key === type.titleField;
@@ -25,7 +24,6 @@ function entityColumns(type: EntityType): DataTableColumn<EntityRecord>[] {
   }));
 }
 
-// Every record of a type; a row opens its record. Search, sort, filter and views come with the list toolkit.
 export function EntityListPage({ type }: { type: EntityType }) {
   const list = useEntityList(type);
   const [creating, setCreating] = useState(false);

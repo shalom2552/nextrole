@@ -19,7 +19,6 @@ interface SettingsRowsProps<D extends SettingDefinitions> {
   onSave: (patch: SettingsPatchOf<D>) => Promise<unknown>;
 }
 
-// Settings as rows, each saved on its own when changed.
 export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, values, onSave }: SettingsRowsProps<D>) {
   async function save(key: string, value: unknown) {
     const patch = parseSettingsPatch(definitions, { [key]: value });

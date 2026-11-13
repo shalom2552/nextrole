@@ -18,8 +18,6 @@ import type { Action } from "../components/Actions";
 import { fetchEntityReferences, useDeleteEntity } from "./api";
 import { listPath } from "./paths";
 
-// The record's Delete action: deletes at once with an undo toast, asking first only when other records point at it.
-// `confirm` is the question, rendered anywhere on the page.
 export function useDeleteEntityAction(type: EntityType, record: EntityRecord): { action: Action; confirm: ReactNode } {
   const navigate = useNavigate();
   const remove = useDeleteEntity(type, () => navigate({ to: listPath(type) }));

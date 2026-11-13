@@ -42,7 +42,6 @@ export type OptionLinkTable = ReturnType<typeof optionLinkTable>;
 export interface EntityTables {
   table: EntityTable;
   optionLinks: ReadonlyMap<string, OptionLinkTable>;
-  // The link table of a multi option field, for `schema.ts` to export.
   link: (key: string) => OptionLinkTable;
 }
 

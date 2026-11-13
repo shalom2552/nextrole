@@ -24,7 +24,6 @@ export function entityNavItems<Slug extends string>(
     .map((type) => ({ path: listPath(type), label: type.labels.plural, icon: parts[type.slug].icon }));
 }
 
-// Every type gets its list, new record and record pages, in nav or not.
 export function entityPageRoutes<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): PageRoute[] {
   return types.flatMap((type) => [
     { path: listPath(type), page: () => <EntityListPage type={type} /> },

@@ -19,11 +19,8 @@ export interface FieldControlProps<K extends DeclaredFieldKind> {
   field: FieldOfKind<K>;
   value: unknown;
   invalid: boolean;
-  // Hint shown in an empty box: the kind part's, or the place's own (a record's page).
   placeholder?: string;
-  // The id of the message explaining an invalid value, while there is one.
   describedBy?: string;
-  // Edited in place (`InlineField`), where it reads as plain text: a link shows without its scheme until focused.
   inPlace?: boolean;
   onChange: (value: unknown) => void;
 }
@@ -141,8 +138,6 @@ interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone">
   action: string;
 }
 
-// A text input with a button that opens the address (site, mail, call) once it is valid: after the box, as in the
-// design, but inside it on phones, where the user prefers it.
 function ContactInput({ id, name, field, value, invalid, placeholder, describedBy, inPlace, onChange, native, icon: Icon, action }: ContactInputProps) {
   const [focused, setFocused] = useState(false);
   const phone = useBelow("md");

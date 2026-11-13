@@ -9,7 +9,6 @@ const stylesheet = readFileSync(`${import.meta.dirname}/../index.css`, "utf8");
 // The app's own tokens: the `@theme static` block. Tailwind's re-tuned scale (`text-sm`) lives in a plain `@theme`.
 const tokens = stylesheet.slice(stylesheet.indexOf("@theme static {"), stylesheet.indexOf("\n}\n", stylesheet.indexOf("@theme static {")));
 
-// Theme variable names under a namespace, without sub-properties such as `--text-body--line-height`.
 function themeNames(namespace: string): string[] {
   const names = [...tokens.matchAll(new RegExp(`^\\s*--${namespace}-([a-z0-9-]+):`, "gm"))].map((match) => match[1] ?? "");
   return [...new Set(names.filter((name) => !name.includes("--")))].sort();

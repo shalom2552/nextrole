@@ -7,7 +7,6 @@ export interface RecordPageFields {
   card: FieldDefinition[];
 }
 
-// Each field of a type in its place on a record's page, as its `recordPage` declares.
 export function recordPageFields(type: EntityType): RecordPageFields {
   const byKey = (key: string) => {
     const field = type.fields.find((candidate) => candidate.key === key);

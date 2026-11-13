@@ -10,20 +10,15 @@ interface ActionBase {
   label: string;
   icon: LucideIcon;
   variant?: "default" | "destructive";
-  // A filled button that keeps its label from `sm`. The others are bordered icon buttons, named by a tooltip.
   primary?: boolean;
-  // Always in the more menu, at every width: actions used rarely or with care (a record's Delete).
   inMenu?: boolean;
   disabled?: boolean;
 }
 
 export type Action = ActionBase & ({ onClick: () => void; to?: never } | { to: string; onClick?: never });
 
-// How many actions stay visible before the rest go into the more menu.
 const visibleLimit = { narrow: 2, wide: 3 };
 
-// A row of buttons: the page's top bar and card headers. Actions keep their order, in the row and in the more menu;
-// the last buttons overflow first.
 export function Actions({ actions, className }: { actions: readonly Action[]; className?: string }) {
   const narrow = useBelow("sm");
   const limit = narrow ? visibleLimit.narrow : visibleLimit.wide;

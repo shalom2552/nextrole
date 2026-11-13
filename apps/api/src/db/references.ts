@@ -4,7 +4,6 @@ import type { JournalDb } from "../journal/journal.js";
 
 type Executor = Pick<JournalDb, "execute">;
 
-// Rows that point at a row of `table` through a foreign key, found from the schema.
 export interface References {
   count: (db: Executor, table: PgTable, id: string) => Promise<number>;
   // Points every reference at `to`. A record that already holds `to` where a unique key forbids two
@@ -15,7 +14,6 @@ export interface References {
 interface Reference {
   table: string;
   column: string;
-  // For each unique key the column is part of, the key's other columns.
   uniqueWith: string[][];
 }
 

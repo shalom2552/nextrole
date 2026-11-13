@@ -7,8 +7,6 @@ import { isCurrent, type Nav, type NavItem, phoneNav } from "./nav";
 const tabClasses =
   "flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-tab text-tab text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:text-foreground aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
 
-// Below `md`, in place of the sidebar: a tab bar fixed to the bottom with the entries marked `phoneTab`, then More,
-// which opens a sheet with every other entry. More reads as current while one of its entries is.
 export function PhoneNav({ nav }: { nav: Nav }) {
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);

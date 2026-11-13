@@ -27,14 +27,9 @@ import {
 
 interface WebKindPart<K extends DeclaredFieldKind> {
   Control: FieldControl<K>;
-  // When a value edited in place saves: typed values on Enter or leaving the field, choices at once.
   saveOn: InlineSaveOn;
-  // How a value shows in a list column, and the narrowest the column gets in pixels (see DataTableColumn); null for
-  // kinds too long for a column.
   list: { Cell: FieldCell<K>; minWidth: number } | null;
-  // Hint in an empty input; undefined for kinds with none.
   placeholder?: string;
-  // Takes both columns of a two-column field grid.
   wide: boolean;
   equals: (a: unknown, b: unknown) => boolean;
 }
@@ -75,7 +70,6 @@ export function webKindPart(field: FieldDefinition): WebKindPart<DeclaredFieldKi
 
 type ListPart = NonNullable<WebKindPart<DeclaredFieldKind>["list"]>;
 
-// The fields that show as list columns, each with its list part.
 export function listedFields(fields: readonly FieldDefinition[]): { field: FieldDefinition; list: ListPart }[] {
   return fields.flatMap((field) => {
     const { list } = webKindPart(field);

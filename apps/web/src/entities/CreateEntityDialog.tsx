@@ -13,7 +13,6 @@ interface CreateEntityDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-// A quick create: the title and option fields here, every field on the full form.
 export function CreateEntityDialog({ type, open, onOpenChange }: CreateEntityDialogProps) {
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={newLabel(type)}>

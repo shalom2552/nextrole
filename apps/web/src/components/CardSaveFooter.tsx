@@ -5,7 +5,6 @@ interface CardSaveFooterProps {
   dirty: boolean;
   saving: boolean;
   error: string | null;
-  // Defaults to having edits to cancel.
   cancelEnabled?: boolean;
   onCancel: () => void;
   onSave: () => void;

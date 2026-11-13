@@ -9,40 +9,32 @@ import { UnsavedChangesGuard } from "./UnsavedChangesGuard";
 
 export interface DialogViewContent {
   title: string;
-  // Usually a `DialogViewBody`.
   content: ReactNode;
 }
 
 interface DialogStack {
-  // Shows a view on top of the current one; the ones below stay mounted, with their drafts.
   push: (view: DialogViewContent) => void;
 }
 
 interface DialogView {
-  // Reports a form in this view as having unsaved edits (several forms per view are keyed apart).
   markDirty: (key: string, dirty: boolean) => void;
-  // Leaves this view, asking first when it has unsaved edits: back to the view below, or out of the dialog.
   cancel: () => void;
-  // Leaves this view without asking, once its edits are saved.
   close: () => void;
 }
 
 const StackContext = createContext<DialogStack | null>(null);
 const ViewContext = createContext<DialogView | null>(null);
 
-// The dialog this is rendered in, to push a view onto; null outside a dialog.
 export function useDialogStack(): DialogStack | null {
   return useContext(StackContext);
 }
 
-// The view this is rendered in.
 export function useDialogView(): DialogView {
   const view = useContext(ViewContext);
   if (!view) throw new Error("useDialogView must be used inside a ResponsiveDialog");
   return view;
 }
 
-// A view's layout: the body scrolls; the footer (the view's buttons) stays visible under it.
 export function DialogViewBody({ footer, children }: { footer?: ReactNode; children: ReactNode }) {
   return (
     <>
@@ -56,7 +48,6 @@ interface ResponsiveDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  // The first view's content, usually a `DialogViewBody`.
   children: ReactNode;
 }
 
@@ -68,10 +59,6 @@ type Leaving = "back" | "out";
 
 const rootId = 0;
 
-// Every dialog that is not a confirmation: a modal near the top from `md`, a bottom drawer below it, with a fixed header.
-// Each opening starts fresh: closing unmounts every view, so drafts kept in them start empty next time.
-// Views stack: the header gets a back arrow and the top view's title. Dismissing (Escape, the overlay, a drag down)
-// goes back one view, and from the first closes. Unsaved edits in what would go ask first.
 export function ResponsiveDialog({ open, onOpenChange, title, children }: ResponsiveDialogProps) {
   const mobile = useBelow("md");
   const [pushed, setPushed] = useState<StackedView[]>([]);
@@ -80,7 +67,6 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
   const nextId = useRef(rootId + 1);
   const [wasOpen, setWasOpen] = useState(open);
 
-  // A dialog opens on its first view.
   if (open !== wasOpen) {
     setWasOpen(open);
     if (!open) {
@@ -208,7 +194,6 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
   );
 }
 
-// Escape in a field holding a draft puts the field back (`InlineField`) instead of dismissing the view.
 function leaveEscapeToField(event: KeyboardEvent) {
   if (event.target instanceof Element && event.target.closest("[data-editing]")) event.preventDefault();
 }

@@ -5,21 +5,15 @@ import { type Action, Actions } from "./Actions";
 
 interface TitledCardProps {
   title: string;
-  // The heading level in the page's outline.
   level: 2 | 3;
   hint?: string;
   actions?: readonly Action[];
-  // A control of the card's own in the header, after the actions (a switch).
   control?: ReactNode;
-  // Under the content, usually a `CardSaveFooter`.
   footer?: ReactNode;
-  // Content runs to the card's edges and right under the header (rows that rule themselves apart).
   flush?: boolean;
   children: ReactNode;
 }
 
-// A card with its title (and actions) in a header bar ruled off from the content. Every titled card is one, so titles
-// look the same everywhere. The card is a region named by its title.
 export function TitledCard({ title, level, hint, actions = [], control, footer, flush = false, children }: TitledCardProps) {
   const headingId = useId();
   const heading = (

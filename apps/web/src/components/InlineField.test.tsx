@@ -3,7 +3,6 @@ import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { InlineField, type InlineSaveOn } from "./InlineField";
 
-// A saved value with an inline text field (or textarea) on it; `reject` makes a save fail with that message.
 function Harness({
   initial = "Acme",
   saveOn,

@@ -6,7 +6,6 @@ import { organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 
-// Stands in for a later table that points at Organizations (a Contact's employer).
 const badges = pgTable("badges", {
   ...baseColumns(),
   label: text("label").notNull(),

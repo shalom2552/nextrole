@@ -20,8 +20,6 @@ interface FakeOptionListsApi {
   settings: Record<string, unknown>;
 }
 
-// A stand-in for the option list api: lists by slug, saves recorded, usage counts by option id. Every list starts with
-// its color on.
 export function fakeOptionListsApi(
   definitions: readonly OptionListDefinition[],
   lists: Record<string, Option[]>,

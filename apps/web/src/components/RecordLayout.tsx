@@ -4,24 +4,15 @@ import { cn } from "@/lib/utils";
 import { type Action, Actions } from "./Actions";
 
 interface RecordLayoutProps {
-  // The record type's icon, in a tile beside the name.
   icon: LucideIcon;
-  // The record's name, edited in place (a `RecordFact`).
   name: ReactNode;
-  // The facts line under the name (`RecordFact`s).
   facts?: ReactNode;
-  // The record's actions, at the header's top right: primary ones first, then the more menu in the corner.
   actions?: readonly Action[];
-  // The notes box under the header.
   notes?: ReactNode;
-  // Cards of the record's own values, under the notes: its fields card.
   children?: ReactNode;
-  // Cards of the records related to this one, side by side as room allows.
   related?: ReactNode;
 }
 
-// Every record's page: a header (type icon, name, facts line, actions), the notes box, the fields card, then related
-// cards.
 export function RecordLayout({ icon: Icon, name, facts, actions = [], notes, children, related }: RecordLayoutProps) {
   return (
     <div className="flex min-w-0 flex-col gap-record-parts">
@@ -53,12 +44,10 @@ export function RecordLayout({ icon: Icon, name, facts, actions = [], notes, chi
 interface RecordFactProps {
   label: string;
   htmlFor: string;
-  // A typed value (text, a link) rather than a choice: it reads quieter, and a dot parts it from the typed fact before.
   typed?: boolean;
   children: ReactNode;
 }
 
-// A value in the header (the name, a fact): its label is for assistive tech only, as the value speaks for itself.
 export function RecordFact({ label, htmlFor, typed = false, children }: RecordFactProps) {
   return (
     <div data-slot="record-fact" data-typed={typed || undefined} className="flex min-w-0 items-start *:last:min-w-0 *:last:flex-1">
@@ -70,7 +59,6 @@ export function RecordFact({ label, htmlFor, typed = false, children }: RecordFa
   );
 }
 
-// A card of properties under a small label: as many columns as fit, each property its label left and value right.
 export function RecordProperties({ title, children }: { title: string; children: ReactNode }) {
   const titleId = useId();
   return (
@@ -90,12 +78,10 @@ export function RecordProperties({ title, children }: { title: string; children:
 interface RecordPropertyProps {
   label: string;
   htmlFor: string;
-  // Long values (long and rich text) take the card's whole width.
   wide?: boolean;
   children: ReactNode;
 }
 
-// One property: its label on the left, its value on the right.
 export function RecordProperty({ label, htmlFor, wide = false, children }: RecordPropertyProps) {
   return (
     <div

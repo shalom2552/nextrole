@@ -10,14 +10,8 @@ import { pageScrollerProps } from "./page-scroller";
 import { PageNav, type PageNavProps } from "./PageNav";
 import { sectionAnchor } from "./section-anchor";
 
-// One layout per page kind; below `lg` the collection and record layouts are the same single column.
-//   collection: lists, boards, calendars; as wide as the screen allows, unpadded.
-//   record: one record's page; wide enough for two columns of fields.
-//   config: Fields & lists, Settings; a nav rail beside a raised panel that holds the sections.
 type PageLayout = { layout: "collection" | "record"; nav?: never } | { layout: "config"; nav: Omit<PageNavProps, "className"> };
 
-// The page one level up (a record's list): the breadcrumb's first step, before the title. A page with a parent also
-// gets a back arrow, which returns to wherever the user came from.
 export interface PageParent {
   to: string;
   label: string;
@@ -30,10 +24,7 @@ type PageProps = PageLayout & {
   children: ReactNode;
 };
 
-// Edge to edge: lists run their rows to the panel's sides and pad their own content.
 const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections";
-// A record's page pads itself as the design reference's record pages do; on phones as its padded phone pages do, so
-// the cards keep more of the narrow screen.
 const record =
   "mx-auto flex w-full max-w-column flex-col gap-sections px-record-phone-x pt-record-phone-y pb-record-phone-bottom md:px-record-x md:pt-record-y md:pb-record-bottom lg:max-w-record";
 const pageTitle = "min-w-0 truncate text-page-title";
@@ -77,8 +68,6 @@ export function Page({ title, parent, actions = [], children, ...layout }: PageP
   );
 }
 
-// Back to the previous page in this tab's history, which may be a different list, a search or another record. Opened
-// with no history in the app (a new tab, a bookmark), it goes to the parent instead.
 function BackButton({ parent }: { parent: PageParent }) {
   const router = useRouter();
   const navigate = useNavigate();
@@ -101,8 +90,6 @@ function BackButton({ parent }: { parent: PageParent }) {
   );
 }
 
-// `Parent > Title` on one line: the parent and separator stay whole, the title truncates. The parent reads quieter
-// than the title.
 function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }) {
   return (
     <Breadcrumb className="min-w-0">
@@ -131,7 +118,6 @@ interface PageSectionProps {
   children: ReactNode;
 }
 
-// A titled group of cards.
 export function PageSection({ id, title, children }: PageSectionProps) {
   const anchor = sectionAnchor(id);
   const headingId = `${anchor}-heading`;

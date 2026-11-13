@@ -68,7 +68,6 @@ async function openAcme() {
 
 const box = (name: string) => screen.getByRole("textbox", { name }) as HTMLInputElement;
 
-// Types into a field edited in place, as a person would: focus, then the new text.
 function typeInto(name: string, text: string) {
   act(() => box(name).focus());
   fireEvent.change(box(name), { target: { value: text } });
@@ -83,7 +82,6 @@ async function deleteFromMenu() {
   fireEvent.click(within(await openMoreMenu()).getByRole("menuitem", { name: "Delete" }));
 }
 
-// The toast showing `message`.
 function toastOf(message: HTMLElement): HTMLElement {
   const toast = message.closest("li");
   if (!toast) throw new Error("toast not found");

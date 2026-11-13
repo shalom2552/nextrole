@@ -1,7 +1,6 @@
 import type { ComponentProps, CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
-// User colors come from the Palette; a missing one shows neutral.
 function colorStyle(hex: string | undefined): CSSProperties {
   return { "--option-color": hex ?? "var(--muted-foreground)" } as CSSProperties;
 }
