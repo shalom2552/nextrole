@@ -58,3 +58,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-13] work | Fields & lists tabs: Fields, Lists, Colors
 - Fields tab: per entity type, locked built-in fields then its owned lists; Lists tab: shared lists (decisions D63).
+
+## [2026-11-13] work | Android autofill chips researched
+- ui native-input rule corrected: Chrome ignores autocomplete=off as a type hint; the accessory buttons have no web-side opt-out. Findings in `docs/agents/research/chrome-autofill.md`.

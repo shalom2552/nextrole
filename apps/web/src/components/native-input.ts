@@ -21,7 +21,7 @@ export const nativeInput = {
   search: { ...typed, enterKeyHint: "search" },
 } satisfies Record<string, NativeInputProps>;
 
-// Android autofill services that Chrome hands fields to take autocomplete="off" as a hint and sort a field by its name
-// and label; a field with neither gets guessed from its id or placeholder and offered the user's address or card.
-// Scoping each name to what it describes (`organizations-website`) keeps it from reading as the user's own data.
+// Chrome Autofill ignores autocomplete="off" as a type hint and guesses from the field's name, id, label and placeholder,
+// so a name scoped to what it describes (`organizations-website`) keeps the guess off the user's own address or card.
+// "off" itself still stops remembered-value history.
 export const inputName = (scope: string, key: string) => `${scope}-${key}`;
