@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { type Action, Actions } from "./Actions";
-import { pageScrollerProps } from "./page-scroller";
 import { PageNav, type PageNavProps } from "./PageNav";
 import { sectionAnchor } from "./section-anchor";
 
@@ -28,6 +27,7 @@ const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections";
 const record =
   "mx-auto flex w-full max-w-column flex-col gap-sections px-record-phone-x pt-record-phone-y pb-record-phone-bottom md:px-record-x md:pt-record-y md:pb-record-bottom lg:max-w-record";
 const pageTitle = "min-w-0 truncate text-page-title";
+const belowBar = "top-[calc(var(--spacing-bar)+var(--spacing-safe-top))]";
 
 export function Page({ title, parent, actions = [], children, ...layout }: PageProps) {
   return (
@@ -43,21 +43,17 @@ export function Page({ title, parent, actions = [], children, ...layout }: PageP
         {actions.length > 0 && <Actions actions={actions} className="ml-auto" />}
       </header>
       {layout.layout === "config" ? (
-        // The bars, the rail and the panel's frame hold still; only the panel's content scrolls. From `md` the shell's
-        // panel has a fixed height to fill; below `md` the document would scroll, so the page takes the window's
-        // height above the tab bar. The rail sits beside the panel when the main panel has the room, else above it.
-        <div
-          data-slot="config-page"
-          className="flex min-h-0 w-full flex-1 flex-col max-md:h-[calc(100dvh-var(--spacing-bar)-var(--spacing-safe-top)-var(--spacing-tab-bar-clear))] max-md:flex-none @rail-beside/main:flex-row"
-        >
+        // The page scrolls as a whole, like every other page; the nav sticks under the bar so it stays in reach. The
+        // rail sits beside the panel when the main panel has the room, else above it.
+        <div data-slot="config-page" className="flex w-full flex-col @rail-beside/main:flex-row">
           <PageNav
             {...layout.nav}
-            className="shrink-0 border-b px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:border-b-0 @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y"
+            className={cn(
+              "sticky z-10 shrink-0 border-b bg-background px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:border-b-0 @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y",
+              belowBar,
+            )}
           />
-          <div
-            {...pageScrollerProps}
-            className="m-panel-margin min-h-0 flex-1 overflow-y-auto rounded-panel border bg-card @rail-beside/main:ml-0"
-          >
+          <div className="m-panel-margin flex-1 rounded-panel border bg-card @rail-beside/main:ml-0">
             <div className="flex max-w-panel flex-col gap-sections px-panel-x py-panel-y">{children}</div>
           </div>
         </div>
@@ -123,9 +119,13 @@ export function PageSection({ id, title, description, children }: PageSectionPro
   const anchor = sectionAnchor(id);
   const headingId = `${anchor}-heading`;
   return (
-    // When PageNav jumps here, lands where the first section sits: the config panel's top padding below its top.
-    // PageNav also reads it.
-    <section id={anchor} aria-labelledby={headingId} className="flex scroll-mt-panel-y flex-col gap-cards">
+    // When PageNav jumps here, lands where the first section sits: the panel's top padding below the sticky bar, and
+    // below the nav too when it sits above the panel. PageNav also reads it.
+    <section
+      id={anchor}
+      aria-labelledby={headingId}
+      className="flex scroll-mt-[calc(var(--spacing-bar)+var(--spacing-safe-top)+var(--spacing-panel-y))] flex-col gap-cards @max-rail-beside/main:scroll-mt-[calc(2*var(--spacing-bar)+var(--spacing-hairline)+var(--spacing-safe-top)+var(--spacing-panel-y))]"
+    >
       <div className="flex flex-col gap-chips">
         <h2 id={headingId} className="text-section-title">
           {title}
