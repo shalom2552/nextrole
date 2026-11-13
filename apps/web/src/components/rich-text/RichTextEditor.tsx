@@ -2,6 +2,7 @@ import { type RichTextDoc, richTextExtensions } from "@jobtracker/shared";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useRef } from "react";
+import { cn } from "@/lib/utils";
 import { RichTextFrame, richTextEditorContent } from "./RichTextFrame";
 import { RichTextToolbar } from "./RichTextToolbar";
 import { showsValue } from "./shows-value";
@@ -11,9 +12,10 @@ interface RichTextEditorProps {
   value: RichTextDoc | null;
   onChange: (value: RichTextDoc | null) => void;
   placeholder?: string;
+  className?: string;
 }
 
-export function RichTextEditor({ label, value, onChange, placeholder }: RichTextEditorProps) {
+export function RichTextEditor({ label, value, onChange, placeholder, className }: RichTextEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -37,7 +39,7 @@ export function RichTextEditor({ label, value, onChange, placeholder }: RichText
   }, [editor, value]);
 
   return (
-    <RichTextFrame className="transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+    <RichTextFrame className={cn("transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50", className)}>
       <RichTextToolbar editor={editor} />
       <EditorContent editor={editor} />
     </RichTextFrame>

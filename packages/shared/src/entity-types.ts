@@ -19,6 +19,7 @@ export type DateRole = "start" | "end" | "due";
 interface FieldBase<Key extends string> {
   key: Key;
   label: string;
+  placeholder?: string;
 }
 
 type OptionFieldKind = "singleOption" | "multiOption";

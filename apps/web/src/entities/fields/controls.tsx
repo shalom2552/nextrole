@@ -59,8 +59,8 @@ export function LongTextControl({ id, name, value, invalid, placeholder, describ
   );
 }
 
-export function RichTextControl({ field, value, placeholder, onChange }: FieldControlProps<"richText">) {
-  return <RichTextEditor label={field.label} value={(value as RichTextDoc | null) ?? null} placeholder={placeholder} onChange={onChange} />;
+export function RichTextControl({ field, value, placeholder, inPlace, onChange }: FieldControlProps<"richText">) {
+  return <RichTextEditor label={field.label} value={(value as RichTextDoc | null) ?? null} placeholder={placeholder} className={inPlace ? undefined : "dark:bg-input/30"} onChange={onChange} />;
 }
 
 export function NumberControl({ id, name, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"number">) {

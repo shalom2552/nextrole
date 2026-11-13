@@ -93,7 +93,6 @@ export const spacingTokens = [
   "record-phone-x",
   "record-phone-y",
   "record-phone-bottom",
-  "record-parts",
   "record-facts",
   "fact-gap",
   "fact-min",

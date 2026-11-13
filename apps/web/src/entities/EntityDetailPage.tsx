@@ -87,7 +87,7 @@ export function EntityRecordView({ type, icon, title, values, actions, onSave, e
         name={fact(name, namePlaceholder)}
         facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
         actions={actions}
-        notes={notes && inline(notes, notes.label)}
+        notes={notes && inline(notes, notes.placeholder ?? notes.label)}
       >
         {card.length > 0 && (
           <RecordProperties title="Details">

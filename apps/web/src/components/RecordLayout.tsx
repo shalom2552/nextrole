@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
+import { Card } from "./ui/card";
 import { type Action, Actions } from "./Actions";
 
 interface RecordLayoutProps {
@@ -15,7 +16,7 @@ interface RecordLayoutProps {
 
 export function RecordLayout({ icon: Icon, name, facts, actions = [], notes, children, related }: RecordLayoutProps) {
   return (
-    <div className="flex min-w-0 flex-col gap-record-parts">
+    <div className="flex min-w-0 flex-col gap-cards">
       <div className="flex min-w-0 items-start gap-cards">
         <span aria-hidden className="flex size-tile shrink-0 items-center self-center justify-center rounded-tile border bg-surface-2 text-muted-foreground">
           <Icon className="size-tile-icon" />
@@ -30,7 +31,7 @@ export function RecordLayout({ icon: Icon, name, facts, actions = [], notes, chi
         </div>
         {actions.length > 0 && <Actions actions={actions} />}
       </div>
-      {notes && <div data-slot="record-notes">{notes}</div>}
+      {notes}
       {children}
       {related && (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--spacing-related-card)),1fr))] items-start gap-cards">
@@ -62,7 +63,7 @@ export function RecordFact({ label, htmlFor, typed = false, children }: RecordFa
 export function RecordProperties({ title, children }: { title: string; children: ReactNode }) {
   const titleId = useId();
   return (
-    <section aria-labelledby={titleId} className="min-w-0 rounded-card border bg-card px-properties-x py-properties-y">
+    <Card role="region" aria-labelledby={titleId} className="min-w-0 gap-0 overflow-visible rounded-card px-properties-x py-properties-y">
       <div className="mb-label flex min-h-card-label items-center">
         <h2 id={titleId} className="text-field-label text-faint">
           {title}
@@ -71,7 +72,7 @@ export function RecordProperties({ title, children }: { title: string; children:
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--spacing-property-min)),1fr))] gap-x-property-columns">
         {children}
       </div>
-    </section>
+    </Card>
   );
 }
 
