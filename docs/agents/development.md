@@ -75,12 +75,12 @@ Code: `packages/shared/src/fields/`, `apps/api/src/entities/`, `apps/web/src/ent
 
 ## Settings
 
-One typed single-row `settings` table (decisions D19, D27), shown on one Settings page of sections and cards (decisions D25).
+One typed single-row `settings` table (decisions D19, D27), shown on the Settings page, one section per sub-route (`/settings/<section id>`, the bare path opens the first), each section's settings as ruled rows in one card.
 
 - Each setting is declared once in `settingDefinitions` (`packages/shared/src/settings/settings.ts`): kind, label, description, default, plus its kind's fields (unit and bounds, or options). `defineSettings` throws on an invalid default.
 - From that entry: the api column (`settingColumns`, `apps/api/src/settings/columns.ts`), validation (`parseSettingsPatch`, used by api and web) and the control on the page.
-- Placement: `settingsLayout` (`apps/web/src/settings/layout.ts`), sections of cards of keys. A test fails if a setting is not on the page exactly once, except the Option lists' color switches (see "Option lists").
-- Add a setting: one entry in `settingDefinitions`, its key in a card of `settingsLayout` (or a new card or section there), then `db:generate` (see "Migrations").
+- Placement: `settingsLayout` (`apps/web/src/settings/layout.ts`), sections of keys; a new section gets its route and nav item from there. A test fails if a setting is not in exactly one section, except the Option lists' color switches (see "Option lists").
+- Add a setting: one entry in `settingDefinitions`, its key in a section of `settingsLayout` (or a new section there), then `db:generate` (see "Migrations").
 - Kinds: `integer`, `boolean`, `select` (decisions D27), `swatch` (preset colors, each with a `dark` and optional `light` value; stores the key). A new kind is: its file in `packages/shared/src/settings/` (definition type and value check), its entries in `kinds.ts` (`SettingDefinition`, `SettingValue`, `valueErrors`, exports), a column in `columnByKind` (api), and a control file plus its entries in `controlByKind` and `saveOnByKind` (`apps/web/src/settings/controls/`). The maps are typed per kind, so a missing entry fails typecheck.
 - Each setting saves on its own when changed, one undo step per save (decisions D59).
 - Accent color (`accentColor`): its swatch list is the one map of accent values. `AccentSync` (`apps/web/src/settings/accent.ts`) sets the swatch as `--primary` on `<html>` and caches the key in localStorage; `main.tsx` applies the cached key before the first render. Every other accent token derives from `--primary` in `index.css`.

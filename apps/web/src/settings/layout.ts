@@ -8,7 +8,7 @@ export interface SettingsSectionLayout {
   keys: readonly SettingKey[];
 }
 
-export const settingsLayout: readonly SettingsSectionLayout[] = [
+export const settingsLayout: readonly [SettingsSectionLayout, ...SettingsSectionLayout[]] = [
   {
     id: "appearance",
     title: "Appearance",

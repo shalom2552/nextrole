@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { optionListColorSettings, settingDefinitions } from "@jobtracker/shared";
 import { App } from "../App";
+import { settingsLayout } from "./layout";
 
 interface Change {
   id: string;
@@ -67,6 +68,7 @@ afterEach(() => {
 async function openSettings() {
   render(<App />);
   fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
+  fireEvent.click(within(await screen.findByRole("navigation", { name: "Settings sections" })).getByRole("link", { name: "Data" }));
   return (await screen.findByLabelText("Keep undo history")) as HTMLTextAreaElement;
 }
 
@@ -79,23 +81,34 @@ async function save(field: HTMLTextAreaElement, value: string) {
 
 const retention = () => (screen.getByLabelText("Keep undo history") as HTMLTextAreaElement).value;
 
-test("Settings opens from the sidebar, grouped in sections", async () => {
+test("Settings opens from the sidebar on its first section, one section per view", async () => {
   render(<App />);
 
   fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
 
   expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeDefined();
-  expect(await screen.findByRole("heading", { level: 2, name: "Data" })).toBeDefined();
-  expect(screen.getByLabelText("Keep undo history")).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 2, name: settingsLayout[0].title })).toBeDefined();
+  expect(window.location.pathname).toBe(`/settings/${settingsLayout[0].id}`);
+  expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
 });
 
-test("every setting but the lists' color switches appears on the page exactly once", async () => {
-  await openSettings();
+test("every setting but the lists' color switches appears in exactly one section", async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
+  const nav = await screen.findByRole("navigation", { name: "Settings sections" });
+  const shown: string[] = [];
 
-  for (const [key, definition] of Object.entries(settingDefinitions)) {
-    if (Object.hasOwn(optionListColorSettings, key)) continue;
-    expect(screen.getAllByLabelText(definition.label)).toHaveLength(1);
+  for (const section of settingsLayout) {
+    fireEvent.click(within(nav).getByRole("link", { name: section.title }));
+    await screen.findByRole("heading", { level: 2, name: section.title });
+    for (const key of section.keys) {
+      expect(await screen.findAllByLabelText(settingDefinitions[key].label)).toHaveLength(1);
+      shown.push(key);
+    }
   }
+
+  const expected = Object.keys(settingDefinitions).filter((key) => !Object.hasOwn(optionListColorSettings, key));
+  expect(shown.sort()).toEqual(expected.sort());
 });
 
 test("a saved setting gets a toast without an Undo button", async () => {

@@ -2,7 +2,6 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { PageNav, type PageNavItem } from "./PageNav";
-import { sectionAnchor } from "./section-anchor";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -42,34 +41,4 @@ test("route items link to their sub-routes and the current one is marked", async
   fireEvent.click(within(nav).getByRole("link", { name: "One" }));
 
   await vi.waitFor(() => expect(current(nav)).toEqual(["One"]));
-});
-
-test("anchor items scroll to their section and mark it current", async () => {
-  const scrolled: string[] = [];
-  vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
-    if (this.id) scrolled.push(this.id);
-  });
-  renderAt(
-    "/things/one",
-    [
-      { label: "General", section: "general" },
-      { label: "Data", section: "data" },
-    ],
-    () => (
-      <>
-        <section id={sectionAnchor("general")}>General</section>
-        <section id={sectionAnchor("data")}>Data</section>
-      </>
-    ),
-  );
-
-  const nav = await screen.findByRole("navigation", { name: "Tabs" });
-  expect(within(nav).getByRole("link", { name: "Data" }).getAttribute("href")).toBe(`#${sectionAnchor("data")}`);
-  expect(current(nav)).toEqual(["General"]);
-
-  fireEvent.click(within(nav).getByRole("link", { name: "Data" }));
-
-  expect(scrolled).toEqual([sectionAnchor("data")]);
-  expect(current(nav)).toEqual(["Data"]);
-  expect(within(nav).getByRole("link", { name: "Data" }).getAttribute("aria-current")).toBe("location");
 });

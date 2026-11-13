@@ -44,8 +44,9 @@ export function Page({ title, parent, actions = [], children, ...layout }: PageP
       </header>
       {layout.layout === "config" ? (
         // The page scrolls as a whole, like every other page; the nav sticks under the bar so it stays in reach. The
-        // rail sits beside the panel when the main panel has the room, else above it.
-        <div data-slot="config-page" className="flex w-full flex-col @rail-beside/main:flex-row">
+        // rail sits beside the panel when the main panel has the room, else above it. The panel grows to at least the
+        // main panel's height so a short section does not leave it floating.
+        <div data-slot="config-page" className="flex w-full flex-1 flex-col @rail-beside/main:flex-row">
           <PageNav
             {...layout.nav}
             className={cn(
@@ -53,8 +54,8 @@ export function Page({ title, parent, actions = [], children, ...layout }: PageP
               belowBar,
             )}
           />
-          <div className="m-panel-margin flex-1 rounded-panel border bg-card @rail-beside/main:ml-0">
-            <div className="flex max-w-panel flex-col gap-sections px-panel-x py-panel-y">{children}</div>
+          <div className="m-panel-margin flex max-w-panel flex-1 flex-col gap-sections rounded-panel border bg-card px-panel-x py-panel-y @rail-beside/main:ml-0">
+            {children}
           </div>
         </div>
       ) : (
@@ -119,13 +120,7 @@ export function PageSection({ id, title, description, children }: PageSectionPro
   const anchor = sectionAnchor(id);
   const headingId = `${anchor}-heading`;
   return (
-    // When PageNav jumps here, lands where the first section sits: the panel's top padding below the sticky bar, and
-    // below the nav too when it sits above the panel. PageNav also reads it.
-    <section
-      id={anchor}
-      aria-labelledby={headingId}
-      className="flex scroll-mt-[calc(var(--spacing-bar)+var(--spacing-safe-top)+var(--spacing-panel-y))] flex-col gap-cards @max-rail-beside/main:scroll-mt-[calc(2*var(--spacing-bar)+var(--spacing-hairline)+var(--spacing-safe-top)+var(--spacing-panel-y))]"
-    >
+    <section id={anchor} aria-labelledby={headingId} className="flex flex-col gap-cards">
       <div className="flex flex-col gap-chips">
         <h2 id={headingId} className="text-section-title">
           {title}

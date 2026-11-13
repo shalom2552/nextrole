@@ -6,6 +6,7 @@ import {
   type SettingsPatchOf,
 } from "@jobtracker/shared";
 import type { ReactElement } from "react";
+import { Card } from "@/components/ui/card";
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
@@ -28,7 +29,8 @@ export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, 
   }
 
   return (
-    <FieldGroup className="gap-cards">
+    <Card className="gap-0 rounded-card py-0">
+      <FieldGroup className="gap-0">
       {keys.map((key) => (
         <SettingRow
           key={key}
@@ -38,7 +40,8 @@ export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, 
           onSave={(value) => save(key, value)}
         />
       ))}
-    </FieldGroup>
+      </FieldGroup>
+    </Card>
   );
 }
 
@@ -57,7 +60,7 @@ function SettingRow({ settingKey, definition, value, onSave }: SettingRowProps) 
   return (
     <Field
       orientation="horizontal"
-      className="min-h-setting-row items-center gap-setting-columns has-[>[data-slot=field-content]]:items-center"
+      className="min-h-setting-row items-center gap-setting-columns border-b py-option-row-y pr-option-row-end pl-option-row-x last:border-b-0 has-[>[data-slot=field-content]]:items-center"
     >
       <FieldContent>
         <FieldLabel htmlFor={id} className="text-setting-title">

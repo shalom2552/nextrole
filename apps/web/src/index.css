@@ -179,7 +179,7 @@
     --spacing-record: 75.5rem;
     --spacing-collection: 96rem;
     /* The raised panel a config page's sections sit in: corner, margin to the main panel's edges, inner padding and
-       its content's greatest width. Margin and padding shrink once the rail moves above it (see `config-page` below). */
+       its greatest width. Margin and padding shrink once the rail moves above it (see `config-page` below). */
     --radius-panel: 0.625rem;
     --spacing-panel-margin: 0.625rem;
     --spacing-panel-x: 2rem;
