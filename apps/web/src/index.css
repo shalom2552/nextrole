@@ -760,6 +760,7 @@
     transition-timing-function: ease;
 }
 [data-slot="switch"][data-size="default"] > [data-slot="switch-thumb"][data-state="checked"] {
+    background-color: var(--primary-foreground);
     translate: calc(var(--spacing-switch-width) - var(--spacing-switch-knob) - 2 * var(--spacing-switch-inset));
 }
 
@@ -1086,7 +1087,9 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
     --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
+    /* Every accent color below derives from `--primary`, so any accent set on <html> works. Text on an accent fill is
+       black or white, whichever reads better: the switch sits near oklch L 0.564, where both hold about 4.5:1. */
+    --primary-foreground: oklch(from var(--primary) clamp(0, (0.564 - l) * 1000, 1) 0 0);
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.97 0 0);
@@ -1098,17 +1101,18 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --warning: oklch(0.7 0.16 70);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
+    --ring: oklch(from var(--primary-ink) calc(l + (1 - l) * 0.63) c h);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
     --faint: #71757d;
-    --primary-ink: oklch(0.205 0 0);
-    --primary-tint: rgba(15, 20, 35, 0.11);
+    /* Accent text stays dark enough to read on the light page, however light the accent. */
+    --primary-ink: oklch(from var(--primary) min(l, 0.5) c h);
+    --primary-tint: oklch(from var(--primary-ink) l c h / 0.11);
     --surface-2: #eef0f3;
-    --primary-hover: oklch(0.145 0 0);
+    --primary-hover: oklch(from var(--primary) calc(l - 0.06) c h);
     --destructive-tint: rgba(207, 52, 52, 0.08);
     --rule-strong: rgba(15, 20, 35, 0.28);
     --overlay-shadow: 0 16px 40px rgba(20, 20, 40, 0.16), 0 0 0 1px rgba(15, 15, 25, 0.09);
@@ -1118,12 +1122,12 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --radius: 0.4375rem;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: oklch(0.97 0 0);
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar-ring: var(--ring);
 }
 
 .dark {
@@ -1134,9 +1138,9 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --popover: #1f2024;
     --popover-foreground: #f2f3f5;
     --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --primary-ink: oklch(0.922 0 0);
-    --primary-tint: rgba(255, 255, 255, 0.15);
+    /* Accent text stays light enough to read on the dark page, however dark the accent. */
+    --primary-ink: oklch(from var(--primary) max(l, 0.75) c h);
+    --primary-tint: oklch(from var(--primary-ink) l c h / 0.15);
     --secondary: #28292e;
     --secondary-foreground: #f2f3f5;
     --muted: rgba(255, 255, 255, 0.075);
@@ -1145,7 +1149,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --accent: rgba(255, 255, 255, 0.075);
     --accent-foreground: #f2f3f5;
     --surface-2: #28292e;
-    --primary-hover: oklch(0.97 0 0);
+    --primary-hover: oklch(from var(--primary) calc(l + 0.05) c h);
     --destructive-tint: rgba(255, 107, 107, 0.12);
     --destructive: #ff6b6b;
     --success: #4cb782;
@@ -1153,7 +1157,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --border: rgba(255, 255, 255, 0.09);
     --rule-strong: rgba(255, 255, 255, 0.2);
     --input: rgba(255, 255, 255, 0.09);
-    --ring: oklch(0.556 0 0);
+    --ring: oklch(from var(--primary-ink) calc(l * 0.6) c h);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
@@ -1161,12 +1165,12 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --chart-5: oklch(0.269 0 0);
     --sidebar: #121315;
     --sidebar-foreground: #a1a5ad;
-    --sidebar-primary: oklch(0.922 0 0);
-    --sidebar-primary-foreground: oklch(0.205 0 0);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: rgba(255, 255, 255, 0.075);
     --sidebar-accent-foreground: #f2f3f5;
     --sidebar-border: rgba(255, 255, 255, 0.09);
-    --sidebar-ring: oklch(0.556 0 0);
+    --sidebar-ring: var(--ring);
     --overlay-shadow: 0 20px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.09);
     --scrim: rgba(0, 0, 0, 0.55);
     /* The text red (`--destructive`) is too light to carry white text: this one holds 4.5:1 against it. */
