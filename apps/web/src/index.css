@@ -1087,9 +1087,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
     --primary: oklch(0.205 0 0);
-    /* Every accent color below derives from `--primary`, so any accent set on <html> works. Text on an accent fill is
-       black or white, whichever reads better: the switch sits near oklch L 0.564, where both hold about 4.5:1. */
-    --primary-foreground: oklch(from var(--primary) clamp(0, (0.564 - l) * 1000, 1) 0 0);
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.97 0 0);
@@ -1101,18 +1098,13 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --warning: oklch(0.7 0.16 70);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
-    --ring: oklch(from var(--primary-ink) calc(l + (1 - l) * 0.63) c h);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
     --faint: #71757d;
-    /* Accent text stays dark enough to read on the light page, however light the accent. */
-    --primary-ink: oklch(from var(--primary) min(l, 0.5) c h);
-    --primary-tint: oklch(from var(--primary-ink) l c h / 0.11);
     --surface-2: #eef0f3;
-    --primary-hover: oklch(from var(--primary) calc(l - 0.06) c h);
     --destructive-tint: rgba(207, 52, 52, 0.08);
     --rule-strong: rgba(15, 20, 35, 0.28);
     --overlay-shadow: 0 16px 40px rgba(20, 20, 40, 0.16), 0 0 0 1px rgba(15, 15, 25, 0.09);
@@ -1130,6 +1122,21 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --sidebar-ring: var(--ring);
 }
 
+/* Every accent color derives from `--primary`, so an accent set on <html> works, and so does one set on a
+   `data-accent` element (a swatch showing its own color). */
+:root,
+[data-accent] {
+    /* Text on an accent fill is near-black or near-white, whichever reads better; both hold the same contrast at about
+       oklch L 0.578. */
+    --primary-foreground: oklch(from var(--primary) calc(0.205 + 0.78 * clamp(0, (0.578 - l) * 1000, 1)) 0 0);
+    /* One step away from the nearer end of the lightness scale, so hover shows on any accent, white or black too. */
+    --primary-hover: oklch(from var(--primary) calc(l + 0.06 - 0.12 * clamp(0, (l - 0.5) * 1000, 1)) c h);
+    /* Accent text stays dark enough to read on the light page, however light the accent. */
+    --primary-ink: oklch(from var(--primary) min(l, 0.5) c h);
+    --primary-tint: oklch(from var(--primary-ink) l c h / 0.11);
+    --ring: oklch(from var(--primary-ink) calc(l + (1 - l) * 0.63) c h);
+}
+
 .dark {
     --background: #18191c;
     --foreground: #f2f3f5;
@@ -1138,9 +1145,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --popover: #1f2024;
     --popover-foreground: #f2f3f5;
     --primary: oklch(0.922 0 0);
-    /* Accent text stays light enough to read on the dark page, however dark the accent. */
-    --primary-ink: oklch(from var(--primary) max(l, 0.75) c h);
-    --primary-tint: oklch(from var(--primary-ink) l c h / 0.15);
     --secondary: #28292e;
     --secondary-foreground: #f2f3f5;
     --muted: rgba(255, 255, 255, 0.075);
@@ -1149,7 +1153,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --accent: rgba(255, 255, 255, 0.075);
     --accent-foreground: #f2f3f5;
     --surface-2: #28292e;
-    --primary-hover: oklch(from var(--primary) calc(l + 0.05) c h);
     --destructive-tint: rgba(255, 107, 107, 0.12);
     --destructive: #ff6b6b;
     --success: #4cb782;
@@ -1157,7 +1160,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --border: rgba(255, 255, 255, 0.09);
     --rule-strong: rgba(255, 255, 255, 0.2);
     --input: rgba(255, 255, 255, 0.09);
-    --ring: oklch(from var(--primary-ink) calc(l * 0.6) c h);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
@@ -1176,6 +1178,14 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     /* The text red (`--destructive`) is too light to carry white text: this one holds 4.5:1 against it. */
     --destructive-fill: #d63838;
     --on-destructive: #ffffff;
+}
+
+.dark,
+.dark [data-accent] {
+    /* Accent text stays light enough to read on the dark page, however dark the accent. */
+    --primary-ink: oklch(from var(--primary) max(l, 0.75) c h);
+    --primary-tint: oklch(from var(--primary-ink) l c h / 0.15);
+    --ring: oklch(from var(--primary-ink) calc(l * 0.6) c h);
 }
 
 @layer base {
