@@ -158,7 +158,6 @@ export const spacingTokens = [
   "drawer-height",
   "dialog-top",
   "confirm-top",
-  "dialog-top-phone",
   "dialog-gutter",
   "dialog-gutter-phone",
   "dialog-head",
