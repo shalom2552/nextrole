@@ -16,4 +16,4 @@ export const settings = pgTable(
 );
 
 export const organizations = apiEntityParts.organizations.table;
-export const organizationsKindsLinks = apiEntityParts.organizations.link("kinds");
+export const organizationsKindLinks = apiEntityParts.organizations.link("kind");

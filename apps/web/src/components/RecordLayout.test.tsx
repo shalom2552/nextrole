@@ -84,8 +84,8 @@ test("the header's actions sit after the name, primary first and the more menu l
 test("a typed fact is marked so a dot parts it from the typed fact before; a choice is not", () => {
   render(
     <>
-      <RecordFact label="Kinds" htmlFor="kinds">
-        <button type="button" id="kinds">Employer</button>
+      <RecordFact label="Kind" htmlFor="kind">
+        <button type="button" id="kind">Employer</button>
       </RecordFact>
       <RecordFact label="Location" htmlFor="location" typed>
         <input id="location" />
@@ -93,6 +93,6 @@ test("a typed fact is marked so a dot parts it from the typed fact before; a cho
     </>,
   );
 
-  expect(screen.getByRole("button", { name: "Kinds" }).closest("[data-slot=record-fact]")?.hasAttribute("data-typed")).toBe(false);
+  expect(screen.getByRole("button", { name: "Kind" }).closest("[data-slot=record-fact]")?.hasAttribute("data-typed")).toBe(false);
   expect(screen.getByRole("textbox", { name: "Location" }).closest("[data-slot=record-fact]")?.hasAttribute("data-typed")).toBe(true);
 });

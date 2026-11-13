@@ -216,7 +216,7 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-11 · Status: accepted
 - Each field kind has one parser (shared), one storage part (api) and one control and list cell (web); one api (`/api/entities/:slug`) and one set of list, new and record pages serve every type. A type adds only its registry entry, tables and icon. (user)
 - Why: the list toolkit, custom fields (decisions D14), search and export all read the registry, so per-type code would be rebuilt into this anyway.
-- A multi option field is a link table named `<type>_<field>_links`. Why: `<type>_<field>` (`organizations_kinds`) reads like the option list's own table (`organization_kinds`). (user)
+- A multi option field is a link table named `<type>_<field>_links`. Why: `<type>_<field>` (`organizations_kind`) reads like the option list's own table (`organization_kinds`). (user)
 - Rejected: hand-written table, routes and pages per entity, because Contacts, Applications and the rest would repeat them. (user)
 
 ## D33 Field kinds ship complete now; relation arrives with its picker

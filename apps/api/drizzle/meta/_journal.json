@@ -92,6 +92,13 @@
       "when": 1794533915804,
       "tag": "0012_organization_types_to_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794534536105,
+      "tag": "0013_organization_kinds_field_to_kind",
+      "breakpoints": true
     }
   ]
 }

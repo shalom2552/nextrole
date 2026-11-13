@@ -49,3 +49,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-13] work | Organization types renamed to Organization kinds
 - glossary, decisions D-entries on option lists, link table names and list colors say "kind" (user approved the rename).
+
+## [2026-11-13] work | Organization field is Kind, singular
+- field key and label `kind`; link table `organizations_kind_links`; the list keeps plural names (user).

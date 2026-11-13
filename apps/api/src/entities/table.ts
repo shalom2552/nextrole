@@ -19,7 +19,7 @@ function entityTable(type: EntityType, lists: OptionLists): EntityTable {
 }
 
 // One row per option a record holds in a multi option field. Named `<type>_<field>_links`, so it never reads
-// like the option list's own table (`organizations_kinds_links` beside `organization_kinds`).
+// like the option list's own table (`organizations_kind_links` beside `organization_kinds`).
 function optionLinkTable(type: EntityType, field: FieldOfKind<"multiOption">, records: EntityTable, lists: OptionLists) {
   const name = `${entityTableName(type)}_${snakeCase(field.key)}_links`;
   return pgTable(
