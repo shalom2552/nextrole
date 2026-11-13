@@ -358,7 +358,7 @@ Date: 2026-11-12 · Status: accepted
 - One `Nav` (`apps/web/src/shell/nav.ts`) feeds the sidebar, the tab bar and the sheet; adding a tab is `phoneTab: true` on an entry. Why: the user wants new tabs to plug in with one entry. (user)
 - Only destinations that have a page link: Dashboard, Calendar, Pipeline as tabs. The design reference's Planner tab, profile row, theme switch, search, counts and Log stay out until built.
 - The tab keeps the sidebar's name ("Dashboard", not the design reference's "Home"), so one page has one name.
-- The page stays the document's scroller below `md` (decisions D46): the bar is fixed, the page ends `--spacing-tab-bar-clear` above the window's edge, and toasts sit above the bar. The bar pads the bottom safe area; `env(safe-area-inset-bottom)` reads 0 until the viewport meta in `apps/web/index.html` gets `viewport-fit=cover`, not set today.
+- The page stays the document's scroller below `md` (decisions D46): the bar is fixed, the page ends `--spacing-tab-bar-clear` above the window's edge, and toasts sit above the bar. The bar pads the bottom safe area; `env(safe-area-inset-bottom)` needs `viewport-fit=cover` in the viewport meta of `apps/web/index.html`.
 - Why: the design reference does it this way; the user chose to build it on 2026-11-12. (user)
 - Rejected: keeping the sidebar sheet behind a page bar button as well, because the More sheet already reaches every entry and two ways into the same nav compete.
 
