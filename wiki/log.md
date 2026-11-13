@@ -78,4 +78,4 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-13] work | Round 10 deletes, clearing, accent, settings, phone dialogs
 - Record delete always confirms (shared `ConfirmDialog`), Undo after. Single pickers get "None", dates a clear button.
 - Accent derived from `--primary`; Settings > Appearance picks one of 8 swatches (migration 0017). Settings sections are sub-routes (decisions D64). Config pages scroll the main area or document, not the card.
-- Phone: confirmations centered, form dialogs a bottom drawer. Open: D38 says desktop dialogs centered, code hangs them near the top.
+- Phone: confirmations centered, form dialogs a bottom drawer. D38 now says desktop dialogs hang near the top, as built (user approved).
