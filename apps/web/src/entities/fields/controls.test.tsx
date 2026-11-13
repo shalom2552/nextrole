@@ -26,3 +26,9 @@ test("a text field turns autofill off", () => {
   render(<TextControl id="name" name="organizations-name" field={{ key: "name", label: "Name", kind: "text" }} value={null} invalid={false} onChange={noop} />);
   expect(screen.getByRole("textbox").getAttribute("autocomplete")).toBe("off");
 });
+
+test("a website's open button sits after its box, not inside it", () => {
+  render(<UrlControl id="site" name="organizations-website" field={{ key: "website", label: "Website", kind: "url" }} value="https://acme.com" invalid={false} onChange={noop} />);
+  const open = screen.getByRole("link", { name: "Open Website" });
+  expect(screen.getByRole("textbox").nextElementSibling).toBe(open);
+});

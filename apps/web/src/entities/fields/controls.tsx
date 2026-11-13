@@ -1,13 +1,15 @@
 import { type DeclaredFieldKind, type FieldOfKind, optionListDefinition, parseFieldValue, type RichTextDoc } from "@jobtracker/shared";
 import { ExternalLinkIcon, MailIcon, PhoneIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { type ReactElement, useState } from "react";
+import { type ChangeEvent, type ReactElement, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Textarea } from "@/components/ui/textarea";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { nativeInput } from "../../components/native-input";
+import { useBelow } from "../../hooks/use-below";
 import { OptionPicker } from "../../option-lists/OptionPicker";
 import { bareUrl, contactHref } from "./href";
 
@@ -139,37 +141,55 @@ interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone">
   action: string;
 }
 
-// A text input with a button that opens the address (site, mail, call) once it is valid.
+// A text input with a button that opens the address (site, mail, call) once it is valid: after the box, as in the
+// design, but inside it on phones, where the user prefers it.
 function ContactInput({ id, name, field, value, invalid, placeholder, describedBy, inPlace, onChange, native, icon: Icon, action }: ContactInputProps) {
   const [focused, setFocused] = useState(false);
+  const phone = useBelow("md");
   const parsed = parseFieldValue(field, value);
   const href = parsed.ok && typeof parsed.value === "string" ? contactHref(field.kind, parsed.value) : null;
   const short = inPlace && !focused && href !== null && field.kind === "url";
+  const inputProps = {
+    id,
+    name,
+    ...native,
+    placeholder,
+    value: short ? bareUrl(href) : asText(value),
+    title: short ? href : undefined,
+    onFocus: () => setFocused(true),
+    onBlur: () => setFocused(false),
+    "aria-invalid": invalid || undefined,
+    "aria-describedby": describedBy,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(fromText(event.target.value)),
+  };
+  const link = href && (
+    <a href={href} target={field.kind === "url" ? "_blank" : undefined} rel="noreferrer">
+      <Icon />
+    </a>
+  );
+  if (phone) {
+    return (
+      <InputGroup>
+        <InputGroupInput {...inputProps} />
+        {link && (
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton asChild size="icon-xs" aria-label={`${action} ${field.label}`}>
+              {link}
+            </InputGroupButton>
+          </InputGroupAddon>
+        )}
+      </InputGroup>
+    );
+  }
   return (
-    <InputGroup>
-      <InputGroupInput
-        id={id}
-        name={name}
-        {...native}
-        placeholder={placeholder}
-        value={short ? bareUrl(href) : asText(value)}
-        title={short ? href : undefined}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        onChange={(event) => onChange(fromText(event.target.value))}
-      />
-      {href && (
-        <InputGroupAddon align="inline-end">
-          <InputGroupButton asChild size="icon-xs" aria-label={`${action} ${field.label}`}>
-            <a href={href} target={field.kind === "url" ? "_blank" : undefined} rel="noreferrer">
-              <Icon />
-            </a>
-          </InputGroupButton>
-        </InputGroupAddon>
+    <div data-slot="contact-input" className="flex min-w-0 items-center gap-inline">
+      <Input {...inputProps} className="min-w-0 flex-1" />
+      {link && (
+        <Button asChild variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground" aria-label={`${action} ${field.label}`}>
+          {link}
+        </Button>
       )}
-    </InputGroup>
+    </div>
   );
 }
 

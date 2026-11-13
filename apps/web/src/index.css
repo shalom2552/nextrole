@@ -233,8 +233,9 @@
     --spacing-property-gap: 0.5rem;
     --spacing-property: 2rem;
     --spacing-related-card: 20rem;
-    /* The type icon beside a record's name. */
-    --spacing-tile: 3rem;
+    /* The type icon beside a record's name, as tall as the name (its box's two 1px borders included) and the facts line
+       under it. */
+    --spacing-tile: calc(var(--text-record-title) * var(--text-record-title--line-height) + 2px + var(--spacing-record-facts) + var(--spacing-choice));
     --spacing-tile-icon: 1.375rem;
     --radius-tile: 0.625rem;
     /* Option badges: height, side padding, corner. */
@@ -430,11 +431,13 @@
     @variant max-sm {
         --spacing-option-badge: 0rem;
     }
-    /* A phone's page title reads a step larger, as its bar holds less, a record's name a step smaller, and its toasts
-       sit above its tab bar. */
+    /* A phone's page title reads a step larger, as its bar holds less, a record's name a step smaller, its fields card
+       tighter (leaving its values more room), and its toasts sit above its tab bar. */
     @variant max-md {
         --text-page-title: 0.9375rem;
         --text-record-title: 1rem;
+        --spacing-properties-x: 0.75rem;
+        --spacing-property-label: 5.5rem;
         --spacing-toast-offset: calc(var(--spacing-tab-bar-clear) + 0.75rem);
     }
 }
@@ -756,7 +759,13 @@
 [data-slot="record-facts"] [data-slot="input-group-addon"] {
     padding-right: var(--spacing-fact-x);
 }
-[data-slot="record-facts"] [data-slot="inline-field"]:not(:hover, :focus-within) [data-slot="input-group-addon"] {
+[data-slot="record-facts"] [data-slot="contact-input"] > [data-slot="input"] {
+    flex: 0 1 auto;
+}
+[data-slot="record-facts"] [data-slot="contact-input"] > a {
+    margin-left: calc(var(--spacing-fact-x) + 1px);
+}
+[data-slot="record-facts"] [data-slot="inline-field"]:not(:hover, :focus-within) :is([data-slot="input-group-addon"], [data-slot="contact-input"] > a) {
     display: none;
 }
 [data-slot="record-fact"][data-typed] + [data-slot="record-fact"][data-typed]::before {
