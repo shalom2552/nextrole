@@ -61,15 +61,12 @@ test("Fields & lists opens on its Lists tab: every list but the Palette, with wh
   expect(screen.queryByRole("region", { name: "Palette" })).toBeNull();
 });
 
-test("the Built-in tab has a tab per record type, each with its fields locked", async () => {
+test("the Built-in tab has a locked card of fields per record type", async () => {
   const tabs = await openFields();
   fireEvent.click(within(tabs).getByRole("link", { name: "Built-in" }));
 
   const section = await screen.findByRole("region", { name: "Built-in" });
   expect(window.location.pathname).toBe("/fields/built-in");
-  const types = within(section).getByRole("tablist", { name: "Record types" });
-  expect(within(types).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Organizations6"]);
-  expect(within(types).getByRole("tab", { name: /Organizations/ }).getAttribute("aria-selected")).toBe("true");
   const card = within(section).getByRole("region", { name: "Organization fields" });
   expect(within(card).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
     "NameText",
@@ -98,7 +95,7 @@ test("Palette rows show each color as a control named for its row, never as a he
   expect(within(palette).queryByText(/#[0-9a-f]{6}/i)).toBeNull();
 });
 
-test("a new record type gets its own tab on Built-in with no edit", () => {
+test("a new record type gets its own card on Built-in with no edit", () => {
   const type = (slug: string, singular: string, plural: string, label: string) =>
     defineEntityType({
       slug,
@@ -111,12 +108,10 @@ test("a new record type gets its own tab on Built-in with no edit", () => {
     });
   render(<BuiltInFields types={[type("organizations", "Organization", "Organizations", "Org name"), type("contacts", "Contact", "Contacts", "Full name")]} />);
 
-  expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Organizations1", "Contacts1"]);
-  expect(screen.getByText("Org name")).toBeDefined();
-  fireEvent.click(screen.getByRole("tab", { name: /Contacts/ }));
-  expect(screen.getByRole("region", { name: "Contact fields" })).toBeDefined();
-  expect(screen.getByText("Full name")).toBeDefined();
-  expect(screen.queryByText("Org name")).toBeNull();
+  expect(screen.getAllByRole("region").map((card) => card.getAttribute("aria-labelledby") && card.textContent)).toEqual([
+    "Organization fieldsOrg nameText",
+    "Contact fieldsFull nameText",
+  ]);
 });
 
 test("the bare Fields & lists address opens the first tab", async () => {

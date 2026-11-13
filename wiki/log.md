@@ -63,4 +63,4 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 - ui native-input rule corrected: Chrome ignores autocomplete=off as a type hint; the accessory buttons have no web-side opt-out. Findings in `docs/agents/research/chrome-autofill.md`.
 
 ## [2026-11-13] work | Fields & lists tabs: Lists, Colors, Built-in
-- Built-in is its own tab with a tab per entity type; Lists holds every list; sections carry a description (decisions D63).
+- Built-in is its own tab with a locked card per entity type; Lists holds every list; sections carry a description (decisions D63).

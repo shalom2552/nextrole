@@ -405,9 +405,9 @@ Date: 2026-11-13 · Status: accepted
 - Stored as one boolean setting per list (`optionListColorSettings`, `packages/shared/src/settings/settings.ts`), named from the slug, kept off the Settings page. Why: the settings row is already journaled and typed, and a new list gets its column from `db:generate` with no hand wiring.
 - Rejected: a column on each list's table or a per-list flags table, because each would need its own journaled write path beside settings.
 
-## D63 Fields & lists tabs are Lists, Colors, Built-in; Built-in has a tab per entity type
+## D63 Fields & lists tabs are Lists, Colors, Built-in; Built-in has a card per entity type
 Date: 2026-11-13 · Status: accepted
 - A section per entity type (title: plural label) with a locked, read-only "Built-in fields" card (lock, label, kind), then the lists the type owns. Lists tab: shared lists only. Routes `/fields/fields`, `/fields/lists`, `/fields/colors`. (user)
-- In force (2026-11-13, user feedback on the first layout): tabs are Lists (every list but the Palette), Colors, Built-in, routes `/fields/lists` (first), `/fields/colors`, `/fields/built-in`. Built-in has a segmented tab per entity type from `entityTypes` (plural label and field count), each showing one locked card of that type's fields; a new type appears with no edit. The tab's section carries a short description under its title, like the design. Custom fields (#66) join as their own tab beside Built-in, same per-type tabs.
+- In force (2026-11-13, user feedback on the first layout): tabs are Lists (every list but the Palette), Colors, Built-in, routes `/fields/lists` (first), `/fields/colors`, `/fields/built-in`. Built-in stacks one locked card of fields per entity type from `entityTypes`, no sub-tabs (user: not needed); a new type appears with no edit. Each tab's section has a short description under its title, like the design. Custom fields (#66) join as their own tab beside Built-in.
 - Every field is built-in until custom fields (#66); no add-field control yet.
 - Supersedes: D40
