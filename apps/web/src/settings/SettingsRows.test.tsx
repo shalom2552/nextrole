@@ -1,7 +1,7 @@
 import { defineSettings } from "@jobtracker/shared";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { SettingsCard } from "./SettingsCard";
+import { SettingsRows } from "./SettingsRows";
 
 const definitions = defineSettings({
   quietDays: {
@@ -26,10 +26,9 @@ const definitions = defineSettings({
 });
 const values = { quietDays: 14, weekStartsMonday: true, snapStep: "15" } as const;
 
-function renderCard(onSave = vi.fn(async (_patch: object) => {})) {
+function renderRows(onSave = vi.fn(async (_patch: object) => {})) {
   render(
-    <SettingsCard
-      title="Pipeline"
+    <SettingsRows
       definitions={definitions}
       keys={["quietDays", "weekStartsMonday", "snapStep"]}
       values={values}
@@ -47,9 +46,8 @@ function typeQuietDays(value: string) {
 }
 
 test("shows each setting with its label, description and unit", () => {
-  renderCard();
+  renderRows();
 
-  expect(screen.getByRole("heading", { name: "Pipeline" })).toBeDefined();
   expect(quietDays().value).toBe("14");
   expect(screen.getByText("Waiting on them turns Quiet after this.")).toBeDefined();
   expect(screen.getByText("days")).toBeDefined();
@@ -58,14 +56,14 @@ test("shows each setting with its label, description and unit", () => {
 });
 
 test("has no Save or Cancel button", () => {
-  renderCard();
+  renderRows();
 
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
 });
 
 test("a typed number saves on Enter, that setting alone", async () => {
-  const onSave = renderCard();
+  const onSave = renderRows();
 
   typeQuietDays("21");
   expect(onSave).not.toHaveBeenCalled();
@@ -76,7 +74,7 @@ test("a typed number saves on Enter, that setting alone", async () => {
 });
 
 test("a typed number saves on leaving the field", async () => {
-  const onSave = renderCard();
+  const onSave = renderRows();
 
   typeQuietDays("21");
   quietDays().blur();
@@ -85,7 +83,7 @@ test("a typed number saves on leaving the field", async () => {
 });
 
 test("Escape puts back the saved number", () => {
-  const onSave = renderCard();
+  const onSave = renderRows();
 
   typeQuietDays("21");
   fireEvent.keyDown(quietDays(), { key: "Escape" });
@@ -95,7 +93,7 @@ test("Escape puts back the saved number", () => {
 });
 
 test("a switch saves at once", async () => {
-  const onSave = renderCard();
+  const onSave = renderRows();
 
   fireEvent.click(screen.getByRole("switch", { name: "Week starts on Monday" }));
 
@@ -103,7 +101,7 @@ test("a switch saves at once", async () => {
 });
 
 test("a choice saves at once", async () => {
-  const onSave = renderCard();
+  const onSave = renderRows();
 
   fireEvent.click(screen.getByRole("combobox", { name: "Snap step" }));
   fireEvent.click(await screen.findByRole("option", { name: "30 minutes" }));
@@ -112,7 +110,7 @@ test("a choice saves at once", async () => {
 });
 
 test("an invalid value is shown on its field and nothing is saved", async () => {
-  const onSave = renderCard();
+  const onSave = renderRows();
 
   typeQuietDays("0");
   fireEvent.keyDown(quietDays(), { key: "Enter" });
@@ -123,7 +121,7 @@ test("an invalid value is shown on its field and nothing is saved", async () => 
 });
 
 test("a failed save keeps the edit and shows why", async () => {
-  renderCard(vi.fn(async () => Promise.reject(new Error("Server is down."))));
+  renderRows(vi.fn(async () => Promise.reject(new Error("Server is down."))));
 
   typeQuietDays("20");
   fireEvent.keyDown(quietDays(), { key: "Enter" });

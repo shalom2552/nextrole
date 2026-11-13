@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Page, PageSection } from "../components/Page";
 import { useSettings, useUpdateSettings } from "./api";
 import { type SettingsSectionLayout, settingsLayout } from "./layout";
-import { SettingsCard } from "./SettingsCard";
+import { SettingsRows } from "./SettingsRows";
 
 export function SettingsPage() {
   const settings = useSettings();
@@ -34,16 +34,12 @@ function SettingsSection({ section, settings }: SettingsSectionProps) {
 
   return (
     <PageSection id={section.id} title={section.title}>
-      {section.cards.map((card) => (
-        <SettingsCard
-          key={card.id}
-          title={card.title}
-          definitions={settingDefinitions}
-          keys={card.keys}
-          values={settings}
-          onSave={(patch) => update.mutateAsync(patch)}
-        />
-      ))}
+      <SettingsRows
+        definitions={settingDefinitions}
+        keys={section.keys}
+        values={settings}
+        onSave={(patch) => update.mutateAsync(patch)}
+      />
     </PageSection>
   );
 }

@@ -42,9 +42,13 @@
     --text-record-title--font-weight: 600;
     --text-record-title--letter-spacing: -0.015em;
     --text-section-title: 1.125rem;
-    --text-section-title--line-height: 1.5rem;
+    --text-section-title--line-height: 1.45;
     --text-section-title--font-weight: 600;
     --text-section-title--letter-spacing: -0.01em;
+    /* A setting's name in its row on Settings. */
+    --text-setting-title: 0.84375rem;
+    --text-setting-title--line-height: 1.45;
+    --text-setting-title--font-weight: 600;
     --text-card-title: 0.8125rem;
     --text-card-title--line-height: 1.25rem;
     --text-card-title--font-weight: 600;
@@ -131,6 +135,9 @@
     /* An Option list row (`OptionListRows`): the gap between its columns, its least height, and its own padding above
        and below, at its start (the add input's too) and at its end (rows run edge to edge, ruled apart). */
     --spacing-option-columns: 0.625rem;
+    /* A setting's row on Settings: the gap between its name and its control, and its least height. */
+    --spacing-setting-columns: 0.625rem;
+    --spacing-setting-row: 2.625rem;
     --spacing-option-row: 2.625rem;
     --spacing-option-row-y: 0.25rem;
     --spacing-option-row-x: 0.75rem;

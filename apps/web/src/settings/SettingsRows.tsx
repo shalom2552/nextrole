@@ -5,23 +5,21 @@ import {
   type SettingsOf,
   type SettingsPatchOf,
 } from "@jobtracker/shared";
-import { Fragment, type ReactElement } from "react";
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field";
+import type { ReactElement } from "react";
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { InlineField } from "../components/InlineField";
-import { TitledCard } from "../components/TitledCard";
 import { controlByKind, saveOnByKind } from "./controls/controls";
 import type { ControlProps } from "./controls/types";
 
-interface SettingsCardProps<D extends SettingDefinitions> {
-  title: string;
+interface SettingsRowsProps<D extends SettingDefinitions> {
   definitions: D;
   keys: readonly (keyof D & string)[];
   values: SettingsOf<D>;
   onSave: (patch: SettingsPatchOf<D>) => Promise<unknown>;
 }
 
-// A group of settings, each saved on its own when changed.
-export function SettingsCard<D extends SettingDefinitions>({ title, definitions, keys, values, onSave }: SettingsCardProps<D>) {
+// Settings as rows, each saved on its own when changed.
+export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, values, onSave }: SettingsRowsProps<D>) {
   async function save(key: string, value: unknown) {
     const patch = parseSettingsPatch(definitions, { [key]: value });
     if (!patch.ok) return patch.errors[key] ?? patch.message;
@@ -30,21 +28,17 @@ export function SettingsCard<D extends SettingDefinitions>({ title, definitions,
   }
 
   return (
-    <TitledCard title={title} level={3}>
-      <FieldGroup className="gap-fields">
-        {keys.map((key, index) => (
-          <Fragment key={key}>
-            {index > 0 && <FieldSeparator />}
-            <SettingRow
-              settingKey={key}
-              definition={definitions[key] as SettingDefinition}
-              value={values[key]}
-              onSave={(value) => save(key, value)}
-            />
-          </Fragment>
-        ))}
-      </FieldGroup>
-    </TitledCard>
+    <FieldGroup className="gap-cards">
+      {keys.map((key) => (
+        <SettingRow
+          key={key}
+          settingKey={key}
+          definition={definitions[key] as SettingDefinition}
+          value={values[key]}
+          onSave={(value) => save(key, value)}
+        />
+      ))}
+    </FieldGroup>
   );
 }
 
@@ -61,19 +55,26 @@ function SettingRow({ settingKey, definition, value, onSave }: SettingRowProps) 
   const Control = controlByKind[definition.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
 
   return (
-    <Field orientation="responsive">
+    <Field
+      orientation="horizontal"
+      className="min-h-setting-row items-center gap-setting-columns has-[>[data-slot=field-content]]:items-center"
+    >
       <FieldContent>
-        <FieldLabel htmlFor={id} className="text-card-title">
+        <FieldLabel htmlFor={id} className="text-setting-title">
           {definition.label}
         </FieldLabel>
-        {definition.description && <FieldDescription id={descriptionId}>{definition.description}</FieldDescription>}
+        {definition.description && (
+          <FieldDescription id={descriptionId} className="text-help">
+            {definition.description}
+          </FieldDescription>
+        )}
       </FieldContent>
       <InlineField
         id={id}
         value={value}
         saveOn={saveOnByKind[definition.kind]}
         onSave={onSave}
-        className="flex flex-col items-start @md/field-group:items-end @md/field-group:text-right"
+        className="flex shrink-0 flex-col items-end text-right"
       >
         {(control) => (
           <Control

@@ -87,7 +87,7 @@ test("Settings opens from the sidebar, grouped in sections", async () => {
 
   expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeDefined();
   expect(await screen.findByRole("heading", { level: 2, name: "Data" })).toBeDefined();
-  expect(screen.getByRole("heading", { level: 3, name: "Undo history" })).toBeDefined();
+  expect(screen.getByLabelText("Keep undo history")).toBeDefined();
 });
 
 test("every setting but the lists' color switches appears on the page exactly once", async () => {
