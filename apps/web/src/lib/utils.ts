@@ -133,6 +133,7 @@ export const spacingTokens = [
   "menu-pad",
   "picker-list",
   "picker-item",
+  "picker-item-phone",
   "picker-item-x",
   "picker-item-y",
   "choice",

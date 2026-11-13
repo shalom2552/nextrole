@@ -1,4 +1,4 @@
-import type { OptionListDefinition } from "@jobtracker/shared";
+import type { Option, OptionListDefinition } from "@jobtracker/shared";
 import { Command as CommandPrimitive } from "cmdk";
 import { ChevronDownIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
 import { useState } from "react";
@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import { inputName, nativeInput } from "../components/native-input";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
+import { useBelow } from "../hooks/use-below";
 import { useAddOption, useOptionList } from "./api";
 import { OptionListDialogView } from "./OptionListEditor";
 
@@ -43,11 +44,12 @@ function matchesName(_value: string, search: string, keywords?: string[]): numbe
 export function OptionPicker(props: OptionPickerProps) {
   const { definition, label, placeholder = "Choose...", id, describedBy, className } = props;
   const list = useOptionList(definition);
-  const addOption = useAddOption(definition);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const stack = useDialogStack();
-  const [search, setSearch] = useState("");
+  const mobile = useBelow("md");
+  // Inside a dialog the menu stays a popover: a sheet would stack a second overlay on the first.
+  const sheet = mobile && !stack;
 
   const options = list.data ?? [];
   const selected = props.multiple ? props.value : props.value ? [props.value] : [];
@@ -55,6 +57,84 @@ export function OptionPicker(props: OptionPickerProps) {
     .filter((option) => selected.includes(option.id))
     .map((option) => option.name)
     .join(", ");
+
+  const menu = (inSheet: boolean) => <PickerMenu {...props} options={options} touch={mobile} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />;
+
+  // Inside a dialog, the editor is pushed on top of the form, which keeps its draft; elsewhere it opens in its own.
+  function openEditor() {
+    setOpen(false);
+    if (stack) stack.push({ title: definition.title, content: <OptionListDialogView definition={definition} /> });
+    else setEditing(true);
+  }
+
+  const trigger = (
+    <button
+      type="button"
+      onClick={sheet ? () => setOpen(true) : undefined}
+      role="combobox"
+      data-slot="option-picker-trigger"
+      id={id}
+      aria-label={label}
+      aria-describedby={describedBy}
+      aria-expanded={open}
+      title={names || undefined}
+      className={cn(
+        "flex h-picker w-full min-w-0 items-center justify-between gap-icon-label rounded-item border border-input bg-background px-picker-x text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary-tint",
+        className,
+      )}
+    >
+      <span className={cn("min-w-0 truncate", !names && "text-faint")}>{names || placeholder}</span>
+      <ChevronDownIcon className="size-picker-chevron shrink-0" />
+    </button>
+  );
+
+  return (
+    <>
+      {sheet ? (
+        <>
+          {trigger}
+          <ResponsiveDialog open={open} onOpenChange={setOpen} title={label}>
+            <div className="flex min-h-0 flex-1 flex-col p-menu-pad">{menu(true)}</div>
+          </ResponsiveDialog>
+        </>
+      ) : (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+          <PopoverContent
+            data-slot="option-picker"
+            align="start"
+            collisionPadding={pageGutter()}
+            className="w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-(--radix-popover-content-available-height) gap-0 rounded-menu p-menu-pad ring-0"
+          >
+            {menu(false)}
+          </PopoverContent>
+        </Popover>
+      )}
+      {!stack && !sheet && (
+        <ResponsiveDialog open={editing} onOpenChange={setEditing} title={definition.title}>
+          <OptionListDialogView definition={definition} />
+        </ResponsiveDialog>
+      )}
+    </>
+  );
+}
+
+type PickerMenuProps = OptionPickerProps & {
+  options: Option[];
+  touch: boolean;
+  close: () => void;
+  // Absent in the phone's sheet, which is its own dialog and so pushes the editor onto its own stack.
+  onEdit?: () => void;
+};
+
+function PickerMenu(props: PickerMenuProps) {
+  const { definition, label, options, touch, close, onEdit } = props;
+  const addOption = useAddOption(definition);
+  const stack = useDialogStack();
+  const [search, setSearch] = useState("");
+  const item = cn(pickerItem, touch && "min-h-picker-item-phone");
+
+  const selected = props.multiple ? props.value : props.value ? [props.value] : [];
   const typed = search.trim();
   const searchable = options.length > searchFrom;
   const canCreate = searchable && typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
@@ -66,14 +146,7 @@ export function OptionPicker(props: OptionPickerProps) {
       return;
     }
     props.onChange(id);
-    setOpen(false);
-  }
-
-  // Inside a dialog, the editor is pushed on top of the form, which keeps its draft; elsewhere it opens in its own.
-  function openEditor() {
-    setOpen(false);
-    if (stack) stack.push({ title: definition.title, content: <OptionListDialogView definition={definition} /> });
-    else setEditing(true);
+    close();
   }
 
   async function create() {
@@ -86,104 +159,66 @@ export function OptionPicker(props: OptionPickerProps) {
     }
   }
 
+  function edit() {
+    if (onEdit) onEdit();
+    else stack?.push({ title: definition.title, content: <OptionListDialogView definition={definition} /> });
+  }
+
   return (
-    <>
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (!next) setSearch("");
-        }}
-      >
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            role="combobox"
-            data-slot="option-picker-trigger"
-            id={id}
-            aria-label={label}
-            aria-describedby={describedBy}
-            aria-expanded={open}
-            title={names || undefined}
-            className={cn(
-              "flex h-picker w-full min-w-0 items-center justify-between gap-icon-label rounded-item border border-input bg-background px-picker-x text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary-tint",
-              className,
-            )}
-          >
-            <span className={cn("min-w-0 truncate", !names && "text-faint")}>{names || placeholder}</span>
-            <ChevronDownIcon className="size-picker-chevron shrink-0" />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent
-          data-slot="option-picker"
-          align="start"
-          collisionPadding={pageGutter()}
-          className="w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-(--radix-popover-content-available-height) gap-0 rounded-menu p-menu-pad ring-0"
-        >
-          <Command filter={matchesName} className="min-h-0 rounded-none! bg-transparent p-0">
-            {searchable && (
-              <CommandPrimitive.Input
-                {...nativeInput.search}
-                name={inputName(definition.slug, "search")}
-                aria-label={`Search ${label}`}
-                value={search}
-                onValueChange={setSearch}
-                placeholder="Search or create"
-                className="mb-menu-pad h-picker w-full min-w-0 rounded-item border border-input bg-background px-picker-x text-base outline-none transition-colors placeholder:text-faint focus:border-primary focus:ring-3 focus:ring-primary-tint md:text-body"
-              />
-            )}
-            <CommandList className="max-h-picker-list min-h-0 scroll-py-0">
-              {searchable && !canCreate && <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>}
-              {!props.multiple && search === "" && (
-                <CommandItem value="none" data-checked={props.value === null} onSelect={() => choose(null)} className={pickerItem}>
-                  <span className="min-w-0 truncate text-faint">None</span>
-                </CommandItem>
-              )}
-              {options.map((option) => (
-                <CommandItem
-                  key={option.id}
-                  value={option.id}
-                  keywords={[option.name]}
-                  data-checked={selected.includes(option.id)}
-                  onSelect={() => choose(option.id)}
-                  className={pickerItem}
-                >
-                  <span className="min-w-0 truncate">{option.name}</span>
-                </CommandItem>
-              ))}
-              {canCreate && (
-                <CommandItem
-                  forceMount
-                  value="create"
-                  onSelect={create}
-                  disabled={addOption.isPending}
-                  className={cn(pickerItem, "text-primary-ink data-selected:text-primary-ink")}
-                >
-                  <PlusIcon className="size-icon opacity-menu-icon" />
-                  <span className="min-w-0 truncate">
-                    Create “{typed}”
-                  </span>
-                </CommandItem>
-              )}
-            </CommandList>
-            <div className="-mx-menu-pad my-menu-pad h-px bg-border" />
-            <button
-              type="button"
-              onClick={openEditor}
-              className={cn(pickerItem, "flex w-full items-center text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted")}
-            >
-              <SlidersHorizontalIcon className="size-icon opacity-menu-icon" />
-              <span className="min-w-0 truncate">Edit list</span>
-            </button>
-          </Command>
-        </PopoverContent>
-      </Popover>
-      {!stack && (
-        <ResponsiveDialog open={editing} onOpenChange={setEditing} title={definition.title}>
-          <OptionListDialogView definition={definition} />
-        </ResponsiveDialog>
+    <Command filter={matchesName} className="min-h-0 rounded-none! bg-transparent p-0">
+      {searchable && (
+        <CommandPrimitive.Input
+          {...nativeInput.search}
+          name={inputName(definition.slug, "search")}
+          aria-label={`Search ${label}`}
+          value={search}
+          onValueChange={setSearch}
+          placeholder="Search or create"
+          className="mb-menu-pad h-picker w-full min-w-0 rounded-item border border-input bg-background px-picker-x text-base outline-none transition-colors placeholder:text-faint focus:border-primary focus:ring-3 focus:ring-primary-tint md:text-body"
+        />
       )}
-    </>
+      <CommandList className={cn("min-h-0 scroll-py-0", !touch && "max-h-picker-list")}>
+        {searchable && !canCreate && <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>}
+        {!props.multiple && search === "" && (
+          <CommandItem value="none" data-checked={props.value === null} onSelect={() => choose(null)} className={item}>
+            <span className="min-w-0 truncate text-faint">None</span>
+          </CommandItem>
+        )}
+        {options.map((option) => (
+          <CommandItem
+            key={option.id}
+            value={option.id}
+            keywords={[option.name]}
+            data-checked={selected.includes(option.id)}
+            onSelect={() => choose(option.id)}
+            className={item}
+          >
+            <span className="min-w-0 truncate">{option.name}</span>
+          </CommandItem>
+        ))}
+        {canCreate && (
+          <CommandItem
+            forceMount
+            value="create"
+            onSelect={create}
+            disabled={addOption.isPending}
+            className={cn(item, "text-primary-ink data-selected:text-primary-ink")}
+          >
+            <PlusIcon className="size-icon opacity-menu-icon" />
+            <span className="min-w-0 truncate">Create “{typed}”</span>
+          </CommandItem>
+        )}
+      </CommandList>
+      <div className="-mx-menu-pad my-menu-pad h-px bg-border" />
+      <button
+        type="button"
+        onClick={edit}
+        className={cn(item, "flex w-full items-center text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted")}
+      >
+        <SlidersHorizontalIcon className="size-icon opacity-menu-icon" />
+        <span className="min-w-0 truncate">Edit list</span>
+      </button>
+    </Command>
   );
 }
 

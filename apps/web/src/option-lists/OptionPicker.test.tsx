@@ -259,3 +259,22 @@ test("a multi option picker has no None", async () => {
 
   expect(within(list).queryByRole("option", { name: "None" })).toBeNull();
 });
+
+test("on a phone the menu is a sheet, and Edit list pushes the editor onto it with a way back", async () => {
+  const desktopWidth = window.innerWidth;
+  window.innerWidth = 500;
+  try {
+    renderInApp(SinglePicker);
+
+    fireEvent.click(await screen.findByRole("combobox", { name: "Work mode" }));
+    const sheet = await screen.findByRole("dialog", { name: "Work mode" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Edit list" }));
+    expect(await screen.findByRole("dialog", { name: "Work modes" })).toBe(sheet);
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "Back" }));
+    expect(await screen.findByRole("dialog", { name: "Work mode" })).toBe(sheet);
+    expect(within(sheet).getByRole("option", { name: "Remote" })).toBeDefined();
+  } finally {
+    window.innerWidth = desktopWidth;
+  }
+});

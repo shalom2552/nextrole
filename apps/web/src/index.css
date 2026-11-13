@@ -268,7 +268,7 @@
     /* An option picker (`OptionPicker`): its box and the search field atop its menu, height and side padding, and the
        box's chevron; the menu's least and greatest width (it follows its box between them), its padding (and the gap
        under the search), its list's greatest height (seven and a half rows, so the cut row shows it scrolls) and corner;
-       a row's least height, padding and corner, which the box and search share. */
+       a row's least height, padding and corner, which the box and search share; a row's least height in the phone's sheet. */
     --spacing-picker: var(--spacing-input);
     --spacing-picker-x: 0.625rem;
     --spacing-picker-chevron: 0.8125rem;
@@ -279,6 +279,7 @@
     --spacing-picker-list: calc(var(--spacing-picker-item) * 5.5);
     --radius-menu: 0.625rem;
     --spacing-picker-item: 1.875rem;
+    --spacing-picker-item-phone: 2.75rem;
     --spacing-picker-item-x: 0.5rem;
     --spacing-picker-item-y: 0.25rem;
     --radius-item: 0.375rem;
