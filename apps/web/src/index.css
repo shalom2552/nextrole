@@ -338,7 +338,7 @@
     /* A record list's frame and an editor's frame: the rich-text frame. */
     --radius-frame: 0.5rem;
     /* Toasts: the gap to the window's bottom edge, the toast's padding and radius, and its Undo button's. */
-    --spacing-toast-offset: 1.5rem;
+    --spacing-toast-offset: calc(1.5rem + var(--spacing-safe-bottom));
     --spacing-toast-x: 0.875rem;
     --spacing-toast-y: 0.5625rem;
     --radius-toast: 0.5625rem;
@@ -356,6 +356,7 @@
     --spacing-tab-icon: 1.25rem;
     --spacing-tab-gap: 0.1875rem;
     --spacing-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --spacing-safe-top: env(safe-area-inset-top, 0px);
     --spacing-tab-bar-clear: calc(var(--spacing-tab-bar) + 2 * var(--spacing-tab-bar-y) + 1px + var(--spacing-safe-bottom));
     /* The More sheet: side padding, the gap above its grid, bottom padding over the safe area, the gap between
        entries (and an entry's icon to its label), and an entry's padding and corner. */

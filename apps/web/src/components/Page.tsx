@@ -43,7 +43,7 @@ export function Page({ title, parent, actions = [], children, ...layout }: PageP
     <>
       <header
         className={cn(
-          "sticky top-0 z-20 flex h-bar shrink-0 items-center gap-buttons border-b bg-background",
+          "sticky top-0 z-20 flex h-[calc(var(--spacing-bar)+var(--spacing-safe-top))] shrink-0 pt-safe-top items-center gap-buttons border-b bg-background",
           parent ? "px-bar-x md:px-page" : "px-page",
         )}
       >
@@ -57,7 +57,7 @@ export function Page({ title, parent, actions = [], children, ...layout }: PageP
         // height above the tab bar. The rail sits beside the panel when the main panel has the room, else above it.
         <div
           data-slot="config-page"
-          className="flex min-h-0 w-full flex-1 flex-col max-md:h-[calc(100dvh-var(--spacing-bar)-var(--spacing-tab-bar-clear))] max-md:flex-none @rail-beside/main:flex-row"
+          className="flex min-h-0 w-full flex-1 flex-col max-md:h-[calc(100dvh-var(--spacing-bar)-var(--spacing-safe-top)-var(--spacing-tab-bar-clear))] max-md:flex-none @rail-beside/main:flex-row"
         >
           <PageNav
             {...layout.nav}

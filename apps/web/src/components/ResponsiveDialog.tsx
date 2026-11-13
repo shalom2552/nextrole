@@ -174,7 +174,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
       {mobile ? (
         // The keyboard resizes the page (`interactive-widget` in index.html), so the drawer needs no repositioning of its own.
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
-          <DrawerContent aria-describedby={undefined} className="max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField}>
+          <DrawerContent aria-describedby={undefined} className="max-h-drawer-height pb-safe-bottom data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField}>
             <DrawerHeader className="h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-left">
               {header}
             </DrawerHeader>
