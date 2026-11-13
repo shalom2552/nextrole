@@ -32,6 +32,7 @@ test("it is one row, does not wrap, and keeps the textbox role", () => {
   render(<Box />);
   expect(box().rows).toBe(1);
   expect(box().getAttribute("wrap")).toBe("off");
+  expect(box().getAttribute("aria-multiline")).toBe("false");
 });
 
 test("Enter submits the form and adds no line break", () => {
@@ -60,6 +61,14 @@ test("Enter while composing text does nothing", () => {
   const onSubmit = vi.fn();
   render(<Box onSubmit={onSubmit} />);
   const notPrevented = fireEvent.keyDown(box(), { key: "Enter", isComposing: true });
+  expect(notPrevented).toBe(true);
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test("Enter that confirms Safari's text composition (keyCode 229) does nothing", () => {
+  const onSubmit = vi.fn();
+  render(<Box onSubmit={onSubmit} />);
+  const notPrevented = fireEvent.keyDown(box(), { key: "Enter", keyCode: 229 });
   expect(notPrevented).toBe(true);
   expect(onSubmit).not.toHaveBeenCalled();
 });
