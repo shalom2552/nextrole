@@ -1,9 +1,10 @@
 import { entityTypes, paletteList } from "@jobtracker/shared";
-import { ListIcon, type LucideIcon, PaletteIcon } from "lucide-react";
+import { ListIcon, type LucideIcon, PaletteIcon, TextCursorInputIcon } from "lucide-react";
 import type { ReactElement } from "react";
 import { Page, PageSection } from "../components/Page";
+import { BuiltInFields } from "./BuiltInFields";
 import { OptionListEditor } from "./OptionListEditor";
-import { type ListsSection, listsSections } from "./sections";
+import { type FieldsSection, fieldsSections, sharedLists } from "./sections";
 
 export interface FieldsTab {
   slug: string;
@@ -15,7 +16,8 @@ export interface FieldsTab {
 export const fieldsBasePath = "/fields";
 
 export const fieldsTabs: readonly [FieldsTab, ...FieldsTab[]] = [
-  { slug: "lists", label: "Lists", icon: ListIcon, Content: OptionListsTab },
+  { slug: "fields", label: "Fields", icon: TextCursorInputIcon, Content: EntitiesTab },
+  { slug: "lists", label: "Lists", icon: ListIcon, Content: ListsTab },
   { slug: "colors", label: "Colors", icon: PaletteIcon, Content: ColorsTab },
 ];
 
@@ -33,20 +35,31 @@ export function FieldsPage({ tab }: { tab: FieldsTab }) {
   );
 }
 
-function OptionListsTab() {
+function EntitiesTab() {
   return (
     <>
-      {listsSections(entityTypes).map((section) => (
-        <ListsSectionCards key={section.id} section={section} />
+      {fieldsSections(entityTypes).map((section) => (
+        <EntityFields key={section.id} section={section} />
       ))}
     </>
   );
 }
 
-function ListsSectionCards({ section }: { section: ListsSection }) {
+function EntityFields({ section }: { section: FieldsSection }) {
   return (
     <PageSection id={section.id} title={section.title}>
+      <BuiltInFields fields={section.fields} />
       {section.lists.map((definition) => (
+        <OptionListEditor key={definition.slug} definition={definition} />
+      ))}
+    </PageSection>
+  );
+}
+
+function ListsTab() {
+  return (
+    <PageSection id="shared" title="Shared lists">
+      {sharedLists().map((definition) => (
         <OptionListEditor key={definition.slug} definition={definition} />
       ))}
     </PageSection>

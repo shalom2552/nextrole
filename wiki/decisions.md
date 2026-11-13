@@ -258,7 +258,7 @@ Date: 2026-11-12 · Status: accepted
 - Rejected: one wider width for every page, because inputs and lines of text get too long. (user)
 
 ## D40 The Fields & lists page is tabs by kind; each tab's sections come from the registry
-Date: 2026-11-12 · Status: accepted
+Date: 2026-11-12 · Status: superseded by D63
 - Tabs "Lists" and "Colors" (the Palette), "Fields" with #66; each a sub-route, the page's own path opens the first. (user)
 - The Lists tab has a section per entity type with the lists it owns (`owner` on the list definition), then a Shared lists section for lists no type owns (Locations; a person could use it later). (user) Why: a new type or list shows up with no layout edit.
 - Rejected: one tab per entity type. (user)
@@ -404,3 +404,9 @@ Date: 2026-11-13 · Status: accepted
 - The switch sits in the list card's header, labeled "Color"; Ctrl+Z undoes it like any change. (user)
 - Stored as one boolean setting per list (`optionListColorSettings`, `packages/shared/src/settings/settings.ts`), named from the slug, kept off the Settings page. Why: the settings row is already journaled and typed, and a new list gets its column from `db:generate` with no hand wiring.
 - Rejected: a column on each list's table or a per-list flags table, because each would need its own journaled write path beside settings.
+
+## D63 Fields & lists tabs are Fields, Lists, Colors; Fields shows each type's built-in fields with the lists it owns
+Date: 2026-11-13 · Status: accepted
+- A section per entity type (title: plural label) with a locked, read-only "Built-in fields" card (lock, label, kind), then the lists the type owns. Lists tab: shared lists only. Routes `/fields/fields`, `/fields/lists`, `/fields/colors`. (user)
+- Every field is built-in until custom fields (#66); no add-field control yet.
+- Supersedes: D40

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
-import { listsSections } from "./sections";
+import { fieldsSections, sharedLists } from "./sections";
 
 let api: ReturnType<typeof fakeOptionListsApi>;
 
@@ -46,17 +46,38 @@ const names = (card: HTMLElement) =>
     .getAllByRole("textbox", { name: "Name" })
     .map((input) => (input as HTMLInputElement).value);
 
-test("Fields & lists opens on its Lists tab, a section per entity type with its own lists, then Shared lists", async () => {
+test("Fields & lists opens on its Fields tab: a section per entity type, built-in fields locked, then the lists the type owns", async () => {
   const tabs = await openFields();
 
   expect(screen.getByRole("heading", { level: 1, name: "Fields & lists" })).toBeDefined();
-  expect(window.location.pathname).toBe("/fields/lists");
-  expect(within(tabs).getByRole("link", { name: "Lists" }).getAttribute("aria-current")).toBe("page");
+  expect(window.location.pathname).toBe("/fields/fields");
+  expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Fields", "Lists", "Colors"]);
+  expect(within(tabs).getByRole("link", { name: "Fields" }).getAttribute("aria-current")).toBe("page");
   const section = screen.getByRole("region", { name: "Organizations" });
+  const builtIn = within(section).getByRole("region", { name: "Built-in fields" });
+  expect(within(builtIn).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    "NameText",
+    "KindOption",
+    "WebsiteLink",
+    "LinkedIn pageLink",
+    "LocationOption",
+    "NotesRich text",
+  ]);
+  expect(builtIn.querySelectorAll("svg.lucide-lock")).toHaveLength(6);
+  expect(within(builtIn).queryByRole("textbox")).toBeNull();
   expect(within(section).getByRole("region", { name: "Organization kinds" })).toBeDefined();
-  expect(within(screen.getByRole("region", { name: "Shared lists" })).getByRole("region", { name: "Locations" })).toBeDefined();
   expect(within(section).queryByRole("region", { name: "Locations" })).toBeNull();
   expect(screen.queryByRole("region", { name: "Palette" })).toBeNull();
+});
+
+test("the Lists tab holds the shared lists", async () => {
+  const tabs = await openFields();
+  fireEvent.click(within(tabs).getByRole("link", { name: "Lists" }));
+
+  const shared = await screen.findByRole("region", { name: "Shared lists" });
+  expect(window.location.pathname).toBe("/fields/lists");
+  expect(within(shared).getByRole("region", { name: "Locations" })).toBeDefined();
+  expect(screen.queryByRole("region", { name: "Organization kinds" })).toBeNull();
 });
 
 test("the Colors tab holds the Palette and its colors", async () => {
@@ -79,10 +100,10 @@ test("the bare Fields & lists address opens the first tab", async () => {
   render(<App />);
 
   expect(await screen.findByRole("region", { name: "Organization kinds" })).toBeDefined();
-  expect(window.location.pathname).toBe("/fields/lists");
+  expect(window.location.pathname).toBe("/fields/fields");
 });
 
-test("sections come from the registry: a type's own lists, then the shared ones; a type with none has no section", () => {
+test("sections come from the registry: every type has one with its fields and own lists; the shared lists stand apart", () => {
   const type = (slug: string, plural: string) =>
     defineEntityType({
       slug,
@@ -94,20 +115,21 @@ test("sections come from the registry: a type's own lists, then the shared ones;
       capabilities: { taggable: true, linkable: true, inNav: true },
     });
 
-  const sections = listsSections([type("organizations", "Organizations"), type("notes", "Notes")]);
+  const sections = fieldsSections([type("organizations", "Organizations"), type("notes", "Notes")]);
 
-  expect(sections.map((section) => [section.title, section.lists.map((list) => list.slug)])).toEqual([
-    ["Organizations", ["organization-kinds"]],
-    ["Shared lists", ["locations"]],
+  expect(sections.map((section) => [section.title, section.fields.length, section.lists.map((list) => list.slug)])).toEqual([
+    ["Organizations", 1, ["organization-kinds"]],
+    ["Notes", 1, []],
   ]);
+  expect(sharedLists().map((list) => list.slug)).toEqual(["locations"]);
 });
 
-test("every option list is on the page: the Palette on Colors, the rest through a field that uses it", () => {
-  const onLists = listsSections(entityTypes).flatMap((section) => section.lists.map((list) => list.slug));
+test("every option list is on the page: the Palette on Colors, the rest on Fields or Lists", () => {
+  const onPage = [...fieldsSections(entityTypes).flatMap((section) => section.lists), ...sharedLists()].map((list) => list.slug);
 
-  expect([paletteList.slug, ...new Set(onLists)].toSorted()).toEqual(optionLists.map((list) => list.slug).toSorted());
-  expect(onLists).toContain(organizationKindsList.slug);
-  expect(onLists).toContain(locationsList.slug);
+  expect([paletteList.slug, ...new Set(onPage)].toSorted()).toEqual(optionLists.map((list) => list.slug).toSorted());
+  expect(onPage).toContain(organizationKindsList.slug);
+  expect(onPage).toContain(locationsList.slug);
 });
 
 const nameBox = (card: HTMLElement, index: number) => within(card).getAllByRole("textbox", { name: "Name" })[index] as HTMLInputElement;

@@ -55,3 +55,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-13] work | Organization Kind is one option
 - `kind` is a singleOption like `location`; migrations 0014 to 0016 convert and drop `organizations_kind_links`; its undo rows are deleted.
+
+## [2026-11-13] work | Fields & lists tabs: Fields, Lists, Colors
+- Fields tab: per entity type, locked built-in fields then its owned lists; Lists tab: shared lists (decisions D63).
