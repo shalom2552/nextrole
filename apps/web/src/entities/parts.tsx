@@ -7,7 +7,7 @@ import { EntityListPage } from "./EntityListPage";
 import { EntityNewPage } from "./EntityNewPage";
 import { listPath, newPath, recordPath } from "./paths";
 
-export interface WebEntityPart {
+interface WebEntityPart {
   icon: LucideIcon;
 }
 

@@ -32,7 +32,7 @@ interface MultiPickerProps extends PickerBase {
   onChange: (value: string[]) => void;
 }
 
-export type OptionPickerProps = SinglePickerProps | MultiPickerProps;
+type OptionPickerProps = SinglePickerProps | MultiPickerProps;
 
 // Options are found by name only; cmdk's default would also match the id each item is keyed by.
 function matchesName(_value: string, search: string, keywords?: string[]): number {

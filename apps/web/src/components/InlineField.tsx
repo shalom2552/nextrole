@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 export type InlineSaveOn = "commit" | "change";
 
-export interface InlineFieldControl<T> {
+interface InlineFieldControl<T> {
   id: string;
   value: T;
   invalid: boolean;

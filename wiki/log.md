@@ -70,3 +70,7 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-13] work | Round 9d UI consistency
 - One nav item look, one in-place and one form height, field labels faint, left and right safe-area insets (ui Tokens).
+
+## [2026-11-13] work | Round 9e cleanup and scratch-file items
+- Deleted unused `CardSaveFooter`; settings save text in development.md fixed. Open thread: drag handle side. Gotcha: old undo rows (api).
+- ui: `--stroke-icon` stays out of the merger lists; LineInput url clip. index Open: Chrome line confirmed on Android.

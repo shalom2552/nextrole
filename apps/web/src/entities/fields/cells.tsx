@@ -8,7 +8,7 @@ import { useOptionHex } from "../../option-lists/colors";
 import { OptionBadge } from "../../option-lists/OptionBadge";
 import { contactHref, hostname } from "./href";
 
-export interface FieldCellProps<K extends DeclaredFieldKind> {
+interface FieldCellProps<K extends DeclaredFieldKind> {
   field: FieldOfKind<K>;
   value: unknown;
   plain?: boolean;

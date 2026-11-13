@@ -26,7 +26,7 @@ interface AppShellProps {
   nav: Nav;
 }
 
-export type ShellLevel = "phone" | "rail" | "full";
+type ShellLevel = "phone" | "rail" | "full";
 
 export function useShellLevel(): ShellLevel {
   const phone = useBelow("md");

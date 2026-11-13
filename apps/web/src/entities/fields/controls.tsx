@@ -12,7 +12,7 @@ import { nativeInput } from "../../components/native-input";
 import { OptionPicker } from "../../option-lists/OptionPicker";
 import { bareUrl, contactHref } from "./href";
 
-export interface FieldControlProps<K extends DeclaredFieldKind> {
+interface FieldControlProps<K extends DeclaredFieldKind> {
   id: string;
   name: string;
   field: FieldOfKind<K>;

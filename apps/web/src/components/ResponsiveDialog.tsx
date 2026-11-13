@@ -7,7 +7,7 @@ import { useBelow } from "../hooks/use-below";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { UnsavedChangesGuard } from "./UnsavedChangesGuard";
 
-export interface DialogViewContent {
+interface DialogViewContent {
   title: string;
   content: ReactNode;
 }

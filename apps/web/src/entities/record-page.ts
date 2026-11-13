@@ -1,6 +1,6 @@
 import type { EntityType, FieldDefinition } from "@jobtracker/shared";
 
-export interface RecordPageFields {
+interface RecordPageFields {
   name: FieldDefinition;
   facts: FieldDefinition[];
   notes: FieldDefinition | null;

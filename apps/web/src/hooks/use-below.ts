@@ -5,9 +5,9 @@ import { useSyncExternalStore } from "react";
 // every width, a zoomed window's fractional ones included; `window.innerWidth` is rounded and would not.
 export const breakpoints = { sm: "40rem", md: "48rem", lg: "64rem" } as const;
 
-export type Breakpoint = keyof typeof breakpoints;
+type Breakpoint = keyof typeof breakpoints;
 
-export function belowQuery(breakpoint: Breakpoint): string {
+function belowQuery(breakpoint: Breakpoint): string {
   return `(width < ${breakpoints[breakpoint]})`;
 }
 

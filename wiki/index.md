@@ -33,7 +33,8 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 ## Open
 
 - Phase 1 per-entity fields live in the Phase 1 issues. Phases 2 to 5 data models open (#27, #39, #45, #49).
-- UI pass follow-ups: whole-range review of the `design-align` branch not yet run (round 6); one shared dot-trigger for `ColorInput` and PalettePicker.
+- UI pass follow-up: one shared dot-trigger for `ColorInput` and PalettePicker. The whole-range review of `design-align` ran (rounds 6 and 8).
+- Option list drag handle sits at the row's left (picked for convention, round 4k6b); the user's design-parity ask of 2026-11-12 was the right. Keep left or move?
 - App accent color as a user setting (white default, wiki/ui.md Rules): not ticketed yet; fits with #71 theme switch? (user)
-- Chrome Android keyboard buttons (key, card, address): `LineInput` one-row textarea is a workaround (2026-11-13, 05adaf5), losing native url, email and number checks; decimal number, date and picker search still show them. Replace it if a native opt-out appears (`docs/agents/research/chrome-autofill.md`). (user)
+- Chrome Android keyboard buttons (key, card, address): `LineInput` one-row textarea is a workaround (2026-11-13, 05adaf5), losing native url, email and number checks; decimal number, date and picker search still show them. Replace it if a native opt-out appears (`docs/agents/research/chrome-autofill.md`). Confirmed on Android on 2026-11-13: the workaround hides the buttons. (user)
 - What counts as a "significant" choice needing approval? Proposed: new dependency, new module boundary, data model change, new pattern or convention.
