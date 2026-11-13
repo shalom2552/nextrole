@@ -76,7 +76,7 @@ export function EntityRecordView({ type, icon, title, values, actions, onSave, e
       onSave={onSave}
     />
   );
-  const fact = (field: FieldDefinition, placeholder = field.label) => (
+  const fact = (field: FieldDefinition, placeholder = webKindPart(field).placeholder ?? field.label) => (
     <RecordFact key={field.key} label={field.label} htmlFor={`${idPrefix}-${field.key}`} typed={webKindPart(field).saveOn === "commit"}>
       {inline(field, placeholder)}
     </RecordFact>
