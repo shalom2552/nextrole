@@ -175,7 +175,7 @@ test("a color saves when the picker closes on it", async () => {
 test("the add input adds an option on Enter and empties for the next", async () => {
   const palette = await openColors();
   const add = within(palette).getByRole("textbox", { name: "New color" });
-  expect(add.getAttribute("placeholder")).toBe("Add option");
+  expect(add.getAttribute("placeholder")).toBe("Option, Enter to add");
 
   fireEvent.change(add, { target: { value: "Sand" } });
   fireEvent.keyDown(add, { key: "Enter" });
