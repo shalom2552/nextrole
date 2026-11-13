@@ -184,7 +184,6 @@ export function SingleOptionControl({ field, value, placeholder, onChange }: Fie
       definition={optionListDefinition(field.list)}
       label={field.label}
       placeholder={placeholder}
-      editList
       value={typeof value === "string" ? value : null}
       onChange={onChange}
     />
@@ -197,7 +196,6 @@ export function MultiOptionControl({ field, value, placeholder, onChange }: Fiel
       definition={optionListDefinition(field.list)}
       label={field.label}
       placeholder={placeholder}
-      editList
       multiple
       value={Array.isArray(value) ? value : []}
       onChange={onChange}

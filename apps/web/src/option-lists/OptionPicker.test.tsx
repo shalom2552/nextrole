@@ -23,12 +23,31 @@ const modes: Option[] = [
   { id: testId(11), name: "Office", position: 1, color: testPalette[1]?.id as string, extras: {} },
 ];
 
+const cities = defineOptionList({
+  slug: "cities",
+  title: "Cities",
+  hint: "",
+  labels: { singular: "City", plural: "Cities" },
+  color: "palette",
+  extras: {},
+});
+
+const cityNames = ["Remote", "Office", "Oslo", "Paris", "Rome", "Tokyo", "Lima"];
+const longList: Option[] = cityNames.map((name, index) => ({
+  id: testId(20 + index),
+  name,
+  position: index,
+  color: testPalette[0]?.id as string,
+  extras: {},
+}));
+
 let api: ReturnType<typeof fakeOptionListsApi>;
 
 beforeEach(() => {
-  api = fakeOptionListsApi([paletteList, workModes], {
+  api = fakeOptionListsApi([paletteList, workModes, cities], {
     palette: structuredClone(testPalette),
     "work-modes": structuredClone(modes),
+    cities: structuredClone(longList),
   });
   vi.stubGlobal("fetch", api.fetch);
 });
@@ -39,12 +58,12 @@ afterEach(() => {
 
 function SinglePicker() {
   const [value, setValue] = useState<string | null>(null);
-  return <OptionPicker definition={workModes} label="Work mode" editList value={value} onChange={setValue} />;
+  return <OptionPicker definition={workModes} label="Work mode" value={value} onChange={setValue} />;
 }
 
-function SearchOnlyPicker() {
+function LongPicker() {
   const [value, setValue] = useState<string | null>(null);
-  return <OptionPicker definition={workModes} label="Work mode" create={false} value={value} onChange={setValue} />;
+  return <OptionPicker definition={cities} label="City" value={value} onChange={setValue} />;
 }
 
 function MultiPicker() {
@@ -80,23 +99,23 @@ test("choosing an option selects it and closes the picker", async () => {
   expect(screen.getByRole("combobox", { name: "Work mode" }).textContent).toContain("Office");
 });
 
-test("a name not in the list can be created on the spot and is selected", async () => {
-  renderInApp(SinglePicker);
+test("a name not in a long list can be created on the spot and is selected", async () => {
+  renderInApp(LongPicker);
 
-  await open("Work mode");
-  fireEvent.change(screen.getByPlaceholderText("Search or create work mode"), { target: { value: "Hybrid" } });
-  fireEvent.click(await screen.findByRole("option", { name: "Create work mode “Hybrid”" }));
+  await open("City");
+  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "Hybrid" } });
+  fireEvent.click(await screen.findByRole("option", { name: "Create “Hybrid”" }));
 
-  expect(await screen.findByText('Added Work mode "Hybrid"')).toBeDefined();
-  expect(api.lists["work-modes"]?.map((option) => option.name)).toEqual(["Remote", "Office", "Hybrid"]);
-  expect((await screen.findByRole("combobox", { name: "Work mode" })).textContent).toContain("Hybrid");
+  expect(await screen.findByText('Added City "Hybrid"')).toBeDefined();
+  expect(api.lists.cities?.map((option) => option.name)).toEqual([...cityNames, "Hybrid"]);
+  expect((await screen.findByRole("combobox", { name: "City" })).textContent).toContain("Hybrid");
 });
 
 test("an existing name, in any case, is not offered for creation", async () => {
-  renderInApp(SinglePicker);
+  renderInApp(LongPicker);
 
-  await open("Work mode");
-  fireEvent.change(screen.getByPlaceholderText("Search or create work mode"), { target: { value: "remote" } });
+  await open("City");
+  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "remote" } });
 
   expect(await screen.findByRole("option", { name: "Remote" })).toBeDefined();
   expect(screen.queryByRole("option", { name: /^Create/ })).toBeNull();
@@ -104,14 +123,14 @@ test("an existing name, in any case, is not offered for creation", async () => {
 });
 
 test("search matches option names, not their ids", async () => {
-  renderInApp(SinglePicker);
+  renderInApp(LongPicker);
 
-  await open("Work mode");
-  fireEvent.change(screen.getByPlaceholderText("Search or create work mode"), { target: { value: "a1b2" } });
+  await open("City");
+  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "a1b2" } });
 
   expect(screen.queryByRole("option", { name: "Remote" })).toBeNull();
   expect(screen.queryByRole("option", { name: "Office" })).toBeNull();
-  expect(await screen.findByRole("option", { name: "Create work mode “a1b2”" })).toBeDefined();
+  expect(await screen.findByRole("option", { name: "Create “a1b2”" })).toBeDefined();
 });
 
 test("a multi option picker toggles options and stays open", async () => {
@@ -132,7 +151,7 @@ test("Edit list opens the list's editor in a dialog, where a color picked saves 
   renderInApp(SinglePicker);
 
   await open("Work mode");
-  fireEvent.click(await screen.findByRole("button", { name: "Edit Work modes" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit list" }));
   const panel = await screen.findByRole("dialog", { name: "Work modes" });
   expect(within(panel).queryByRole("button", { name: "Save" })).toBeNull();
   fireEvent.click(await within(panel).findByRole("button", { name: "Color of Office" }));
@@ -144,20 +163,20 @@ test("Edit list opens the list's editor in a dialog, where a color picked saves 
 });
 
 test("the Edit list row stays under the options while a search hides them all", async () => {
-  renderInApp(SinglePicker);
+  renderInApp(LongPicker);
 
-  await open("Work mode");
-  fireEvent.change(screen.getByPlaceholderText("Search or create work mode"), { target: { value: "zzz" } });
+  await open("City");
+  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "zzz" } });
 
   expect(screen.queryByRole("option", { name: "Office" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Edit Work modes" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Edit list" })).toBeDefined();
 });
 
 test("Escape in a name being typed puts it back and keeps the editor's dialog open", async () => {
   renderInApp(SinglePicker);
 
   await open("Work mode");
-  fireEvent.click(await screen.findByRole("button", { name: "Edit Work modes" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit list" }));
   const panel = await screen.findByRole("dialog", { name: "Work modes" });
   const name = (await within(panel).findAllByRole("textbox", { name: "Name" }))[0] as HTMLInputElement;
   act(() => name.focus());
@@ -169,30 +188,39 @@ test("Escape in a name being typed puts it back and keeps the editor's dialog op
   expect(api.saves).toEqual([]);
 });
 
-test("the menu opens on its search, then the options by name, the chosen ones checked", async () => {
+test("the menu lists the options by name, the chosen ones checked, then the Edit list row", async () => {
   renderInApp(MultiPicker);
 
   const list = await open("Work modes");
   fireEvent.click(await within(list).findByRole("option", { name: "Office" }));
-  const search = screen.getByPlaceholderText("Search or create work mode");
-  const menu = search.closest("[data-slot=option-picker]") as HTMLElement;
+  const menu = list.closest("[data-slot=option-picker]") as HTMLElement;
   const options = within(menu).getAllByRole("option");
+  const edit = within(menu).getByRole("button", { name: "Edit list" });
 
-  expect(search.compareDocumentPosition(options[0] as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(options.map((option) => [option.textContent, option.getAttribute("data-checked")])).toEqual([
     ["Remote", "false"],
     ["Office", "true"],
   ]);
+  expect((options[1] as Node).compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByRole("combobox", { name: "Work modes" }).textContent).toBe("Office");
 });
 
-test("each use chooses its modes: without create a name not found reads No matches, without editList no edit button", async () => {
-  renderInApp(SearchOnlyPicker);
+test("a short list is a plain menu, with no search field and no create row", async () => {
+  renderInApp(SinglePicker);
 
   await open("Work mode");
-  fireEvent.change(screen.getByPlaceholderText("Search work modes"), { target: { value: "Hybrid" } });
 
-  expect(await screen.findByText("No matches")).toBeDefined();
-  expect(screen.queryByRole("option", { name: /^Create/ })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Edit Work modes" })).toBeNull();
+  expect(screen.queryByPlaceholderText("Search or create")).toBeNull();
+  expect(screen.getByRole("button", { name: "Edit list" })).toBeDefined();
+});
+
+test("a list of seven or more shows the search field on top of the options", async () => {
+  renderInApp(LongPicker);
+
+  const list = await open("City");
+  const search = screen.getByPlaceholderText("Search or create");
+
+  expect(search.compareDocumentPosition(within(list).getAllByRole("option")[0] as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.change(search, { target: { value: "Hybrid" } });
+  expect(await screen.findByRole("option", { name: "Create “Hybrid”" })).toBeDefined();
 });

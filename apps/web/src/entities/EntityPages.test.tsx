@@ -169,7 +169,7 @@ test("Edit list in the dialog opens the list editor on top; a rename saves there
   const dialog = await screen.findByRole("dialog", { name: "New organization" });
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
   fireEvent.click(within(dialog).getByRole("combobox", { name: "Types" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Edit Organization types" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Edit list" }));
 
   expect(screen.queryByRole("listbox")).toBeNull();
   expect(screen.getByRole("dialog", { name: "Organization types" })).toBe(dialog);

@@ -40,3 +40,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-13] work | full form is the record page as a draft
 - decisions D34: "Full form" opens the record page as a draft, saved with Save (user approved the edit).
 - ui: Entity pages and InlineField rows follow; EntityFields row merged in.
+
+## [2026-11-13] work | option picker search only for 7+ options
+- decisions D13, D29: search and quick-add only with 7+ options; every picker ends in "Edit list" (user approved). ui OptionPicker row follows.

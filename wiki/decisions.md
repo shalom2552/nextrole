@@ -92,7 +92,7 @@ Date: 2026-11-11 · Status: accepted
 ## D13 Option lists share one shape, each in its own table; colours come from an editable palette
 Date: 2026-11-11 · Status: accepted
 - Option lists: Stages, Source channels, Organization types, Contact types, contact method kinds, Interaction mediums, work modes, Application roles; later Document kinds, Interview step types. Shape: name, position, palette colour, plus extras per list (Stage category, the Organization type `can_employ` flag). (user)
-- Any picker can quick-add a value. Deleting a value in use asks for a replacement and moves its records. (user)
+- A picker with 7 or more options quick-adds a value from its search; shorter lists add through the picker's Edit list row. Deleting a value in use asks for a replacement and moves its records. (user)
 - Fixed meanings logic depends on stay in code and are not editable: Stage categories, `can_employ`, Interaction kind and direction. (user)
 - The palette is itself an option list; every colour in the app is picked from it, so changing one updates every use. (user)
 - Rejected: one generic options table with a `list` column, because a foreign key there cannot enforce that a Stage is a Stage.
@@ -193,7 +193,7 @@ Date: 2026-11-11 · Status: accepted
 ## D29 Option lists are edited on the Fields & lists page and from any picker
 Date: 2026-11-11 · Status: accepted
 - Settings keeps behaviour only; the Fields & lists page (sidebar footer, decisions D40, D48) shows the Palette and every list as cards. (user)
-- A picker opens on a "Search or create <item>" field; each use chooses whether a typed name not in the list is added at once (undoable) and whether an "Edit list" button sits beside the field (decisions D38). (user)
+- A picker shows a "Search or create" field only with 7 or more options (a typed name not in the list is added at once, undoable); shorter lists are a plain menu. Every picker ends in an "Edit list" row (decisions D38). (user)
 - Each add, rename, color, reorder and delete saves at once, one undo step each (decisions D59); deleting an option in use asks for its replacement first. (user)
 - Rejected: the editor inside Settings, as #63 first said. (user)
 

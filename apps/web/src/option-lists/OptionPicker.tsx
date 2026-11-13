@@ -16,10 +16,6 @@ interface PickerBase {
   label: string;
   // Shown while nothing is chosen.
   placeholder?: string;
-  // A name typed that is not in the list can be added on the spot.
-  create?: boolean;
-  // A row under the options opens the list's editor.
-  editList?: boolean;
   className?: string;
 }
 
@@ -43,10 +39,11 @@ function matchesName(_value: string, search: string, keywords?: string[]): numbe
   return keywords?.some((keyword) => keyword.toLowerCase().includes(term)) ? 1 : 0;
 }
 
-// A box that names the chosen options, opening a menu with a search field on top, the options with a check on the
-// chosen ones, and the typed name to add. Edited in place (`InlineField`), the box reads as its value (`index.css`).
+// A box that names the chosen options, opening a menu of the options with a check on the chosen ones and a row that
+// opens the list's editor. A long list adds a search field on top, which also offers the typed name to add. Edited in
+// place (`InlineField`), the box reads as its value (`index.css`).
 export function OptionPicker(props: OptionPickerProps) {
-  const { definition, label, placeholder = "Choose...", create: canAdd = true, editList = false, className } = props;
+  const { definition, label, placeholder = "Choose...", className } = props;
   const list = useOptionList(definition);
   const addOption = useAddOption(definition);
   const [open, setOpen] = useState(false);
@@ -61,9 +58,8 @@ export function OptionPicker(props: OptionPickerProps) {
     .map((option) => option.name)
     .join(", ");
   const typed = search.trim();
-  const canCreate = canAdd && typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
-  const item = definition.labels.singular.toLowerCase();
-  const hint = canAdd ? `Search or create ${item}` : `Search ${definition.labels.plural.toLowerCase()}`;
+  const searchable = options.length > searchFrom;
+  const canCreate = searchable && typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
 
   function choose(id: string) {
     if (props.multiple) {
@@ -121,24 +117,20 @@ export function OptionPicker(props: OptionPickerProps) {
           data-slot="option-picker"
           align="start"
           collisionPadding={pageGutter()}
-          className="w-max max-w-[min(var(--spacing-picker-menu-max),var(--radix-popover-content-available-width))] min-w-[max(var(--spacing-picker-menu),var(--radix-popover-trigger-width))] gap-0 rounded-menu p-menu-pad ring-0"
+          className="w-[max(var(--spacing-picker-menu-max),var(--radix-popover-trigger-width))] max-w-(--radix-popover-content-available-width) gap-0 rounded-menu p-menu-pad ring-0"
         >
           <Command filter={matchesName} className="rounded-none! bg-transparent p-0">
-            {/* The hint, unseen, sizes the field so the menu fits it whole. */}
-            <div className="mb-menu-pad grid">
-              <span aria-hidden className={cn(searchBox, "invisible whitespace-pre")}>
-                {hint}
-              </span>
+            {searchable && (
               <CommandPrimitive.Input
                 {...nativeInput.search}
                 value={search}
                 onValueChange={setSearch}
-                placeholder={hint}
-                className={cn(searchBox, "min-w-0 outline-none transition-colors placeholder:text-faint focus:border-primary focus:ring-3 focus:ring-primary-tint")}
+                placeholder="Search or create"
+                className="mb-menu-pad h-picker w-full min-w-0 rounded-item border border-input bg-background px-picker-x text-base outline-none transition-colors placeholder:text-faint focus:border-primary focus:ring-3 focus:ring-primary-tint md:text-body"
               />
-            </div>
+            )}
             <CommandList className="max-h-picker-list scroll-py-0">
-              {!canCreate && <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>}
+              {searchable && !canCreate && <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>}
               {options.map((option) => (
                 <CommandItem
                   key={option.id}
@@ -161,28 +153,24 @@ export function OptionPicker(props: OptionPickerProps) {
                 >
                   <PlusIcon className="size-icon opacity-menu-icon" />
                   <span className="min-w-0 truncate">
-                    Create {item} “{typed}”
+                    Create “{typed}”
                   </span>
                 </CommandItem>
               )}
             </CommandList>
-            {editList && (
-              <>
-                <div className="-mx-menu-pad my-menu-pad h-px bg-border" />
-                <button
-                  type="button"
-                  onClick={openEditor}
-                  className={cn(pickerItem, "flex w-full items-center text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted")}
-                >
-                  <SlidersHorizontalIcon className="size-icon opacity-menu-icon" />
-                  <span className="min-w-0 truncate">Edit {definition.title}</span>
-                </button>
-              </>
-            )}
+            <div className="-mx-menu-pad my-menu-pad h-px bg-border" />
+            <button
+              type="button"
+              onClick={openEditor}
+              className={cn(pickerItem, "flex w-full items-center text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted")}
+            >
+              <SlidersHorizontalIcon className="size-icon opacity-menu-icon" />
+              <span className="min-w-0 truncate">Edit list</span>
+            </button>
           </Command>
         </PopoverContent>
       </Popover>
-      {editList && !stack && (
+      {!stack && (
         <ResponsiveDialog open={editing} onOpenChange={setEditing} title={definition.title}>
           <OptionListDialogView definition={definition} />
         </ResponsiveDialog>
@@ -197,5 +185,5 @@ function pageGutter(): number {
   return (parseFloat(root.getPropertyValue("--spacing-page")) || 0) * (parseFloat(root.fontSize) || 0);
 }
 
-const searchBox = "col-start-1 row-start-1 h-picker rounded-item border border-input bg-background px-picker-x text-base md:text-body";
+const searchFrom = 6;
 const pickerItem = "min-h-picker-item gap-icon-label rounded-item px-picker-item-x py-picker-item-y";
