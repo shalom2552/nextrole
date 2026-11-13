@@ -17,7 +17,7 @@ export const nativeInput = {
   email: { ...verbatim, inputMode: "email" },
   phone: { ...typed, inputMode: "tel" },
   number: { ...typed, type: "number", inputMode: "decimal" },
-  integer: { ...typed, type: "number", inputMode: "numeric" },
+  integer: { ...typed, inputMode: "numeric" },
   search: { ...typed, enterKeyHint: "search" },
 } satisfies Record<string, NativeInputProps>;
 

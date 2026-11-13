@@ -191,7 +191,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
                 disabled={adding}
                 aria-invalid={field.invalid || undefined}
                 aria-describedby={field.describedBy}
-                className="h-hit max-w-option-name"
+                className="max-w-option-name"
                 onChange={(event) => field.onChange(event.target.value)}
                 onFocus={() => setEditingName(true)}
                 onBlur={() => setEditingName(false)}

@@ -502,20 +502,32 @@
 /* Text inputs, text areas and input groups on the page's own fill, with a stronger border while pointed at and the
    accent's ring while focused. Unlayered, so it wins over the generated pieces' classes; an invalid or disabled control
    keeps its own look, and an inline field keeps the size its place gives it. */
-:is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"]):not(:disabled, :has(:disabled)) {
+:is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="input-group"]):not(:disabled, :has(:disabled)) {
     background-color: var(--background);
 }
 :is([data-slot="input"], [data-slot="input-group"]):not([data-slot="inline-field"] *) {
     height: var(--spacing-input);
 }
-:is([data-slot="input"], [data-slot="input-group"]) {
+:is([data-slot="input"], [data-slot="line-input"], [data-slot="input-group"]) {
     border-radius: var(--radius-input);
 }
-[data-slot="input"] {
+:is([data-slot="input"], [data-slot="line-input"]) {
     padding-inline: var(--spacing-input-x);
 }
 [data-slot="option-add"] [data-slot="input"] {
     height: var(--spacing-option-add-input);
+}
+/* A line input's text sits in the middle of its box only when its line is as tall as the box inside the border. */
+[data-slot="line-input"] {
+    --line-box: var(--spacing-hit);
+    height: var(--line-box);
+    line-height: calc(var(--line-box) - 2px);
+}
+[data-slot="line-input"]:not([data-slot="inline-field"] *) {
+    --line-box: var(--spacing-input);
+}
+[data-slot="option-add"] [data-slot="line-input"] {
+    --line-box: var(--spacing-option-add-input);
 }
 [data-slot="textarea"]:not([data-slot="inline-field"] *) {
     min-height: var(--spacing-textarea);
@@ -526,13 +538,13 @@
     overflow-y: auto;
     border-radius: var(--radius-frame);
 }
-:is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group-control"])::placeholder {
+:is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="input-group-control"])::placeholder {
     color: var(--faint);
 }
-:is([data-slot="input"], [data-slot="input-group"]):not(:disabled, :has(:disabled), [aria-invalid="true"], :has([aria-invalid="true"])):hover {
+:is([data-slot="input"], [data-slot="line-input"], [data-slot="input-group"]):not(:disabled, :has(:disabled), [aria-invalid="true"], :has([aria-invalid="true"])):hover {
     border-color: var(--rule-strong);
 }
-:is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"]:has([data-slot="input-group-control"])):not(
+:is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="input-group"]:has([data-slot="input-group-control"])):not(
         [aria-invalid="true"],
         :has([aria-invalid="true"])
     ):focus-within {
@@ -543,7 +555,7 @@
 /* An inline field's control (`InlineField`) reads as plain text: no border, fill or ring until pointed at (a soft fill)
    or focused, open or invalid (its own box). Unlayered, so it wins over the generated pieces' classes. */
 [data-slot="inline-field"]
-    :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"], [role="combobox"]):not(
+    :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="input-group"], [role="combobox"]):not(
         :focus-within,
         [aria-expanded="true"],
         [aria-invalid="true"],
@@ -554,7 +566,7 @@
     box-shadow: none;
 }
 [data-slot="inline-field"]
-    :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group"], [role="combobox"]):not(
+    :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="input-group"], [role="combobox"]):not(
         :focus-within,
         [aria-expanded="true"],
         [aria-invalid="true"],
@@ -584,7 +596,7 @@
         border-color: var(--ring);
         box-shadow: 0 0 0 var(--spacing-focus-ring) var(--primary-tint);
     }
-    [data-slot="contact-input"] > [data-slot="input"] {
+    [data-slot="contact-input"] > :is([data-slot="input"], [data-slot="line-input"]) {
         background-color: transparent !important;
         box-shadow: none !important;
         height: 100%;
@@ -810,14 +822,14 @@
         font-size: 1rem;
     }
 }
-[data-slot="record-facts"] [data-slot="contact-input"] > [data-slot="input"] {
+[data-slot="record-facts"] [data-slot="contact-input"] > :is([data-slot="input"], [data-slot="line-input"]) {
     flex: 0 1 auto;
 }
 [data-slot="record-facts"] [data-slot="contact-input"] > a {
     margin-left: calc(var(--spacing-fact-x) + 1px);
 }
 @variant max-md {
-    [data-slot="record-facts"] [data-slot="contact-input"] > [data-slot="input"] {
+    [data-slot="record-facts"] [data-slot="contact-input"] > :is([data-slot="input"], [data-slot="line-input"]) {
         width: auto;
         max-width: none;
         margin-inline: 0;
