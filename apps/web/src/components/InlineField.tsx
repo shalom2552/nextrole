@@ -85,8 +85,8 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
       return;
     }
     if (event.key !== "Enter" || !(event.target instanceof HTMLElement)) return;
-    // In multi-line text Enter is a new line; Ctrl+Enter saves.
-    const multiline = event.target instanceof HTMLTextAreaElement || event.target.isContentEditable;
+    // In multi-line text Enter is a new line; Ctrl+Enter saves. A LineInput is a textarea that acts as one line.
+    const multiline = (event.target instanceof HTMLTextAreaElement && event.target.dataset.slot !== "line-input") || event.target.isContentEditable;
     if (multiline && !(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
     event.target.blur();

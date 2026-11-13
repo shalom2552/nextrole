@@ -40,7 +40,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Dialog, Drawer | `apps/web/src/components/ui/` | only inside ResponsiveDialog; Drawer also holds the phone's More sheet |
 | DropdownMenu, ContextMenu | `apps/web/src/components/ui/` | menus of actions (the `Actions` more menu); a row's menu on long press or right click (option rows) |
 | Field | `apps/web/src/components/ui/field.tsx` | form fields: label, description, error, field sets |
-| Input, Textarea, Select, Label, InputGroup | `apps/web/src/components/ui/` | text entry; one of fixed choices; labels outside a Field; inputs with a unit or button attached |
+| Input, Textarea, Select, Label, InputGroup | `apps/web/src/components/ui/` | text entry; one of fixed choices; labels outside a Field; inputs with a unit or button attached. Not for the app's own one-line text, url, email and phone fields: those use `LineInput` (`apps/web/src/components/LineInput.tsx`), a one-row textarea, because Chrome Android shows key, card and address buttons on every `<input>` and skips textareas (as of 2026-11-13). Number, integer, date and the cmdk search stay `<input>` |
 | Sidebar, Sheet, Breadcrumb | `apps/web/src/components/ui/` | app navigation only; the Sidebar from `md` (PhoneNav below); Breadcrumb only inside Page's bar |
 | Sonner (Toaster) | `apps/web/src/components/ui/sonner.tsx` | toasts; mounted once by UndoProvider, which sets placement, count, durations and the look (unstyled, token classes); centering and icon colors in `index.css` |
 | Table | `apps/web/src/components/ui/table.tsx` | only inside DataTable |

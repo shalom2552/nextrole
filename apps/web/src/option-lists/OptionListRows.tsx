@@ -6,11 +6,11 @@ import { GripVerticalIcon, PaletteIcon, Trash2Icon } from "lucide-react";
 import { type KeyboardEvent, type ReactElement, type Ref, useId, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { InlineField } from "../components/InlineField";
+import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { controlByKind, saveOnByKind } from "../settings/controls/controls";
 import type { ControlProps } from "../settings/controls/types";
@@ -182,7 +182,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
           )}
           <InlineField value={option.name} onSave={(name) => draft.update(option.id, { name })}>
             {(field) => (
-              <Input
+              <LineInput
                 id={field.id}
                 {...nativeInput.text}
                 name={inputName(definition.slug, "option-name")}
@@ -294,7 +294,7 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
   const errorId = useId();
   const singular = draft.definition.labels.singular.toLowerCase();
 
-  async function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+  async function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.nativeEvent.isComposing) return;
     if (event.key === "Escape") {
       setName("");
@@ -314,7 +314,7 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
   return (
     // While it holds text, Escape clears it rather than closing a dialog around it.
     <div data-slot="option-add" className="px-option-row-x py-option-add-y" data-editing={name ? "" : undefined}>
-      <Input
+      <LineInput
         {...nativeInput.text}
         name={inputName(draft.definition.slug, "new-option")}
         aria-label={`New ${singular}`}

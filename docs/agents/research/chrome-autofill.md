@@ -31,6 +31,8 @@ Researched 2026-11-13 against Chromium `main` and the specs. Question: why do Ch
 - The Android buttons on plain text inputs have no web-side switch. The user turns them off in Chrome settings (Passwords, Addresses, Payment methods: off) or lives with them.
 - A search input would hide them, but cmdk's `Command.Input` hard-codes `type="text"` after props, so `type="search"` cannot reach it.
 
+- 2026-11-13: tried the textarea workaround. Single-line text, url, email and phone fields are `LineInput` (`apps/web/src/components/LineInput.tsx`): `<textarea rows=1 wrap=off>`, Enter submits, pasted line breaks become spaces, `inputmode` keeps the url, email and tel keyboards. Number, integer, date and the cmdk search stay `<input>` (number needs the browser's numeric guard; cmdk is not ours). Not yet confirmed on a device.
+
 ## Sources
 
 - https://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/autocomplete

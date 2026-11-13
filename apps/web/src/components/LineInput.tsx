@@ -1,0 +1,52 @@
+import type { ChangeEvent, ComponentProps, FocusEvent, KeyboardEvent } from "react";
+import { cn } from "@/lib/utils";
+
+type LineInputProps = Omit<ComponentProps<"textarea">, "rows" | "wrap">;
+
+const hasLineBreak = /[\r\n]/;
+const lineBreaks = /\r\n|\r|\n/g;
+
+// A one-line text box built on a textarea. Chrome on Android puts key, card and address buttons above the keyboard on
+// every plain <input> and gives the page no way to opt out; it skips textareas (docs/agents/research/chrome-autofill.md).
+// So this must act like an input: Enter submits, pasted line breaks become spaces, and the text never wraps.
+export function LineInput({ className, onKeyDown, onChange, onBlur, ...props }: LineInputProps) {
+  function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    onKeyDown?.(event);
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    const handled = event.defaultPrevented;
+    event.preventDefault();
+    if (!handled) event.currentTarget.form?.requestSubmit();
+  }
+
+  function change(event: ChangeEvent<HTMLTextAreaElement>) {
+    const box = event.target;
+    if (hasLineBreak.test(box.value)) {
+      const { selectionStart, selectionEnd } = box;
+      box.value = box.value.replace(lineBreaks, " ");
+      box.setSelectionRange(selectionStart, selectionEnd);
+    }
+    onChange?.(event);
+  }
+
+  // A textarea keeps its sideways scroll after focus leaves; an input shows the start again.
+  function blur(event: FocusEvent<HTMLTextAreaElement>) {
+    event.currentTarget.scrollLeft = 0;
+    onBlur?.(event);
+  }
+
+  return (
+    <textarea
+      data-slot="line-input"
+      rows={1}
+      wrap="off"
+      className={cn(
+        "block h-hit w-full min-w-0 resize-none overflow-hidden rounded-lg border border-input bg-transparent px-2.5 py-0 text-base leading-[calc(var(--spacing-hit)-2px)] whitespace-nowrap transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        className,
+      )}
+      onKeyDown={keyDown}
+      onChange={change}
+      onBlur={blur}
+      {...props}
+    />
+  );
+}

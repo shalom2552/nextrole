@@ -11,11 +11,11 @@ const typed = { autoComplete: "off", enterKeyHint: "done" } as const;
 const verbatim = { ...typed, autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
 
 export const nativeInput = {
-  text: { ...typed, type: "text", autoCapitalize: "sentences" },
+  text: { ...typed, autoCapitalize: "sentences" },
   longText: { autoComplete: "off", autoCapitalize: "sentences" },
-  url: { ...verbatim, type: "url", inputMode: "url" },
-  email: { ...verbatim, type: "email", inputMode: "email" },
-  phone: { ...typed, type: "tel", inputMode: "tel" },
+  url: { ...verbatim, inputMode: "url" },
+  email: { ...verbatim, inputMode: "email" },
+  phone: { ...typed, inputMode: "tel" },
   number: { ...typed, type: "number", inputMode: "decimal" },
   integer: { ...typed, type: "number", inputMode: "numeric" },
   search: { ...typed, enterKeyHint: "search" },

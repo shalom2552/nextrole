@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { LineInput } from "../../components/LineInput";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { nativeInput } from "../../components/native-input";
 import { OptionPicker } from "../../option-lists/OptionPicker";
@@ -31,7 +32,7 @@ const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
 export function TextControl({ id, name, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"text">) {
   return (
-    <Input
+    <LineInput
       id={id}
       name={name}
       {...nativeInput.text}
@@ -152,7 +153,7 @@ function ContactInput({ id, name, field, value, invalid, placeholder, describedB
     onBlur: () => setFocused(false),
     "aria-invalid": invalid || undefined,
     "aria-describedby": describedBy,
-    onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(fromText(event.target.value)),
+    onChange: (event: ChangeEvent<HTMLTextAreaElement>) => onChange(fromText(event.target.value)),
   };
   const link = href && (
     <a href={href} target={field.kind === "url" ? "_blank" : undefined} rel="noreferrer">
@@ -164,7 +165,7 @@ function ContactInput({ id, name, field, value, invalid, placeholder, describedB
       data-slot="contact-input"
       className="flex min-w-0 items-center gap-inline max-md:gap-0 max-md:rounded-input max-md:border max-md:border-input max-md:transition-colors max-md:focus-within:border-ring max-md:focus-within:ring-3 max-md:focus-within:ring-ring/50 max-md:has-[[aria-invalid=true]]:border-destructive max-md:has-[[aria-invalid=true]]:ring-3 max-md:has-[[aria-invalid=true]]:ring-destructive/20 max-md:dark:bg-input/30"
     >
-      <Input
+      <LineInput
         {...inputProps}
         className="min-w-0 flex-1 max-md:border-0 max-md:bg-transparent max-md:ring-0 max-md:focus-visible:ring-0 max-md:aria-invalid:ring-0 max-md:dark:bg-transparent"
       />

@@ -7,7 +7,7 @@ const noop = () => {};
 test("an email field asks for the email keyboard and no autofill", () => {
   render(<EmailControl id="email" name="organizations-email" field={{ key: "email", label: "Email", kind: "email" }} value={null} invalid={false} onChange={noop} />);
   const input = screen.getByRole("textbox");
-  expect(input.getAttribute("type")).toBe("email");
+  expect(input.tagName).toBe("TEXTAREA");
   expect(input.getAttribute("inputmode")).toBe("email");
   expect(input.getAttribute("autocomplete")).toBe("off");
   expect(input.getAttribute("autocapitalize")).toBe("none");
@@ -17,7 +17,7 @@ test("an email field asks for the email keyboard and no autofill", () => {
 test("a website field asks for the url keyboard and no autofill", () => {
   render(<UrlControl id="site" name="organizations-website" field={{ key: "website", label: "Website", kind: "url" }} value={null} invalid={false} onChange={noop} />);
   const input = screen.getByRole("textbox");
-  expect(input.getAttribute("type")).toBe("url");
+  expect(input.getAttribute("inputmode")).toBe("url");
   expect(input.getAttribute("autocomplete")).toBe("off");
   expect(input.getAttribute("autocorrect")).toBe("off");
 });
