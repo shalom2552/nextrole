@@ -10,7 +10,7 @@ import { recordPath, newLabel } from "./paths";
 
 const noRecords: readonly EntityRecord[] = [];
 
-// The title first, then every field with a list cell, in registry order.
+// The title first, then every field with a list cell, in registry order. The record page facts sit at the right on a phone.
 function entityColumns(type: EntityType): DataTableColumn<EntityRecord>[] {
   const listed = listedFields(type.fields);
   const isTitle = ({ field }: (typeof listed)[number]) => field.key === type.titleField;
@@ -19,6 +19,7 @@ function entityColumns(type: EntityType): DataTableColumn<EntityRecord>[] {
     header: field.label,
     minWidth,
     primary: field.key === type.titleField,
+    fact: type.recordPage.facts.includes(field.key),
     cell: (record) => (field.key === type.titleField ? entityTitle(type, record.values) : <Cell field={field} value={record.values[field.key]} />),
   }));
 }

@@ -14,6 +14,8 @@ export interface DataTableColumn<Row> {
   minWidth: number;
   // The row's name: a real link to the row, and each row's title below `md`.
   primary?: boolean;
+  // Below `md`, shown at the right of the row. Without any, the first columns after the title are used.
+  fact?: boolean;
   cell: (row: Row) => ReactNode;
 }
 
@@ -165,7 +167,11 @@ function TableRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink
 
 // Below `md`: the title with the first other column under it, the next two at the right, as a phone list reads.
 function StackedRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink }: RowsProps<Row>) {
-  const [subtitle, fact, fact2] = columns.filter((column) => column !== primary).slice(0, stackedSecondary);
+  const others = columns.filter((column) => column !== primary);
+  const flagged = others.filter((column) => column.fact);
+  const [subtitle, fact, fact2] = flagged.length
+    ? [others.find((column) => !column.fact), ...flagged]
+    : others.slice(0, stackedSecondary);
   const openRow = useOpenRow(rowLink);
 
   return (
