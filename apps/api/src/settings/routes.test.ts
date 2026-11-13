@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
-const colorsOff = { organizationKindsColor: false, locationsColor: false };
+const otherDefaults = { organizationKindsColor: false, locationsColor: false, accentColor: "white" };
 
 let testApp: TestApp;
 
@@ -17,15 +17,15 @@ test("settings start at their defaults", async () => {
   const response = await testApp.app.inject({ method: "GET", url: "/api/settings" });
 
   expect(response.statusCode).toBe(200);
-  expect(response.json()).toEqual({ ...colorsOff, journalRetentionDays: 30 });
+  expect(response.json()).toEqual({ ...otherDefaults, journalRetentionDays: 30 });
 });
 
 test("a patch updates the settings it names", async () => {
   const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { journalRetentionDays: 90 } });
 
   expect(response.statusCode).toBe(200);
-  expect(response.json().data).toEqual({ ...colorsOff, journalRetentionDays: 90 });
-  expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json()).toEqual({ ...colorsOff, journalRetentionDays: 90 });
+  expect(response.json().data).toEqual({ ...otherDefaults, journalRetentionDays: 90 });
+  expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json()).toEqual({ ...otherDefaults, journalRetentionDays: 90 });
 });
 
 test("an invalid patch is rejected with a message", async () => {

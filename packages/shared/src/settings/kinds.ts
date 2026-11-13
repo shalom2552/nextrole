@@ -1,12 +1,14 @@
 import { type BooleanSetting, booleanError } from "./boolean.js";
 import { type IntegerSetting, integerError } from "./integer.js";
 import { type SelectSetting, selectError } from "./select.js";
+import { type SwatchSetting, swatchError } from "./swatch.js";
 
 export type { BooleanSetting } from "./boolean.js";
 export type { IntegerSetting } from "./integer.js";
 export type { SelectOption, SelectSetting } from "./select.js";
+export type { Swatch, SwatchSetting } from "./swatch.js";
 
-export type SettingDefinition = IntegerSetting | BooleanSetting | SelectSetting;
+export type SettingDefinition = IntegerSetting | BooleanSetting | SelectSetting | SwatchSetting;
 export type SettingKind = SettingDefinition["kind"];
 export type SettingOfKind<K extends SettingKind> = Extract<SettingDefinition, { kind: K }>;
 
@@ -16,12 +18,15 @@ export type SettingValue<D extends SettingDefinition> = D extends IntegerSetting
     ? boolean
     : D extends { kind: "select"; options: readonly { value: infer V }[] }
       ? V
-      : never;
+      : D extends { kind: "swatch"; swatches: readonly { value: infer V }[] }
+        ? V
+        : never;
 
 const valueErrors: { [K in SettingKind]: (definition: SettingOfKind<K>, value: unknown) => string | null } = {
   integer: integerError,
   boolean: booleanError,
   select: selectError,
+  swatch: swatchError,
 };
 
 export function settingValueError(definition: SettingDefinition, value: unknown): string | null {

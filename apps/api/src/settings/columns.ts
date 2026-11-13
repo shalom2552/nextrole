@@ -6,6 +6,7 @@ import type {
   SettingDefinitions,
   SettingKind,
   SettingOfKind,
+  SwatchSetting,
 } from "@jobtracker/shared";
 import { boolean, integer, text } from "drizzle-orm/pg-core";
 import { snakeCase } from "../db/columns.js";
@@ -14,6 +15,7 @@ const columnByKind = {
   integer: (name: string, definition: IntegerSetting) => integer(name).notNull().default(definition.default),
   boolean: (name: string, definition: BooleanSetting) => boolean(name).notNull().default(definition.default),
   select: (name: string, definition: SelectSetting) => text(name).notNull().default(definition.default),
+  swatch: (name: string, definition: SwatchSetting) => text(name).notNull().default(definition.default),
 } satisfies { [K in SettingKind]: (name: string, definition: SettingOfKind<K>) => unknown };
 
 export type SettingColumns<D extends SettingDefinitions> = {

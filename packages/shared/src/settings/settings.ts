@@ -44,6 +44,21 @@ export const optionListColorSettings = Object.fromEntries(
 
 export const settingDefinitions = defineSettings({
   ...optionListColorSettings,
+  accentColor: {
+    kind: "swatch",
+    label: "Accent color",
+    swatches: [
+      { value: "white", label: "White", color: { dark: "oklch(0.922 0 0)" } },
+      { value: "blue", label: "Blue", color: { dark: "oklch(0.7 0.14 255)" } },
+      { value: "purple", label: "Purple", color: { dark: "oklch(0.7 0.14 295)" } },
+      { value: "pink", label: "Pink", color: { dark: "oklch(0.74 0.14 350)" } },
+      { value: "red", label: "Red", color: { dark: "oklch(0.68 0.17 25)" } },
+      { value: "orange", label: "Orange", color: { dark: "oklch(0.76 0.15 55)" } },
+      { value: "green", label: "Green", color: { dark: "oklch(0.74 0.15 150)" } },
+      { value: "teal", label: "Teal", color: { dark: "oklch(0.76 0.11 190)" } },
+    ],
+    default: "white",
+  },
   journalRetentionDays: {
     kind: "integer",
     label: "Keep undo history",

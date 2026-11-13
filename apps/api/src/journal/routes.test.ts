@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
-const colorsOff = { organizationKindsColor: false, locationsColor: false };
+const otherDefaults = { organizationKindsColor: false, locationsColor: false, accentColor: "white" };
 
 let testApp: TestApp;
 
@@ -26,7 +26,7 @@ test("a settings change is journaled and undone from its change id", async () =>
 
   expect(written.statusCode).toBe(200);
   expect(written.json()).toEqual({
-    data: { ...colorsOff, journalRetentionDays: 7 },
+    data: { ...otherDefaults, journalRetentionDays: 7 },
     change: { id: expect.any(String), label: "Changed Keep undo history" },
   });
 
@@ -34,7 +34,7 @@ test("a settings change is journaled and undone from its change id", async () =>
 
   expect(undone.statusCode).toBe(200);
   expect(undone.json()).toEqual({ undone: written.json().change });
-  expect(await getSettings()).toEqual({ ...colorsOff, journalRetentionDays: 30 });
+  expect(await getSettings()).toEqual({ ...otherDefaults, journalRetentionDays: 30 });
 });
 
 test("undo latest steps back through changes, then reports nothing to undo", async () => {
@@ -44,9 +44,9 @@ test("undo latest steps back through changes, then reports nothing to undo", asy
   const undo = () => testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest" });
 
   expect((await undo()).statusCode).toBe(200);
-  expect(await getSettings()).toEqual({ ...colorsOff, journalRetentionDays: 10 });
+  expect(await getSettings()).toEqual({ ...otherDefaults, journalRetentionDays: 10 });
   expect((await undo()).statusCode).toBe(200);
-  expect(await getSettings()).toEqual({ ...colorsOff, journalRetentionDays: 30 });
+  expect(await getSettings()).toEqual({ ...otherDefaults, journalRetentionDays: 30 });
 
   const none = await undo();
   expect(none.statusCode).toBe(404);
@@ -63,7 +63,7 @@ test("redo latest brings an undone change back, then reports nothing to redo", a
   const redone = await redo();
   expect(redone.statusCode).toBe(200);
   expect(redone.json()).toEqual({ redone: written.json().change });
-  expect(await getSettings()).toEqual({ ...colorsOff, journalRetentionDays: 14 });
+  expect(await getSettings()).toEqual({ ...otherDefaults, journalRetentionDays: 14 });
 
   const none = await redo();
   expect(none.statusCode).toBe(404);
@@ -75,7 +75,7 @@ test("redo latest brings an undone change back, then reports nothing to redo", a
 test("a patch that changes nothing has no change to undo", async () => {
   const written = await patchSettings({});
 
-  expect(written.json()).toEqual({ data: { ...colorsOff, journalRetentionDays: 30 }, change: null });
+  expect(written.json()).toEqual({ data: { ...otherDefaults, journalRetentionDays: 30 }, change: null });
 });
 
 test("undoing a change twice is refused", async () => {

@@ -1,5 +1,5 @@
 import { defineSettings } from "@jobtracker/shared";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { SettingsRows } from "./SettingsRows";
 
@@ -162,4 +162,59 @@ test("a failed save keeps the edit and shows why", async () => {
 
   expect(await screen.findByText("Server is down.")).toBeDefined();
   expect(quietDays().value).toBe("20");
+});
+
+const swatchDefinitions = defineSettings({
+  tint: {
+    kind: "swatch",
+    label: "Tint",
+    swatches: [
+      { value: "white", label: "White", color: { dark: "oklch(0.9 0 0)" } },
+      { value: "blue", label: "Blue", color: { dark: "oklch(0.7 0.14 255)" } },
+      { value: "red", label: "Red", color: { dark: "oklch(0.68 0.17 25)" } },
+    ],
+    default: "white",
+  },
+});
+
+function renderSwatches(onSave = vi.fn(async (_patch: object) => {})) {
+  render(<SettingsRows definitions={swatchDefinitions} keys={["tint"]} values={{ tint: "blue" }} onSave={onSave} />);
+  return onSave;
+}
+
+test("swatches are a radio group named by the setting, one radio per color, the saved one checked", () => {
+  renderSwatches();
+
+  const group = screen.getByRole("radiogroup", { name: "Tint" });
+  const radios = within(group).getAllByRole("radio");
+  expect(radios.map((radio) => radio.getAttribute("aria-label"))).toEqual(["White", "Blue", "Red"]);
+  expect(screen.getByRole("radio", { name: "Blue" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("radio", { name: "White" }).getAttribute("aria-checked")).toBe("false");
+  expect(screen.getByRole("radio", { name: "Blue" }).querySelector("svg")).not.toBeNull();
+  expect(screen.getByRole("radio", { name: "White" }).querySelector("svg")).toBeNull();
+});
+
+test("each swatch shows its own color", () => {
+  renderSwatches();
+
+  expect(screen.getByRole("radio", { name: "Red" }).style.getPropertyValue("--primary")).toBe("oklch(0.68 0.17 25)");
+});
+
+test("a picked swatch saves its key at once", async () => {
+  const onSave = renderSwatches();
+
+  fireEvent.click(screen.getByRole("radio", { name: "Red" }));
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ tint: "red" }));
+});
+
+test("arrow keys move the choice and save it", async () => {
+  const onSave = renderSwatches();
+
+  const blue = screen.getByRole("radio", { name: "Blue" });
+  blue.focus();
+  fireEvent.keyDown(blue, { key: "ArrowRight" });
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ tint: "red" }));
+  expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Red" }));
 });

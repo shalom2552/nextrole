@@ -13,6 +13,15 @@ const definitions = defineSettings({
     ],
     default: "15",
   },
+  tint: {
+    kind: "swatch",
+    label: "Tint",
+    swatches: [
+      { value: "white", label: "White", color: { dark: "white" } },
+      { value: "blue", label: "Blue", color: { dark: "blue", light: "navy" } },
+    ],
+    default: "white",
+  },
 });
 
 test("a patch of known settings with valid values is accepted", () => {
@@ -81,4 +90,22 @@ test("each Palette-colored list has a color setting, off by default; the Palette
     organizationKindsColor: { kind: "boolean", label: "Organization kinds color", default: false },
     locationsColor: { kind: "boolean", label: "Locations color", default: false },
   });
+});
+
+test("a swatch setting accepts only the key of one of its swatches", () => {
+  expect(parseSettingsPatch(definitions, { tint: "blue" })).toEqual({ ok: true, value: { tint: "blue" } });
+  for (const value of ["green", "blue ", null, 1]) {
+    expect(parseSettingsPatch(definitions, { tint: value })).toMatchObject({
+      ok: false,
+      errors: { tint: "Tint must be one of its colors." },
+    });
+  }
+});
+
+test("a swatch setting with a default outside its swatches is rejected when defined", () => {
+  expect(() =>
+    defineSettings({
+      tint: { kind: "swatch", label: "Tint", swatches: [{ value: "white", label: "White", color: { dark: "white" } }], default: "red" },
+    }),
+  ).toThrow("setting tint has an invalid default: Tint must be one of its colors.");
 });
