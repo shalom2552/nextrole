@@ -15,13 +15,14 @@ export const organizationKindsList = defineOptionList({
   hint: "Employers, agencies, communities, courses.",
   labels: { singular: "Organization kind", plural: "Organization kinds" },
   color: "palette",
+  owner: "organizations",
   extras: {},
 });
 
 export const locationsList = defineOptionList({
   slug: "locations",
   title: "Locations",
-  hint: "Where the work is: a city, or online.",
+  hint: "Cities, countries, or remote.",
   labels: { singular: "Location", plural: "Locations" },
   color: "palette",
   extras: {},

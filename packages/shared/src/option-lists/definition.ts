@@ -8,12 +8,14 @@ export interface OptionListLabels {
   plural: string;
 }
 
+// `owner` is the slug of the entity type the list belongs to; a list with none is shared by every type.
 export interface OptionListDefinition<Slug extends string = string, Color extends ColorSource = ColorSource> {
   slug: Slug;
   title: string;
   hint: string;
   labels: OptionListLabels;
   color: Color;
+  owner?: string;
   extras: SettingDefinitions;
 }
 

@@ -260,7 +260,7 @@ Date: 2026-11-12 · Status: accepted
 ## D40 The Fields & lists page is tabs by kind; each tab's sections come from the registry
 Date: 2026-11-12 · Status: accepted
 - Tabs "Lists" and "Colors" (the Palette), "Fields" with #66; each a sub-route, the page's own path opens the first. (user)
-- The Lists tab has a section per entity type with the lists its option fields use; a list several types use shows in each. (user) Why: a new type or field shows up with no layout edit.
+- The Lists tab has a section per entity type with the lists it owns (`owner` on the list definition), then a Shared lists section for lists no type owns (Locations; a person could use it later). (user) Why: a new type or list shows up with no layout edit.
 - Rejected: one tab per entity type. (user)
 
 ## D41 Settings gets a nav rail of its sections

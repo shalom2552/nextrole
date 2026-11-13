@@ -1,4 +1,4 @@
-import { defineEntityType, entityTypes, organizationKindsList, optionLists, paletteList } from "@jobtracker/shared";
+import { defineEntityType, entityTypes, locationsList, organizationKindsList, optionLists, paletteList } from "@jobtracker/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
@@ -17,7 +17,7 @@ beforeEach(() => {
   }));
   api = fakeOptionListsApi(
     optionLists,
-    { palette: structuredClone(testPalette), "organization-kinds": organizationKinds },
+    { palette: structuredClone(testPalette), "organization-kinds": organizationKinds, locations: [] },
     { [testPalette[0]?.id as string]: 3 },
   );
   vi.stubGlobal("fetch", api.fetch);
@@ -46,7 +46,7 @@ const names = (card: HTMLElement) =>
     .getAllByRole("textbox", { name: "Name" })
     .map((input) => (input as HTMLInputElement).value);
 
-test("Fields & lists opens on its Lists tab, a section per entity type with the lists its fields use", async () => {
+test("Fields & lists opens on its Lists tab, a section per entity type with its own lists, then Shared lists", async () => {
   const tabs = await openFields();
 
   expect(screen.getByRole("heading", { level: 1, name: "Fields & lists" })).toBeDefined();
@@ -54,6 +54,8 @@ test("Fields & lists opens on its Lists tab, a section per entity type with the 
   expect(within(tabs).getByRole("link", { name: "Lists" }).getAttribute("aria-current")).toBe("page");
   const section = screen.getByRole("region", { name: "Organizations" });
   expect(within(section).getByRole("region", { name: "Organization kinds" })).toBeDefined();
+  expect(within(screen.getByRole("region", { name: "Shared lists" })).getByRole("region", { name: "Locations" })).toBeDefined();
+  expect(within(section).queryByRole("region", { name: "Locations" })).toBeNull();
   expect(screen.queryByRole("region", { name: "Palette" })).toBeNull();
 });
 
@@ -80,29 +82,23 @@ test("the bare Fields & lists address opens the first tab", async () => {
   expect(window.location.pathname).toBe("/fields/lists");
 });
 
-test("sections come from the registry: a list shows under every type that uses it, a type without option fields has none", () => {
-  const field = (key: string, list: "palette" | "organization-kinds", multi = false) =>
-    ({ key, label: key, kind: multi ? "multiOption" : "singleOption", list }) as const;
-  const type = (slug: string, plural: string, fields: readonly ReturnType<typeof field>[]) =>
+test("sections come from the registry: a type's own lists, then the shared ones; a type with none has no section", () => {
+  const type = (slug: string, plural: string) =>
     defineEntityType({
       slug,
       labels: { singular: plural, plural },
       titleField: "name",
-      fields: [{ key: "name", label: "Name", kind: "text" }, ...fields],
+      fields: [{ key: "name", label: "Name", kind: "text" }],
       searchable: ["name"],
       recordPage: { facts: [] },
       capabilities: { taggable: true, linkable: true, inNav: true },
     });
 
-  const sections = listsSections([
-    type("companies", "Companies", [field("kind", "organization-kinds"), field("kinds", "organization-kinds", true)]),
-    type("notes", "Notes", []),
-    type("tags", "Tags", [field("color", "palette"), field("kind", "organization-kinds")]),
-  ]);
+  const sections = listsSections([type("organizations", "Organizations"), type("notes", "Notes")]);
 
   expect(sections.map((section) => [section.title, section.lists.map((list) => list.slug)])).toEqual([
-    ["Companies", ["organization-kinds"]],
-    ["Tags", ["palette", "organization-kinds"]],
+    ["Organizations", ["organization-kinds"]],
+    ["Shared lists", ["locations"]],
   ]);
 });
 
@@ -111,6 +107,7 @@ test("every option list is on the page: the Palette on Colors, the rest through 
 
   expect([paletteList.slug, ...new Set(onLists)].toSorted()).toEqual(optionLists.map((list) => list.slug).toSorted());
   expect(onLists).toContain(organizationKindsList.slug);
+  expect(onLists).toContain(locationsList.slug);
 });
 
 const nameBox = (card: HTMLElement, index: number) => within(card).getAllByRole("textbox", { name: "Name" })[index] as HTMLInputElement;
