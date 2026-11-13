@@ -116,7 +116,7 @@ test("a button inside a row keeps its own click", async () => {
   expect(router.state.location.pathname).toBe("/");
 });
 
-test("below md each record is one link: its primary column, then two more", async () => {
+test("below md each record is one link: its primary column, then three more", async () => {
   window.innerWidth = 500;
   renderTable();
 
@@ -126,7 +126,7 @@ test("below md each record is one link: its primary column, then two more", asyn
   const grace = items[1] as HTMLElement;
   expect(within(grace).getByRole("link").getAttribute("href")).toBe("/people/p2");
   expect(within(grace).getByRole("link").textContent).toBe("Grace");
-  expect(grace.textContent).toBe("GraceNew YorkAdmiral");
+  expect(grace.textContent).toBe("GraceNew YorkAdmiralNavy");
 });
 
 test("below md a click anywhere on a row opens it", async () => {

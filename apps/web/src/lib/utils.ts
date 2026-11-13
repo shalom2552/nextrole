@@ -82,6 +82,7 @@ export const spacingTokens = [
   "stacked-gap",
   "fact",
   "line",
+  "stacked-line",
   "message-y",
   "card-header",
   "card-header-y",

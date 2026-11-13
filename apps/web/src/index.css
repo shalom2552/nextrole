@@ -199,6 +199,8 @@
     --spacing-fact: 7.5rem;
     /* A one-line cell or row line. */
     --spacing-line: 1.5rem;
+    /* A line of a stacked row, tighter than a table cell so a phone shows more rows. */
+    --spacing-stacked-line: 1.125rem;
     /* An empty or error message in place of rows. */
     --spacing-message-y: 2.5rem;
     /* A card's header row; with a hint after the title it grows to fit, padded above and below, the hint `card-hint`

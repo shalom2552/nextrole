@@ -33,7 +33,9 @@ export interface DataTableProps<Row> {
 const line = "h-line truncate leading-(--spacing-line)";
 
 // Columns besides the primary one shown with each row's title below `md`.
-const stackedSecondary = 2;
+const stackedSecondary = 3;
+
+const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 
 // Registered once: the list toolkit adds sorting, filtering and grouping here.
 const features = tableFeatures({});
@@ -161,9 +163,9 @@ function TableRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink
   );
 }
 
-// Below `md`: the title with the first other column under it, the second at the right, as a phone list reads.
+// Below `md`: the title with the first other column under it, the next two at the right, as a phone list reads.
 function StackedRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink }: RowsProps<Row>) {
-  const [subtitle, fact] = columns.filter((column) => column !== primary).slice(0, stackedSecondary);
+  const [subtitle, fact, fact2] = columns.filter((column) => column !== primary).slice(0, stackedSecondary);
   const openRow = useOpenRow(rowLink);
 
   return (
@@ -175,12 +177,17 @@ function StackedRows<Row extends RowData>({ rows, primary, columns, rowId, rowLi
           {...openRow(row)}
         >
           <div className="flex min-w-0 flex-col">
-            <Link to={rowLink(row)} className={cn("text-row-title", line)}>
+            <Link to={rowLink(row)} className={cn("text-row-title", stackedLine)}>
               {primary?.cell(row)}
             </Link>
-            {subtitle && <div className={cn("text-caption text-muted-foreground", line)}>{subtitle.cell(row)}</div>}
+            {subtitle && <div className={cn("text-caption text-muted-foreground", stackedLine)}>{subtitle.cell(row)}</div>}
           </div>
-          {fact && <div className={cn("text-right text-caption text-muted-foreground", line)}>{fact.cell(row)}</div>}
+          {fact && (
+            <div className="flex min-w-0 flex-col text-right text-caption text-muted-foreground">
+              <div className={stackedLine}>{fact.cell(row)}</div>
+              {fact2 && <div className={stackedLine}>{fact2.cell(row)}</div>}
+            </div>
+          )}
         </li>
       ))}
     </ul>
