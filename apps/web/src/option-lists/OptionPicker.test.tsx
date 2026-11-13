@@ -224,3 +224,38 @@ test("a list of seven or more shows the search field on top of the options", asy
   fireEvent.change(search, { target: { value: "Hybrid" } });
   expect(await screen.findByRole("option", { name: "Create “Hybrid”" })).toBeDefined();
 });
+
+test("a single picker offers None first, checked while nothing is chosen, and choosing it clears the value", async () => {
+  renderInApp(SinglePicker);
+
+  let list = await open("Work mode");
+  const none = within(list).getAllByRole("option")[0] as HTMLElement;
+  expect(none.textContent).toBe("None");
+  expect(none.getAttribute("data-checked")).toBe("true");
+  fireEvent.click(within(list).getByRole("option", { name: "Office" }));
+
+  list = await open("Work mode");
+  expect(within(list).getByRole("option", { name: "None" }).getAttribute("data-checked")).toBe("false");
+  fireEvent.click(within(list).getByRole("option", { name: "None" }));
+
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(screen.getByRole("combobox", { name: "Work mode" }).textContent).toBe("Choose...");
+});
+
+test("None hides while a search has text", async () => {
+  renderInApp(LongPicker);
+
+  await open("City");
+  expect(screen.getByRole("option", { name: "None" })).toBeDefined();
+  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "o" } });
+
+  expect(screen.queryByRole("option", { name: "None" })).toBeNull();
+});
+
+test("a multi option picker has no None", async () => {
+  renderInApp(MultiPicker);
+
+  const list = await open("Work modes");
+
+  expect(within(list).queryByRole("option", { name: "None" })).toBeNull();
+});

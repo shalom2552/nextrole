@@ -1,11 +1,12 @@
 import { type DeclaredFieldKind, type FieldOfKind, optionListDefinition, parseFieldValue, type RichTextDoc } from "@jobtracker/shared";
-import { ExternalLinkIcon, MailIcon, PhoneIcon } from "lucide-react";
+import { ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { type ChangeEvent, type ReactElement, useState } from "react";
+import { type ChangeEvent, type ReactElement, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LineInput } from "../../components/LineInput";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { nativeInput } from "../../components/native-input";
@@ -22,6 +23,7 @@ interface FieldControlProps<K extends DeclaredFieldKind> {
   describedBy?: string;
   inPlace?: boolean;
   onChange: (value: unknown) => void;
+  onCommit?: (value: unknown) => void;
 }
 
 export type FieldControl<K extends DeclaredFieldKind> = (props: FieldControlProps<K>) => ReactElement;
@@ -90,32 +92,41 @@ function localDateTime(value: unknown): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function DateControl({ id, name, field, value, invalid, describedBy, onChange }: FieldControlProps<"date">) {
-  if (field.time) {
-    return (
-      <Input
-        id={id}
-        name={name}
-        type="datetime-local"
-        className="w-input-datetime"
-        value={localDateTime(value)}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        onChange={(event) => onChange(event.target.value === "" ? null : new Date(event.target.value).toISOString())}
-      />
-    );
+export function DateControl({ id, name, field, value, invalid, describedBy, onChange, onCommit }: FieldControlProps<"date">) {
+  const input = useRef<HTMLInputElement>(null);
+  const shown = field.time ? localDateTime(value) : asText(value);
+  // In place a change waits for focus to leave the field, which a clear never does: focus goes back to the input.
+  function clear() {
+    (onCommit ?? onChange)(null);
+    input.current?.focus();
   }
   return (
-    <Input
-      id={id}
-      name={name}
-      type="date"
-      className="w-input-date"
-      value={asText(value)}
-      aria-invalid={invalid || undefined}
-      aria-describedby={describedBy}
-      onChange={(event) => onChange(fromText(event.target.value))}
-    />
+    <div className="flex min-w-0 items-center gap-inline">
+      <Input
+        ref={input}
+        id={id}
+        name={name}
+        type={field.time ? "datetime-local" : "date"}
+        className={field.time ? "w-input-datetime" : "w-input-date"}
+        value={shown}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        onChange={(event) => {
+          const text = event.target.value;
+          onChange(text === "" ? null : field.time ? new Date(text).toISOString() : text);
+        }}
+      />
+      {shown !== "" && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground" aria-label={`Clear ${field.label}`} onClick={clear}>
+              <XIcon />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Clear</TooltipContent>
+        </Tooltip>
+      )}
+    </div>
   );
 }
 

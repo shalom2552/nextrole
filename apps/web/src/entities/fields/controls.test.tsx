@@ -1,6 +1,10 @@
-import { render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
-import { EmailControl, TextControl, UrlControl } from "./controls";
+import type { EntityType } from "@jobtracker/shared";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { expect, test, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { EntityInlineField } from "../EntityInlineField";
+import { DateControl, EmailControl, TextControl, UrlControl } from "./controls";
 
 const noop = () => {};
 
@@ -31,4 +35,59 @@ test("a website's open button sits after its box, not inside it", () => {
   render(<UrlControl id="site" name="organizations-website" field={{ key: "website", label: "Website", kind: "url" }} value="https://acme.com" invalid={false} onChange={noop} />);
   const open = screen.getByRole("link", { name: "Open Website" });
   expect(screen.getByRole("textbox").nextElementSibling).toBe(open);
+});
+
+const applied = { key: "applied", label: "Applied", kind: "date" } as const;
+
+function DateForm({ initial, onChange }: { initial: string | null; onChange: (value: unknown) => void }) {
+  const [value, setValue] = useState<unknown>(initial);
+  return (
+    <TooltipProvider>
+      <label htmlFor="applied">Applied</label>
+      <DateControl
+        id="applied"
+        name="jobs-applied"
+        field={applied}
+        value={value}
+        invalid={false}
+        onChange={(next) => {
+          onChange(next);
+          setValue(next);
+        }}
+      />
+    </TooltipProvider>
+  );
+}
+
+test("an empty date has no clear button", () => {
+  render(<DateForm initial={null} onChange={noop} />);
+  expect(screen.queryByRole("button", { name: "Clear Applied" })).toBeNull();
+});
+
+test("a set date clears from the button after it, and focus goes back to the input", () => {
+  const onChange = vi.fn();
+  render(<DateForm initial="2026-11-01" onChange={onChange} />);
+  const input = screen.getByLabelText("Applied") as HTMLInputElement;
+  const clear = screen.getByRole("button", { name: "Clear Applied" });
+  expect(input.nextElementSibling).toBe(clear);
+
+  fireEvent.click(clear);
+
+  expect(onChange).toHaveBeenLastCalledWith(null);
+  expect(input.value).toBe("");
+  expect(document.activeElement).toBe(input);
+  expect(screen.queryByRole("button", { name: "Clear Applied" })).toBeNull();
+});
+
+test("clearing a date in place saves at once", async () => {
+  const onSave = vi.fn(async () => null);
+  render(
+    <TooltipProvider>
+      <EntityInlineField type={{ slug: "jobs" } as EntityType} id="applied" field={{ ...applied, time: true }} value="2026-11-01T09:00:00.000Z" onSave={onSave} />
+    </TooltipProvider>,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Clear Applied" }));
+
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ key: "applied" }), null);
 });

@@ -42,6 +42,7 @@ export function EntityInlineField({ type, id, field, value, placeholder, error, 
           placeholder={placeholder}
           inPlace
           onChange={control.onChange}
+          onCommit={control.commit}
         />
       )}
     </InlineField>

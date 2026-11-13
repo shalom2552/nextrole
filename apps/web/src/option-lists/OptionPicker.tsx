@@ -59,8 +59,9 @@ export function OptionPicker(props: OptionPickerProps) {
   const searchable = options.length > searchFrom;
   const canCreate = searchable && typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
 
-  function choose(id: string) {
+  function choose(id: string | null) {
     if (props.multiple) {
+      if (id === null) return;
       props.onChange(props.value.includes(id) ? props.value.filter((other) => other !== id) : [...props.value, id]);
       return;
     }
@@ -133,6 +134,11 @@ export function OptionPicker(props: OptionPickerProps) {
             )}
             <CommandList className="max-h-picker-list min-h-0 scroll-py-0">
               {searchable && !canCreate && <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>}
+              {!props.multiple && search === "" && (
+                <CommandItem value="none" data-checked={props.value === null} onSelect={() => choose(null)} className={pickerItem}>
+                  <span className="min-w-0 truncate text-faint">None</span>
+                </CommandItem>
+              )}
               {options.map((option) => (
                 <CommandItem
                   key={option.id}
