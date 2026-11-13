@@ -548,6 +548,11 @@
     background-color: var(--muted);
 }
 
+/* The record's notes box is a frame only: its border, no fill (the frame's dark fill is set by a utility class). */
+[data-slot="record-notes"] [data-slot="rich-text-frame"] {
+    background-color: transparent;
+}
+
 /* A choice edited in place (an option picker's or a select's box) reads as its value, with a soft fill while pointed at or open and
    a ring for the keyboard's focus. Its value lines up with the text around it; the fill reaches past it. */
 [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"]) {
