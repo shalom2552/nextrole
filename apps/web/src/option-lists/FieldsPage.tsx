@@ -1,10 +1,10 @@
 import { entityTypes, paletteList } from "@jobtracker/shared";
-import { ListIcon, type LucideIcon, PaletteIcon, TextCursorInputIcon } from "lucide-react";
+import { ListIcon, LockIcon, type LucideIcon, PaletteIcon } from "lucide-react";
 import type { ReactElement } from "react";
 import { Page, PageSection } from "../components/Page";
 import { BuiltInFields } from "./BuiltInFields";
 import { OptionListEditor } from "./OptionListEditor";
-import { type FieldsSection, fieldsSections, sharedLists } from "./sections";
+import { listsTabLists } from "./sections";
 
 export interface FieldsTab {
   slug: string;
@@ -16,9 +16,9 @@ export interface FieldsTab {
 export const fieldsBasePath = "/fields";
 
 export const fieldsTabs: readonly [FieldsTab, ...FieldsTab[]] = [
-  { slug: "fields", label: "Fields", icon: TextCursorInputIcon, Content: EntitiesTab },
   { slug: "lists", label: "Lists", icon: ListIcon, Content: ListsTab },
   { slug: "colors", label: "Colors", icon: PaletteIcon, Content: ColorsTab },
+  { slug: "built-in", label: "Built-in", icon: LockIcon, Content: BuiltInTab },
 ];
 
 export function fieldsTabPath(tab: FieldsTab): string {
@@ -35,31 +35,14 @@ export function FieldsPage({ tab }: { tab: FieldsTab }) {
   );
 }
 
-function EntitiesTab() {
-  return (
-    <>
-      {fieldsSections(entityTypes).map((section) => (
-        <EntityFields key={section.id} section={section} />
-      ))}
-    </>
-  );
-}
-
-function EntityFields({ section }: { section: FieldsSection }) {
-  return (
-    <PageSection id={section.id} title={section.title}>
-      <BuiltInFields fields={section.fields} />
-      {section.lists.map((definition) => (
-        <OptionListEditor key={definition.slug} definition={definition} />
-      ))}
-    </PageSection>
-  );
-}
-
 function ListsTab() {
   return (
-    <PageSection id="shared" title="Shared lists">
-      {sharedLists().map((definition) => (
+    <PageSection
+      id="lists"
+      title="Lists"
+      description="The choices offered in menus. Renaming a value updates every record that uses it; removing one moves those records to another value."
+    >
+      {listsTabLists().map((definition) => (
         <OptionListEditor key={definition.slug} definition={definition} />
       ))}
     </PageSection>
@@ -68,8 +51,16 @@ function ListsTab() {
 
 function ColorsTab() {
   return (
-    <PageSection id="colors" title="Colors">
+    <PageSection id="colors" title="Colors" description="Every colored list picks from these. Change one here and it changes everywhere it is used.">
       <OptionListEditor definition={paletteList} />
+    </PageSection>
+  );
+}
+
+function BuiltInTab() {
+  return (
+    <PageSection id="built-in" title="Built-in" description="The fields each record type comes with, so they can't be edited.">
+      <BuiltInFields types={entityTypes} />
     </PageSection>
   );
 }

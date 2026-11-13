@@ -115,19 +115,23 @@ function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }
 interface PageSectionProps {
   id: string;
   title: string;
+  description?: string;
   children: ReactNode;
 }
 
-export function PageSection({ id, title, children }: PageSectionProps) {
+export function PageSection({ id, title, description, children }: PageSectionProps) {
   const anchor = sectionAnchor(id);
   const headingId = `${anchor}-heading`;
   return (
     // When PageNav jumps here, lands where the first section sits: the config panel's top padding below its top.
     // PageNav also reads it.
     <section id={anchor} aria-labelledby={headingId} className="flex scroll-mt-panel-y flex-col gap-cards">
-      <h2 id={headingId} className="text-section-title">
-        {title}
-      </h2>
+      <div className="flex flex-col gap-chips">
+        <h2 id={headingId} className="text-section-title">
+          {title}
+        </h2>
+        {description && <p className="max-w-prose text-help text-muted-foreground">{description}</p>}
+      </div>
       {children}
     </section>
   );
