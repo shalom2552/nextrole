@@ -131,3 +131,4 @@ Touch gestures on the phone and a first run that guides an empty workspace.
 
 - [ ] #84 Touch drag and long-press menus
 - [ ] #85 Onboarding and empty states
+- [ ] #86 Fill a new Application from a job URL
