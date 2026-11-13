@@ -33,80 +33,91 @@
 /* Type roles, spacing steps and look-defining sizes. Every type, spacing, radius and opacity name here is listed in
    `src/lib/utils.ts` too, so the class merger lets it replace a piece's own classes. */
 @theme static {
-    --text-page-title: 0.875rem;
+    /* The type scale: each role below points at one step. */
+    --text-step-1: 0.6875rem;
+    --text-step-2: 0.75rem;
+    --text-step-3: 0.8125rem;
+    --text-step-4: 0.9375rem;
+    --text-step-5: 1.125rem;
+    --text-step-6: 1.375rem;
+    /* Phones: 16px body keeps inputs from zooming, and titles sit above it so they outrank values. */
+    --text-step-phone-body: 1rem;
+    --text-step-phone-title: 1.0625rem;
+    --text-step-phone-record: 1.5rem;
+    --text-page-title: var(--text-step-4);
     --text-page-title--line-height: 1.25rem;
     --text-page-title--font-weight: 600;
     /* A record's name at the top of its page. */
-    --text-record-title: 1.375rem;
+    --text-record-title: var(--text-step-6);
     --text-record-title--line-height: 1.45;
     --text-record-title--font-weight: 600;
     --text-record-title--letter-spacing: -0.015em;
-    --text-section-title: 1.125rem;
+    --text-section-title: var(--text-step-5);
     --text-section-title--line-height: 1.45;
     --text-section-title--font-weight: 600;
     --text-section-title--letter-spacing: -0.01em;
     /* A setting's name in its row on Settings. */
-    --text-setting-title: 0.84375rem;
+    --text-setting-title: var(--text-step-3);
     --text-setting-title--line-height: 1.45;
-    --text-setting-title--font-weight: 600;
-    --text-card-title: 0.8125rem;
+    --text-setting-title--font-weight: 500;
+    --text-card-title: var(--text-step-3);
     --text-card-title--line-height: 1.25rem;
     --text-card-title--font-weight: 600;
     /* Field labels, column headers and nav group labels. */
-    --text-field-label: 0.75rem;
+    --text-field-label: var(--text-step-2);
     --text-field-label--line-height: 1rem;
     --text-field-label--font-weight: 500;
-    --text-body: 0.8125rem;
+    --text-body: var(--text-step-3);
     --text-body--line-height: 1.25rem;
     --text-body--font-weight: 400;
     /* A row's own name: a table's first column, a stacked row's title. */
-    --text-row-title: 0.8125rem;
+    --text-row-title: var(--text-step-3);
     --text-row-title--line-height: 1.25rem;
     --text-row-title--font-weight: 500;
     /* A row's second line, under its title. */
-    --text-caption: 0.75rem;
+    --text-caption: var(--text-step-2);
     --text-caption--line-height: 1rem;
     --text-caption--font-weight: 400;
     /* Nav entries: the sidebar and a page's own nav. */
-    --text-nav: 0.8125rem;
+    --text-nav: var(--text-step-3);
     --text-nav--line-height: 1.25rem;
     --text-nav--font-weight: 500;
     /* Option badges and the "+N" after them. */
-    --text-chip: 0.71875rem;
+    --text-chip: var(--text-step-1);
     --text-chip--line-height: 1rem;
     --text-chip--font-weight: 500;
     /* The phone's tab bar labels and the entries in its More sheet. */
-    --text-tab: 0.65625rem;
+    --text-tab: var(--text-step-1);
     --text-tab--line-height: 0.875rem;
     --text-tab--font-weight: 500;
-    --text-more-item: 0.75rem;
+    --text-more-item: var(--text-step-2);
     --text-more-item--line-height: 1rem;
     --text-more-item--font-weight: 500;
     /* A toast's message and its Undo button. */
-    --text-toast: 0.78125rem;
+    --text-toast: var(--text-step-2);
     --text-toast--line-height: 1.25rem;
     --text-toast--font-weight: 400;
     /* Rich-text headings, by level; levels 3 to 6 share the last. */
-    --text-rich-heading-1: 1.125rem;
+    --text-rich-heading-1: var(--text-step-5);
     --text-rich-heading-1--line-height: 1.5rem;
     --text-rich-heading-1--font-weight: 600;
-    --text-rich-heading-2: 0.9375rem;
+    --text-rich-heading-2: var(--text-step-4);
     --text-rich-heading-2--line-height: 1.375rem;
     --text-rich-heading-2--font-weight: 600;
-    --text-rich-heading-3: 0.8125rem;
+    --text-rich-heading-3: var(--text-step-3);
     --text-rich-heading-3--line-height: 1.25rem;
     --text-rich-heading-3--font-weight: 600;
     /* A menu's note in place of rows ("No matches"). */
-    --text-menu-note: 0.78125rem;
+    --text-menu-note: var(--text-step-2);
     --text-menu-note--line-height: 1.125rem;
     --text-menu-note--font-weight: 400;
-    --text-dialog-title: 0.875rem;
+    --text-dialog-title: var(--text-step-4);
     --text-dialog-title--line-height: 1.45;
     --text-dialog-title--font-weight: 600;
-    --text-help: 0.78125rem;
+    --text-help: var(--text-step-2);
     --text-help--line-height: 1.5;
     --text-help--font-weight: 400;
-    --text-button: 0.78125rem;
+    --text-button: var(--text-step-2);
     --text-button--line-height: 1rem;
     --text-button--font-weight: 500;
     /* Inline code, a little smaller than the text around it. */
@@ -198,8 +209,8 @@
     --spacing-fact: 7.5rem;
     /* A one-line cell or row line. */
     --spacing-line: 1.5rem;
-    /* A line of a stacked row, tighter than a table cell so a phone shows more rows. */
-    --spacing-stacked-line: 1.125rem;
+    /* A line of a stacked row, tighter than a table cell so a phone shows more rows, yet tall enough for 16px text. */
+    --spacing-stacked-line: 1.25rem;
     /* An empty or error message in place of rows. */
     --spacing-message-y: 2.5rem;
     /* A card's header row; with a hint after the title it grows to fit, padded above and below, the hint `card-hint`
@@ -448,11 +459,20 @@
     @variant max-sm {
         --spacing-option-badge: 0rem;
     }
-    /* A phone's page title reads a step larger, as its bar holds less, a record's name a step smaller, its fields card
-       tighter (leaving its values more room), and its toasts sit above its tab bar. */
+    /* A phone's type set (above) is larger, as it is read closer; its fields card is tighter (leaving its values more room), and its toasts sit above its tab bar. */
     @variant max-md {
-        --text-page-title: 0.9375rem;
-        --text-record-title: 1rem;
+        --text-page-title: var(--text-step-phone-title);
+        --text-record-title: var(--text-step-phone-record);
+        --text-section-title: var(--text-step-phone-title);
+        --text-card-title: var(--text-step-phone-title);
+        --text-dialog-title: var(--text-step-phone-title);
+        --text-body: var(--text-step-phone-body);
+        --text-row-title: var(--text-step-phone-body);
+        --text-setting-title: var(--text-step-phone-body);
+        --text-button: var(--text-step-phone-body);
+        --text-more-item: var(--text-step-phone-body);
+        --text-toast: var(--text-step-phone-body);
+        --text-caption: var(--text-step-3);
         --spacing-properties-x: 0.75rem;
         --spacing-property-label: 5.5rem;
         --spacing-option-handle: var(--spacing-button-touch);
@@ -475,12 +495,20 @@
    text, and `shadow-md`/`shadow-lg` for floating panels. Below `md`, inputs keep `text-base` (16px) so phones do not
    zoom in on focus. */
 @theme {
-    --text-xs: 0.71875rem;
+    --text-xs: var(--text-step-1);
     --text-xs--line-height: 1rem;
-    --text-sm: 0.8125rem;
+    --text-sm: var(--text-step-3);
     --text-sm--line-height: 1.25rem;
     --shadow-md: var(--overlay-shadow);
     --shadow-lg: var(--overlay-shadow);
+}
+
+/* Menus, buttons and select items follow body on a phone; `text-xs` badges and captions stay small. Set outside `@theme`,
+   which drops a variant's value for a name it does not own. */
+:root {
+    @variant max-md {
+        --text-sm: var(--text-step-phone-body);
+    }
 }
 
 /* Binds the generated Card's own padding variable to the card padding step; unlayered, so it wins over the Card's

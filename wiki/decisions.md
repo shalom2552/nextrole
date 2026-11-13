@@ -329,7 +329,7 @@ Date: 2026-11-12 · Status: accepted
 
 ## D54 Density follows the design reference
 Date: 2026-11-12 · Status: accepted
-- Body text 13px in Inter, card padding and header 14px and 42px, table rows 40px, nav items 30px; buttons and inputs keep the generated heights on the re-tuned scale. Tailwind's own `text-xs`, `text-sm` and shadows are re-tuned in `apps/web/src/index.css` so generated pieces follow without hand edits. (user)
+- Body text 13px in Inter from `md`, and on phones a step up: body 16px, titles 17px, a record's name 24px (the type scale, round 11); card padding and header 14px and 42px, table rows 40px, nav items 30px; buttons and inputs keep the generated heights on the re-tuned scale. Tailwind's own `text-xs`, `text-sm` and shadows are re-tuned in `apps/web/src/index.css` so generated pieces follow without hand edits. (user)
 - Below `md`, inputs stay 16px so phones do not zoom on focus.
 - Why: the user chose the design reference's density over the stock Card size kept on 2026-11-11. (user)
 - Rejected: keeping stock card and control sizes with only colors changed, because the app would not read like the design. (user)

@@ -3,6 +3,15 @@ import { createCn } from "cn/config";
 // The token names from `src/index.css` `@theme static` (a test keeps them in step). The class merger must know them, or a
 // token class passed into a piece would not replace the piece's own size, weight, leading, spacing, radius or opacity.
 export const typeRoles = [
+  "step-1",
+  "step-2",
+  "step-3",
+  "step-4",
+  "step-5",
+  "step-6",
+  "step-phone-body",
+  "step-phone-title",
+  "step-phone-record",
   "page-title",
   "record-title",
   "section-title",
