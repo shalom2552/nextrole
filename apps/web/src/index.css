@@ -118,7 +118,7 @@
     /* Page padding grows from `sm` (see `:root` below). */
     --spacing-page: 1rem;
     --spacing-sections: 1.75rem;
-    --spacing-cards: 0.875rem;
+    --spacing-cards: 1.375rem;
     --spacing-card: 0.875rem;
     --spacing-fields: 1rem;
     /* Two field columns of a record, side by side. */
@@ -296,7 +296,10 @@
     --spacing-input: 1.875rem;
     --radius-input: 0.375rem;
     --spacing-textarea: 5.625rem;
+    --spacing-input-x: 0.4375rem;
     --spacing-textarea-x: 0.75rem;
+    /* A text area that grows with its content stops here and scrolls. */
+    --spacing-textarea-max: 20rem;
     --spacing-textarea-y: 0.625rem;
     /* Loading placeholders, by what they stand in for. */
     --spacing-loading-row: 2rem;
@@ -451,7 +454,8 @@
     @variant @max-rail-beside {
         --spacing-panel-margin: 0.5rem;
         --spacing-panel-x: 1rem;
-        --spacing-panel-y: 1rem;
+        /* With the panel's 1px border, the rail's gap to the first card equals the gap between cards. */
+        --spacing-panel-y: calc(var(--spacing-cards) - 1px);
     }
 }
 
@@ -471,6 +475,11 @@
    utility class. The small Card keeps its generated padding. */
 [data-slot="card"][data-size="default"] {
     --card-spacing: var(--spacing-card);
+}
+/* A card's edge is a 1px border inside its box, not the generated outer ring. */
+[data-slot="card"] {
+    box-shadow: none;
+    border: 1px solid var(--border);
 }
 
 /* Toasts sit centered on the window and as wide as their message: unlayered, so it wins over Sonner's own fixed width,
@@ -501,6 +510,9 @@
 :is([data-slot="input"], [data-slot="input-group"]) {
     border-radius: var(--radius-input);
 }
+[data-slot="input"] {
+    padding-inline: var(--spacing-input-x);
+}
 [data-slot="option-add"] [data-slot="input"] {
     height: var(--spacing-option-add-input);
 }
@@ -509,6 +521,8 @@
     padding: var(--spacing-textarea-y) var(--spacing-textarea-x);
 }
 [data-slot="textarea"] {
+    max-height: var(--spacing-textarea-max);
+    overflow-y: auto;
     border-radius: var(--radius-frame);
 }
 :is([data-slot="input"], [data-slot="textarea"], [data-slot="input-group-control"])::placeholder {
