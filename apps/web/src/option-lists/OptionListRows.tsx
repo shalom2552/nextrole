@@ -12,7 +12,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { InlineField } from "../components/InlineField";
 import { nativeInput } from "../components/native-input";
-import { useBelow } from "../hooks/use-below";
 import { controlByKind, saveOnByKind } from "../settings/controls/controls";
 import type { ControlProps } from "../settings/controls/types";
 import { DeleteOptionDialog } from "./DeleteOptionDialog";
@@ -22,16 +21,16 @@ import type { OptionListDraft, OptionRow as OptionRowData } from "./use-option-l
 
 // One grid for the whole list, every row on one line: rows share its columns through `subgrid`, so a column is as wide
 // as its widest cell in any row. An extra's label and help are its column header, shown once.
-// Columns: color (while the list has color), name, badge preview, each extra, move, delete. Too narrow for all, it
+// Columns: move, color (while the list has color), name, badge preview, each extra, delete. Too narrow for all, it
 // scrolls sideways.
 function gridColumns(definition: OptionListDefinition, colored: boolean): string {
   const extras = Object.keys(definition.extras).length;
   return [
+    "auto",
     ...(colored ? ["auto"] : []),
     "minmax(var(--spacing-option-name-min), 1fr)",
     "var(--spacing-option-badge)",
     ...Array(extras).fill("auto"),
-    "auto",
     "auto",
   ].join(" ");
 }
@@ -61,7 +60,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
           {extras.length > 0 && (
             <div className={cn(row, "text-field-label text-muted-foreground")}>
               {extras.map(([key, extra], index) => (
-                <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={(draft.colored ? 4 : 3) + index} />
+                <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={(draft.colored ? 5 : 4) + index} />
               ))}
             </div>
           )}
@@ -156,6 +155,23 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
           tabIndex={-1}
           className={cn(row, "bg-card outline-none", isDragging && "relative z-10 rounded-control shadow-md")}
         >
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="size-hit cursor-grab touch-none text-muted-foreground row-idle:opacity-idle"
+            aria-label={`Move ${label}`}
+            disabled={adding}
+            {...attributes}
+            {...listeners}
+            // A press held on the handle drags; it never opens the row's menu.
+            onPointerDown={(event) => {
+              listeners?.onPointerDown?.(event);
+              event.stopPropagation();
+            }}
+            onContextMenu={(event) => event.stopPropagation()}
+          >
+            <GripVerticalIcon />
+          </Button>
           {!draft.colored ? null : definition.color === "own" ? (
             <ColorInput
               ref={colorControl as Ref<HTMLInputElement>}
@@ -197,23 +213,6 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
           {Object.entries(definition.extras).map(([key, extra]) => (
             <ExtraCell key={key} draft={draft} option={option} extraKey={key} extra={extra} helpId={helpId(key)} />
           ))}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="size-hit cursor-grab touch-none text-muted-foreground row-idle:opacity-idle"
-            aria-label={`Move ${label}`}
-            disabled={adding}
-            {...attributes}
-            {...listeners}
-            // A press held on the handle drags; it never opens the row's menu.
-            onPointerDown={(event) => {
-              listeners?.onPointerDown?.(event);
-              event.stopPropagation();
-            }}
-            onContextMenu={(event) => event.stopPropagation()}
-          >
-            <GripVerticalIcon />
-          </Button>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -303,8 +302,6 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
   const [error, setError] = useState<string | null>(null);
   const errorId = useId();
   const singular = draft.definition.labels.singular.toLowerCase();
-  // A phone's keyboard names its Enter key otherwise.
-  const phone = useBelow("md");
 
   async function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
@@ -329,7 +326,7 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
       <Input
         {...nativeInput.text}
         aria-label={`New ${singular}`}
-        placeholder={phone ? `New ${singular}` : `New ${singular}, Enter`}
+        placeholder="Add option"
         value={name}
         disabled={!draft.list.data}
         aria-invalid={error ? true : undefined}

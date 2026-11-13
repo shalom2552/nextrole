@@ -68,14 +68,14 @@ test("the card's header shows the list's hint after its title", async () => {
   expect(title.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
-test("a row's move handle sits after its name, before its delete", async () => {
+test("a row's move handle sits before its name, delete stays last", async () => {
   const card = await renderEditor();
   const name = (await within(card).findAllByRole("textbox", { name: "Name" }))[0] as HTMLElement;
   const handle = within(card).getByRole("button", { name: "Move Remote" });
   const remove = within(card).getByRole("button", { name: "Delete Remote" });
 
-  expect(name.compareDocumentPosition(handle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(handle.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(handle.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(name.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test("an extra's choice saves at once", async () => {

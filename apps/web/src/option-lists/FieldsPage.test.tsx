@@ -175,7 +175,7 @@ test("a color saves when the picker closes on it", async () => {
 test("the add input adds an option on Enter and empties for the next", async () => {
   const palette = await openColors();
   const add = within(palette).getByRole("textbox", { name: "New color" });
-  expect(add.getAttribute("placeholder")).toBe("New color, Enter");
+  expect(add.getAttribute("placeholder")).toBe("Add option");
 
   fireEvent.change(add, { target: { value: "Sand" } });
   fireEvent.keyDown(add, { key: "Enter" });
@@ -183,16 +183,6 @@ test("the add input adds an option on Enter and empties for the next", async () 
   await toastOf('Added Color "Sand"');
   expect(add).toHaveProperty("value", "");
   await waitFor(() => expect(names(palette)).toEqual(["Gray", "Red", "Blue", "Sand"]));
-});
-
-test("on a phone the add input's placeholder leaves out Enter", async () => {
-  vi.stubGlobal("innerWidth", 390);
-  window.history.replaceState(null, "", "/fields/colors");
-  render(<App />);
-  await screen.findByDisplayValue("Gray");
-  const palette = screen.getByRole("region", { name: "Palette" });
-
-  expect(within(palette).getByRole("textbox", { name: "New color" }).getAttribute("placeholder")).toBe("New color");
 });
 
 test("the add input refuses a name already in the list and says why", async () => {
