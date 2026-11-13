@@ -2,6 +2,7 @@ import type { SettingDefinition, SettingValue } from "@jobtracker/shared";
 
 export interface ControlProps<D extends SettingDefinition> {
   id: string;
+  name: string;
   definition: D;
   value: SettingValue<D>;
   invalid: boolean;

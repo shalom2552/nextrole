@@ -7,6 +7,7 @@ import {
 import { useId, useState } from "react";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
+import { inputName } from "../components/native-input";
 import { fieldGrid, wideField } from "./field-grid";
 import { webKindPart } from "./fields/kinds";
 
@@ -48,6 +49,7 @@ export function useEntityDraft(type: EntityType, fields: readonly FieldDefinitio
 }
 
 interface EntityFieldsProps {
+  type: EntityType;
   fields: readonly FieldDefinition[];
   values: EntityValues;
   errors: Errors;
@@ -56,7 +58,7 @@ interface EntityFieldsProps {
   columns: 1 | 2;
 }
 
-export function EntityFields({ fields, values, errors, onChange, columns }: EntityFieldsProps) {
+export function EntityFields({ type, fields, values, errors, onChange, columns }: EntityFieldsProps) {
   const idPrefix = useId();
   return (
     <FieldGroup className={cn("gap-fields", columns === 2 && fieldGrid)}>
@@ -70,7 +72,7 @@ export function EntityFields({ fields, values, errors, onChange, columns }: Enti
             <FieldLabel htmlFor={id} className="text-field-label">
               {field.label}
             </FieldLabel>
-            <Control id={id} field={field} value={values[field.key]} invalid={Boolean(error)} placeholder={placeholder} onChange={(value) => onChange(field.key, value)} />
+            <Control id={id} name={inputName(type.slug, field.key)} field={field} value={values[field.key]} invalid={Boolean(error)} placeholder={placeholder} onChange={(value) => onChange(field.key, value)} />
             <FieldError>{error}</FieldError>
           </Field>
         );

@@ -67,13 +67,14 @@ function CreateEntityView({ type }: { type: EntityType }) {
     >
       <form
         id={formId}
+        autoComplete="off"
         className="flex flex-col gap-fields"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
       >
-        <EntityFields fields={fields} values={draft.shown} errors={draft.errors} onChange={draft.edit} columns={1} />
+        <EntityFields type={type} fields={fields} values={draft.shown} errors={draft.errors} onChange={draft.edit} columns={1} />
         {error && <p className="text-body text-destructive">{error}</p>}
       </form>
     </DialogViewBody>

@@ -43,3 +43,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-13] work | option picker search only for 7+ options
 - decisions D13, D29: search and quick-add only with 7+ options; every picker ends in "Edit list" (user approved). ui OptionPicker row follows.
+
+## [2026-11-13] work | inputs get scoped names and labels for Android autofill
+- ui native-input rule: every text input gets an `inputName` name and a label.

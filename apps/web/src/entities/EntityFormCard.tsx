@@ -43,7 +43,7 @@ export function EntityFormCard({ type, values, initialEdits, onSave, onDirtyChan
       level={2}
       footer={<CardSaveFooter dirty={draft.dirty} saving={saving} error={saveError} cancelEnabled={!saving} onCancel={onCancel} onSave={save} />}
     >
-      <EntityFields fields={type.fields} values={draft.shown} errors={draft.errors} onChange={draft.edit} columns={2} />
+      <EntityFields type={type} fields={type.fields} values={draft.shown} errors={draft.errors} onChange={draft.edit} columns={2} />
     </TitledCard>
   );
 }

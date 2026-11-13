@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { InlineField } from "../components/InlineField";
-import { nativeInput } from "../components/native-input";
+import { inputName, nativeInput } from "../components/native-input";
 import { controlByKind, saveOnByKind } from "../settings/controls/controls";
 import type { ControlProps } from "../settings/controls/types";
 import { DeleteOptionDialog } from "./DeleteOptionDialog";
@@ -194,6 +194,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
               <Input
                 id={field.id}
                 {...nativeInput.text}
+                name={inputName(definition.slug, "option-name")}
                 aria-label="Name"
                 value={field.value}
                 disabled={adding}
@@ -284,6 +285,7 @@ function ExtraCell({ draft, option, extraKey, extra, helpId }: ExtraCellProps) {
           </label>
           <Control
             id={field.id}
+            name={inputName(draft.definition.slug, extraKey)}
             definition={extra}
             value={field.value as never}
             invalid={field.invalid}
@@ -325,6 +327,7 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
     <div data-slot="option-add" className="px-option-row-x py-option-add-y" data-editing={name ? "" : undefined}>
       <Input
         {...nativeInput.text}
+        name={inputName(draft.definition.slug, "new-option")}
         aria-label={`New ${singular}`}
         placeholder="Add option"
         value={name}

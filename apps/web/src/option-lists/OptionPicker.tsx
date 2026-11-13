@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { nativeInput } from "../components/native-input";
+import { inputName, nativeInput } from "../components/native-input";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { useAddOption, useOptionList } from "./api";
 import { OptionListDialogView } from "./OptionListEditor";
@@ -123,6 +123,8 @@ export function OptionPicker(props: OptionPickerProps) {
             {searchable && (
               <CommandPrimitive.Input
                 {...nativeInput.search}
+                name={inputName(definition.slug, "search")}
+                aria-label={`Search ${label}`}
                 value={search}
                 onValueChange={setSearch}
                 placeholder="Search or create"

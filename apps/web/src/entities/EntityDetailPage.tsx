@@ -67,6 +67,7 @@ export function EntityRecordView({ type, icon, title, values, actions, onSave, e
 
   const inline = (field: FieldDefinition, placeholder?: string) => (
     <EntityInlineField
+      type={type}
       id={`${idPrefix}-${field.key}`}
       field={field}
       value={values[field.key]}

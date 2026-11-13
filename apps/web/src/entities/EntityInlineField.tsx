@@ -1,5 +1,6 @@
 import { type EntityType, type FieldDefinition, parseEntityValues } from "@jobtracker/shared";
 import { InlineField } from "../components/InlineField";
+import { inputName } from "../components/native-input";
 import { useUpdateEntity } from "./api";
 import { webKindPart } from "./fields/kinds";
 
@@ -18,6 +19,7 @@ export function useSaveEntityField(type: EntityType, id: string): SaveField {
 }
 
 interface EntityInlineFieldProps {
+  type: EntityType;
   id: string;
   field: FieldDefinition;
   value: unknown;
@@ -27,13 +29,14 @@ interface EntityInlineFieldProps {
 }
 
 // One field of a record, edited in place with its kind's control and saved when its kind saves (`saveOn`).
-export function EntityInlineField({ id, field, value, placeholder, error, onSave }: EntityInlineFieldProps) {
+export function EntityInlineField({ type, id, field, value, placeholder, error, onSave }: EntityInlineFieldProps) {
   const { Control, saveOn, equals } = webKindPart(field);
   return (
     <InlineField id={id} value={value} saveOn={saveOn} equals={equals} error={error} onSave={(next) => onSave(field, next)}>
       {(control) => (
         <Control
           id={control.id}
+          name={inputName(type.slug, field.key)}
           field={field}
           value={control.value}
           invalid={control.invalid}

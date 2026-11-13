@@ -3,11 +3,12 @@ import { Input } from "@/components/ui/input";
 import { nativeInput } from "../../components/native-input";
 import type { ControlProps } from "./types";
 
-export function IntegerControl({ id, definition, value, invalid, describedBy, onChange }: ControlProps<IntegerSetting>) {
+export function IntegerControl({ id, name, definition, value, invalid, describedBy, onChange }: ControlProps<IntegerSetting>) {
   return (
     <div className="flex items-center gap-icon-label">
       <Input
         id={id}
+        name={name}
         className="field-sizing-content min-w-input-digits-min text-right"
         {...nativeInput.integer}
         min={definition.min}

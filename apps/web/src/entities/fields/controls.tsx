@@ -13,6 +13,7 @@ import { bareUrl, contactHref } from "./href";
 
 export interface FieldControlProps<K extends DeclaredFieldKind> {
   id: string;
+  name: string;
   field: FieldOfKind<K>;
   value: unknown;
   invalid: boolean;
@@ -31,10 +32,11 @@ export type FieldControl<K extends DeclaredFieldKind> = (props: FieldControlProp
 const fromText = (text: string) => (text === "" ? null : text);
 const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
-export function TextControl({ id, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"text">) {
+export function TextControl({ id, name, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"text">) {
   return (
     <Input
       id={id}
+      name={name}
       {...nativeInput.text}
       value={asText(value)}
       placeholder={placeholder}
@@ -45,10 +47,11 @@ export function TextControl({ id, value, invalid, placeholder, describedBy, onCh
   );
 }
 
-export function LongTextControl({ id, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"longText">) {
+export function LongTextControl({ id, name, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"longText">) {
   return (
     <Textarea
       id={id}
+      name={name}
       {...nativeInput.longText}
       value={asText(value)}
       placeholder={placeholder}
@@ -63,10 +66,11 @@ export function RichTextControl({ field, value, placeholder, onChange }: FieldCo
   return <RichTextEditor label={field.label} value={(value as RichTextDoc | null) ?? null} placeholder={placeholder} onChange={onChange} />;
 }
 
-export function NumberControl({ id, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"number">) {
+export function NumberControl({ id, name, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"number">) {
   return (
     <Input
       id={id}
+      name={name}
       {...nativeInput.number}
       className="w-input-number"
       value={typeof value === "number" && !Number.isNaN(value) ? String(value) : ""}
@@ -88,11 +92,12 @@ function localDateTime(value: unknown): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function DateControl({ id, field, value, invalid, describedBy, onChange }: FieldControlProps<"date">) {
+export function DateControl({ id, name, field, value, invalid, describedBy, onChange }: FieldControlProps<"date">) {
   if (field.time) {
     return (
       <Input
         id={id}
+        name={name}
         type="datetime-local"
         className="w-input-datetime"
         value={localDateTime(value)}
@@ -105,6 +110,7 @@ export function DateControl({ id, field, value, invalid, describedBy, onChange }
   return (
     <Input
       id={id}
+      name={name}
       type="date"
       className="w-input-date"
       value={asText(value)}
@@ -134,7 +140,7 @@ interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone">
 }
 
 // A text input with a button that opens the address (site, mail, call) once it is valid.
-function ContactInput({ id, field, value, invalid, placeholder, describedBy, inPlace, onChange, native, icon: Icon, action }: ContactInputProps) {
+function ContactInput({ id, name, field, value, invalid, placeholder, describedBy, inPlace, onChange, native, icon: Icon, action }: ContactInputProps) {
   const [focused, setFocused] = useState(false);
   const parsed = parseFieldValue(field, value);
   const href = parsed.ok && typeof parsed.value === "string" ? contactHref(field.kind, parsed.value) : null;
@@ -143,6 +149,7 @@ function ContactInput({ id, field, value, invalid, placeholder, describedBy, inP
     <InputGroup>
       <InputGroupInput
         id={id}
+        name={name}
         {...native}
         placeholder={placeholder}
         value={short ? bareUrl(href) : asText(value)}

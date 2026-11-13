@@ -8,6 +8,7 @@ import {
 import type { ReactElement } from "react";
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { InlineField } from "../components/InlineField";
+import { inputName } from "../components/native-input";
 import { controlByKind, saveOnByKind } from "./controls/controls";
 import type { ControlProps } from "./controls/types";
 
@@ -79,6 +80,7 @@ function SettingRow({ settingKey, definition, value, onSave }: SettingRowProps) 
         {(control) => (
           <Control
             id={control.id}
+            name={inputName("setting", settingKey)}
             definition={definition}
             value={control.value as never}
             invalid={control.invalid}
