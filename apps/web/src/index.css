@@ -271,7 +271,7 @@
     --spacing-picker-menu-max: 20rem;
     --spacing-record-menu: 14.375rem;
     --spacing-menu-pad: 0.25rem;
-    --spacing-picker-list: 14.0625rem;
+    --spacing-picker-list: calc(var(--spacing-picker-item) * 5.5);
     --radius-menu: 0.625rem;
     --spacing-picker-item: 1.875rem;
     --spacing-picker-item-x: 0.5rem;
@@ -639,7 +639,7 @@
     width: var(--spacing-icon);
     height: var(--spacing-icon);
     color: var(--primary-ink);
-    stroke-width: 2.5;
+    stroke-width: var(--stroke-icon);
 }
 
 /* A select draws as an option picker: a box like a text input's, a menu under it, and rows with the check at their end
@@ -694,7 +694,7 @@
     width: var(--spacing-icon);
     height: var(--spacing-icon);
     color: var(--primary-ink);
-    stroke-width: 2.5;
+    stroke-width: var(--stroke-icon);
 }
 
 /* A menu of actions draws as the option picker's menu: the same surface, corner and padding, rows with the same height,
@@ -780,11 +780,11 @@
 }
 
 /* A record's name (`RecordLayout`) reads at the record title's size; its box reaches past its text. */
-[data-slot="record-name"] [data-slot="input"] {
+[data-slot="record-name"] :is([data-slot="input"], [data-slot="line-input"]) {
     height: auto;
     padding: var(--spacing-picker-item-y) var(--spacing-fact-x);
-    margin: calc(-1 * var(--spacing-picker-item-y)) calc(-1 * var(--spacing-fact-x));
-    width: calc(100% + 2 * var(--spacing-fact-x));
+    margin: calc(-1 * var(--spacing-picker-item-y)) calc(-1 * var(--spacing-fact-x) - 1px);
+    width: calc(100% + 2 * var(--spacing-fact-x) + 2px);
     font-size: var(--text-record-title);
     line-height: var(--text-record-title--line-height);
     font-weight: var(--text-record-title--font-weight);
@@ -797,13 +797,13 @@
 [data-slot="record-facts"] [data-slot="option-picker-trigger"] svg {
     display: none;
 }
-[data-slot="record-facts"] :is([data-slot="input"], [data-slot="contact-input"]) {
+[data-slot="record-facts"] :is([data-slot="input"], [data-slot="line-input"], [data-slot="contact-input"]) {
     width: fit-content;
     max-width: calc(100% + 2 * var(--spacing-fact-x) + 2px);
     height: var(--spacing-choice);
     margin-inline: calc(-1 * var(--spacing-fact-x) - 1px);
 }
-[data-slot="record-facts"] [data-slot="input"] {
+[data-slot="record-facts"] :is([data-slot="input"], [data-slot="line-input"]) {
     height: 100%;
     field-sizing: content;
     min-width: var(--spacing-fact-min);
@@ -813,10 +813,10 @@
     font-weight: var(--text-field-label--font-weight);
     color: var(--faint);
 }
-[data-slot="record-facts"] [data-slot="input"]::placeholder {
+[data-slot="record-facts"] :is([data-slot="input"], [data-slot="line-input"])::placeholder {
     color: var(--faint);
 }
-[data-slot="record-facts"] [data-slot="input"]:focus {
+[data-slot="record-facts"] :is([data-slot="input"], [data-slot="line-input"]):focus {
     color: var(--foreground);
     @variant max-md {
         font-size: 1rem;
