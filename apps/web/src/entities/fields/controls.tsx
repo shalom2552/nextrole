@@ -5,11 +5,9 @@ import { type ChangeEvent, type ReactElement, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Textarea } from "@/components/ui/textarea";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { nativeInput } from "../../components/native-input";
-import { useBelow } from "../../hooks/use-below";
 import { OptionPicker } from "../../option-lists/OptionPicker";
 import { bareUrl, contactHref } from "./href";
 
@@ -140,7 +138,6 @@ interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone">
 
 function ContactInput({ id, name, field, value, invalid, placeholder, describedBy, inPlace, onChange, native, icon: Icon, action }: ContactInputProps) {
   const [focused, setFocused] = useState(false);
-  const phone = useBelow("md");
   const parsed = parseFieldValue(field, value);
   const href = parsed.ok && typeof parsed.value === "string" ? contactHref(field.kind, parsed.value) : null;
   const short = inPlace && !focused && href !== null && field.kind === "url";
@@ -162,25 +159,17 @@ function ContactInput({ id, name, field, value, invalid, placeholder, describedB
       <Icon />
     </a>
   );
-  if (phone) {
-    return (
-      <InputGroup>
-        <InputGroupInput {...inputProps} />
-        {link && (
-          <InputGroupAddon align="inline-end">
-            <InputGroupButton asChild size="icon-xs" aria-label={`${action} ${field.label}`}>
-              {link}
-            </InputGroupButton>
-          </InputGroupAddon>
-        )}
-      </InputGroup>
-    );
-  }
   return (
-    <div data-slot="contact-input" className="flex min-w-0 items-center gap-inline">
-      <Input {...inputProps} className="min-w-0 flex-1" />
+    <div
+      data-slot="contact-input"
+      className="flex min-w-0 items-center gap-inline max-md:gap-0 max-md:rounded-input max-md:border max-md:border-input max-md:transition-colors max-md:focus-within:border-ring max-md:focus-within:ring-3 max-md:focus-within:ring-ring/50 max-md:has-[[aria-invalid=true]]:border-destructive max-md:has-[[aria-invalid=true]]:ring-3 max-md:has-[[aria-invalid=true]]:ring-destructive/20 max-md:dark:bg-input/30"
+    >
+      <Input
+        {...inputProps}
+        className="min-w-0 flex-1 max-md:border-0 max-md:bg-transparent max-md:ring-0 max-md:focus-visible:ring-0 max-md:aria-invalid:ring-0 max-md:dark:bg-transparent"
+      />
       {link && (
-        <Button asChild variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground" aria-label={`${action} ${field.label}`}>
+        <Button asChild variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground max-md:mr-inset" aria-label={`${action} ${field.label}`}>
           {link}
         </Button>
       )}

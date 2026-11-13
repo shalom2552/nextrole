@@ -294,6 +294,8 @@
     /* A text input's height and corner (an input group's too); a text area's least height and padding. */
     --spacing-input: 1.875rem;
     --radius-input: 0.375rem;
+    /* A contact input's box inside an inline field, as tall as the generated input there. */
+    --spacing-inline-input: 2rem;
     --spacing-textarea: 5.625rem;
     --spacing-input-x: 0.4375rem;
     --spacing-textarea-x: 0.75rem;
@@ -562,6 +564,41 @@
     background-color: var(--muted);
 }
 
+/* A contact input (website, email, phone) is one tree: on a phone its wrapper is the box, with the open button inside
+   at the end, so it takes the group look above; from md up the input is the box and the button follows it. The
+   important marks keep the inner input from drawing a second box through the rules above. */
+@variant max-md {
+    [data-slot="contact-input"]:not(:has(:disabled)) {
+        background-color: var(--background);
+    }
+    [data-slot="contact-input"] {
+        height: var(--spacing-input);
+    }
+    [data-slot="inline-field"] [data-slot="contact-input"] {
+        height: var(--spacing-inline-input);
+    }
+    [data-slot="contact-input"]:not(:has(:disabled), :has([aria-invalid="true"])):hover {
+        border-color: var(--rule-strong);
+    }
+    [data-slot="contact-input"]:not(:has([aria-invalid="true"])):focus-within {
+        border-color: var(--ring);
+        box-shadow: 0 0 0 var(--spacing-focus-ring) var(--primary-tint);
+    }
+    [data-slot="contact-input"] > [data-slot="input"] {
+        background-color: transparent !important;
+        box-shadow: none !important;
+        height: 100%;
+    }
+    [data-slot="inline-field"] [data-slot="contact-input"]:not(:focus-within, [aria-invalid="true"], :has([aria-invalid="true"])) {
+        border-color: transparent;
+        background-color: transparent;
+        box-shadow: none;
+    }
+    [data-slot="inline-field"] [data-slot="contact-input"]:not(:focus-within, :has([aria-invalid="true"], :disabled)):hover {
+        background-color: var(--muted);
+    }
+}
+
 /* The record's notes box is a frame only: its border, no fill (the frame's dark fill is set by a utility class). */
 [data-slot="record-notes"] [data-slot="rich-text-frame"] {
     background-color: transparent;
@@ -752,13 +789,13 @@
 [data-slot="record-facts"] [data-slot="option-picker-trigger"] svg {
     display: none;
 }
-[data-slot="record-facts"] :is([data-slot="input"], [data-slot="input-group"]) {
+[data-slot="record-facts"] :is([data-slot="input"], [data-slot="contact-input"]) {
     width: fit-content;
     max-width: calc(100% + 2 * var(--spacing-fact-x) + 2px);
     height: var(--spacing-choice);
     margin-inline: calc(-1 * var(--spacing-fact-x) - 1px);
 }
-[data-slot="record-facts"] :is([data-slot="input"], [data-slot="input-group-control"]) {
+[data-slot="record-facts"] [data-slot="input"] {
     height: 100%;
     field-sizing: content;
     min-width: var(--spacing-fact-min);
@@ -768,17 +805,14 @@
     font-weight: var(--text-field-label--font-weight);
     color: var(--faint);
 }
-[data-slot="record-facts"] :is([data-slot="input"], [data-slot="input-group-control"])::placeholder {
+[data-slot="record-facts"] [data-slot="input"]::placeholder {
     color: var(--faint);
 }
-[data-slot="record-facts"] :is([data-slot="input"], [data-slot="input-group-control"]):focus {
+[data-slot="record-facts"] [data-slot="input"]:focus {
     color: var(--foreground);
     @variant max-md {
         font-size: 1rem;
     }
-}
-[data-slot="record-facts"] [data-slot="input-group-addon"] {
-    padding-right: var(--spacing-fact-x);
 }
 [data-slot="record-facts"] [data-slot="contact-input"] > [data-slot="input"] {
     flex: 0 1 auto;
@@ -786,7 +820,17 @@
 [data-slot="record-facts"] [data-slot="contact-input"] > a {
     margin-left: calc(var(--spacing-fact-x) + 1px);
 }
-[data-slot="record-facts"] [data-slot="inline-field"]:not(:hover, :focus-within) :is([data-slot="input-group-addon"], [data-slot="contact-input"] > a) {
+@variant max-md {
+    [data-slot="record-facts"] [data-slot="contact-input"] > [data-slot="input"] {
+        width: auto;
+        max-width: none;
+        margin-inline: 0;
+    }
+    [data-slot="record-facts"] [data-slot="contact-input"] > a {
+        margin-left: 0;
+    }
+}
+[data-slot="record-facts"] [data-slot="inline-field"]:not(:hover, :focus-within) [data-slot="contact-input"] > a {
     display: none;
 }
 [data-slot="record-fact"][data-typed] + [data-slot="record-fact"][data-typed]::before {
@@ -837,6 +881,12 @@
     @variant max-md {
         min-width: var(--spacing-icon-button-touch);
         min-height: var(--spacing-icon-button-touch);
+    }
+}
+:is(button, a)[data-variant][data-size^="icon"]:is([data-slot="contact-input"] > *) {
+    @variant max-md {
+        min-width: 0;
+        min-height: 0;
     }
 }
 :is(button, a)[data-variant="default"][data-size] {

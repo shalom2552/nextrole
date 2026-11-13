@@ -145,6 +145,7 @@ export const spacingTokens = [
   "input",
   "textarea",
   "input-x",
+  "inline-input",
   "textarea-x",
   "textarea-max",
   "textarea-y",
