@@ -15,6 +15,8 @@ interface PickerBase {
   definition: OptionListDefinition;
   label: string;
   placeholder?: string;
+  id?: string;
+  describedBy?: string;
   className?: string;
 }
 
@@ -39,7 +41,7 @@ function matchesName(_value: string, search: string, keywords?: string[]): numbe
 }
 
 export function OptionPicker(props: OptionPickerProps) {
-  const { definition, label, placeholder = "Choose...", className } = props;
+  const { definition, label, placeholder = "Choose...", id, describedBy, className } = props;
   const list = useOptionList(definition);
   const addOption = useAddOption(definition);
   const [open, setOpen] = useState(false);
@@ -97,7 +99,9 @@ export function OptionPicker(props: OptionPickerProps) {
             type="button"
             role="combobox"
             data-slot="option-picker-trigger"
+            id={id}
             aria-label={label}
+            aria-describedby={describedBy}
             aria-expanded={open}
             title={names || undefined}
             className={cn(

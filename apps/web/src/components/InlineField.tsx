@@ -31,37 +31,61 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
   const [draft, setDraftState] = useState<{ value: T } | null>(null);
   const [ownError, setError] = useState<string | null>(null);
   const error = ownError ?? outsideError ?? null;
-  // The draft as last typed and the value being saved, read by handlers that run before a render catches up.
+  // The draft as last typed, the value being saved and the one newer value waiting behind it. Handlers read them before a render catches up.
   const latest = useRef<{ value: T } | null>(null);
   const saving = useRef<{ value: T } | null>(null);
+  const queued = useRef<{ value: T } | null>(null);
+  const savedValue = useRef(value);
+  savedValue.current = value;
 
   function setDraft(next: { value: T } | null) {
     latest.current = next;
     setDraftState(next);
   }
 
-  async function save(next: T) {
+  // One save at a time: a change made while one is out waits and goes after it, so the last thing the user chose is what ends up saved.
+  function save(next: T) {
+    if (saving.current) {
+      queued.current = equals(saving.current.value, next) ? null : { value: next };
+      return;
+    }
     if (equals(next, value)) {
       setDraft(null);
       setError(null);
       return;
     }
-    if (saving.current && equals(saving.current.value, next)) return;
+    void send(next);
+  }
+
+  async function send(next: T) {
     saving.current = { value: next };
     let failure: string | null;
+    let rejected = false;
     try {
       failure = await onSave(next);
-      if (failure && onReject) {
-        saving.current = null;
-        setDraft(null);
-        setError(null);
-        onReject(failure);
-        return;
-      }
+      rejected = Boolean(failure && onReject);
     } catch (thrown) {
       failure = thrown instanceof Error ? thrown.message : "Could not save.";
     }
     saving.current = null;
+    const following = queued.current;
+    queued.current = null;
+    if (following) {
+      // After a failure the saved value did not move, so a waiting change back to it has nothing left to save.
+      if (!failure || !equals(following.value, savedValue.current)) {
+        void send(following.value);
+        return;
+      }
+      setDraft(null);
+      setError(null);
+      return;
+    }
+    if (rejected && failure && onReject) {
+      setDraft(null);
+      setError(null);
+      onReject(failure);
+      return;
+    }
     setError(failure);
     if (!failure && latest.current && equals(latest.current.value, next)) setDraft(null);
   }
@@ -78,15 +102,16 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (saveOn === "change" || event.nativeEvent.isComposing) return;
+    // Safari ends a composition's keydown with keyCode 229 and isComposing already false.
+    if (saveOn === "change" || event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === "Escape" && latest.current) {
       setDraft(null);
       setError(null);
       return;
     }
     if (event.key !== "Enter" || !(event.target instanceof HTMLElement)) return;
-    // In multi-line text Enter is a new line; Ctrl+Enter saves. A LineInput is a textarea that acts as one line.
-    const multiline = (event.target instanceof HTMLTextAreaElement && event.target.dataset.slot !== "line-input") || event.target.isContentEditable;
+    // In multi-line text Enter is a new line; Ctrl+Enter saves. A textarea that already prevented Enter (LineInput) is one line.
+    const multiline = (event.target instanceof HTMLTextAreaElement && !event.defaultPrevented) || event.target.isContentEditable;
     if (multiline && !(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
     event.target.blur();

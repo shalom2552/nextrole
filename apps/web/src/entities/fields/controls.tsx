@@ -190,24 +190,28 @@ export function PhoneControl(props: FieldControlProps<"phone">) {
   return <ContactInput {...props} native={nativeInput.phone} icon={PhoneIcon} action="Call" />;
 }
 
-export function SingleOptionControl({ field, value, placeholder, onChange }: FieldControlProps<"singleOption">) {
+export function SingleOptionControl({ id, field, value, placeholder, describedBy, onChange }: FieldControlProps<"singleOption">) {
   return (
     <OptionPicker
       definition={optionListDefinition(field.list)}
+      id={id}
       label={field.label}
       placeholder={placeholder}
+      describedBy={describedBy}
       value={typeof value === "string" ? value : null}
       onChange={onChange}
     />
   );
 }
 
-export function MultiOptionControl({ field, value, placeholder, onChange }: FieldControlProps<"multiOption">) {
+export function MultiOptionControl({ id, field, value, placeholder, describedBy, onChange }: FieldControlProps<"multiOption">) {
   return (
     <OptionPicker
       definition={optionListDefinition(field.list)}
+      id={id}
       label={field.label}
       placeholder={placeholder}
+      describedBy={describedBy}
       multiple
       value={Array.isArray(value) ? value : []}
       onChange={onChange}
