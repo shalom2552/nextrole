@@ -213,6 +213,8 @@
     --spacing-stacked-line: 1.25rem;
     /* An empty or error message in place of rows. */
     --spacing-message-y: 2.5rem;
+    /* The icon above an empty, error or not-found message. */
+    --spacing-empty-icon: 1.5rem;
     /* A card's header row; with a hint after the title it grows to fit, padded above and below, the hint `card-hint`
        from the title (and under it, once wrapped). */
     --spacing-card-header: 2.625rem;

@@ -1,6 +1,8 @@
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { UsersIcon } from "lucide-react";
 import { afterEach, expect, test, vi } from "vitest";
+import { EmptyState } from "./EmptyState";
 import { type DataTableColumn, DataTable, type DataTableProps } from "./DataTable";
 
 interface Person {
@@ -26,8 +28,11 @@ const columns: DataTableColumn<Person>[] = [
 const desktopWidth = window.innerWidth;
 
 afterEach(() => {
+  onRetry.mockClear();
   window.innerWidth = desktopWidth;
 });
+
+const onRetry = vi.fn();
 
 function renderTable(props: Partial<DataTableProps<Person>> = {}) {
   const root = createRootRoute({
@@ -40,7 +45,9 @@ function renderTable(props: Partial<DataTableProps<Person>> = {}) {
         rowLink={(person) => `/people/${person.id}`}
         loading={false}
         error={null}
-        emptyMessage="No people yet."
+        errorTitle="Couldn't load people"
+        onRetry={onRetry}
+        empty={<EmptyState icon={UsersIcon} title="No people yet" />}
         {...props}
       />
     ),
@@ -141,7 +148,7 @@ test("below md a click anywhere on a row opens it", async () => {
 test("no rows shows the empty message", async () => {
   renderTable({ rows: [] });
 
-  expect(await screen.findByText("No people yet.")).toBeDefined();
+  expect(await screen.findByText("No people yet")).toBeDefined();
   expect(screen.queryByRole("table")).toBeNull();
 });
 
@@ -149,12 +156,15 @@ test("loading shows a placeholder and no rows", async () => {
   renderTable({ rows: [], loading: true });
 
   expect(await screen.findByRole("status", { name: "Loading" })).toBeDefined();
-  expect(screen.queryByText("No people yet.")).toBeNull();
+  expect(screen.queryByText("No people yet")).toBeNull();
 });
 
-test("an error shows its message", async () => {
+test("an error names what failed, keeps the server text as detail and retries", async () => {
   renderTable({ rows: [], error: "The server is down." });
 
-  expect(await screen.findByText("The server is down.")).toBeDefined();
-  expect(screen.queryByText("No people yet.")).toBeNull();
+  expect(await screen.findByText("Couldn't load people")).toBeDefined();
+  expect(screen.getByText("The server is down.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(onRetry).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("No people yet")).toBeNull();
 });

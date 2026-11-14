@@ -1,10 +1,13 @@
 import { type ColumnDef, type RowData, tableFeatures, useTable } from "@tanstack/react-table";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type MouseEvent, type ReactNode, useMemo } from "react";
+import { TriangleAlertIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
+import { EmptyState } from "./EmptyState";
 
 export interface DataTableColumn<Row> {
   id: string;
@@ -22,7 +25,9 @@ export interface DataTableProps<Row> {
   rowLink: (row: Row) => string;
   loading: boolean;
   error: string | null;
-  emptyMessage: string;
+  errorTitle: string;
+  onRetry: () => void;
+  empty: ReactNode;
   toolbar?: ReactNode;
 }
 
@@ -35,7 +40,7 @@ const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 // Registered once: the list toolkit adds sorting, filtering and grouping here.
 const features = tableFeatures({});
 
-export function DataTable<Row extends RowData>({ rows, columns, rowId, rowLink, loading, error, emptyMessage, toolbar }: DataTableProps<Row>) {
+export function DataTable<Row extends RowData>({ rows, columns, rowId, rowLink, loading, error, errorTitle, onRetry, empty, toolbar }: DataTableProps<Row>) {
   const stacked = useBelow("md");
   const primary = columns.find((column) => column.primary) ?? columns[0];
   const rowsProps = { rows, primary, columns, rowId, rowLink };
@@ -51,9 +56,15 @@ export function DataTable<Row extends RowData>({ rows, columns, rowId, rowLink, 
             <Skeleton className="h-loading-row w-full" />
           </div>
         ) : error ? (
-          <p className="px-page py-message-y text-center text-body text-destructive">{error}</p>
+          <div role="alert">
+            <EmptyState icon={TriangleAlertIcon} title={errorTitle} description={error}>
+              <Button variant="outline" size="sm" onClick={onRetry}>
+                Retry
+              </Button>
+            </EmptyState>
+          </div>
         ) : rows.length === 0 ? (
-          <p className="px-page py-message-y text-center text-body text-muted-foreground">{emptyMessage}</p>
+          empty
         ) : stacked ? (
           <StackedRows {...rowsProps} />
         ) : (

@@ -92,6 +92,7 @@ export const spacingTokens = [
   "line",
   "stacked-line",
   "message-y",
+  "empty-icon",
   "card-header",
   "card-header-y",
   "card-hint",

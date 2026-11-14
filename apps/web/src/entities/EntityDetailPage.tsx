@@ -1,11 +1,14 @@
 import { type EntityRecord, type EntityType, type EntityValues, entityTitle, type FieldDefinition } from "@jobtracker/shared";
-import { useParams } from "@tanstack/react-router";
-import type { LucideIcon } from "lucide-react";
+import { Link, useParams } from "@tanstack/react-router";
+import { FileQuestionIcon, type LucideIcon, TriangleAlertIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Action } from "../components/Actions";
+import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../components/RecordLayout";
+import { ApiError } from "../api/client";
 import { useEntity } from "./api";
 import { EntityInlineField, type SaveField, useSaveEntityField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
@@ -21,12 +24,32 @@ export function EntityDetailPage({ type, icon }: { type: EntityType; icon: Lucid
   if (!record) {
     return (
       <Page title={type.labels.singular} layout="record" parent={listParent(type)}>
-        {entity.isError ? <p className="text-muted-foreground">{entity.error.message}</p> : <Skeleton className="h-loading-record w-full" />}
+        {entity.isError ? <RecordMissing type={type} error={entity.error} retry={() => void entity.refetch()} /> : <Skeleton className="h-loading-record w-full" />}
       </Page>
     );
   }
 
   return <RecordPage key={record.id} type={type} icon={icon} record={record} />;
+}
+
+function RecordMissing({ type, error, retry }: { type: EntityType; error: Error; retry: () => void }) {
+  const singular = type.labels.singular.toLowerCase();
+  if (error instanceof ApiError && error.status === 404) {
+    return (
+      <EmptyState icon={FileQuestionIcon} title={`${type.labels.singular} not found`}>
+        <Button variant="outline" size="sm" asChild>
+          <Link to={listParent(type).to}>Back to {type.labels.plural.toLowerCase()}</Link>
+        </Button>
+      </EmptyState>
+    );
+  }
+  return (
+    <EmptyState icon={TriangleAlertIcon} title={`Couldn't load ${singular}`} description={error.message}>
+      <Button variant="outline" size="sm" onClick={retry}>
+        Retry
+      </Button>
+    </EmptyState>
+  );
 }
 
 function RecordPage({ type, icon, record }: { type: EntityType; icon: LucideIcon; record: EntityRecord }) {

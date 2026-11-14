@@ -131,7 +131,20 @@ test("an empty list says so", async () => {
   setup([]);
   await openList();
 
-  expect(await screen.findByText("No organizations yet.")).toBeDefined();
+  expect(await screen.findByText("No organizations yet")).toBeDefined();
+  const create = screen.getAllByRole("button", { name: "New organization" });
+  expect(create.length).toBeGreaterThan(1);
+  fireEvent.click(create[create.length - 1] as HTMLElement);
+  expect(await screen.findByRole("dialog")).toBeDefined();
+});
+
+test("an unknown URL shows Page not found inside the shell, with a Go home link", async () => {
+  window.history.replaceState(null, "", "/nope");
+  render(<App />);
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeDefined();
+  expect(screen.getByRole("link", { name: "Go home" }).getAttribute("href")).toBe("/");
+  expect(screen.getAllByRole("link", { name: "Organizations" }).length).toBeGreaterThan(0);
 });
 
 test("New organization creates one from the dialog and stays on the list", async () => {
@@ -452,10 +465,11 @@ test("Delete says how many records point at the Organization", async () => {
   expect(api.writes).toHaveLength(1);
 });
 
-test("a record that no longer exists says so", async () => {
+test("a record that no longer exists says so and links back to the list", async () => {
   render(<App />);
   window.history.pushState(null, "", `/organizations/${testId(99)}`);
   fireEvent.popState(window);
 
-  expect(await screen.findByText("There is no such Organization.")).toBeDefined();
+  expect(await screen.findByText("Organization not found")).toBeDefined();
+  expect(screen.getByRole("link", { name: "Back to organizations" }).getAttribute("href")).toBe("/organizations");
 });

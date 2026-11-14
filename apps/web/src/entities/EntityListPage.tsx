@@ -1,7 +1,10 @@
 import { type EntityRecord, type EntityType, entityTitle } from "@jobtracker/shared";
 import { PlusIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { Action } from "../components/Actions";
 import { useMemo, useState } from "react";
 import { type DataTableColumn, DataTable } from "../components/DataTable";
+import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
 import { useEntityList } from "./api";
 import { CreateEntityDialog } from "./CreateEntityDialog";
@@ -28,21 +31,29 @@ export function EntityListPage({ type }: { type: EntityType }) {
   const list = useEntityList(type);
   const [creating, setCreating] = useState(false);
   const columns = useMemo(() => entityColumns(type), [type]);
+  const create: Action = { label: newLabel(type), icon: PlusIcon, primary: true, onClick: () => setCreating(true) };
+  const plural = type.labels.plural.toLowerCase();
 
   return (
-    <Page
-      title={type.labels.plural}
-      layout="collection"
-      actions={[{ label: newLabel(type), icon: PlusIcon, primary: true, onClick: () => setCreating(true) }]}
-    >
+    <Page title={type.labels.plural} layout="collection" actions={[create]}>
       <DataTable
         rows={list.data ?? noRecords}
         columns={columns}
         rowId={(record) => record.id}
         rowLink={(record) => recordPath(type, record.id)}
         loading={list.isPending}
-        error={list.isError ? list.error.message : null}
-        emptyMessage={`No ${type.labels.plural.toLowerCase()} yet.`}
+        // A failed refetch keeps the rows already loaded on screen.
+        error={list.isError && !list.data ? list.error.message : null}
+        errorTitle={`Couldn't load ${plural}`}
+        onRetry={() => void list.refetch()}
+        empty={
+          <EmptyState icon={create.icon} title={`No ${plural} yet`}>
+            <Button size="sm" onClick={create.onClick}>
+              <create.icon />
+              {create.label}
+            </Button>
+          </EmptyState>
+        }
       />
       <CreateEntityDialog type={type} open={creating} onOpenChange={setCreating} />
     </Page>

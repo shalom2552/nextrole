@@ -4,6 +4,7 @@ import { entityNav as defaultEntityNav, entityPages as defaultEntityPages } from
 import { footerPages } from "./footer";
 import { AppShell } from "./shell/AppShell";
 import type { Nav, NavItem, PageRoute } from "./shell/nav";
+import { NotFoundPage } from "./shell/NotFoundPage";
 import { PlaceholderPage } from "./shell/PlaceholderPage";
 import { workspacePages } from "./workspace";
 
@@ -22,7 +23,12 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
     footer: footerPages,
   };
 
-  const rootRoute = createRootRoute({ component: () => <AppShell nav={nav} /> });
+  const home = nav.sections[0]?.items[0];
+  const rootRoute = createRootRoute({
+    component: () => <AppShell nav={nav} />,
+    // On the root route it renders inside the shell's outlet, so the nav stays.
+    notFoundComponent: home && (() => <NotFoundPage home={home} />),
+  });
   const navItems = [...workspacePages, ...footerPages];
   const pages: PageRoute[] = [
     ...navItems.flatMap((item) => item.pages ?? [{ path: item.path, page: item.page ?? (() => <PlaceholderPage title={item.label} />) }]),
