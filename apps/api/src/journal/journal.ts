@@ -21,9 +21,10 @@ export interface Journal {
   redoLatest: () => Promise<UndoResult>;
 }
 
+const retentionHours = 24;
+
 export interface JournalOptions {
   tables: readonly PgTable[];
-  retentionDays: () => Promise<number>;
 }
 
 type ChangeRow = typeof changeRows.$inferSelect;
@@ -60,8 +61,8 @@ export function withoutJournal<T>(db: JournalDb, write: (tx: JournalTx) => Promi
   });
 }
 
-function retentionStart(days: number) {
-  return sql`now() - make_interval(days => ${days})`;
+function retentionStart() {
+  return sql`now() - make_interval(hours => ${retentionHours})`;
 }
 
 // Depth in the foreign key graph: a table ranks above every journaled table it references.
@@ -94,7 +95,7 @@ function netChanges(rows: readonly ChangeRow[]): RowChange[] {
   return [...byRow.values()];
 }
 
-export function createJournal(db: JournalDb, { tables, retentionDays }: JournalOptions): Journal {
+export function createJournal(db: JournalDb, { tables }: JournalOptions): Journal {
   const tablesByName = new Map(tables.map((table) => [getTableConfig(table).name, table]));
   const ranks = foreignKeyRanks(tables);
   const rankOf = (row: RowChange) => ranks.get(row.tableName) ?? 0;
@@ -182,7 +183,7 @@ export function createJournal(db: JournalDb, { tables, retentionDays }: JournalO
     missing: string,
     to: Side,
   ): Promise<UndoResult> {
-    const since = retentionStart(await retentionDays());
+    const since = retentionStart();
     try {
       return await db.transaction(async (tx): Promise<UndoResult> => {
         const change = await find(tx, since);
@@ -199,7 +200,6 @@ export function createJournal(db: JournalDb, { tables, retentionDays }: JournalO
 
   return {
     async record(label, write) {
-      const days = await retentionDays();
       return db.transaction(async (tx) => {
         const [change] = await tx.insert(changes).values({ label }).returning();
         if (!change) throw new Error("change was not created");
@@ -207,7 +207,7 @@ export function createJournal(db: JournalDb, { tables, retentionDays }: JournalO
         const data = await write(tx);
         await setLocal(tx, changeIdSetting, "");
 
-        await tx.delete(changes).where(lt(changes.createdAt, retentionStart(days)));
+        await tx.delete(changes).where(lt(changes.createdAt, retentionStart()));
         const [written] = await tx.select({ rows: count() }).from(changeRows).where(eq(changeRows.changeId, change.id));
         if (!written?.rows) {
           await tx.delete(changes).where(eq(changes.id, change.id));

@@ -24,7 +24,7 @@ beforeAll(async () => {
   db = drizzle({ client: pool });
   await createSchemaTables((statement) => pool.query(statement), {}, { orgs, changes, changeRows });
   await installJournal(db, [orgs]);
-  journal = createJournal(db, { tables: [orgs], retentionDays: async () => 30 });
+  journal = createJournal(db, { tables: [orgs] });
 });
 
 afterAll(async () => {

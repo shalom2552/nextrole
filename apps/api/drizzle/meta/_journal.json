@@ -127,6 +127,13 @@
       "when": 1794572588712,
       "tag": "0017_minor_talkback",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794636500727,
+      "tag": "0018_curvy_viper",
+      "breakpoints": true
     }
   ]
 }

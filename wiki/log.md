@@ -79,3 +79,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 - Record delete always confirms (shared `ConfirmDialog`), Undo after. Single pickers get "None", dates a clear button.
 - Accent derived from `--primary`; Settings > Appearance picks one of 8 swatches (migration 0017). Settings sections are sub-routes (decisions D64). Config pages scroll the main area or document, not the card.
 - Phone: confirmations centered, form dialogs a bottom drawer. D38 now says desktop dialogs hang near the top, as built (user approved).
+
+## [2026-11-14] work | Journal retention fixed at 24 hours
+- "Keep undo history" setting removed (migration 0018); retention is a constant in `journal.ts`. Settings now has only Appearance. D15 and D19 edited with approval (user).

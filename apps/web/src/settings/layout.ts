@@ -1,5 +1,5 @@
 import type { SettingKey } from "@jobtracker/shared";
-import { DatabaseIcon, type LucideIcon, PaletteIcon } from "lucide-react";
+import { type LucideIcon, PaletteIcon } from "lucide-react";
 
 export interface SettingsSectionLayout {
   id: string;
@@ -14,11 +14,5 @@ export const settingsLayout: readonly [SettingsSectionLayout, ...SettingsSection
     title: "Appearance",
     icon: PaletteIcon,
     keys: ["accentColor"],
-  },
-  {
-    id: "data",
-    title: "Data",
-    icon: DatabaseIcon,
-    keys: ["journalRetentionDays"],
   },
 ];

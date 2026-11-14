@@ -59,15 +59,6 @@ export const settingDefinitions = defineSettings({
     ],
     default: "white",
   },
-  journalRetentionDays: {
-    kind: "integer",
-    label: "Keep undo history",
-    description: "Changes older than this can no longer be undone.",
-    unit: { one: "day", other: "days" },
-    min: 1,
-    max: 3650,
-    default: 30,
-  },
 });
 
 export type Settings = SettingsOf<typeof settingDefinitions>;

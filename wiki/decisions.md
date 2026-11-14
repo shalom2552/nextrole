@@ -108,7 +108,7 @@ Date: 2026-11-11 · Status: accepted
 
 ## D15 Every change is undoable through a server change journal; deletes are hard
 Date: 2026-11-11 · Status: accepted
-- Each write records before and after state; undo writes the before state back. Undo with Ctrl+Z, or the toast's Undo where decisions D57 offers it, covering edits, moves, deletes with their cascades, and bulk actions. Retention is a setting. (user)
+- Each write records before and after state; undo writes the before state back. Undo with Ctrl+Z, or the toast's Undo where decisions D57 offers it, covering edits, moves, deletes with their cascades, and bulk actions. Retention is a fixed 24 hours, not a setting (2026-11-14). (user)
 - Confirm dialogs remain only where an action affects other records (cascades, deleting an option in use). (user)
 - Rejected: soft delete, because every query and unique index would have to filter it.
 - Rejected: delaying deletes in the browser, because closing the tab inside the window loses or skips the change.
@@ -134,7 +134,7 @@ Date: 2026-11-11 · Status: accepted
 
 ## D19 Settings live in a typed single-row table
 Date: 2026-11-11 · Status: accepted
-- One column per setting (Quiet days, grace window, Calendar snap step, journal retention, ...), with defaults. Settings of one record (a Stage's colour) live on that record. (user)
+- One column per setting (Quiet days, grace window, Calendar snap step, ...), with defaults. Settings of one record (a Stage's colour) live on that record. (user)
 - Rejected: key-value or JSON settings, because the database stops checking types and defaults.
 
 ## D20 `updated_at` is set by Drizzle in `baseColumns()`, not by a database trigger

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
-const otherDefaults = { organizationKindsColor: false, locationsColor: false, accentColor: "white" };
+const otherDefaults = { organizationKindsColor: false, locationsColor: false };
 
 let testApp: TestApp;
 
@@ -22,31 +22,31 @@ async function getSettings() {
 }
 
 test("a settings change is journaled and undone from its change id", async () => {
-  const written = await patchSettings({ journalRetentionDays: 7 });
+  const written = await patchSettings({ accentColor: "blue" });
 
   expect(written.statusCode).toBe(200);
   expect(written.json()).toEqual({
-    data: { ...otherDefaults, journalRetentionDays: 7 },
-    change: { id: expect.any(String), label: "Changed Keep undo history" },
+    data: { ...otherDefaults, accentColor: "blue" },
+    change: { id: expect.any(String), label: "Changed Accent color" },
   });
 
   const undone = await testApp.app.inject({ method: "POST", url: `/api/changes/${written.json().change.id}/undo` });
 
   expect(undone.statusCode).toBe(200);
   expect(undone.json()).toEqual({ undone: written.json().change });
-  expect(await getSettings()).toEqual({ ...otherDefaults, journalRetentionDays: 30 });
+  expect(await getSettings()).toEqual({ ...otherDefaults, accentColor: "white" });
 });
 
 test("undo latest steps back through changes, then reports nothing to undo", async () => {
-  await patchSettings({ journalRetentionDays: 10 });
-  await patchSettings({ journalRetentionDays: 20 });
+  await patchSettings({ accentColor: "purple" });
+  await patchSettings({ accentColor: "pink" });
 
   const undo = () => testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest" });
 
   expect((await undo()).statusCode).toBe(200);
-  expect(await getSettings()).toEqual({ ...otherDefaults, journalRetentionDays: 10 });
+  expect(await getSettings()).toEqual({ ...otherDefaults, accentColor: "purple" });
   expect((await undo()).statusCode).toBe(200);
-  expect(await getSettings()).toEqual({ ...otherDefaults, journalRetentionDays: 30 });
+  expect(await getSettings()).toEqual({ ...otherDefaults, accentColor: "white" });
 
   const none = await undo();
   expect(none.statusCode).toBe(404);
@@ -54,8 +54,8 @@ test("undo latest steps back through changes, then reports nothing to undo", asy
 });
 
 test("redo latest brings an undone change back, then reports nothing to redo", async () => {
-  await patchSettings({ journalRetentionDays: 12 });
-  const written = await patchSettings({ journalRetentionDays: 14 });
+  await patchSettings({ accentColor: "red" });
+  const written = await patchSettings({ accentColor: "green" });
   await testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest" });
 
   const redo = () => testApp.app.inject({ method: "POST", url: "/api/changes/redo-latest" });
@@ -63,7 +63,7 @@ test("redo latest brings an undone change back, then reports nothing to redo", a
   const redone = await redo();
   expect(redone.statusCode).toBe(200);
   expect(redone.json()).toEqual({ redone: written.json().change });
-  expect(await getSettings()).toEqual({ ...otherDefaults, journalRetentionDays: 14 });
+  expect(await getSettings()).toEqual({ ...otherDefaults, accentColor: "green" });
 
   const none = await redo();
   expect(none.statusCode).toBe(404);
@@ -75,18 +75,18 @@ test("redo latest brings an undone change back, then reports nothing to redo", a
 test("a patch that changes nothing has no change to undo", async () => {
   const written = await patchSettings({});
 
-  expect(written.json()).toEqual({ data: { ...otherDefaults, journalRetentionDays: 30 }, change: null });
+  expect(written.json()).toEqual({ data: { ...otherDefaults, accentColor: "white" }, change: null });
 });
 
 test("undoing a change twice is refused", async () => {
-  const written = await patchSettings({ journalRetentionDays: 5 });
+  const written = await patchSettings({ accentColor: "teal" });
   const url = `/api/changes/${written.json().change.id}/undo`;
 
   await testApp.app.inject({ method: "POST", url });
   const again = await testApp.app.inject({ method: "POST", url });
 
   expect(again.statusCode).toBe(409);
-  expect(again.json()).toEqual({ message: '"Changed Keep undo history" was already undone.' });
+  expect(again.json()).toEqual({ message: '"Changed Accent color" was already undone.' });
 });
 
 test("undoing an unknown change is not found", async () => {

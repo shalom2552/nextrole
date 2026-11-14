@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
-const otherDefaults = { organizationKindsColor: false, locationsColor: false, accentColor: "white" };
+const otherDefaults = { organizationKindsColor: false, locationsColor: false };
 
 let testApp: TestApp;
 
@@ -17,20 +17,20 @@ test("settings start at their defaults", async () => {
   const response = await testApp.app.inject({ method: "GET", url: "/api/settings" });
 
   expect(response.statusCode).toBe(200);
-  expect(response.json()).toEqual({ ...otherDefaults, journalRetentionDays: 30 });
+  expect(response.json()).toEqual({ ...otherDefaults, accentColor: "white" });
 });
 
 test("a patch updates the settings it names", async () => {
-  const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { journalRetentionDays: 90 } });
+  const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { accentColor: "blue" } });
 
   expect(response.statusCode).toBe(200);
-  expect(response.json().data).toEqual({ ...otherDefaults, journalRetentionDays: 90 });
-  expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json()).toEqual({ ...otherDefaults, journalRetentionDays: 90 });
+  expect(response.json().data).toEqual({ ...otherDefaults, accentColor: "blue" });
+  expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json()).toEqual({ ...otherDefaults, accentColor: "blue" });
 });
 
 test("an invalid patch is rejected with a message", async () => {
-  const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { journalRetentionDays: 0 } });
+  const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { accentColor: "nope" } });
 
   expect(response.statusCode).toBe(400);
-  expect(response.json()).toEqual({ message: "Keep undo history must be a whole number from 1 to 3650." });
+  expect(response.json()).toEqual({ message: "Accent color must be one of its colors." });
 });

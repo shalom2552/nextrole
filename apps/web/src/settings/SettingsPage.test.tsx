@@ -7,20 +7,20 @@ import { settingsLayout } from "./layout";
 interface Change {
   id: string;
   label: string;
-  before: number;
+  before: string;
 }
 
 function fakeApi() {
-  const state = { journalRetentionDays: 30 };
+  const state = { accentColor: "white" };
   const journal: Change[] = [];
-  const undone: (Change & { after: number })[] = [];
+  const undone: (Change & { after: string })[] = [];
   const requests: string[] = [];
 
   function undo(change: Change | undefined) {
     if (!change) return Response.json({ message: "Nothing to undo." }, { status: 404 });
     journal.splice(journal.indexOf(change), 1);
-    undone.push({ ...change, after: state.journalRetentionDays });
-    state.journalRetentionDays = change.before;
+    undone.push({ ...change, after: state.accentColor });
+    state.accentColor = change.before;
     return Response.json({ undone: { id: change.id, label: change.label } });
   }
 
@@ -28,7 +28,7 @@ function fakeApi() {
     const change = undone.pop();
     if (!change) return Response.json({ message: "Nothing to redo." }, { status: 404 });
     journal.push(change);
-    state.journalRetentionDays = change.after;
+    state.accentColor = change.after;
     return Response.json({ redone: { id: change.id, label: change.label } });
   }
 
@@ -37,7 +37,7 @@ function fakeApi() {
     requests.push(`${method} ${url}`);
     if (method === "GET" && url === "/api/settings") return Response.json(state);
     if (method === "PATCH" && url === "/api/settings") {
-      const change = { id: `c${journal.length + 1}`, label: "Changed Keep undo history", before: state.journalRetentionDays };
+      const change = { id: `c${journal.length + 1}`, label: "Changed Accent color", before: state.accentColor };
       Object.assign(state, JSON.parse(String(init?.body)));
       journal.push(change);
       undone.length = 0;
@@ -68,18 +68,15 @@ afterEach(() => {
 async function openSettings() {
   render(<App />);
   fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
-  fireEvent.click(within(await screen.findByRole("navigation", { name: "Settings sections" })).getByRole("link", { name: "Data" }));
-  return (await screen.findByLabelText("Keep undo history")) as HTMLTextAreaElement;
+  await screen.findByRole("radiogroup", { name: "Accent color" });
 }
 
-async function save(field: HTMLTextAreaElement, value: string) {
-  field.focus();
-  fireEvent.change(field, { target: { value } });
-  fireEvent.keyDown(field, { key: "Enter" });
-  await screen.findByText("Changed Keep undo history");
+async function save(color: string) {
+  fireEvent.click(await screen.findByRole("radio", { name: color }));
+  await screen.findByText("Changed Accent color");
 }
 
-const retention = () => (screen.getByLabelText("Keep undo history") as HTMLTextAreaElement).value;
+const accent = () => screen.getAllByRole("radio").find((radio) => radio.getAttribute("aria-checked") === "true")?.getAttribute("aria-label");
 
 test("Settings opens from the sidebar on its first section, one section per view", async () => {
   render(<App />);
@@ -112,36 +109,38 @@ test("every setting but the lists' color switches appears in exactly one section
 });
 
 test("a saved setting gets a toast without an Undo button", async () => {
-  const field = await openSettings();
-  expect(field.value).toBe("30");
+  await openSettings();
+  expect(accent()).toBe("White");
 
-  await save(field, "45");
-  expect(retention()).toBe("45");
+  await save("Blue");
+  expect(accent()).toBe("Blue");
 
-  const toast = screen.getByText("Changed Keep undo history").closest("li");
+  const toast = screen.getByText("Changed Accent color").closest("li");
   if (!toast) throw new Error("toast not found");
   expect(within(toast).queryByRole("button", { name: "Undo" })).toBeNull();
 });
 
 test("Ctrl+Z undoes the latest change", async () => {
-  await save(await openSettings(), "45");
+  await openSettings();
+  await save("Blue");
 
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
 
-  expect(await screen.findByText("Undone: Changed Keep undo history")).toBeDefined();
-  await waitFor(() => expect(retention()).toBe("30"));
+  expect(await screen.findByText("Undone: Changed Accent color")).toBeDefined();
+  await waitFor(() => expect(accent()).toBe("White"));
   expect(api.requests).toContain("POST /api/changes/undo-latest");
 });
 
 test("Ctrl+Shift+Z redoes the change Ctrl+Z undid", async () => {
-  await save(await openSettings(), "45");
+  await openSettings();
+  await save("Blue");
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-  await waitFor(() => expect(retention()).toBe("30"));
+  await waitFor(() => expect(accent()).toBe("White"));
 
   fireEvent.keyDown(document.body, { key: "Z", ctrlKey: true, shiftKey: true });
 
-  expect(await screen.findByText("Redone: Changed Keep undo history")).toBeDefined();
-  await waitFor(() => expect(retention()).toBe("45"));
+  expect(await screen.findByText("Redone: Changed Accent color")).toBeDefined();
+  await waitFor(() => expect(accent()).toBe("Blue"));
   expect(api.requests).toContain("POST /api/changes/redo-latest");
 });
 
@@ -153,32 +152,10 @@ test("Ctrl+Shift+Z with nothing to redo says so", async () => {
   expect(await screen.findByText("Nothing to redo.")).toBeDefined();
 });
 
-test("Ctrl+Z inside a text field is left to the field", async () => {
-  const field = await openSettings();
-
-  fireEvent.keyDown(field, { key: "z", ctrlKey: true });
-
-  expect(api.requests).not.toContain("POST /api/changes/undo-latest");
-});
-
 test("Ctrl+Z with nothing to undo says so", async () => {
   await openSettings();
 
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
 
   expect(await screen.findByText("Nothing to undo.")).toBeDefined();
-});
-
-test("leaving a setting being typed asks nothing: it saves on the way out", async () => {
-  const field = await openSettings();
-  field.focus();
-  fireEvent.change(field, { target: { value: "45" } });
-
-  const dashboard = screen.getByRole("link", { name: "Dashboard" });
-  dashboard.focus();
-  fireEvent.click(dashboard);
-
-  expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeDefined();
-  expect(screen.queryByRole("alertdialog")).toBeNull();
-  await waitFor(() => expect(api.requests).toContain("PATCH /api/settings"));
 });

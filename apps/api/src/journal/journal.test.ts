@@ -33,7 +33,6 @@ const fixtureTables = [orgs, people, memos, badges];
 let testDatabase: TestDatabase;
 let pool: pg.Pool;
 let db: ReturnType<typeof drizzle>;
-let retentionDays = 30;
 let journal: Journal;
 
 beforeAll(async () => {
@@ -42,7 +41,7 @@ beforeAll(async () => {
   db = drizzle({ client: pool });
   await createSchemaTables((statement) => pool.query(statement), {}, { orgs, people, memos, badges, changes, changeRows });
   await installJournal(db, fixtureTables);
-  journal = createJournal(db, { tables: fixtureTables, retentionDays: async () => retentionDays });
+  journal = createJournal(db, { tables: fixtureTables });
 });
 
 afterAll(async () => {
@@ -51,7 +50,6 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  retentionDays = 30;
   await db.delete(changes);
   await withoutJournal(db, async (tx) => {
     await tx.delete(badges);
@@ -81,10 +79,10 @@ function seedAcme() {
   });
 }
 
-async function backdate(id: string, days: number) {
+async function backdate(id: string, hours: number) {
   await db
     .update(changes)
-    .set({ createdAt: sql`now() - make_interval(days => ${days})` })
+    .set({ createdAt: sql`now() - make_interval(hours => ${hours})` })
     .where(eq(changes.id, id));
 }
 
@@ -193,20 +191,21 @@ test("an unknown change cannot be undone", async () => {
   expect(await journal.undo("not-a-uuid")).toMatchObject({ ok: false, reason: "not_found" });
 });
 
-test("changes older than the retention setting are dropped", async () => {
+test("changes older than 24 hours are dropped, newer ones are kept", async () => {
   const old = await journal.record("Created Acme", (tx) => tx.insert(orgs).values({ name: "Acme" }));
-  await backdate(changeId(old), 3);
-  retentionDays = 2;
+  const recent = await journal.record("Created Initech", (tx) => tx.insert(orgs).values({ name: "Initech" }));
+  await backdate(changeId(old), 25);
+  await backdate(changeId(recent), 23);
 
   await journal.record("Created Globex", (tx) => tx.insert(orgs).values({ name: "Globex" }));
 
   expect(await journal.undo(changeId(old))).toMatchObject({ ok: false, reason: "not_found" });
+  expect(await journal.undo(changeId(recent))).toMatchObject({ ok: true });
 });
 
-test("a change past the retention setting cannot be undone, even before it is dropped", async () => {
+test("a change past 24 hours cannot be undone, even before it is dropped", async () => {
   const old = await journal.record("Created Acme", (tx) => tx.insert(orgs).values({ name: "Acme" }));
-  await backdate(changeId(old), 3);
-  retentionDays = 2;
+  await backdate(changeId(old), 25);
 
   expect(await journal.undo(changeId(old))).toMatchObject({ ok: false, reason: "not_found" });
   expect(await journal.undoLatest()).toMatchObject({ ok: false, reason: "not_found" });

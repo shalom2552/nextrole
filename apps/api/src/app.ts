@@ -38,10 +38,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   });
 
   const settings = createSettingsStore(database.db);
-  const journal = createJournal(database.db, {
-    tables: parts.tables,
-    retentionDays: async () => (await settings.get()).journalRetentionDays,
-  });
+  const journal = createJournal(database.db, { tables: parts.tables });
   const references = createReferences(parts.tables);
   const optionLists = parts.optionLists.map((registration) => createOptionListStore(registration, { palette, references }));
 
