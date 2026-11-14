@@ -82,3 +82,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-14] work | Journal retention fixed at 24 hours
 - "Keep undo history" setting removed (migration 0018); retention is a constant in `journal.ts`. Settings now has only Appearance. D15 and D19 edited with approval (user).
+
+## [2026-11-14] work | Reduce motion setting, record name wraps
+- Reduce motion: System, On, Off (migration 0019); `data-motion` on `html` (ui Rules). Record name wraps with `field-sizing` (ui RecordLayout).

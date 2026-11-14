@@ -8,7 +8,7 @@ const lineBreaks = /\r\n|\r|\n/g;
 
 // A one-line text box built on a textarea. Chrome on Android puts key, card and address buttons above the keyboard on
 // every plain <input> and gives the page no way to opt out; it skips textareas (docs/agents/research/chrome-autofill.md).
-// So this must act like an input: Enter submits, pasted line breaks become spaces, and the text never wraps.
+// So this must act like an input: Enter submits, pasted line breaks become spaces, and the text stays on one line unless a stylesheet rule lets it wrap.
 export function LineInput({ className, onKeyDown, onChange, onBlur, ...props }: LineInputProps) {
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     onKeyDown?.(event);
