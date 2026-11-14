@@ -895,6 +895,15 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):is(:hover, :has([aria
         margin-left: 0;
     }
 }
+/* From md the input is the box and the open button follows it, so the box is as wide as its text and the button sits right after it. */
+@variant md {
+    [data-slot="inline-field"] [data-slot="contact-input"] > :is([data-slot="input"], [data-slot="line-input"]) {
+        flex: 0 1 auto;
+        width: fit-content;
+        field-sizing: content;
+        min-width: var(--spacing-fact-min);
+    }
+}
 [data-slot="record-facts"] [data-slot="inline-field"]:not(:hover, :focus-within) :is([data-slot="contact-input"] > a, [data-slot="date-input"] > button) {
     display: none;
 }

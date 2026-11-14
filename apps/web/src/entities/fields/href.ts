@@ -4,7 +4,7 @@ export function contactHref(kind: "url" | "email" | "phone", value: string): str
   return value;
 }
 
-export function hostname(url: string): string {
+function hostname(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./i, "");
   } catch {
@@ -14,4 +14,19 @@ export function hostname(url: string): string {
 
 export function bareUrl(url: string): string {
   return url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
+}
+
+// Hosts where every address shares the host and only the path tells records apart: the name is the second segment (/in/jane, /company/acme, /owner/repo), or the only one.
+const slugHosts = new Set(["linkedin.com", "github.com"]);
+
+export function linkLabel(url: string): string {
+  const host = hostname(url);
+  if (!slugHosts.has(host)) return host;
+  try {
+    const segments = new URL(url).pathname.split("/").filter(Boolean);
+    const slug = segments[Math.min(1, segments.length - 1)];
+    return slug ? decodeURIComponent(slug) : host;
+  } catch {
+    return host;
+  }
 }

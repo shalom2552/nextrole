@@ -150,7 +150,7 @@ function TableRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink
       </TableHeader>
       <TableBody>
         {table.getRowModel().rows.map((row) => (
-          <TableRow key={row.id} className="h-table-row cursor-pointer" {...openRow(row.original)}>
+          <TableRow key={row.id} data-row className="h-table-row cursor-pointer" {...openRow(row.original)}>
             {row.getAllCells().map((cell) => (
               <TableCell key={cell.id} className={cn("py-0 text-body", cellPadding)}>
                 <div className={line}>
@@ -185,7 +185,7 @@ function StackedRows<Row extends RowData>({ rows, primary, columns, rowId, rowLi
             <Link to={rowLink(row)} className={cn("text-row-title", stackedLine)}>
               {primary?.cell(row)}
             </Link>
-            {subtitle && <div className={cn("text-caption text-muted-foreground", stackedLine)}>{subtitle.cell(row)}</div>}
+            {subtitle && <div className={cn("text-caption text-muted-foreground", stackedLine)}>{subtitle.cell(row, true)}</div>}
           </div>
           {fact && (
             <div className="flex min-w-0 flex-col text-right text-caption text-muted-foreground">

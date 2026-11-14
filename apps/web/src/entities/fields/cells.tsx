@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { OverflowList } from "../../components/OverflowList";
 import { useOptionList } from "../../option-lists/api";
-import { useOptionHex } from "../../option-lists/colors";
+import { useListColored, useOptionHex } from "../../option-lists/colors";
 import { OptionBadge } from "../../option-lists/OptionBadge";
-import { contactHref, hostname } from "./href";
+import { contactHref, linkLabel } from "./href";
 
 interface FieldCellProps<K extends DeclaredFieldKind> {
   field: FieldOfKind<K>;
@@ -41,15 +41,17 @@ export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {
 export function UrlLink({ url }: { url: string }) {
   return (
     <a href={contactHref("url", url)} target="_blank" rel="noreferrer" title={url} className="inline-flex max-w-full items-center gap-inline">
-      <span className="truncate">{hostname(url)}</span>
-      <ExternalLinkIcon className="size-icon shrink-0" aria-hidden />
+      <span className="truncate">{linkLabel(url)}</span>
+      <ExternalLinkIcon className="size-icon shrink-0 row-rest:invisible" aria-hidden />
     </a>
   );
 }
 
-export function UrlCell({ value }: FieldCellProps<"url">) {
+// A stacked row opens its record, so its address is text, not a second link.
+export function UrlCell({ value, plain }: FieldCellProps<"url">) {
   const stored = text(value);
-  return stored && <UrlLink url={stored} />;
+  if (!stored) return null;
+  return plain ? <span title={stored}>{linkLabel(stored)}</span> : <UrlLink url={stored} />;
 }
 
 export function ContactCell({ field, value }: FieldCellProps<"email" | "phone">) {
@@ -100,8 +102,10 @@ function OptionText({ field, ids }: { field: OptionField; ids: readonly string[]
   return chosen.map((option) => option.name).join(", ");
 }
 
+// A badge exists to carry a color, so a list with its color off is plain text.
 export function OptionCell({ field, value, plain }: FieldCellProps<"singleOption" | "multiOption">) {
+  const colored = useListColored(optionListDefinition(field.list));
   const ids = optionIds(value);
   if (ids.length === 0) return null;
-  return plain ? <OptionText field={field} ids={ids} /> : <OptionBadgeLine field={field} ids={ids} />;
+  return plain || !colored ? <OptionText field={field} ids={ids} /> : <OptionBadgeLine field={field} ids={ids} />;
 }
