@@ -762,6 +762,17 @@
     opacity: var(--opacity-menu-icon);
 }
 
+/* A popover carries its edge in the overlay shadow, so the generated ring would double it. */
+[data-slot="popover-content"] {
+    --tw-ring-shadow: 0 0 #0000;
+}
+
+/* A body row's hover fill is the shared row hover, not the generated half-strength muted, which is near invisible on
+   dark. Unlayered, so it wins over the generated row's classes; a selected row keeps its own fill. */
+tbody [data-slot="table-row"]:not([data-state="selected"]):is(:hover, :has([aria-expanded="true"])) {
+    background-color: var(--row-hover);
+}
+
 /* A checkbox is a bordered square that fills with the accent when checked, and a switch a pill whose knob slides; both
    unlayered so they win over the generated pieces' classes. An invalid or focused unchecked box keeps its own border. */
 [data-slot="checkbox"] {
@@ -1133,6 +1144,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
     --color-faint: var(--faint);
+    --color-row-hover: var(--row-hover);
     --color-primary-ink: var(--primary-ink);
     --color-primary-tint: var(--primary-tint);
     --color-surface-2: var(--surface-2);
@@ -1188,7 +1200,9 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --surface-2: #eef0f3;
     --destructive-tint: rgba(207, 52, 52, 0.08);
     --rule-strong: rgba(15, 20, 35, 0.28);
-    --overlay-shadow: 0 16px 40px rgba(20, 20, 40, 0.16), 0 0 0 1px rgba(15, 15, 25, 0.09);
+    --row-hover: color-mix(in oklab, var(--muted) 50%, transparent);
+    --overlay-border: rgba(15, 15, 25, 0.09);
+    --overlay-shadow: 0 16px 40px rgba(20, 20, 40, 0.16), 0 0 0 1px var(--overlay-border);
     --scrim: rgba(20, 20, 30, 0.28);
     --destructive-fill: var(--destructive);
     --on-destructive: #ffffff;
@@ -1254,7 +1268,9 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --sidebar-accent-foreground: #f2f3f5;
     --sidebar-border: rgba(255, 255, 255, 0.09);
     --sidebar-ring: var(--ring);
-    --overlay-shadow: 0 20px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.09);
+    --row-hover: rgba(255, 255, 255, 0.055);
+    --overlay-border: rgba(255, 255, 255, 0.16);
+    --overlay-shadow: 0 20px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--overlay-border);
     --scrim: rgba(0, 0, 0, 0.55);
     /* The text red (`--destructive`) is too light to carry white text: this one holds 4.5:1 against it. */
     --destructive-fill: #d63838;

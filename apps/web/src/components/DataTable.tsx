@@ -178,7 +178,7 @@ function StackedRows<Row extends RowData>({ rows, primary, columns, rowId, rowLi
       {rows.map((row) => (
         <li
           key={rowId(row)}
-          className="grid cursor-pointer grid-cols-[minmax(0,1fr)_var(--spacing-fact)] items-center gap-x-stacked-gap px-page py-stacked-y transition-colors hover:bg-muted/50"
+          className="grid cursor-pointer grid-cols-[minmax(0,1fr)_var(--spacing-fact)] items-center gap-x-stacked-gap px-page py-stacked-y transition-colors hover:bg-row-hover"
           {...openRow(row)}
         >
           <div className="flex min-w-0 flex-col">

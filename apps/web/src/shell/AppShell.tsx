@@ -115,7 +115,7 @@ function NavGroup({ section }: { section: NavSection }) {
 // An entry keeps one size and padding open or collapsed, so its icon never moves; collapsed, only the icon fits. The
 // current one keeps its weight, or its text would shift as it takes the mark.
 const navButton =
-  "h-nav-item gap-nav-gap rounded-item px-nav-item-x text-nav group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:px-nav-item-x!";
+  "h-nav-item hover:bg-row-hover data-active:hover:bg-sidebar-accent gap-nav-gap rounded-item px-nav-item-x text-nav group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:px-nav-item-x!";
 
 function NavMenu({ items }: { items: readonly NavItem[] }) {
   const { pathname } = useLocation();

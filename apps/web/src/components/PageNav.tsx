@@ -27,7 +27,7 @@ export function PageNav({ label, items, className }: PageNavProps) {
           const classes = cn(
             buttonVariants({ variant: "ghost" }),
             "h-nav-item shrink-0 gap-nav-gap rounded-item px-nav-item-x text-nav @rail-beside/main:w-full @rail-beside/main:justify-start",
-            current ? "bg-muted text-foreground" : "text-muted-foreground",
+            current ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-row-hover",
           );
           return (
             <li key={item.to}>
