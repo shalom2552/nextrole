@@ -5,7 +5,7 @@ import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { isCurrent, type Nav, type NavItem, phoneNav } from "./nav";
 
 const tabClasses =
-  "flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-tab text-tab text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:text-foreground aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
+  "group flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-tab text-tab text-muted-foreground outline-none aria-[current=page]:text-foreground aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
 
 export function PhoneNav({ nav }: { nav: Nav }) {
   const { pathname } = useLocation();
@@ -51,7 +51,9 @@ export function PhoneNav({ nav }: { nav: Nav }) {
 function TabLabel({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   return (
     <>
-      <Icon aria-hidden />
+      <span className="rounded-full px-tab-pill-x py-tab-pill-y group-aria-[current=page]:bg-sidebar-accent group-aria-[expanded=true]:bg-sidebar-accent">
+        <Icon aria-hidden />
+      </span>
       <span className="max-w-full truncate">{label}</span>
     </>
   );
@@ -63,7 +65,7 @@ function MoreLink({ item, current, onClick }: { item: NavItem; current: boolean;
       to={item.path}
       aria-current={current ? "page" : undefined}
       onClick={onClick}
-      className="flex flex-col items-center gap-more-gap rounded-more-item border bg-background px-more-item-x py-more-item-y text-more-item outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:border-rule-strong aria-[current=page]:bg-muted [&_svg]:size-tab-icon"
+      className="flex flex-col items-center gap-more-gap rounded-more-item border bg-background px-more-item-x py-more-item-y text-more-item outline-none aria-[current=page]:border-rule-strong aria-[current=page]:bg-muted [&_svg]:size-tab-icon"
     >
       <item.icon aria-hidden />
       <span className="max-w-full truncate">{item.label}</span>
