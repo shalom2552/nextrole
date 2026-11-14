@@ -3,7 +3,7 @@ import { closestCenter, DndContext, KeyboardSensor, type Modifier, PointerSensor
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon, PaletteIcon, Trash2Icon } from "lucide-react";
-import { type KeyboardEvent, type ReactElement, type Ref, useId, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactElement, type Ref, useId, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,13 +19,13 @@ import { ColorDot, OptionBadge } from "./OptionBadge";
 import { PalettePicker } from "./PalettePicker";
 import type { OptionListDraft, OptionRow as OptionRowData } from "./use-option-list-draft";
 
-function gridColumns(definition: OptionListDefinition, colored: boolean): string {
+function gridColumns(definition: OptionListDefinition, colored: boolean, badge: boolean): string {
   const extras = Object.keys(definition.extras).length;
   return [
     "auto",
     ...(colored ? ["auto"] : []),
     "minmax(var(--spacing-option-name-min), 1fr)",
-    "var(--spacing-option-badge)",
+    ...(badge ? ["var(--spacing-option-badge)"] : []),
     ...Array(extras).fill("auto"),
     "auto",
   ].join(" ");
@@ -49,11 +49,20 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   return (
     <div className="flex flex-col">
       <div className="-my-focus-ring overflow-x-auto py-focus-ring">
-        <div className="grid min-w-min gap-x-option-columns" style={{ gridTemplateColumns: gridColumns(definition, draft.colored) }}>
+        <div
+          className="grid min-w-min grid-cols-(--option-grid) gap-x-option-columns max-sm:grid-cols-(--option-grid-phone)"
+          style={
+            {
+              "--option-grid": gridColumns(definition, draft.colored, draft.colored),
+              // A phone has no badge preview, and an empty track would still cost a gap.
+              "--option-grid-phone": gridColumns(definition, draft.colored, false),
+            } as CSSProperties
+          }
+        >
           {extras.length > 0 && (
             <div className={cn(row, "text-field-label text-faint")}>
               {extras.map(([key, extra], index) => (
-                <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={(draft.colored ? 5 : 4) + index} />
+                <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={index - extras.length - 2} />
               ))}
             </div>
           )}
@@ -88,6 +97,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   );
 }
 
+// Counted from the end, so the header lines up whether or not the badge column is there.
 function ExtraHeader({ extra, helpId, column }: { extra: SettingDefinition; helpId: string; column: number }) {
   const [open, setOpen] = useState(false);
   const place = { gridColumnStart: column };
@@ -198,9 +208,11 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
               />
             )}
           </InlineField>
-          <span className="flex min-w-0 justify-end">
-            <OptionBadge aria-hidden name={option.name} hex={draft.hexOf(option.color)} className="min-w-0 shrink max-sm:hidden" />
-          </span>
+          {draft.colored && (
+            <span className="flex min-w-0 justify-end max-sm:hidden">
+              <OptionBadge aria-hidden name={option.name} hex={draft.hexOf(option.color)} className="min-w-0 shrink" />
+            </span>
+          )}
           {Object.entries(definition.extras).map(([key, extra]) => (
             <ExtraCell key={key} draft={draft} option={option} extraKey={key} extra={extra} helpId={helpId(key)} />
           ))}

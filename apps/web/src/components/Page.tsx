@@ -49,14 +49,14 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
       </header>
       {layout.layout === "config" ? (
         // The page scrolls as a whole, like every other page; the nav sticks under the bar so it stays in reach. The
-        // rail sits beside the panel when the main panel has the room, else above it. The panel grows to at least the
-        // main panel's height so a short section does not leave it floating.
+        // rail sits beside the sections when the main panel has the room, else above them. The sections hold no surface of
+        // their own: the cards sit straight on the main panel.
         <div data-slot="config-page" className="flex w-full flex-1 flex-col @rail-beside/main:flex-row">
           <PageNav
             {...layout.nav}
             className="sticky top-bar-clear z-10 shrink-0 border-b bg-background px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:border-b-0 @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y"
           />
-          <div className="m-panel-margin flex max-w-panel flex-1 flex-col gap-sections rounded-panel border bg-card px-panel-x py-panel-y @rail-beside/main:ml-0">
+          <div className="flex max-w-panel flex-1 flex-col gap-sections px-panel-x py-panel-y">
             {children}
           </div>
         </div>

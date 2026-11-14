@@ -87,6 +87,10 @@ test("an extra's choice saves at once", async () => {
   expect(api.saves[0]?.body.options[0]).toEqual({ id: testId(10), name: "Remote", color: testPalette[0]?.id, extras: { onSite: true } });
 });
 
+function previews(card: HTMLElement): number {
+  return [...card.querySelectorAll("li span[aria-hidden=true]")].filter((badge) => badge.textContent === "Remote").length;
+}
+
 test("a list with its color off shows no color controls, and its Color switch turns them on", async () => {
   api.settings.workModesColor = false;
   const card = await renderEditor();
@@ -95,10 +99,12 @@ test("a list with its color off shows no color controls, and its Color switch tu
   const toggle = within(card).getByRole("switch", { name: "Color" });
   expect(toggle.getAttribute("aria-checked")).toBe("false");
   expect(within(card).queryByRole("button", { name: "Color of Remote" })).toBeNull();
+  expect(previews(card)).toBe(0);
 
   fireEvent.click(toggle);
 
   expect(await within(card).findByRole("button", { name: "Color of Remote" })).toBeDefined();
+  expect(previews(card)).toBeGreaterThan(0);
   expect(api.settings.workModesColor).toBe(true);
   expect(api.saves).toHaveLength(0);
 });

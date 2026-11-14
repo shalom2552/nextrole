@@ -79,7 +79,6 @@ export const spacingTokens = [
   "column",
   "record",
   "collection",
-  "panel-margin",
   "panel-x",
   "panel-y",
   "panel",
@@ -249,7 +248,7 @@ export const spacingTokens = [
   "switch-knob",
   "switch-inset",
 ] as const;
-export const radiusTokens = ["inset", "panel", "control", "tile", "chip", "frame", "more-item", "sheet", "tab", "rich-code", "menu", "item", "card", "input", "checkbox", "dialog"] as const;
+export const radiusTokens = ["inset", "control", "tile", "chip", "frame", "more-item", "sheet", "tab", "rich-code", "menu", "item", "card", "input", "checkbox", "dialog"] as const;
 export const opacityTokens = ["idle", "disabled", "menu-icon"] as const;
 
 // The app's one class merger. The bare `cn` import resolves here too (`resolve.alias` in `vite.config.ts`), so generated

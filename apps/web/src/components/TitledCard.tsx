@@ -26,12 +26,12 @@ export function TitledCard({ title, level, hint, actions = [], control, footer, 
       <CardHeader
         className={cn(
           "h-card-header content-center items-center border-b [.border-b]:pb-0",
-          // A hint wraps under the title when the header is narrow, so the header grows to fit.
+          // A hint sits under the title on a phone, and wraps there on a narrow tablet header, so the header grows to fit.
           hint && "h-auto py-card-header-y [.border-b]:pb-card-header-y",
         )}
       >
         {hint ? (
-          <div className="flex flex-wrap items-center gap-card-hint">
+          <div className="flex flex-col gap-card-hint sm:flex-row sm:flex-wrap sm:items-center">
             {heading}
             <p className="text-field-label text-faint">{hint}</p>
           </div>
