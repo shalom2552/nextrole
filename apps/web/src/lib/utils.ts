@@ -133,6 +133,7 @@ export const spacingTokens = [
   "button-x",
   "button-gap",
   "button-touch",
+  "button-hit",
   "control-icon",
   "picker",
   "picker-x",
