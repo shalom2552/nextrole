@@ -1,7 +1,7 @@
 import { defineOptionList, type Option, paletteList } from "@jobtracker/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -277,4 +277,57 @@ test("on a phone the menu is a sheet, and Edit list pushes the editor onto it wi
   } finally {
     window.innerWidth = desktopWidth;
   }
+});
+
+test("the search is a one-row textarea so Android Chrome shows no autofill buttons, with the combobox wiring kept", async () => {
+  renderInApp(LongPicker);
+
+  await open("City");
+  const search = screen.getByPlaceholderText("Search or create");
+
+  expect(search.tagName).toBe("TEXTAREA");
+  expect(search.getAttribute("rows")).toBe("1");
+  expect(search.getAttribute("wrap")).toBe("off");
+  expect(search.getAttribute("autocomplete")).toBe("off");
+  expect(search.getAttribute("aria-controls")).toBe(screen.getByRole("listbox").id);
+  expect(document.activeElement).toBe(search);
+});
+
+test("pasted line breaks in the search become spaces", async () => {
+  renderInApp(LongPicker);
+
+  await open("City");
+  const search = screen.getByPlaceholderText("Search or create") as HTMLTextAreaElement;
+  fireEvent.change(search, { target: { value: "New\nYork" } });
+
+  expect(search.value).toBe("New York");
+});
+
+function FormPicker({ onSubmit }: { onSubmit: () => void }) {
+  const [value, setValue] = useState<string | null>(null);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      <OptionPicker definition={cities} label="City" value={value} onChange={setValue} />
+    </form>
+  );
+}
+
+test("arrow keys move the active option and Enter picks it without submitting a surrounding form", async () => {
+  const submitted = vi.fn();
+  renderInApp(() => <FormPicker onSubmit={submitted} />);
+
+  await open("City");
+  const search = screen.getByPlaceholderText("Search or create");
+  fireEvent.keyDown(search, { key: "ArrowDown" });
+  const active = screen.getAllByRole("option").find((option) => option.getAttribute("aria-selected") === "true");
+  fireEvent.keyDown(search, { key: "Enter" });
+
+  expect(submitted).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+  expect(screen.getByRole("combobox", { name: "City" }).textContent).toContain(active?.textContent ?? "missing");
 });

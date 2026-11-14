@@ -1,11 +1,12 @@
 import type { Option, OptionListDefinition } from "@jobtracker/shared";
 import { Command as CommandPrimitive } from "cmdk";
 import { ChevronDownIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
-import { useState } from "react";
+import { type CSSProperties, type KeyboardEvent, useState } from "react";
 import { toast } from "sonner";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { useBelow } from "../hooks/use-below";
@@ -159,6 +160,14 @@ function PickerMenu(props: PickerMenuProps) {
     }
   }
 
+  // LineInput always prevents Enter and cmdk skips prevented keys, so cmdk never sees it. Preventing it here also keeps
+  // LineInput from submitting a form around the picker.
+  function pickActive(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    event.currentTarget.closest("[cmdk-root]")?.querySelector<HTMLElement>('[cmdk-item][aria-selected="true"]')?.click();
+  }
+
   function edit() {
     if (onEdit) onEdit();
     else stack?.push({ title: definition.title, content: <OptionListDialogView definition={definition} /> });
@@ -167,15 +176,17 @@ function PickerMenu(props: PickerMenuProps) {
   return (
     <Command filter={matchesName} className="min-h-0 rounded-none! bg-transparent p-0">
       {searchable && (
-        <CommandPrimitive.Input
-          {...nativeInput.search}
-          name={inputName(definition.slug, "search")}
-          aria-label={`Search ${label}`}
-          value={search}
-          onValueChange={setSearch}
-          placeholder="Search or create"
-          className="mb-menu-pad h-picker w-full min-w-0 rounded-item border border-input bg-background px-picker-x text-base outline-none transition-colors placeholder:text-faint focus:border-primary focus:ring-3 focus:ring-primary-tint md:text-body"
-        />
+        <CommandPrimitive.Input asChild value={search} onValueChange={setSearch}>
+          <LineInput
+            {...nativeInput.search}
+            name={inputName(definition.slug, "search")}
+            aria-label={`Search ${label}`}
+            placeholder="Search or create"
+            onKeyDown={pickActive}
+            style={{ "--line-box": touch ? "var(--spacing-picker-item-phone)" : "var(--spacing-picker)" } as CSSProperties}
+            className={cn("shrink-0 md:text-body", touch ? "m-menu-pad w-auto" : "mb-menu-pad")}
+          />
+        </CommandPrimitive.Input>
       )}
       <CommandList className={cn("min-h-0 scroll-py-0", !touch && "max-h-picker-list")}>
         {searchable && !canCreate && <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>}
