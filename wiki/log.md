@@ -94,3 +94,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-14] work | Copy pass: add row, full page, picker, notes
 - D59 add-row copy now "Add option" (user approved the edit). Dialog button is "Open full page"; `docs/agents/development.md` follows.
+
+## [2026-11-14] work | Decisions prune
+- Deleted D10, D23, D25, D30, D40, D41, D46 and 19 detail bullets or Supersedes lines; fixed D34, D39 wording and references in development.md, ui.md, bugs.md (user).

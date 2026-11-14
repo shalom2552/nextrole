@@ -88,7 +88,7 @@ One typed single-row `settings` table (decisions D19, D27), shown on the Setting
 
 ## Option lists
 
-Every Option list and the Palette work the same way (decisions D28, D29, D40). Code: `packages/shared/src/option-lists/`, `apps/api/src/option-lists/`, `apps/web/src/option-lists/`.
+Every Option list and the Palette work the same way (decisions D28, D29, D63). Code: `packages/shared/src/option-lists/`, `apps/api/src/option-lists/`, `apps/web/src/option-lists/`.
 
 - Each list is declared once in `optionLists` (`packages/shared/src/option-lists/registry.ts`) with `defineOptionList`: slug, title, labels, color source and extras. A list has no description (decisions D44); an extra's description shows as its column header's tooltip (opens on tap too) and describes that column's controls. Extras are setting kinds (see "Settings"), so each gets its column, validation and control from there.
 - Add a list: its entry in `optionLists`; its table from `optionListTable(definition, palette)` (`apps/api/src/option-lists/table.ts`) in `apps/api/src/option-lists/parts.ts`, with its entry in `apiOptionListParts` there, re-exported from `schema.ts`; default options in a `--custom` seed migration (see "Migrations"; `0006_organization_types_seed.sql` picks Palette colors by name); a field that picks from it (its card shows on the Lists tab, from `listsTabLists`, `apps/web/src/option-lists/sections.ts`); then `db:generate` (which also adds the list's color setting). A missing part fails typecheck.
@@ -123,7 +123,7 @@ Every change is undoable (decisions D15, D24, D26). Code: `apps/api/src/journal/
 
 ## Server data (web)
 
-- TanStack Query is the web's server-data layer (decisions D23). `QueryClientProvider` sits in `apps/web/src/App.tsx`.
+- TanStack Query is the web's server-data layer. `QueryClientProvider` sits in `apps/web/src/App.tsx`.
 - Requests go through `apiRequest` (`apps/web/src/api/client.ts`); a non-2xx response throws `ApiError` with the api's `message`.
 - Each feature keeps its query and mutation hooks next to its pages (`apps/web/src/settings/api.ts`).
 
@@ -139,7 +139,7 @@ Every change is undoable (decisions D15, D24, D26). Code: `apps/api/src/journal/
 
 ## PWA
 
-- vite-plugin-pwa in `apps/web/vite.config.ts` (decisions D4, D10). The stack runs only the Vite dev server, so the dev service worker is on (`devOptions.enabled`); it writes `apps/web/dev-dist/` (gitignored).
+- vite-plugin-pwa in `apps/web/vite.config.ts` (decisions D4). The stack runs only the Vite dev server, so the dev service worker is on (`devOptions.enabled`); it writes `apps/web/dev-dist/` (gitignored).
 - Icons: one source, `apps/web/public/icon.svg`. `pwaAssets` generates every PNG and the manifest icons from it at serve time; never commit PNGs. The glyph stays inside the maskable safe zone (center 80%), so maskable and Apple icons use no extra padding.
 - `apps/web/vite.config.test.ts` boots the dev server and checks manifest and icons as a phone fetches them. It runs in the Vitest `node` project; `src/` tests run in `dom`.
 
