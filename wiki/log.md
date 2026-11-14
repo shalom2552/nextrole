@@ -91,3 +91,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-14] work | Fields & lists: one surface
 - Config sections no longer sit in a raised panel; badge preview only when a list's color is on. D56 and D59 edited with approval (user); ui.md config and PageNav lines follow.
+
+## [2026-11-14] work | Copy pass: add row, full page, picker, notes
+- D59 add-row copy now "Add option" (user approved the edit). Dialog button is "Open full page"; `docs/agents/development.md` follows.
