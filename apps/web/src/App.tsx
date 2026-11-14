@@ -3,6 +3,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
 import { createAppRouter } from "./router";
 import { AccentSync } from "./settings/accent";
+import { MotionSync } from "./settings/motion";
 import { UndoProvider } from "./undo/undo";
 
 export function App() {
@@ -11,6 +12,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AccentSync />
+      <MotionSync />
       <UndoProvider>
         <RouterProvider router={router} />
       </UndoProvider>

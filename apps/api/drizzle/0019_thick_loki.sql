@@ -1,0 +1,1 @@
+ALTER TABLE "settings" ADD COLUMN "reduce_motion" text DEFAULT 'system' NOT NULL;

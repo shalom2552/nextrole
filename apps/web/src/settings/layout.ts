@@ -13,6 +13,6 @@ export const settingsLayout: readonly [SettingsSectionLayout, ...SettingsSection
     id: "appearance",
     title: "Appearance",
     icon: PaletteIcon,
-    keys: ["accentColor"],
+    keys: ["accentColor", "reduceMotion"],
   },
 ];

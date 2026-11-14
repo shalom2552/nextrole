@@ -840,6 +840,13 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):is(:hover, :has([aria
     font-weight: var(--text-record-title--font-weight);
     letter-spacing: var(--text-record-title--letter-spacing);
 }
+/* A name wraps like a title and the box grows with it. It stays one value: Enter and pasted breaks are handled in
+   LineInput, and a textarea cannot show an ellipsis. */
+[data-slot="record-name"] [data-slot="line-input"] {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    field-sizing: content;
+}
 
 /* The facts line: a choice reads as its value with no chevron; a typed fact as small faint text as wide as its value,
    which lines up with the text around it (its box reaches past it), with a dot between typed facts. A link's open
@@ -1364,5 +1371,22 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   .rich-text p.is-editor-empty:first-child::before {
     @apply pointer-events-none float-left h-0 text-faint;
     content: attr(data-placeholder);
+  }
+}
+
+/* Reduce motion setting. Unlayered and important so it also beats durations that libraries set inline, which no
+   selector can outrank. */
+html[data-motion="reduce"] {
+  scroll-behavior: auto !important;
+
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
   }
 }

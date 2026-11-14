@@ -59,6 +59,16 @@ export const settingDefinitions = defineSettings({
     ],
     default: "white",
   },
+  reduceMotion: {
+    kind: "select",
+    label: "Reduce motion",
+    options: [
+      { value: "system", label: "System" },
+      { value: "on", label: "On" },
+      { value: "off", label: "Off" },
+    ],
+    default: "system",
+  },
 });
 
 export type Settings = SettingsOf<typeof settingDefinitions>;
