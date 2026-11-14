@@ -284,6 +284,7 @@ Date: 2026-11-12 · Status: accepted
 - Built on the shadcn `breadcrumb` primitive (nav landmark, ordered list); the current page is the h1 with `aria-current="page"`, not the primitive's `BreadcrumbPage` span, so the heading stays the page title and no fake disabled link wraps it.
 - Why: the design reference has both, and the user approved the arrow on 2026-11-12. Chevron and quieter parent follow the design reference.
 - Rejected: the arrow going to the parent, because the breadcrumb already does that. (user)
+- Rejected (2026-11-14): one title only (phone "< Organizations" back, desktop parent crumb, name only in the header), because the user tried it and kept the arrow plus breadcrumb. (user)
 
 ## D54 Density follows the design reference
 Date: 2026-11-12 · Status: accepted
@@ -314,6 +315,7 @@ Date: 2026-11-12 · Status: accepted
 - The tab keeps the sidebar's name ("Dashboard", not the design reference's "Home"), so one page has one name.
 - Why: the design reference does it this way; the user chose to build it on 2026-11-12. (user)
 - Rejected: keeping the sidebar sheet behind a page bar button as well, because the More sheet already reaches every entry and two ways into the same nav compete.
+- Rejected (2026-11-14): hiding unbuilt pages from the nav so phone tabs are built pages only, because the user reviews the placeholder pages and builds them soon. Also rejected: the More sheet as a 48px list instead of the grid. (user)
 
 ## D59 Values are edited in place and each saves on its own: no Save button, no edit mode
 Date: 2026-11-12 · Status: accepted
@@ -334,6 +336,7 @@ Date: 2026-11-12 · Status: accepted
 - Rejected: hiding empty fields. (user)
 - Why: the design reference lays record pages out this way, and the user wants the app to look like it. (user)
 - Rejected: the Details card alone under the header, and the record's actions as bordered buttons on that card. (user)
+- Rejected (2026-11-14): chips on the facts line and a resting fill on Details values under `pointer: coarse`, because the user disliked the look; plain facts stand. (user)
 
 ## D61 The shell has three nav levels by window width: a tab bar below `md`, an icon rail from `md`, the full sidebar from `lg`
 Date: 2026-11-12 · Status: accepted
@@ -350,6 +353,7 @@ Date: 2026-11-13 · Status: accepted
 - The switch sits in the list card's header, labeled "Color"; Ctrl+Z undoes it like any change. (user)
 - Stored as one boolean setting per list (`optionListColorSettings`, `packages/shared/src/settings/settings.ts`), named from the slug, kept off the Settings page. Why: the settings row is already journaled and typed, and a new list gets its column from `db:generate` with no hand wiring.
 - Rejected: a column on each list's table or a per-list flags table, because each would need its own journaled write path beside settings.
+- Rejected (2026-11-14): naming each Color switch from its list and widening its hit area, because the user declined; the label stays "Color". (user)
 
 ## D63 Fields & lists tabs are Lists, Colors, Built-in; Built-in has a card per entity type
 Date: 2026-11-13 · Status: accepted
