@@ -298,7 +298,7 @@ export function LabeledValuesControl({ id, name, field, value, describedBy, onCh
             <li key={row.id ?? index} data-row tabIndex={-1} className={cn(valueRow, "border-b outline-none")}>
               <OptionPicker
                 definition={definition}
-                label="Kind"
+                label="Method"
                 className="w-input-choice shrink-0"
                 value={row.option}
                 onChange={(option) => option && save(replace(index, { option }))}

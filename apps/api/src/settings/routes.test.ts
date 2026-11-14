@@ -4,7 +4,7 @@ import { createTestApp, type TestApp } from "../test-app.js";
 const otherDefaults = {
   organizationKindsColor: false,
   locationsColor: false,
-  contactTypesColor: false,
+  contactKindsColor: false,
   contactMethodKindsColor: false,
   reduceMotion: "system",
 };

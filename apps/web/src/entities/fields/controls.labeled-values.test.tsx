@@ -96,7 +96,7 @@ test("changing a kind saves in place at once", async () => {
   inPlace(onSave);
 
   await within(await row(0)).findByText("Employer");
-  await pick(within(await row(0)).getByRole("combobox", { name: "Kind" }), "Agency");
+  await pick(within(await row(0)).getByRole("combobox", { name: "Method" }), "Agency");
 
   expect(onSave).toHaveBeenCalledWith(field, [{ ...rows[0], option: testId(11) }, rows[1]]);
 });

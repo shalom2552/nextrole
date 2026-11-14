@@ -73,7 +73,7 @@ erDiagram
 
 Also, not drawn:
 
-- **Option lists**: Stages, Source channels, Organization kinds, Contact types, Interaction mediums and the like are lists the user edits; colors come from one Palette. Fixed meanings logic needs (Stage category, which Organization kinds can employ, Interaction kind and direction) stay in code.
+- **Option lists**: Stages, Source channels, Organization kinds, Contact kinds, Interaction mediums and the like are lists the user edits; colors come from one Palette. Fixed meanings logic needs (Stage category, which Organization kinds can employ, Interaction kind and direction) stay in code.
 - **Custom fields**: the user adds fields to any entity type from the UI; they work everywhere built-in fields do.
 - **Tags** come from one global set and can go on any entity.
 - **Tasks and Blocks** can link to any entity ("follow up with Noa", "polish README of X").

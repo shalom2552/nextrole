@@ -1,17 +1,17 @@
 import type { EntityRecord, Option } from "@jobtracker/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { contacts, contactsMethodsValues, contactsTypesLinks } from "../db/schema.js";
+import { contacts, contactsMethodsValues, contactsKindsLinks } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 
 let testApp: TestApp;
-let types: Option[];
+let kinds: Option[];
 let methodKinds: Option[];
 let telAviv: string;
 
 beforeAll(async () => {
   testApp = await createTestApp();
-  types = await list("contact-types");
+  kinds = await list("contact-kinds");
   methodKinds = await list("contact-method-kinds");
   telAviv = (await request("POST", "/api/option-lists/locations", { name: "Tel Aviv" })).json().data.id;
 });
@@ -40,7 +40,7 @@ function idOf(options: Option[], name: string): string {
   return found.id;
 }
 
-const typeId = (name: string) => idOf(types, name);
+const contactKindId = (name: string) => idOf(kinds, name);
 const kindId = (name: string) => idOf(methodKinds, name);
 
 const paragraph = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
@@ -74,16 +74,16 @@ async function withMethods(): Promise<{ contact: EntityRecord; rows: Required<Ro
 }
 
 test("both Contact lists start with the defaults", () => {
-  expect(types.map((option) => option.name)).toEqual(["Friend", "Recruiter", "HR", "Engineer", "Hiring manager"]);
+  expect(kinds.map((option) => option.name)).toEqual(["Friend", "Recruiter", "HR", "Engineer", "Hiring manager"]);
   expect(methodKinds.map((option) => option.name)).toEqual(["LinkedIn", "WhatsApp", "GitHub", "Website"]);
-  expect(new Set(types.map((option) => option.color)).size).toBe(types.length);
+  expect(new Set(kinds.map((option) => option.color)).size).toBe(kinds.length);
   expect(new Set(methodKinds.map((option) => option.color)).size).toBe(methodKinds.length);
 });
 
 test("creating a Contact stores every field, keeps method order, and is one undoable change", async () => {
   const response = await request("POST", "/api/entities/contacts", {
     name: "Dana Levi",
-    types: [typeId("Recruiter"), typeId("Friend")],
+    kinds: [contactKindId("Recruiter"), contactKindId("Friend")],
     email: "dana@example.com",
     phone: "+972 50 123 4567",
     location: telAviv,
@@ -99,7 +99,7 @@ test("creating a Contact stores every field, keeps method order, and is one undo
   expect(change).toEqual({ id: expect.any(String), label: 'Added Contact "Dana Levi"' });
   expect(data.values).toEqual({
     name: "Dana Levi",
-    types: expect.arrayContaining([typeId("Recruiter"), typeId("Friend")]),
+    kinds: expect.arrayContaining([contactKindId("Recruiter"), contactKindId("Friend")]),
     email: "dana@example.com",
     phone: "+972 50 123 4567",
     location: telAviv,
@@ -109,17 +109,17 @@ test("creating a Contact stores every field, keeps method order, and is one undo
     ],
     notes: paragraph("Met at the meetup"),
   });
-  expect(data.values.types).toHaveLength(2);
+  expect(data.values.kinds).toHaveLength(2);
   expect(await get(data.id)).toEqual(data);
 
   await request("POST", `/api/changes/${change.id}/undo`);
   expect((await request("GET", `/api/entities/contacts/${data.id}`)).statusCode).toBe(404);
 });
 
-test("a Contact with no methods or types reads as empty lists", async () => {
+test("a Contact with no methods or kinds reads as empty lists", async () => {
   const contact = await create({ name: "Solo" });
 
-  expect(contact.values).toMatchObject({ types: [], methods: [], email: null, phone: null });
+  expect(contact.values).toMatchObject({ kinds: [], methods: [], email: null, phone: null });
 });
 
 test("a patch of methods edits, reorders, removes and adds rows, keeping ids of kept rows", async () => {
@@ -214,14 +214,14 @@ test("a method kind deleted since the page loaded is refused", async () => {
   expect(response.statusCode).toBe(409);
 });
 
-test("deleting a Contact removes its methods and type links; undo brings them back", async () => {
+test("deleting a Contact removes its methods and kind links; undo brings them back", async () => {
   const contact = await create({
     name: "Dana",
-    types: [typeId("HR")],
+    kinds: [contactKindId("HR")],
     methods: [{ option: kindId("GitHub"), value: "dana-dev" }],
   });
   const counts = async () => ({
-    links: (await testApp.database.db.select().from(contactsTypesLinks)).length,
+    links: (await testApp.database.db.select().from(contactsKindsLinks)).length,
     methods: (await testApp.database.db.select().from(contactsMethodsValues)).length,
   });
   expect(await counts()).toEqual({ links: 1, methods: 1 });
@@ -255,10 +255,10 @@ test("deleting a method kind with a replacement moves the rows", async () => {
   expect(await methodsOf(contact.id)).toEqual([rows[0], rows[1], { ...rows[2], option: website.id }]);
 });
 
-test("references of a Contact with methods and types is zero", async () => {
+test("references of a Contact with methods and kinds is zero", async () => {
   const contact = await create({
     name: "Dana",
-    types: [typeId("Engineer")],
+    kinds: [contactKindId("Engineer")],
     methods: [{ option: kindId("LinkedIn"), value: "linkedin.com/in/dana" }],
   });
 

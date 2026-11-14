@@ -3,7 +3,7 @@ import { asc } from "drizzle-orm";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { baseColumns } from "../db/columns.js";
-import { contactMethodKinds, contactTypes, organizationKinds, organizations } from "../db/schema.js";
+import { contactKinds, contactMethodKinds, organizationKinds, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 import { optionListTable } from "./table.js";
@@ -42,7 +42,7 @@ beforeEach(async () => {
     await tx.delete(modes);
     await tx.update(organizations).set({ kind: null });
     await tx.delete(organizationKinds);
-    await tx.delete(contactTypes);
+    await tx.delete(contactKinds);
     await tx.delete(contactMethodKinds);
     await tx.delete(palette);
     await tx.insert(palette).values(seededPalette.map(({ id, name, position, color }) => ({ id, name, position, color })));

@@ -103,3 +103,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-14] work | Contacts (#11)
 - D65: fixed Email and Phone plus a Contact methods list; `labeledValues` kind noted on D33. Glossary: Contact method. Docs: development.md fields and entity types, ui.md field kind parts.
+
+## [2026-11-14] work | Contact Types renamed to Kind
+- D65 dated line: Kind field and Contact kinds list (migration 0023). Glossary, index Open and vision.md use the new names.

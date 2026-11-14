@@ -372,3 +372,4 @@ Date: 2026-11-14 · Status: accepted
 - The list needs a new generic field kind, `labeledValues` (option plus text value per row, own value table), which D33's "kinds ship complete" did not foresee. Later types can reuse it.
 - Rejected: an "Opens as" setting per method kind, because the user did not want it. (user)
 - Rejected: a "primary" toggle per kind, because the fixed Email and Phone are the primary ones.
+- The Types field and Contact types list were renamed to Kind and Contact kinds on 2026-11-14, to match Organizations' Kind; it still picks several. (user)

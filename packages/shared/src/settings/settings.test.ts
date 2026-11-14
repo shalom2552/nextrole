@@ -89,8 +89,8 @@ test("each Palette-colored list has a color setting, off by default; the Palette
   expect(optionListColorSettings).toEqual({
     organizationKindsColor: { kind: "boolean", label: "Organization kinds color", default: false },
     locationsColor: { kind: "boolean", label: "Locations color", default: false },
-    contactTypesColor: { kind: "boolean", label: "Contact types color", default: false },
-    contactMethodKindsColor: { kind: "boolean", label: "Contact method kinds color", default: false },
+    contactKindsColor: { kind: "boolean", label: "Contact kinds color", default: false },
+    contactMethodKindsColor: { kind: "boolean", label: "Contact methods color", default: false },
   });
 });
 

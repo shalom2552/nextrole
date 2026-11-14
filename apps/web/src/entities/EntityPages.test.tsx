@@ -475,7 +475,7 @@ test("a record that no longer exists says so and links back to the list", async 
   expect(screen.getByRole("link", { name: "Back to organizations" }).getAttribute("href")).toBe("/organizations");
 });
 
-const contactTypes: Option[] = ["Friend", "Recruiter"].map((name, index) => ({
+const contactKinds: Option[] = ["Friend", "Recruiter"].map((name, index) => ({
   id: testId(40 + index),
   name,
   position: index,
@@ -489,12 +489,12 @@ const methodKinds: Option[] = ["LinkedIn", "WhatsApp"].map((name, index) => ({
   color: testPalette[index]?.id as string,
   extras: {},
 }));
-const [friend, recruiter] = contactTypes as [Option, Option];
+const [friend, recruiter] = contactKinds as [Option, Option];
 const [linkedin, whatsapp] = methodKinds as [Option, Option];
 
 const jane = testRecord(3, {
   name: "Jane Doe",
-  types: [friend.id, recruiter.id],
+  kinds: [friend.id, recruiter.id],
   email: "jane@example.com",
   phone: "+1 555 123 4567",
   location: haifa.id,
@@ -509,7 +509,7 @@ function setupContacts() {
   const lists = fakeOptionListsApi(optionLists, {
     palette: structuredClone(testPalette),
     locations: structuredClone(places),
-    "contact-types": structuredClone(contactTypes),
+    "contact-kinds": structuredClone(contactKinds),
     "contact-method-kinds": structuredClone(methodKinds),
   });
   api = fakeEntitiesApi({ contacts: [structuredClone(jane)] }, lists.fetch);
@@ -532,13 +532,13 @@ test("Contacts lists a created Contact", async () => {
   expect(await screen.findByRole("link", { name: "Jane Doe" })).toBeDefined();
 });
 
-test("a Contact's page: types and location on the facts line, email and phone in Details with links, then its methods", async () => {
+test("a Contact's page: kinds and location on the facts line, email and phone in Details with links, then its methods", async () => {
   setupContacts();
   await openJane();
 
-  expect((await screen.findByRole("combobox", { name: "Types" })).textContent).toBe("Friend, Recruiter");
-  expect(screen.getByRole("combobox", { name: "Location" }).textContent).toBe("Haifa");
+  expect((await screen.findByRole("combobox", { name: "Location" })).textContent).toBe("Haifa");
   const details = screen.getByRole("region", { name: "Details" });
+  expect(screen.getByRole("combobox", { name: "Kind" }).textContent).toBe("Friend, Recruiter");
   expect(within(details).getByRole("textbox", { name: "Email" })).toHaveProperty("value", "jane@example.com");
   expect(within(details).getByRole("textbox", { name: "Phone" })).toHaveProperty("value", "+1 555 123 4567");
   expect(within(details).getByRole("link", { name: "Email Email" }).getAttribute("href")).toBe("mailto:jane@example.com");

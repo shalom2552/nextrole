@@ -32,7 +32,7 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 
 ## Open
 
-- Contacts list filter by type waits for #14 (list toolkit).
+- Contacts list filter by kind waits for #14 (list toolkit).
 - Phase 1 per-entity fields live in the Phase 1 issues. Phases 2 to 5 data models open (#27, #39, #45, #49).
 - UI pass follow-up: one shared dot-trigger for `ColorInput` and PalettePicker. The whole-range review of `design-align` ran (rounds 6 and 8).
 - Option list drag handle sits at the row's left (picked for convention, round 4k6b); the user's design-parity ask of 2026-11-12 was the right. Keep left or move?

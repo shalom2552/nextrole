@@ -6,7 +6,7 @@ import { settingColumns } from "../settings/columns.js";
 import { baseColumns } from "./columns.js";
 
 export { changeRows, changes } from "../journal/tables.js";
-export { contactMethodKinds, contactTypes, locations, organizationKinds } from "../option-lists/parts.js";
+export { contactKinds, contactMethodKinds, locations, organizationKinds } from "../option-lists/parts.js";
 export { palette } from "../option-lists/palette.js";
 
 export const settings = pgTable(
@@ -18,5 +18,5 @@ export const settings = pgTable(
 export const organizations = apiEntityParts.organizations.table;
 
 export const contacts = apiEntityParts.contacts.table;
-export const contactsTypesLinks = apiEntityParts.contacts.link("types");
+export const contactsKindsLinks = apiEntityParts.contacts.link("kinds");
 export const contactsMethodsValues = apiEntityParts.contacts.values("methods");
