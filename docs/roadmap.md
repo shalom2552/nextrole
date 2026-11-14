@@ -33,7 +33,6 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #10 Organizations
 - [x] #11 Contacts
 - [x] #12 Relation picker and dated Contact-Organization links
-- [ ] #28 Generic entity links
 - [ ] #65 @mentions and backlinks
 - [ ] #66 Custom fields
 - [ ] #13 List toolkit: search and sort
@@ -70,6 +69,7 @@ Routine, Blocks, Targets, Tasks on one editable Calendar (Day, Week, Month), the
 - [ ] #30 Calendar Day and Month views
 - [ ] #48 Calendar view type
 - [ ] #31 Routine
+- [ ] #28 Generic entity links
 - [ ] #32 Block notes and links
 - [ ] #33 Tasks
 - [ ] #34 Recurring Tasks

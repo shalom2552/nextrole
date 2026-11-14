@@ -111,3 +111,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 - ui.md: `PickerSurface`, `PickerSearch`, RelationPicker (`exclude`, own width token) and `LinkedRecordsCard` rows; RelationPicker dropped from Planned; confirm and unsaved-changes rows merged, Planned intro folded into its bullet, to stay under cap.
 - ui.md: `count` on TitledCard; linked-card titles are the type's plural label (Contacts, not the design's People).
 - Glossary Contact: undated links to Organizations, optional Role from the Roles list.
+
+## [2026-11-14] work | #28 moved to Phase 2
+- Generic entity links moved before #32: nothing in Phase 1 uses them, since @mentions keep their own table (D18). (user)
