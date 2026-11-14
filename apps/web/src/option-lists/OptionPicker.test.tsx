@@ -239,7 +239,7 @@ test("a single picker offers None first, checked while nothing is chosen, and ch
   fireEvent.click(within(list).getByRole("option", { name: "None" }));
 
   expect(screen.queryByRole("listbox")).toBeNull();
-  expect(screen.getByRole("combobox", { name: "Work mode" }).textContent).toBe("Choose...");
+  expect(screen.getByRole("combobox", { name: "Work mode" }).textContent).toBe("Set work mode");
 });
 
 test("None hides while a search has text", async () => {

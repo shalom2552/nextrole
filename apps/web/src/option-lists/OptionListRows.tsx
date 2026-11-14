@@ -330,7 +330,7 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
         {...nativeInput.text}
         name={inputName(draft.definition.slug, "new-option")}
         aria-label={`New ${singular}`}
-        placeholder="Option, Enter to add"
+        placeholder="Add option"
         value={name}
         disabled={!draft.list.data}
         aria-invalid={error ? true : undefined}

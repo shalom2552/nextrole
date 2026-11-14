@@ -56,7 +56,7 @@ function CreateEntityView({ type }: { type: EntityType }) {
       footer={
         <>
           <Button type="button" variant="outline" onClick={fullForm}>
-            Full form
+            Open full page
           </Button>
           <Button type="submit" form={formId} disabled={create.isPending}>
             {create.isPending ? "Creating..." : "Create"}

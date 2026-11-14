@@ -202,13 +202,13 @@ test("Edit list in the dialog opens the list editor on top; a rename saves there
   expect(api.writes.at(-1)).toEqual({ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", kind: course.id, location: null } });
 });
 
-test("Full form carries the dialog's values to a draft of the record's page; Save creates it and opens its page", async () => {
+test("Open full page carries the dialog's values to a draft of the record's page; Save creates it and opens its page", async () => {
   await openList();
 
   fireEvent.click(screen.getByRole("button", { name: "New organization" }));
   const dialog = await screen.findByRole("dialog", { name: "New organization" });
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Full form" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Open full page" }));
 
   await screen.findByRole("heading", { level: 1, name: "New organization" });
   expect(box("Name").value).toBe("Globex");
@@ -235,7 +235,7 @@ test("Full form carries the dialog's values to a draft of the record's page; Sav
 async function openNewPage() {
   await openList();
   fireEvent.click(screen.getByRole("button", { name: "New organization" }));
-  fireEvent.click(within(await screen.findByRole("dialog", { name: "New organization" })).getByRole("button", { name: "Full form" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "New organization" })).getByRole("button", { name: "Open full page" }));
   await screen.findByRole("heading", { level: 1, name: "New organization" });
 }
 

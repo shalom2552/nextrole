@@ -442,6 +442,8 @@
     --spacing-rich-text-x: 0.625rem;
     --spacing-rich-text-y: 0.5rem;
     --spacing-rich-text: 6rem;
+    /* The text area while empty and unfocused. */
+    --spacing-rich-text-empty: 3.5rem;
     /* Inside rich text: the gap between blocks and between list items, list and quote indents, code padding. */
     --spacing-rich-block: 0.5rem;
     --spacing-rich-item: 0.25rem;
@@ -819,6 +821,9 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):is(:hover, :has([aria
 }
 [data-slot="inline-field"] [data-slot="rich-text-frame"]:not(:focus-within) [role="toolbar"] {
     display: none;
+}
+[data-slot="rich-text-frame"]:not(:focus-within) .rich-text:has(p.is-editor-empty:only-child) {
+    min-height: var(--spacing-rich-text-empty);
 }
 
 /* A record's name (`RecordLayout`) reads at the record title's size; its box reaches past its text. */

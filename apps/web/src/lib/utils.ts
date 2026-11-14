@@ -233,6 +233,7 @@ export const spacingTokens = [
   "rich-text-x",
   "rich-text-y",
   "rich-text",
+  "rich-text-empty",
   "rich-block",
   "rich-item",
   "rich-indent",

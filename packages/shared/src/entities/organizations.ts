@@ -10,7 +10,7 @@ export const organizationType = defineEntityType({
     { key: "website", label: "Website", kind: "url" },
     { key: "linkedin", label: "LinkedIn page", kind: "url" },
     { key: "location", label: "Location", kind: "singleOption", list: "locations" },
-    { key: "notes", label: "Notes", kind: "richText", placeholder: "What do you know about them? Team, stack, culture…" },
+    { key: "notes", label: "Notes", kind: "richText", placeholder: "Add notes on team, stack, culture" },
   ],
   searchable: ["name", "location", "notes"],
   recordPage: { facts: ["kind", "location"], notes: "notes" },

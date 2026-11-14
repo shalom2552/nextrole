@@ -43,7 +43,7 @@ function matchesName(_value: string, search: string, keywords?: string[]): numbe
 }
 
 export function OptionPicker(props: OptionPickerProps) {
-  const { definition, label, placeholder = "Choose...", id, describedBy, className } = props;
+  const { definition, label, placeholder = `Set ${props.label.toLowerCase()}`, id, describedBy, className } = props;
   const list = useOptionList(definition);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
