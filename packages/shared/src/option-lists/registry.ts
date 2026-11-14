@@ -19,6 +19,26 @@ export const organizationKindsList = defineOptionList({
   extras: {},
 });
 
+export const contactTypesList = defineOptionList({
+  slug: "contact-types",
+  title: "Contact types",
+  hint: "Friends, recruiters, hiring managers.",
+  labels: { singular: "Contact type", plural: "Contact types" },
+  color: "palette",
+  owner: "contacts",
+  extras: {},
+});
+
+export const contactMethodKindsList = defineOptionList({
+  slug: "contact-method-kinds",
+  title: "Contact method kinds",
+  hint: "LinkedIn, WhatsApp, GitHub, a website.",
+  labels: { singular: "Contact method kind", plural: "Contact method kinds" },
+  color: "palette",
+  owner: "contacts",
+  extras: {},
+});
+
 export const locationsList = defineOptionList({
   slug: "locations",
   title: "Locations",
@@ -29,7 +49,13 @@ export const locationsList = defineOptionList({
 });
 
 // A list joins with the ticket that builds its entity.
-export const optionLists = [paletteList, organizationKindsList, locationsList] as const satisfies readonly OptionListDefinition[];
+export const optionLists = [
+  paletteList,
+  organizationKindsList,
+  locationsList,
+  contactTypesList,
+  contactMethodKindsList,
+] as const satisfies readonly OptionListDefinition[];
 
 export type OptionListSlug = (typeof optionLists)[number]["slug"];
 

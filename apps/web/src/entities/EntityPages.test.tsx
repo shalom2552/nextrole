@@ -474,3 +474,108 @@ test("a record that no longer exists says so and links back to the list", async 
   expect(document.title).toBe("Organization not found - JobTracker");
   expect(screen.getByRole("link", { name: "Back to organizations" }).getAttribute("href")).toBe("/organizations");
 });
+
+const contactTypes: Option[] = ["Friend", "Recruiter"].map((name, index) => ({
+  id: testId(40 + index),
+  name,
+  position: index,
+  color: testPalette[index]?.id as string,
+  extras: {},
+}));
+const methodKinds: Option[] = ["LinkedIn", "WhatsApp"].map((name, index) => ({
+  id: testId(50 + index),
+  name,
+  position: index,
+  color: testPalette[index]?.id as string,
+  extras: {},
+}));
+const [friend, recruiter] = contactTypes as [Option, Option];
+const [linkedin, whatsapp] = methodKinds as [Option, Option];
+
+const jane = testRecord(3, {
+  name: "Jane Doe",
+  types: [friend.id, recruiter.id],
+  email: "jane@example.com",
+  phone: "+1 555 123 4567",
+  location: haifa.id,
+  methods: [
+    { id: testId(60), option: linkedin.id, value: "linkedin.com/in/jane" },
+    { id: testId(61), option: whatsapp.id, value: "+1 555 123 4567" },
+  ],
+  notes: null,
+});
+
+function setupContacts() {
+  const lists = fakeOptionListsApi(optionLists, {
+    palette: structuredClone(testPalette),
+    locations: structuredClone(places),
+    "contact-types": structuredClone(contactTypes),
+    "contact-method-kinds": structuredClone(methodKinds),
+  });
+  api = fakeEntitiesApi({ contacts: [structuredClone(jane)] }, lists.fetch);
+  vi.stubGlobal("fetch", api.fetch);
+}
+
+async function openJane() {
+  render(<App />);
+  fireEvent.click(await screen.findByRole("link", { name: "Contacts" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Jane Doe" }));
+  await screen.findByRole("heading", { level: 1, name: "Jane Doe" });
+}
+
+test("Contacts lists a created Contact", async () => {
+  setupContacts();
+  render(<App />);
+  fireEvent.click(await screen.findByRole("link", { name: "Contacts" }));
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Contacts" })).toBeDefined();
+  expect(await screen.findByRole("link", { name: "Jane Doe" })).toBeDefined();
+});
+
+test("a Contact's page: types and location on the facts line, email and phone in Details with links, then its methods", async () => {
+  setupContacts();
+  await openJane();
+
+  expect((await screen.findByRole("combobox", { name: "Types" })).textContent).toBe("Friend, Recruiter");
+  expect(screen.getByRole("combobox", { name: "Location" }).textContent).toBe("Haifa");
+  const details = screen.getByRole("region", { name: "Details" });
+  expect(within(details).getByRole("textbox", { name: "Email" })).toHaveProperty("value", "jane@example.com");
+  expect(within(details).getByRole("textbox", { name: "Phone" })).toHaveProperty("value", "+1 555 123 4567");
+  expect(within(details).getByRole("link", { name: "Email Email" }).getAttribute("href")).toBe("mailto:jane@example.com");
+  expect(within(details).getByRole("link", { name: "Call Phone" }).getAttribute("href")).toMatch(/^tel:/);
+
+  const methods = within(within(details).getByRole("group", { name: "Contact methods" }));
+  const rows = methods.getAllByRole("listitem");
+  expect(rows).toHaveLength(2);
+  expect(await within(rows[0] as HTMLElement).findByText("LinkedIn")).toBeDefined();
+  expect(within(rows[0] as HTMLElement).getByRole("textbox", { name: "Value" })).toHaveProperty("value", "linkedin.com/in/jane");
+  expect(within(rows[0] as HTMLElement).getByRole("link", { name: "Open linkedin.com/in/jane" }).getAttribute("href")).toBe("https://linkedin.com/in/jane");
+  expect(await within(rows[1] as HTMLElement).findByText("WhatsApp")).toBeDefined();
+  expect(within(rows[1] as HTMLElement).queryByRole("link")).toBeNull();
+});
+
+test("adding a method row in place sends the whole methods list with the new row", async () => {
+  setupContacts();
+  await openJane();
+  await screen.findByText("LinkedIn");
+
+  fireEvent.click(screen.getByRole("combobox", { name: "New kind" }));
+  fireEvent.click(await screen.findByRole("option", { name: "WhatsApp" }));
+  typeInto("New value", "+1 555 000 1111");
+  act(() => box("New value").blur());
+
+  await screen.findByText('Edited Contact "Jane Doe"');
+  expect(api.writes).toEqual([
+    {
+      method: "PATCH",
+      url: `/api/entities/contacts/${jane.id}`,
+      body: {
+        methods: [
+          { id: testId(60), option: linkedin.id, value: "linkedin.com/in/jane" },
+          { id: testId(61), option: whatsapp.id, value: "+1 555 123 4567" },
+          { option: whatsapp.id, value: "+1 555 000 1111" },
+        ],
+      },
+    },
+  ]);
+});

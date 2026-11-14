@@ -68,7 +68,15 @@ export const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
     write: () => ({}),
     read: (field, row) => row[field.key] ?? [],
   },
+  // Kept in the type's value table for the field (see `labeledValueTable`); the store reads and writes the entries.
+  labeledValues: {
+    columns: () => ({}),
+    write: () => ({}),
+    read: (field, row) => row[field.key] ?? [],
+  },
 };
+
+export const sideTableKinds: ReadonlySet<DeclaredFieldKind> = new Set(["multiOption", "labeledValues"]);
 
 export function kindPart(field: FieldDefinition): KindPart<DeclaredFieldKind> {
   return kindParts[field.kind] as KindPart<DeclaredFieldKind>;

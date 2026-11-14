@@ -199,6 +199,7 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-11 · Status: accepted
 - All kinds but relation get parser, columns, control and cell with #10, before most are used; date takes `time` for a date and time. (user)
 - Relation cannot be declared until #12 adds its target property and picker. Why: a relation without a target means nothing.
+- Exception: `labeledValues` (decisions D65) was added with #11, after this; it is generic, so later types reuse it.
 - Rejected: kinds added by the ticket that first uses them, because forms and lists would be reworked as each arrives. (user)
 
 ## D34 Records: quick create in a dialog or a full page, edited in place, delete at once unless referenced
@@ -364,3 +365,10 @@ Date: 2026-11-13 · Status: accepted
 Date: 2026-11-13 · Status: accepted
 - `/settings/<section>` from `settingsLayout`, `/settings` opens the first; `PageNav` links the sections; each section's settings are ruled rows in one card. Approved by the user on 2026-11-13. (user)
 - Why: a scroll-spy rail over two short sections did nothing visible, and macOS, GitHub and Linear show one section per view.
+
+## D65 Contacts keep fixed Email and Phone fields plus a Contact methods list
+Date: 2026-11-14 · Status: accepted
+- A Contact has `email` and `phone` fields, and a `methods` field of any number of rows, each a kind from the Contact method kinds Option list and a text value. Why: the user asked for the ticket's list and for Email and Phone fixed in code, then left the rest to the agent; this is the conventional shape (phone-book style). (user)
+- The list needs a new generic field kind, `labeledValues` (option plus text value per row, own value table), which D33's "kinds ship complete" did not foresee. Later types can reuse it.
+- Rejected: an "Opens as" setting per method kind, because the user did not want it. (user)
+- Rejected: a "primary" toggle per kind, because the fixed Email and Phone are the primary ones.

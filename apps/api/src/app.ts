@@ -45,10 +45,10 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(settingsRoutes(settings, journal));
   app.register(journalRoutes(journal));
   const entities = parts.entities.map((registration) => {
-    const ownLinks = new Set<PgTable>(registration.optionLinks.values());
+    const ownTables = new Set<PgTable>(registration.ownTables);
     return createEntityStore(registration, {
       lists: apiOptionListParts,
-      references: createReferences(parts.tables.filter((table) => !ownLinks.has(table))),
+      references: createReferences(parts.tables.filter((table) => !ownTables.has(table))),
     });
   });
 

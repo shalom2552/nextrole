@@ -100,3 +100,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-14] work | Open threads from the design-align rounds
 - Index Open: tap-area overlap, dialog focus, Android quirks, light theme checks. Rejected: bullets on D53, D58, D60, D62 so rejected directions are not redone.
+
+## [2026-11-14] work | Contacts (#11)
+- D65: fixed Email and Phone plus a Contact methods list; `labeledValues` kind noted on D33. Glossary: Contact method. Docs: development.md fields and entity types, ui.md field kind parts.

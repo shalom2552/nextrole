@@ -9,7 +9,7 @@ interface InlineFieldControl<T> {
   invalid: boolean;
   describedBy: string | undefined;
   onChange: (value: T) => void;
-  commit: (...value: [T] | []) => void;
+  commit: (...value: [T] | []) => Promise<boolean>;
 }
 
 interface InlineFieldProps<T> {
@@ -35,6 +35,7 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
   const latest = useRef<{ value: T } | null>(null);
   const saving = useRef<{ value: T } | null>(null);
   const queued = useRef<{ value: T } | null>(null);
+  const sent = useRef<Promise<boolean>>(Promise.resolve(true));
   const savedValue = useRef(value);
   savedValue.current = value;
 
@@ -44,20 +45,22 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
   }
 
   // One save at a time: a change made while one is out waits and goes after it, so the last thing the user chose is what ends up saved.
-  function save(next: T) {
+  function save(next: T): Promise<boolean> {
     if (saving.current) {
       queued.current = equals(saving.current.value, next) ? null : { value: next };
-      return;
+      return sent.current;
     }
     if (equals(next, value)) {
       setDraft(null);
       setError(null);
-      return;
+      return Promise.resolve(true);
     }
-    void send(next);
+    sent.current = send(next);
+    return sent.current;
   }
 
-  async function send(next: T) {
+  // False only when the field dropped the value unsaved; a failed save keeps it as the draft.
+  async function send(next: T): Promise<boolean> {
     saving.current = { value: next };
     let failure: string | null;
     let rejected = false;
@@ -73,26 +76,26 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
     if (following) {
       // After a failure the saved value did not move, so a waiting change back to it has nothing left to save.
       if (!failure || !equals(following.value, savedValue.current)) {
-        void send(following.value);
-        return;
+        return send(following.value);
       }
       setDraft(null);
       setError(null);
-      return;
+      return true;
     }
     if (rejected && failure && onReject) {
       setDraft(null);
       setError(null);
       onReject(failure);
-      return;
+      return false;
     }
     setError(failure);
     if (!failure && latest.current && equals(latest.current.value, next)) setDraft(null);
+    return true;
   }
 
-  function commit(...given: [T] | []) {
+  function commit(...given: [T] | []): Promise<boolean> {
     if (given.length === 1) setDraft({ value: given[0] });
-    if (latest.current) void save(latest.current.value);
+    return latest.current ? save(latest.current.value) : Promise.resolve(true);
   }
 
   function onChange(next: T) {
@@ -119,7 +122,7 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
 
   function onBlur(event: FocusEvent<HTMLDivElement>) {
     if (saveOn === "change" || event.currentTarget.contains(event.relatedTarget)) return;
-    commit();
+    void commit();
   }
 
   return (

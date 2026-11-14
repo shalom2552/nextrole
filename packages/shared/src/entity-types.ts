@@ -12,7 +12,14 @@ export type FieldKind =
   | "phone"
   | "singleOption"
   | "multiOption"
-  | "relation";
+  | "relation"
+  | "labeledValues";
+
+export interface LabeledValue {
+  id?: string;
+  option: string;
+  value: string;
+}
 
 export type DateRole = "start" | "end" | "due";
 
@@ -30,8 +37,9 @@ export type FieldDefinition<Key extends string = string> =
   | (FieldBase<Key> & { kind: "date"; role?: DateRole; time?: boolean; list?: never })
   | (FieldBase<Key> & { kind: "singleOption"; list: OptionListSlug; role?: never; time?: never })
   | (FieldBase<Key> & { kind: "multiOption"; list: OptionListSlug; role?: never; time?: never })
+  | (FieldBase<Key> & { kind: "labeledValues"; list: OptionListSlug; role?: never; time?: never })
   | (FieldBase<Key> & {
-      kind: Exclude<FieldKind, "date" | OptionFieldKind | "relation">;
+      kind: Exclude<FieldKind, "date" | OptionFieldKind | "labeledValues" | "relation">;
       role?: never;
       list?: never;
       time?: never;

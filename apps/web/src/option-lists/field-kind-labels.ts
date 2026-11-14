@@ -12,4 +12,5 @@ export const fieldKindLabels: Record<DeclaredFieldKind, string> = {
   phone: "Phone",
   singleOption: "Option",
   multiOption: "Options",
+  labeledValues: "List of values",
 };

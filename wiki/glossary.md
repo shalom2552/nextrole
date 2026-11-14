@@ -40,6 +40,8 @@ _Kind: current. Cap: 80 lines._
 
 **Project**: one of the user's own projects, kept as a reference to link and pitch: description, links, tags, Documents, talking points. Not managed: no status, to-dos or progress. (user) _Avoid_: Portfolio item.
 
+**Contact method**: a way to reach a Contact beyond Email and Phone: a kind from the Contact method kinds Option list (LinkedIn, WhatsApp, GitHub, ...) and a value. A Contact has any number. _Avoid_: Channel (that is a Source's), Link.
+
 **Source**: how an Application came about: a channel from an Option list (referral, LinkedIn, academy, agency, direct, meetup, ...) plus optionally the referring Contact and/or Organization. (user) _Avoid_: Channel (that is one part of a Source), Origin.
 
 **Option list**: a user-editable list of values a field picks from (Stages, Source channels, Organization kinds, Contact types, Interaction mediums, ...): add, rename, reorder, color, quick-add from any picker. (user) _Avoid_: Enum (fixed in code), Lookup, Dropdown.

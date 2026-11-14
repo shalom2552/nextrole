@@ -1,15 +1,26 @@
-import { type DeclaredFieldKind, type FieldOfKind, optionListDefinition, parseFieldValue, type RichTextDoc } from "@jobtracker/shared";
+import {
+  type DeclaredFieldKind,
+  type FieldOfKind,
+  type LabeledValue,
+  optionListDefinition,
+  parseFieldValue,
+  type RichTextDoc,
+  webAddress,
+} from "@jobtracker/shared";
 import { ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { type ChangeEvent, type ReactElement, useRef, useState } from "react";
+import { type ChangeEvent, type KeyboardEvent, type ReactElement, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { LineInput } from "../../components/LineInput";
+import { RowDeleteButton } from "../../components/RowDeleteButton";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
-import { nativeInput } from "../../components/native-input";
+import { inputName, nativeInput } from "../../components/native-input";
+import { useOptionList } from "../../option-lists/api";
 import { OptionPicker } from "../../option-lists/OptionPicker";
 import { bareUrl, contactHref } from "./href";
 
@@ -23,7 +34,7 @@ interface FieldControlProps<K extends DeclaredFieldKind> {
   describedBy?: string;
   inPlace?: boolean;
   onChange: (value: unknown) => void;
-  onCommit?: (value: unknown) => void;
+  onCommit?: (value: unknown) => Promise<boolean>;
 }
 
 export type FieldControl<K extends DeclaredFieldKind> = (props: FieldControlProps<K>) => ReactElement;
@@ -142,6 +153,24 @@ export function CheckboxControl({ id, value, invalid, describedBy, onChange }: F
   );
 }
 
+interface LinkButtonProps {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  newTab: boolean;
+  className?: string;
+}
+
+function LinkButton({ href, label, icon: Icon, newTab, className }: LinkButtonProps) {
+  return (
+    <Button asChild variant="ghost" size="icon-xs" className={cn("shrink-0 text-muted-foreground", className)} aria-label={label}>
+      <a href={href} target={newTab ? "_blank" : undefined} rel="noreferrer">
+        <Icon />
+      </a>
+    </Button>
+  );
+}
+
 interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone"> {
   native: (typeof nativeInput)["url" | "email" | "phone"];
   icon: LucideIcon;
@@ -166,11 +195,6 @@ function ContactInput({ id, name, field, value, invalid, placeholder, describedB
     "aria-describedby": describedBy,
     onChange: (event: ChangeEvent<HTMLTextAreaElement>) => onChange(fromText(event.target.value)),
   };
-  const link = href && (
-    <a href={href} target={field.kind === "url" ? "_blank" : undefined} rel="noreferrer">
-      <Icon />
-    </a>
-  );
   return (
     <div
       data-slot="contact-input"
@@ -180,11 +204,7 @@ function ContactInput({ id, name, field, value, invalid, placeholder, describedB
         {...inputProps}
         className="min-w-0 flex-1 max-md:border-0 max-md:bg-transparent max-md:ring-0 max-md:focus-visible:ring-0 max-md:aria-invalid:ring-0 max-md:dark:bg-transparent"
       />
-      {link && (
-        <Button asChild variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground max-md:mr-inset" aria-label={`${action} ${field.label}`}>
-          {link}
-        </Button>
-      )}
+      {href && <LinkButton href={href} label={`${action} ${field.label}`} icon={Icon} newTab={field.kind === "url"} className="max-md:mr-inset" />}
     </div>
   );
 }
@@ -227,5 +247,99 @@ export function MultiOptionControl({ id, field, value, placeholder, describedBy,
       value={Array.isArray(value) ? value : []}
       onChange={onChange}
     />
+  );
+}
+
+const valueRow = "flex min-h-option-row min-w-0 items-center gap-option-columns py-option-row-y";
+
+type NewLabeledValue = { option: string | null; value: string };
+
+const noNewRow: NewLabeledValue = { option: null, value: "" };
+
+export function LabeledValuesControl({ id, name, field, value, describedBy, onChange, onCommit }: FieldControlProps<"labeledValues">) {
+  const definition = optionListDefinition(field.list);
+  const options = useOptionList(definition).data ?? [];
+  const [draft, setDraft] = useState<NewLabeledValue>(noNewRow);
+  const rows = Array.isArray(value) ? (value as LabeledValue[]) : [];
+  const save = onCommit ?? onChange;
+
+  const replace = (index: number, change: Partial<LabeledValue>) => rows.map((row, at) => (at === index ? { ...row, ...change } : row));
+
+  // A row without both a kind and a value is not valid, so the new one stays here until it has them.
+  async function addIfComplete(next: NewLabeledValue) {
+    if (!next.option || next.value.trim() === "") {
+      setDraft(next);
+      return;
+    }
+    setDraft(noNewRow);
+    const added = [...rows, { option: next.option, value: next.value }];
+    if (!onCommit) return onChange(added);
+    if (!(await onCommit(added))) setDraft((current) => (current === noNewRow ? next : current));
+  }
+
+  function enter(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || !draft.option || draft.value.trim() === "") return;
+    event.preventDefault();
+    event.currentTarget.blur();
+  }
+
+  function clearOnEscape(event: KeyboardEvent<HTMLDivElement>) {
+    // Keys from the open kind menu bubble here through its portal; Escape there only closes the menu.
+    if (event.key === "Escape" && event.currentTarget.contains(event.target as Node)) setDraft(noNewRow);
+  }
+
+  return (
+    <fieldset aria-label={field.label} aria-describedby={describedBy} className="min-w-0">
+      <ul>
+        {rows.map((row, index) => {
+          const href = webAddress(row.value.trim());
+          const kind = options.find((option) => option.id === row.option)?.name;
+          return (
+            <li key={row.id ?? index} data-row tabIndex={-1} className={cn(valueRow, "border-b outline-none")}>
+              <OptionPicker
+                definition={definition}
+                label="Kind"
+                className="w-input-choice shrink-0"
+                value={row.option}
+                onChange={(option) => option && save(replace(index, { option }))}
+              />
+              <LineInput
+                {...nativeInput.text}
+                name={inputName(name, "value")}
+                aria-label="Value"
+                value={row.value}
+                className="min-w-0 flex-1"
+                onChange={(event) => onChange(replace(index, { value: event.target.value }))}
+              />
+              {href && <LinkButton href={href} label={`Open ${row.value}`} icon={ExternalLinkIcon} newTab />}
+              <RowDeleteButton label={row.value.trim() || kind || "row"} onClick={() => save(rows.filter((_, at) => at !== index))} />
+            </li>
+          );
+        })}
+      </ul>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: it only hears Escape bubbling up from the picker and input inside. */}
+      <div className={valueRow} onKeyDown={clearOnEscape}>
+        <OptionPicker
+          definition={definition}
+          label="New kind"
+          placeholder="Set kind"
+          className="w-input-choice shrink-0"
+          value={draft.option}
+          onChange={(option) => void addIfComplete({ ...draft, option })}
+        />
+        <LineInput
+          id={id}
+          {...nativeInput.text}
+          name={inputName(name, "new-value")}
+          aria-label="New value"
+          placeholder="Add value"
+          value={draft.value}
+          className="min-w-0 flex-1"
+          onChange={(event) => setDraft({ ...draft, value: event.target.value })}
+          onKeyDown={enter}
+          onBlur={() => void addIfComplete(draft)}
+        />
+      </div>
+    </fieldset>
   );
 }

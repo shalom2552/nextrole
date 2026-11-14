@@ -1,16 +1,18 @@
-import type { EntityRecord, EntityType, EntityValues, FieldDefinition, FieldOfKind, OptionListParts } from "@jobtracker/shared";
+import type { EntityRecord, EntityType, EntityValues, FieldDefinition, FieldOfKind, LabeledValue, OptionListParts } from "@jobtracker/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { References } from "../db/references.js";
 import type { JournalDb, JournalTx } from "../journal/journal.js";
 import type { ApiOptionListPart } from "../option-lists/parts.js";
-import { kindPart, type Row } from "./kinds.js";
-import type { EntityTables, OptionLinkTable } from "./table.js";
+import { kindPart, type Row, sideTableKinds } from "./kinds.js";
+import type { EntityTables, OptionLinkTable, ValueTable } from "./table.js";
 
 export interface EntityRegistration extends EntityTables {
   type: EntityType;
 }
 
 export class RecordGone extends Error {}
+
+export class RowGone extends Error {}
 
 export interface EntityStore {
   type: EntityType;
@@ -19,7 +21,7 @@ export interface EntityStore {
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
   remove: (tx: JournalTx, id: string) => Promise<void>;
-  // Other records pointing at this one; its own option links are part of it and do not count.
+  // Other records pointing at this one; its own option links and labeled values are part of it and do not count.
   references: (db: JournalDb, id: string) => Promise<number>;
 }
 
@@ -30,9 +32,13 @@ interface StoreContext {
 
 type Db = JournalDb | JournalTx;
 
-export function createEntityStore({ type, table, optionLinks }: EntityRegistration, { lists, references }: StoreContext): EntityStore {
-  const columnFields = type.fields.filter((field) => field.kind !== "multiOption");
+export function createEntityStore(
+  { type, table, optionLinks, valueTables }: EntityRegistration,
+  { lists, references }: StoreContext,
+): EntityStore {
+  const columnFields = type.fields.filter((field) => !sideTableKinds.has(field.kind));
   const linkFields = type.fields.filter((field): field is FieldOfKind<"multiOption"> => field.kind === "multiOption");
+  const valueFields = type.fields.filter((field): field is FieldOfKind<"labeledValues"> => field.kind === "labeledValues");
   const title = table[type.titleField];
   if (!title) throw new Error(`${type.slug} has no column for its title field`);
 
@@ -40,6 +46,12 @@ export function createEntityStore({ type, table, optionLinks }: EntityRegistrati
     const link = optionLinks.get(field.key);
     if (!link) throw new Error(`${type.slug}.${field.key} has no link table`);
     return link;
+  }
+
+  function valuesOf(field: FieldDefinition): ValueTable {
+    const values = valueTables.get(field.key);
+    if (!values) throw new Error(`${type.slug}.${field.key} has no value table`);
+    return values;
   }
 
   async function readLinks(db: Db, ids: readonly string[]): Promise<Map<string, Row>> {
@@ -56,6 +68,16 @@ export function createEntityStore({ type, table, optionLinks }: EntityRegistrati
         .orderBy(asc(options.position), asc(options.name));
       for (const id of ids) (byRecord.get(id) as Row)[field.key] = [];
       for (const row of rows) ((byRecord.get(row.recordId) as Row)[field.key] as string[]).push(row.optionId);
+    }
+    for (const field of valueFields) {
+      const values = valuesOf(field);
+      const rows = await db
+        .select({ id: values.id, recordId: values.recordId, option: values.optionId, value: values.value })
+        .from(values)
+        .where(inArray(values.recordId, [...ids]))
+        .orderBy(asc(values.position), asc(values.id));
+      for (const id of ids) (byRecord.get(id) as Row)[field.key] = [];
+      for (const { recordId, ...entry } of rows) ((byRecord.get(recordId) as Row)[field.key] as LabeledValue[]).push(entry);
     }
     return byRecord;
   }
@@ -98,6 +120,36 @@ export function createEntityStore({ type, table, optionLinks }: EntityRegistrati
     }
   }
 
+  async function writeValues(tx: JournalTx, id: string, values: EntityValues) {
+    for (const field of valueFields) {
+      if (!Object.hasOwn(values, field.key)) continue;
+      const entries = valuesOf(field);
+      const next = values[field.key] as LabeledValue[];
+      const current = await tx
+        .select({ id: entries.id, optionId: entries.optionId, value: entries.value, position: entries.position })
+        .from(entries)
+        .where(eq(entries.recordId, id));
+      const kept = new Set(next.flatMap((entry) => (entry.id ? [entry.id] : [])));
+      const currentIds = new Set(current.map((row) => row.id));
+      if ([...kept].some((rowId) => !currentIds.has(rowId))) throw new RowGone();
+      const removed = current.filter((row) => !kept.has(row.id)).map((row) => row.id);
+      if (removed.length > 0) await tx.delete(entries).where(and(eq(entries.recordId, id), inArray(entries.id, removed)));
+      const added: (typeof entries.$inferInsert)[] = [];
+      for (const [position, entry] of next.entries()) {
+        const row = { optionId: entry.option, value: entry.value, position };
+        if (!entry.id) {
+          added.push({ recordId: id, ...row });
+          continue;
+        }
+        const stored = current.find((candidate) => candidate.id === entry.id);
+        if (stored && (stored.optionId !== row.optionId || stored.value !== row.value || stored.position !== row.position)) {
+          await tx.update(entries).set(row).where(and(eq(entries.recordId, id), eq(entries.id, entry.id)));
+        }
+      }
+      if (added.length > 0) await tx.insert(entries).values(added);
+    }
+  }
+
   async function get(db: Db, id: string) {
     const rows = (await db.select().from(table).where(eq(table.id, id))) as Row[];
     return (await toRecords(db, rows))[0];
@@ -127,6 +179,7 @@ export function createEntityStore({ type, table, optionLinks }: EntityRegistrati
         .returning()) as Row[];
       const id = (row as Row).id as string;
       await writeLinks(tx, id, values);
+      await writeValues(tx, id, values);
       return mustGet(tx, id);
     },
 
@@ -138,6 +191,7 @@ export function createEntityStore({ type, table, optionLinks }: EntityRegistrati
         .returning({ id: table.id });
       if (updated.length === 0) throw new RecordGone();
       await writeLinks(tx, id, values);
+      await writeValues(tx, id, values);
       return mustGet(tx, id);
     },
 

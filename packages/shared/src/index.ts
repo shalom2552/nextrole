@@ -1,3 +1,4 @@
+export * from "./entities/contacts.js";
 export * from "./entities/organizations.js";
 export * from "./entity-types.js";
 export * from "./fields/entity-values.js";

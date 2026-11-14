@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
 import { pgErrorCode, pgErrors } from "../db/errors.js";
 import type { Journal } from "../journal/journal.js";
-import { type EntityStore, RecordGone } from "./store.js";
+import { type EntityStore, RecordGone, RowGone } from "./store.js";
 
 interface TypeParams {
   slug: string;
@@ -14,6 +14,7 @@ interface RecordParams extends TypeParams {
 }
 
 const optionGone = "An option was deleted since this page was loaded. Reload and try again.";
+const rowGone = "A row was removed since this page was loaded. Reload and try again.";
 
 export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Journal) {
   const bySlug = new Map(stores.map((store) => [store.type.slug, store]));
@@ -39,13 +40,14 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return `${verb} ${store.type.labels.singular} "${entityTitle(store.type, record.values)}"`;
   }
 
-  // Writes from a stale page: the record is gone (404), or an option it picks was deleted (409; option links are
-  // the only foreign keys a record write sets).
+  // Writes from a stale page: the record is gone (404), a row it keeps was removed (409), or an option it picks
+  // was deleted (409; options are the only foreign keys a record write sets outside the record).
   async function refusingStale<T>(reply: FastifyReply, singular: string, write: () => Promise<T>) {
     try {
       return await write();
     } catch (error) {
       if (error instanceof RecordGone) return reply.code(404).send({ message: `There is no such ${singular}.` });
+      if (error instanceof RowGone) return reply.code(409).send({ message: rowGone });
       if (pgErrorCode(error) === pgErrors.foreignKeyViolation) return reply.code(409).send({ message: optionGone });
       throw error;
     }

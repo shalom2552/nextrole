@@ -1,5 +1,5 @@
 import type { EntityType, FieldOfKind, OptionListParts } from "@jobtracker/shared";
-import { type PgColumn, type PgTable, pgTable, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { index, integer, type PgColumn, type PgTable, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, snakeCase } from "../db/columns.js";
 import type { ApiOptionListPart } from "../option-lists/parts.js";
 import { kindPart } from "./kinds.js";
@@ -39,10 +39,34 @@ function optionLinkTable(type: EntityType, field: FieldOfKind<"multiOption">, re
 
 export type OptionLinkTable = ReturnType<typeof optionLinkTable>;
 
+function labeledValueTable(type: EntityType, field: FieldOfKind<"labeledValues">, records: EntityTable, lists: OptionLists) {
+  const name = `${entityTableName(type)}_${snakeCase(field.key)}_values`;
+  return pgTable(
+    name,
+    {
+      ...baseColumns(),
+      recordId: uuid("record_id")
+        .notNull()
+        .references(() => records.id, { onDelete: "cascade" }),
+      optionId: uuid("option_id")
+        .notNull()
+        .references(() => lists[field.list].table.id),
+      value: text("value").notNull(),
+      position: integer("position").notNull(),
+    },
+    (table) => [index(`${name}_record_id`).on(table.recordId)],
+  );
+}
+
+export type ValueTable = ReturnType<typeof labeledValueTable>;
+
 export interface EntityTables {
   table: EntityTable;
   optionLinks: ReadonlyMap<string, OptionLinkTable>;
+  valueTables: ReadonlyMap<string, ValueTable>;
+  ownTables: readonly PgTable[];
   link: (key: string) => OptionLinkTable;
+  values: (key: string) => ValueTable;
 }
 
 export function entityTables(type: EntityType, lists: OptionLists): EntityTables {
@@ -50,12 +74,22 @@ export function entityTables(type: EntityType, lists: OptionLists): EntityTables
   const optionLinks = new Map(
     type.fields.flatMap((field) => (field.kind === "multiOption" ? [[field.key, optionLinkTable(type, field, table, lists)] as const] : [])),
   );
+  const valueTables = new Map(
+    type.fields.flatMap((field) => (field.kind === "labeledValues" ? [[field.key, labeledValueTable(type, field, table, lists)] as const] : [])),
+  );
   return {
     table,
     optionLinks,
+    valueTables,
+    ownTables: [...optionLinks.values(), ...valueTables.values()],
     link(key) {
       const found = optionLinks.get(key);
       if (!found) throw new Error(`${type.slug}.${key} is not a multi option field`);
+      return found;
+    },
+    values(key) {
+      const found = valueTables.get(key);
+      if (!found) throw new Error(`${type.slug}.${key} is not a labeled values field`);
       return found;
     },
   };

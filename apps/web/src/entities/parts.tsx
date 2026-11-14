@@ -1,5 +1,5 @@
 import { type EntityParts, type EntityType, entityTypes } from "@jobtracker/shared";
-import { Building2 } from "lucide-react";
+import { Building2, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { EntityDetailPage } from "./EntityDetailPage";
@@ -13,6 +13,7 @@ interface WebEntityPart {
 
 export const webEntityParts: EntityParts<WebEntityPart> = {
   organizations: { icon: Building2 },
+  contacts: { icon: Users },
 };
 
 export function entityNavItems<Slug extends string>(

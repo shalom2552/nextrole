@@ -31,3 +31,8 @@ Date: 2026-11-12 · Status: fixed
 Date: 2026-11-12 · Status: fixed
 - Cause: dnd-kit's `DndContext` follows the pointer on both axes; `verticalListSortingStrategy` only lays out the other rows. A row dragged right grew the `overflow-x-auto` frame (scroll width 506 vs 356 px at 420 px wide), so a scrollbar appeared and the rows shifted.
 - Fix: an inline modifier on the `DndContext` zeroes the transform's `x` (`verticalOnly`, `apps/web/src/option-lists/OptionListRows.tsx`). Checked in Chromium at 420 and 1280 px with a diagonal pointer drag.
+
+## B7 An email address in a Contact method shows an open-link button
+Date: 2026-11-14 · Status: fixed
+- Cause: `webAddress` adds `https://` to a value with no scheme, and the URL parser reads `jane@example.com` as login `jane` on host `example.com`, so it passed as a web address.
+- Fix: `webAddress` rejects an address with a username or password (`packages/shared/src/fields/values.ts`), so it no longer reads emails as links. Test in `values.test.ts`.

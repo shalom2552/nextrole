@@ -11,6 +11,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { InlineField } from "../components/InlineField";
 import { LineInput } from "../components/LineInput";
+import { RowDeleteButton } from "../components/RowDeleteButton";
 import { inputName, nativeInput } from "../components/native-input";
 import { controlByKind, saveOnByKind } from "../settings/controls/controls";
 import type { ControlProps } from "../settings/controls/types";
@@ -216,21 +217,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
           {Object.entries(definition.extras).map(([key, extra]) => (
             <ExtraCell key={key} draft={draft} option={option} extraKey={key} extra={extra} helpId={helpId(key)} />
           ))}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="hover:text-destructive! row-idle:invisible row-rest:opacity-idle"
-                aria-label={`Delete ${label}`}
-                disabled={adding}
-                onClick={() => draft.remove(option)}
-              >
-                <Trash2Icon />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Delete</TooltipContent>
-          </Tooltip>
+          <RowDeleteButton label={label} disabled={adding} onClick={() => draft.remove(option)} />
         </li>
       </ContextMenuTrigger>
       <ContextMenuContent
