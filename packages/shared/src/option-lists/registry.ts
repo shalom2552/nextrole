@@ -48,6 +48,15 @@ export const locationsList = defineOptionList({
   extras: {},
 });
 
+export const rolesList = defineOptionList({
+  slug: "roles",
+  title: "Roles",
+  hint: "What a contact does at an organization.",
+  labels: { singular: "Role", plural: "Roles" },
+  color: "palette",
+  extras: {},
+});
+
 // A list joins with the ticket that builds its entity.
 export const optionLists = [
   paletteList,
@@ -55,6 +64,7 @@ export const optionLists = [
   locationsList,
   contactKindsList,
   contactMethodKindsList,
+  rolesList,
 ] as const satisfies readonly OptionListDefinition[];
 
 export type OptionListSlug = (typeof optionLists)[number]["slug"];

@@ -1,4 +1,4 @@
-import { type EntityRecord, emptyEntityValues, entityTitle, entityTypes } from "@jobtracker/shared";
+import { type ContactOrganizationLink, type EntityRecord, type LinkRole, type EntityType, emptyEntityValues, entityTitle, entityTypes } from "@jobtracker/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
 
@@ -7,6 +7,8 @@ type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 interface FakeEntitiesApi {
   fetch: Mock<Fetch>;
   records: Record<string, EntityRecord[]>;
+  links: ContactOrganizationLink[];
+  roles: LinkRole[];
   writes: { method: string; url: string; body: unknown }[];
 }
 
@@ -14,16 +16,24 @@ export function testRecord(n: number, values: EntityRecord["values"]): EntityRec
   return { id: testId(n), createdAt: "2026-11-11T09:00:00.000Z", updatedAt: "2026-11-11T09:00:00.000Z", values };
 }
 
-export function fakeEntitiesApi(
-  records: Record<string, EntityRecord[]>,
-  fallback: Fetch,
-  references: Record<string, number> = {},
-): FakeEntitiesApi {
-  const writes: FakeEntitiesApi["writes"] = [];
+interface FakeEntitiesOptions {
+  records: Record<string, EntityRecord[]>;
+  fallback: Fetch;
+  references?: Record<string, number>;
+  links?: ContactOrganizationLink[];
+  roles?: LinkRole[];
+}
+
+export function fakeEntitiesApi({ records, fallback, references = {}, links = [], roles = [] }: FakeEntitiesOptions): FakeEntitiesApi {
+  const api: FakeEntitiesApi = { fetch: vi.fn(), records, links, roles, writes: [] };
+  const { writes } = api;
   let nextId = 500;
   let nextChange = 1;
+  const nextChangeId = () => `change-${nextChange++}`;
 
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.startsWith("/api/search?")) return search(records, new URLSearchParams(url.slice("/api/search?".length)));
+    if (url.startsWith(linksUrl)) return linkRoute(api, url, init, () => nextId++, nextChangeId);
     const match = url.match(/^\/api\/entities\/([^/]+)(?:\/([^/]+))?(\/references)?$/);
     if (!match) return fallback(url, init);
     const [, slug = "", id, referencesPath] = match;
@@ -34,7 +44,7 @@ export function fakeEntitiesApi(
     const singular = type.labels.singular;
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     const change = (verb: string, record: EntityRecord) => ({
-      id: `change-${nextChange++}`,
+      id: nextChangeId(),
       label: `${verb} ${singular} "${entityTitle(type, record.values)}"`,
     });
     if (method !== "GET") writes.push({ method, url, body });
@@ -59,5 +69,88 @@ export function fakeEntitiesApi(
     return Response.json({ data: record, change: change("Deleted", record) });
   });
 
-  return { fetch, records, writes };
+  api.fetch = fetch;
+  return api;
+}
+
+const linksUrl = "/api/links/contact-organizations";
+const linkSides = { contact: "contacts", organization: "organizations" } as const;
+type LinkSideName = keyof typeof linkSides;
+
+const sideType = (side: LinkSideName) => entityTypes.find((type) => type.slug === linkSides[side]) as EntityType;
+
+// Rows carry no subtitle; the real one is tested in the api.
+function linkRoute(api: FakeEntitiesApi, url: string, init: RequestInit | undefined, nextNumber: () => number, changeId: () => string): Response {
+  const { records } = api;
+  const method = init?.method ?? "GET";
+  const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+  const find = (side: LinkSideName, id: string) => (records[linkSides[side]] ?? []).find((record) => record.id === id);
+  const titleOf = (side: LinkSideName, id: string) => {
+    const record = find(side, id);
+    return record ? entityTitle(sideType(side), record.values) : "";
+  };
+  const roleOf = (id: string | null | undefined) => api.roles.find((role) => role.id === id) ?? null;
+  const quoted = (side: LinkSideName, id: string) => `${sideType(side).labels.singular} "${titleOf(side, id)}"`;
+  const written = (verb: string, link: ContactOrganizationLink) => ({
+    data: link,
+    change: { id: changeId(), label: `${verb} ${quoted("contact", link.contactId)} ${verb === "Unlinked" ? "from" : "to"} ${quoted("organization", link.organizationId)}` },
+  });
+
+  if (method === "GET") {
+    const params = new URLSearchParams(url.slice(linksUrl.length + 1));
+    const side: LinkSideName = params.has("contact") ? "contact" : "organization";
+    const other: LinkSideName = side === "contact" ? "organization" : "contact";
+    const id = params.get(side) ?? "";
+    if (!find(side, id)) return Response.json({ message: `There is no such ${sideType(side).labels.singular}.` }, { status: 404 });
+    const rows = api.links
+      .filter((link) => (side === "contact" ? link.contactId : link.organizationId) === id)
+      .map((link) => {
+        const otherId = other === "contact" ? link.contactId : link.organizationId;
+        return { ...link, other: { id: otherId, title: titleOf(other, otherId), subtitle: null } };
+      })
+      .sort((a, b) => a.other.title.localeCompare(b.other.title));
+    return Response.json(rows);
+  }
+
+  api.writes.push({ method, url, body });
+  if (method === "POST") {
+    const sideId = (side: LinkSideName) => {
+      const created = body[side === "contact" ? "newContact" : "newOrganization"];
+      if (!created) return body[`${side}Id`] as string;
+      const type = sideType(side);
+      const record = testRecord(nextNumber(), { ...emptyEntityValues(type), [type.titleField]: created.name });
+      records[type.slug] = [...(records[type.slug] ?? []), record];
+      return record.id;
+    };
+    const link = { id: testId(nextNumber()), contactId: sideId("contact"), organizationId: sideId("organization"), role: roleOf(body.roleId) };
+    if (api.links.some((other) => other.contactId === link.contactId && other.organizationId === link.organizationId)) {
+      return Response.json({ message: `${quoted("contact", link.contactId)} is already linked to ${quoted("organization", link.organizationId)}.` }, { status: 409 });
+    }
+    api.links.push(link);
+    return Response.json(written("Linked", link));
+  }
+
+  const id = url.slice(linksUrl.length + 1);
+  const link = api.links.find((candidate) => candidate.id === id);
+  if (!link) return Response.json({ message: "There is no such link." }, { status: 404 });
+  if (method === "PATCH") {
+    if ("roleId" in body) link.role = roleOf(body.roleId);
+    return Response.json(written("Edited link of", link));
+  }
+  api.links.splice(api.links.indexOf(link), 1);
+  return Response.json(written("Unlinked", link));
+}
+
+// Title only, exact match first, then by title; the real ranking is tested in the api.
+function search(records: Record<string, EntityRecord[]>, params: URLSearchParams): Response {
+  const term = (params.get("q") ?? "").trim().toLowerCase();
+  const named = (params.get("types") ?? "").split(",").filter((slug) => slug !== "");
+  const types = entityTypes.filter((type) => type.capabilities.linkable && (named.length === 0 || named.includes(type.slug)));
+  const hits = types.flatMap((type) =>
+    (records[type.slug] ?? []).map((record) => ({ type: type.slug, record, title: entityTitle(type, record.values).toLowerCase() })),
+  );
+  const found = hits
+    .filter((hit) => hit.title.includes(term))
+    .sort((a, b) => Number(b.title === term) - Number(a.title === term) || a.title.localeCompare(b.title));
+  return Response.json(found.map(({ type, record }) => ({ type, record })));
 }

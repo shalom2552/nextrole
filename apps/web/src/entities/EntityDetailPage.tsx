@@ -16,7 +16,9 @@ import { listParent } from "./paths";
 import { recordPageFields } from "./record-page";
 import { useDeleteEntityAction } from "./use-delete-entity-action";
 
-export function EntityDetailPage({ type, icon }: { type: EntityType; icon: LucideIcon }) {
+export type Related = (record: EntityRecord) => ReactNode;
+
+export function EntityDetailPage({ type, icon, related }: { type: EntityType; icon: LucideIcon; related?: Related }) {
   const { id } = useParams({ strict: false }) as { id: string };
   const entity = useEntity(type, id);
   const record = entity.data;
@@ -30,7 +32,7 @@ export function EntityDetailPage({ type, icon }: { type: EntityType; icon: Lucid
     );
   }
 
-  return <RecordPage key={record.id} type={type} icon={icon} record={record} />;
+  return <RecordPage key={record.id} type={type} icon={icon} record={record} related={related} />;
 }
 
 const isNotFound = (error: Error) => error instanceof ApiError && error.status === 404;
@@ -59,7 +61,7 @@ function RecordMissing({ type, error, retry }: { type: EntityType; error: Error;
   );
 }
 
-function RecordPage({ type, icon, record }: { type: EntityType; icon: LucideIcon; record: EntityRecord }) {
+function RecordPage({ type, icon, record, related }: { type: EntityType; icon: LucideIcon; record: EntityRecord; related?: Related }) {
   const remove = useDeleteEntityAction(type, record);
   const save = useSaveEntityField(type, record.id);
 
@@ -71,6 +73,7 @@ function RecordPage({ type, icon, record }: { type: EntityType; icon: LucideIcon
       values={record.values}
       actions={[{ ...remove.action, inMenu: true }]}
       onSave={save}
+      related={related?.(record)}
     >
       {remove.confirm}
     </EntityRecordView>
@@ -86,10 +89,11 @@ interface EntityRecordViewProps {
   onSave: SaveField;
   errors?: Partial<Record<string, string>>;
   namePlaceholder?: string;
+  related?: ReactNode;
   children?: ReactNode;
 }
 
-export function EntityRecordView({ type, icon, title, values, actions, onSave, errors = {}, namePlaceholder, children }: EntityRecordViewProps) {
+export function EntityRecordView({ type, icon, title, values, actions, onSave, errors = {}, namePlaceholder, related, children }: EntityRecordViewProps) {
   const idPrefix = useId();
   const { name, facts, notes, card } = recordPageFields(type);
 
@@ -118,6 +122,7 @@ export function EntityRecordView({ type, icon, title, values, actions, onSave, e
         facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
         actions={actions}
         notes={notes && inline(notes, notes.placeholder ?? notes.label)}
+        related={related}
       >
         {card.length > 0 && (
           <RecordProperties title="Details">

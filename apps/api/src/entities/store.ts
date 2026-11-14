@@ -1,8 +1,8 @@
-import type { EntityRecord, EntityType, EntityValues, FieldDefinition, FieldOfKind, LabeledValue, OptionListParts } from "@jobtracker/shared";
+import type { EntityRecord, EntityType, EntityValues, FieldDefinition, FieldOfKind, LabeledValue } from "@jobtracker/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { References } from "../db/references.js";
 import type { JournalDb, JournalTx } from "../journal/journal.js";
-import type { ApiOptionListPart } from "../option-lists/parts.js";
+import type { ListsContext } from "../option-lists/parts.js";
 import { kindPart, type Row, sideTableKinds } from "./kinds.js";
 import type { EntityTables, OptionLinkTable, ValueTable } from "./table.js";
 
@@ -18,6 +18,7 @@ export interface EntityStore {
   type: EntityType;
   list: (db: JournalDb) => Promise<EntityRecord[]>;
   get: (db: JournalDb | JournalTx, id: string) => Promise<EntityRecord | undefined>;
+  getMany: (db: JournalDb, ids: readonly string[]) => Promise<EntityRecord[]>;
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
   remove: (tx: JournalTx, id: string) => Promise<void>;
@@ -25,8 +26,7 @@ export interface EntityStore {
   references: (db: JournalDb, id: string) => Promise<number>;
 }
 
-interface StoreContext {
-  lists: OptionListParts<ApiOptionListPart>;
+interface StoreContext extends ListsContext {
   references: References;
 }
 
@@ -170,6 +170,12 @@ export function createEntityStore(
     },
 
     get,
+
+    async getMany(db, ids) {
+      if (ids.length === 0) return [];
+      const rows = (await db.select().from(table).where(inArray(table.id, [...ids]))) as Row[];
+      return toRecords(db, rows);
+    },
 
     async create(tx, values) {
       // Column values depend on the type's fields, so Drizzle cannot type them; parseEntityValues checked them.

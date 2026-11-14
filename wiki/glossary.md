@@ -6,7 +6,7 @@ _Kind: current. Cap: 80 lines._
 
 **Organization**: any org in the job hunt, with one kind in its Kind field, picked from the Organization kinds Option list (employer, academy/bootcamp, course, association, recruiting agency, ...). An Application is always at an Organization with a kind that can employ. (user) _Avoid_: Company (casual synonym for an employer only), org-type Contact.
 
-**Contact**: a person in the job-hunt network, with one or more kinds in its Kind field, picked from the Contact kinds Option list (friend, recruiter, HR, engineer, ...), with or without an Organization. Links to Organizations are dated, so job moves keep history. Always a person; the Contacts list is everyone, like a phone's contacts app. (user) _Avoid_: Person, Lead.
+**Contact**: a person in the job-hunt network, with one or more kinds in its Kind field, picked from the Contact kinds Option list (friend, recruiter, HR, engineer, ...), with or without an Organization. Links to any number of Organizations, each with an optional Role from the Roles Option list. Always a person; the Contacts list is everyone, like a phone's contacts app. (user) _Avoid_: Person, Lead.
 
 **Stage**: a user-editable pipeline column an Application sits in (add, rename, reorder, color). (user) _Avoid_: Status, Column.
 

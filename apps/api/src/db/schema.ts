@@ -6,7 +6,8 @@ import { settingColumns } from "../settings/columns.js";
 import { baseColumns } from "./columns.js";
 
 export { changeRows, changes } from "../journal/tables.js";
-export { contactKinds, contactMethodKinds, locations, organizationKinds } from "../option-lists/parts.js";
+export { contactOrganizationLinks } from "../links/contact-organizations/table.js";
+export { contactKinds, contactMethodKinds, locations, organizationKinds, roles } from "../option-lists/parts.js";
 export { palette } from "../option-lists/palette.js";
 
 export const settings = pgTable(

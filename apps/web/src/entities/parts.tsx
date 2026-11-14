@@ -1,19 +1,21 @@
 import { type EntityParts, type EntityType, entityTypes } from "@jobtracker/shared";
-import { Building2, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { LinkedRecordsCard } from "../links/LinkedRecordsCard";
 import type { NavItem, PageRoute } from "../shell/nav";
-import { EntityDetailPage } from "./EntityDetailPage";
+import { EntityDetailPage, type Related } from "./EntityDetailPage";
 import { EntityListPage } from "./EntityListPage";
 import { EntityNewPage } from "./EntityNewPage";
+import { entityLooks } from "./look";
 import { listPath, newPath, recordPath } from "./paths";
 
 interface WebEntityPart {
   icon: LucideIcon;
+  related?: Related;
 }
 
 export const webEntityParts: EntityParts<WebEntityPart> = {
-  organizations: { icon: Building2 },
-  contacts: { icon: Users },
+  organizations: { icon: entityLooks.organizations.icon, related: (record) => <LinkedRecordsCard of={{ organization: record.id }} /> },
+  contacts: { icon: entityLooks.contacts.icon, related: (record) => <LinkedRecordsCard of={{ contact: record.id }} /> },
 };
 
 export function entityNavItems<Slug extends string>(
@@ -29,7 +31,7 @@ export function entityPageRoutes<Slug extends string>(types: readonly EntityType
   return types.flatMap((type) => [
     { path: listPath(type), page: () => <EntityListPage type={type} /> },
     { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} /> },
-    { path: recordPath(type, "$id"), page: () => <EntityDetailPage type={type} icon={parts[type.slug].icon} /> },
+    { path: recordPath(type, "$id"), page: () => <EntityDetailPage type={type} icon={parts[type.slug].icon} related={parts[type.slug].related} /> },
   ]);
 }
 

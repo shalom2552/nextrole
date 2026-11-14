@@ -1,0 +1,35 @@
+import type { FastifyInstance } from "fastify";
+import type { Db } from "../db/database.js";
+import { defaultLimit, maxLimit, type SearchStore } from "./store.js";
+
+interface SearchParams {
+  q?: string;
+  types?: string;
+  limit?: string;
+}
+
+export function searchRoutes(db: Db, store: SearchStore) {
+  return async (app: FastifyInstance) => {
+    app.get<{ Querystring: SearchParams }>("/api/search", async (request, reply) => {
+      const { q = "", types = "", limit } = request.query;
+
+      const named = types
+        .split(",")
+        .map((slug) => slug.trim())
+        .filter((slug) => slug !== "");
+      const unknown = named.find((slug) => !store.types.includes(slug));
+      if (unknown !== undefined) return reply.code(400).send({ message: `${unknown} is not a type you can search.` });
+
+      const count = limit === undefined ? defaultLimit : /^\d+$/.test(limit) ? Number(limit) : 0;
+      if (count < 1) {
+        return reply.code(400).send({ message: "limit must be a whole number from 1." });
+      }
+
+      return store.search(db, {
+        term: q.trim(),
+        types: named.length > 0 ? named : store.types,
+        limit: Math.min(count, maxLimit),
+      });
+    });
+  };
+}

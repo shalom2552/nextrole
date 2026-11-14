@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
 import { type ExternalToast, toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useSheetOpen } from "@/components/open-sheets";
 import { Toaster } from "@/components/ui/sonner";
 import { apiRequest } from "../api/client";
 import { documentTheme } from "../theme";
@@ -106,16 +107,20 @@ function UndoShortcut() {
   return null;
 }
 
+const toastOffset = { bottom: "var(--spacing-toast-offset)", top: "var(--spacing-toast-top)" };
+
 export function UndoProvider({ children }: { children: ReactNode }) {
+  // Only phones open sheets, and a sheet covers the bottom, so its toasts go to the top (above the sheet's top margin).
+  const sheetOpen = useSheetOpen();
   return (
     <>
       {children}
       <UndoShortcut />
       <Toaster
         theme={documentTheme()}
-        position="bottom-center"
-        offset="var(--spacing-toast-offset)"
-        mobileOffset="var(--spacing-toast-offset)"
+        position={sheetOpen ? "top-center" : "bottom-center"}
+        offset={toastOffset}
+        mobileOffset={toastOffset}
         visibleToasts={1}
         duration={toastDuration}
         toastOptions={{

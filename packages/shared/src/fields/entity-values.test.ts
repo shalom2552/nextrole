@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { defineEntityType } from "../entity-types.js";
-import { parseEntityValues } from "./entity-values.js";
+import { parseEntityValues, recordSubtitle } from "./entity-values.js";
 
 const people = defineEntityType({
   slug: "people",
@@ -140,4 +140,12 @@ test("every error is reported, and unknown fields are refused", () => {
 
 test("input that is not an object is refused", () => {
   expect(parseEntityValues(people, [], "create")).toEqual({ ok: false, message: "A record must be an object.", errors: {} });
+});
+
+test("a record's subtitle is its first record-page fact, or none when that is empty", () => {
+  const withFacts = { ...people, recordPage: { facts: ["colors", "bio"] } };
+  const colors = people.fields.find((field) => field.key === "colors");
+  expect(recordSubtitle(withFacts, { colors: [red] })).toEqual({ field: colors, value: [red] });
+  expect(recordSubtitle(withFacts, { colors: [], bio: "Hi" })).toBeNull();
+  expect(recordSubtitle(people, { colors: [red] })).toBeNull();
 });

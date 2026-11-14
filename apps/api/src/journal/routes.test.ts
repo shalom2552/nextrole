@@ -6,6 +6,7 @@ const otherDefaults = {
   locationsColor: false,
   contactKindsColor: false,
   contactMethodKindsColor: false,
+  rolesColor: false,
   reduceMotion: "system",
 };
 

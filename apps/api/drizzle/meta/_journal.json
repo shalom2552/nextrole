@@ -169,6 +169,20 @@
       "when": 1794653878792,
       "tag": "0023_contact_types_to_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794659196640,
+      "tag": "0024_contact_organization_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1794659204547,
+      "tag": "0025_roles_seed",
+      "breakpoints": true
     }
   ]
 }

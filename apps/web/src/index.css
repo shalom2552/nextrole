@@ -249,6 +249,12 @@
     --spacing-tile: calc(var(--text-record-title) * var(--text-record-title--line-height) + 2 * var(--spacing-hairline) + var(--spacing-record-facts) + var(--spacing-choice));
     --spacing-tile-icon: 1.375rem;
     --radius-tile: 0.625rem;
+    /* A linked record's row in a related card (`LinkedRecordsCard`): its initials or icon disc, the gap between its columns,
+       its padding above and below and at its end (its start is the card's). */
+    --spacing-avatar: 1.75rem;
+    --spacing-linked-row: 0.625rem;
+    --spacing-linked-row-y: 0.5rem;
+    --spacing-linked-row-end: 0.5rem;
     /* Option badges: height, side padding, corner. */
     --spacing-chip: 1.25rem;
     --spacing-chip-x: 0.5rem;
@@ -286,6 +292,8 @@
     --spacing-picker-chevron: 0.8125rem;
     --spacing-picker-menu: 13.75rem;
     --spacing-picker-menu-max: 20rem;
+    /* The record picker's menu, fixed: its trigger is a small Add button, and a Create row needs the room. */
+    --spacing-relation-picker: 17.5rem;
     --spacing-record-menu: 14.375rem;
     --spacing-menu-pad: 0.25rem;
     --spacing-picker-list: calc(var(--spacing-picker-item) * 5.5);
@@ -358,8 +366,9 @@
     --spacing-confirm-foot-y: 0.875rem;
     /* A record list's frame and an editor's frame: the rich-text frame. */
     --radius-frame: 0.5rem;
-    /* Toasts: the gap to the window's bottom edge and the toast's padding. Its corner is the menu's, as both float. */
+    /* Toasts: the gap to the window's bottom edge (or its top while a sheet is open) and the toast's padding. Its corner is the menu's, as both float. */
     --spacing-toast-offset: calc(1.5rem + var(--spacing-safe-bottom));
+    --spacing-toast-top: calc(0.75rem + var(--spacing-safe-top));
     --spacing-toast-x: 0.875rem;
     --spacing-toast-y: 0.5625rem;
     /* The phone's tab bar (below `md`): a tab's height and corner, the bar's padding, a tab's icon and its gap to the

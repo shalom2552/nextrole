@@ -91,6 +91,7 @@ test("each Palette-colored list has a color setting, off by default; the Palette
     locationsColor: { kind: "boolean", label: "Locations color", default: false },
     contactKindsColor: { kind: "boolean", label: "Contact kinds color", default: false },
     contactMethodKindsColor: { kind: "boolean", label: "Contact methods color", default: false },
+    rolesColor: { kind: "boolean", label: "Roles color", default: false },
   });
 });
 

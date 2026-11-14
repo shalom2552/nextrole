@@ -32,7 +32,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #64 Rich-text notes field
 - [x] #10 Organizations
 - [x] #11 Contacts
-- [ ] #12 Relation picker and dated Contact-Organization links
+- [x] #12 Relation picker and dated Contact-Organization links
 - [ ] #28 Generic entity links
 - [ ] #65 @mentions and backlinks
 - [ ] #66 Custom fields

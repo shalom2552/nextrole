@@ -1,15 +1,13 @@
 import type { Option, OptionListDefinition } from "@jobtracker/shared";
-import { Command as CommandPrimitive } from "cmdk";
 import { ChevronDownIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
-import { type CSSProperties, type KeyboardEvent, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { LineInput } from "../components/LineInput";
-import { inputName, nativeInput } from "../components/native-input";
+import { inputName } from "../components/native-input";
+import { PickerSearch } from "../components/picker/PickerSearch";
+import { PickerSurface, pickerItem, usePickerSheet } from "../components/picker/PickerSurface";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
-import { useBelow } from "../hooks/use-below";
 import { useAddOption, useOptionList } from "./api";
 import { OptionListDialogView } from "./OptionListEditor";
 
@@ -48,9 +46,7 @@ export function OptionPicker(props: OptionPickerProps) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const stack = useDialogStack();
-  const mobile = useBelow("md");
-  // Inside a dialog the menu stays a popover: a sheet would stack a second overlay on the first.
-  const sheet = mobile && !stack;
+  const { touch, sheet } = usePickerSheet();
 
   const options = list.data ?? [];
   const selected = props.multiple ? props.value : props.value ? [props.value] : [];
@@ -59,7 +55,7 @@ export function OptionPicker(props: OptionPickerProps) {
     .map((option) => option.name)
     .join(", ");
 
-  const menu = (inSheet: boolean) => <PickerMenu {...props} options={options} touch={mobile} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />;
+  const menu = (inSheet: boolean) => <PickerMenu {...props} options={options} touch={touch} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />;
 
   // Inside a dialog, the editor is pushed on top of the form, which keeps its draft; elsewhere it opens in its own.
   function openEditor() {
@@ -71,7 +67,6 @@ export function OptionPicker(props: OptionPickerProps) {
   const trigger = (
     <button
       type="button"
-      onClick={sheet ? () => setOpen(true) : undefined}
       role="combobox"
       data-slot="option-picker-trigger"
       id={id}
@@ -91,26 +86,9 @@ export function OptionPicker(props: OptionPickerProps) {
 
   return (
     <>
-      {sheet ? (
-        <>
-          {trigger}
-          <ResponsiveDialog open={open} onOpenChange={setOpen} title={label}>
-            <div className="flex min-h-0 flex-1 flex-col p-menu-pad">{menu(true)}</div>
-          </ResponsiveDialog>
-        </>
-      ) : (
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-          <PopoverContent
-            data-slot="option-picker"
-            align="start"
-            collisionPadding={pageGutter()}
-            className="w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-(--radix-popover-content-available-height) gap-0 rounded-menu p-menu-pad ring-0"
-          >
-            {menu(false)}
-          </PopoverContent>
-        </Popover>
-      )}
+      <PickerSurface open={open} onOpenChange={setOpen} title={label} trigger={trigger} slot="option-picker">
+        {menu}
+      </PickerSurface>
       {!stack && !sheet && (
         <ResponsiveDialog open={editing} onOpenChange={setEditing} title={definition.title}>
           <OptionListDialogView definition={definition} />
@@ -160,14 +138,6 @@ function PickerMenu(props: PickerMenuProps) {
     }
   }
 
-  // LineInput always prevents Enter and cmdk skips prevented keys, so cmdk never sees it. Preventing it here also keeps
-  // LineInput from submitting a form around the picker.
-  function pickActive(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
-    event.preventDefault();
-    event.currentTarget.closest("[cmdk-root]")?.querySelector<HTMLElement>('[cmdk-item][aria-selected="true"]')?.click();
-  }
-
   function edit() {
     if (onEdit) onEdit();
     else stack?.push({ title: definition.title, content: <OptionListDialogView definition={definition} /> });
@@ -176,17 +146,14 @@ function PickerMenu(props: PickerMenuProps) {
   return (
     <Command filter={matchesName} className="min-h-0 rounded-none! bg-transparent p-0">
       {searchable && (
-        <CommandPrimitive.Input asChild value={search} onValueChange={setSearch}>
-          <LineInput
-            {...nativeInput.search}
-            name={inputName(definition.slug, "search")}
-            aria-label={`Search ${label}`}
-            placeholder="Search or create"
-            onKeyDown={pickActive}
-            style={{ "--line-box": touch ? "var(--spacing-picker-item-phone)" : "var(--spacing-picker)" } as CSSProperties}
-            className={cn("shrink-0 md:text-body", touch ? "m-menu-pad w-auto" : "mb-menu-pad")}
-          />
-        </CommandPrimitive.Input>
+        <PickerSearch
+          value={search}
+          onValueChange={setSearch}
+          name={inputName(definition.slug, "search")}
+          label={`Search ${label}`}
+          placeholder="Search or create"
+          touch={touch}
+        />
       )}
       <CommandList className={cn("min-h-0 scroll-py-0", !touch && "max-h-picker-list")}>
         {searchable && !canCreate && <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>}
@@ -233,11 +200,4 @@ function PickerMenu(props: PickerMenuProps) {
   );
 }
 
-// Radix takes the gap kept from the screen's edge in pixels, so it is read from the page's own padding.
-function pageGutter(): number {
-  const root = getComputedStyle(document.documentElement);
-  return (parseFloat(root.getPropertyValue("--spacing-page")) || 0) * (parseFloat(root.fontSize) || 0);
-}
-
 const searchFrom = 6;
-const pickerItem = "min-h-picker-item gap-icon-label rounded-item px-picker-item-x py-picker-item-y";

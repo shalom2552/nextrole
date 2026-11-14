@@ -1,3 +1,4 @@
+import { contactType, organizationType } from "@jobtracker/shared";
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { PgTable } from "drizzle-orm/pg-core";
 import type { Database } from "./db/database.js";
@@ -12,6 +13,10 @@ import { createReferences } from "./db/references.js";
 import { entityRegistrations } from "./entities/parts.js";
 import { entityRoutes } from "./entities/routes.js";
 import { createEntityStore, type EntityRegistration } from "./entities/store.js";
+import { contactOrganizationLinkRoutes } from "./links/contact-organizations/routes.js";
+import { createContactOrganizationLinkStore } from "./links/contact-organizations/store.js";
+import { searchRoutes } from "./search/routes.js";
+import { createSearchStore } from "./search/store.js";
 import { settingsRoutes } from "./settings/routes.js";
 import { createSettingsStore } from "./settings/store.js";
 
@@ -44,16 +49,29 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
 
   app.register(settingsRoutes(settings, journal));
   app.register(journalRoutes(journal));
-  const entities = parts.entities.map((registration) => {
+  const entityParts = parts.entities.map((registration) => {
     const ownTables = new Set<PgTable>(registration.ownTables);
-    return createEntityStore(registration, {
+    const store = createEntityStore(registration, {
       lists: apiOptionListParts,
       references: createReferences(parts.tables.filter((table) => !ownTables.has(table))),
     });
+    return { registration, store };
   });
+  const entities = entityParts.map(({ store }) => store);
+  const entityStore = (slug: string) => {
+    const found = entities.find((store) => store.type.slug === slug);
+    if (!found) throw new Error(`no entity store for ${slug}`);
+    return found;
+  };
+  const contactOrganizationLinks = createContactOrganizationLinkStore(
+    { contact: entityStore(contactType.slug), organization: entityStore(organizationType.slug) },
+    { lists: apiOptionListParts },
+  );
 
   app.register(optionListRoutes(database.db, optionLists, journal));
   app.register(entityRoutes(database.db, entities, journal));
+  app.register(contactOrganizationLinkRoutes(database.db, contactOrganizationLinks, journal));
+  app.register(searchRoutes(database.db, createSearchStore(entityParts, { lists: apiOptionListParts })));
 
   return app;
 }

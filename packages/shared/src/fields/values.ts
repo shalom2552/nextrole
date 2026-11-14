@@ -1,22 +1,19 @@
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind, LabeledValue } from "../entity-types.js";
 import { isUuid } from "../ids.js";
-import type { ParseResult } from "../parse.js";
+import { fail, ok, type ParseResult } from "../parse.js";
 import { parseRichText } from "../rich-text/rich-text.js";
 
-const fieldTextLimits = { text: 500, longText: 20000, url: 2000, email: 254, phone: 40, labeledValue: 500 } as const;
-
-const ok = <T>(value: T): ParseResult<T> => ({ ok: true, value });
-const fail = (message: string): ParseResult<never> => ({ ok: false, message });
+export const fieldTextLimits = { text: 500, longText: 20000, url: 2000, email: 254, phone: 40, labeledValue: 500 } as const;
 
 function isBlank(input: unknown): boolean {
   return input === undefined || input === null || (typeof input === "string" && input.trim() === "");
 }
 
-function parseString(field: FieldDefinition, input: unknown, max: number): ParseResult<string | null> {
+export function parseString(label: string, input: unknown, max: number): ParseResult<string | null> {
   if (isBlank(input)) return ok(null);
-  if (typeof input !== "string") return fail(`${field.label} must be text.`);
+  if (typeof input !== "string") return fail(`${label} must be text.`);
   const value = input.trim();
-  if (value.length > max) return fail(`${field.label} can be at most ${max} characters.`);
+  if (value.length > max) return fail(`${label} can be at most ${max} characters.`);
   return ok(value);
 }
 
@@ -27,7 +24,7 @@ function parseChecked(
   check: (value: string) => string | null,
   message: string,
 ): ParseResult<string | null> {
-  const parsed = parseString(field, input, max);
+  const parsed = parseString(field.label, input, max);
   if (!parsed.ok || parsed.value === null) return parsed;
   const value = check(parsed.value);
   return value === null ? fail(`${field.label} ${message}`) : ok(value);
@@ -67,8 +64,8 @@ type Parser<K extends DeclaredFieldKind> = (field: FieldOfKind<K>, input: unknow
 
 // Each kind reads its wire value into the value the api stores; a missing value reads as the kind's empty value.
 const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
-  text: (field, input) => parseString(field, input, fieldTextLimits.text),
-  longText: (field, input) => parseString(field, input, fieldTextLimits.longText),
+  text: (field, input) => parseString(field.label, input, fieldTextLimits.text),
+  longText: (field, input) => parseString(field.label, input, fieldTextLimits.longText),
   richText: (field, input) => parseRichText(field.label, input ?? null),
   number: (field, input) => {
     if (input === undefined || input === null) return ok(null);

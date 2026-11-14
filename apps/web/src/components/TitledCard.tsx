@@ -7,6 +7,7 @@ interface TitledCardProps {
   title: string;
   level: 2 | 3;
   hint?: string;
+  count?: number;
   actions?: readonly Action[];
   control?: ReactNode;
   footer?: ReactNode;
@@ -14,13 +15,22 @@ interface TitledCardProps {
   children: ReactNode;
 }
 
-export function TitledCard({ title, level, hint, actions = [], control, footer, flush = false, children }: TitledCardProps) {
+export function TitledCard({ title, level, hint, count, actions = [], control, footer, flush = false, children }: TitledCardProps) {
   const headingId = useId();
-  const heading = (
+  const titleOnly = (
     <CardTitle id={headingId} role="heading" aria-level={level} className="text-card-title">
       {title}
     </CardTitle>
   );
+  const heading =
+    count === undefined ? (
+      titleOnly
+    ) : (
+      <div className="flex items-baseline gap-card-hint">
+        {titleOnly}
+        <span className="text-field-label text-faint">{count}</span>
+      </div>
+    );
   return (
     <Card role="region" aria-labelledby={headingId} className={cn("rounded-card pt-0", flush && "gap-0 pb-0")}>
       <CardHeader

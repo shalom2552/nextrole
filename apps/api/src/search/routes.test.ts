@@ -1,0 +1,173 @@
+import type { EntityRecord } from "@jobtracker/shared";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { contacts, organizations } from "../db/schema.js";
+import { withoutJournal } from "../journal/journal.js";
+import { createTestApp, type TestApp } from "../test-app.js";
+
+let testApp: TestApp;
+let haifa: string;
+let jaffa: string;
+
+beforeAll(async () => {
+  testApp = await createTestApp();
+  const addLocation = async (name: string) => (await request("POST", "/api/option-lists/locations", { name })).json().data.id;
+  haifa = await addLocation("Haifa");
+  jaffa = await addLocation("Jaffa");
+});
+
+afterAll(async () => {
+  await testApp.close();
+});
+
+beforeEach(async () => {
+  await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.delete(contacts);
+    await tx.delete(organizations);
+  });
+});
+
+function request(method: "GET" | "POST", url: string, payload?: object) {
+  return testApp.app.inject({ method, url, payload });
+}
+
+const paragraph = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+
+async function create(slug: string, values: object): Promise<EntityRecord> {
+  const response = await request("POST", `/api/entities/${slug}`, values);
+  expect(response.statusCode).toBe(200);
+  return response.json().data;
+}
+
+interface Hit {
+  type: string;
+  record: EntityRecord;
+}
+
+async function search(query: string): Promise<Hit[]> {
+  const response = await request("GET", `/api/search${query}`);
+  expect(response.statusCode).toBe(200);
+  return response.json();
+}
+
+const titles = (hits: Hit[]) => hits.map((hit) => `${hit.type}:${hit.record.values.name}`);
+
+test("a hit carries the type and the same record the list endpoint returns", async () => {
+  await create("organizations", { name: "Acme", location: haifa, notes: paragraph("Big on Rust") });
+  await create("contacts", { name: "Dana Acme", email: "dana@acme.io", location: haifa });
+
+  const hits = await search("?q=acme");
+
+  const orgs = (await request("GET", "/api/entities/organizations")).json();
+  const people = (await request("GET", "/api/entities/contacts")).json();
+  expect(hits).toEqual([
+    { type: "organizations", record: orgs[0] },
+    { type: "contacts", record: people[0] },
+  ]);
+});
+
+test("the title matches in both types, ignoring case", async () => {
+  await create("organizations", { name: "Zeta Labs" });
+  await create("contacts", { name: "Noa ZETA" });
+  await create("contacts", { name: "Other" });
+
+  expect(titles(await search("?q=zEtA"))).toEqual(["organizations:Zeta Labs", "contacts:Noa ZETA"]);
+});
+
+test("a single option field matches on the option name in both types", async () => {
+  await create("organizations", { name: "North", location: haifa });
+  await create("contacts", { name: "Rina", location: haifa });
+  await create("contacts", { name: "Yael", location: jaffa });
+
+  expect(titles(await search("?q=haif"))).toEqual(["organizations:North", "contacts:Rina"]);
+});
+
+test("a rich text field matches on its plain text in both types", async () => {
+  await create("organizations", { name: "Initech", notes: paragraph("Hiring a Kotlin team") });
+  await create("contacts", { name: "Omer", notes: paragraph("Knows kotlin well") });
+  await create("contacts", { name: "Gil", notes: paragraph("Go only") });
+
+  expect(titles(await search("?q=kotlin"))).toEqual(["organizations:Initech", "contacts:Omer"]);
+});
+
+test("Contact email and phone match", async () => {
+  await create("contacts", { name: "Dana", email: "dana@umbrella.io", phone: "+972 50 123 4567" });
+  await create("contacts", { name: "Eli", email: "eli@other.io", phone: "+972 52 999 0000" });
+
+  expect(titles(await search("?q=umbrella"))).toEqual(["contacts:Dana"]);
+  expect(titles(await search("?q=50%20123"))).toEqual(["contacts:Dana"]);
+});
+
+test("fields that are not searchable do not match", async () => {
+  await create("organizations", { name: "Hooli", website: "https://piedpiper.com" });
+
+  expect(await search("?q=piedpiper")).toEqual([]);
+});
+
+test("ranks exact title, then title prefix, then title contains, then other fields", async () => {
+  await create("organizations", { name: "Trust Co" });
+  await create("contacts", { name: "Rustacean" });
+  await create("organizations", { name: "Mozilla", notes: paragraph("Rust shop") });
+  await create("contacts", { name: "rust" });
+  await create("organizations", { name: "Rusty Belt" });
+
+  expect(titles(await search("?q=rust"))).toEqual([
+    "contacts:rust",
+    "contacts:Rustacean",
+    "organizations:Rusty Belt",
+    "organizations:Trust Co",
+    "organizations:Mozilla",
+  ]);
+});
+
+test("percent and underscore in the term match only themselves", async () => {
+  await create("organizations", { name: "100% Remote" });
+  await create("organizations", { name: "snake_case Inc" });
+  await create("organizations", { name: "snakeXcase Inc" });
+
+  expect(titles(await search("?q=%25"))).toEqual(["organizations:100% Remote"]);
+  expect(titles(await search("?q=e_c"))).toEqual(["organizations:snake_case Inc"]);
+});
+
+test("an empty term returns records first by title across types", async () => {
+  await create("organizations", { name: "beta" });
+  await create("contacts", { name: "Alpha" });
+  await create("contacts", { name: "Gamma" });
+
+  expect(titles(await search(""))).toEqual(["contacts:Alpha", "organizations:beta", "contacts:Gamma"]);
+  expect(titles(await search("?q=%20%20"))).toEqual(["contacts:Alpha", "organizations:beta", "contacts:Gamma"]);
+});
+
+test("types narrows the search to the named types", async () => {
+  await create("organizations", { name: "Acme" });
+  await create("contacts", { name: "Acme Person" });
+
+  expect(titles(await search("?q=acme&types=contacts"))).toEqual(["contacts:Acme Person"]);
+  expect(titles(await search("?q=acme&types=contacts,organizations"))).toEqual(["organizations:Acme", "contacts:Acme Person"]);
+});
+
+test("an unknown type is refused", async () => {
+  const response = await request("GET", "/api/search?q=a&types=contacts,widgets");
+
+  expect(response.statusCode).toBe(400);
+  expect(response.json()).toEqual({ message: "widgets is not a type you can search." });
+});
+
+test("limit defaults to 20 and is capped at 50", async () => {
+  await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.insert(organizations).values(Array.from({ length: 60 }, (_, index) => ({ name: `Org ${String(index).padStart(2, "0")}` })) as never);
+  });
+
+  const first = await search("?q=org");
+  expect(first).toHaveLength(20);
+  expect(first[0]?.record.values.name).toBe("Org 00");
+  expect(await search("?q=org&limit=3")).toHaveLength(3);
+  expect(await search("?q=org&limit=500")).toHaveLength(50);
+});
+
+test("a limit that is not a positive whole number is refused", async () => {
+  for (const limit of ["0", "-1", "abc", "2.5"]) {
+    const response = await request("GET", `/api/search?q=a&limit=${limit}`);
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ message: "limit must be a whole number from 1." });
+  }
+});

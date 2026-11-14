@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeEntitiesApi, testRecord } from "./fake-api";
+import { webEntityParts } from "./parts";
 
 const kinds: Option[] = ["Employer", "Course"].map((name, index) => ({
   id: testId(20 + index),
@@ -42,7 +43,7 @@ function setup(organizations: EntityRecord[] = [acme, bootcamp], references: Rec
     "organization-kinds": structuredClone(kinds),
     locations: structuredClone(places),
   });
-  api = fakeEntitiesApi({ organizations: structuredClone(organizations) }, lists.fetch, references);
+  api = fakeEntitiesApi({ records: { organizations: structuredClone(organizations) }, fallback: lists.fetch, references });
   vi.stubGlobal("fetch", api.fetch);
 }
 
@@ -300,6 +301,23 @@ test("a record's page: the name and its facts in the header, the notes box, then
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 });
 
+test("a type's related cards show below a record's page, and not on a draft", async () => {
+  const { related } = webEntityParts.organizations;
+  webEntityParts.organizations.related = (record) => <section aria-label="Related">Related to {record.values.name as string}</section>;
+  try {
+    await openAcme();
+    expect(screen.getByRole("region", { name: "Related" }).textContent).toBe("Related to Acme");
+
+    fireEvent.click(screen.getAllByRole("link", { name: "Organizations" })[0] as HTMLElement);
+    fireEvent.click(await screen.findByRole("button", { name: "New organization" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "New organization" })).getByRole("button", { name: "Open full page" }));
+    await screen.findByRole("heading", { level: 1, name: "New organization" });
+    expect(screen.queryByRole("region", { name: "Related" })).toBeNull();
+  } finally {
+    webEntityParts.organizations.related = related;
+  }
+});
+
 test("a link edited in place reads without its scheme until focused, then shows all of it", async () => {
   await openAcme();
 
@@ -512,7 +530,7 @@ function setupContacts() {
     "contact-kinds": structuredClone(contactKinds),
     "contact-method-kinds": structuredClone(methodKinds),
   });
-  api = fakeEntitiesApi({ contacts: [structuredClone(jane)] }, lists.fetch);
+  api = fakeEntitiesApi({ records: { contacts: [structuredClone(jane)] }, fallback: lists.fetch });
   vi.stubGlobal("fetch", api.fetch);
 }
 

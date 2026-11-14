@@ -1,0 +1,41 @@
+import type { EntityParts, EntitySlug, EntityType } from "@jobtracker/shared";
+import { Building2, type LucideIcon, Users } from "lucide-react";
+
+interface EntityLook {
+  icon: LucideIcon;
+  avatar: "initials" | "icon";
+}
+
+// Kept apart from the entity parts, which import the pages and cards that show these.
+export const entityLooks: EntityParts<EntityLook> = {
+  organizations: { icon: Building2, avatar: "icon" },
+  contacts: { icon: Users, avatar: "initials" },
+};
+
+export const entityIcon = (type: EntityType): LucideIcon => entityLooks[type.slug as EntitySlug].icon;
+
+export function EntityAvatar({ type, title }: { type: EntityType; title: string }) {
+  const disc = "flex size-avatar shrink-0 items-center justify-center rounded-full";
+  if (entityLooks[type.slug as EntitySlug].avatar === "initials") {
+    return (
+      <span aria-hidden className={`${disc} bg-primary-tint text-chip text-primary-ink`}>
+        {initials(title)}
+      </span>
+    );
+  }
+  const Icon = entityIcon(type);
+  return (
+    <span aria-hidden className={`${disc} border bg-surface-2 text-muted-foreground`}>
+      <Icon className="size-icon" />
+    </span>
+  );
+}
+
+function initials(title: string): string {
+  return title
+    .split(/\s+/)
+    .filter((word) => word !== "")
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join("");
+}

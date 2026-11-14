@@ -106,3 +106,8 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-14] work | Contact Types renamed to Kind
 - D65 dated line: Kind field and Contact kinds list (migration 0023). Glossary, index Open and vision.md use the new names.
+
+## [2026-11-14] work | Pickers, record search and linked-record cards (#12)
+- ui.md: `PickerSurface`, `PickerSearch`, RelationPicker (`exclude`, own width token) and `LinkedRecordsCard` rows; RelationPicker dropped from Planned; confirm and unsaved-changes rows merged, Planned intro folded into its bullet, to stay under cap.
+- ui.md: `count` on TitledCard; linked-card titles are the type's plural label (Contacts, not the design's People).
+- Glossary Contact: undated links to Organizations, optional Role from the Roles list.

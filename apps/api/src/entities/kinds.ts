@@ -1,20 +1,34 @@
-import type { DeclaredFieldKind, FieldDefinition, FieldOfKind, OptionListParts, RichText } from "@jobtracker/shared";
-import { boolean, date, doublePrecision, type PgColumnBuilderBase, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { DeclaredFieldKind, FieldDefinition, FieldOfKind, RichText } from "@jobtracker/shared";
+import { ilike, type SQL, sql } from "drizzle-orm";
+import { boolean, date, doublePrecision, type PgColumn, type PgColumnBuilderBase, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { snakeCase } from "../db/columns.js";
-import type { ApiOptionListPart } from "../option-lists/parts.js";
-import { richTextColumns, richTextValues } from "../rich-text/columns.js";
+import type { ListsContext } from "../option-lists/parts.js";
+import { richTextColumns, richTextTextKey, richTextValues } from "../rich-text/columns.js";
+import type { EntityTables } from "./table.js";
 
 export type Row = Record<string, unknown>;
 
-export interface KindContext {
+export interface KindContext extends ListsContext {
   required: boolean;
-  lists: OptionListParts<ApiOptionListPart>;
 }
+
+export interface MatchContext extends ListsContext {
+  tables: EntityTables;
+}
+
+type Match<K extends DeclaredFieldKind> = (field: FieldOfKind<K>, context: MatchContext, pattern: string) => SQL;
 
 interface KindPart<K extends DeclaredFieldKind> {
   columns: (field: FieldOfKind<K>, context: KindContext) => Record<string, PgColumnBuilderBase>;
   write: (field: FieldOfKind<K>, value: unknown) => Row;
   read: (field: FieldOfKind<K>, row: Row) => unknown;
+  match: Match<K> | null;
+}
+
+function column(tables: EntityTables, key: string): PgColumn {
+  const found = tables.table[key];
+  if (!found) throw new Error(`no column for ${key}`);
+  return found;
 }
 
 const plainText: KindPart<"text" | "longText" | "url" | "email" | "phone"> = {
@@ -24,6 +38,7 @@ const plainText: KindPart<"text" | "longText" | "url" | "email" | "phone"> = {
   },
   write: (field, value) => ({ [field.key]: value }),
   read: (field, row) => row[field.key] ?? null,
+  match: (field, { tables }, pattern) => ilike(column(tables, field.key), pattern),
 };
 
 const asIs: Pick<KindPart<DeclaredFieldKind>, "write" | "read"> = {
@@ -41,8 +56,9 @@ export const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
     columns: (field) => richTextColumns(field.key),
     write: (field, value) => richTextValues(field.key, value as RichText | null),
     read: (field, row) => row[field.key] ?? null,
+    match: (field, { tables }, pattern) => ilike(column(tables, richTextTextKey(field.key)), pattern),
   },
-  number: { columns: (field) => ({ [field.key]: doublePrecision(snakeCase(field.key)) }), ...asIs },
+  number: { columns: (field) => ({ [field.key]: doublePrecision(snakeCase(field.key)) }), ...asIs, match: null },
   date: {
     columns: (field) => ({
       [field.key]: field.time
@@ -54,25 +70,39 @@ export const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
       const value = row[field.key] ?? null;
       return value instanceof Date ? value.toISOString() : value;
     },
+    match: null,
   },
-  checkbox: { columns: (field) => ({ [field.key]: boolean(snakeCase(field.key)).notNull().default(false) }), ...asIs },
+  checkbox: { columns: (field) => ({ [field.key]: boolean(snakeCase(field.key)).notNull().default(false) }), ...asIs, match: null },
   singleOption: {
     columns: (field, { lists }) => ({
       [field.key]: uuid(`${snakeCase(field.key)}_id`).references(() => lists[field.list].table.id),
     }),
     ...asIs,
+    match: (field, { tables, lists }, pattern) => {
+      const options = lists[field.list].table;
+      return sql`${column(tables, field.key)} in (select ${options.id} from ${options} where ${ilike(options.name, pattern)})`;
+    },
   },
   // Kept in the type's link table for the field (see `optionLinkTable`); the store reads and writes the links.
   multiOption: {
     columns: () => ({}),
     write: () => ({}),
     read: (field, row) => row[field.key] ?? [],
+    match: (field, { tables, lists }, pattern) => {
+      const link = tables.link(field.key);
+      const options = lists[field.list].table;
+      return sql`exists (select 1 from ${link} join ${options} on ${options.id} = ${link.optionId} where ${link.recordId} = ${tables.table.id} and ${ilike(options.name, pattern)})`;
+    },
   },
   // Kept in the type's value table for the field (see `labeledValueTable`); the store reads and writes the entries.
   labeledValues: {
     columns: () => ({}),
     write: () => ({}),
     read: (field, row) => row[field.key] ?? [],
+    match: (field, { tables }, pattern) => {
+      const values = tables.values(field.key);
+      return sql`exists (select 1 from ${values} where ${values.recordId} = ${tables.table.id} and ${ilike(values.value, pattern)})`;
+    },
   },
 };
 
