@@ -334,9 +334,9 @@ Date: 2026-11-12 · Status: accepted
 - Why: the user chose the design reference's density over the stock Card size kept on 2026-11-11. (user)
 - Rejected: keeping stock card and control sizes with only colors changed, because the app would not read like the design. (user)
 
-## D56 Config pages: an icon rail beside a raised panel holding the sections
+## D56 Config pages: an icon rail beside the sections, which sit on the main panel
 Date: 2026-11-12 · Status: accepted
-- The `PageNav` rail (an icon per item, no border) sits at the main panel's left; the sections sit beside it in a raised panel (`bg-card`, border, `--radius-panel`) that fills the height, content capped at `--spacing-panel`. When the main panel is narrower than `--container-rail-beside` the rail is a sideways bar above the panel, which sits closer to the edges. (user)
+- The `PageNav` rail (an icon per item, no border) sits at the main panel's left; the sections sit beside it with no surface of their own, so the cards sit straight on the main panel (one surface, updated 2026-11-14), content capped at `--spacing-panel`. When the main panel is narrower than `--container-rail-beside` the rail is a sideways bar above the sections, which sit closer to the edges. (user)
 - The switch follows the main panel's width, not the window's (decisions D61), so a collapsed sidebar leaves the rail beside the panel. (user)
 - Every section has a title, the Colors tab's included, so the panel never opens untitled. (user)
 - The page bar, the rail and the panel's frame hold still; only the content inside the panel scrolls, at every width, as in the design reference. (user) Below `md` the page takes the window's height above the tab bar so the document does not scroll. The panel is marked as a page scroller nested in the shell's, so `pageScroller()`, the section anchors and the router's scroll reset follow it.
@@ -365,7 +365,7 @@ Date: 2026-11-12 · Status: accepted
 ## D59 Values are edited in place and each saves on its own: no Save button, no edit mode
 Date: 2026-11-12 · Status: accepted
 - A value reads as plain text; pointing at it gives a soft fill, focus gives its input's box. A typed value saves on Enter or on leaving the field, and Escape puts it back; a choice (checkbox, picker, color) saves at once. An invalid value shows its error at the field and is not saved. (user) One piece does it everywhere: `InlineField` (`apps/web/src/components/InlineField.tsx`).
-- Option list rows, on the Fields & lists page and in a picker's editor: each add, rename, color, reorder and delete saves at once; rows run edge to edge, ruled apart; under them the add row is a plain input ("New <item>, Enter", without ", Enter" on a phone); a badge preview sits at the row's right (from `sm`); a delete's toast names the option and keeps its Undo (decisions D57). (user)
+- Option list rows, on the Fields & lists page and in a picker's editor: each add, rename, color, reorder and delete saves at once; rows run edge to edge, ruled apart; under them the add row is a plain input ("New <item>, Enter", without ", Enter" on a phone); a badge preview sits at the row's right (from `sm`, only when the list's color is on, updated 2026-11-14); a delete's toast names the option and keeps its Undo (decisions D57). (user)
 - A row's delete shows on hover or focus with a mouse; on touch it always shows, dimmed until the row is tapped (focused); a long press on touch opens a menu of the row's actions (Change color, Delete). (user) Right click opens the same menu, except on a name being typed.
 - Record pages: always editable in place (the name in the header, every Details field, notes); no Edit button, no edit mode; Delete stays. Create flows (the dialog, the new record page) keep their form and Create button. (user)
 - Settings: each setting saves when changed; no card Save. (user)

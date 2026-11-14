@@ -88,3 +88,6 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-14] work | Table link label, hover icon, plain option text
 - `linkLabel` and the `row-rest` icon in URL cells; list cells show options of a color-off list as plain text (D62 first bullet edited with approval, user).
+
+## [2026-11-14] work | Fields & lists: one surface
+- Config sections no longer sit in a raised panel; badge preview only when a list's color is on. D56 and D59 edited with approval (user); ui.md config and PageNav lines follow.
