@@ -2,6 +2,7 @@ import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { BriefcaseBusinessIcon } from "lucide-react";
 import { type CSSProperties, useId, useState } from "react";
 import { pageScrollerProps } from "@/components/page-scroller";
+import { appName } from "@/lib/app-name";
 import {
   Sidebar,
   SidebarContent,
@@ -89,7 +90,7 @@ function Brand() {
       <span aria-hidden className="flex size-brand shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
         <BriefcaseBusinessIcon className="size-brand-icon" />
       </span>
-      <span className="truncate group-data-[collapsible=icon]:sr-only">JobTracker</span>
+      <span className="truncate group-data-[collapsible=icon]:sr-only">{appName}</span>
     </span>
   );
 }

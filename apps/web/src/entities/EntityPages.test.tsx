@@ -471,5 +471,6 @@ test("a record that no longer exists says so and links back to the list", async 
   fireEvent.popState(window);
 
   expect(await screen.findByText("Organization not found")).toBeDefined();
+  expect(document.title).toBe("Organization not found - JobTracker");
   expect(screen.getByRole("link", { name: "Back to organizations" }).getAttribute("href")).toBe("/organizations");
 });

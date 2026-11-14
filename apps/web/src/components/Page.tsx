@@ -1,9 +1,10 @@
 import { Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { appName } from "@/lib/app-name";
 import { cn } from "@/lib/utils";
 import { type Action, Actions } from "./Actions";
 import { PageNav, type PageNavProps } from "./PageNav";
@@ -18,6 +19,7 @@ export interface PageParent {
 
 type PageProps = PageLayout & {
   title: string;
+  documentTitle?: string;
   parent?: PageParent;
   actions?: readonly Action[];
   children: ReactNode;
@@ -28,7 +30,11 @@ const record =
   "mx-auto flex w-full max-w-column flex-col gap-sections px-record-phone-x pt-record-phone-y pb-record-phone-bottom md:px-record-x md:pt-record-y md:pb-record-bottom lg:max-w-record";
 const pageTitle = "min-w-0 truncate text-page-title";
 
-export function Page({ title, parent, actions = [], children, ...layout }: PageProps) {
+export function Page({ title, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
+  const parentLabel = parent?.label;
+  useEffect(() => {
+    document.title = (documentTitle ? [documentTitle, appName] : [title, parentLabel, appName]).filter(Boolean).join(" - ");
+  }, [title, documentTitle, parentLabel]);
   return (
     <>
       <header

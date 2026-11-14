@@ -22,8 +22,9 @@ export function EntityDetailPage({ type, icon }: { type: EntityType; icon: Lucid
   const record = entity.data;
 
   if (!record) {
+    const documentTitle = entity.isError ? missingTitle(type, entity.error) : type.labels.plural;
     return (
-      <Page title={type.labels.singular} layout="record" parent={listParent(type)}>
+      <Page title={type.labels.singular} documentTitle={documentTitle} layout="record" parent={listParent(type)}>
         {entity.isError ? <RecordMissing type={type} error={entity.error} retry={() => void entity.refetch()} /> : <Skeleton className="h-loading-record w-full" />}
       </Page>
     );
@@ -32,9 +33,15 @@ export function EntityDetailPage({ type, icon }: { type: EntityType; icon: Lucid
   return <RecordPage key={record.id} type={type} icon={icon} record={record} />;
 }
 
+const isNotFound = (error: Error) => error instanceof ApiError && error.status === 404;
+
+function missingTitle(type: EntityType, error: Error) {
+  return isNotFound(error) ? `${type.labels.singular} not found` : `Couldn't load ${type.labels.singular.toLowerCase()}`;
+}
+
 function RecordMissing({ type, error, retry }: { type: EntityType; error: Error; retry: () => void }) {
   const singular = type.labels.singular.toLowerCase();
-  if (error instanceof ApiError && error.status === 404) {
+  if (isNotFound(error)) {
     return (
       <EmptyState icon={FileQuestionIcon} title={`${type.labels.singular} not found`}>
         <Button variant="outline" size="sm" asChild>
