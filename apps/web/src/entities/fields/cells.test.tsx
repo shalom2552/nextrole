@@ -4,7 +4,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { fakeOptionListsApi, testId, testPalette } from "../../option-lists/fake-api";
-import { OptionCell } from "./cells";
+import { CheckboxCell, OptionCell } from "./cells";
 
 const kind: Option = { id: testId(10), name: "Employer", position: 0, color: testPalette[0]?.id as string, extras: {} };
 const field = { key: "kind", label: "Kind", kind: "singleOption", list: "organization-kinds" } as const;
@@ -47,4 +47,10 @@ test("a colored list in plain mode shows text", async () => {
   renderCell(true, true);
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(screen.getByText("Employer").className).not.toContain("bg-option-tint");
+});
+
+test("a checked checkbox reads as its field's name to a screen reader", () => {
+  render(<CheckboxCell field={{ key: "remote", label: "Remote", kind: "checkbox" }} value />);
+
+  expect(screen.getByRole("img", { name: "Remote" })).toBeDefined();
 });

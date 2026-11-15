@@ -35,7 +35,7 @@ export function DateCell({ field, value }: FieldCellProps<"date">) {
 }
 
 export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {
-  return value === true ? <CheckIcon className="size-icon" aria-label={field.label} /> : null;
+  return value === true ? <CheckIcon role="img" className="size-icon" aria-label={field.label} /> : null;
 }
 
 function UrlLink({ url }: { url: string }) {

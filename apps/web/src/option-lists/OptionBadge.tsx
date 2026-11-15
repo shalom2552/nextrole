@@ -41,21 +41,28 @@ interface Badge {
   hex: string | undefined;
 }
 
-// Badges on one line: as many as fit, then "+N" naming the rest on hover.
+// Badges on one line: as many as fit, then "+N" naming the rest on hover, and to a screen reader in words. It is not a
+// control: it often sits in a row that opens on a tap, where a button would be a control inside a control.
 export function BadgeLine({ items }: { items: readonly Badge[] }) {
   return (
     <OverflowList
       items={items}
       getKey={(item) => item.id}
       renderItem={(item) => <OptionBadge name={item.name} hex={item.hex} />}
-      renderMore={(hidden) => (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <OptionBadge name={`+${hidden.length}`} hex={undefined} />
-          </TooltipTrigger>
-          <TooltipContent>{hidden.map((item) => item.name).join(", ")}</TooltipContent>
-        </Tooltip>
-      )}
+      renderMore={(hidden) => {
+        const names = hidden.map((item) => item.name).join(", ");
+        return (
+          <>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <OptionBadge name={`+${hidden.length}`} hex={undefined} aria-hidden />
+              </TooltipTrigger>
+              <TooltipContent>{names}</TooltipContent>
+            </Tooltip>
+            <span className="sr-only">{`and ${names}`}</span>
+          </>
+        );
+      }}
     />
   );
 }
