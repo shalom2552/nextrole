@@ -5,13 +5,13 @@ import { recordPageFields } from "./record-page";
 
 const keys = (fields: readonly { key: string }[]) => fields.map((field) => field.key);
 
-test("an Organization's page: the name, its facts, the notes box, and the rest in the fields card", () => {
+test("an Organization's page: the name, its facts and the notes box; its built-in fields leave the card to custom ones", () => {
   const placed = recordPageFields(organizationType);
 
   expect(placed.name.key).toBe("name");
   expect(keys(placed.facts)).toEqual(["kind", "location"]);
   expect(placed.notes?.key).toBe("notes");
-  expect(keys(placed.card)).toEqual(["industry", "size", "website", "linkedin"]);
+  expect(keys(placed.card)).toEqual([]);
 });
 
 test.each(entityTypes.map((type) => [type.slug, type] as const))("%s places each field once, in a place that fits its kind", (_slug, type) => {

@@ -69,7 +69,6 @@ test("creating an Organization stores every field and is one undoable change", a
   const response = await request("POST", "/api/entities/organizations", {
     name: "Acme",
     kind: kindId("Recruiting agency"),
-    website: "acme.com",
     location: telAviv,
     notes: paragraph("Big on Rust"),
   });
@@ -84,10 +83,6 @@ test("creating an Organization stores every field and is one undoable change", a
     values: {
       name: "Acme",
       kind: kindId("Recruiting agency"),
-      industry: null,
-      size: null,
-      website: "https://acme.com",
-      linkedin: null,
       location: telAviv,
       notes: paragraph("Big on Rust"),
     },
@@ -113,12 +108,12 @@ test("the list holds every Organization, by name ignoring case", async () => {
 });
 
 test("an invalid Organization is refused with a message per field", async () => {
-  const response = await request("POST", "/api/entities/organizations", { name: "", website: "ftp://acme.com" });
+  const response = await request("POST", "/api/entities/organizations", { name: "", kind: "nope" });
 
   expect(response.statusCode).toBe(400);
   expect(response.json()).toEqual({
-    message: "Name is required. Website must be a web address like https://example.com.",
-    errors: { name: "Name is required.", website: "Website must be a web address like https://example.com." },
+    message: "Name is required. Kind must be one of its options.",
+    errors: { name: "Name is required.", kind: "Kind must be one of its options." },
   });
 });
 

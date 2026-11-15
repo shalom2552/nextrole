@@ -3,7 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { baseColumns } from "../db/columns.js";
-import { companySizes, contactKinds, industries, customFieldDefinitions, locations, contactMethodKinds, contactOrganizationLinks, organizationKinds, organizations, roles } from "../db/schema.js";
+import { customFieldDefinitions, locations, contactOrganizationLinks, organizationKinds, organizations, roles } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 import { optionListTable } from "./table.js";
@@ -41,14 +41,10 @@ beforeEach(async () => {
     await tx.delete(jobs);
     await tx.delete(customFieldDefinitions);
     await tx.delete(organizations);
-    await tx.delete(companySizes);
-    await tx.delete(industries);
     await tx.delete(locations);
     await tx.delete(modes);
     await tx.update(organizations).set({ kind: null });
     await tx.delete(organizationKinds);
-    await tx.delete(contactKinds);
-    await tx.delete(contactMethodKinds);
     await tx.update(contactOrganizationLinks).set({ roleId: null });
     await tx.delete(roles);
     await tx.delete(palette);
@@ -349,11 +345,11 @@ test("a cleared option must be deleted and not replaced", async () => {
 
 test("clearing drops the option from custom values, single and multi, and undo restores them", async () => {
   const field = (several: boolean) =>
-    testApp.app.inject({ method: "POST", url: "/api/custom-fields", payload: { entityType: "organizations", label: several ? "Many" : "One", kind: "list", list: "industries", several } });
+    testApp.app.inject({ method: "POST", url: "/api/custom-fields", payload: { entityType: "organizations", label: several ? "Many" : "One", kind: "list", list: "locations", several } });
   const oneId: string = (await field(false)).json().data.id;
   const manyId: string = (await field(true)).json().data.id;
   const pick = async (name: string): Promise<Option> =>
-    (await testApp.app.inject({ method: "POST", url: "/api/option-lists/industries", payload: { name } })).json().data;
+    (await testApp.app.inject({ method: "POST", url: "/api/option-lists/locations", payload: { name } })).json().data;
   const finance = await pick("Finance");
   const retail = await pick("Retail");
   const write = async (name: string, values: Record<string, unknown>) =>
@@ -361,7 +357,7 @@ test("clearing drops the option from custom values, single and multi, and undo r
   const a = await write("A", { [oneId]: finance.id, [manyId]: [finance.id, retail.id] });
   const b = await write("B", { [manyId]: [finance.id] });
 
-  const response = await save("industries", [retail], { deleted: [finance.id], cleared: [finance.id] });
+  const response = await save("locations", [retail], { deleted: [finance.id], cleared: [finance.id] });
 
   expect(response.statusCode).toBe(200);
   expect((await stored(a))?.custom).toEqual({ [manyId]: [retail.id] });

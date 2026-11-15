@@ -4,11 +4,9 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAllCustomFields } from "../custom-fields/api";
-import { SwitchRow } from "../components/SwitchRow";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { useDeleteList, useListDefinition } from "./api";
 import { ListNameRow } from "./ListEditView";
-import { useListColored, useSetListColored } from "./colors";
 import { OptionListDialogView } from "./OptionListEditor";
 import { listUsage } from "./usage";
 import { errorMessage } from "../api/client";
@@ -52,8 +50,6 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
   const builtIn = isBuiltInList(listRef);
   const remove = useDeleteList();
   const custom = useAllCustomFields(entityTypes);
-  const colored = useListColored(definition);
-  const setColored = useSetListColored(definition);
   const [refusal, setRefusal] = useState<string | null>(null);
   const users = listUsage(entityTypes, custom).get(listRef) ?? [];
 
@@ -70,13 +66,6 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
   const header = (
     <div className="flex flex-col pb-option-row-y">
       {!builtIn && <ListNameRow listRef={listRef} />}
-      {definition.color === "palette" && (
-        <SwitchRow
-          label="Color"
-          value={colored}
-          onSave={setColored}
-        />
-      )}
     </div>
   );
 

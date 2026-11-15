@@ -74,7 +74,7 @@ test("a list field takes a user list id or a new list by name", () => {
   expect(create({ label: "Mode", kind: "list", list: userList })).toMatchObject({ ok: true, value: { list: userList } });
   expect(create({ label: "Mode", kind: "list", list: { new: "  Modes " } })).toMatchObject({ ok: true, value: { list: { new: "Modes" } } });
   expect(create({ label: "Mode", kind: "list", list: { new: " " } })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
-  expect(create({ label: "Mode", kind: "list", list: { new: "industries" } })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
+  expect(create({ label: "Mode", kind: "list", list: { new: "locations" } })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
   expect(create({ label: "Mode", kind: "list", list: { new: "Modes", extra: 1 } })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
   expect(create({ label: "Mode", kind: "list", list: "moods" })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
   expect(parseCustomFieldPatch(organizationType, definitions, salary, { kind: "list", list: { new: "Ranges" } })).toMatchObject({

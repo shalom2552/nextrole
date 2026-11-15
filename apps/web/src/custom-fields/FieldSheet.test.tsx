@@ -285,7 +285,7 @@ test("Edit list pushes the list editor inside the sheet, and Back returns to the
 });
 
 test("a user list shows its name, not its id, in the type text and the undo toast", async () => {
-  const sources = { id: testId(500), title: "Sources", colored: false };
+  const sources = { id: testId(500), title: "Sources" };
   options.userLists.push(sources);
   api.definitions = [...api.definitions, { ...workMode(), filled: 2 } as typeof api.definitions[number]];
   api.losses = (patch) => (patch.list === sources.id ? [salary] : []);

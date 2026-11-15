@@ -51,7 +51,7 @@ const names = () => screen.getAllByRole("listitem").filter((item) => item.tagNam
 test("built-in fields come first, locked, then the custom ones in order, with no header row", async () => {
   await renderRows();
 
-  expect(names()).toEqual(["Name", "Kind", "Industry", "Size", "Website", "LinkedIn page", "Location", "Notes", "Salary range", "Excitement", "Work mode"]);
+  expect(names()).toEqual(["Name", "Kind", "Location", "About", "Salary range", "Excitement", "Work mode"]);
   expect(screen.getAllByRole("button", { name: "Built-in" })).toHaveLength(organizations.fields.length);
   expect(screen.getAllByRole("button", { name: /^Move / })).toHaveLength(3);
   expect(screen.queryByText("Values")).toBeNull();
@@ -73,7 +73,7 @@ test("built-in rows name their kind, a list with its list", async () => {
 
   const kind = screen.getAllByRole("listitem")[1] as HTMLElement;
   expect(within(kind).getByText("Select: Organization kinds")).toBeDefined();
-  expect(within(screen.getAllByRole("listitem")[4] as HTMLElement).getByText("URL")).toBeDefined();
+  expect(within(screen.getAllByRole("listitem")[3] as HTMLElement).getByText("Rich text")).toBeDefined();
 });
 
 test("clicking a row opens its field", async () => {

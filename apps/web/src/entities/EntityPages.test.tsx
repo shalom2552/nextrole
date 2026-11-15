@@ -2,7 +2,7 @@ import { type EntityRecord, type Option, optionLists } from "@jobtracker/shared"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
-import { type CustomFieldListing } from "../custom-fields/api";
+import type { CustomFieldListing } from "../custom-fields/api";
 import { fakeCustomFieldsApi, testCustomField } from "../custom-fields/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeEntitiesApi, testRecord } from "./fake-api";
@@ -27,15 +27,11 @@ const places: Option[] = ["Haifa", "Tel Aviv"].map((name, index) => ({
 const haifa = places[0] as Option;
 const telAviv = places[1] as Option;
 
-const acme = testRecord(1, {
-  name: "Acme",
-  kind: employer.id,
-  website: "https://acme.com",
-  linkedin: null,
-  location: telAviv.id,
-  notes: null,
-});
-const bootcamp = testRecord(2, { name: "Bootcamp", kind: course.id, website: null, linkedin: null, location: null, notes: null });
+const website = testCustomField(3, { entityType: "organizations", label: "Website", kind: "url", showInTable: true });
+const linkedinPage = testCustomField(4, { entityType: "organizations", label: "LinkedIn page", kind: "url" });
+
+const acme = testRecord(1, { name: "Acme", kind: employer.id, location: telAviv.id, notes: null, [website.id]: "https://acme.com" });
+const bootcamp = testRecord(2, { name: "Bootcamp", kind: course.id, location: null, notes: null });
 
 let api: ReturnType<typeof fakeEntitiesApi>;
 
@@ -46,7 +42,7 @@ function setup(organizations: EntityRecord[] = [acme, bootcamp], references: Rec
     locations: structuredClone(places),
   });
   api = fakeEntitiesApi({ records: { organizations: structuredClone(organizations) }, fallback: lists.fetch, references });
-  vi.stubGlobal("fetch", fakeCustomFieldsApi(customFields, api.fetch).fetch);
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([website, linkedinPage, ...customFields], api.fetch).fetch);
 }
 
 beforeEach(() => setup());
@@ -115,20 +111,14 @@ test("Organizations opens from Collections with every Organization and its main 
   expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
     "Name",
     "Kind",
-    "Industry",
-    "Size",
-    "Website",
-    "LinkedIn page",
     "Location",
+    "Website",
   ]);
   expect(within(rows[1] as HTMLElement).getAllByRole("cell").map(shownText)).toEqual([
     "Acme",
     "Employer",
-    "",
-    "",
-    "acme.com",
-    "",
     "Tel Aviv",
+    "acme.com",
   ]);
   expect(within(rows[1] as HTMLElement).getByRole("link", { name: "acme.com" }).getAttribute("href")).toBe("https://acme.com");
   expect(within(rows[2] as HTMLElement).getByText("Bootcamp")).toBeDefined();
@@ -233,7 +223,7 @@ test("Open full page carries the dialog's values to a draft of the record's page
 
   await screen.findByRole("heading", { level: 1, name: "New organization" });
   expect(box("Name").value).toBe("Globex");
-  expect(screen.getByRole("textbox", { name: "Notes" })).toBeDefined();
+  expect(screen.getByRole("textbox", { name: "About" })).toBeDefined();
   expect(within(screen.getByRole("region", { name: "Details" })).getByRole("textbox", { name: "Website" })).toBeDefined();
   await pickOption("Location", "Haifa");
   typeInto("Website", "https://globex.com");
@@ -248,7 +238,7 @@ test("Open full page carries the dialog's values to a draft of the record's page
     {
       method: "POST",
       url: "/api/entities/organizations",
-      body: { name: "Globex", kind: null, industry: null, size: null, website: "https://globex.com", linkedin: null, location: haifa.id, notes: null },
+      body: { name: "Globex", kind: null, location: haifa.id, notes: null, [website.id]: "https://globex.com", [linkedinPage.id]: null },
     },
   ]);
 });
@@ -312,7 +302,7 @@ test("a record's page: the name and its facts in the header, the notes box, then
   expect(box("Name").value).toBe("Acme");
   expect(screen.getByRole("combobox", { name: "Kind" }).textContent).toBe("Employer");
   expect(screen.getByRole("combobox", { name: "Location" }).textContent).toBe("Tel Aviv");
-  expect(screen.getByRole("textbox", { name: "Notes" })).toBeDefined();
+  expect(screen.getByRole("textbox", { name: "About" })).toBeDefined();
   const details = screen.getByRole("region", { name: "Details" });
   expect(within(details).getAllByRole("textbox")).toHaveLength(2);
   expect(within(details).getByRole("textbox", { name: "Website" })).toHaveProperty("value", "acme.com");
@@ -514,43 +504,10 @@ test("a record that no longer exists says so and links back to the list", async 
   expect(screen.getByRole("link", { name: "Back to organizations" }).getAttribute("href")).toBe("/organizations");
 });
 
-const contactKinds: Option[] = ["Friend", "Recruiter"].map((name, index) => ({
-  id: testId(40 + index),
-  name,
-  position: index,
-  color: testPalette[index]?.id as string,
-  extras: {},
-}));
-const methodKinds: Option[] = ["LinkedIn", "WhatsApp"].map((name, index) => ({
-  id: testId(50 + index),
-  name,
-  position: index,
-  color: testPalette[index]?.id as string,
-  extras: {},
-}));
-const [friend, recruiter] = contactKinds as [Option, Option];
-const [linkedin, whatsapp] = methodKinds as [Option, Option];
-
-const jane = testRecord(3, {
-  name: "Jane Doe",
-  kinds: [friend.id, recruiter.id],
-  email: "jane@example.com",
-  phone: "+1 555 123 4567",
-  location: haifa.id,
-  methods: [
-    { id: testId(60), option: linkedin.id, value: "linkedin.com/in/jane" },
-    { id: testId(61), option: whatsapp.id, value: "+1 555 123 4567" },
-  ],
-  notes: null,
-});
+const jane = testRecord(3, { name: "Jane Doe", email: "jane@example.com", phone: "+1 555 123 4567", notes: null });
 
 function setupContacts() {
-  const lists = fakeOptionListsApi(optionLists, {
-    palette: structuredClone(testPalette),
-    locations: structuredClone(places),
-    "contact-kinds": structuredClone(contactKinds),
-    "contact-method-kinds": structuredClone(methodKinds),
-  });
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
   api = fakeEntitiesApi({ records: { contacts: [structuredClone(jane)] }, fallback: lists.fetch });
   vi.stubGlobal("fetch", fakeCustomFieldsApi([], api.fetch).fetch);
 }
@@ -571,52 +528,16 @@ test("Contacts lists a created Contact", async () => {
   expect(await screen.findByRole("link", { name: "Jane Doe" })).toBeDefined();
 });
 
-test("a Contact's page: kinds and location on the facts line, email and phone in Details with links, then its methods", async () => {
+test("a Contact's page: email and phone in Details with their links, and the About box", async () => {
   setupContacts();
   await openJane();
 
-  expect((await screen.findByRole("combobox", { name: "Location" })).textContent).toBe("Haifa");
   const details = screen.getByRole("region", { name: "Details" });
-  expect(screen.getByRole("combobox", { name: "Kind" }).textContent).toBe("Friend, Recruiter");
   expect(within(details).getByRole("textbox", { name: "Email" })).toHaveProperty("value", "jane@example.com");
   expect(within(details).getByRole("textbox", { name: "Phone" })).toHaveProperty("value", "+1 555 123 4567");
   expect(within(details).getByRole("link", { name: "Email Email" }).getAttribute("href")).toBe("mailto:jane@example.com");
   expect(within(details).getByRole("link", { name: "Call Phone" }).getAttribute("href")).toMatch(/^tel:/);
-
-  const methods = within(within(details).getByRole("group", { name: "Contact methods" }));
-  const rows = methods.getAllByRole("listitem");
-  expect(rows).toHaveLength(2);
-  expect(await within(rows[0] as HTMLElement).findByText("LinkedIn")).toBeDefined();
-  expect(within(rows[0] as HTMLElement).getByRole("textbox", { name: "Value" })).toHaveProperty("value", "linkedin.com/in/jane");
-  expect(within(rows[0] as HTMLElement).getByRole("link", { name: "Open linkedin.com/in/jane" }).getAttribute("href")).toBe("https://linkedin.com/in/jane");
-  expect(await within(rows[1] as HTMLElement).findByText("WhatsApp")).toBeDefined();
-  expect(within(rows[1] as HTMLElement).queryByRole("link")).toBeNull();
-});
-
-test("adding a method row in place sends the whole methods list with the new row", async () => {
-  setupContacts();
-  await openJane();
-  await screen.findByText("LinkedIn");
-
-  fireEvent.click(screen.getByRole("combobox", { name: "New kind" }));
-  fireEvent.click(await screen.findByRole("option", { name: "WhatsApp" }));
-  typeInto("New value", "+1 555 000 1111");
-  act(() => box("New value").blur());
-
-  await screen.findByText('Edited Contact “Jane Doe”');
-  expect(api.writes).toEqual([
-    {
-      method: "PATCH",
-      url: `/api/entities/contacts/${jane.id}`,
-      body: {
-        methods: [
-          { id: testId(60), option: linkedin.id, value: "linkedin.com/in/jane" },
-          { id: testId(61), option: whatsapp.id, value: "+1 555 123 4567" },
-          { option: whatsapp.id, value: "+1 555 000 1111" },
-        ],
-      },
-    },
-  ]);
+  expect(screen.getByRole("textbox", { name: "About" })).toBeDefined();
 });
 
 const industry = testCustomField(5, { entityType: "organizations", label: "Sector", kind: "text", showInTable: true });
@@ -662,11 +583,8 @@ test("the list shows a custom field as a column only when it is set to show in t
   expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
     "Name",
     "Kind",
-    "Industry",
-    "Size",
-    "Website",
-    "LinkedIn page",
     "Location",
+    "Website",
     "Sector",
   ]);
   expect(within(rows[1] as HTMLElement).getByText("Software")).toBeDefined();

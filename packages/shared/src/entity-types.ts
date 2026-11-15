@@ -12,14 +12,7 @@ export type FieldKind =
   | "phone"
   | "singleOption"
   | "multiOption"
-  | "relation"
-  | "labeledValues";
-
-export interface LabeledValue {
-  id?: string;
-  option: string;
-  value: string;
-}
+  | "relation";
 
 export type DateRole = "start" | "end" | "due";
 
@@ -52,10 +45,9 @@ export type FieldDefinition<Key extends string = string, List extends OptionList
   | (FieldBase<Key> & SettingsFor<{ kind: "number"; min?: number; max?: number }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "singleOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "multiOption"; list: List }>)
-  | (FieldBase<Key> & SettingsFor<{ kind: "labeledValues"; list: OptionListSlug }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean }>)
   | (FieldBase<Key> &
-      SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "labeledValues" | "relation"> }>);
+      SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation"> }>);
 
 // The kinds a field can be declared with; every per-kind part covers exactly these.
 export type DeclaredFieldKind = FieldDefinition["kind"];

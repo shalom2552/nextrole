@@ -1,9 +1,9 @@
-import type { DeclaredFieldKind, FieldDefinition, FieldOfKind, LabeledValue } from "../entity-types.js";
+import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
 import { isUuid } from "../ids.js";
-import { fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
+import { fail, ok, type ParseResult, tooLong } from "../parse.js";
 import { parseRichText } from "../rich-text/rich-text.js";
 
-export const fieldTextLimits = { text: 500, longText: 20000, url: 2000, email: 254, phone: 40, labeledValue: 500 } as const;
+export const fieldTextLimits = { text: 500, longText: 20000, url: 2000, email: 254, phone: 40 } as const;
 
 function isBlank(input: unknown): boolean {
   return input === undefined || input === null || (typeof input === "string" && input.trim() === "");
@@ -118,29 +118,6 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
     if (new Set(input).size !== input.length) return fail(`${field.label} has the same record twice.`);
     return ok(input);
   },
-  labeledValues: (field, input) => {
-    if (input === undefined || input === null) return ok([]);
-    if (!Array.isArray(input)) return fail(`${field.label} must be a list.`);
-    const rows: LabeledValue[] = [];
-    const ids = new Set<string>();
-    for (const row of input as unknown[]) {
-      if (!isRecord(row)) return fail(`${field.label} must be a list of rows.`);
-      const { id, option, value } = row;
-      if (!isUuid(option)) return fail(`${field.label} needs an option on every row.`);
-      if (typeof value !== "string" || value.trim() === "") return fail(`${field.label} needs a value on every row.`);
-      const text = value.trim();
-      if (text.length > fieldTextLimits.labeledValue) return fail(tooLong(field.label, fieldTextLimits.labeledValue));
-      if (id === undefined) {
-        rows.push({ option, value: text });
-        continue;
-      }
-      if (!isUuid(id)) return fail(`${field.label} has an invalid row id.`);
-      if (ids.has(id)) return fail(`${field.label} has the same row twice.`);
-      ids.add(id);
-      rows.push({ id, option, value: text });
-    }
-    return ok(rows);
-  },
 };
 
 // A rich-text field reads into `RichText` (document and derived text); every other kind into its wire value.
@@ -148,7 +125,7 @@ export function parseFieldValue(field: FieldDefinition, input: unknown): ParseRe
   return (parserByKind[field.kind] as Parser<DeclaredFieldKind>)(field as never, input);
 }
 
-// What a field holds when nothing is entered: null, false for a checkbox, no options for a multi option, no records for a multi relation, no rows for labeled values.
+// What a field holds when nothing is entered: null, false for a checkbox, no options for a multi option, no records for a multi relation.
 export function emptyFieldValue(field: FieldDefinition): unknown {
   const parsed = parseFieldValue(field, undefined);
   return parsed.ok ? parsed.value : null;

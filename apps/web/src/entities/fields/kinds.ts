@@ -15,7 +15,6 @@ import {
   DateControl,
   EmailControl,
   type FieldControl,
-  LabeledValuesControl,
   LongTextControl,
   MultiOptionControl,
   NumberControl,
@@ -57,7 +56,6 @@ const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   singleOption: { Control: SingleOptionControl, saveOn: "change", list: { Cell: OptionCell, minWidth: 120 }, wide: false, equals: sameJson },
   multiOption: { Control: MultiOptionControl, saveOn: "change", list: { Cell: OptionCell, minWidth: 140 }, wide: false, equals: sameIds },
   relation: { Control: RelationControl, saveOn: "change", list: { Cell: RelationCell, minWidth: 140 }, wide: false, equals: sameIds },
-  labeledValues: { Control: LabeledValuesControl, saveOn: "commit", list: null, wide: true, equals: sameJson },
 };
 
 export function webKindPart(field: FieldDefinition): WebKindPart<DeclaredFieldKind> {

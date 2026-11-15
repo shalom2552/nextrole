@@ -1,4 +1,4 @@
-import { type Option, type OptionListDefinition, type OptionListSave, optionListColorKey, type UserOptionList, userListDefinition } from "@jobtracker/shared";
+import { type Option, type OptionListDefinition, type OptionListSave, type UserOptionList, userListDefinition } from "@jobtracker/shared";
 import { type Mock, vi } from "vitest";
 
 export function testId(n: number): string {
@@ -33,9 +33,7 @@ export function fakeOptionListsApi(
   let nextId = 100;
   let nextChange = 1;
   const change = (label: string) => ({ id: `change-${nextChange++}`, label });
-  const settings: Record<string, unknown> = Object.fromEntries(
-    definitions.filter((list) => list.color === "palette").map((list) => [optionListColorKey(list.slug), true]),
-  );
+  const settings: Record<string, unknown> = {};
 
   const userLists: UserOptionList[] = [];
   const refusal: { refuseDelete: string | null } = { refuseDelete: null };
@@ -55,7 +53,7 @@ export function fakeOptionListsApi(
       if ([...definitions, ...userLists.map(userListDefinition)].some((list) => list.title.toLowerCase() === title.toLowerCase())) {
         return Response.json({ message: "A list with this name exists." }, { status: 409 });
       }
-      const created: UserOptionList = { id: testId(nextId++), title, colored: false };
+      const created: UserOptionList = { id: testId(nextId++), title };
       userLists.push(created);
       lists[created.id] = [];
       return Response.json({ data: created, change: change(`Added list “${title}”`) });

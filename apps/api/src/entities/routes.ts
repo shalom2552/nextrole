@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
 import { pgErrorCode, pgErrors } from "../db/errors.js";
 import type { Journal } from "../journal/journal.js";
-import { type EntityStore, FieldGone, OptionGone, RecordGone, RelationGone, RowGone } from "./store.js";
+import { type EntityStore, FieldGone, OptionGone, RecordGone, RelationGone } from "./store.js";
 
 interface TypeParams {
   slug: string;
@@ -14,7 +14,6 @@ interface RecordParams extends TypeParams {
 }
 
 const optionGone = "An option was deleted since this page was loaded. Reload and try again.";
-const rowGone = "A row was removed since this page was loaded. Reload and try again.";
 const relationGone = "A linked record was deleted since this page was loaded, or is not of the right type. Reload and try again.";
 const fieldGone = "A field was deleted or changed since this page was loaded. Reload and try again.";
 
@@ -57,7 +56,6 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       return await write();
     } catch (error) {
       if (error instanceof RecordGone) return reply.code(404).send({ message: `There is no such ${singular}.` });
-      if (error instanceof RowGone) return reply.code(409).send({ message: rowGone });
       if (error instanceof OptionGone) return reply.code(409).send({ message: optionGone });
       if (error instanceof RelationGone) return reply.code(409).send({ message: relationGone });
       if (error instanceof FieldGone) return reply.code(409).send({ message: fieldGone });

@@ -45,7 +45,6 @@ const locationNames = ["Tel Aviv", "Haifa", "Jerusalem", "Berlin", "London", "Re
 const sizeNames = ["1-10", "11-50", "51-200", "201-500", "501-1,000", "1,001-5,000", "5,000+"];
 const industryNames = ["Software", "Finance", "Healthcare", "Education", "Retail", "Manufacturing", "Consulting", "Media", "Government", "Nonprofit", "Telecom", "Energy"];
 const contactKindNames = ["Friend", "Recruiter", "HR", "Engineer", "Hiring manager"];
-const methodNames = ["LinkedIn", "WhatsApp", "GitHub", "Website"];
 const roleNames = ["Recruiter", "Engineer", "Hiring manager", "Founder", "Team lead"];
 
 const organizations: [name: string, kind: string, location: string, slug: string][] = [
@@ -113,16 +112,25 @@ async function main() {
 
   const orgKinds = await optionIds("organization-kinds", organizationKindNames);
   const locations = await optionIds("locations", locationNames);
-  const sizes = await optionIds("company-sizes", sizeNames);
-  const industries = await optionIds("industries", industryNames);
-  const contactKinds = await optionIds("contact-kinds", contactKindNames);
-  const methods = await optionIds("contact-method-kinds", methodNames);
   const roles = await optionIds("roles", roleNames);
+
+  // Lists the user would make: only the core lists are built in.
+  const userList = async (title: string, names: readonly string[]) => {
+    const { id } = await written<Record_>("POST", "/api/option-lists", { title });
+    return { id, options: await optionIds(id, names) };
+  };
+  const sizes = await userList("Company sizes", sizeNames);
+  const industries = await userList("Industries", industryNames);
+  const contactKinds = await userList("Contact kinds", contactKindNames);
 
   const field = (entityType: string, definition: Json) => written<Record_>("POST", "/api/custom-fields", { entityType, ...definition });
 
   const orgFields = {
-    about: await field("organizations", { label: "About", kind: "longText" }),
+    industry: await field("organizations", { label: "Industry", kind: "list", list: industries.id, several: false, showInTable: true }),
+    size: await field("organizations", { label: "Size", kind: "list", list: sizes.id, several: false }),
+    website: await field("organizations", { label: "Website", kind: "url", showInTable: true }),
+    linkedin: await field("organizations", { label: "LinkedIn page", kind: "url" }),
+    summary: await field("organizations", { label: "Summary", kind: "longText" }),
     hiring: await field("organizations", { label: "Hiring now", kind: "checkbox", showInTable: true }),
     careers: await field("organizations", { label: "Careers page", kind: "url" }),
     hr: await field("organizations", { label: "HR email", kind: "email" }),
@@ -131,6 +139,10 @@ async function main() {
     offices: await field("organizations", { label: "Other offices", kind: "list", list: "locations", several: true }),
   };
   const contactFields = {
+    kinds: await field("contacts", { label: "Kind", kind: "list", list: contactKinds.id, several: true, showInTable: true }),
+    location: await field("contacts", { label: "Location", kind: "list", list: "locations", several: false, showInTable: true }),
+    linkedin: await field("contacts", { label: "LinkedIn", kind: "url" }),
+    website: await field("contacts", { label: "Website", kind: "url" }),
     birthday: await field("contacts", { label: "Birthday", kind: "date", time: false }),
     lastTalked: await field("contacts", { label: "Last talked", kind: "date", time: true, showInTable: true }),
     warm: await field("contacts", { label: "Warm intro", kind: "checkbox", showInTable: true }),
@@ -150,10 +162,10 @@ async function main() {
       name,
       kind: pick(orgKinds, kind),
       location: pick(locations, location),
-      size: [...sizes.values()][index % sizes.size],
-      industry: [...industries.values()][index % industries.size],
-      website: `https://www.${slug}.example.com`,
-      linkedin: `https://www.linkedin.com/company/${slug}-example`,
+      [orgFields.size.id]: [...sizes.options.values()][index % sizes.options.size],
+      [orgFields.industry.id]: [...industries.options.values()][index % industries.options.size],
+      [orgFields.website.id]: `https://www.${slug}.example.com`,
+      [orgFields.linkedin.id]: `https://www.linkedin.com/company/${slug}-example`,
     };
     if (index % 2 === 0) {
       values[orgFields.hiring.id] = index % 4 === 0;
@@ -163,7 +175,7 @@ async function main() {
       values[orgFields.hr.id] = `hr@${slug}.example.com`;
       values[orgFields.switchboard.id] = `+972 3 555 01${String(index).padStart(2, "0")}`;
       values[orgFields.founded.id] = `${2008 + index}-0${(index % 9) + 1}-15`;
-      values[orgFields.about.id] = `${name} builds and sells products for small teams. Made-up company for testing.`;
+      values[orgFields.summary.id] = `${name} builds and sells products for small teams. Made-up company for testing.`;
       values[orgFields.offices.id] = [pick(locations, "Remote"), pick(locations, "London")];
     }
     orgIds.push((await written<Record_>("POST", "/api/entities/organizations", values)).id);
@@ -173,16 +185,12 @@ async function main() {
   for (const [index, [name, kinds, location, handle]] of contacts.entries()) {
     const values: Json = {
       name,
-      kinds: kinds.map((kind) => pick(contactKinds, kind)),
-      location: pick(locations, location),
       email: `${handle}@example.com`,
       phone: `+972 50 555 ${String(1000 + index * 13).slice(-4)}`,
-      methods: [
-        { option: pick(methods, "LinkedIn"), value: `https://www.linkedin.com/in/${handle.replace(".", "-")}-example` },
-        ...(index % 3 === 0 ? [{ option: pick(methods, "WhatsApp"), value: `+972 50 555 ${String(2000 + index).slice(-4)}` }] : []),
-        ...(index % 4 === 1 ? [{ option: pick(methods, "GitHub"), value: `https://github.com/${handle.replace(".", "-")}-example` }] : []),
-        ...(index % 5 === 2 ? [{ option: pick(methods, "Website"), value: `https://${handle.replace(".", "")}.example.com` }] : []),
-      ],
+      [contactFields.kinds.id]: kinds.map((kind) => pick(contactKinds.options, kind)),
+      [contactFields.location.id]: pick(locations, location),
+      [contactFields.linkedin.id]: `https://www.linkedin.com/in/${handle.replace(".", "-")}-example`,
+      ...(index % 5 === 2 && { [contactFields.website.id]: `https://${handle.replace(".", "")}.example.com` }),
     };
     if (index % 2 === 0) {
       values[contactFields.title.id] = ["Recruiter", "Engineering manager", "Senior engineer", "People partner"][index % 4];

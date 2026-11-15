@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { optionListColorSettings, settingDefinitions } from "@jobtracker/shared";
+import { settingDefinitions } from "@jobtracker/shared";
 import { App } from "../App";
 import { settingsLayout } from "./layout";
 
@@ -104,7 +104,7 @@ test("every setting but the lists' color switches appears in exactly one section
     }
   }
 
-  const expected = Object.keys(settingDefinitions).filter((key) => !Object.hasOwn(optionListColorSettings, key));
+  const expected = Object.keys(settingDefinitions);
   expect(shown.sort()).toEqual(expected.sort());
 });
 

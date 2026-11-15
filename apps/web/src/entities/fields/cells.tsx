@@ -2,7 +2,7 @@ import type { DeclaredFieldKind, FieldOfKind, RelatedRecord } from "@jobtracker/
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useListDefinition, useOptionList } from "../../option-lists/api";
-import { useListColored, useOptionHex } from "../../option-lists/colors";
+import { isColored, useOptionHex } from "../../option-lists/colors";
 import { BadgeLine } from "../../option-lists/OptionBadge";
 import { idsOf } from "./equals";
 import { contactHref, linkLabel } from "./href";
@@ -87,7 +87,7 @@ function OptionText({ field, ids }: { field: OptionField; ids: readonly string[]
 // A badge exists to carry a color, so a list with its color off is plain text.
 export function OptionCell({ field, value, plain }: FieldCellProps<"singleOption" | "multiOption">) {
   const definition = useListDefinition(field.list);
-  const colored = useListColored(definition);
+  const colored = isColored(definition);
   const ids = idsOf(value);
   if (ids.length === 0) return null;
   return plain || !colored ? <OptionText field={field} ids={ids} /> : <OptionBadgeLine field={field} ids={ids} />;

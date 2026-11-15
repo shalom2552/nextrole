@@ -4,7 +4,7 @@ import { arrayMove } from "@dnd-kit/sortable";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { fetchOptionUsages, optionListKey, useAddOption, useOptionList, useSaveOptionList } from "./api";
-import { useListColored, useOptionHex } from "./colors";
+import { isColored, useOptionHex } from "./colors";
 import type { DeleteChoice, ReplacementCandidate } from "./DeleteOptionDialog";
 import { errorMessage } from "../api/client";
 
@@ -34,7 +34,7 @@ export function useOptionListDraft(definition: OptionListDefinition) {
   const addOption = useAddOption(definition);
   const queryClient = useQueryClient();
   const hexOf = useOptionHex(definition);
-  const colored = useListColored(definition);
+  const colored = isColored(definition);
   const [pending, setPending] = useState<Pending[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ option: Option; usages: number; clearable: boolean } | null>(null);

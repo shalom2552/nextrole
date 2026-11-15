@@ -5,7 +5,6 @@ import type {
   EntityValues,
   FieldDefinition,
   FieldOfKind,
-  LabeledValue,
   ResolvedEntityType,
   RelatedRecord,
   ResolvedField,
@@ -20,11 +19,10 @@ import { builtInOptions, type ListsContext, optionSource } from "../option-lists
 import { kindPart, type Row, sideTableKinds } from "./kinds.js";
 import type { Relations } from "./relations.js";
 import { type EntityRegistration, titleColumn } from "./registration.js";
-import type { OptionLinkTable, ValueTable } from "./table.js";
+import type { OptionLinkTable } from "./table.js";
 
 export class RecordGone extends Error {}
 
-export class RowGone extends Error {}
 
 export class OptionGone extends Error {}
 
@@ -43,7 +41,7 @@ export interface EntityStore {
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
   remove: (tx: JournalTx, id: string) => Promise<void>;
-  // Other records pointing at this one; its own option links and labeled values are part of it and do not count.
+  // Other records pointing at this one; its own option links are part of it and do not count.
   references: (db: JournalDb, id: string) => Promise<number>;
 }
 
@@ -59,10 +57,9 @@ export function createEntityStore(
   registration: EntityRegistration,
   { lists, references, relations }: StoreContext,
 ): EntityStore {
-  const { type, table, optionLinks, valueTables } = registration;
+  const { type, table, optionLinks } = registration;
   const columnFields = type.fields.filter((field) => !sideTableKinds.has(field.kind));
   const linkFields = type.fields.filter((field): field is FieldOfKind<"multiOption"> => field.kind === "multiOption");
-  const valueFields = type.fields.filter((field): field is FieldOfKind<"labeledValues"> => field.kind === "labeledValues");
   const richTextFields = type.fields.filter((field) => field.kind === "richText");
   const builtInKeys = new Set(type.fields.map((field) => field.key));
   const title = titleColumn(registration);
@@ -71,12 +68,6 @@ export function createEntityStore(
     const link = optionLinks.get(field.key);
     if (!link) throw new Error(`${type.slug}.${field.key} has no link table`);
     return link;
-  }
-
-  function valuesOf(field: FieldDefinition): ValueTable {
-    const values = valueTables.get(field.key);
-    if (!values) throw new Error(`${type.slug}.${field.key} has no value table`);
-    return values;
   }
 
   async function readLinks(db: JournalReader, ids: readonly string[]): Promise<Map<string, Row>> {
@@ -93,16 +84,6 @@ export function createEntityStore(
         .orderBy(asc(options.position), asc(options.name));
       for (const id of ids) (byRecord.get(id) as Row)[field.key] = [];
       for (const row of rows) ((byRecord.get(row.recordId) as Row)[field.key] as string[]).push(row.optionId);
-    }
-    for (const field of valueFields) {
-      const values = valuesOf(field);
-      const rows = await db
-        .select({ id: values.id, recordId: values.recordId, option: values.optionId, value: values.value })
-        .from(values)
-        .where(inArray(values.recordId, [...ids]))
-        .orderBy(asc(values.position), asc(values.id));
-      for (const id of ids) (byRecord.get(id) as Row)[field.key] = [];
-      for (const { recordId, ...entry } of rows) ((byRecord.get(recordId) as Row)[field.key] as LabeledValue[]).push(entry);
     }
     return byRecord;
   }
@@ -240,35 +221,6 @@ export function createEntityStore(
     }
   }
 
-  async function writeValues(tx: JournalTx, id: string, values: EntityValues) {
-    for (const field of valueFields) {
-      if (!Object.hasOwn(values, field.key)) continue;
-      const entries = valuesOf(field);
-      const next = values[field.key] as LabeledValue[];
-      const current = await tx
-        .select({ id: entries.id, optionId: entries.optionId, value: entries.value, position: entries.position })
-        .from(entries)
-        .where(eq(entries.recordId, id));
-      const kept = new Set(next.flatMap((entry) => (entry.id ? [entry.id] : [])));
-      const currentIds = new Set(current.map((row) => row.id));
-      if ([...kept].some((rowId) => !currentIds.has(rowId))) throw new RowGone();
-      const removed = current.filter((row) => !kept.has(row.id)).map((row) => row.id);
-      if (removed.length > 0) await tx.delete(entries).where(and(eq(entries.recordId, id), inArray(entries.id, removed)));
-      const added: (typeof entries.$inferInsert)[] = [];
-      for (const [position, entry] of next.entries()) {
-        const row = { optionId: entry.option, value: entry.value, position };
-        if (!entry.id) {
-          added.push({ recordId: id, ...row });
-          continue;
-        }
-        const stored = current.find((candidate) => candidate.id === entry.id);
-        if (stored && (stored.optionId !== row.optionId || stored.value !== row.value || stored.position !== row.position)) {
-          await tx.update(entries).set(row).where(and(eq(entries.recordId, id), eq(entries.id, entry.id)));
-        }
-      }
-      if (added.length > 0) await tx.insert(entries).values(added);
-    }
-  }
 
   async function writeMentions(tx: JournalTx, id: string, record: EntityRecord, values: EntityValues) {
     if (!richTextFields.some((field) => Object.hasOwn(values, field.key))) return;
@@ -322,7 +274,6 @@ export function createEntityStore(
         .returning()) as Row[];
       const id = (row as Row).id as string;
       await writeLinks(tx, id, values);
-      await writeValues(tx, id, values);
       const record = await mustGet(tx, id);
       await writeMentions(tx, id, record, values);
       return record;
@@ -337,7 +288,6 @@ export function createEntityStore(
         .returning({ id: table.id });
       if (updated.length === 0) throw new RecordGone();
       await writeLinks(tx, id, values);
-      await writeValues(tx, id, values);
       const record = await mustGet(tx, id);
       await writeMentions(tx, id, record, values);
       return record;

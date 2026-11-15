@@ -27,8 +27,6 @@ export function builtInKindText(field: FieldDefinition): string {
     case "singleOption":
     case "multiOption":
       return `Select: ${listTitles[field.list] ?? field.list}`;
-    case "labeledValues":
-      return "List of values";
     case "richText":
       return "Rich text";
     default:

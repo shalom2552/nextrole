@@ -9,7 +9,7 @@ export interface OptionListLabels {
 }
 
 // `owner` is the slug of the entity type the list belongs to; a list with none is shared by every type.
-// `colored` is set on user lists only: they keep their color switch on the list, built-ins keep it in settings.
+// `colored` lists show each option in its Palette color; the rest show plain text and keep the stored color.
 export interface OptionListDefinition<Slug extends string = string, Color extends ColorSource = ColorSource> {
   slug: Slug;
   title: string;

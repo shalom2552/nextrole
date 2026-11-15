@@ -1,4 +1,4 @@
-import { type Option, optionListColorKey, organizationKindsList, paletteList } from "@jobtracker/shared";
+import { type Option, organizationKindsList, paletteList } from "@jobtracker/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -8,6 +8,12 @@ import { OptionCell } from "./cells";
 
 const kind: Option = { id: testId(10), name: "Employer", position: 0, color: testPalette[0]?.id as string, extras: {} };
 const field = { key: "kind", label: "Kind", kind: "singleOption", list: "organization-kinds" } as const;
+const listSpy = vi.hoisted(() => ({ colored: false }));
+
+vi.mock("../../option-lists/colors", async (original) => {
+  const colors = await original<typeof import("../../option-lists/colors")>();
+  return { ...colors, isColored: () => listSpy.colored };
+});
 
 afterEach(() => {
   cleanup();
@@ -16,7 +22,7 @@ afterEach(() => {
 
 function renderCell(colored: boolean, plain?: boolean) {
   const api = fakeOptionListsApi([paletteList, organizationKindsList], { palette: structuredClone(testPalette), "organization-kinds": [kind] });
-  api.settings[optionListColorKey("organization-kinds")] = colored;
+  listSpy.colored = colored;
   vi.stubGlobal("fetch", api.fetch);
   render(
     <QueryClientProvider client={new QueryClient()}>

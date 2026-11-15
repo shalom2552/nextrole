@@ -1,4 +1,4 @@
-import { companySizesList, contactKindsList, industriesList, contactMethodKindsList, locationsList, type OptionListParts, optionLists, organizationKindsList, rolesList } from "@jobtracker/shared";
+import { locationsList, type OptionListParts, optionLists, organizationKindsList, rolesList } from "@jobtracker/shared";
 import { eq, type SQL } from "drizzle-orm";
 import type { OptionListRegistration, OptionTable } from "./store.js";
 import { userListOptions } from "./user-tables.js";
@@ -6,11 +6,7 @@ import { palette } from "./palette.js";
 import { optionListTable } from "./table.js";
 
 export const organizationKinds = optionListTable(organizationKindsList, palette);
-export const companySizes = optionListTable(companySizesList, palette);
-export const industries = optionListTable(industriesList, palette);
 export const locations = optionListTable(locationsList, palette);
-export const contactKinds = optionListTable(contactKindsList, palette);
-export const contactMethodKinds = optionListTable(contactMethodKindsList, palette);
 export const roles = optionListTable(rolesList, palette);
 
 export interface ApiOptionListPart {
@@ -24,11 +20,7 @@ export interface ListsContext {
 export const apiOptionListParts: OptionListParts<ApiOptionListPart> = {
   palette: { table: palette },
   "organization-kinds": { table: organizationKinds },
-  "company-sizes": { table: companySizes },
-  industries: { table: industries },
   locations: { table: locations },
-  "contact-kinds": { table: contactKinds },
-  "contact-method-kinds": { table: contactMethodKinds },
   roles: { table: roles },
 };
 

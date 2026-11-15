@@ -79,15 +79,15 @@ async function whileHeld(hold: (tx: JournalTx) => Promise<unknown>, racing: () =
 test("a list is created, renamed and given its color switch, each one undoable change", async () => {
   const created = await inject("POST", "/api/option-lists", { title: " Work modes " });
   expect(created.json()).toMatchObject({
-    data: { title: "Work modes", colored: false },
+    data: { title: "Work modes" },
     change: { label: 'Added list “Work modes”' },
   });
   const { id } = created.json().data;
-  const renamed = await inject("PATCH", `/api/option-lists/${id}`, { title: "Modes", colored: true });
-  expect(renamed.json()).toMatchObject({ data: { id, title: "Modes", colored: true } });
-  expect(await allLists()).toEqual([{ id, title: "Modes", colored: true }]);
+  const renamed = await inject("PATCH", `/api/option-lists/${id}`, { title: "Modes" });
+  expect(renamed.json()).toMatchObject({ data: { id, title: "Modes" } });
+  expect(await allLists()).toEqual([{ id, title: "Modes" }]);
   await undo(renamed.json().change.id);
-  expect(await allLists()).toMatchObject([{ title: "Work modes", colored: false }]);
+  expect(await allLists()).toMatchObject([{ title: "Work modes" }]);
   await undo(created.json().change.id);
   expect(await allLists()).toEqual([]);
 });
@@ -96,16 +96,16 @@ test("list names are unique ignoring case, built-in names included", async () =>
   const modes = await makeList("Modes");
   const other = await makeList("Other");
   expect((await inject("POST", "/api/option-lists", { title: "MODES" })).statusCode).toBe(409);
-  expect((await inject("POST", "/api/option-lists", { title: "industries" })).statusCode).toBe(400);
+  expect((await inject("POST", "/api/option-lists", { title: "LOCATIONS" })).statusCode).toBe(400);
   expect((await inject("PATCH", `/api/option-lists/${other.id}`, { title: "modes" })).statusCode).toBe(409);
   expect((await inject("PATCH", `/api/option-lists/${modes.id}`, { title: "MODES" })).statusCode).toBe(200);
   expect((await inject("POST", "/api/option-lists", { title: "" })).statusCode).toBe(400);
 });
 
 test("built-in lists can't be renamed or deleted, but their options stay editable", async () => {
-  expect((await inject("PATCH", "/api/option-lists/industries", { title: "Sectors" })).statusCode).toBe(409);
-  expect((await inject("DELETE", "/api/option-lists/industries")).statusCode).toBe(409);
-  expect((await inject("POST", "/api/option-lists/industries", { name: "Robotics" })).statusCode).toBe(200);
+  expect((await inject("PATCH", "/api/option-lists/locations", { title: "Sectors" })).statusCode).toBe(409);
+  expect((await inject("DELETE", "/api/option-lists/locations")).statusCode).toBe(409);
+  expect((await inject("POST", "/api/option-lists/locations", { name: "Robotics" })).statusCode).toBe(200);
   expect((await inject("DELETE", "/api/option-lists/0190a1b2-0000-7000-8000-000000000001")).statusCode).toBe(404);
 });
 

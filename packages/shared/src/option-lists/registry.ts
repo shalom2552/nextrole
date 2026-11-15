@@ -18,46 +18,6 @@ export const organizationKindsList = defineOptionList({
   extras: {},
 });
 
-export const contactKindsList = defineOptionList({
-  slug: "contact-kinds",
-  title: "Contact kinds",
-  hint: "Friends, recruiters, hiring managers.",
-  labels: { singular: "Contact kind", plural: "Contact kinds" },
-  color: "palette",
-  owner: "contacts",
-  extras: {},
-});
-
-export const contactMethodKindsList = defineOptionList({
-  slug: "contact-method-kinds",
-  title: "Contact methods",
-  hint: "LinkedIn, WhatsApp, GitHub, a website.",
-  labels: { singular: "Contact method", plural: "Contact methods" },
-  color: "palette",
-  owner: "contacts",
-  extras: {},
-});
-
-export const companySizesList = defineOptionList({
-  slug: "company-sizes",
-  title: "Company sizes",
-  hint: "Headcount ranges.",
-  labels: { singular: "Company size", plural: "Company sizes" },
-  color: "palette",
-  owner: "organizations",
-  extras: {},
-});
-
-export const industriesList = defineOptionList({
-  slug: "industries",
-  title: "Industries",
-  hint: "Software, finance, healthcare.",
-  labels: { singular: "Industry", plural: "Industries" },
-  color: "palette",
-  owner: "organizations",
-  extras: {},
-});
-
 export const locationsList = defineOptionList({
   slug: "locations",
   title: "Locations",
@@ -80,11 +40,7 @@ export const rolesList = defineOptionList({
 export const optionLists = [
   paletteList,
   organizationKindsList,
-  companySizesList,
-  industriesList,
   locationsList,
-  contactKindsList,
-  contactMethodKindsList,
   rolesList,
 ] as const satisfies readonly OptionListDefinition[];
 
@@ -108,14 +64,4 @@ export function optionListDefinition(slug: OptionListSlug): OptionListDefinition
   const definition = optionLists.find((list) => list.slug === slug);
   if (!definition) throw new Error(`no option list ${slug}`);
   return definition;
-}
-
-type CamelCase<S extends string> = S extends `${infer Head}-${infer Tail}` ? `${Head}${Capitalize<CamelCase<Tail>>}` : S;
-
-export type ColoredListSlug = Extract<(typeof optionLists)[number], { color: "palette" }>["slug"];
-
-export type OptionListColorKey<Slug extends string = ColoredListSlug> = `${CamelCase<Slug>}Color`;
-
-export function optionListColorKey<Slug extends string>(slug: Slug): OptionListColorKey<Slug> {
-  return `${slug.replace(/-(.)/g, (_, letter: string) => letter.toUpperCase())}Color` as OptionListColorKey<Slug>;
 }

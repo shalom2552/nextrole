@@ -6,14 +6,11 @@ export const contactType = defineEntityType({
   titleField: "name",
   fields: [
     { key: "name", label: "Name", kind: "text" },
-    { key: "kinds", label: "Kind", kind: "multiOption", list: "contact-kinds" },
     { key: "email", label: "Email", kind: "email" },
     { key: "phone", label: "Phone", kind: "phone" },
-    { key: "location", label: "Location", kind: "singleOption", list: "locations" },
-    { key: "methods", label: "Contact methods", kind: "labeledValues", list: "contact-method-kinds" },
-    { key: "notes", label: "Notes", kind: "richText", placeholder: "Add notes" },
+    { key: "notes", label: "About", kind: "richText", placeholder: "Add a note" },
   ],
-  searchable: ["name", "email", "phone", "location", "notes"],
-  recordPage: { facts: ["kinds", "location"], notes: "notes" },
+  searchable: ["name", "email", "phone", "notes"],
+  recordPage: { facts: [], notes: "notes" },
   capabilities: { taggable: true, linkable: true, inNav: true },
 });

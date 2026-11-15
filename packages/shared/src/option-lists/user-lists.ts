@@ -6,7 +6,6 @@ import { optionLists } from "./registry.js";
 export interface UserOptionList {
   id: string;
   title: string;
-  colored: boolean;
 }
 
 export type UserOptionListDraft = Omit<UserOptionList, "id">;
@@ -26,7 +25,6 @@ export function userListDefinition(list: UserOptionList): OptionListDefinition {
     labels: { singular: "Option", plural: "Options" },
     color: "palette",
     extras: {},
-    colored: list.colored,
   };
 }
 
@@ -40,7 +38,7 @@ export function parseListTitle(input: unknown): ParseResult<string> {
   return ok(title);
 }
 
-const listKeys = ["title", "colored"];
+const listKeys = ["title"];
 
 // A patch names only what changes; a create needs a title.
 export function parseUserListPatch(input: unknown): ParseResult<UserOptionListPatch> {
@@ -53,10 +51,6 @@ export function parseUserListPatch(input: unknown): ParseResult<UserOptionListPa
     if (!title.ok) return title;
     patch.title = title.value;
   }
-  if (Object.hasOwn(input, "colored")) {
-    if (typeof input.colored !== "boolean") return fail("Color must be on or off.");
-    patch.colored = input.colored;
-  }
   return ok(patch);
 }
 
@@ -64,5 +58,5 @@ export function parseUserListCreate(input: unknown): ParseResult<UserOptionListD
   const patch = parseUserListPatch(input);
   if (!patch.ok) return patch;
   if (patch.value.title === undefined) return fail(nameRequired);
-  return ok({ title: patch.value.title, colored: patch.value.colored ?? false });
+  return ok({ title: patch.value.title });
 }

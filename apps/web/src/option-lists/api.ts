@@ -95,7 +95,7 @@ export function useListDefinition(ref: OptionListRef): OptionListDefinition {
   const { data } = useUserLists();
   const found = isBuiltInList(ref) ? undefined : data?.find((list) => list.id === ref);
   return useMemo(
-    () => (isBuiltInList(ref) ? optionListDefinition(ref) : userListDefinition(found ?? { id: ref, title: "", colored: false })),
+    () => (isBuiltInList(ref) ? optionListDefinition(ref) : userListDefinition(found ?? { id: ref, title: "" })),
     [ref, found],
   );
 }

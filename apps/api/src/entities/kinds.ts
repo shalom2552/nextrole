@@ -101,19 +101,9 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
     read: (field, row) => row[field.key] ?? (field.several ? [] : null),
     match: null,
   },
-  // Kept in the type's value table for the field (see `labeledValueTable`); the store reads and writes the entries.
-  labeledValues: {
-    columns: () => ({}),
-    write: () => ({}),
-    read: (field, row) => row[field.key] ?? [],
-    match: (field, { tables }, pattern) => {
-      const values = tables.values(field.key);
-      return sql`exists (select 1 from ${values} where ${values.recordId} = ${tables.table.id} and ${ilike(values.value, pattern)})`;
-    },
-  },
 };
 
-export const sideTableKinds: ReadonlySet<DeclaredFieldKind> = new Set(["multiOption", "labeledValues"]);
+export const sideTableKinds: ReadonlySet<DeclaredFieldKind> = new Set(["multiOption"]);
 
 export function kindPart(field: FieldDefinition): KindPart<DeclaredFieldKind> {
   return kindParts[field.kind] as KindPart<DeclaredFieldKind>;

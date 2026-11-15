@@ -16,10 +16,9 @@ beforeEach(() => {
     palette: structuredClone(testPalette),
     "organization-kinds": [option(20, "Employer", 0), option(21, "Course", 1)],
     locations: [option(30, "Berlin, Germany", 0), option(31, "Remote", 1), option(32, "Online", 2)],
-    "contact-kinds": [option(40, "Recruiter", 0)],
     [stages]: [option(50, "Applied", 0)],
   });
-  lists.userLists.push({ id: stages, title: "Stages", colored: false });
+  lists.userLists.push({ id: stages, title: "Stages" });
   custom = fakeCustomFieldsApi(
     [testCustomField(0, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false })],
     lists.fetch,
@@ -60,8 +59,8 @@ test("search finds lists by name and by option name", async () => {
   const section = await openLists();
   const search = within(section).getByRole("textbox", { name: "Search lists and options" });
 
-  fireEvent.change(search, { target: { value: "contact" } });
-  expect(rowNames(section)).toEqual(["Contact kinds", "Contact methods"]);
+  fireEvent.change(search, { target: { value: "organ" } });
+  expect(rowNames(section)).toEqual(["Organization kinds"]);
 
   fireEvent.change(search, { target: { value: "berlin" } });
   expect(rowNames(section)).toEqual(["Locations"]);

@@ -95,7 +95,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       if (isBuiltInList(list) || (await userLists.hold(tx, list))) return list;
       throw new PatchInvalid({ message: "Pick a list.", errors: { list: "Pick a list." } });
     }
-    const created = await userLists.create(tx, { title: list.new, colored: false });
+    const created = await userLists.create(tx, { title: list.new });
     await userLists.options(created).seed(tx, await seed());
     return created.id;
   }

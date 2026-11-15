@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { defineSettings, optionListColorSettings, parseSettingsPatch } from "./settings.js";
+import { defineSettings, parseSettingsPatch } from "./settings.js";
 
 const definitions = defineSettings({
   quietDays: { kind: "integer", label: "Quiet after", unit: { one: "day", other: "days" }, min: 1, max: 90, default: 14 },
@@ -83,18 +83,6 @@ test("a setting with an invalid default is rejected when defined", () => {
   expect(() =>
     defineSettings({ snapStep: { kind: "select", label: "Snap", options: [{ value: "15", label: "15" }], default: "45" } }),
   ).toThrow("setting snapStep has an invalid default: Snap must be one of its choices.");
-});
-
-test("each Palette-colored list has a color setting, off by default; the Palette has none", () => {
-  expect(optionListColorSettings).toEqual({
-    organizationKindsColor: { kind: "boolean", label: "Organization kinds color", default: false },
-    companySizesColor: { kind: "boolean", label: "Company sizes color", default: false },
-    industriesColor: { kind: "boolean", label: "Industries color", default: false },
-    locationsColor: { kind: "boolean", label: "Locations color", default: false },
-    contactKindsColor: { kind: "boolean", label: "Contact kinds color", default: false },
-    contactMethodKindsColor: { kind: "boolean", label: "Contact methods color", default: false },
-    rolesColor: { kind: "boolean", label: "Roles color", default: false },
-  });
 });
 
 test("a swatch setting accepts only the key of one of its swatches", () => {
