@@ -6,6 +6,7 @@ import { AppShell } from "./shell/AppShell";
 import type { Nav, NavItem, PageRoute } from "./shell/nav";
 import { NotFoundPage } from "./shell/NotFoundPage";
 import { PlaceholderPage } from "./shell/PlaceholderPage";
+import { AppError, PageError } from "./shell/RouteError";
 import { workspacePages } from "./workspace";
 
 interface AppRouterOptions {
@@ -26,6 +27,8 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
   const home = nav.sections[0]?.items[0];
   const rootRoute = createRootRoute({
     component: () => <AppShell nav={nav} />,
+    // The root's own boundary holds the shell, so it cannot show the shell.
+    errorComponent: AppError,
     // On the root route it renders inside the shell's outlet, so the nav stays.
     notFoundComponent: home && (() => <NotFoundPage home={home} />),
   });
@@ -52,6 +55,7 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
   return createRouter({
     routeTree: rootRoute.addChildren([...pageRoutes, ...redirects]),
     history,
+    defaultErrorComponent: PageError,
     // A new page opens at its top, whichever element scrolls the page.
     scrollToTopSelectors: ["window", ...pageScrollerSelectors],
   });

@@ -14,6 +14,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function renderApp(entityNav: readonly NavItem[] = [], entityPages: readonly PageRoute[] = []) {
@@ -69,4 +70,35 @@ test("each entity type in nav gets a Collections entry that opens its page", asy
     fireEvent.click(within(collections).getByRole("link", { name }));
     expect(await screen.findByRole("heading", { level: 1, name })).toBeDefined();
   }
+});
+
+function Broken(): never {
+  throw new Error("render failed");
+}
+
+test("a page that fails to render shows an error inside the shell, and Retry renders it again", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  let broken = true;
+  const page = () => (broken ? <Broken /> : <h1>Recovered</h1>);
+  renderApp([{ path: "/flaky", label: "Flaky", icon: Users }], [{ path: "/flaky", page }]);
+
+  fireEvent.click(await screen.findByRole("link", { name: "Flaky" }));
+
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).queryByText(/render failed/)).toBeNull();
+  expect(screen.getByRole("link", { name: "Dashboard" })).toBeDefined();
+  broken = false;
+  fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("heading", { name: "Recovered" })).toBeDefined();
+});
+
+test("when the shell itself fails, the app shows an error with Retry instead of a blank page", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  renderApp([{ path: "/broken", label: "Broken", icon: Broken as unknown as typeof Users }]);
+
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByRole("button", { name: "Retry" })).toBeDefined();
+  expect(within(alert).queryByText(/render failed/)).toBeNull();
 });
