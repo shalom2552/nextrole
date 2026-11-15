@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { baseColumns } from "../db/columns.js";
+import { baseColumns, foreignKeyIndexes } from "../db/columns.js";
 import { userLists } from "../option-lists/user-tables.js";
 
 export const customFieldDefinitions = pgTable(
@@ -16,5 +16,8 @@ export const customFieldDefinitions = pgTable(
     // The user list in `settings.list`, kept as a key too so no undo or delete can leave the field without its list.
     userListId: uuid("user_list_id").references(() => userLists.id),
   },
-  (table) => [uniqueIndex("custom_field_definitions_label_unique").on(table.entityType, sql`lower(${table.label})`)],
+  (table) => [
+    uniqueIndex("custom_field_definitions_label_unique").on(table.entityType, sql`lower(${table.label})`),
+    ...foreignKeyIndexes("custom_field_definitions", [table.userListId]),
+  ],
 );

@@ -1,5 +1,5 @@
-import { index, pgTable, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { baseColumns } from "../../db/columns.js";
+import { pgTable, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { baseColumns, foreignKeyIndexes } from "../../db/columns.js";
 import { apiEntityParts } from "../../entities/parts.js";
 import { roles } from "../../option-lists/parts.js";
 
@@ -17,5 +17,8 @@ export const contactOrganizationLinks = pgTable(
       .references(() => apiEntityParts.organizations.table.id, { onDelete: "cascade" }),
     roleId: uuid("role_id").references(() => roles.id),
   },
-  (table) => [uniqueIndex(`${name}_unique`).on(table.contactId, table.organizationId), index(`${name}_organization_id`).on(table.organizationId)],
+  (table) => [
+    uniqueIndex(`${name}_unique`).on(table.contactId, table.organizationId),
+    ...foreignKeyIndexes(name, [table.organizationId, table.roleId]),
+  ],
 );

@@ -1,6 +1,6 @@
 import type { EntityType, FieldOfKind, OptionListParts } from "@jobtracker/shared";
 import { jsonb, type PgColumn, type PgTable, pgTable, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { baseColumns, snakeCase } from "../db/columns.js";
+import { baseColumns, foreignKeyIndexes, snakeCase } from "../db/columns.js";
 import { type ApiOptionListPart, builtInOptions } from "../option-lists/parts.js";
 import { kindPart } from "./kinds.js";
 
@@ -14,8 +14,15 @@ function entityTableName(type: EntityType): string {
 }
 
 function entityTable(type: EntityType, lists: OptionLists): EntityTable {
+  const name = entityTableName(type);
   const columns = type.fields.map((field) => kindPart(field).columns(field, { required: field.key === type.titleField, lists }));
-  return pgTable(entityTableName(type), Object.assign(baseColumns(), { custom: jsonb("custom").notNull().default({}) }, ...columns)) as unknown as EntityTable;
+  const optionKeys = type.fields.filter((field) => field.kind === "singleOption").map((field) => field.key);
+  return pgTable(name, Object.assign(baseColumns(), { custom: jsonb("custom").notNull().default({}) }, ...columns), (table) =>
+    foreignKeyIndexes(
+      name,
+      optionKeys.map((key) => (table as Record<string, PgColumn>)[key] as PgColumn),
+    ),
+  ) as unknown as EntityTable;
 }
 
 // One row per option a record holds in a multi option field. Named `<type>_<field>_links`, so it never reads
@@ -33,7 +40,7 @@ function optionLinkTable(type: EntityType, field: FieldOfKind<"multiOption">, re
         .notNull()
         .references(() => builtInOptions(lists, field.list).id),
     },
-    (table) => [uniqueIndex(`${name}_unique`).on(table.recordId, table.optionId)],
+    (table) => [uniqueIndex(`${name}_unique`).on(table.recordId, table.optionId), ...foreignKeyIndexes(name, [table.optionId])],
   );
 }
 

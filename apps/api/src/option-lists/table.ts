@@ -1,7 +1,7 @@
 import type { OptionListDefinition } from "@jobtracker/shared";
 import { sql } from "drizzle-orm";
 import { integer, type PgColumn, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { baseColumns } from "../db/columns.js";
+import { baseColumns, foreignKeyIndexes } from "../db/columns.js";
 import { settingColumns } from "../settings/columns.js";
 
 export function optionTableName(definition: OptionListDefinition): string {
@@ -31,6 +31,6 @@ export function optionListTable(definition: OptionListDefinition, palette: { id:
         .notNull()
         .references(() => palette.id),
     },
-    (table) => [optionNameIndex(name, table.name)],
+    (table) => [optionNameIndex(name, table.name), ...foreignKeyIndexes(name, [table.color])],
   );
 }

@@ -192,6 +192,8 @@ Drizzle. Schema in `apps/api/src/db/schema.ts`, SQL migrations in `apps/api/driz
 docker compose run --rm deps npm run db:generate -w @jobtracker/api
 ```
 
+Every foreign key column gets an index (`foreignKeyIndexes`, `apps/api/src/db/columns.ts`); `apps/api/src/db/schema.test.ts` fails otherwise.
+
 Commit the generated files. `api` watches `apps/api/drizzle/` and applies them on reload.
 
 Never hand-edit a generated migration: the running `api` applies it the moment `db:generate` writes it, so a later edit never runs on the dev database. Seed data goes in its own `--custom` migration, generated while `api` is stopped.
