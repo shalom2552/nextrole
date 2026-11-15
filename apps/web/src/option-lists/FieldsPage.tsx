@@ -33,8 +33,8 @@ function TypeSection({ type }: { type: EntityType }) {
   const openedHere = useLocation({ select: (location) => location.state.fieldSheet === true });
   // The sheet pushes a history entry so phone Back closes it; closing steps back over that entry.
   const open = (field: FieldDefinition | { id: string }) => {
-    if ("id" in field) setOpenId(field.id);
-    else setBuiltIn(field);
+    setOpenId("id" in field ? field.id : null);
+    setBuiltIn("id" in field ? null : field);
     void navigate({ to: ".", state: { fieldSheet: true }, resetScroll: false });
   };
   const close = () => {
