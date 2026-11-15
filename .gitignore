@@ -4,3 +4,4 @@ node_modules/
 !/backups/.gitkeep
 /.browser/
 /apps/web/dev-dist/
+coverage/

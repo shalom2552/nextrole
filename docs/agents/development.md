@@ -37,6 +37,8 @@ docker compose run --rm deps npm install -D <pkg> -w @jobtracker/web
 
 `check` runs lint (Biome), typecheck and all tests (Vitest), and exits non-zero on any failure. `lint`, `typecheck` and `test` also run alone. One test file: `docker compose run --rm deps npm test -w @jobtracker/web -- src/App.test.tsx`.
 
+Coverage per workspace: `docker compose run --rm deps npm run coverage`. It prints a table per workspace and writes `coverage/coverage-summary.json` in each (gitignored). Not part of `check`.
+
 Database tests create a throwaway database per run with `createTestDatabase` (`apps/api/src/db/test-database.ts`) and drop it after, so they never touch app data.
 
 A dependency with an install script is blocked until approved with `npm approve-scripts <pkg>` (recorded in root `package.json` `allowScripts`).
