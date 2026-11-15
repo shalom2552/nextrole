@@ -48,3 +48,8 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - bugs B8 onward: fixes from the api audit of the hardening pass.
 - engineering "Consistency": api refusals go through `Refusal`, row updates through `updateChanged`.
 - gotchas: dangling custom ids also cover options.
+
+## [2026-11-16] work | hardening pass: web robustness
+- bugs B19 to B28: offline, failed and slow requests, swallowed write errors, pickers, invalid in-place values, unsaved drafts.
+- ui and ui-catalog: in-place values keep an invalid draft at the field; leaving a record page saves what is being typed; `LoadError` `inline`.
+- gotchas: `mutate` callbacks skipped after unmount.

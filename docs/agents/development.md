@@ -146,7 +146,9 @@ Every change is undoable (decisions D15, D24). Code: `apps/api/src/journal/`.
 - Requests go through `apiRequest` (`apps/web/src/api/client.ts`); a non-2xx response throws `ApiError` with the api's `message`.
 - Each feature keeps its query and mutation hooks next to its pages (`apps/web/src/settings/api.ts`). A query key more than one feature uses lives in `apps/web/src/api/keys.ts`.
 - The api answers every error as `{ message, errors? }` (`answerErrors`, `apps/api/src/errors.ts`): refusals with their reason, a server error with a plain sentence (500), a database timeout, deadlock or lock wait with "busy, try again" (503).
-- A failed write shows `errorMessage(error, fallback)` (`api/client.ts`): the api's words, else the fallback.
+- `apiRequest` is the one place a failure becomes words: no answer (offline, unreachable, its timeout) and a gateway page with no api body become plain sentences, and the api's `{ message, errors }` comes through on `ApiError`. `errorMessage(error, fallback)` shows only `ApiError` text, else the fallback; a failed write shows it, at the field where there is one. A write sent with nothing awaiting it (the dialog that sent it closes) sets `errorToast` on `useUndoableMutation`.
+- `createQueryClient` (`apps/web/src/api/query-client.ts`) holds the query defaults: requests run while offline and fail into the error states instead of pausing, reads retry only transient failures (`isTransient`), and refetch on reconnect. A test that depends on failure behavior renders with it.
+- A list, picker or section that loads shows loading, then its data or a `LoadError` with Retry; while choices are not loaded, a picker offers no Create and no "No matches" (`PickerLoading`, `PickerError`).
 - Shared parsers answer `ParseResult` or, per field, `FieldsResult` (`packages/shared/src/parse.ts`, with `ok`, `fail`, `failFields`, `isRecord`, `tooLong`).
 
 ## UI

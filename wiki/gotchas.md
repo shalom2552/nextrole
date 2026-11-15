@@ -14,6 +14,8 @@ _Kind: current. Cap: 60 lines._
 - A list mounted through `@tiptap/suggestion` `mount` starts at the end of `body` before Floating UI places it, and cmdk scrolling its selected row into view jumps the page. Way around: start it fixed and hidden, show it in `onPosition` (`place`, `apps/web/src/components/rich-text/MentionList.tsx`).
 - `.extend` on an item of `richTextExtensions` fails to type-check: the array's union type is not callable. Cast to the concrete extension type first.
 
+- TanStack Query runs `mutate(variables, { onError })` callbacks only while the calling component is mounted; a write sent from a dialog that then closes failed silently (bugs B23). Way around: put the reaction on the hook (`errorToast` on `useUndoableMutation`, `apps/web/src/undo/undo.tsx`) or await `mutateAsync`.
+
 ## Dependencies
 
 - A new `@tiptap/*` package installed at a newer minor than the installed `@tiptap/core` nests a second core and pm copy. Install it pinned to the core's exact version and check the lockfile.

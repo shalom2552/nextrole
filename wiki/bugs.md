@@ -91,3 +91,53 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: undo and redo are bodyless POSTs, which a cross-site page can send with no preflight (a no-cors fetch or a form), and the api checked no origin.
 - Fix: `secure` (`apps/api/src/security.ts`) refuses writes whose `Sec-Fetch-Site` is another site, takes JSON bodies only, and sets helmet's headers; the Vite server sends `frame-ancestors 'none'` and a same-origin referrer policy (`apps/web/vite.config.ts`). Found by audit, not seen in use.
+
+## B19 Offline, a page showed its loading skeleton forever and a save never ended
+Date: 2026-11-16 · Status: fixed
+- Cause: TanStack Query's default `networkMode: "online"` pauses every query and mutation while the browser is offline, so they stayed pending with no error; the app is a PWA and opens offline.
+- Fix: `createQueryClient` (`apps/web/src/api/query-client.ts`) runs requests in any network state, so they fail into the error states, and refetches on reconnect (commit `30e09ce`).
+
+## B20 A failed request showed "Failed to fetch" or "Request failed (502)."
+Date: 2026-11-16 · Status: fixed
+- Cause: `apiRequest` let the browser's fetch error through and built a status-code message for answers with no api body; `errorMessage` showed any error's text.
+- Fix: `apiRequest` (`apps/web/src/api/client.ts`) turns no answer, a timeout and a gateway page into plain sentences, keeps the api's `{ message, errors }`, and gives every request a timeout; `errorMessage` shows only `ApiError` text (commit `30491ff`).
+
+## B21 A failed read showed its skeleton for about 7 seconds
+Date: 2026-11-16 · Status: fixed
+- Cause: the default `retry: 3` retried every failure, refusals and 500s included.
+- Fix: `shouldRetry` (`apps/web/src/api/query-client.ts`) retries only transient failures (no answer, 502 to 504, 408, 429), twice, and never offline (commit `30e09ce`).
+
+## B22 A page that threw while rendering showed the router's unstyled "Something went wrong!"
+Date: 2026-11-16 · Status: fixed
+- Cause: no `errorComponent` on the router, so TanStack Router's default box showed; a throw in the shell blanked the app.
+- Fix: `PageError` inside the shell and `AppError` for the shell itself (`apps/web/src/shell/RouteError.tsx`), both with Retry (commit `0ab1bb3`).
+
+## B23 Deleting a field, or removing a link from its dialog, failed without a word
+Date: 2026-11-16 · Status: fixed
+- Cause: the field delete swallowed its error (`.catch(() => {})`); the link removal passed `onError` to `mutate`, and TanStack Query skips per-call callbacks once the component that called it has unmounted (its dialog had closed).
+- Fix: `errorToast` on `useUndoableMutation` (`apps/web/src/undo/undo.tsx`), set on the hooks whose callers do not wait (commit `84614d7`).
+
+## B24 A picker offered to create a record or option while its search was loading or had failed
+Date: 2026-11-16 · Status: fixed
+- Cause: `useRecordSearch` counted a failed search as current, and `OptionPicker` read missing options as an empty list, so "No matches" and Create showed and could make a duplicate.
+- Fix: `current` needs a success; `PickerLoading` and `PickerError` (`apps/web/src/components/picker/PickerMenu.tsx`) show instead, with no Create (commit `147da26`).
+
+## B25 An invalid typed value vanished on leaving the field, its reason only in a toast
+Date: 2026-11-16 · Status: fixed
+- Cause: `onReject` (commit `2d1c0be`) put a refused value back to the saved one, so a long URL with one typo had to be typed again.
+- Fix: `InlineField` keeps the value, boxed and marked invalid with its reason linked under it, re-checks it as the user edits (`check`); the New page keeps it in its draft so Save refuses it, and the record page guard counts it as unsaved (commits `ecc7542`, `4ef36d0`).
+
+## B26 Notes still being typed were lost on Back, a link or closing the tab
+Date: 2026-11-16 · Status: fixed
+- Cause: an in-place value saves on blur, and Back, a link tapped without blurring or a closed tab never blurs it; record pages had no unsaved-changes guard.
+- Fix: every `InlineField` registers its draft with the page's `UnsavedChangesGuard` (`useUnsavedDraft`); record pages save drafts on leaving and when hidden, and ask only when one cannot be saved (commit `4ef36d0`).
+
+## B27 A failed linked-records load read as "nothing linked", and Add could link a record twice
+Date: 2026-11-16 · Status: fixed
+- Cause: `LinkedRecordsSection` handled only loaded data, and the picker's exclude list was empty until then.
+- Fix: a one-line `LoadError` with Retry, a skeleton while loading, and Add disabled until the links load (commit `ad40e0c`).
+
+## B28 A list's address redirected to the Lists index when your lists failed to load
+Date: 2026-11-16 · Status: fixed
+- Cause: `ListsIndex` treated a user list's slug as unknown once the request was no longer pending, failed included, and showed no error.
+- Fix: redirect only after the user lists loaded; a `LoadError` with Retry otherwise (commit `07e1252`).
