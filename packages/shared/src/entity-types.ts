@@ -20,7 +20,6 @@ interface FieldBase<Key extends string> {
   key: Key;
   label: string;
   placeholder?: string;
-  quickCreate?: false;
 }
 
 type OptionFieldKind = "singleOption" | "multiOption";

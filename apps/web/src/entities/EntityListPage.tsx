@@ -1,16 +1,16 @@
 import { type EntityRecord, type EntityType, entityTitle, type ResolvedEntityType } from "@jobtracker/shared";
+import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Action } from "../components/Actions";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { type DataTableColumn, DataTable } from "../components/DataTable";
 import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
 import { useResolvedType } from "../custom-fields/api";
 import { useEntityList } from "./api";
-import { CreateEntityDialog } from "./CreateEntityDialog";
 import { listedFields } from "./fields/kinds";
-import { recordPath, newLabel } from "./paths";
+import { newLabel, newPath, recordPath } from "./paths";
 
 const noRecords: readonly EntityRecord[] = [];
 
@@ -31,9 +31,8 @@ function entityColumns(type: ResolvedEntityType): DataTableColumn<EntityRecord>[
 export function EntityListPage({ type: builtIn }: { type: EntityType }) {
   const type = useResolvedType(builtIn);
   const list = useEntityList(type);
-  const [creating, setCreating] = useState(false);
   const columns = useMemo(() => entityColumns(type), [type]);
-  const create: Action = { label: newLabel(type), icon: PlusIcon, primary: true, onClick: () => setCreating(true) };
+  const create: Action = { label: newLabel(type), icon: PlusIcon, primary: true, to: newPath(type) };
   const plural = type.labels.plural.toLowerCase();
 
   return (
@@ -50,14 +49,15 @@ export function EntityListPage({ type: builtIn }: { type: EntityType }) {
         onRetry={() => void list.refetch()}
         empty={
           <EmptyState icon={create.icon} title={`No ${plural} yet`}>
-            <Button size="sm" onClick={create.onClick}>
-              <create.icon />
-              {create.label}
+            <Button size="sm" asChild>
+              <Link to={create.to}>
+                <create.icon />
+                {create.label}
+              </Link>
             </Button>
           </EmptyState>
         }
       />
-      <CreateEntityDialog type={type} open={creating} onOpenChange={setCreating} />
     </Page>
   );
 }

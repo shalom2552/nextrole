@@ -148,11 +148,10 @@ Date: 2026-11-11 · Status: accepted
 - A multi option field's link table is `<type>_<field>_links`. Why: `<type>_<field>` reads like the option list's own table. (user)
 - Rejected: hand-written table, routes and pages per entity; kinds added by the ticket that first uses them. (user)
 
-## D34 Records: quick create in a dialog or a full page, edited in place, delete at once unless referenced
+## D34 Records: created on the full page, edited in place, delete at once unless referenced
 Date: 2026-11-11 · Status: accepted
-- New opens a dialog with the title and option fields; "Open full page" carries what was typed to the new page. (user)
+- New opens the record's full page as a draft; there is no create dialog. (user)
 - Delete undoes from the toast; it asks first only when other records point at the record. (user)
-- Why: quick capture stays one step and every field stays one click away. (user)
 
 ## D35 Record lists use one `DataTable` on `@tanstack/react-table`; every row is one line
 Date: 2026-11-12 · Status: accepted
@@ -272,7 +271,7 @@ Date: 2026-11-15 · Status: accepted
 - Built-in fields: no hide, no reorder, no rename. Why: the user sees them as the system's own fields and wants everything else editable. (user)
 - A Select field picks an Option list. Rejected: options typed inline per field, because they could not be shared or colored in one place. (user)
 - The URL type is labeled "URL", not the design's "Link", which the glossary uses for record links. (user)
-- Custom fields show in Details only: not on the facts line, not in the quick-create dialog.
+- Custom fields show in Details only, not on the facts line.
 
 ## D68 Fields & lists is organized by record type; a field opens in a sheet; users make their own lists
 Date: 2026-11-15 · Status: accepted

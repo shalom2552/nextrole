@@ -1,5 +1,5 @@
 import { type EntityType, type EntityValues, emptyEntityValues, parseEntityValues } from "@jobtracker/shared";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { Check, type LucideIcon, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -7,17 +7,15 @@ import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { useResolvedType } from "../custom-fields/api";
 import { useCreateEntity } from "./api";
 import { EntityRecordView } from "./EntityDetailPage";
-import { useEntityDraft } from "./EntityFields";
 import type { SaveField } from "./EntityInlineField";
+import { webKindPart } from "./fields/kinds";
 import { listPath, newLabel, recordPath } from "./paths";
 import { errorMessage } from "../api/client";
 
 export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon: LucideIcon }) {
   const type = useResolvedType(builtIn);
-  const carried = useLocation({ select: (location) => location.state.entityDraft });
-  const [initialEdits] = useState<EntityValues>(() => carried ?? {});
   const empty = useMemo(() => emptyEntityValues(type), [type]);
-  const draft = useEntityDraft(type, type.fields, empty, initialEdits);
+  const draft = useEntityDraft(type, empty);
   const create = useCreateEntity(type);
   const navigate = useNavigate();
 
@@ -59,4 +57,28 @@ export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon:
       <UnsavedChangesGuard when={draft.dirty} />
     </EntityRecordView>
   );
+}
+
+function useEntityDraft(type: EntityType, values: EntityValues) {
+  const [edits, setEdits] = useState<EntityValues>({});
+  const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
+
+  const shown = Object.fromEntries(type.fields.map((field) => [field.key, Object.hasOwn(edits, field.key) ? edits[field.key] : values[field.key]]));
+  const dirty = type.fields.some((field) => Object.hasOwn(edits, field.key) && !webKindPart(field).equals(edits[field.key], values[field.key]));
+
+  return {
+    shown,
+    dirty,
+    errors,
+    edit(key: string, value: unknown) {
+      setEdits((current) => ({ ...current, [key]: value }));
+      setErrors(({ [key]: _, ...rest }) => rest);
+    },
+    check(payload: EntityValues): EntityValues | null {
+      const parsed = parseEntityValues(type, payload, "create");
+      if (parsed.ok) return payload;
+      setErrors(parsed.errors);
+      return null;
+    },
+  };
 }

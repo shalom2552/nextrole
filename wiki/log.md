@@ -26,3 +26,5 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - Picked from a scratch demo outside the repo (`/tmp/list-panel-demo`).
 - Follow-ups: a field row's lock and table marks open the row; Escape on the rows closes the panel.
 
+## [2026-11-15] work | New opens the full page
+- decisions D34: New opens the record's full page; the create dialog and `quickCreate` are gone (user). D67 and ui-catalog follow.

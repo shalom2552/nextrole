@@ -1,4 +1,4 @@
-import type { EntityType, EntityValues } from "@jobtracker/shared";
+import type { EntityType } from "@jobtracker/shared";
 import type { PageParent } from "../components/Page";
 
 export function listPath(type: EntityType): string {
@@ -19,10 +19,4 @@ export function newLabel(type: EntityType): string {
 
 export function recordPath(type: EntityType, id: string): string {
   return `/${type.slug}/${id}`;
-}
-
-declare module "@tanstack/history" {
-  interface HistoryState {
-    entityDraft?: EntityValues;
-  }
 }

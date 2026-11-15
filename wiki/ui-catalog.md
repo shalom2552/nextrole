@@ -44,7 +44,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | InlineField | `apps/web/src/components/InlineField.tsx` | every value edited in place (decisions D59): reads as plain text until pointed at or focused, saves on Enter or blur (`saveOn="change"`: at once), Escape reverts, the error shows at the field |
 | DataTable | `apps/web/src/components/DataTable.tsx` | every list of records: table from `md` (decisions D35), stacked rows below, a row click opens it, empty and error states, toolbar slot for the list toolkit (decisions D35) |
 | EmptyState | `apps/web/src/components/EmptyState.tsx` | every empty, error and not-found message: icon, title, optional sentence, action |
-| Entity pages | `apps/web/src/entities/` | every entity type's list, new and record pages, create dialog and Delete; generic, never per type (decisions D32, D34, D59, D60) |
+| Entity pages | `apps/web/src/entities/` | every entity type's list, new and record pages and Delete; generic, never per type (decisions D32, D34, D59, D60) |
 | Field kind parts | `apps/web/src/entities/fields/kinds.ts` | each field kind's control, cell, save timing and width; add a kind here |
 | OptionBadge, BadgeLine, ColorDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option (decisions D62), any neutral chip, badges on one line with "+N", or a Palette color |
 | OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette, on `useOptionListDraft` and `OptionListRows` (each edit saves at once, decisions D59) |

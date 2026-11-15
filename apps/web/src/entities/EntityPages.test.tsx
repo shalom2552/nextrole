@@ -129,10 +129,10 @@ test("an empty list says so", async () => {
   await openList();
 
   expect(await screen.findByText("No organizations yet")).toBeDefined();
-  const create = screen.getAllByRole("button", { name: "New organization" });
+  const create = screen.getAllByRole("link", { name: "New organization" });
   expect(create.length).toBeGreaterThan(1);
   fireEvent.click(create[create.length - 1] as HTMLElement);
-  expect(await screen.findByRole("dialog")).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 1, name: "New organization" })).toBeDefined();
 });
 
 test("an unknown URL shows Page not found inside the shell, with a Go home link", async () => {
@@ -144,85 +144,17 @@ test("an unknown URL shows Page not found inside the shell, with a Go home link"
   expect(screen.getAllByRole("link", { name: "Organizations" }).length).toBeGreaterThan(0);
 });
 
-test("New organization creates one from the dialog and stays on the list", async () => {
+async function openNewPage() {
   await openList();
-
-  fireEvent.click(screen.getByRole("button", { name: "New organization" }));
-  const dialog = await screen.findByRole("dialog", { name: "New organization" });
-  fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
-  fireEvent.click(within(dialog).getByRole("combobox", { name: "Kind" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Course" }));
-  fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
-
-  expect(await screen.findByText('Added Organization “Globex”')).toBeDefined();
-  expect(await screen.findByRole("link", { name: "Globex" })).toBeDefined();
-  expect(screen.getByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", kind: course.id, location: null } }]);
-});
-
-test("the dialog needs a name", async () => {
-  await openList();
-
-  fireEvent.click(screen.getByRole("button", { name: "New organization" }));
-  const dialog = await screen.findByRole("dialog", { name: "New organization" });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
-
-  expect(await within(dialog).findByText("Name is required.")).toBeDefined();
-  expect(api.writes).toEqual([]);
-});
-
-test("closing the dialog with a typed name asks before dropping it", async () => {
-  await openList();
-
-  fireEvent.click(screen.getByRole("button", { name: "New organization" }));
-  const dialog = await screen.findByRole("dialog", { name: "New organization" });
-  fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
-  fireEvent.keyDown(dialog, { key: "Escape" });
-
-  const confirm = await screen.findByRole("alertdialog");
-  fireEvent.click(within(confirm).getByRole("button", { name: "Discard" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(api.writes).toEqual([]);
-});
-
-test("Edit list in the dialog opens the list editor on top; a rename saves there, and Back returns to the form with its draft", async () => {
-  await openList();
-  fireEvent.click(screen.getByRole("button", { name: "New organization" }));
-  const dialog = await screen.findByRole("dialog", { name: "New organization" });
-  fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
-  fireEvent.click(within(dialog).getByRole("combobox", { name: "Kind" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Edit list" }));
-
-  expect(screen.queryByRole("listbox")).toBeNull();
-  expect(screen.getByRole("dialog", { name: "Organization kinds" })).toBe(dialog);
-  const names = await within(dialog).findAllByRole("textbox", { name: "Name" });
-  act(() => (names[1] as HTMLElement).focus());
-  fireEvent.change(names[1] as HTMLElement, { target: { value: "School" } });
-  fireEvent.keyDown(names[1] as HTMLElement, { key: "Enter" });
-
-  expect(await screen.findByText("Edited Organization kinds")).toBeDefined();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Back" }));
-  await screen.findByRole("dialog", { name: "New organization" });
-  expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveProperty("value", "Globex");
-  fireEvent.click(within(dialog).getByRole("combobox", { name: "Kind" }));
-  fireEvent.click(await screen.findByRole("option", { name: "School" }));
-  fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
-
-  await screen.findByText('Added Organization “Globex”');
-  expect(api.writes.at(-1)).toEqual({ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", kind: course.id, location: null } });
-});
-
-test("Open full page carries the dialog's values to a draft of the record's page; Save creates it and opens its page", async () => {
-  await openList();
-
-  fireEvent.click(screen.getByRole("button", { name: "New organization" }));
-  const dialog = await screen.findByRole("dialog", { name: "New organization" });
-  fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Open full page" }));
-
+  fireEvent.click(screen.getByRole("link", { name: "New organization" }));
   await screen.findByRole("heading", { level: 1, name: "New organization" });
-  expect(box("Name").value).toBe("Globex");
+}
+
+test("New organization opens a draft of the record's page; Save creates it and opens its page", async () => {
+  await openNewPage();
+
+  typeInto("Name", "Globex");
+  act(() => box("Name").blur());
   expect(screen.getByRole("textbox", { name: "About" })).toBeDefined();
   expect(within(screen.getByRole("region", { name: "Details" })).getByRole("textbox", { name: "Website" })).toBeDefined();
   await pickOption("Location", "Haifa");
@@ -243,17 +175,11 @@ test("Open full page carries the dialog's values to a draft of the record's page
   ]);
 });
 
-async function openNewPage() {
-  await openList();
-  fireEvent.click(screen.getByRole("button", { name: "New organization" }));
-  fireEvent.click(within(await screen.findByRole("dialog", { name: "New organization" })).getByRole("button", { name: "Open full page" }));
-  await screen.findByRole("heading", { level: 1, name: "New organization" });
-}
-
 test("the draft's name hints New organization, and Save without one shows the error there and sends nothing", async () => {
   await openNewPage();
 
   expect(box("Name").getAttribute("placeholder")).toBe("New organization");
+  expect(box("Name").getAttribute("name")).toBe("organizations-name");
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByRole("alert")).toBeDefined();
@@ -319,8 +245,7 @@ test("a type's related cards show below a record's page, and not on a draft", as
     expect(screen.getByRole("region", { name: "Related" }).textContent).toBe("Related to Acme");
 
     fireEvent.click(screen.getAllByRole("link", { name: "Organizations" })[0] as HTMLElement);
-    fireEvent.click(await screen.findByRole("button", { name: "New organization" }));
-    fireEvent.click(within(await screen.findByRole("dialog", { name: "New organization" })).getByRole("button", { name: "Open full page" }));
+    fireEvent.click(await screen.findByRole("link", { name: "New organization" }));
     await screen.findByRole("heading", { level: 1, name: "New organization" });
     expect(screen.queryByRole("region", { name: "Related" })).toBeNull();
   } finally {
@@ -561,8 +486,7 @@ test("a record's page shows custom fields in Details after the built-ins, and sa
 test("the new page has a custom field in its form and sends its value", async () => {
   setup([], {}, [industry]);
   await openList();
-  fireEvent.click(screen.getAllByRole("button", { name: "New organization" })[0] as HTMLElement);
-  fireEvent.click(await screen.findByRole("button", { name: "Open full page" }));
+  fireEvent.click(screen.getAllByRole("link", { name: "New organization" })[0] as HTMLElement);
 
   await screen.findByRole("heading", { level: 1, name: "New organization" });
   await within(screen.getByRole("region", { name: "Details" })).findByRole("textbox", { name: "Sector" });
