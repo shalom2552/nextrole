@@ -87,7 +87,7 @@ export function AppShell({ nav }: AppShellProps) {
 function Brand() {
   return (
     <span className="flex min-w-0 items-center gap-nav-gap px-brand-x text-page-title text-foreground">
-      <span aria-hidden className="flex size-brand shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+      <span aria-hidden className="flex size-brand shrink-0 items-center justify-center rounded-item bg-primary text-primary-foreground">
         <BriefcaseBusinessIcon className="size-brand-icon" />
       </span>
       <span className="truncate group-data-[collapsible=icon]:sr-only">{appName}</span>

@@ -16,6 +16,7 @@ import {
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { apiRequest } from "../api/client";
+import { userListsKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
 
 const optionListsKey = ["option-lists"];
@@ -83,10 +84,9 @@ export function fetchOptionUsages(definition: OptionListDefinition, optionId: st
   return apiRequest<OptionUsages>(`${listPath(definition)}/${optionId}/usages`);
 }
 
-export const userListsKey = ["user-lists"];
 
 // The lists the user made; built-in lists come from the registry.
-export function useUserLists() {
+function useUserLists() {
   return useQuery({ queryKey: userListsKey, queryFn: () => apiRequest<UserOptionList[]>("/api/option-lists") });
 }
 

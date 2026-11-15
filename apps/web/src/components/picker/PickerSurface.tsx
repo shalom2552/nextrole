@@ -5,8 +5,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useBelow } from "../../hooks/use-below";
 import { ResponsiveDialog, useDialogStack } from "../ResponsiveDialog";
 
-export const pickerItem = "min-h-picker-item gap-icon-label rounded-item px-picker-item-x py-picker-item-y";
-
 export function usePickerSheet() {
   const stack = useDialogStack();
   const touch = useBelow("md");

@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { fetchOptionUsages, optionListKey, useAddOption, useOptionList, useSaveOptionList } from "./api";
 import { useListColored, useOptionHex } from "./colors";
 import type { DeleteChoice, ReplacementCandidate } from "./DeleteOptionDialog";
+import { errorMessage } from "../api/client";
 
 export interface OptionRow extends Option {
   adding?: boolean;
@@ -23,7 +24,6 @@ function toSave(options: readonly Option[], deleted: string[] = [], replacements
   return cleared.length > 0 ? { options: kept, deleted, replacements, cleared } : { options: kept, deleted, replacements };
 }
 
-const messageOf = (failure: unknown) => (failure instanceof Error ? failure.message : "Couldn't save.");
 
 // A list as its editor shows it: the saved list with every edit applied the moment it is made. Each edit (add, rename,
 // color, extra, reorder, delete) is its own save and undo step. Saves go one at a time, each built on the list as the
@@ -55,7 +55,7 @@ export function useOptionListDraft(definition: OptionListDefinition) {
         await send(queryClient.getQueryData<Option[]>(optionListKey(definition)) ?? []);
         return null;
       } catch (failure) {
-        return messageOf(failure);
+        return errorMessage(failure);
       } finally {
         setPending((current) => current.filter((edit) => edit.key !== key));
       }
@@ -98,7 +98,7 @@ export function useOptionListDraft(definition: OptionListDefinition) {
       if (count === 0) drop(option.id);
       else setDeleting({ option, usages: count, clearable });
     } catch (failure) {
-      setError(messageOf(failure));
+      setError(errorMessage(failure));
     }
   }
 

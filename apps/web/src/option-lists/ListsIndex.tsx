@@ -1,11 +1,12 @@
 import type { Option, OptionListDefinition } from "@jobtracker/shared";
-import { Link, useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
-import { ChevronRightIcon, ListIcon } from "lucide-react";
+import { useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
+import { ListIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "../components/EmptyState";
 import { LineInput } from "../components/LineInput";
+import { LinkRows } from "../components/LinkRows";
 import { PageSection } from "../components/Page";
 import { inputName, nativeInput } from "../components/native-input";
 import { useListDefinitions, useOptionLists } from "./api";
@@ -76,22 +77,7 @@ export function ListsIndex({ creating, onCreatingChange }: { creating: boolean; 
           </EmptyState>
         )
       ) : (
-        <ul className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
-          {rows.map(({ definition, options }) => (
-            <li key={definition.slug} className="border-b last:border-b-0">
-              <Link
-                to={listPath(definition)}
-                state={{ listSheet: true }}
-                resetScroll={false}
-                className="flex min-h-picker-item-phone items-center gap-nav-gap px-nav-item-x text-nav outline-none hover:bg-row-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
-              >
-                <span className="min-w-0 flex-1 truncate">{definition.title}</span>
-                <span className="shrink-0 text-help text-muted-foreground">{options.length}</span>
-                <ChevronRightIcon aria-hidden className="size-icon shrink-0 text-faint" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <LinkRows rows={rows.map(({ definition, options }) => ({ to: listPath(definition), label: definition.title, note: String(options.length), link: { state: { listSheet: true }, resetScroll: false } }))} />
       )}
       <ListSheet listRef={known ? (slug ?? null) : null} onClose={() => void close()} />
       <NewListDialog open={creating} onClose={() => onCreatingChange(false)} onCreated={(id) => void open(id)} />

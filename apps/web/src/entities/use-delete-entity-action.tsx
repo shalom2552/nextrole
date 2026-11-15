@@ -7,6 +7,7 @@ import type { Action } from "../components/Actions";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { fetchEntityReferences, useDeleteEntity } from "./api";
 import { listPath } from "./paths";
+import { errorMessage } from "../api/client";
 
 export function useDeleteEntityAction(type: EntityType, record: EntityRecord): { action: Action; confirm: ReactNode } {
   const navigate = useNavigate();
@@ -23,7 +24,7 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
     try {
       setReferences(await fetchEntityReferences(type, record.id));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not delete it.");
+      toast.error(errorMessage(error, "Couldn't delete it."));
     } finally {
       setChecking(false);
     }

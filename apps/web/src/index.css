@@ -425,6 +425,8 @@
     --spacing-option-name-min: 6rem;
     --spacing-option-name: 17.5rem;
     --spacing-option-badge: 9rem;
+    /* The most a field row gives its type on a phone, so the name keeps the room. */
+    --spacing-field-kind: 7rem;
     --spacing-option-add-y: 0.5rem;
     --spacing-option-add: 15rem;
     /* An icon button in an option row (move, color, delete): the page bar's icon button, a finger's size on a phone. */

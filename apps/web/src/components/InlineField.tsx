@@ -1,5 +1,7 @@
 import { type FocusEvent, type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { errorMessage } from "../api/client";
+import { ErrorText } from "./ErrorText";
 
 export type InlineSaveOn = "commit" | "change";
 
@@ -68,7 +70,7 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
       failure = await onSave(next);
       rejected = Boolean(failure && onReject);
     } catch (thrown) {
-      failure = thrown instanceof Error ? thrown.message : "Could not save.";
+      failure = errorMessage(thrown);
     }
     saving.current = null;
     const following = queued.current;
@@ -144,9 +146,7 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
         commit,
       })}
       {error && (
-        <p id={errorId} role="alert" className="mt-label text-caption text-destructive">
-          {error}
-        </p>
+        <ErrorText id={errorId} className="mt-label">{error}</ErrorText>
       )}
     </div>
   );

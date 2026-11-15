@@ -4,10 +4,10 @@ import type { SuggestionOptions, SuggestionPositionData, SuggestionProps } from 
 import { ReactRenderer } from "@tiptap/react";
 import { type Ref, useImperativeHandle, useState } from "react";
 import { Command, CommandList } from "@/components/ui/command";
-import { cn } from "@/lib/utils";
 import { useBelow } from "../../hooks/use-below";
 import { type RecordHit, useRecordSearch } from "../../search/api";
-import { pageGutter, pickerItem } from "../picker/PickerSurface";
+import { pickerItem } from "../picker/PickerMenu";
+import { pageGutter } from "../picker/PickerSurface";
 import { HitRow } from "../RelationPicker";
 
 interface MentionListHandle {
@@ -64,11 +64,11 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
       label="Mention"
       // Keeps focus, and the phone keyboard, in the editor while a row is tapped.
       onMouseDown={(event) => event.preventDefault()}
-      className="h-auto w-relation-picker rounded-menu! p-menu-pad text-sm shadow-md"
+      className="h-auto w-relation-picker rounded-menu! p-menu-pad text-body shadow-md"
     >
       <CommandList className="max-h-picker-list scroll-py-0">
         {hits.map((hit) => (
-          <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} className={cn(pickerItem, touch && "min-h-picker-item-phone")} onSelect={() => pick(hit)} />
+          <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} className={pickerItem(touch)} onSelect={() => pick(hit)} />
         ))}
       </CommandList>
     </Command>

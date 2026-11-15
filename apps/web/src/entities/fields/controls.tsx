@@ -15,8 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { IconButton } from "../../components/IconButton";
 import { LineInput } from "../../components/LineInput";
 import { RowDeleteButton } from "../../components/RowDeleteButton";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
@@ -140,14 +140,7 @@ export function DateControl({ id, name, field, value, invalid, describedBy, onCh
         }}
       />
       {shown !== "" && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground" aria-label={`Clear ${field.label}`} onClick={clear}>
-              <XIcon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Clear</TooltipContent>
-        </Tooltip>
+        <IconButton label={`Clear ${field.label}`} tooltip="Clear" icon={XIcon} onClick={clear} />
       )}
     </div>
   );

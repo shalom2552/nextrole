@@ -1,6 +1,7 @@
 import { type OptionListDefinition, optionListColorKey, type SettingsPatch } from "@jobtracker/shared";
 import { useSettings, useUpdateSettings } from "../settings/api";
 import { usePalette, useUpdateList } from "./api";
+import { errorMessage } from "../api/client";
 
 export function useListColored(definition: OptionListDefinition): boolean {
   const settings = useSettings();
@@ -20,7 +21,7 @@ export function useSetListColored(definition: OptionListDefinition) {
       else await updateList.mutateAsync({ id: definition.slug, patch: { colored } });
       return null;
     } catch (failure) {
-      return failure instanceof Error ? failure.message : "Couldn't save.";
+      return errorMessage(failure);
     }
   };
 }

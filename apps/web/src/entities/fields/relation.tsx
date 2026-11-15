@@ -1,34 +1,20 @@
-import { type EntityType, entityTitle, entityTypes, type RelatedRecord } from "@jobtracker/shared";
+import { type EntityType, entityTitle, entityTypeOf, type RelatedRecord } from "@jobtracker/shared";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRightIcon, ChevronDownIcon, PlusIcon, XIcon } from "lucide-react";
+import { ArrowUpRightIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
-import { OverflowList } from "../../components/OverflowList";
+import { AddButton } from "../../components/AddButton";
+import { IconButton } from "../../components/IconButton";
+import { PickerTrigger } from "../../components/picker/PickerTrigger";
 import { RelationPicker } from "../../components/RelationPicker";
-import { colorStyle, OptionBadge } from "../../option-lists/OptionBadge";
+import { BadgeLine, colorStyle } from "../../option-lists/OptionBadge";
 import type { RecordHit } from "../../search/api";
 import { recordPath } from "../paths";
 import type { FieldCell } from "./cells";
 import type { FieldControl } from "./controls";
+import { idsOf } from "./equals";
 
-const idsOf = (value: unknown): string[] => {
-  if (typeof value === "string") return [value];
-  return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
-};
-
-// A single and a several relation both compare as the set of record ids they hold.
-export function sameRecords(a: unknown, b: unknown): boolean {
-  const left = idsOf(a);
-  const right = idsOf(b);
-  return left.length === right.length && left.every((id) => right.includes(id));
-}
-
-const targetOf = (slug: string) => entityTypes.find((type) => type.slug === slug) as EntityType;
-
-const trigger =
-  "flex h-picker w-full min-w-0 items-center justify-between gap-icon-label rounded-item border border-input bg-background px-picker-x text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary-tint";
+const targetOf = (slug: string) => entityTypeOf(slug) as EntityType;
 
 export const RelationControl: FieldControl<"relation"> = ({ id, field, value, related, describedBy, onChange }) => {
   const target = targetOf(field.target);
@@ -53,33 +39,12 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
           label={field.label}
           exclude={ids}
           onPick={pick}
-          trigger={
-            <button type="button" id={id} aria-label={field.label} aria-describedby={describedBy} title={title || undefined} className={trigger}>
-              <span className={cn("min-w-0 truncate", !title && "text-faint")}>{title || `Set ${field.label}`}</span>
-              <ChevronDownIcon className="size-picker-chevron shrink-0" />
-            </button>
-          }
+          trigger={<PickerTrigger id={id} aria-label={field.label} aria-describedby={describedBy} text={title} placeholder={`Set ${field.label.toLowerCase()}`} />}
         />
         {current && (
           <>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button asChild variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground">
-                  <Link to={recordPath(target, current)} aria-label={`Open ${title}`}>
-                    <ArrowUpRightIcon />
-                  </Link>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Open</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground" aria-label={`Clear ${field.label}`} onClick={() => onChange(null)}>
-                  <XIcon />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Clear</TooltipContent>
-            </Tooltip>
+            <IconButton label={`Open ${title}`} tooltip="Open" icon={ArrowUpRightIcon} to={recordPath(target, current)} />
+            <IconButton label={`Clear ${field.label}`} tooltip="Clear" icon={XIcon} onClick={() => onChange(null)} />
           </>
         )}
       </div>
@@ -92,7 +57,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
         <span
           key={recordId}
           style={colorStyle(undefined)}
-          className="inline-flex h-chip max-w-full items-center rounded-chip bg-option-tint pr-1 pl-chip-x text-chip text-option-ink"
+          className="inline-flex h-chip max-w-full items-center rounded-chip bg-option-tint pr-inline pl-chip-x text-chip text-option-ink"
         >
           <Link to={recordPath(target, recordId)} title={titleOf(recordId)} className="min-w-0 truncate hover:underline">
             {titleOf(recordId)}
@@ -114,12 +79,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
         label={field.label}
         exclude={ids}
         onPick={pick}
-        trigger={
-          <Button variant="outline" size="sm" className="border-dashed text-muted-foreground">
-            <PlusIcon />
-            Add
-          </Button>
-        }
+        trigger={<AddButton />}
       />
     </fieldset>
   );
@@ -130,19 +90,5 @@ export const RelationCell: FieldCell<"relation"> = ({ value, related, plain }) =
   if (records.length === 0) return null;
   const joined = records.map((record) => record.title).join(", ");
   if (plain || records.length === 1) return <span title={joined}>{joined}</span>;
-  return (
-    <OverflowList
-      items={records}
-      getKey={(record) => record.id}
-      renderItem={(record) => <OptionBadge name={record.title} hex={undefined} />}
-      renderMore={(hidden) => (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <OptionBadge name={`+${hidden.length}`} hex={undefined} />
-          </TooltipTrigger>
-          <TooltipContent>{hidden.map((record) => record.title).join(", ")}</TooltipContent>
-        </Tooltip>
-      )}
-    />
-  );
+  return <BadgeLine items={records.map((record) => ({ id: record.id, name: record.title, hex: undefined }))} />;
 };

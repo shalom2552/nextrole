@@ -10,13 +10,14 @@ import { SettingRow } from "../components/SettingRow";
 import { defaultTarget, LinksToRow } from "./KindFields";
 import { ListPicker } from "./ListPicker";
 import { customFieldKindLabels } from "./kind-labels";
+import { errorMessage } from "../api/client";
+import { ErrorText } from "../components/ErrorText";
 
 type ConvertViewProps = {
   type: EntityType;
   fieldId: string;
 } & ({ kind: CustomFieldKind; fixed?: undefined } | { fixed: CustomFieldPatch; kind?: undefined });
 
-const messageOf = (failure: unknown) => (failure instanceof Error ? failure.message : "Couldn't save.");
 
 function patchFor(kind: CustomFieldKind | null, list: ListChoice | null, target: EntitySlug): CustomFieldPatch | null {
   if (!kind) return null;
@@ -71,7 +72,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
       await save.mutateAsync({ id: fieldId, patch, lost, name: field?.label });
       view.close();
     } catch (thrown) {
-      setFailure(messageOf(thrown));
+      setFailure(errorMessage(thrown));
       void preview.refetch();
     }
   }
@@ -89,7 +90,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
         </>
       }
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-fields">
         {kind && (
           <SettingRow label="Type">
             <span className="text-body text-muted-foreground">{customFieldKindLabels[kind]}</span>
@@ -134,9 +135,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
         )}
         {preview.isPending && patch && <p className="text-body text-muted-foreground">Checking…</p>}
         {preview.isError && (
-          <p role="alert" className="text-caption text-destructive">
-            {messageOf(preview.error)}
-          </p>
+          <ErrorText>{errorMessage(preview.error)}</ErrorText>
         )}
         {preview.isSuccess && (
           <p className="text-body">
@@ -160,9 +159,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
           </ul>
         )}
         {failure && (
-          <p role="alert" className="text-caption text-destructive">
-            {failure}
-          </p>
+          <ErrorText>{failure}</ErrorText>
         )}
       </div>
     </DialogViewBody>

@@ -22,7 +22,12 @@
   "linter": {
     "includes": ["**", "!apps/web/src/components/ui"],
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "noUnusedFunctionParameters": "error"
+      }
     },
     "domains": {
       "react": "recommended"

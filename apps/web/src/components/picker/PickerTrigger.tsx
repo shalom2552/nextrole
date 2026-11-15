@@ -1,0 +1,28 @@
+import { ChevronDownIcon } from "lucide-react";
+import type { ComponentProps } from "react";
+import { cn } from "@/lib/utils";
+
+type PickerTriggerProps = Omit<ComponentProps<"button">, "children" | "type" | "title"> & {
+  // What is picked now, as text; empty shows the placeholder.
+  text: string | undefined;
+  placeholder: string;
+};
+
+// The box every picker opens from. Its slot is what `index.css` restyles for a value edited in place.
+export function PickerTrigger({ text, placeholder, className, ...props }: PickerTriggerProps) {
+  return (
+    <button
+      type="button"
+      data-slot="option-picker-trigger"
+      title={text || undefined}
+      className={cn(
+        "flex h-picker w-full min-w-0 items-center justify-between gap-icon-label rounded-item border border-input bg-background px-picker-x text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary-tint",
+        className,
+      )}
+      {...props}
+    >
+      <span className={cn("min-w-0 truncate", !text && "text-faint")}>{text || placeholder}</span>
+      <ChevronDownIcon className="size-picker-chevron shrink-0" />
+    </button>
+  );
+}

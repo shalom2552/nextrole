@@ -6,6 +6,8 @@ import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/R
 import { useCreateEntity } from "./api";
 import { EntityFields, useEntityDraft } from "./EntityFields";
 import { listPath, newPath, newLabel } from "./paths";
+import { errorMessage } from "../api/client";
+import { ErrorText } from "../components/ErrorText";
 
 interface CreateEntityDialogProps {
   type: ResolvedEntityType;
@@ -42,7 +44,7 @@ function CreateEntityView({ type }: { type: ResolvedEntityType }) {
       view.close();
       navigate({ to: listPath(type) });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not create it.");
+      setError(errorMessage(failure, "Couldn't create it."));
     }
   }
 
@@ -59,7 +61,7 @@ function CreateEntityView({ type }: { type: ResolvedEntityType }) {
             Open full page
           </Button>
           <Button type="submit" form={formId} disabled={create.isPending}>
-            {create.isPending ? "Creating..." : "Create"}
+            {create.isPending ? "Creating…" : "Create"}
           </Button>
         </>
       }
@@ -73,8 +75,8 @@ function CreateEntityView({ type }: { type: ResolvedEntityType }) {
           submit();
         }}
       >
-        <EntityFields type={type} fields={fields} values={draft.shown} errors={draft.errors} onChange={draft.edit} columns={1} />
-        {error && <p className="text-body text-destructive">{error}</p>}
+        <EntityFields type={type} fields={fields} values={draft.shown} errors={draft.errors} onChange={draft.edit} />
+        {error && <ErrorText>{error}</ErrorText>}
       </form>
     </DialogViewBody>
   );

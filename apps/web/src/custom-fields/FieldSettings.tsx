@@ -1,6 +1,5 @@
 import { useId } from "react";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { InlineField } from "../components/InlineField";
 import { inputName, nativeInput } from "../components/native-input";
 import { SettingRow } from "../components/SettingRow";
@@ -10,6 +9,7 @@ import { useListTitle } from "../option-lists/api";
 import type { CustomFieldListing } from "./api";
 import { LinksToRow } from "./KindFields";
 import { ListPicker } from "./ListPicker";
+import { SwitchRow } from "../components/SwitchRow";
 
 type OnSetting = (setting: Record<string, unknown>) => Promise<string | null>;
 
@@ -39,18 +39,7 @@ function BoundRow({ field, bound, onSetting }: { field: CustomFieldListing & { k
   );
 }
 
-export function SwitchRow({ label, value, onSave }: { label: string; value: boolean; onSave: (value: boolean) => Promise<string | null> }) {
-  const id = useId();
-  return (
-    <SettingRow label={label} htmlFor={id}>
-      <InlineField id={id} value={value} saveOn="change" onSave={onSave}>
-        {(control) => <Switch id={control.id} checked={control.value} aria-invalid={control.invalid || undefined} aria-describedby={control.describedBy} onCheckedChange={control.onChange} />}
-      </InlineField>
-    </SettingRow>
-  );
-}
-
-export interface FieldSettingsProps {
+interface FieldSettingsProps {
   field: CustomFieldListing;
   onSetting: OnSetting;
 }

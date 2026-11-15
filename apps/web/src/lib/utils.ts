@@ -226,6 +226,7 @@ export const spacingTokens = [
   "option-name-min",
   "option-name",
   "option-badge",
+  "field-kind",
   "option-add-y",
   "option-add",
   "option-handle",

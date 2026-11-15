@@ -4,20 +4,22 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAllCustomFields } from "../custom-fields/api";
-import { SwitchRow } from "../custom-fields/FieldSettings";
+import { SwitchRow } from "../components/SwitchRow";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { useDeleteList, useListDefinition } from "./api";
 import { ListNameRow } from "./ListEditView";
 import { useListColored, useSetListColored } from "./colors";
 import { OptionListDialogView } from "./OptionListEditor";
 import { listUsage } from "./usage";
+import { errorMessage } from "../api/client";
+import { ErrorText } from "../components/ErrorText";
+import { OptionBadge } from "./OptionBadge";
 
 interface ListSheetProps {
   listRef: OptionListRef | null;
   onClose: () => void;
 }
 
-const messageOf = (failure: unknown) => (failure instanceof Error ? failure.message : "Couldn't save.");
 
 // The sheet keeps the last list it showed while it closes.
 export function ListSheet({ listRef, onClose }: ListSheetProps) {
@@ -61,7 +63,7 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
       await remove.mutateAsync(listRef);
       onClose();
     } catch (failure) {
-      setRefusal(messageOf(failure));
+      setRefusal(errorMessage(failure));
     }
   }
 
@@ -79,13 +81,11 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
   );
 
   const usedBy = (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 pt-option-row-y text-help text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-chips pt-option-row-y text-help text-muted-foreground">
       <span>Used by</span>
       {users.length === 0 && <span className="text-faint">Not used</span>}
       {users.map((user) => (
-        <span key={`${user.group}/${user.label}`} className="rounded-full bg-muted px-2 py-0.5">
-          {user.group} · {user.label}
-        </span>
+        <OptionBadge key={`${user.group}/${user.label}`} name={`${user.group} · ${user.label}`} hex={undefined} />
       ))}
     </div>
   );
@@ -93,9 +93,7 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
   const footer = !builtIn && (
     <>
       {refusal && (
-        <p role="alert" className="mr-auto self-center text-caption text-destructive">
-          {refusal}
-        </p>
+        <ErrorText className="mr-auto self-center">{refusal}</ErrorText>
       )}
       <Button variant="destructive" disabled={remove.isPending} onClick={() => void erase()}>
         <Trash2Icon data-icon="inline-start" />

@@ -1,7 +1,7 @@
 import { type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxCustomFieldLabelLength, maxListTitleLength, parseCustomFieldCreate } from "@jobtracker/shared";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ApiError } from "../api/client";
+import { ApiError, errorMessage } from "../api/client";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
@@ -9,9 +9,10 @@ import { SettingRow } from "../components/SettingRow";
 import { type CustomFieldListing, useCreateCustomField } from "./api";
 import { ChoiceField } from "./ChoiceField";
 import { ListPicker } from "./ListPicker";
-import { SwitchRow } from "./FieldSettings";
+import { SwitchRow } from "../components/SwitchRow";
 import { defaultTarget, kindChoices, LinksToRow } from "./KindFields";
 import { customFieldKindLabels } from "./kind-labels";
+import { ErrorText } from "../components/ErrorText";
 
 interface NewFieldSheetProps {
   type: EntityType;
@@ -59,7 +60,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
       view.close();
       onCreated(data);
     } catch (failure) {
-      const message = failure instanceof Error ? failure.message : "Couldn't create field.";
+      const message = errorMessage(failure, "Couldn't create field.");
       setErrors(failure instanceof ApiError && failure.status === 409 ? { name: message } : { form: message });
     }
   }
@@ -103,9 +104,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
             }}
           />
           {errors.name && (
-            <p id={nameError} role="alert" className="mt-label text-caption text-destructive">
-              {errors.name}
-            </p>
+            <ErrorText id={nameError} className="mt-label">{errors.name}</ErrorText>
           )}
         </SettingRow>
         <SettingRow label="Type" htmlFor={typeId}>
@@ -173,9 +172,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
           />
         )}
         {errors.form && (
-          <p role="alert" className="pt-option-row-y text-caption text-destructive">
-            {errors.form}
-          </p>
+          <ErrorText className="pt-option-row-y">{errors.form}</ErrorText>
         )}
       </form>
     </DialogViewBody>

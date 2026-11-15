@@ -2,6 +2,7 @@ import type { EntityRecord, EntityType } from "@jobtracker/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
+import { entitiesKey } from "../api/keys";
 
 export interface RecordHit {
   type: string;
@@ -15,12 +16,11 @@ interface RecordSearch {
 
 const debounceMs = 150;
 
-// The key starts with the entities key, so any entity write refreshes open searches too.
 export function useRecordSearch({ q, types }: RecordSearch) {
   const term = useDebounced(q.trim(), debounceMs);
   const slugs = types.map((type) => type.slug).join(",");
   const query = useQuery({
-    queryKey: ["entities", "search", slugs, term],
+    queryKey: [...entitiesKey, "search", slugs, term],
     queryFn: () => apiRequest<RecordHit[]>(`/api/search?${new URLSearchParams({ q: term, types: slugs })}`),
     placeholderData: keepPreviousData,
   });

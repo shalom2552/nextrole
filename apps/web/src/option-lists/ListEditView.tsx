@@ -6,6 +6,7 @@ import { inputName, nativeInput } from "../components/native-input";
 import { SettingRow } from "../components/SettingRow";
 import { useListDefinition, useUpdateList } from "./api";
 import { OptionListDialogView } from "./OptionListEditor";
+import { errorMessage } from "../api/client";
 
 export function ListNameRow({ listRef }: { listRef: OptionListRef }) {
   const definition = useListDefinition(listRef);
@@ -17,7 +18,7 @@ export function ListNameRow({ listRef }: { listRef: OptionListRef }) {
       await update.mutateAsync({ id: listRef, patch: { title: next } });
       return null;
     } catch (failure) {
-      return failure instanceof Error ? failure.message : "Couldn't save.";
+      return errorMessage(failure);
     }
   }
 

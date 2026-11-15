@@ -1,5 +1,7 @@
 import type { ComponentProps, CSSProperties } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { OverflowList } from "../components/OverflowList";
 
 export function colorStyle(hex: string | undefined): CSSProperties {
   return { "--option-color": hex ?? "var(--muted-foreground)" } as CSSProperties;
@@ -30,5 +32,30 @@ export function OptionBadge({ name, hex, className, style, ...props }: OptionBad
     >
       <span className="truncate">{name}</span>
     </span>
+  );
+}
+
+interface Badge {
+  id: string;
+  name: string;
+  hex: string | undefined;
+}
+
+// Badges on one line: as many as fit, then "+N" naming the rest on hover.
+export function BadgeLine({ items }: { items: readonly Badge[] }) {
+  return (
+    <OverflowList
+      items={items}
+      getKey={(item) => item.id}
+      renderItem={(item) => <OptionBadge name={item.name} hex={item.hex} />}
+      renderMore={(hidden) => (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <OptionBadge name={`+${hidden.length}`} hex={undefined} />
+          </TooltipTrigger>
+          <TooltipContent>{hidden.map((item) => item.name).join(", ")}</TooltipContent>
+        </Tooltip>
+      )}
+    />
   );
 }

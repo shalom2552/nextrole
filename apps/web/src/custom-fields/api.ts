@@ -14,14 +14,14 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { customFieldKindLabels } from "./kind-labels";
 import { apiRequest } from "../api/client";
-import { useListTitle, userListsKey } from "../option-lists/api";
+import { customFieldsKey, entitiesKey, userListsKey } from "../api/keys";
+import { useListTitle } from "../option-lists/api";
 import { useUndoableMutation } from "../undo/undo";
 
 export type CustomFieldListing = CustomFieldDefinition & { filled: number };
 
 export type CustomFieldPatch = Partial<Pick<CustomFieldDefinition, "label" | "showInTable">> & Record<string, unknown>;
 
-export const customFieldsKey = ["custom-fields"];
 const noDefinitions: readonly CustomFieldListing[] = [];
 
 const customFieldsOptions = (type: EntityType) => ({
@@ -62,7 +62,7 @@ function useInvalidateType(type: EntityType) {
   return async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: [...customFieldsKey, type.slug] }),
-      queryClient.invalidateQueries({ queryKey: ["entities", type.slug] }),
+      queryClient.invalidateQueries({ queryKey: [...entitiesKey, type.slug] }),
       queryClient.invalidateQueries({ queryKey: userListsKey }),
     ]);
   };

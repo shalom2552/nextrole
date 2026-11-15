@@ -12,16 +12,18 @@ import { type CustomFieldListing, useCustomFields, useReorderCustomFields } from
 import { useListTitle } from "../option-lists/api";
 import { NewFieldSheet } from "./NewFieldSheet";
 import { builtInKindText, customKindText } from "./kind-labels";
+import { errorMessage } from "../api/client";
+import { ErrorText } from "../components/ErrorText";
+import { LoadError } from "../components/LoadError";
 
 export type OpenedField = FieldDefinition | CustomFieldListing;
 
-const messageOf = (failure: unknown) => (failure instanceof Error ? failure.message : "Couldn't save.");
 
 const grid =
   "grid grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto_auto_auto]";
 const row = cn(ruledRow, "relative max-md:min-h-picker-item-phone");
 const open = "min-w-0 truncate text-left text-body outline-none after:absolute after:inset-0 focus-visible:after:rounded-control focus-visible:after:ring-3 focus-visible:after:ring-ring/50";
-const kindText = "min-w-0 max-w-28 truncate md:max-w-none text-field-label text-muted-foreground";
+const kindText = "min-w-0 max-w-field-kind truncate text-field-label text-muted-foreground md:max-w-none";
 
 // Every field of a record type in record order: built-in ones first, locked, then the custom ones, which reorder.
 export function FieldRows({ type, onOpen }: { type: EntityType; onOpen: (field: OpenedField) => void }) {
@@ -40,7 +42,7 @@ export function FieldRows({ type, onOpen }: { type: EntityType; onOpen: (field: 
       await send();
       return null;
     } catch (failure) {
-      return messageOf(failure);
+      return errorMessage(failure);
     }
   }
 
@@ -78,12 +80,7 @@ export function FieldRows({ type, onOpen }: { type: EntityType; onOpen: (field: 
           <Skeleton className="col-span-full h-option-row" />
         ) : list.isError ? (
           <div className="col-span-full">
-            <p role="alert" className="flex items-center justify-between gap-icon-label px-option-row-x py-option-add-y text-body text-destructive">
-              {list.error.message}
-              <Button variant="outline" size="sm" onClick={() => void list.refetch()}>
-                Retry
-              </Button>
-            </p>
+            <LoadError title="Couldn't load fields" error={list.error.message} onRetry={() => void list.refetch()} />
           </div>
         ) : (
           <SortableRows ids={custom.map((field) => field.id)} onMove={move}>
@@ -109,9 +106,7 @@ export function FieldRows({ type, onOpen }: { type: EntityType; onOpen: (field: 
         }}
       />
       {error && (
-        <p role="alert" className="px-option-row-x pb-option-add-y text-body text-destructive">
-          {error}
-        </p>
+        <ErrorText className="px-option-row-x pb-option-add-y">{error}</ErrorText>
       )}
     </div>
   );
@@ -121,7 +116,7 @@ function BuiltInMark() {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" aria-label="Built-in" className="relative z-10 grid size-8 cursor-default place-items-center text-faint outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <button type="button" aria-label="Built-in" className="relative z-10 grid size-option-handle cursor-default place-items-center text-faint outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <LockIcon className="size-icon" />
         </button>
       </TooltipTrigger>
@@ -134,7 +129,7 @@ function ShownInTable() {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span role="img" aria-label="Shown in table" className="relative z-10 grid size-8 place-items-center text-faint">
+        <span role="img" aria-label="Shown in table" className="relative z-10 grid size-option-handle place-items-center text-faint">
           <Columns3Icon className="size-icon" />
         </span>
       </TooltipTrigger>

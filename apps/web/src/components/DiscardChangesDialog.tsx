@@ -11,7 +11,7 @@ export function DiscardChangesDialog({ open, onKeepEditing, onDiscard }: Discard
     <ConfirmDialog
       open={open}
       title="Discard unsaved changes?"
-      body="Your edits have not been saved."
+      body="Your edits haven't been saved."
       confirmLabel="Discard"
       cancelLabel="Keep editing"
       purpose="discard"

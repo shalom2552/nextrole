@@ -17,6 +17,8 @@ import { DeleteOptionDialog } from "./DeleteOptionDialog";
 import { ColorDot, OptionBadge } from "./OptionBadge";
 import { PalettePicker } from "./PalettePicker";
 import type { OptionListDraft, OptionRow as OptionRowData } from "./use-option-list-draft";
+import { ErrorText } from "../components/ErrorText";
+import { LoadError } from "../components/LoadError";
 
 function gridColumns(definition: OptionListDefinition, colored: boolean, badge: boolean): string {
   const extras = Object.keys(definition.extras).length;
@@ -37,7 +39,9 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   const helpId = (key: string) => `${helpIdBase}-${key}-help`;
 
   if (list.isPending) return <Skeleton className="h-loading-list" />;
-  if (list.isError) return <p className="text-body text-destructive">{list.error.message}</p>;
+  if (list.isError) {
+    return <LoadError title={`Couldn't load ${definition.labels.plural.toLowerCase()}`} error={list.error.message} onRetry={() => void list.refetch()} />;
+  }
 
   return (
     <div className="flex flex-col">
@@ -68,9 +72,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
       </div>
       <AddOption draft={draft} />
       {draft.error && (
-        <p role="alert" className="px-option-row-x pb-option-add-y text-body text-destructive">
-          {draft.error}
-        </p>
+        <ErrorText className="px-option-row-x pb-option-add-y">{draft.error}</ErrorText>
       )}
       {draft.deleting && (
         <DeleteOptionDialog
@@ -303,9 +305,7 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
         onKeyDown={onKeyDown}
       />
       {error && (
-        <p id={errorId} role="alert" className="mt-label text-caption text-destructive">
-          {error}
-        </p>
+        <ErrorText id={errorId} className="mt-label">{error}</ErrorText>
       )}
     </div>
   );

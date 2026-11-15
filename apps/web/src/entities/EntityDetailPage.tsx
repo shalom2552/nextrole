@@ -1,6 +1,6 @@
 import { type EntityRecord, type EntityType, type EntityValues, entityTitle, type FieldDefinition } from "@jobtracker/shared";
 import { Link, useParams } from "@tanstack/react-router";
-import { FileQuestionIcon, type LucideIcon, SlidersHorizontalIcon, TriangleAlertIcon } from "lucide-react";
+import { FileQuestionIcon, type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,6 +18,7 @@ import { webKindPart } from "./fields/kinds";
 import { listParent } from "./paths";
 import { recordPageFields } from "./record-page";
 import { useDeleteEntityAction } from "./use-delete-entity-action";
+import { LoadError } from "../components/LoadError";
 
 export type Related = (record: EntityRecord) => ReactNode;
 
@@ -46,7 +47,6 @@ function missingTitle(type: EntityType, error: Error) {
 }
 
 function RecordMissing({ type, error, retry }: { type: EntityType; error: Error; retry: () => void }) {
-  const singular = type.labels.singular.toLowerCase();
   if (isNotFound(error)) {
     return (
       <EmptyState icon={FileQuestionIcon} title={`${type.labels.singular} not found`}>
@@ -56,13 +56,7 @@ function RecordMissing({ type, error, retry }: { type: EntityType; error: Error;
       </EmptyState>
     );
   }
-  return (
-    <EmptyState icon={TriangleAlertIcon} title={`Couldn't load ${singular}`} description={error.message}>
-      <Button variant="outline" size="sm" onClick={retry}>
-        Retry
-      </Button>
-    </EmptyState>
-  );
+  return <LoadError title={`Couldn't load ${type.labels.singular.toLowerCase()}`} error={error.message} onRetry={retry} />;
 }
 
 function RecordPage({ type, icon, record, related }: { type: EntityType; icon: LucideIcon; record: EntityRecord; related?: Related }) {

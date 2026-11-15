@@ -1,6 +1,8 @@
-import type { ContactOrganizationLink, ContactOrganizationLinkRow, LinkCreate, LinkPatch, LinkSide, Written } from "@jobtracker/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ContactOrganizationLink, type ContactOrganizationLinkRow, type LinkCreate, type LinkPatch, type LinkSide, type LinkSideName, linkSides, type Written } from "@jobtracker/shared";
+import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "../api/client";
+import { entitiesKey } from "../api/keys";
+import { useInvalidateEntities } from "../entities/api";
 import { useUndoableMutation } from "../undo/undo";
 
 const url = "/api/links/contact-organizations";
@@ -9,24 +11,17 @@ export type LinksOf = { contact: string } | { organization: string };
 
 export type NewContactOrganizationLink = Omit<LinkCreate, "roleId"> & LinkPatch;
 
-// Under the entities key, so entity writes (a delete cascades to links) and undo refresh it too.
 export function useContactOrganizationLinks(of: LinksOf) {
   const [side, id] = "contact" in of ? (["contact", of.contact] as const) : (["organization", of.organization] as const);
   return useQuery({
-    queryKey: ["entities", "links", "contact-organizations", side, id],
+    queryKey: [...entitiesKey, "links", "contact-organizations", side, id],
     queryFn: () => apiRequest<ContactOrganizationLinkRow[]>(`${url}?${new URLSearchParams({ [side]: id })}`),
   });
 }
 
-// Every entity query refetches: an inline create adds a record, and record pages show their links.
-function useInvalidateEntities() {
-  const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: ["entities"] });
-}
-
-function sideBody(name: "contact" | "organization", side: LinkSide) {
-  const prefix = name === "contact" ? "Contact" : "Organization";
-  return "id" in side ? { [`${name}Id`]: side.id } : { [`new${prefix}`]: { name: side.name } };
+function sideBody(name: LinkSideName, side: LinkSide) {
+  const { idKey, newKey } = linkSides[name];
+  return "id" in side ? { [idKey]: side.id } : { [newKey]: { name: side.name } };
 }
 
 export function useCreateContactOrganizationLink() {

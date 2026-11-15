@@ -6,7 +6,7 @@ import {
   organizationType,
   rolesList,
 } from "@jobtracker/shared";
-import { PencilIcon, PlusIcon } from "lucide-react";
+import { PencilIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import {
   useUpdateContactOrganizationLink,
 } from "./api";
 import { LinkedRecordRow } from "./LinkedRecordRow";
+import { AddButton } from "../components/AddButton";
 
 const otherType = (of: LinksOf): EntityType => ("contact" in of ? organizationType : contactType);
 
@@ -57,12 +58,7 @@ export function LinkedRecordsCard({ of }: { of: LinksOf }) {
           label={`Add ${singular}`}
           onPick={(hit) => link({ id: hit.record.id })}
           onCreate={(name) => link({ name })}
-          trigger={
-            <Button variant="outline" size="sm" className="border-dashed text-muted-foreground">
-              <PlusIcon />
-              Add
-            </Button>
-          }
+          trigger={<AddButton />}
         />
       }
     >

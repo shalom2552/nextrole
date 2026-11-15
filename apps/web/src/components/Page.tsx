@@ -2,11 +2,10 @@ import { Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-rout
 import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
-import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { appName } from "@/lib/app-name";
 import { cn } from "@/lib/utils";
 import { type Action, Actions } from "./Actions";
+import { IconButton } from "./IconButton";
 import { PageNav, type PageNavProps } from "./PageNav";
 import { useBelowRail } from "../hooks/use-below";
 import { sectionAnchor } from "./section-anchor";
@@ -16,7 +15,7 @@ type PageLayout =
   | { layout: "config"; nav: Omit<PageNavProps, "className">; section: ConfigSection };
 
 // Below `rail-beside` a config page's sections open from an index page (`SectionIndex`): each one has a back arrow to it.
-export interface ConfigSection {
+interface ConfigSection {
   title: string;
   index: string;
 }
@@ -41,8 +40,7 @@ const pageTitle = "min-w-0 truncate text-page-title";
 
 export function Page({ title: pageTitleText, documentTitle, parent: given, actions = [], children, ...layout }: PageProps) {
   const narrow = useBelowRail();
-  const indexed = layout.layout === "config" && narrow && layout.nav.items.length > 1;
-  const asSection = indexed;
+  const asSection = layout.layout === "config" && narrow && layout.nav.items.length > 1;
   const title = asSection ? layout.section.title : pageTitleText;
   const parent = asSection ? { to: layout.section.index, label: pageTitleText } : given;
   const parentLabel = parent?.label;
@@ -66,13 +64,13 @@ export function Page({ title: pageTitleText, documentTitle, parent: given, actio
         // rail sits beside the sections when the main panel has the room, else above them. The sections hold no surface of
         // their own: the cards sit straight on the main panel.
         <div data-slot="config-page" className="flex w-full flex-1 flex-col @rail-beside/main:flex-row">
-          {!narrow && <PageNav
-            {...layout.nav}
-            className="sticky top-bar-clear z-10 shrink-0 border-b bg-background px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:border-b-0 @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y"
-          />}
-          <div className="flex max-w-panel flex-1 flex-col gap-sections px-panel-x py-panel-y">
-            {children}
-          </div>
+          {!narrow && (
+            <PageNav
+              {...layout.nav}
+              className="sticky top-bar-clear z-10 shrink-0 border-b bg-background px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:border-b-0 @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y"
+            />
+          )}
+          <div className="flex max-w-panel flex-1 flex-col gap-sections px-panel-x py-panel-y">{children}</div>
         </div>
       ) : (
         <div className={layout.layout === "collection" ? collection : record}>{children}</div>
@@ -86,20 +84,7 @@ function BackButton({ parent }: { parent: PageParent }) {
   const navigate = useNavigate();
   const canGoBack = useCanGoBack();
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Back"
-          className="shrink-0 text-muted-foreground"
-          onClick={() => (canGoBack ? router.history.back() : navigate({ to: parent.to }))}
-        >
-          <ArrowLeftIcon />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>Back</TooltipContent>
-    </Tooltip>
+    <IconButton label="Back" icon={ArrowLeftIcon} size="icon-sm" onClick={() => (canGoBack ? router.history.back() : navigate({ to: parent.to }))} />
   );
 }
 

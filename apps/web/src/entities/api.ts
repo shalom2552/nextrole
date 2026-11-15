@@ -1,10 +1,9 @@
 import type { EntityRecord, EntityType, EntityValues, Written } from "@jobtracker/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiRequest } from "../api/client";
-import { customFieldsKey } from "../custom-fields/api";
+import { customFieldsKey, entitiesKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
 
-const entitiesKey = ["entities"];
 
 function typePath(type: EntityType): string {
   return `/api/entities/${type.slug}`;
@@ -31,7 +30,7 @@ export function useEntity(type: EntityType, id: string) {
 
 // A write can reach records of other types (a delete cascades), so every entity query refetches. Field definitions carry
 // each field's filled count, so they refetch too.
-function useInvalidateEntities() {
+export function useInvalidateEntities() {
   const queryClient = useQueryClient();
   return () => Promise.all([queryClient.invalidateQueries({ queryKey: entitiesKey }), queryClient.invalidateQueries({ queryKey: customFieldsKey })]);
 }

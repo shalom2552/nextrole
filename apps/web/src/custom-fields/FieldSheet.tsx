@@ -12,11 +12,12 @@ import { SettingRow } from "../components/SettingRow";
 import { type CustomFieldListing, previewCustomField, useCustomFields, useDeleteCustomField, usePatchCustomField } from "./api";
 import { ChoiceField } from "./ChoiceField";
 import { ConvertView } from "./ConvertView";
-import { FieldSettings, SwitchRow } from "./FieldSettings";
+import { SwitchRow } from "../components/SwitchRow";
+import { FieldSettings } from "./FieldSettings";
 import { kindChoices } from "./KindFields";
 import { builtInTypeLabel, customFieldKindLabels, listTitles } from "./kind-labels";
+import { errorMessage } from "../api/client";
 
-const messageOf = (failure: unknown) => (failure instanceof Error ? failure.message : "Couldn't save.");
 
 const dropsValues = (setting: Record<string, unknown>) => "list" in setting || "target" in setting || setting.several === false || setting.time === false || "min" in setting || "max" in setting;
 
@@ -39,7 +40,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
       await patch.mutateAsync({ id: field.id, patch: setting, name: field.label });
       return null;
     } catch (failure) {
-      return messageOf(failure);
+      return errorMessage(failure);
     }
   }
 

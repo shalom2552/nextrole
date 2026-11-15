@@ -1,11 +1,10 @@
-import type { DeclaredFieldKind, FieldOfKind, Option, RelatedRecord } from "@jobtracker/shared";
+import type { DeclaredFieldKind, FieldOfKind, RelatedRecord } from "@jobtracker/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { OverflowList } from "../../components/OverflowList";
 import { useListDefinition, useOptionList } from "../../option-lists/api";
 import { useListColored, useOptionHex } from "../../option-lists/colors";
-import { OptionBadge } from "../../option-lists/OptionBadge";
+import { BadgeLine } from "../../option-lists/OptionBadge";
+import { idsOf } from "./equals";
 import { contactHref, linkLabel } from "./href";
 
 interface FieldCellProps<K extends DeclaredFieldKind> {
@@ -39,7 +38,7 @@ export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {
   return value === true ? <CheckIcon className="size-icon" aria-label={field.label} /> : null;
 }
 
-export function UrlLink({ url }: { url: string }) {
+function UrlLink({ url }: { url: string }) {
   return (
     <a href={contactHref("url", url)} target="_blank" rel="noreferrer" title={url} className="inline-flex max-w-full items-center gap-inline">
       <span className="truncate">{linkLabel(url)}</span>
@@ -76,27 +75,9 @@ function useChosenOptions(field: OptionField, ids: readonly string[]) {
 
 function OptionBadgeLine({ field, ids }: { field: OptionField; ids: readonly string[] }) {
   const { chosen, hexOf } = useChosenOptions(field, ids);
-  return (
-    <OverflowList
-      items={chosen}
-      getKey={(option: Option) => option.id}
-      renderItem={(option) => <OptionBadge name={option.name} hex={hexOf(option.color)} />}
-      renderMore={(hidden) => (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <OptionBadge name={`+${hidden.length}`} hex={undefined} />
-          </TooltipTrigger>
-          <TooltipContent>{hidden.map((option) => option.name).join(", ")}</TooltipContent>
-        </Tooltip>
-      )}
-    />
-  );
+  return <BadgeLine items={chosen.map((option) => ({ id: option.id, name: option.name, hex: hexOf(option.color) }))} />;
 }
 
-function optionIds(value: unknown): readonly string[] {
-  if (typeof value === "string") return [value];
-  return Array.isArray(value) ? value : [];
-}
 
 function OptionText({ field, ids }: { field: OptionField; ids: readonly string[] }) {
   const { chosen } = useChosenOptions(field, ids);
@@ -107,7 +88,7 @@ function OptionText({ field, ids }: { field: OptionField; ids: readonly string[]
 export function OptionCell({ field, value, plain }: FieldCellProps<"singleOption" | "multiOption">) {
   const definition = useListDefinition(field.list);
   const colored = useListColored(definition);
-  const ids = optionIds(value);
+  const ids = idsOf(value);
   if (ids.length === 0) return null;
   return plain || !colored ? <OptionText field={field} ids={ids} /> : <OptionBadgeLine field={field} ids={ids} />;
 }

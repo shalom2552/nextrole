@@ -1,13 +1,11 @@
 import { type ColumnDef, type RowData, tableFeatures, useTable } from "@tanstack/react-table";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type MouseEvent, type ReactNode, useMemo } from "react";
-import { TriangleAlertIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
-import { EmptyState } from "./EmptyState";
+import { LoadError } from "./LoadError";
 
 export interface DataTableColumn<Row> {
   id: string;
@@ -56,13 +54,7 @@ export function DataTable<Row extends RowData>({ rows, columns, rowId, rowLink, 
             <Skeleton className="h-loading-row w-full" />
           </div>
         ) : error ? (
-          <div role="alert">
-            <EmptyState icon={TriangleAlertIcon} title={errorTitle} description={error}>
-              <Button variant="outline" size="sm" onClick={onRetry}>
-                Retry
-              </Button>
-            </EmptyState>
-          </div>
+          <LoadError title={errorTitle} error={error} onRetry={onRetry} />
         ) : rows.length === 0 ? (
           empty
         ) : stacked ? (

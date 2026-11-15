@@ -1,9 +1,10 @@
-import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react";
+import { SlidersHorizontalIcon } from "lucide-react";
 import { useState } from "react";
-import { Command, CommandItem, CommandList } from "@/components/ui/command";
-import { cn } from "@/lib/utils";
+import { CommandItem } from "@/components/ui/command";
 import { InlineField } from "../components/InlineField";
-import { PickerSurface, pickerItem, usePickerSheet } from "../components/picker/PickerSurface";
+import { PickerCommand, PickerFooterAction, PickerList, pickerItem } from "../components/picker/PickerMenu";
+import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
+import { PickerTrigger } from "../components/picker/PickerTrigger";
 
 interface ChoiceFieldProps<V extends string> {
   id: string;
@@ -20,7 +21,7 @@ interface ChoiceFieldProps<V extends string> {
 export function ChoiceField<V extends string>({ id, label, value, placeholder = "Choose", choices, onSave, error, display, footer }: ChoiceFieldProps<V>) {
   const [open, setOpen] = useState(false);
   const { touch } = usePickerSheet();
-  const item = cn(pickerItem, touch && "min-h-picker-item-phone");
+  const item = pickerItem(touch);
 
   return (
     <InlineField<V | null> id={id} value={value} saveOn="change" error={error} onSave={(next) => (next === null ? null : onSave(next))}>
@@ -33,26 +34,21 @@ export function ChoiceField<V extends string>({ id, label, value, placeholder = 
             title={label}
             slot="option-picker"
             trigger={
-              <button
-                type="button"
+              <PickerTrigger
                 role="combobox"
-                data-slot="option-picker-trigger"
                 id={control.id}
                 aria-label={label}
                 aria-expanded={open}
                 aria-invalid={control.invalid || undefined}
                 aria-describedby={control.describedBy}
-                title={shown}
-                className="flex h-picker w-full min-w-0 items-center justify-between gap-icon-label rounded-item border border-input bg-background px-picker-x text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary-tint"
-              >
-                <span className={cn("min-w-0 truncate", !shown && "text-faint")}>{shown ?? placeholder}</span>
-                <ChevronDownIcon className="size-picker-chevron shrink-0" />
-              </button>
+                text={shown}
+                placeholder={placeholder}
+              />
             }
           >
             {() => (
-              <Command className="min-h-0 rounded-none! bg-transparent p-0">
-                <CommandList className="min-h-0 scroll-py-0">
+              <PickerCommand>
+                <PickerList touch={touch} capped={false}>
                   {choices.map((choice) => (
                     <CommandItem
                       key={choice.value}
@@ -67,24 +63,19 @@ export function ChoiceField<V extends string>({ id, label, value, placeholder = 
                       <span className="min-w-0 truncate">{choice.label}</span>
                     </CommandItem>
                   ))}
-                </CommandList>
+                </PickerList>
                 {footer && (
-                  <>
-                    <div className="-mx-menu-pad my-menu-pad h-px bg-border" />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpen(false);
-                        footer.onSelect();
-                      }}
-                      className={cn(item, "flex w-full items-center text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted")}
-                    >
-                      <SlidersHorizontalIcon className="size-icon opacity-menu-icon" />
-                      <span className="min-w-0 truncate">{footer.label}</span>
-                    </button>
-                  </>
+                  <PickerFooterAction
+                    label={footer.label}
+                    icon={SlidersHorizontalIcon}
+                    touch={touch}
+                    onSelect={() => {
+                      setOpen(false);
+                      footer.onSelect();
+                    }}
+                  />
                 )}
-              </Command>
+              </PickerCommand>
             )}
           </PickerSurface>
         );

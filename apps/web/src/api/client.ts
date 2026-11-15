@@ -24,3 +24,8 @@ export async function apiRequest<T>(path: string, { method = "GET", body }: ApiR
   }
   return payload as T;
 }
+
+// What to show for a failed request: the api's own words, or `fallback` when the failure carries none.
+export function errorMessage(error: unknown, fallback = "Couldn't save."): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}

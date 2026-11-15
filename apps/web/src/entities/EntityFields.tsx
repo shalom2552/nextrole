@@ -6,9 +6,7 @@ import {
 } from "@jobtracker/shared";
 import { useId, useState } from "react";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { cn } from "@/lib/utils";
 import { inputName } from "../components/native-input";
-import { fieldGrid, wideField } from "./field-grid";
 import { webKindPart } from "./fields/kinds";
 
 type Errors = Partial<Record<string, string>>;
@@ -33,10 +31,6 @@ export function useEntityDraft(type: EntityType, fields: readonly FieldDefinitio
       setEdits((current) => ({ ...current, [key]: value }));
       setErrors(({ [key]: _, ...rest }) => rest);
     },
-    reset() {
-      setEdits({});
-      setErrors({});
-    },
     check(payload: EntityValues): EntityValues | null {
       const parsed = parseEntityValues(type, payload, "create");
       if (parsed.ok) return payload;
@@ -52,20 +46,18 @@ interface EntityFieldsProps {
   values: EntityValues;
   errors: Errors;
   onChange: (key: string, value: unknown) => void;
-  columns: 1 | 2;
 }
 
-export function EntityFields({ type, fields, values, errors, onChange, columns }: EntityFieldsProps) {
+export function EntityFields({ type, fields, values, errors, onChange }: EntityFieldsProps) {
   const idPrefix = useId();
   return (
-    <FieldGroup className={cn("gap-fields", columns === 2 && fieldGrid)}>
+    <FieldGroup className="gap-fields">
       {fields.map((field) => {
         const id = `${idPrefix}-${field.key}`;
         const error = errors[field.key];
-        const { Control, wide, placeholder } = webKindPart(field);
-        const spans = columns === 2 && wide;
+        const { Control, placeholder } = webKindPart(field);
         return (
-          <Field key={field.key} data-invalid={error ? true : undefined} className={cn("gap-label", spans && wideField)}>
+          <Field key={field.key} data-invalid={error ? true : undefined} className="gap-label">
             <FieldLabel htmlFor={id} className="text-field-label text-faint">
               {field.label}
             </FieldLabel>

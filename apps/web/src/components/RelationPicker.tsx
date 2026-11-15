@@ -1,14 +1,13 @@
 import { type EntityRecord, type EntityType, entityTitle, recordSubtitle } from "@jobtracker/shared";
-import { PlusIcon } from "lucide-react";
 import { type ReactElement, useState } from "react";
-import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
-import { cn } from "@/lib/utils";
+import { CommandItem } from "@/components/ui/command";
 import { webKindPart } from "../entities/fields/kinds";
 import { entityIcon } from "../entities/look";
 import { type RecordHit, useRecordSearch } from "../search/api";
 import { inputName } from "./native-input";
 import { PickerSearch } from "./picker/PickerSearch";
-import { PickerSurface, pickerItem, usePickerSheet } from "./picker/PickerSurface";
+import { PickerCommand, PickerCreateItem, PickerEmpty, PickerList, pickerItem } from "./picker/PickerMenu";
+import { PickerSurface, usePickerSheet } from "./picker/PickerSurface";
 
 interface RelationPickerProps {
   types: readonly EntityType[];
@@ -40,7 +39,7 @@ function RelationMenu({ types, label, exclude = [], touch, onPick, onCreate, clo
   const [search, setSearch] = useState("");
   const [active, setActive] = useState("");
   const found = useRecordSearch({ q: search, types });
-  const item = cn(pickerItem, touch && "min-h-picker-item-phone");
+  const item = pickerItem(touch);
 
   const allHits = found.data ?? [];
   const hits = allHits.filter((hit) => !exclude.includes(hit.record.id));
@@ -70,7 +69,7 @@ function RelationMenu({ types, label, exclude = [], touch, onPick, onCreate, clo
   }
 
   return (
-    <Command shouldFilter={false} value={highlighted} onValueChange={setActive} className="min-h-0 rounded-none! bg-transparent p-0">
+    <PickerCommand shouldFilter={false} value={highlighted} onValueChange={setActive}>
       <PickerSearch
         value={search}
         onValueChange={setSearch}
@@ -79,21 +78,14 @@ function RelationMenu({ types, label, exclude = [], touch, onPick, onCreate, clo
         placeholder={createType ? `Search or create ${createType.labels.singular.toLowerCase()}` : "Search"}
         touch={touch}
       />
-      <CommandList className={cn("min-h-0 scroll-py-0", !touch && "max-h-picker-list")}>
-        {!canCreate && found.current && <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>}
+      <PickerList touch={touch}>
+        {!canCreate && found.current && <PickerEmpty />}
         {hits.map((hit) => (
           <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} className={item} onSelect={() => pick(hit)} />
         ))}
-        {canCreate && createType && (
-          <CommandItem forceMount value="create" onSelect={create} className={cn(item, "text-primary-ink data-selected:text-primary-ink")}>
-            <PlusIcon className="size-icon opacity-menu-icon" />
-            <span className="min-w-0 truncate">
-              Create {createType.labels.singular.toLowerCase()} “{typed}”
-            </span>
-          </CommandItem>
-        )}
-      </CommandList>
-    </Command>
+        {canCreate && createType && <PickerCreateItem label={`Create ${createType.labels.singular.toLowerCase()} “${typed}”`} touch={touch} onSelect={create} />}
+      </PickerList>
+    </PickerCommand>
   );
 }
 

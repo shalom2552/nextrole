@@ -25,7 +25,8 @@ import {
   TextControl,
   UrlControl,
 } from "./controls";
-import { RelationCell, RelationControl, sameRecords } from "./relation";
+import { sameIds, sameJson } from "./equals";
+import { RelationCell, RelationControl } from "./relation";
 
 interface WebKindPart<K extends DeclaredFieldKind> {
   Control: FieldControl<K>;
@@ -36,16 +37,7 @@ interface WebKindPart<K extends DeclaredFieldKind> {
   equals: (a: unknown, b: unknown) => boolean;
 }
 
-const sameJson = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-
-// Chosen options are a set; the order they were picked in is no edit.
-function sameSet(a: unknown, b: unknown): boolean {
-  const left = Array.isArray(a) ? a : [];
-  const right = Array.isArray(b) ? b : [];
-  return left.length === right.length && left.every((item) => right.includes(item));
-}
-
-export const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
+const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   text: { Control: TextControl, saveOn: "commit", list: { Cell: TextCell, minWidth: 120 }, wide: false, equals: sameJson },
   longText: { Control: LongTextControl, saveOn: "commit", list: { Cell: TextCell, minWidth: 180 }, wide: true, equals: sameJson },
   richText: { Control: RichTextControl, saveOn: "commit", list: null, wide: true, equals: sameJson },
@@ -63,8 +55,8 @@ export const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   },
   phone: { Control: PhoneControl, saveOn: "commit", list: { Cell: ContactCell, minWidth: 120 }, wide: false, equals: sameJson },
   singleOption: { Control: SingleOptionControl, saveOn: "change", list: { Cell: OptionCell, minWidth: 120 }, wide: false, equals: sameJson },
-  multiOption: { Control: MultiOptionControl, saveOn: "change", list: { Cell: OptionCell, minWidth: 140 }, wide: false, equals: sameSet },
-  relation: { Control: RelationControl, saveOn: "change", list: { Cell: RelationCell, minWidth: 140 }, wide: false, equals: sameRecords },
+  multiOption: { Control: MultiOptionControl, saveOn: "change", list: { Cell: OptionCell, minWidth: 140 }, wide: false, equals: sameIds },
+  relation: { Control: RelationControl, saveOn: "change", list: { Cell: RelationCell, minWidth: 140 }, wide: false, equals: sameIds },
   labeledValues: { Control: LabeledValuesControl, saveOn: "commit", list: null, wide: true, equals: sameJson },
 };
 

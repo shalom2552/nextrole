@@ -1,6 +1,5 @@
 import { Trash2Icon } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { IconButton } from "./IconButton";
 
 interface RowDeleteButtonProps {
   label: string;
@@ -10,13 +9,15 @@ interface RowDeleteButtonProps {
 
 export function RowDeleteButton({ label, disabled, onClick }: RowDeleteButtonProps) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="hover:text-destructive! row-idle:invisible row-rest:opacity-idle" aria-label={`Delete ${label}`} disabled={disabled} onClick={onClick}>
-          <Trash2Icon />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>Delete</TooltipContent>
-    </Tooltip>
+    <IconButton
+      label={`Delete ${label}`}
+      tooltip="Delete"
+      icon={Trash2Icon}
+      size="icon-sm"
+      tone="default"
+      className="hover:text-destructive! row-idle:invisible row-rest:opacity-idle"
+      disabled={disabled}
+      onClick={onClick}
+    />
   );
 }

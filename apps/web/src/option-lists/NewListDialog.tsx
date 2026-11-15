@@ -6,6 +6,8 @@ import { inputName, nativeInput } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
 import { SettingRow } from "../components/SettingRow";
 import { useCreateList } from "./api";
+import { errorMessage } from "../api/client";
+import { ErrorText } from "../components/ErrorText";
 
 interface NewListDialogProps {
   open: boolean;
@@ -39,7 +41,7 @@ function NewListView({ onCreated, initialName = "" }: Pick<NewListDialogProps, "
       view.close();
       onCreated(data.id);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Couldn't create list.");
+      setError(errorMessage(failure, "Couldn't create list."));
     }
   }
 
@@ -81,9 +83,7 @@ function NewListView({ onCreated, initialName = "" }: Pick<NewListDialogProps, "
             }}
           />
           {error && (
-            <p id={errorId} role="alert" className="mt-label text-caption text-destructive">
-              {error}
-            </p>
+            <ErrorText id={errorId} className="mt-label">{error}</ErrorText>
           )}
         </SettingRow>
       </form>

@@ -1,12 +1,14 @@
 import type { Option, OptionListDefinition } from "@jobtracker/shared";
-import { ChevronDownIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
+import { SlidersHorizontalIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
-import { cn } from "@/lib/utils";
+import { CommandItem } from "@/components/ui/command";
+import { errorMessage } from "../api/client";
 import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
-import { PickerSurface, pickerItem, usePickerSheet } from "../components/picker/PickerSurface";
+import { PickerCommand, PickerCreateItem, PickerEmpty, PickerFooterAction, PickerList, pickerItem } from "../components/picker/PickerMenu";
+import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
+import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { useAddOption, useOptionList } from "./api";
 import { OptionListDialogView } from "./OptionListEditor";
@@ -65,23 +67,16 @@ export function OptionPicker(props: OptionPickerProps) {
   }
 
   const trigger = (
-    <button
-      type="button"
+    <PickerTrigger
       role="combobox"
-      data-slot="option-picker-trigger"
       id={id}
       aria-label={label}
       aria-describedby={describedBy}
       aria-expanded={open}
-      title={names || undefined}
-      className={cn(
-        "flex h-picker w-full min-w-0 items-center justify-between gap-icon-label rounded-item border border-input bg-background px-picker-x text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary-tint",
-        className,
-      )}
-    >
-      <span className={cn("min-w-0 truncate", !names && "text-faint")}>{names || placeholder}</span>
-      <ChevronDownIcon className="size-picker-chevron shrink-0" />
-    </button>
+      text={names}
+      placeholder={placeholder}
+      className={className}
+    />
   );
 
   return (
@@ -111,7 +106,7 @@ function PickerMenu(props: PickerMenuProps) {
   const addOption = useAddOption(definition);
   const stack = useDialogStack();
   const [search, setSearch] = useState("");
-  const item = cn(pickerItem, touch && "min-h-picker-item-phone");
+  const item = pickerItem(touch);
 
   const selected = props.multiple ? props.value : props.value ? [props.value] : [];
   const typed = search.trim();
@@ -133,7 +128,7 @@ function PickerMenu(props: PickerMenuProps) {
       setSearch("");
       choose(data.id);
     } catch (failure) {
-      toast.error(failure instanceof Error ? failure.message : "Couldn't add.");
+      toast.error(errorMessage(failure, "Couldn't add."));
     }
   }
 
@@ -143,7 +138,7 @@ function PickerMenu(props: PickerMenuProps) {
   }
 
   return (
-    <Command filter={matchesName} className="min-h-0 rounded-none! bg-transparent p-0">
+    <PickerCommand filter={matchesName}>
       <PickerSearch
         value={search}
         onValueChange={setSearch}
@@ -152,8 +147,8 @@ function PickerMenu(props: PickerMenuProps) {
         placeholder="Search or create"
         touch={touch}
       />
-      <CommandList className={cn("min-h-0 scroll-py-0", !touch && "max-h-picker-list")}>
-        {!canCreate && <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>}
+      <PickerList touch={touch}>
+        {!canCreate && <PickerEmpty />}
         {!props.multiple && search === "" && (
           <CommandItem value="none" data-checked={props.value === null} onSelect={() => choose(null)} className={item}>
             <span className="min-w-0 truncate text-faint">None</span>
@@ -171,28 +166,9 @@ function PickerMenu(props: PickerMenuProps) {
             <span className="min-w-0 truncate">{option.name}</span>
           </CommandItem>
         ))}
-        {canCreate && (
-          <CommandItem
-            forceMount
-            value="create"
-            onSelect={create}
-            disabled={addOption.isPending}
-            className={cn(item, "text-primary-ink data-selected:text-primary-ink")}
-          >
-            <PlusIcon className="size-icon opacity-menu-icon" />
-            <span className="min-w-0 truncate">Create “{typed}”</span>
-          </CommandItem>
-        )}
-      </CommandList>
-      <div className="-mx-menu-pad my-menu-pad h-px bg-border" />
-      <button
-        type="button"
-        onClick={edit}
-        className={cn(item, "flex w-full items-center text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted")}
-      >
-        <SlidersHorizontalIcon className="size-icon opacity-menu-icon" />
-        <span className="min-w-0 truncate">Edit list</span>
-      </button>
-    </Command>
+        {canCreate && <PickerCreateItem label={`Create “${typed}”`} touch={touch} disabled={addOption.isPending} onSelect={create} />}
+      </PickerList>
+      <PickerFooterAction label="Edit list" icon={SlidersHorizontalIcon} touch={touch} onSelect={edit} />
+    </PickerCommand>
   );
 }

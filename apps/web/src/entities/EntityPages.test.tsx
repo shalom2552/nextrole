@@ -676,7 +676,7 @@ test("a single relation shows its record, picks another by search and clears", a
   await openAcme();
 
   const trigger = await screen.findByRole("button", { name: "Partner" });
-  expect(trigger.textContent).toBe("Set Partner");
+  expect(trigger.textContent).toBe("Set partner");
   fireEvent.click(trigger);
   fireEvent.click(await screen.findByRole("option", { name: /Bootcamp/ }));
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [partner.id]: bootcamp.id } }]));

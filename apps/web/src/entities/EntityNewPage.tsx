@@ -10,6 +10,7 @@ import { EntityRecordView } from "./EntityDetailPage";
 import { useEntityDraft } from "./EntityFields";
 import type { SaveField } from "./EntityInlineField";
 import { listPath, newLabel, recordPath } from "./paths";
+import { errorMessage } from "../api/client";
 
 export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon: LucideIcon }) {
   const type = useResolvedType(builtIn);
@@ -34,7 +35,7 @@ export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon:
     try {
       id = (await create.mutateAsync(payload)).data.id;
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not create it.");
+      toast.error(errorMessage(error, "Couldn't create it."));
       return;
     }
     // The draft is saved, so the unsaved-changes guard has nothing to protect.
