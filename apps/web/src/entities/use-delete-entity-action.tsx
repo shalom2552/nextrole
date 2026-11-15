@@ -17,7 +17,7 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
   const [checking, setChecking] = useState(false);
 
   function deleteNow() {
-    remove.mutate(record.id, { onError: (error) => toast.error(error.message) });
+    remove.mutate(record.id);
   }
 
   async function start() {

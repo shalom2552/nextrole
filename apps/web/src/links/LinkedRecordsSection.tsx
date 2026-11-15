@@ -8,7 +8,6 @@ import {
 } from "@jobtracker/shared";
 import { PencilIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { InlineField } from "../components/InlineField";
@@ -40,7 +39,7 @@ export function LinkedRecordsSection({ of }: { of: LinksOf }) {
   function link(picked: LinkSide) {
     const sides =
       "contact" in of ? { contact: { id: of.contact }, organization: picked } : { contact: picked, organization: { id: of.organization } };
-    create.mutate(sides, { onError: (error) => toast.error(error.message) });
+    create.mutate(sides);
   }
 
   const singular = type.labels.singular.toLowerCase();
@@ -106,7 +105,7 @@ function EditLinkView({ row }: { row: ContactOrganizationLinkRow }) {
   }
 
   function unlink() {
-    remove.mutate(row.id, { onError: (error) => toast.error(error.message) });
+    remove.mutate(row.id);
     view.close();
   }
 

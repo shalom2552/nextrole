@@ -5,7 +5,7 @@ import { type ExternalToast, toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useSheetOpen } from "@/components/open-sheets";
 import { Toaster } from "@/components/ui/sonner";
-import { apiRequest } from "../api/client";
+import { apiRequest, errorMessage } from "../api/client";
 import { documentTheme } from "../theme";
 
 type UndoTarget = { kind: "change"; id: string } | { kind: "latest" };
@@ -33,7 +33,7 @@ function useUndo() {
       showToast("undone" in moved ? `Undone: ${moved.undone.label}` : `Redone: ${moved.redone.label}`);
       return queryClient.invalidateQueries();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorMessage(error, "Couldn't undo.")),
   });
 }
 
@@ -43,6 +43,9 @@ interface UndoableMutationOptions<Data, Variables> {
   undoable?: boolean | ((variables: Variables) => boolean);
   // Names the change in the toast; null shows no toast, undefined keeps the api's label.
   toastLabel?: (variables: Variables) => string | null | undefined;
+  // Toasts a failure, in these words when the api gave none. For writes sent with no one waiting on the answer (the
+  // sheet or row that sent it may be gone by then); a caller that awaits the write shows its failure itself.
+  errorToast?: string;
 }
 
 export function useUndoableMutation<Data, Variables>({
@@ -50,6 +53,7 @@ export function useUndoableMutation<Data, Variables>({
   onSuccess,
   undoable = false,
   toastLabel,
+  errorToast,
 }: UndoableMutationOptions<Data, Variables>) {
   const undo = useUndo();
   return useMutation({
@@ -82,6 +86,7 @@ export function useUndoableMutation<Data, Variables>({
       }
       return onSuccess?.(data);
     },
+    onError: errorToast === undefined ? undefined : (error) => toast.error(errorMessage(error, errorToast)),
   });
 }
 

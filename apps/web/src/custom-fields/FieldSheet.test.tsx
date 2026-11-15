@@ -140,6 +140,18 @@ test("deleting a field with values asks first, then closes the sheet and offers 
   await waitFor(() => expect(api.fetch.mock.calls.some(([url]) => /\/api\/changes\/.+\/undo/.test(String(url)))).toBe(true));
 });
 
+test("a delete that fails says so, though the sheet has closed", async () => {
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    init?.method === "DELETE" ? Response.json({ message: "The app is busy. Try again in a moment." }, { status: 503 }) : api.fetch(url, init),
+  );
+  const sheet = await openSheet("Notes to self");
+
+  fireEvent.click(within(sheet).getByRole("button", { name: "Delete field" }));
+
+  expect(await screen.findByText("The app is busy. Try again in a moment.")).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 test("an unused field is deleted without asking", async () => {
   const sheet = await openSheet("Notes to self");
 
@@ -299,12 +311,22 @@ test("a user list shows its name, not its id, in the type text and the undo toas
   expect((await screen.findAllByText("Select: Sources")).length).toBeGreaterThan(0);
 });
 
-test("a refused save shows the server's message and keeps the view", async () => {
+test("a refused type change that clears nothing shows the server's message at Type", async () => {
   api.refuse = { status: 409, message: "The field changed since the page was loaded. Reload and try again." };
   const sheet = await openSheet("Salary range");
   await pickType(sheet, "Long text");
 
-  fireEvent.click(await confirmButton("Change type"));
+  expect((await within(sheet).findAllByRole("alert")).map((alert) => alert.textContent)).toContain(api.refuse.message);
+  expect(screen.queryByRole("heading", { name: "Change type" })).toBeNull();
+});
+
+test("a refused save shows the server's message and keeps the view", async () => {
+  api.refuse = { status: 409, message: "The field changed since the page was loaded. Reload and try again." };
+  api.losses = () => [salary];
+  const sheet = await openSheet("Salary range");
+  await pickType(sheet, "Long text");
+
+  fireEvent.click(await confirmButton("Change and clear 1"));
 
   expect((await screen.findAllByRole("alert")).map((alert) => alert.textContent)).toContain(api.refuse.message);
   expect(screen.getByRole("heading", { name: "Change type" })).toBeDefined();

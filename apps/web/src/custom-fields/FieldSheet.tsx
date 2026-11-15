@@ -47,13 +47,16 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
   // Select needs a list and Relation a target first. Any other type saves at once unless values would clear (or the check fails), then the view shows.
   async function changeType(kind: CustomFieldKind): Promise<string | null> {
     if (kind !== "list" && kind !== "relation") {
-      try {
-        const lost = await previewCustomField(field.id, { kind });
-        if (lost.length === 0) {
+      // A failed check opens the view anyway: it checks again and shows why it failed.
+      const lost = await previewCustomField(field.id, { kind }).catch(() => null);
+      if (lost?.length === 0) {
+        try {
           await patch.mutateAsync({ id: field.id, patch: { kind }, name: field.label });
           return null;
+        } catch (failure) {
+          return errorMessage(failure);
         }
-      } catch {}
+      }
     }
     stack?.push({ title: "Change type", content: <ConvertView type={type} fieldId={field.id} kind={kind} /> });
     return null;
@@ -117,11 +120,11 @@ export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType;
   if (live && live !== shown) setShown(live);
   const field = live ?? shown;
 
-  async function erase() {
+  function erase() {
     if (!field) return;
     setConfirming(false);
     onClose();
-    await remove.mutateAsync(field.id).catch(() => {});
+    remove.mutate(field.id);
   }
 
   const gone = fieldId !== null && list.isSuccess && !live;
@@ -130,7 +133,7 @@ export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType;
     <>
       <ResponsiveDialog key={field?.id} side open={fieldId !== null} onOpenChange={(open) => !open && onClose()} title={field?.label ?? "Field"} autoFocus={false}>
         {field && !gone ? (
-          <FieldSheetBody type={type} field={field} onDelete={() => (field.filled > 0 ? setConfirming(true) : void erase())} />
+          <FieldSheetBody type={type} field={field} onDelete={() => (field.filled > 0 ? setConfirming(true) : erase())} />
         ) : (
           <DialogViewBody footer={<Button variant="outline" onClick={onClose}>Close</Button>}>
             <p className="text-body text-muted-foreground">This field was deleted.</p>
@@ -142,7 +145,7 @@ export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType;
         title={`Delete “${field?.label ?? "field"}”?`}
         body={`Its values on ${field?.filled ?? 0} ${(field?.filled ?? 0) === 1 ? "record" : "records"} will be deleted too.`}
         confirmLabel="Delete"
-        onConfirm={() => void erase()}
+        onConfirm={erase}
         onCancel={() => setConfirming(false)}
       />
     </>

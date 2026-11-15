@@ -144,3 +144,27 @@ test("Remove in the edit dialog unlinks the record and offers Undo", async () =>
   expect(await screen.findByRole("button", { name: "Undo" })).toBeDefined();
   expect(api.writes).toEqual([{ method: "DELETE", url: `/api/links/contact-organizations/${adaAtAcme.id}`, body: undefined }]);
 });
+
+function failWrites(method: string, message: string) {
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    init?.method === method ? Response.json({ message }, { status: 409 }) : api.fetch(url, init),
+  );
+}
+
+test("a link that fails says why", async () => {
+  failWrites("POST", "That Organization was deleted.");
+  renderSection({ contact: ada.id });
+  await pick("Search or create organization", "Glo", /Globex/);
+
+  expect(await screen.findByText("That Organization was deleted.")).toBeDefined();
+});
+
+test("a Remove that fails says why, though its dialog has closed", async () => {
+  failWrites("DELETE", "The link changed since the page was loaded.");
+  renderSection({ organization: acme.id });
+  const dialog = await openEdit("Ada Lovelace");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+
+  expect(await screen.findByText("The link changed since the page was loaded.")).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

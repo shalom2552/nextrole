@@ -32,6 +32,7 @@ export function useCreateContactOrganizationLink() {
         method: "POST",
         body: { ...sideBody("contact", contact), ...sideBody("organization", organization), ...(roleId !== undefined && { roleId }) },
       }),
+    errorToast: "Couldn't link it.",
     onSuccess: invalidate,
   });
 }
@@ -50,6 +51,7 @@ export function useRemoveContactOrganizationLink() {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<ContactOrganizationLink>>(`${url}/${id}`, { method: "DELETE" }),
     undoable: true,
+    errorToast: "Couldn't remove it.",
     onSuccess: invalidate,
   });
 }

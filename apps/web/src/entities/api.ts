@@ -57,6 +57,7 @@ export function useDeleteEntity(type: EntityType, onDeleted: () => Promise<unkno
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "DELETE" }),
     undoable: true,
+    errorToast: "Couldn't delete it.",
     onSuccess: async () => {
       await onDeleted();
       return invalidate();
