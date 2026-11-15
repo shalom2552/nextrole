@@ -16,7 +16,7 @@ import type { References } from "../db/references.js";
 import { updateChanged } from "../db/update.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
 import { mentions } from "../mentions/table.js";
-import { builtInOptions, type ListsContext, optionSource } from "../option-lists/parts.js";
+import { builtInOptions, holdOptions, type ListsContext, optionSource } from "../option-lists/parts.js";
 import { kindPart, type Row, sideTableKinds } from "./kinds.js";
 import type { Relations } from "./relations.js";
 import { type EntityRegistration, titleColumn } from "./registration.js";
@@ -194,14 +194,20 @@ export function createEntityStore(
         const ids = field.several ? (parsed.value as string[]) : [parsed.value as string];
         if (!(await relations.hold(tx, field.target as EntitySlug, ids))) throw new RelationGone();
       }
-      if (field.kind !== "singleOption" && field.kind !== "multiOption") continue;
-      if (isEmpty(parsed.value)) continue;
-      const ids = field.kind === "multiOption" ? (parsed.value as string[]) : [parsed.value as string];
-      const { table: options, scope } = optionSource(lists, field.list);
-      const found = await tx.select({ id: options.id }).from(options).where(and(inArray(options.id, ids), scope)).for("key share");
-      if (found.length !== ids.length) throw new OptionGone();
+      await holdPicked(tx, field, parsed.value);
     }
     return { set, cleared };
+  }
+
+  async function holdPicked(tx: JournalTx, field: FieldDefinition, value: unknown) {
+    if (field.kind !== "singleOption" && field.kind !== "multiOption") return;
+    const ids = Array.isArray(value) ? (value as string[]) : value === null ? [] : [value as string];
+    if (!(await holdOptions(tx, lists, field.list, ids))) throw new OptionGone();
+  }
+
+  // The built-in options the write picks, held before the record's row.
+  async function holdBuiltInOptions(tx: JournalTx, values: EntityValues) {
+    for (const field of type.fields) if (Object.hasOwn(values, field.key)) await holdPicked(tx, field, values[field.key]);
   }
 
   function customUpdate(custom: { set: Row; cleared: string[] }): SQL {
@@ -279,6 +285,7 @@ export function createEntityStore(
 
     async create(tx, values) {
       const custom = await customValues(tx, values);
+      await holdBuiltInOptions(tx, values);
       // Column values depend on the type's fields, so Drizzle cannot type them; parseEntityValues checked them.
       const [row] = (await tx
         .insert(table)
@@ -293,6 +300,7 @@ export function createEntityStore(
 
     async update(tx, id, values) {
       const custom = await customValues(tx, values);
+      await holdBuiltInOptions(tx, values);
       const written = await updateChanged(tx, table, id, { ...columnValues(values), ...(custom && { custom: customUpdate(custom) }) });
       if (!written) {
         const [found] = await tx.select({ id: table.id }).from(table).where(eq(table.id, id)).for("no key update");

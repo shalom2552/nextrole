@@ -1,5 +1,6 @@
 import { locationsList, type OptionListParts, optionLists, organizationKindsList, rolesList } from "@jobtracker/shared";
-import { eq, type SQL } from "drizzle-orm";
+import { and, eq, inArray, type SQL } from "drizzle-orm";
+import type { JournalTx } from "../journal/journal.js";
 import type { OptionListRegistration, OptionTable } from "./store.js";
 import { userListOptions } from "./user-tables.js";
 import { palette } from "./palette.js";
@@ -42,4 +43,13 @@ export function builtInOptions(lists: Lists, ref: string): OptionTable {
 export function optionSource(lists: Lists, ref: string): { table: OptionTable; scope: SQL | undefined } {
   const part = (lists as Readonly<Record<string, ApiOptionListPart | undefined>>)[ref];
   return part ? { table: part.table, scope: undefined } : { table: userListOptions, scope: eq(userListOptions.listId, ref) };
+}
+
+// Holds picked options until the write ends, so none is deleted under it; false when one is gone already. A write takes
+// this before it locks its own row: an option save holds the options, then moves the records off the one it deletes.
+export async function holdOptions(tx: JournalTx, lists: Lists, ref: string, ids: readonly string[]): Promise<boolean> {
+  if (ids.length === 0) return true;
+  const { table, scope } = optionSource(lists, ref);
+  const found = await tx.select({ id: table.id }).from(table).where(and(inArray(table.id, [...ids]), scope)).for("key share");
+  return found.length === new Set(ids).size;
 }

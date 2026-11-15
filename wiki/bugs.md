@@ -66,3 +66,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: record, link, settings, field and list updates always set `updated_at`, so the journal kept a change for a save of the values already stored (a toast "Edited ..." for nothing, and a second Ctrl+Z to reach the real last change).
 - Fix: `updateChanged` (`apps/api/src/db/update.ts`) writes only when a value differs from the row, compared in the UPDATE itself; those stores use it, so a no-op save answers `change: null` and keeps `updatedAt`.
+
+## B14 Editing a record's built-in option while another tab saved that list could deadlock into a server error
+Date: 2026-11-16 · Status: fixed
+- Cause: a record edit locked its row first and took the option's key share only in the UPDATE's foreign key check; an option save holds every option, then updates the records it moves. Each waited on the other until Postgres aborted one (40P01). Found by reading the lock order; the test reproduces it.
+- Fix: record writes hold every picked option, built-in or custom, before their row (`holdOptions`, `apps/api/src/option-lists/parts.ts`), so an edit waits for the save instead.

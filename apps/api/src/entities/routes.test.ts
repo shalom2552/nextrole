@@ -346,7 +346,7 @@ test("an undo that puts back a deleted option in a multi custom value leaves it 
 
 // An option save locks every option, then moves records off the one it deletes. A record edit that locks its row
 // before it checks the option it picks deadlocks with it.
-test.fails("1.6: a kind edit racing an option save that moves records is not a server error", async () => {
+test("a kind edit racing an option save that moves records is not a server error", async () => {
   const acme = await create({ name: "Acme", kind: kindId("Employer") });
 
   const response = await whileHeld(
@@ -360,7 +360,7 @@ test.fails("1.6: a kind edit racing an option save that moves records is not a s
     (tx) => tx.execute(sql`UPDATE organizations SET kind_id = ${kindId("Course")} WHERE kind_id = ${kindId("Employer")}`),
   );
 
-  expect([200, 409]).toContain(response.statusCode);
+  expect(response.statusCode, response.body).toBe(200);
 });
 
 test("a write waiting on a custom field that is deleted meanwhile is refused for a value and goes through for a clear", async () => {
