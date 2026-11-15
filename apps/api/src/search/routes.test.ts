@@ -198,3 +198,24 @@ test("a searchable custom field matches and ranks with the other fields; a numbe
   expect(titles(await search("?q=elixir"))).toEqual(["contacts:Elixir Fan", "organizations:Globex", "contacts:Hank"]);
   expect(await search("?q=4242")).toEqual([]);
 });
+
+test("an Organization matches on its Location's name", async () => {
+  await create("organizations", { name: "North", location: haifa });
+  await create("organizations", { name: "South", location: jaffa });
+
+  expect(titles(await search("?q=haif"))).toEqual(["organizations:North"]);
+});
+
+test.fails("1.3: a repeated q, types or limit is refused with a message", async () => {
+  for (const query of ["q=a&q=b", "types=contacts&types=organizations", "limit=1&limit=2"]) {
+    const response = await request("GET", `/api/search?${query}`);
+    expect(response.statusCode).toBe(400);
+    expect(response.json().message).toEqual(expect.any(String));
+  }
+});
+
+test.fails("1.2: a NUL in the term is searched without it, not a server error", async () => {
+  await create("organizations", { name: "Acme" });
+
+  expect(titles(await search("?q=ac%00me"))).toEqual(["organizations:Acme"]);
+});
