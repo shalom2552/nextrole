@@ -361,3 +361,19 @@ test.fails("1.6: a kind edit racing an option save that moves records is not a s
 
   expect([200, 409]).toContain(response.statusCode);
 });
+
+test("a write waiting on a custom field that is deleted meanwhile is refused for a value and goes through for a clear", async () => {
+  for (const [value, status] of [["Again", 409], ["", 200]] as const) {
+    const motto = await addField({ label: "Motto", kind: "text" });
+    const acme = await create({ name: "Acme" });
+
+    const response = await whileHeld(
+      testApp.database.db,
+      (tx) => tx.delete(customFieldDefinitions).where(eq(customFieldDefinitions.id, motto)),
+      () => request("PATCH", `/api/entities/organizations/${acme.id}`, { name: "Acme Ltd", [motto]: value }),
+    );
+
+    expect(response.statusCode, JSON.stringify(value)).toBe(status);
+    expect(await storedCustom(acme.id)).toEqual({});
+  }
+});
