@@ -15,6 +15,7 @@ import { readDefinitions } from "../custom-fields/store.js";
 import { merged } from "../custom-fields/values-sql.js";
 import type { References } from "../db/references.js";
 import { updateChanged } from "../db/update.js";
+import { Refusal } from "../errors.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
 import { mentions } from "../mentions/table.js";
 import { builtInOptions, holdOptions, type ListsContext, optionSource } from "../option-lists/parts.js";
@@ -23,19 +24,31 @@ import type { Relations } from "./relations.js";
 import { type EntityRegistration, titleColumn } from "./registration.js";
 import type { OptionLinkTable } from "./table.js";
 
-export class RecordGone extends Error {}
-
-
-export class OptionGone extends Error {
-  constructor() {
-    super("An option was deleted since this page was loaded. Reload and try again.");
+// Writes from a stale page: the record is gone, an option it picks was deleted, a record a relation value names is gone
+// or is not of the field's target type, or a custom field it names was deleted or changed.
+export class RecordGone extends Refusal {
+  constructor(message: string) {
+    super(404, message);
   }
 }
 
-export class FieldGone extends Error {}
+export class OptionGone extends Refusal {
+  constructor() {
+    super(409, "An option was deleted since this page was loaded. Reload and try again.");
+  }
+}
 
-// A record a relation value names is gone, or is not of the field's target type.
-export class RelationGone extends Error {}
+export class FieldGone extends Refusal {
+  constructor() {
+    super(409, "A field was deleted or changed since this page was loaded. Reload and try again.");
+  }
+}
+
+export class RelationGone extends Refusal {
+  constructor() {
+    super(409, "A linked record was deleted since this page was loaded, or is not of the right type. Reload and try again.");
+  }
+}
 
 export interface EntityStore {
   type: EntityType;
@@ -306,7 +319,7 @@ export function createEntityStore(
       const written = await updateChanged(tx, table, id, { ...columnValues(values), ...(custom && { custom: merged(custom.set, custom.cleared) }) });
       if (!written) {
         const [found] = await tx.select({ id: table.id }).from(table).where(eq(table.id, id)).for("no key update");
-        if (!found) throw new RecordGone();
+        if (!found) throw new RecordGone(`There is no such ${type.labels.singular}.`);
       }
       if ((await writeLinks(tx, id, values)) && !written) await tx.update(table).set({ updatedAt: sql`now()` } as never).where(eq(table.id, id));
       const record = await mustGet(tx, id);

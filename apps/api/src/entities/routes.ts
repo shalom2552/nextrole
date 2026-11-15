@@ -1,9 +1,8 @@
 import { type EntityRecord, entityTitle, isRecord, isUuid, parseEntityValues, type ResolvedEntityType } from "@jobtracker/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
-import { pgErrorCode, pgErrors } from "../db/errors.js";
 import type { Journal } from "../journal/journal.js";
-import { type EntityStore, FieldGone, OptionGone, RecordGone, RelationGone } from "./store.js";
+import { type EntityStore, FieldGone } from "./store.js";
 
 interface TypeParams {
   slug: string;
@@ -13,8 +12,6 @@ interface RecordParams extends TypeParams {
   id: string;
 }
 
-const relationGone = "A linked record was deleted since this page was loaded, or is not of the right type. Reload and try again.";
-const fieldGone = "A field was deleted or changed since this page was loaded. Reload and try again.";
 
 // Custom field keys are definition ids, so an unknown id is a field deleted since the page loaded, not a typo.
 function namesGoneField(type: ResolvedEntityType, body: unknown): boolean {
@@ -46,23 +43,6 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return `${verb} ${store.type.labels.singular} “${entityTitle(store.type, record.values)}”`;
   }
 
-  // Writes from a stale page: the record is gone (404), a row it keeps was removed (409), an option it picks
-  // was deleted (409; options are the only foreign keys a record write sets outside the record, custom option
-  // values are checked by the store), a record a relation points at was deleted (409), or a custom field it names
-  // was deleted or changed (409).
-  async function refusingStale<T>(reply: FastifyReply, singular: string, write: () => Promise<T>) {
-    try {
-      return await write();
-    } catch (error) {
-      if (error instanceof RecordGone) return reply.code(404).send({ message: `There is no such ${singular}.` });
-      if (error instanceof OptionGone) return reply.code(409).send({ message: error.message });
-      if (error instanceof RelationGone) return reply.code(409).send({ message: relationGone });
-      if (error instanceof FieldGone) return reply.code(409).send({ message: fieldGone });
-      if (pgErrorCode(error) === pgErrors.foreignKeyViolation) return reply.code(409).send({ message: new OptionGone().message });
-      throw error;
-    }
-  }
-
   return async (app: FastifyInstance) => {
     app.get<{ Params: TypeParams }>("/api/entities/:slug", async (request, reply) => {
       const store = find(request.params.slug, reply);
@@ -73,11 +53,11 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const store = find(request.params.slug, reply);
       if (!store) return reply;
       const type = await store.resolve(db);
-      if (namesGoneField(type, request.body)) return reply.code(409).send({ message: fieldGone });
+      if (namesGoneField(type, request.body)) throw new FieldGone();
       const parsed = parseEntityValues(type, request.body, "create");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       const values = parsed.value;
-      return refusingStale(reply, store.type.labels.singular, () => journal.record(label("Added", store, { values }), (tx) => store.create(tx, values)));
+      return journal.record(label("Added", store, { values }), (tx) => store.create(tx, values));
     });
 
     app.get<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request, reply) => {
@@ -90,12 +70,12 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       if (!found) return reply;
       const { store, record } = found;
       const type = await store.resolve(db);
-      if (namesGoneField(type, request.body)) return reply.code(409).send({ message: fieldGone });
+      if (namesGoneField(type, request.body)) throw new FieldGone();
       const parsed = parseEntityValues(type, request.body, "update");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       const values = parsed.value;
       const next = { values: { ...record.values, ...values } };
-      return refusingStale(reply, store.type.labels.singular, () => journal.record(label("Edited", store, next), (tx) => store.update(tx, record.id, values)));
+      return journal.record(label("Edited", store, next), (tx) => store.update(tx, record.id, values));
     });
 
     app.delete<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request, reply) => {

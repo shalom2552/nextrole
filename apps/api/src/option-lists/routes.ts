@@ -8,9 +8,10 @@ import {
 } from "@jobtracker/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
-import { pgErrorCode, pgErrors } from "../db/errors.js";
+import { pgErrors } from "../db/errors.js";
+import { refusingViolations } from "../errors.js";
 import type { Journal } from "../journal/journal.js";
-import { OptionListRefusal, type OptionListStore } from "./store.js";
+import type { OptionListStore } from "./store.js";
 import type { UserListStore } from "./user-lists.js";
 
 interface ListParams {
@@ -44,15 +45,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
     return list;
   }
 
-  async function refusing<T>(reply: FastifyReply, write: () => Promise<T>, uniqueMessage: string) {
-    try {
-      return await write();
-    } catch (error) {
-      if (error instanceof OptionListRefusal) return reply.code(error.status).send({ message: error.message });
-      if (pgErrorCode(error) === pgErrors.uniqueViolation) return reply.code(409).send({ message: uniqueMessage });
-      throw error;
-    }
-  }
+  const refusing = <T>(uniqueMessage: string, write: () => Promise<T>) => refusingViolations({ [pgErrors.uniqueViolation]: uniqueMessage }, write);
 
   // A save that deletes is named by what it deletes, so its toast says what Undo brings back.
   async function saveLabel(store: OptionListStore, deleted: readonly string[]): Promise<string> {
@@ -69,7 +62,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
     app.post("/api/option-lists", async (request, reply) => {
       const draft = parseUserListCreate(request.body);
       if (!draft.ok) return reply.code(400).send({ message: draft.message });
-      return refusing(reply, () => journal.record(`Added list “${draft.value.title}”`, (tx) => userLists.create(tx, draft.value)), listTitleTaken);
+      return refusing(listTitleTaken, () => journal.record(`Added list “${draft.value.title}”`, (tx) => userLists.create(tx, draft.value)));
     });
 
     app.patch<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {
@@ -77,17 +70,15 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
       if (!list) return reply;
       const patch = parseUserListPatch(request.body);
       if (!patch.ok) return reply.code(400).send({ message: patch.message });
-      return refusing(
-        reply,
-        () => journal.record(`Edited list “${patch.value.title ?? list.title}”`, (tx) => userLists.update(tx, list.id, patch.value)),
-        listTitleTaken,
+      return refusing(listTitleTaken, () =>
+        journal.record(`Edited list “${patch.value.title ?? list.title}”`, (tx) => userLists.update(tx, list.id, patch.value)),
       );
     });
 
     app.delete<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {
       const list = await findUserList(request.params.slug, reply, "deleted");
       if (!list) return reply;
-      return refusing(reply, () => journal.record(`Deleted list “${list.title}”`, (tx) => userLists.remove(tx, list.id)), listTitleTaken);
+      return journal.record(`Deleted list “${list.title}”`, (tx) => userLists.remove(tx, list.id));
     });
 
     app.get<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {
@@ -102,10 +93,8 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
       const name = parseOptionName(store.definition, request.body);
       if (!name.ok) return reply.code(400).send({ message: name.message });
       const singular = labels.singular.toLowerCase();
-      return refusing(
-        reply,
-        () => journal.record(`Added “${name.value}”`, (tx) => store.add(tx, name.value)),
-        `${article(singular)} ${singular} named “${name.value}” exists.`,
+      return refusing(`${article(singular)} ${singular} named “${name.value}” exists.`, () =>
+        journal.record(`Added “${name.value}”`, (tx) => store.add(tx, name.value)),
       );
     });
 
@@ -115,10 +104,8 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
       const save = parseOptionListSave(store.definition, request.body);
       if (!save.ok) return reply.code(400).send({ message: save.message });
       const label = await saveLabel(store, save.value.deleted);
-      return refusing(
-        reply,
-        () => journal.record(label, (tx) => store.save(tx, save.value)),
-        `${store.definition.title} changed since it was loaded. Reload and try again.`,
+      return refusing(`${store.definition.title} changed since it was loaded. Reload and try again.`, () =>
+        journal.record(label, (tx) => store.save(tx, save.value)),
       );
     });
 

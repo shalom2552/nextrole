@@ -51,6 +51,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - Frontend conventions (nav lists, `.browser/` scratch): docs/agents/development.md "UI" and "Browser checks".
 - Entity-type registry, its api and web parts, and `baseColumns()` on every table: docs/agents/development.md "Entity types" and "Migrations".
 - Settings, undo and web server data: docs/agents/development.md "Settings", "Change journal (undo)" and "Server data (web)".
+- Api refusals are thrown as a `Refusal` (status, message, optional field errors) where the reason is known, and `answerErrors` answers them; a Postgres constraint refusal is translated with `refusingViolations` (`apps/api/src/errors.ts`). Per-route catch blocks drifted and missed cases (2026-11-16).
 - Api updates of a row go through `updateChanged` (`apps/api/src/db/update.ts`), so a save that changes nothing makes no undo step; raw SQL that must keep `updatedAt` says why.
 
 ## Environment

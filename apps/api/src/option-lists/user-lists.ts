@@ -11,9 +11,10 @@ import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import type { References } from "../db/references.js";
 import { updateChanged } from "../db/update.js";
+import { Refusal } from "../errors.js";
 import type { EntityRegistration } from "../entities/registration.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
-import { createOptionListStore, listGone, OptionListRefusal, type OptionListStore, type OptionTable } from "./store.js";
+import { createOptionListStore, listGone, type OptionListStore, type OptionTable } from "./store.js";
 import { userListOptions, userLists } from "./user-tables.js";
 
 export interface UserListStore {
@@ -34,7 +35,7 @@ interface StoreContext {
   entities: readonly EntityRegistration[];
 }
 
-const gone = () => new OptionListRefusal(404, listGone);
+const gone = () => new Refusal(404, listGone);
 
 const toList = ({ id, title }: typeof userLists.$inferSelect): UserOptionList => ({ id, title });
 
@@ -49,7 +50,7 @@ export function createUserListStore(context: StoreContext): UserListStore {
       .select({ id: userLists.id })
       .from(userLists)
       .where(and(sql`lower(${userLists.title}) = lower(${title})`, ownId ? ne(userLists.id, ownId) : undefined));
-    if (taken) throw new OptionListRefusal(409, listTitleTaken);
+    if (taken) throw new Refusal(409, listTitleTaken);
   }
 
   return {
@@ -107,7 +108,7 @@ export function createUserListStore(context: StoreContext): UserListStore {
           const type = entityTypeOf(field.entityType);
           return type ? `${field.label} (${type.labels.plural})` : field.label;
         });
-        throw new OptionListRefusal(409, `Couldn’t delete “${list.title}”: used by ${names.join(", ")}.`);
+        throw new Refusal(409, `Couldn’t delete “${list.title}”: used by ${names.join(", ")}.`);
       }
       await tx.delete(userLists).where(eq(userLists.id, id));
       return list;

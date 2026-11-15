@@ -9,11 +9,11 @@ import {
 } from "@jobtracker/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../../db/database.js";
-import { pgErrorCode, pgErrors } from "../../db/errors.js";
-import { OptionGone, RecordGone } from "../../entities/store.js";
+import { pgErrors } from "../../db/errors.js";
+import { refusingViolations } from "../../errors.js";
 import type { Journal, JournalTx } from "../../journal/journal.js";
 import { queryOf } from "../../query.js";
-import type { ContactOrganizationLinkStore } from "./store.js";
+import { type ContactOrganizationLinkStore, linkGone } from "./store.js";
 
 interface ListQuery {
   contact?: string;
@@ -26,7 +26,6 @@ interface LinkParams {
 
 const url = "/api/links/contact-organizations";
 const recordGone = "A record was deleted since this page was loaded. Reload and try again.";
-const linkGone = "There is no such link.";
 
 type Titles = Record<LinkSideName, string>;
 
@@ -66,20 +65,15 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
     return (await sides[side].create(tx, values.value)).id;
   }
 
-  // Writes from a stale page: the link is gone (404), its Role was deleted (409), or a record it points at was deleted
-  // (409).
-  async function refusingStale<T>(reply: FastifyReply, titles: Titles, write: () => Promise<T>) {
-    try {
-      return await write();
-    } catch (error) {
-      if (error instanceof RecordGone) return reply.code(404).send({ message: linkGone });
-      if (error instanceof OptionGone) return reply.code(409).send({ message: error.message });
-      if (pgErrorCode(error) === pgErrors.foreignKeyViolation) return reply.code(409).send({ message: recordGone });
-      if (pgErrorCode(error) === pgErrors.uniqueViolation) {
-        return reply.code(409).send({ message: `${quoted("contact", titles.contact)} is already linked to ${quoted("organization", titles.organization)}.` });
-      }
-      throw error;
-    }
+  // A record the link points at was deleted since the page loaded, or the two are linked already.
+  function refusingStale<T>(titles: Titles, write: () => Promise<T>) {
+    return refusingViolations(
+      {
+        [pgErrors.foreignKeyViolation]: recordGone,
+        [pgErrors.uniqueViolation]: `${quoted("contact", titles.contact)} is already linked to ${quoted("organization", titles.organization)}.`,
+      },
+      write,
+    );
   }
 
   return async (app: FastifyInstance) => {
@@ -101,7 +95,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
       if (contactTitle === undefined || organizationTitle === undefined) return reply.code(409).send({ message: recordGone });
       const titles = { contact: contactTitle, organization: organizationTitle };
       const label = `Linked ${quoted("contact", titles.contact)} to ${quoted("organization", titles.organization)}`;
-      return refusingStale(reply, titles, () =>
+      return refusingStale(titles, () =>
         journal.record(label, async (tx) =>
           store.create(tx, { contactId: await sideId(tx, "contact", contact), organizationId: await sideId(tx, "organization", organization), ...fields }),
         ),
@@ -115,7 +109,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message });
       const { link, titles } = found;
       const label = `Edited link of ${quoted("contact", titles.contact)} to ${quoted("organization", titles.organization)}`;
-      return refusingStale(reply, titles, () => journal.record(label, (tx) => store.update(tx, link.id, parsed.value)));
+      return refusingStale(titles, () => journal.record(label, (tx) => store.update(tx, link.id, parsed.value)));
     });
 
     app.delete<{ Params: LinkParams }>(`${url}/:id`, async (request, reply) => {
@@ -123,7 +117,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
       if (!found) return reply;
       const { link, titles } = found;
       const label = `Unlinked ${quoted("contact", titles.contact)} from ${quoted("organization", titles.organization)}`;
-      return refusingStale(reply, titles, () => journal.record(label, (tx) => store.remove(tx, link.id)));
+      return refusingStale(titles, () => journal.record(label, (tx) => store.remove(tx, link.id)));
     });
   };
 }

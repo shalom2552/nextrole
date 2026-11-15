@@ -2,6 +2,7 @@ import {
   type CustomFieldDefinition,
   type EntitySlug,
   entityTypeOf,
+  type FieldErrors,
   isBuiltInList,
   isNewList,
   isRecord,
@@ -15,60 +16,37 @@ import {
 } from "@jobtracker/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
-import { pgErrorCode, pgErrorConstraint, pgErrors } from "../db/errors.js";
+import { pgErrors } from "../db/errors.js";
+import { Refusal, refusingViolations } from "../errors.js";
 import type { Journal, JournalTx } from "../journal/journal.js";
-import { OptionListRefusal } from "../option-lists/store.js";
 import type { UserListStore } from "../option-lists/user-lists.js";
 import { queryOf } from "../query.js";
-import { type CustomFieldStore, CustomFieldGone, type ExpectedLoss, LossesChanged, OrderStale } from "./store.js";
+import { type CustomFieldStore, CustomFieldGone, type ExpectedLoss } from "./store.js";
 
 interface IdParams {
   id: string;
 }
 
-const gone = "This field was deleted. Reload the page.";
 const pickType = "Pick a record type.";
 
-class PatchInvalid extends Error {
-  readonly errors: Partial<Record<string, string>>;
-
-  constructor({ message, errors }: { message: string; errors: Partial<Record<string, string>> }) {
-    super(message);
-    this.errors = errors;
-  }
-}
+const invalid = ({ message, errors }: { message: string; errors: FieldErrors }) => new Refusal(400, message, errors);
 
 const isLossList = (value: unknown): value is ExpectedLoss[] =>
   Array.isArray(value) &&
   value.every((loss) => isRecord(loss) && typeof loss.id === "string" && typeof loss.value === "string");
 
-const plural = (count: number) => (count === 1 ? "1 value" : `${count} values`);
-
 export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: UserListStore, journal: Journal) {
-  async function refusing<T>(reply: FastifyReply, write: () => Promise<T>) {
-    try {
-      return await write();
-    } catch (error) {
-      if (error instanceof CustomFieldGone) return reply.code(404).send({ message: gone });
-      if (error instanceof PatchInvalid) return reply.code(400).send({ message: error.message, errors: error.errors });
-      if (error instanceof OptionListRefusal) return reply.code(error.status).send({ message: error.message, errors: { list: error.message } });
-      if (error instanceof LossesChanged) {
-        return reply.code(409).send({
-          message: `Values changed. This change would now clear ${plural(error.lost)}. Review and try again.`,
-        });
-      }
-      if (error instanceof OrderStale) {
-        return reply.code(409).send({ message: "Fields changed elsewhere. Reload the page." });
-      }
-      if (pgErrorCode(error) === pgErrors.uniqueViolation) {
-        if (pgErrorConstraint(error) === "user_lists_title_unique") {
-          return reply.code(409).send({ message: listTitleTaken, errors: { list: listTitleTaken } });
-        }
-        return reply.code(409).send({ message: "A field with this name exists." });
-      }
-      throw error;
-    }
-  }
+  // A field name taken meanwhile, or the title of the new list it makes.
+  const refusing = <T>(write: () => Promise<T>) =>
+    refusingViolations(
+      {
+        [pgErrors.uniqueViolation]: (constraint) =>
+          constraint === "user_lists_title_unique"
+            ? new Refusal(409, listTitleTaken, { list: listTitleTaken })
+            : new Refusal(409, "A field with this name exists."),
+      },
+      write,
+    );
 
   // Beside the patch, the body carries the user's zone (a kind or settings change reads dates in it) and, on a PATCH,
   // the losses the preview showed: absent means none.
@@ -95,11 +73,17 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   async function listRef(tx: JournalTx, list: ListChoice, seed: () => Promise<string[]>): Promise<OptionListRef> {
     if (!isNewList(list)) {
       if (isBuiltInList(list) || (await userLists.hold(tx, list))) return list;
-      throw new PatchInvalid({ message: "Pick a list.", errors: { list: "Pick a list." } });
+      throw invalid({ message: "Pick a list.", errors: { list: "Pick a list." } });
     }
-    const created = await userLists.create(tx, { title: list.new });
-    await userLists.options(created).seed(tx, await seed());
-    return created.id;
+    try {
+      const created = await userLists.create(tx, { title: list.new });
+      await userLists.options(created).seed(tx, await seed());
+      return created.id;
+    } catch (error) {
+      // The new list's refusal (its title taken, an empty Palette) belongs to the list control.
+      if (error instanceof Refusal && !error.errors) throw new Refusal(error.status, error.message, { list: error.message });
+      throw error;
+    }
   }
 
   async function findDefinition(params: IdParams, reply: FastifyReply): Promise<CustomFieldDefinition | undefined> {
@@ -121,7 +105,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       if (!type) return reply.code(400).send({ message: pickType, errors: { entityType: pickType } });
       const parsed = parseCustomFieldCreate(type, await store.list(db), draft);
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      return refusing(reply, async () => {
+      return refusing(async () => {
         const draft = parsed.value;
         const written = await journal.record(`Added field “${draft.label}”`, async (tx) =>
           store.create(
@@ -140,16 +124,16 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       const body = splitBody(reply, request.body);
       if (!body) return reply;
       const { patch, timeZone, lost } = body;
-      return refusing(reply, async () => {
+      return refusing(async () => {
         const first = await parsePatch(db, loaded, patch);
-        if (!first.ok) throw new PatchInvalid(first);
+        if (!first.ok) throw invalid(first);
         // Parsed again against the row as locked: a change that landed since the first read must not be undone or
         // converted from the wrong kind.
         const written = await journal.record(`Edited field “${first.value.label}”`, async (tx) => {
           const current = await store.lock(tx, loaded.id);
           if (!current) throw new CustomFieldGone();
           const parsed = await parsePatch(tx, current, patch);
-          if (!parsed.ok) throw new PatchInvalid(parsed);
+          if (!parsed.ok) throw invalid(parsed);
           const value = parsed.value;
           // Lock order: the field (above), then the list, its options, then the records convert rewrites.
           const next =
@@ -171,9 +155,9 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       if (!current) return reply;
       const body = splitBody(reply, request.body);
       if (!body) return reply;
-      return refusing(reply, async () => {
+      return refusing(async () => {
         const parsed = await parsePatch(db, current, body.patch);
-        if (!parsed.ok) throw new PatchInvalid(parsed);
+        if (!parsed.ok) throw invalid(parsed);
         return { lost: await store.losses(db, current, parsed.value, body.timeZone) };
       });
     });
@@ -186,7 +170,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string" && isUuid(id))) {
         return reply.code(400).send({ message: "ids must be a list of field ids." });
       }
-      return refusing(reply, async () => {
+      return refusing(async () => {
         const written = await journal.record(`Reordered ${type.labels.singular.toLowerCase()} fields`, (tx) =>
           store.reorder(tx, type.slug, ids as string[]),
         );
@@ -197,7 +181,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
     app.delete<{ Params: IdParams }>("/api/custom-fields/:id", async (request, reply) => {
       const current = await findDefinition(request.params, reply);
       if (!current) return reply;
-      return refusing(reply, async () => {
+      return refusing(async () => {
         const written = await journal.record(`Deleted field “${current.label}”`, (tx) => store.remove(tx, current.id));
         return { ...written, data: current };
       });

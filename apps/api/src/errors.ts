@@ -1,8 +1,35 @@
+import type { FieldErrors } from "@jobtracker/shared";
 import type { FastifyInstance, FastifyServerOptions } from "fastify";
-import { busyErrors, pgErrorCode } from "./db/errors.js";
+import { busyErrors, pgErrorCode, pgErrorConstraint } from "./db/errors.js";
 
 export const serverError = "Something went wrong. Try again.";
 const busy = "The app is busy. Try again in a moment.";
+
+// A request that cannot be done as asked: the store or route that knows why throws one, and the error handler answers
+// it as `{ message, errors? }` with its status.
+export class Refusal extends Error {
+  constructor(
+    readonly status: 400 | 403 | 404 | 409,
+    message: string,
+    readonly errors?: FieldErrors,
+  ) {
+    super(message);
+  }
+}
+
+// What a Postgres constraint refusal means to this write, by error code: a message (409), or a Refusal built from
+// the constraint's name.
+type Violations = Partial<Record<string, string | ((constraint: string | undefined) => Refusal)>>;
+
+export async function refusingViolations<T>(violations: Violations, write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    const meaning = violations[pgErrorCode(error) ?? ""];
+    if (meaning === undefined) throw error;
+    throw typeof meaning === "string" ? new Refusal(409, meaning) : meaning(pgErrorConstraint(error));
+  }
+}
 
 function statusOf(error: unknown): number {
   const status = error instanceof Error && "statusCode" in error ? error.statusCode : undefined;
@@ -13,11 +40,14 @@ function statusOf(error: unknown): number {
 export const schemaErrorFormatter: NonNullable<FastifyServerOptions["schemaErrorFormatter"]> = (errors) =>
   new Error(errors.map((error) => `${error.instancePath.slice(1).replaceAll("/", ".") || "The request"} ${error.message}.`).join(" "));
 
-// Every error answer is `{ message }`. Fastify's own client errors (bad JSON, a body too large, a wrong content type)
-// keep their words. Anything else is a bug or an outage: the log gets the error and the client a plain sentence, since
-// a database error's message holds the SQL and its values.
+// Every error answer is `{ message, errors? }`. Refusals and Fastify's own client errors (bad JSON, a body too large, a
+// wrong content type) keep their words. Anything else is a bug or an outage: the log gets the error and the client a
+// plain sentence, since a database error's message holds the SQL and its values.
 export function answerErrors(app: FastifyInstance) {
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof Refusal) {
+      return reply.code(error.status).send({ message: error.message, ...(error.errors && { errors: error.errors }) });
+    }
     const status = statusOf(error);
     if (status < 500 && error instanceof Error) return reply.code(status).send({ message: error.message });
     request.log.error({ err: error }, "request failed");

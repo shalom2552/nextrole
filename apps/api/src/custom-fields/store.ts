@@ -14,6 +14,7 @@ import {
 } from "@jobtracker/shared";
 import { and, asc, eq, max, sql } from "drizzle-orm";
 import { updateChanged } from "../db/update.js";
+import { Refusal } from "../errors.js";
 import { type EntityRegistration, recordsTable, registrationOf, titleColumn } from "../entities/registration.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { type ApiOptionListPart, optionSource } from "../option-lists/parts.js";
@@ -24,12 +25,24 @@ type FilledField = CustomFieldDefinition & { filled: number };
 
 type Row = typeof table.$inferSelect;
 
-export class CustomFieldGone extends Error {}
-export class OrderStale extends Error {}
+export class CustomFieldGone extends Refusal {
+  constructor() {
+    super(404, "This field was deleted. Reload the page.");
+  }
+}
+
+export class OrderStale extends Refusal {
+  constructor() {
+    super(409, "Fields changed elsewhere. Reload the page.");
+  }
+}
+
+const plural = (count: number) => (count === 1 ? "1 value" : `${count} values`);
+
 // What a change would clear differs from what the client was shown.
-export class LossesChanged extends Error {
-  constructor(readonly lost: number) {
-    super("losses changed");
+export class LossesChanged extends Refusal {
+  constructor(lost: number) {
+    super(409, `Values changed. This change would now clear ${plural(lost)}. Review and try again.`);
   }
 }
 

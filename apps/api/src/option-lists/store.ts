@@ -15,6 +15,7 @@ import { holds, replaced, stripped } from "../custom-fields/values-sql.js";
 import { type EntityRegistration, recordsTable } from "../entities/registration.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
 import type { References } from "../db/references.js";
+import { Refusal } from "../errors.js";
 
 export type OptionTable = PgTable & { id: PgColumn; name: PgColumn; position: PgColumn; color: PgColumn };
 
@@ -35,15 +36,6 @@ interface ListScope {
 
 export const listGone = "This list was deleted. Reload the page.";
 const paletteEmpty = "Add a color to the Palette first.";
-
-export class OptionListRefusal extends Error {
-  constructor(
-    readonly status: 404 | 409,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 export interface OptionListStore {
   definition: OptionListDefinition;
@@ -88,7 +80,7 @@ export function createOptionListStore(
   }
 
   async function hold(tx: JournalTx) {
-    if (scope && !(await scope.hold(tx))) throw new OptionListRefusal(404, listGone);
+    if (scope && !(await scope.hold(tx))) throw new Refusal(404, listGone);
   }
 
   // A list's columns depend on its extras, so Drizzle cannot type these values; parseOptionListSave checked them.
@@ -129,7 +121,7 @@ export function createOptionListStore(
     const colors = definition.color === "own" ? [] : await paletteIds(tx);
     const added = names.map((name, index) => {
       const color = definition.color === "own" ? newColorHex : nextColor(colors, (last?.options ?? 0) + index);
-      if (!color) throw new OptionListRefusal(409, paletteEmpty);
+      if (!color) throw new Refusal(409, paletteEmpty);
       return values({ name, color, extras: extrasDefaults(definition) }, start + index);
     });
     return ((await insert(tx, added)) as Row[]).map(toOption);
@@ -139,7 +131,7 @@ export function createOptionListStore(
     if (definition.color === "own") return;
     const known = new Set(await paletteIds(tx));
     if (options.some((option) => !known.has(option.color))) {
-      throw new OptionListRefusal(409, "A color was deleted from the Palette since this list was loaded. Reload and try again.");
+      throw new Refusal(409, "A color was deleted from the Palette since this list was loaded. Reload and try again.");
     }
   }
 
@@ -182,7 +174,7 @@ export function createOptionListStore(
     for (const row of deleted) {
       if (cleared.includes(row.id)) {
         if (!references.clearable(table)) {
-          throw new OptionListRefusal(409, `${definition.labels.singular} “${row.name}” can't be cleared from records. Choose what replaces it.`);
+          throw new Refusal(409, `${definition.labels.singular} “${row.name}” can't be cleared from records. Choose what replaces it.`);
         }
         await references.clear(tx, table, row.id);
         await clearCustom(tx, row.id);
@@ -191,7 +183,7 @@ export function createOptionListStore(
       const used = (await references.count(tx, table, row.id)) + (await countCustom(tx, row.id));
       const replacement = replacements[row.id];
       if (used > 0 && !replacement) {
-        throw new OptionListRefusal(
+        throw new Refusal(
           409,
           `${definition.labels.singular} “${row.name}” is used by ${usageText(used)}. Choose what replaces it.`,
         );
@@ -239,10 +231,10 @@ export function createOptionListStore(
       const byId = new Map(current.map((row) => [row.id, row]));
       const kept = new Set(options.flatMap((option) => (option.id ? [option.id] : [])));
       if ([...kept, ...deleted].some((id) => !byId.has(id))) {
-        throw new OptionListRefusal(409, `Some ${plural} were deleted since this list was loaded. Reload and try again.`);
+        throw new Refusal(409, `Some ${plural} were deleted since this list was loaded. Reload and try again.`);
       }
       if (current.some((row) => !kept.has(row.id) && !deleted.includes(row.id))) {
-        throw new OptionListRefusal(409, `Some ${plural} were added since this list was loaded. Reload and try again.`);
+        throw new Refusal(409, `Some ${plural} were added since this list was loaded. Reload and try again.`);
       }
 
       await deleteOptions(

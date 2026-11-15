@@ -20,6 +20,8 @@ import type { JournalDb, JournalReader, JournalTx } from "../../journal/journal.
 import { holdOptions, type ListsContext, optionSource, roles } from "../../option-lists/parts.js";
 import { contactOrganizationLinks as links } from "./table.js";
 
+export const linkGone = "There is no such link.";
+
 type NewLink = Pick<ContactOrganizationLink, "contactId" | "organizationId"> & LinkFields;
 
 export interface ContactOrganizationLinkStore {
@@ -79,7 +81,7 @@ export function createContactOrganizationLinkStore(sides: Record<LinkSideName, E
 
   async function written(tx: JournalTx, id: string | undefined): Promise<ContactOrganizationLink> {
     const link = id === undefined ? undefined : await get(tx, id);
-    if (!link) throw new RecordGone();
+    if (!link) throw new RecordGone(linkGone);
     return link;
   }
 
