@@ -257,3 +257,35 @@ test("text to Select with an existing list clears the values not in it, as the p
   expect(await customOf(b.id)).toEqual({});
   expect(await allLists()).toHaveLength(1);
 });
+
+test("a quick-add or save on a list deleted meanwhile is not found and writes nothing", async () => {
+  for (const write of [
+    (id: string) => inject("POST", `/api/option-lists/${id}`, { name: "Remote" }),
+    (id: string) => inject("PUT", `/api/option-lists/${id}`, { options: [], deleted: [], replacements: {} }),
+  ]) {
+    const modes = await makeList("Modes");
+    const response = await whileHeld(
+      testApp.database.db,
+      (tx) => tx.delete(userLists).where(eq(userLists.id, modes.id)),
+      () => write(modes.id),
+    );
+    expect(response.statusCode).toBe(404);
+    expect(await testApp.database.db.select().from(userListOptions)).toEqual([]);
+  }
+});
+
+test("renaming a list that is gone is not found, and a bad title is refused", async () => {
+  const modes = await makeList("Modes");
+
+  expect((await inject("PATCH", "/api/option-lists/0190a1b2-0000-7000-8000-000000000001", { title: "X" })).statusCode).toBe(404);
+  expect((await inject("PATCH", "/api/option-lists/nope", { title: "X" })).statusCode).toBe(404);
+  expect((await inject("PATCH", `/api/option-lists/${modes.id}`, { title: "" })).statusCode).toBe(400);
+  expect(await allLists()).toEqual([modes]);
+});
+
+test.fails("1.2: a NUL in a list title is stored without it or refused, never a server error", async () => {
+  const response = await inject("POST", "/api/option-lists", { title: `Mo${String.fromCharCode(0)}des` });
+
+  expect([200, 400]).toContain(response.statusCode);
+  if (response.statusCode === 200) expect(response.json().data.title).toBe("Modes");
+});

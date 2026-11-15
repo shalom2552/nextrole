@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { baseColumns } from "../db/columns.js";
 import { customFieldDefinitions, locations, contactOrganizationLinks, organizationKinds, organizations, roles } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
 import { optionListTable } from "./table.js";
 import { palette } from "./palette.js";
 
@@ -366,4 +366,61 @@ test("clearing drops the option from custom values, single and multi, and undo r
   await testApp.app.inject({ method: "POST", url: `/api/changes/${response.json().change.id}/undo` });
   expect((await stored(a))?.custom).toEqual({ [oneId]: finance.id, [manyId]: [finance.id, retail.id] });
   expect((await stored(b))?.custom).toEqual({ [manyId]: [finance.id] });
+});
+
+test("a quick-add without a name is refused and adds nothing", async () => {
+  const response = await add("work-modes", "  ");
+
+  expect(response.statusCode).toBe(400);
+  expect(response.json().message).toEqual(expect.any(String));
+  expect(await list("work-modes")).toEqual([]);
+});
+
+test("usages of an id that is not an option id, or on an unknown list, are not found", async () => {
+  const usages = (slug: string, id: string) => testApp.app.inject({ method: "GET", url: `/api/option-lists/${slug}/${id}/usages` });
+
+  expect((await usages("work-modes", "nope")).statusCode).toBe(404);
+  expect((await usages("moods", "0190a1b2-0000-7000-8000-000000000001")).statusCode).toBe(404);
+});
+
+test("a quick-add with an empty Palette is refused", async () => {
+  await withoutJournal(testApp.database.db, (tx) => tx.delete(palette));
+
+  const response = await add("work-modes", "Remote");
+
+  expect(response.statusCode).toBe(409);
+  expect(await list("work-modes")).toEqual([]);
+});
+
+test("a Palette color can't be cleared from options, since every option needs one", async () => {
+  const [gray, ...rest] = seededPalette;
+  if (!gray) throw new Error("no colors");
+  expect((await testApp.app.inject({ method: "GET", url: `/api/option-lists/palette/${gray.id}/usages` })).json()).toMatchObject({
+    clearable: false,
+  });
+
+  const response = await save("palette", rest, { deleted: [gray.id], cleared: [gray.id] });
+
+  expect(response.statusCode).toBe(409);
+  expect(await list("palette")).toEqual(seededPalette);
+});
+
+test.fails("2.1: a save picking a Palette color deleted meanwhile is refused, not a server error", async () => {
+  const last = seededPalette.at(-1) as Option;
+
+  const response = await whileHeld(
+    testApp.database.db,
+    (tx) => tx.delete(palette).where(eq(palette.id, last.id)),
+    () => save("work-modes", [{ name: "Remote", color: last.id, extras: { onSite: false } }]),
+  );
+
+  expect(response.statusCode).toBe(409);
+  expect(await list("work-modes")).toEqual([]);
+});
+
+test.fails("1.2: a NUL in an option name is stored without it or refused, never a server error", async () => {
+  const response = await add("work-modes", `Re${String.fromCharCode(0)}mote`);
+
+  expect([200, 400]).toContain(response.statusCode);
+  if (response.statusCode === 200) expect(response.json().data.name).toBe("Remote");
 });
