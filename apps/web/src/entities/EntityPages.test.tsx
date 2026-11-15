@@ -182,6 +182,20 @@ test("the dialog needs a name", async () => {
   expect(api.writes).toEqual([]);
 });
 
+test("closing the dialog with a typed name asks before dropping it", async () => {
+  await openList();
+
+  fireEvent.click(screen.getByRole("button", { name: "New organization" }));
+  const dialog = await screen.findByRole("dialog", { name: "New organization" });
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Globex" } });
+  fireEvent.keyDown(dialog, { key: "Escape" });
+
+  const confirm = await screen.findByRole("alertdialog");
+  fireEvent.click(within(confirm).getByRole("button", { name: "Discard" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(api.writes).toEqual([]);
+});
+
 test("Edit list in the dialog opens the list editor on top; a rename saves there, and Back returns to the form with its draft", async () => {
   await openList();
   fireEvent.click(screen.getByRole("button", { name: "New organization" }));
@@ -449,14 +463,10 @@ async function confirmDelete() {
   fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
 }
 
-test("Delete asks first even when nothing points at the Organization, then a toast's Undo undoes it", async () => {
+test("Delete goes at once when nothing points at the Organization, then a toast's Undo undoes it", async () => {
   await openAcme();
 
   await deleteFromMenu();
-  const confirm = await screen.findByRole("alertdialog", { name: 'Delete “Acme”?' });
-  expect(within(confirm).getByText("You can undo it right after.")).toBeDefined();
-  expect(api.writes).toEqual([]);
-  fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
 
   await screen.findByRole("heading", { level: 1, name: "Organizations" });
   const toast = toastOf(await screen.findByText('Deleted Organization “Acme”'));
@@ -471,7 +481,6 @@ test("a new toast replaces the last one", async () => {
   fireEvent.keyDown(box("LinkedIn page"), { key: "Enter" });
 
   await deleteFromMenu();
-  await confirmDelete();
 
   expect(await screen.findByText('Deleted Organization “Acme”')).toBeDefined();
   await waitFor(() => expect(screen.queryByText('Edited Organization “Acme”')).toBeNull());

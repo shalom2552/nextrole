@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError, errorMessage } from "../api/client";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
-import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
+import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from "../components/ResponsiveDialog";
 import { SettingRow } from "../components/SettingRow";
 import { type CustomFieldListing, useCreateCustomField } from "./api";
 import { ChoiceField } from "./ChoiceField";
@@ -45,6 +45,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
   const [several, setSeveral] = useState(false);
   const [target, setTarget] = useState<EntitySlug>(defaultTarget(type));
   const list = picked ?? { new: label };
+  useDialogDraft(label !== "");
   const [errors, setErrors] = useState<{ name?: string; list?: string; form?: string }>({});
 
   // The shared parser words the errors; taken names need the saved fields, so the api answers those.

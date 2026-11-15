@@ -2,7 +2,7 @@ import { emptyEntityValues, type ResolvedEntityType } from "@jobtracker/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
+import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from "../components/ResponsiveDialog";
 import { useCreateEntity } from "./api";
 import { EntityFields, useEntityDraft } from "./EntityFields";
 import { listPath, newPath, newLabel } from "./paths";
@@ -31,6 +31,7 @@ function CreateEntityView({ type }: { type: ResolvedEntityType }) {
   const draft = useEntityDraft(type, fields, empty);
   const create = useCreateEntity(type);
   const view = useDialogView();
+  useDialogDraft(draft.dirty);
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const formId = useId();

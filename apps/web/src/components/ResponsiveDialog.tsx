@@ -1,5 +1,6 @@
 import { ArrowLeftIcon } from "lucide-react";
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
@@ -34,6 +35,12 @@ export function useDialogView(): DialogView {
   const view = useContext(ViewContext);
   if (!view) throw new Error("useDialogView must be used inside a ResponsiveDialog");
   return view;
+}
+
+// Marks the view as holding typed text, so leaving it asks before the text is dropped.
+export function useDialogDraft(dirty: boolean) {
+  const view = useDialogView();
+  useEffect(() => view.markDirty("draft", dirty), [view, dirty]);
 }
 
 export function DialogViewBody({ footer, children }: { footer?: ReactNode; children: ReactNode }) {
@@ -109,7 +116,11 @@ export function ResponsiveDialog({ open, onOpenChange, title, autoFocus = true, 
   );
 
   function leave(kind: Leaving) {
-    if (kind === "out") return onOpenChange(false);
+    if (kind === "out") {
+      // A view often navigates right after closing; the edits are dealt with, so the page guard must be down by then.
+      flushSync(() => setDirty(new Map()));
+      return onOpenChange(false);
+    }
     setDirty((current) => {
       const next = new Map(current);
       next.delete(top.id);

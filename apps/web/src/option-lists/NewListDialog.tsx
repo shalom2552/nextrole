@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
-import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
+import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from "../components/ResponsiveDialog";
 import { SettingRow } from "../components/SettingRow";
 import { useCreateList } from "./api";
 import { errorMessage } from "../api/client";
@@ -32,6 +32,7 @@ function NewListView({ onCreated, initialName = "" }: Pick<NewListDialogProps, "
   const errorId = useId();
   const [name, setName] = useState(initialName);
   const [error, setError] = useState<string | null>(null);
+  useDialogDraft(name !== initialName);
 
   async function submit() {
     const checked = parseListTitle(name);

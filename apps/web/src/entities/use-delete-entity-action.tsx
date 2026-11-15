@@ -12,7 +12,8 @@ import { errorMessage } from "../api/client";
 export function useDeleteEntityAction(type: EntityType, record: EntityRecord): { action: Action; confirm: ReactNode } {
   const navigate = useNavigate();
   const remove = useDeleteEntity(type, () => navigate({ to: listPath(type) }));
-  const [references, setReferences] = useState<number | null>(null);
+  const [references, setReferences] = useState(0);
+  const [asking, setAsking] = useState(false);
   const [checking, setChecking] = useState(false);
 
   function deleteNow() {
@@ -22,7 +23,10 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
   async function start() {
     setChecking(true);
     try {
-      setReferences(await fetchEntityReferences(type, record.id));
+      const count = await fetchEntityReferences(type, record.id);
+      if (count === 0) return deleteNow();
+      setReferences(count);
+      setAsking(true);
     } catch (error) {
       toast.error(errorMessage(error, "Couldn't delete it."));
     } finally {
@@ -40,12 +44,12 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
 
   const confirm = (
     <ConfirmDialog
-      open={references !== null}
+      open={asking}
       title={`Delete “${entityTitle(type, record.values)}”?`}
-      body={references ? `${usageText(references)} point at it and will change with it.` : "You can undo it right after."}
+      body={`${usageText(references)} point at it and will change with it.`}
       confirmLabel="Delete"
       onConfirm={deleteNow}
-      onCancel={() => setReferences(null)}
+      onCancel={() => setAsking(false)}
     />
   );
 
