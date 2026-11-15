@@ -2,8 +2,8 @@ import type { EntityRecord } from "@jobtracker/shared";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, customFieldDefinitions, organizations } from "../db/schema.js";
-import { type JournalTx, withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { withoutJournal } from "../journal/journal.js";
+import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
 let testApp: TestApp;
 
@@ -45,23 +45,6 @@ async function stored(table: typeof organizations | typeof contacts, id: string)
   return row as { custom: Record<string, unknown>; updatedAt: Date };
 }
 
-// Runs `racing` while `hold` keeps its transaction open, and commits only once `racing` waits on a lock.
-async function whileHeld(hold: (tx: JournalTx) => Promise<unknown>, racing: () => Promise<unknown>) {
-  let pending: Promise<unknown> | undefined;
-  await withoutJournal(testApp.database.db, async (tx) => {
-    await hold(tx);
-    pending = racing();
-    for (let tries = 0; ; tries++) {
-      const result = await testApp.database.db.execute(
-        sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-      );
-      if ((result.rows[0] as { waiting: number }).waiting > 0) break;
-      if (tries > 200) throw new Error("the racing request never waited on the lock");
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-  });
-  return pending as Promise<Awaited<ReturnType<typeof inject>>>;
-}
 
 test("a relation stores record ids and reads them back with the titles", async () => {
   const referrer = await addField("organizations", { label: "Referrer", target: "contacts" });
@@ -209,6 +192,7 @@ test("a write naming a target that a delete holds is refused once the delete com
   const acme = await create("organizations", { name: "Acme" });
 
   const response = await whileHeld(
+    testApp.database.db,
     (tx) => tx.delete(contacts).where(eq(contacts.id, ada.id)),
     () => inject("PATCH", `/api/entities/organizations/${acme.id}`, { [referrer]: ada.id }),
   );
@@ -224,6 +208,7 @@ test("a delete waiting on a write that holds its target strips the value that wr
   const acme = await create("organizations", { name: "Acme" });
 
   const response = await whileHeld(
+    testApp.database.db,
     async (tx) => {
       await tx.execute(sql`SELECT 1 FROM contacts WHERE id = ${ada.id} FOR KEY SHARE`);
       await tx

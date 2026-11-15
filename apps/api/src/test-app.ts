@@ -1,9 +1,11 @@
+import { sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { appParts, buildApp } from "./app.js";
 import { createDatabase, type Database } from "./db/database.js";
 import * as schema from "./db/schema.js";
 import { createSchemaTables, createTestDatabase } from "./db/test-database.js";
 import { installJournal } from "./journal/install.js";
+import { type JournalDb, type JournalTx, withoutJournal } from "./journal/journal.js";
 import type { OptionListRegistration } from "./option-lists/store.js";
 
 export interface TestApp {
@@ -43,4 +45,29 @@ export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestAp
       await testDatabase.drop();
     },
   };
+}
+
+// Runs `racing` while `hold` keeps its transaction open. Once `racing` waits on a lock, runs `then` in the same
+// transaction, if given, and commits.
+export async function whileHeld<T>(
+  db: JournalDb,
+  hold: (tx: JournalTx) => Promise<unknown>,
+  racing: () => Promise<T>,
+  then?: (tx: JournalTx) => Promise<unknown>,
+): Promise<T> {
+  let pending: Promise<T> | undefined;
+  await withoutJournal(db, async (tx) => {
+    await hold(tx);
+    pending = racing();
+    for (let tries = 0; ; tries++) {
+      const result = await db.execute(
+        sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      );
+      if ((result.rows[0] as { waiting: number }).waiting > 0) break;
+      if (tries > 200) throw new Error("the racing request never waited on the lock");
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    await then?.(tx);
+  });
+  return pending as Promise<T>;
 }

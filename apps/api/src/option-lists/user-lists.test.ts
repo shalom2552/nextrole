@@ -1,9 +1,9 @@
 import type { Option, UserOptionList } from "@jobtracker/shared";
-import { eq, sql } from "drizzle-orm";
+import { eq, } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { customFieldDefinitions, organizations, userListOptions, userLists } from "../db/schema.js";
-import { type JournalTx, withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { withoutJournal } from "../journal/journal.js";
+import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
 let testApp: TestApp;
 
@@ -58,23 +58,6 @@ async function customOf(id: string) {
 
 const allLists = async (): Promise<UserOptionList[]> => (await inject("GET", "/api/option-lists")).json();
 
-// Runs `racing` while `hold` keeps its transaction open, and commits only once `racing` waits on a lock.
-async function whileHeld(hold: (tx: JournalTx) => Promise<unknown>, racing: () => Promise<unknown>) {
-  let pending: Promise<unknown> | undefined;
-  await withoutJournal(testApp.database.db, async (tx) => {
-    await hold(tx);
-    pending = racing();
-    for (let tries = 0; ; tries++) {
-      const result = await testApp.database.db.execute(
-        sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-      );
-      if ((result.rows[0] as { waiting: number }).waiting > 0) break;
-      if (tries > 200) throw new Error("the racing request never waited on the lock");
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-  });
-  return pending as Promise<Awaited<ReturnType<typeof inject>>>;
-}
 
 test("a list is created, renamed and given its color switch, each one undoable change", async () => {
   const created = await inject("POST", "/api/option-lists", { title: " Work modes " });
@@ -163,6 +146,7 @@ test("deleting an unused list removes its options, and undo brings both back", a
 test("a delete that waits on a field taking the list sees the field and is refused", async () => {
   const modes = await makeList("Modes");
   const response = await whileHeld(
+    testApp.database.db,
     async (tx) => {
       await tx.select().from(userLists).where(eq(userLists.id, modes.id)).for("key share");
       await tx.insert(customFieldDefinitions).values({
@@ -183,6 +167,7 @@ test("a delete that waits on a field taking the list sees the field and is refus
 test("a field that picks a list deleted meanwhile is refused", async () => {
   const modes = await makeList("Modes");
   const response = await whileHeld(
+    testApp.database.db,
     (tx) => tx.delete(userLists).where(eq(userLists.id, modes.id)),
     () => inject("POST", "/api/custom-fields", { entityType: "organizations", label: "Mode", kind: "list", list: modes.id }),
   );
