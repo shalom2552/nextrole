@@ -34,7 +34,7 @@ test("health check reports an error when the database is down", async () => {
   await unreachable.close();
 });
 
-test.fails("1.1: a server error answers a plain message and never the SQL or its values", async () => {
+test("a server error answers a plain message and never the SQL or its values", async () => {
   const app = buildApp(testApp.database);
   app.get("/api/test-failing-query", () => testApp.database.db.execute(sql`SELECT ${"secret value"}::int`));
 
@@ -58,7 +58,14 @@ test("Fastify's own client errors keep their message", async () => {
   expect(response.json().message).toEqual(expect.any(String));
 });
 
-const undoLatest = (headers: Record<string, string>) => testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest", headers });
+test("an unknown route answers 404 with a message, like every other refusal", async () => {
+  const response = await testApp.app.inject({ method: "GET", url: "/api/nothing-here" });
+
+  expect(response.statusCode).toBe(404);
+  expect(response.json()).toEqual({ message: expect.any(String) });
+});
+
+const undoLatest =(headers: Record<string, string>) => testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest", headers });
 
 test("same-origin writes and writes with no fetch metadata reach the route", async () => {
   const allowed: Record<string, string>[] = [{}, { "sec-fetch-site": "same-origin" }, { "sec-fetch-site": "none" }];

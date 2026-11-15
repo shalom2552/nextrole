@@ -41,3 +41,8 @@ Date: 2026-11-14 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: `useDeleteList` refetched the deleted list's options. That GET answers 404 and TanStack Query retries it, so the delete's `mutateAsync` resolved about a second later and its `onClose` navigated away from whatever was open by then. In tests it leaked into the next test through the shared `window.history` and failed `ListsIndex.test.tsx` at random.
 - Fix: the delete refetches only the user lists (`apps/web/src/option-lists/api.ts`); an undo refetches everything anyway. The ListsIndex delete test checks no option read follows.
+
+## B9 A server error showed the SQL and its values in the toast
+Date: 2026-11-16 · Status: fixed
+- Cause: the api had no error handler, so Fastify's default sent each unexpected error's message, and a Drizzle error's message is the failed query with its parameters. The web shows the api's `message`.
+- Fix: `answerErrors` (`apps/api/src/errors.ts`) logs a 5xx and sends a plain sentence; Fastify's own 4xx keep their words; unknown routes answer `{ message }` too.
