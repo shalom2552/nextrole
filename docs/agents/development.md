@@ -101,7 +101,7 @@ One typed single-row `settings` table (decisions D19, D27), shown on the Setting
 
 ## Option lists
 
-Every Option list and the Palette work the same way (decisions D28, D29, D63). Code: `packages/shared/src/option-lists/`, `apps/api/src/option-lists/`, `apps/web/src/option-lists/`.
+Every Option list and the Palette work the same way (decisions D28, D29, D68, D70). Code: `packages/shared/src/option-lists/`, `apps/api/src/option-lists/`, `apps/web/src/option-lists/`.
 
 - Each list is declared once in `optionLists` (`packages/shared/src/option-lists/registry.ts`) with `defineOptionList`: slug, title, labels, color source and extras. A list has no description (decisions D44); an extra's description shows as its column header's tooltip (opens on tap too) and describes that column's controls. Extras are setting kinds (see "Settings"), so each gets its column, validation and control from there.
 - Add a list: its entry in `optionLists`; its table from `optionListTable(definition, palette)` (`apps/api/src/option-lists/table.ts`) in `apps/api/src/option-lists/parts.ts`, with its entry in `apiOptionListParts` there, re-exported from `schema.ts`; default options in a `--custom` seed migration (see "Migrations"; `0006_organization_types_seed.sql` picks Palette colors by name); a field that picks from it (the list then shows on the Lists index, `ListsIndex.tsx`); then `db:generate` (which also adds the list's color setting). A missing part fails typecheck.
@@ -133,7 +133,7 @@ Every change is undoable (decisions D15, D24, D26). Code: `apps/api/src/journal/
 - Api writes go through `journal.record(label, (tx) => ...)`: one transaction, one change, one undo step, whatever it touches (cascades, bulk). The label is the toast text. It returns `Written<T>` (`{ data, change }`, `packages/shared/src/changes.ts`); the route returns that as is. `change` is null when nothing was written.
 - Strict: any other write to a journaled table fails (`JT002`). System writes nobody should undo (a missing default row) use `withoutJournal(db, (tx) => ...)`. Migrations run on their own connection with `jobtracker.unjournaled=on`, so they may seed rows. By hand in psql: `SET jobtracker.unjournaled = on;` first.
 - Undo: `POST /api/changes/:id/undo` and `POST /api/changes/undo-latest` (200 `{ undone }`, 404 or 409 with `message`). Redo: `POST /api/changes/redo-latest` (200 `{ redone }`), the last change undone with no change made after its undo; it writes the after state back under the same checks. Refused when a row changed since, when undoing would touch rows outside the change, or when other rows still reference what it would delete. Changes older than 24 hours (`retentionHours` in `journal.ts`) cannot be undone and are dropped on the next change.
-- Web: every write uses `useUndoableMutation` (`apps/web/src/undo/undo.tsx`), which shows the change's toast; `undoable` adds its Undo button (deletes, archives, bulk changes; decisions D57). `UndoProvider` (in `App.tsx`) binds Ctrl+Z (undo) and Ctrl+Shift+Z (redo) outside text fields and invalidates all queries after an undo. A write's `onSuccess` invalidates its queries rather than writing the cache, so a late response cannot overwrite an undo.
+- Web: every write uses `useUndoableMutation` (`apps/web/src/undo/undo.tsx`), which shows the change's toast; `undoable` adds its Undo button (deletes, archives, bulk changes, field changes that rewrite values; decisions D57). `UndoProvider` (in `App.tsx`) binds Ctrl+Z (undo) and Ctrl+Shift+Z (redo) outside text fields and invalidates all queries after an undo. A write's `onSuccess` invalidates its queries rather than writing the cache, so a late response cannot overwrite an undo.
 
 ## Server data (web)
 
@@ -148,7 +148,7 @@ Every change is undoable (decisions D15, D24, D26). Code: `apps/api/src/journal/
 - Width: the shell's nav level comes from `useShellLevel` (`apps/web/src/shell/AppShell.tsx`, decisions D61). Code that renders differently by window width uses `useBelow` (`apps/web/src/hooks/use-below.ts`), which asks the same media query as the `md:` classes; never `window.innerWidth`. Layout inside the main panel reacts to its width with container queries on `main` (`@rail-beside/main:`).
 - shadcn/ui components go in `apps/web/src/components/ui` through the CLI, never by hand: `docker compose run --rm deps npx shadcn@latest add <component> -c apps/web`. That folder is excluded from lint (`biome.json`) because it is generated.
 - Design tokens: `@theme static` in `apps/web/src/index.css` (type roles `text-<role>`, spacing steps and sizes as `--spacing-*`, opacities as `--opacity-*`). A new token name also goes into the lists in `apps/web/src/lib/utils.ts`, the app's class merger; `utils.test.ts` fails until it does. Generated pieces import the bare `cn`, which `resolve.alias` in `apps/web/vite.config.ts` points at that merger (decisions D45).
-- Dark only: `class="dark"` and `color-scheme` meta in `apps/web/index.html`.
+- Dark by default: `class="dark"` and `color-scheme` meta in `apps/web/index.html`; light mode is #71.
 - The `@/` alias is in both `apps/web/tsconfig.json` (read by the shadcn CLI) and `apps/web/tsconfig.app.json` (read by `tsc` and Vite's `tsconfigPaths`). Change both together.
 
 ## PWA

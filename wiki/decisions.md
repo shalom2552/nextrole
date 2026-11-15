@@ -175,7 +175,7 @@ Date: 2026-11-11 · Status: accepted
 
 ## D29 Option lists are edited on the Fields & lists page and from any picker
 Date: 2026-11-11 · Status: accepted
-- Settings keeps behaviour only; the Fields & lists page (sidebar footer, decisions D48, D63) shows the Palette and every list as cards. (user)
+- Settings keeps behaviour only; Fields & lists (sidebar footer, decisions D48) holds the Lists index and the Palette (decisions D68, D70). (user)
 - A picker shows a "Search or create" field only with 7 or more options (a typed name not in the list is added at once, undoable); shorter lists are a plain menu. Every picker ends in an "Edit list" row (decisions D38). (user)
 - Each add, rename, color, reorder and delete saves at once, one undo step each (decisions D59); deleting an option in use asks for its replacement first. (user)
 - Rejected: the editor inside Settings, as #63 first said. (user)
@@ -248,7 +248,7 @@ Date: 2026-11-12 · Status: accepted
 ## D44 Help text appears once, on the field it explains
 Date: 2026-11-12 · Status: accepted
 - Settings and Lists read lean: one setting carried four lines of explanation (page, section, card, field). (user)
-- Settings sections and cards have no description; settings and list extras keep theirs (shown under the label, or as the column header's tooltip). Since 2026-11-13 a Fields & lists tab's section has one short description under its title, like the design (D63). (user)
+- Settings sections and cards have no description; settings and list extras keep theirs (shown under the label, or as the column header's tooltip). Since 2026-11-13 a Fields & lists section has one short description under its title, like the design (D68). (user)
 - An Option list's card carries one short hint after its title in the header row, like the design (`hint` in its definition). The user asked for it (2026-11-12, design parity). (user)
 - Rejected: descriptions at every level, because they repeat each other and bury the controls.
 
@@ -295,15 +295,15 @@ Date: 2026-11-12 · Status: accepted
 
 ## D56 Config pages: an icon rail beside the sections, which sit on the main panel
 Date: 2026-11-12 · Status: accepted
-- The `PageNav` rail (an icon per item, no border) sits at the main panel's left; the sections sit beside it with no surface of their own, so the cards sit straight on the main panel (one surface, updated 2026-11-14), content capped at `--spacing-panel`. When the main panel is narrower than `--container-rail-beside` the rail is a sideways bar above the sections, which sit closer to the edges. (user)
+- The `PageNav` rail (an icon per item, no border) sits at the main panel's left; the sections sit beside it with no surface of their own, so the cards sit straight on the main panel (one surface, updated 2026-11-14), content capped at `--spacing-panel`. When the main panel is narrower than `--container-rail-beside`, the page opens on a short index of its sections, and each section gets a back arrow to it (decisions D68). (user)
 - Every section has a title, the Colors tab's included, so the panel never opens untitled. (user)
 - Why: the design reference lays config pages out this way; the user chose it on 2026-11-12. (user)
 - Rejected: the rail with a right border and the cards on the main panel, because it did not read like the design. (user)
 
-## D57 Toasts: one at a time at the bottom center; an Undo button only on deletes, archives and bulk changes; Ctrl+Z undoes any change
+## D57 Toasts: one at a time at the bottom center; an Undo button on deletes, archives, bulk changes and field changes that rewrite values; Ctrl+Z undoes any change
 Date: 2026-11-12 · Status: accepted
 - A new toast replaces the last. With Undo it stays 6.5s, without 2.8s, as in the design reference. (user)
-- A write offers Undo through `useUndoableMutation`'s `undoable`: a record delete, and an option list save that deletes options. Archive (#76) and bulk actions (#73) pass it when built.
+- A write offers Undo through `useUndoableMutation`'s `undoable`: a delete (record, list, field, link), an option list save that deletes options, and a field type change or a settings change that clears values (decisions D69, D71). Archive (#76) and bulk actions (#73) pass it when built.
 - Edits and other changes get a toast without the button; Ctrl+Z still undoes them (decisions D24). (user)
 - Why: the design reference does it this way; the user chose it on 2026-11-12. (user)
 - Rejected: an Undo button on every toast, because it did not follow the design. (user)
@@ -356,11 +356,6 @@ Date: 2026-11-13 · Status: accepted
 - Rejected: a column on each list's table or a per-list flags table, because each would need its own journaled write path beside settings.
 - Rejected (2026-11-14): naming each Color switch from its list and widening its hit area, because the user declined; the label stays "Color". (user)
 
-## D63 Fields & lists tabs are Lists, Colors, Built-in; Built-in has a card per entity type
-Date: 2026-11-13 · Status: superseded by D68
-- Tabs Lists (every list but the Palette), Colors, Built-in; routes `/fields/lists` (first), `/fields/colors`, `/fields/built-in`. Built-in stacks one locked card of fields per entity type from `entityTypes`, no sub-tabs; a new type appears with no edit. Each tab's section has a short description under its title, like the design. Custom fields (#66) join as their own tab. (user)
-- Every field is built-in until custom fields (#66); no add-field control yet.
-
 ## D64 Settings shows one section per view, as sub-routes like Fields & lists
 Date: 2026-11-13 · Status: accepted
 - `/settings/<section>` from `settingsLayout`, `/settings` opens the first; `PageNav` links the sections; each section's settings are ruled rows in one card. Approved by the user on 2026-11-13. (user)
@@ -381,26 +376,25 @@ Date: 2026-11-14 · Status: accepted
 - The @ list picks existing records only. This narrows vision.md "Create inline" and #65's create criterion. (user)
 - Backlinks show in a "Mentioned in" card on every record page, hidden when empty. (user)
 
-## D67 Custom fields: per-type sub-tabs, fields pick an Option list, built-ins stay locked and some become starter custom fields
-Date: 2026-11-15 · Status: accepted, partly superseded by D68
-- The Custom fields tab shows per-type sub-tabs with counts above one table, as in the design. Each row has a Table switch (show as a list column) and a "N filled" count. (user)
-- A list field picks an existing Option list and a Several switch; a relation field picks a target type and the same Several switch. Rejected: options typed inline per field, because options could not be shared or colored in one place. (user)
-- Custom fields come after built-ins on a record; the tab orders custom fields only. The URL kind is labeled "URL", not the design's "Link", which the glossary uses for record links. (user)
-- Built-in fields stay locked: no hide, no reorder, no rename. Organizations' Website, LinkedIn page and Location and Contacts' Location move to starter custom fields, with their data. This drops #66's "built-ins can be hidden and reordered" criterion and narrows D14. (user)
+## D67 Custom fields: a Select field picks an Option list, custom fields come after built-ins, built-ins stay locked
+Date: 2026-11-15 · Status: accepted
+- A Select field picks an existing Option list and an Allow multiple switch (names from decisions D69); a relation field picks a target type and the same switch (decisions D72). Rejected: options typed inline per field, because options could not be shared or colored in one place. (user)
+- Custom fields come after built-ins on a record; only custom fields can be reordered. The URL type is labeled "URL", not the design's "Link", which the glossary uses for record links. (user)
+- Built-in fields stay locked: no hide, no reorder, no rename. This drops #66's "built-ins can be hidden and reordered" criterion and narrows D14. (user)
 - Why: the user sees built-ins as the system's own fields and wants everything else editable.
-- Settings per kind (list + Several, number Min/Max, date Include time) sit on a second line under the field's row, like the design's chips. (user)
-- Custom fields show in Details only: not in the header facts line, not in the quick-create dialog. So Location left both when it moved (2026-11-15). The user left it to the agent; kept lean, since no field setting for either exists yet.
+- Custom fields show in Details only: not in the header facts line, not in the quick-create dialog. The user left it to the agent; kept lean, since no field setting for either exists yet.
+- Layout (pages per record type, the field sheet): decisions D68.
 
 ## D68 Fields & lists is organized by record type; a field opens in a sheet; users make their own lists
 Date: 2026-11-15 · Status: accepted
-- Pages: one per record type (from `entityTypes`), listing every field in record order, built-ins locked, then Lists (an index with search, counts and "used by", a page per list) and Colors. Replaces the Lists, Custom fields and Built-in tabs and the per-type sub-tabs. (user)
+- Pages: one per record type (from `entityTypes`), listing every field in record order, built-ins locked, then Lists (an index; each list opens in a sheet, decisions D70) and Colors. Replaces the earlier Lists, Custom fields and Built-in tabs and per-type sub-tabs. (user)
 - A tap on a field opens a field sheet (`ResponsiveDialog`) holding name, kind, kind settings, list options, the list-column switch and delete. Kind settings move off the row's second line. A kind change shows what happens to the values before saving. (user)
 - Users make their own Option lists, on the Lists page or from a field, inside #66. (user)
 - Below `rail-beside`, Fields & lists and Settings open on a short index page instead of a sideways bar; each section gets a back arrow. (user)
 - Organizations' Website, LinkedIn page and Location and Contacts' Location go back to built-in fields, the conventional choice in CRMs (HubSpot, Attio, Twenty ship them as standard). The user asked for whatever is most conventional and does not mind the migration. (user)
 - Agent's calls, not objected to: text to list adds the distinct text values as options; the list-column switch stays until saved views (#15) take it over; record pages get an "Edit fields" menu entry; deleting a list a field uses is blocked and names the fields.
 - Why: every mature CRM checked starts from the record type; inline editing broke at 360px. Study: `docs/agents/research/fields-and-lists-ux.md`.
-- Supersedes: D63; parts of D67 (sub-tabs, second-line settings, starter custom fields); amends D56 (phone index) and D29 (lists index and pages).
+- Replaces the old D63 (tabs) and parts of D67 (sub-tabs, second-line settings, starter custom fields), both edited or deleted to match; amends D56 (phone index) and D29 (lists index).
 
 ## D69 Field "Type", press to edit, CRM list fields on Organizations
 Date: 2026-11-15 · Status: accepted
@@ -411,13 +405,13 @@ Date: 2026-11-15 · Status: accepted
 - Wording: short, generic, CRM-native labels and hints, e.g. "Show in table" not "Show in the Organizations list". Applies to every #66 screen. (user)
 - Field types: the type that picks from an Option list is "Select", with an "Allow multiple" switch (was List and Several). Pressing the list value opens a picker to switch lists, with an "Edit list" row at the bottom. (user)
 - A type or settings change that clears values gets an Undo toast, like delete. (user)
-- Agent's calls: Settings skips its phone index while it has one section; New field picks the type with the same menu as the sheet; a lock marks every list a built-in field uses, Locations included, on index and list page.
+- Agent's calls: Settings skips its phone index while it has one section; New field picks the type with the same menu as the sheet; a list a built-in field uses is marked built-in in its sheet (decisions D70).
 - Amends: D68, D67 (List and Several names).
 
 ## D70 Lists open in a sheet
 Date: 2026-11-15 · Status: accepted
-- The Lists index stays, each row with a preview of its options. A row opens the list in a sheet (a bottom drawer on phone), not its own page. The field sheet's "Edit list" opens the same editor inside the field sheet. (user)
-- The sheet footer holds "Used by" and Delete. Each used-by name opens that field's sheet. (user)
+- The Lists index stays (rows per decisions D73). A row opens the list in a sheet (a bottom drawer on phone), not its own page. The field sheet's "Edit list" opens the same editor inside the field sheet. (user)
+- The sheet holds "Used by" (shown per decisions D73) and Delete. (user)
 - Agent's call (user left it open): no lock on index rows; a list used by a built-in field says "Built-in" once in its sheet and offers no Rename or Delete. Options stay editable.
 - `/fields/lists/<slug>` opens the index with that list's sheet open, so links keep working.
 - Why: a page per small, rarely edited list was mostly empty and repeated the title three times. Attio, HubSpot, Airtable and Monday edit options in a panel from where you are. Study: `docs/agents/research/lists-page-options.md`.

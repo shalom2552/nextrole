@@ -1,0 +1,75 @@
+# UI catalog
+
+_Kind: current. Cap: 80 lines._
+
+Every reusable UI piece and design token, with where it lives, so screens reuse instead of re-implement and one change restyles the whole app. (user) How screens are built and reviewed: [ui](ui.md). Each row says where a piece lives and when to use it; how it works is in its code.
+
+## Rules
+
+- A screen composes catalog pieces; it never styles a one-off copy of a dialog, button, picker or list. A new reusable piece gets a row here in the same change that creates it; a removed one loses its row. (user)
+- Every visual value comes from a named token, never a literal in a component: colors, radius, fonts, type scale, spacing, padding, and the sizes that define the look (bars, rails, dots, hit areas, input widths). One token change restyles every place that uses it. User-facing colors (Stages, Tags, options) come from the Palette (decisions D13), not tokens. (user)
+- Every text input takes its native attributes from its kind's entry in `nativeInput` (`apps/web/src/components/native-input.ts`) and a scoped `name` from `inputName`, never per field or per platform. Autofill is off: no field holds the user's own details. No made-up tokens or readonly tricks (`docs/agents/research/chrome-autofill.md`). (user)
+- Icons take their stroke from `--stroke-icon` and keyboard focus is one outline (`index.css`, unlayered, over the generated ring); inputs, text areas and select boxes keep the border-and-tint focus. Do not set either per piece. `--stroke-icon` is a plain variable, not a Tailwind class, so it stays out of the merger lists in `lib/utils.ts`.
+- Reduce motion puts `data-motion="reduce"` on `html` (`settings/motion.ts`); an unlayered `!important` block at the end of `index.css` zeroes durations, and its biome `noImportantStyles` warnings are accepted.
+- shadcn primitives are added by CLI only (docs/agents/development.md "UI"); app-level pieces wrap them under `apps/web/src/components/`.
+
+## Tokens
+
+| What | Where |
+| --- | --- |
+| Colors, radius, fonts (CSS variables) | `apps/web/src/index.css` |
+| Type roles, spacing steps, sizes, opacities, the `row-idle` and `row-rest` variants (row actions faded or hidden until hover or focus), `--spacing-choice` (every value edited in place) and `--spacing-input` (form controls, the picker box too), `--spacing-nav-item`, the safe-area insets `--spacing-safe-*`; adding a token: docs/agents/development.md "UI"; tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css`: `@theme static` holds the app's tokens (decisions D45); the plain `@theme` re-tunes Tailwind's `text-xs`, `text-sm` and shadows (decisions D54) |
+
+## Primitives (shadcn, generated)
+
+| Piece | Where | Use for |
+| --- | --- | --- |
+| AlertDialog | `apps/web/src/components/ui/alert-dialog.tsx` | confirmations that need an answer |
+| Button, Toggle, Checkbox, Switch | `apps/web/src/components/ui/` | every button and icon button; on/off buttons in a toolbar; yes/no fields in forms; on/off settings |
+| Card, Separator, Skeleton, Table, Tooltip | `apps/web/src/components/ui/` | grouped content (a 1px inner border, `index.css`); dividers; loading placeholders; Table only inside DataTable; Tooltip for icon-button labels and an option list extra's help, also on tap |
+| Command, Popover | `apps/web/src/components/ui/` | searchable lists inside pickers (cmdk); floating panels anchored to a trigger |
+| Dialog, Drawer | `apps/web/src/components/ui/` | only inside ResponsiveDialog; Drawer also holds the phone's More sheet |
+| DropdownMenu, ContextMenu | `apps/web/src/components/ui/` | menus of actions (the `Actions` more menu); a row's menu on long press or right click |
+| Field | `apps/web/src/components/ui/field.tsx` | form fields: label, description, error, field sets |
+| Input, Textarea, Select, Label, InputGroup | `apps/web/src/components/ui/` | number and date entry; one of fixed choices; labels outside a Field; inputs with a unit or button attached. One-line text, url, email, phone and integer fields, and the picker search, use `LineInput` (`apps/web/src/components/LineInput.tsx`), a one-row textarea, because Chrome Android shows key, card and address buttons on every `<input>` (as of 2026-11-13; index Open). It cannot wrap, so a long url scrolls in the box (user's pick); native url and email checks are gone. Its look is bound in `index.css` on `data-slot="line-input"` beside `input`; a new slot joins those lists |
+| Sidebar, Sheet, Breadcrumb | `apps/web/src/components/ui/` | app navigation only; the Sidebar from `md` (PhoneNav below); Breadcrumb only inside Page's bar |
+| Sonner (Toaster) | `apps/web/src/components/ui/sonner.tsx` | toasts, mounted once by UndoProvider, which sets placement, durations and look; while a Drawer is open (`components/open-sheets.ts`) toasts sit at the top, since the sheet covers the bottom |
+
+## App pieces
+
+| Piece | Where | Use for |
+| --- | --- | --- |
+| AppShell, PhoneNav | `apps/web/src/shell/` | the app frame and nav, from one `Nav` (`nav.ts`) at the level `useShellLevel` gives (decisions D58, D61); the content panel is the `main` container (`@container/main`) pages lay out by |
+| Actions | `apps/web/src/components/Actions.tsx` | every row of buttons (page bar, card header, record header): typed list, overflow menu (decisions D37, D42) |
+| InlineField | `apps/web/src/components/InlineField.tsx` | every value edited in place (decisions D59): reads as plain text until pointed at or focused, saves on Enter or blur (`saveOn="change"`: at once), Escape reverts, the error shows at the field |
+| DataTable | `apps/web/src/components/DataTable.tsx` | every list of records: table from `md` (decisions D43), stacked rows below, a row click opens it, empty and error states, toolbar slot for the list toolkit (decisions D35) |
+| EmptyState | `apps/web/src/components/EmptyState.tsx` | every empty, error and not-found message: icon, title, optional sentence, action |
+| Entity pages | `apps/web/src/entities/` | every entity type's list, new and record pages, create dialog and Delete; generic, never per type (decisions D32, D34, D59, D60) |
+| Field kind parts | `apps/web/src/entities/fields/kinds.ts` | each field kind's control, cell, save timing and width; add a kind here |
+| OptionBadge, ColorDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option (decisions D62) or a Palette color anywhere |
+| OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette, on `useOptionListDraft` and `OptionListRows` (each edit saves at once, decisions D59) |
+| ListsIndex, ListSheet, NewListDialog | `apps/web/src/option-lists/` | the Lists index at `/fields/lists`; a list opens in `ListSheet` (decisions D70, D73); New list |
+| OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field: popover, or a bottom sheet below `md` outside a dialog; search for 7+ options; "Edit list" row (decisions D13, D29, D38) |
+| PickerSurface, PickerSearch | `apps/web/src/components/picker/` | the shell of every picker: popover or phone sheet (`usePickerSheet`), cmdk search as a `LineInput` |
+| RelationPicker | `apps/web/src/components/RelationPicker.tsx` | every pick of an existing record, with an optional `Create <type> “q”` row (`onCreate`) |
+| FieldRows | `apps/web/src/custom-fields/FieldRows.tsx` | a record type's fields as one-line rows on Fields & lists, ending with "Add field" (decisions D68) |
+| Field sheets | `apps/web/src/custom-fields/` (`FieldSheet.tsx`, `NewFieldSheet.tsx`, `ConvertView.tsx`, `ChoiceField.tsx`, `ListPicker.tsx`) | a field's settings as `SettingRow`s in a `ResponsiveDialog`, each saved alone; type changes preview loss in `ConvertView` (decisions D68, D69, D71) |
+| SortableRows | `apps/web/src/components/SortableRows.tsx` | every drag-to-reorder list of editor rows (`useSortableRow` gives the row props and handle) |
+| RowDeleteButton | `apps/web/src/components/RowDeleteButton.tsx` | every row's delete icon button, faded or hidden until the row is hovered or focused |
+| OverflowList | `apps/web/src/components/OverflowList.tsx` | items on one line: as many as fit, then "+N" |
+| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title or back arrow and breadcrumb (decisions D53), typed `actions` |
+| RecordLayout | `apps/web/src/components/RecordLayout.tsx` | every record's page: header, notes, fields card, related cards (decisions D60) |
+| LinkedRecordsCard | `apps/web/src/links/LinkedRecordsCard.tsx` | every card of linked records, both sides |
+| MentionedInCard | `apps/web/src/mentions/MentionedInCard.tsx` | "Mentioned in" on every record page, hidden when empty |
+| TitledCard | `apps/web/src/components/TitledCard.tsx` | every card with a title: header bar, optional footer, `flush` rows |
+| PageNav, SectionIndex | `apps/web/src/components/PageNav.tsx`, `SectionIndex.tsx` | a config page's sections: a rail once the main panel is `rail-beside` wide, else an index page with a back arrow per section (decisions D56) |
+| PalettePicker, PlaceholderPage | `apps/web/src/option-lists/PalettePicker.tsx`, `apps/web/src/shell/PlaceholderPage.tsx` | every color choice; pages not built yet |
+| ResponsiveDialog | `apps/web/src/components/ResponsiveDialog.tsx` | every dialog but confirmations: modal from `md`, bottom drawer below, view stack (decisions D38); `autoFocus={false}` for sheets opened to look, so a phone keyboard stays down |
+| RichTextEditor | `apps/web/src/components/rich-text/` | every rich-text field (notes), mentions and the `@` list (`MentionList.tsx`, decisions D66) |
+| SettingRow, SettingsRows | `apps/web/src/components/SettingRow.tsx`, `apps/web/src/settings/SettingsRows.tsx` | every setting's row, field sheets too: label left, control right, one line; a Settings section's rows by kind (`settings/controls/controls.ts`) |
+| Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows one toast, Undo when `undoable` (decisions D57); Ctrl+Z and Ctrl+Shift+Z (decisions D24) |
+| ConfirmDialog, UnsavedChangesGuard, DiscardChangesDialog | `apps/web/src/components/` | every confirmation; asking before leaving or dropping unsaved edits |
+
+## Planned shared pieces
+
+- Built once by the issue named, then reused everywhere; when one lands, it gets an "App pieces" row and leaves here: #28 generic link display; #13 to #15 list toolkit (search, sort, filter, group, saved views, view switch) in DataTable's toolbar; #20 Kanban view; #68 Dashboard Widget base; #29 Calendar component.

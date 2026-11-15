@@ -1,6 +1,9 @@
 # Lists page: layout options
 
-Date: 2026-11-15. Branch feat/phase1, working tree. Read-only study. Measured with Playwright against the live app at 1280x800 and 390x844 (`.browser/lists-options/look.mjs`, screenshots beside it). Wireframe labels are placeholders, not copy (`wiki/ui.md` Copy rules).
+> [!WARNING]
+> The user chose option C (decisions D70), later changed by D73 (Used by as quiet pills, no options preview on rows). Where they differ, the decisions win.
+
+Date: 2026-11-15. Branch feat/phase1, working tree. Read-only study. Measured with Playwright against the live app at 1280x800 and 390x844 (`.browser/lists-options/look.mjs`, screenshots beside it). Wireframe labels are placeholders, not copy (`wiki/ui.md` Formats).
 
 ## 1. What feels wrong today
 

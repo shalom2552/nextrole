@@ -37,7 +37,7 @@ The user is not a web designer or developer, and often names a solution when the
 
 - `README.md` is for humans: short run steps, GitHub alerts (`> [!NOTE]`) for caveats.
 - Technical and agent detail goes in `docs/agents/`. Those docs stand alone and carry their own copy of any step agents need.
-- UI work: read `docs/design/README.md` first. It is the user's read-only design reference for how the app looks and feels.
+- UI work: read `wiki/ui.md` (the standard and its self-check) and `docs/design/README.md` first. The design folder is the user's read-only reference for how the app looks and feels.
 
 ## Environment
 

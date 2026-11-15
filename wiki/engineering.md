@@ -21,7 +21,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 ## Reuse before build
 
 - Use established, maintained libraries and components; build from scratch only when none fits. (user)
-- UI building blocks (dialogs, forms, pickers, search, filters, lists) are shared components; screens compose them and never re-implement them, so the same thing looks and behaves the same everywhere. (user) Catalog and rules: [ui](ui.md).
+- UI building blocks (dialogs, forms, pickers, search, filters, lists) are shared components; screens compose them and never re-implement them, so the same thing looks and behaves the same everywhere. (user) Standard: [ui](ui.md); pieces: [ui-catalog](ui-catalog.md).
 
 ## Root causes only
 
@@ -34,6 +34,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - Significant choices are proposed (options, trade-offs, recommendation) and approved before implementation. (user)
 - An approved choice is recorded in `decisions` with its reasoning. (user)
 - Explain options in plain terms: what each one is, what changes for the user, then a recommendation. The user may not know the tooling. (user)
+- A question to the user gives a concrete example in the question itself, not internal terms; the user asked "wdym" otherwise (2026-11-15). (user)
 
 ## Phases
 
@@ -63,7 +64,8 @@ How all code here is built, whatever the feature or stack. Page types named belo
 ## Agents
 
 - Prompts for subagents include "finish the whole task". (user)
-- Each accepted study or decision item is copied into the issue's acceptance list when it is recorded (D68 items were lost from #66 otherwise, 2026-11-15). UI briefs name the `wiki/ui.md` Copy rules and press-to-edit. (user)
+- Each accepted study or decision item is copied into the issue's acceptance list when it is recorded (D68 items were lost from #66 otherwise, 2026-11-15). UI briefs and reviews point at `wiki/ui.md` and its self-check. (user)
+- Every UI step gets a separate reviewer on the live app at phone and desktop width, checked against `wiki/ui.md` and past complaints, before it is reported done; chained builders with no reviewer shipped a lists sheet the user rejected (2026-11-15).
 - Plans list each agent on one line: model, effort, task. Default sonnet at medium effort; opus or high effort only for hard logic, and planned per slice up front, since usage limits cap how many tickets get done (2026-11-15). (user)
 
 ## Wiki upkeep
