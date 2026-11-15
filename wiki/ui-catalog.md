@@ -18,7 +18,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | What | Where |
 | --- | --- |
 | Colors, radius, fonts (CSS variables) | `apps/web/src/index.css` |
-| Type roles, spacing steps, sizes, opacities, the `row-idle` and `row-rest` variants (row actions faded or hidden until hover or focus), `--spacing-choice` (every value edited in place) and `--spacing-input` (form controls, the picker box too), `--spacing-nav-item`, the safe-area insets `--spacing-safe-*`; adding a token: docs/agents/development.md "UI"; tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css`: `@theme static` holds the app's tokens (decisions D45); the plain `@theme` re-tunes Tailwind's `text-xs`, `text-sm` and shadows (decisions D54) |
+| Type roles, spacing steps, sizes, opacities, the `row-idle` and `row-rest` variants (row actions faded or hidden until hover or focus), `--spacing-choice` (every value edited in place) and `--spacing-input` (form controls, the picker box too), `--spacing-nav-item`, the safe-area insets `--spacing-safe-*`; adding a token: docs/agents/development.md "UI"; tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css`: `@theme static` holds the app's tokens; the plain `@theme` re-tunes Tailwind's `text-xs`, `text-sm` and shadows (decisions D54) |
 
 ## Primitives (shadcn, generated)
 
@@ -40,15 +40,15 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | Piece | Where | Use for |
 | --- | --- | --- |
 | AppShell, PhoneNav | `apps/web/src/shell/` | the app frame and nav, from one `Nav` (`nav.ts`) at the level `useShellLevel` gives (decisions D58, D61); the content panel is the `main` container (`@container/main`) pages lay out by |
-| Actions | `apps/web/src/components/Actions.tsx` | every row of buttons (page bar, card header, record header): typed list, overflow menu (decisions D37, D42) |
+| Actions | `apps/web/src/components/Actions.tsx` | every row of buttons (page bar, card header, record header): typed list, overflow menu (decisions D37) |
 | InlineField | `apps/web/src/components/InlineField.tsx` | every value edited in place (decisions D59): reads as plain text until pointed at or focused, saves on Enter or blur (`saveOn="change"`: at once), Escape reverts, the error shows at the field |
-| DataTable | `apps/web/src/components/DataTable.tsx` | every list of records: table from `md` (decisions D43), stacked rows below, a row click opens it, empty and error states, toolbar slot for the list toolkit (decisions D35) |
+| DataTable | `apps/web/src/components/DataTable.tsx` | every list of records: table from `md` (decisions D35), stacked rows below, a row click opens it, empty and error states, toolbar slot for the list toolkit (decisions D35) |
 | EmptyState | `apps/web/src/components/EmptyState.tsx` | every empty, error and not-found message: icon, title, optional sentence, action |
 | Entity pages | `apps/web/src/entities/` | every entity type's list, new and record pages, create dialog and Delete; generic, never per type (decisions D32, D34, D59, D60) |
 | Field kind parts | `apps/web/src/entities/fields/kinds.ts` | each field kind's control, cell, save timing and width; add a kind here |
 | OptionBadge, BadgeLine, ColorDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option (decisions D62), any neutral chip, badges on one line with "+N", or a Palette color |
 | OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette, on `useOptionListDraft` and `OptionListRows` (each edit saves at once, decisions D59) |
-| ListsIndex, ListSheet, NewListDialog | `apps/web/src/option-lists/` | the Lists index at `/fields/lists`; a list opens in `ListSheet` (decisions D70, D73); New list |
+| ListsIndex, ListSheet, NewListDialog | `apps/web/src/option-lists/` | the Lists index at `/fields/lists`; a list opens in `ListSheet` (decisions D70); New list |
 | OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field: popover, or a bottom sheet below `md` outside a dialog; search for 7+ options; "Edit list" row (decisions D13, D29, D38) |
 | PickerSurface, PickerTrigger, PickerSearch, PickerMenu parts | `apps/web/src/components/picker/` | every picker: the box it opens from, popover or phone sheet (`usePickerSheet`), cmdk search as a `LineInput`, list, empty line, Create row, footer action |
 | RelationPicker | `apps/web/src/components/RelationPicker.tsx` | every pick of an existing record, with an optional `Create <type> “q”` row (`onCreate`) |

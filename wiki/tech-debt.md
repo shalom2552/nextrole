@@ -2,7 +2,7 @@
 
 _Kind: current. Cap: 60 lines._
 
-- **Tokens that cannot fully control a generated piece**: some look values sit inside CLI-only `apps/web/src/components/ui/*` markup that no outside class reaches, so each copy must stay equal to its token by hand; a re-add or CLI update can break any of them silently. These copies are the allow-list in `apps/web/src/lib/tokens.test.ts`. Real fix needs shadcn primitives that read theme variables. (2026-11-12) The couplings:
+- **Tokens that cannot fully control a generated piece**: some look values sit inside CLI-only `apps/web/src/components/ui/*` markup that no outside class reaches, so each copy must stay equal to its token by hand; a re-add or CLI update can break any of them silently. Their literal classes are allow-listed in `apps/web/src/lib/tokens.test.ts`. Real fix needs shadcn primitives that read theme variables. (2026-11-12) The couplings:
   - Card padding: `--card-spacing` bound from `--spacing-card` in `index.css`; breaks if `card.tsx` renames the variable.
   - `CardTitle`, `FieldGroup`, `Field`: own size or gap, equal to `text-card-title`, `--spacing-fields`, `--spacing-label`; overridden only where a piece passes the token class.
   - `LineInput`: copies Input's class string.
