@@ -289,7 +289,7 @@ Date: 2026-11-15 · Status: accepted
 - Number fields stay numbers so filters can compare them. (user)
 
 ## D70 Lists open in a sheet from an index
-Date: 2026-11-15 · Status: accepted (the sheet's place and layout: D73)
+Date: 2026-11-15 · Status: accepted
 - Index rows show name and option count. The sheet holds the options, "Used by" as plain pills below them, and Delete. (user)
 - A list used by a built-in field says "Built-in" in its sheet and offers no Rename or Delete; its options stay editable.
 - `/fields/lists/<slug>` opens the index with that sheet open, so links keep working.
@@ -309,12 +309,3 @@ Date: 2026-11-15 · Status: accepted
 - Integrity is code, not a foreign key: a write holds the target rows, a delete strips the id from every value in the same change.
 - Trap: undoing an older change that added a target can leave an id nothing holds, since the journal checks foreign keys only. Reads drop ids that no record has.
 - A type change into a Relation clears every value; out of one, titles carry over as text.
-
-## D73 From `xl`, a field or list opens in a panel docked beside the rows
-Date: 2026-11-15 · Status: accepted
-- The panel sits at the config panel's right; the rows stay usable, and pressing another row swaps it. Below `xl` it is the modal, below `md` the bottom sheet, as before. Why: the rows only filled the left of a wide window, and a modal hid them. (user)
-- Escape from the rows or the panel closes it, as it would a modal.
-- A list's panel: its name is the title, pressed to rename (no Name row); an Options card, then a Used by card whose rows open each field; Delete in the footer. A field's panel keeps its Name row. (user)
-- Each field has an address, `/fields/<type>/<field key or id>`, like a list's, so Used by rows link to it.
-- Rejected: a slide-over sheet over a dimmed page, because it hides the rows like the modal did. Rejected: tabs or a summary line for Used by, because sections read clearer (demo, 2026-11-15). (user)
-- Supersedes: D70's "Used by as plain pills".

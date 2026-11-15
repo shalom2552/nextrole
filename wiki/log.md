@@ -22,7 +22,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - decisions D56: one-section bullet dropped; Settings shows its rail or tabs with one section. The user: not every choice is a decision. (user)
 
 ## [2026-11-15] work | docked side panel for fields and lists
-- decisions D73 (panel docked from `xl`, list panel layout, field addresses); ui-catalog: ResponsiveDialog `side` and `heading`, LinkRowList, ListTitleField.
+- ui-catalog: ResponsiveDialog `side` and `heading`, LinkRowList, ListTitleField.
 - Picked from a scratch demo outside the repo (`/tmp/list-panel-demo`).
 - Follow-ups: a field row's lock and table marks open the row; Escape on the rows closes the panel.
 
