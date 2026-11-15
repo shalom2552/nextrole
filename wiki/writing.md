@@ -23,12 +23,13 @@ How to write this wiki, on top of [rules](rules.md); where the two differ, this 
 ## Traps found by lints
 
 - Wrong source cited: a line credited a decision for what an issue had settled. Cite where the fact was actually settled.
-- Pointer to something the source lacks: a line sent agents to a doc section for a topic that section never covered. Check the target says it before pointing.
-- Copy instead of pointer: a token row repeated docs/agents/development.md "UI". Point at the source and add only what it cannot say.
-- One fact on two pages: "shadcn via CLI only" sat in both ui and engineering. Keep it on the page whose "Read when" fits and refer to it elsewhere.
-- User preferences recorded only in the log. Put them on a current page when they are said.
-- A newer decision changed part of an older one without a link either way. Follow the Decisions rules above.
+- Pointer to something the source lacks: check the target says it before pointing.
 - Code that breaks a wiki rule is not fixed by editing the wiki. Hand it to the code change that fixes it, outside the wiki.
+
+## Rules for agents
+
+- Give the outcome and the reason, not a bare order: "rows stay one line so lists scan fast" over "NEVER wrap rows". Literal readers apply a reasonless "never" too widely and cannot judge the edge case. (as of 2026-11-15)
+- Leave out what a capable agent does unprompted (clean code, general best practice, public standards). Every line is read on every task; only this app's choices and traps earn the cost.
 
 ## Temporary files
 

@@ -6,17 +6,13 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 ## Quality
 
-- Production-grade regardless of size or audience; single-user is no reason to cut corners. (user)
-- SOLID, separation of concerns, clear boundaries between modules. (user)
-- Single source of truth: each value, rule or schema is defined once; everything else derives from it or references it. (user)
-- Explicit over implicit: no behavior a reader cannot trace from the code. (user)
+- Production-grade: single-user is no reason to cut corners. (user)
+- Each value, rule or schema is defined once and everything else derives from it, so a change lands in one place. (user)
 
 ## Built to expand
 
-- A new feature slots in with minimal changes to existing code. (user)
-- When a feature would need wide edits to existing code, a boundary is missing: propose adding it instead of spreading the change. (user)
-- Build each piece finished, even when it holds one item today: the structure, layout and behavior it will have when full, with an obvious place to add the next item. Never a minimal stand-in shaped by today's content. (user)
-- Design for the finished app, not the current phase: model now what later phases will need, and assume planned features exist. No interim shapes or "if it exists yet" branches that a later phase must rework. (user)
+- A new feature slots in with minimal changes to existing code. When it would need wide edits, a boundary is missing: propose adding it instead of spreading the change. (user)
+- YAGNI applies to features: build only what the ticket asks. It does not apply to shape: a shared piece or data model is built in the form it takes when full, for roadmap features already planned (`docs/roadmap.md`), so a later phase adds to it instead of reworking it. A speculative feature nobody planned is still out. (user)
 
 ## Reuse before build
 
@@ -25,13 +21,12 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 ## Root causes only
 
-- No patches or workarounds; fix the cause. (user)
-- An unavoidable shortcut gets a `tech-debt` entry with the reason, in the same change. (user)
+- Fix the cause, not the symptom, so the bug does not come back elsewhere. When the cause is out of reach (a browser or library bug), a workaround is fine with a `tech-debt` entry saying why, in the same change. (user)
 - A fixed bug gets a `bugs` entry: cause and fix. (user)
 
 ## The user owns the architecture
 
-- Significant choices are proposed (options, trade-offs, recommendation) and approved before implementation. (user)
+- These choices are proposed (options, trade-offs, recommendation) and approved before building: a new dependency, a new module boundary, a data model change, a new pattern or convention, or reversing a decision. Everything else, decide and build; note the choice in the report. (user)
 - An approved choice is recorded in `decisions` with its reasoning. (user)
 - Explain options in plain terms: what each one is, what changes for the user, then a recommendation. The user may not know the tooling. (user)
 - A question to the user gives a concrete example in the question itself, not internal terms; the user asked "wdym" otherwise (2026-11-15). (user)

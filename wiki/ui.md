@@ -6,14 +6,11 @@ How every screen is built and reviewed: the standards it follows, the formats it
 
 ## Standards
 
-Follow these; this page does not restate them. Where they disagree, the user and `decisions` win, then the design reference, then the standards.
+Where these disagree, the user and `decisions` win, then the design reference, then the rest.
 
+- **The goal**: a native, easy, modern, professional, short feel, on a phone first. (user)
 - **Look and feel**: the design reference (`docs/design/README.md`). Match the look of every piece; improve on it only where clearly better, and say so. Existing decisions stay until the user approves changing them, even where the reference differs. Where it shows nothing, do what Linear, Attio and Notion do. (user)
-- **Usability**: Nielsen Norman Group's 10 usability heuristics (https://www.nngroup.com/articles/ten-usability-heuristics/). The lens for every screen and review.
-- **Accessibility**: WCAG 2.2 level AA (https://www.w3.org/TR/WCAG22/): contrast, focus, names, target size.
-- **Platform patterns**: Apple Human Interface Guidelines (https://developer.apple.com/design/human-interface-guidelines/) and Material Design 3 (https://m3.material.io/) for sheets, menus, toasts, keyboards and touch targets. Phone first.
-- **Writing**: Microsoft Writing Style Guide (https://learn.microsoft.com/en-us/style-guide/welcome/) for voice and grammar; Shopify Polaris content guidelines for UI text (actions, toasts, empty states, errors).
-- The native, easy, modern, professional, short feel the user wants is what these give together. (user)
+- **Everything else**: common usability, platform (Apple HIG, Material 3) and UI writing practice, and WCAG 2.2 AA. The sections below record only where this app chose or differs.
 
 ## Formats
 
@@ -45,17 +42,12 @@ What this app settled where the standards leave a choice.
 
 ## Self-check
 
-Answer each yes or no, at phone (390 wide) and desktop (1440 wide), from screenshots you have looked at. A "no" is fixed or reported with the reason.
+Check at phone (390 wide) and desktop (1440 wide), from screenshots you have looked at; code alone misses what the user sees. Fix what fails, or report it with the reason. Beyond the Formats and Conventions above, the misses that reached the user before:
 
-1. Side by side with the design screen, does it read the same (spacing, weight, density, hints), not only have the same parts?
-2. Is every piece from the catalog and every visual value a token?
-3. Does the container fit the content: no near-empty page, no title shown twice, no card alone on a page?
-4. Can each value be pressed to edit, with no separate Change or Edit button?
-5. Does every confirm guard a real loss, and does everything else act at once with Undo?
-6. Does every flow continue: pickers can add, every view has a way back?
-7. Do labels, buttons, hints, toasts and errors follow the formats, worded the same as elsewhere in the app?
-8. Are empty, loading, error, one-item, many-items and long-text states all handled?
-9. On a phone: keyboard only when typing, targets at least 44px, nothing hidden under the keyboard, toasts reachable over sheets?
-10. With a keyboard and a screen reader: focus visible and in order, every control named (WCAG 2.2 AA)?
-11. Does each heuristic hold, above all visibility of status, user control, consistency and error prevention?
-12. Was every other screen with the same pattern checked for the same fix?
+1. Side by side with the design screen it reads the same (spacing, weight, density, hints), not only has the same parts. (user)
+2. Every piece is from the catalog and every visual value a token.
+3. The container fits the content: no near-empty page, no title shown twice, no card alone on a page.
+4. Empty, loading, error, one-item, many-items and long-text states all work.
+5. On a phone: keyboard only when typing, targets at least 44px, nothing under the keyboard, toasts reachable over sheets.
+6. Keyboard and screen reader: focus visible and in order, every control named.
+7. Every other screen with the same pattern got the same fix.
