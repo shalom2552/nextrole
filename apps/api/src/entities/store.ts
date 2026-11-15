@@ -66,6 +66,17 @@ export interface EntityStore {
   references: (db: JournalDb, id: string) => Promise<number>;
 }
 
+interface RelationTargets {
+  target: EntitySlug;
+  ids: string[];
+}
+
+interface CustomValues {
+  set: Row;
+  cleared: string[];
+  targets: RelationTargets[];
+}
+
 interface StoreContext extends ListsContext {
   references: References;
   relations: Relations;
@@ -191,13 +202,15 @@ export function createEntityStore(
 
   // Custom values live in the record's `custom` JSONB by definition id; an empty value is no key at all.
   // Checks the custom values against the fields as saved now, with the fields and picked options locked, so a
-  // field or option deleted after the request was parsed refuses the write instead of storing a dangling id.
-  async function customValues(tx: JournalTx, values: EntityValues): Promise<{ set: Row; cleared: string[] } | null> {
+  // field or option deleted after the request was parsed refuses the write instead of storing a dangling id. The
+  // records relation values name are returned for the caller to hold after every option.
+  async function customValues(tx: JournalTx, values: EntityValues): Promise<CustomValues | null> {
     const named = Object.keys(values).filter((key) => !builtInKeys.has(key));
     if (named.length === 0) return null;
     const fields = customOf(await resolve(tx, true));
     const set: Row = {};
     const cleared: string[] = [];
+    const targets: RelationTargets[] = [];
     for (const key of named) {
       const field = fields.find((candidate) => candidate.key === key);
       if (!field) {
@@ -209,12 +222,22 @@ export function createEntityStore(
       if (isEmptyValue(parsed.value)) cleared.push(key);
       else set[key] = parsed.value;
       if (field.kind === "relation" && !isEmptyValue(parsed.value)) {
-        const ids = field.several ? (parsed.value as string[]) : [parsed.value as string];
-        if (!(await relations.hold(tx, field.target as EntitySlug, ids))) throw new RelationGone();
+        targets.push({ target: field.target as EntitySlug, ids: field.several ? (parsed.value as string[]) : [parsed.value as string] });
       }
       await holdPicked(tx, field, parsed.value);
     }
-    return { set, cleared };
+    return { set, cleared, targets };
+  }
+
+  // Everything the write holds before its own row, in the lock order: fields, options, then the records relation
+  // values name.
+  async function holdBeforeRow(tx: JournalTx, values: EntityValues): Promise<CustomValues | null> {
+    const custom = await customValues(tx, values);
+    await holdBuiltInOptions(tx, values);
+    for (const { target, ids } of custom?.targets ?? []) {
+      if (!(await relations.hold(tx, target, ids))) throw new RelationGone();
+    }
+    return custom;
   }
 
   async function holdPicked(tx: JournalTx, field: FieldDefinition, value: unknown) {
@@ -223,7 +246,6 @@ export function createEntityStore(
     if (!(await holdOptions(tx, lists, field.list, ids))) throw new OptionGone();
   }
 
-  // The built-in options the write picks, held before the record's row.
   async function holdBuiltInOptions(tx: JournalTx, values: EntityValues) {
     for (const field of type.fields) if (Object.hasOwn(values, field.key)) await holdPicked(tx, field, values[field.key]);
   }
@@ -298,8 +320,7 @@ export function createEntityStore(
     },
 
     async create(tx, values) {
-      const custom = await customValues(tx, values);
-      await holdBuiltInOptions(tx, values);
+      const custom = await holdBeforeRow(tx, values);
       // Column values depend on the type's fields, so Drizzle cannot type them; parseEntityValues checked them.
       const [row] = (await tx
         .insert(table)
@@ -313,8 +334,7 @@ export function createEntityStore(
     },
 
     async update(tx, id, values) {
-      const custom = await customValues(tx, values);
-      await holdBuiltInOptions(tx, values);
+      const custom = await holdBeforeRow(tx, values);
       const written = await updateChanged(tx, table, id, { ...columnValues(values), ...(custom && { custom: merged(custom.set, custom.cleared) }) });
       if (!written) {
         const [found] = await tx.select({ id: table.id }).from(table).where(eq(table.id, id)).for("no key update");
