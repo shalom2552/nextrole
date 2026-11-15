@@ -57,14 +57,14 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | SortableRows | `apps/web/src/components/SortableRows.tsx` | every drag-to-reorder list of editor rows (`useSortableRow` gives the row props and handle) |
 | IconButton, RowDeleteButton, AddButton | `apps/web/src/components/` | every icon-only button with its tooltip (Back, Open, Clear); a row's delete, faded or hidden until the row is hovered or focused; the dashed Add beside a set |
 | ErrorText, LoadError | `apps/web/src/components/` | every error line at a field, row or form; every failed load, with Retry |
-| LinkRows | `apps/web/src/components/LinkRows.tsx` | a card of one-line rows that each open something (section index, Lists index) |
+| RowsCard, LinkRows | `apps/web/src/components/` | every card of ruled, edge-to-edge rows (settings, fields); one whose rows each open something (section index, Lists index) |
 | OverflowList | `apps/web/src/components/OverflowList.tsx` | items on one line: as many as fit, then "+N" |
 | Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title or back arrow and breadcrumb (decisions D53), typed `actions` |
-| RecordLayout | `apps/web/src/components/RecordLayout.tsx` | every record's page: header, notes, fields card, related cards (decisions D60) |
+| RecordLayout | `apps/web/src/components/RecordLayout.tsx` | every record's page: header, notes, fields card with its "Edit fields" link, related cards (decisions D60) |
 | LinkedRecordsCard | `apps/web/src/links/LinkedRecordsCard.tsx` | every card of linked records, both sides |
 | MentionedInCard | `apps/web/src/mentions/MentionedInCard.tsx` | "Mentioned in" on every record page, hidden when empty |
 | TitledCard | `apps/web/src/components/TitledCard.tsx` | every card with a title: header bar, optional footer, `flush` rows |
-| PageNav, SectionIndex | `apps/web/src/components/PageNav.tsx`, `SectionIndex.tsx` | a config page's sections: a rail once the main panel is `rail-beside` wide, else an index page with a back arrow per section (decisions D56) |
+| PageNav, SegmentedNav | `apps/web/src/components/PageNav.tsx`, `SegmentedNav.tsx` | a config page's sections: a rail once the main panel is `rail-beside` wide, else a row of tabs (decisions D56); a bordered row of sibling views inside one section (Fields' record types) |
 | PalettePicker, PlaceholderPage | `apps/web/src/option-lists/PalettePicker.tsx`, `apps/web/src/shell/PlaceholderPage.tsx` | every color choice; pages not built yet |
 | ResponsiveDialog | `apps/web/src/components/ResponsiveDialog.tsx` | every dialog but confirmations: modal from `md`, bottom drawer below, view stack (decisions D38); a view with typed text calls `useDialogDraft` so closing asks first; `autoFocus={false}` for sheets opened to look, so a phone keyboard stays down |
 | RichTextEditor | `apps/web/src/components/rich-text/` | every rich-text field (notes), mentions and the `@` list (`MentionList.tsx`, decisions D66) |

@@ -1,6 +1,6 @@
 import { type EntityRecord, type EntityType, type EntityValues, entityTitle, type FieldDefinition } from "@jobtracker/shared";
 import { Link, useParams } from "@tanstack/react-router";
-import { FileQuestionIcon, type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
+import { FileQuestionIcon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -69,7 +69,8 @@ function RecordPage({ type, icon, record, related }: { type: EntityType; icon: L
       icon={icon}
       title={entityTitle(type, record.values)}
       values={record.values}
-      actions={[{ label: "Edit fields", icon: SlidersHorizontalIcon, to: fieldsPagePath(type.slug), inMenu: true }, { ...remove.action, inMenu: true }]}
+      actions={[{ ...remove.action, inMenu: true }]}
+      fieldsPath={fieldsPagePath(type.slug)}
       onSave={save}
       recordId={record.id}
       relatedRecords={record.related}
@@ -91,6 +92,7 @@ interface EntityRecordViewProps {
   title: string;
   values: EntityValues;
   actions: readonly Action[];
+  fieldsPath?: string;
   onSave: SaveField;
   errors?: Partial<Record<string, string>>;
   namePlaceholder?: string;
@@ -100,7 +102,7 @@ interface EntityRecordViewProps {
   children?: ReactNode;
 }
 
-export function EntityRecordView({ type, icon, title, values, actions, onSave, errors = {}, namePlaceholder, related, recordId, relatedRecords, children }: EntityRecordViewProps) {
+export function EntityRecordView({ type, icon, title, values, actions, fieldsPath, onSave, errors = {}, namePlaceholder, related, recordId, relatedRecords, children }: EntityRecordViewProps) {
   const idPrefix = useId();
   const { name, facts, notes, card } = recordPageFields(type);
 
@@ -133,8 +135,8 @@ export function EntityRecordView({ type, icon, title, values, actions, onSave, e
         notes={notes && inline(notes, notes.placeholder ?? notes.label)}
         related={related}
       >
-        {card.length > 0 && (
-          <RecordProperties title="Details">
+        {(card.length > 0 || fieldsPath) && (
+          <RecordProperties title="Details" fieldsPath={fieldsPath}>
             {card.map((field) => {
               const { placeholder = "Empty", wide } = webKindPart(field);
               return (

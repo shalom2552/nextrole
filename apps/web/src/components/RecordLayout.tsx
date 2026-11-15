@@ -1,6 +1,8 @@
-import type { LucideIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
+import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { type Action, Actions } from "./Actions";
 
@@ -60,14 +62,29 @@ export function RecordFact({ label, htmlFor, typed = false, children }: RecordFa
   );
 }
 
-export function RecordProperties({ title, children }: { title: string; children: ReactNode }) {
+interface RecordPropertiesProps {
+  title: string;
+  // Where the record type's fields are edited.
+  fieldsPath?: string;
+  children: ReactNode;
+}
+
+export function RecordProperties({ title, fieldsPath, children }: RecordPropertiesProps) {
   const titleId = useId();
   return (
     <Card role="region" aria-labelledby={titleId} className="min-w-0 gap-0 overflow-visible rounded-card px-properties-x py-properties-y">
-      <div className="mb-label flex min-h-card-label items-center">
+      <div className="mb-label flex min-h-card-label items-center justify-between gap-buttons">
         <h2 id={titleId} className="text-field-label text-faint">
           {title}
         </h2>
+        {fieldsPath && (
+          <Button asChild variant="ghost" size="xs" className="text-muted-foreground">
+            <Link to={fieldsPath}>
+              <SlidersHorizontalIcon data-icon="inline-start" />
+              Edit fields
+            </Link>
+          </Button>
+        )}
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--spacing-property-min)),1fr))] gap-x-property-columns">
         {children}

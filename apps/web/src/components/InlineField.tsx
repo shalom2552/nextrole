@@ -22,11 +22,13 @@ interface InlineFieldProps<T> {
   onReject?: (message: string) => void;
   error?: string;
   id?: string;
+  // Keeps the control's own box at rest, where a row of controls should read as controls (Settings).
+  boxed?: boolean;
   className?: string;
   children: (control: InlineFieldControl<T>) => ReactNode;
 }
 
-export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Object.is, onReject, error: outsideError, id, className, children }: InlineFieldProps<T>) {
+export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Object.is, onReject, error: outsideError, id, boxed = false, className, children }: InlineFieldProps<T>) {
   const ownId = useId();
   const controlId = id ?? ownId;
   const errorId = `${controlId}-error`;
@@ -130,7 +132,7 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: it only hears keys and focus bubbling up from the control inside.
     <div
-      data-slot="inline-field"
+      data-slot={boxed ? undefined : "inline-field"}
       // A draft that Escape reverts: a dialog around the field leaves that Escape to the field.
       data-editing={draft && saveOn === "commit" ? "" : undefined}
       className={cn("min-w-0", className)}

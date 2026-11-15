@@ -45,23 +45,26 @@ const names = (card: HTMLElement) =>
     .getAllByRole("textbox", { name: "Name" })
     .map((input) => (input as HTMLTextAreaElement).value);
 
-test("Fields & lists has a section per record type, then Lists and Colors, and opens the first type", async () => {
+test("Fields & lists has Fields, Lists and Colors, and opens Fields on the first record type", async () => {
   const tabs = await openFields();
 
   expect(screen.getByRole("heading", { level: 1, name: "Fields & lists" })).toBeDefined();
   expect(window.location.pathname).toBe("/fields/organizations");
-  expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Organizations", "Contacts", "Lists", "Colors"]);
-  expect(within(tabs).getByRole("link", { name: "Organizations" }).getAttribute("aria-current")).toBe("page");
+  expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Fields", "Lists", "Colors"]);
+  expect(within(tabs).getByRole("link", { name: "Fields" }).getAttribute("aria-current")).toBe("page");
+  const types = screen.getByRole("navigation", { name: "Record types" });
+  expect(within(types).getByRole("link", { name: "Organizations" }).getAttribute("aria-current")).toBe("page");
   expect(await screen.findByRole("button", { name: "Name" })).toBeDefined();
 });
 
 test("a record type's page lists every field, built-in first", async () => {
-  const tabs = await openFields();
-  fireEvent.click(within(tabs).getByRole("link", { name: "Contacts" }));
+  await openFields();
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Record types" })).getByRole("link", { name: "Contacts" }));
 
-  const section = await screen.findByRole("region", { name: "Contacts" });
-  expect(window.location.pathname).toBe("/fields/contacts");
-  expect(within(section).getByRole("button", { name: "Email" })).toBeDefined();
+  await waitFor(() => expect(window.location.pathname).toBe("/fields/contacts"));
+  const section = await screen.findByRole("region", { name: "Fields" });
+  expect(await within(section).findByRole("button", { name: "Email" })).toBeDefined();
+  expect(within(screen.getByRole("navigation", { name: "Fields & lists sections" })).getByRole("link", { name: "Fields" }).getAttribute("aria-current")).toBe("page");
   expect(within(section).getAllByRole("button", { name: "Built-in" }).length).toBeGreaterThan(0);
 });
 
@@ -84,7 +87,7 @@ test("the bare Fields & lists address opens the first record type", async () => 
   window.history.replaceState(null, "", "/fields");
   render(<App />);
 
-  expect(await screen.findByRole("region", { name: "Organizations" })).toBeDefined();
+  expect(await screen.findByRole("region", { name: "Fields" })).toBeDefined();
   expect(window.location.pathname).toBe("/fields/organizations");
 });
 
@@ -274,35 +277,17 @@ test("the row's menu stays out of the way while its name is being typed", async 
   expect(screen.queryByRole("menu")).toBeNull();
 });
 
-test("on a phone the bare address is an index of the sections; a pick opens one with a back arrow to it", async () => {
+test("on a phone the sections stay as tabs: the bare address opens the first, with no back arrow", async () => {
   vi.stubGlobal("innerWidth", 400);
   window.history.replaceState(null, "", "/fields");
   render(<App />);
 
-  const index = await screen.findByRole("navigation", { name: "Fields & lists sections" });
-  expect(window.location.pathname).toBe("/fields");
-  expect(within(index).getAllByRole("link").map((link) => link.textContent)).toEqual(["Organizations", "Contacts", "Lists", "Colors"]);
-
-  fireEvent.click(within(index).getByRole("link", { name: "Contacts" }));
-
-  expect(await screen.findByRole("region", { name: "Contacts" })).toBeDefined();
-  expect(window.location.pathname).toBe("/fields/contacts");
-  expect(screen.getByRole("heading", { level: 1, name: "Contacts" })).toBeDefined();
-  expect(screen.queryByRole("navigation", { name: "Fields & lists sections" })).toBeNull();
-
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
-
-  expect(await screen.findByRole("navigation", { name: "Fields & lists sections" })).toBeDefined();
-  expect(window.location.pathname).toBe("/fields");
-  vi.unstubAllGlobals();
-});
-
-test("on a phone a deep link opens its section with the back arrow", async () => {
-  vi.stubGlobal("innerWidth", 400);
-  window.history.replaceState(null, "", "/fields/colors");
-  render(<App />);
+  const tabs = await screen.findByRole("navigation", { name: "Fields & lists sections" });
+  expect(window.location.pathname).toBe("/fields/organizations");
+  fireEvent.click(within(tabs).getByRole("link", { name: "Colors" }));
 
   expect(await screen.findByRole("region", { name: "Colors" })).toBeDefined();
-  expect(screen.getByRole("button", { name: "Back" })).toBeDefined();
+  expect(screen.getByRole("heading", { level: 1, name: "Fields & lists" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   vi.unstubAllGlobals();
 });

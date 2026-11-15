@@ -439,14 +439,14 @@ test("Delete waits in the more menu at the record header's top right, not in the
   const bar = screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement;
   expect(within(bar).queryByRole("button", { name: "More actions" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
-  expect(within(await openMoreMenu()).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit fields", "Delete"]);
+  expect(within(await openMoreMenu()).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete"]);
 });
 
-test("Edit fields in the more menu links to the type's Fields page", async () => {
+test("Edit fields on the Details card links to the type's Fields page", async () => {
   await openAcme();
 
-  const item = within(await openMoreMenu()).getByRole("menuitem", { name: "Edit fields" });
-  expect(item.closest("a")?.getAttribute("href") ?? item.getAttribute("href")).toBe("/fields/organizations");
+  const details = screen.getByRole("region", { name: "Details" });
+  expect(within(details).getByRole("link", { name: "Edit fields" }).getAttribute("href")).toBe("/fields/organizations");
 });
 
 test("the record's breadcrumb links back to the list", async () => {

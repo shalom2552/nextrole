@@ -8,3 +8,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - References to deleted decisions repointed in wiki and docs (D26, D27, D33, D42, D43, D45, D64, D73); development.md: stale `OptionPicker` props line fixed.
 - Checked by script: every path, symbol and decision ID named on a current page exists; caps and index rows hold. Not re-read line by line against behavior.
 - Code brought back to decisions D34 (record delete asks only when referenced) and create dialogs ask before dropping typed text (`useDialogDraft`), both the user's pick. Log entries before this lint dropped (writing "Log").
+
+## [2026-11-15] work | config pages follow the design again
+- decisions D56: raised panel at every width, tabs above it when narrow (index page dropped); ui-catalog: `RowsCard`, `SegmentedNav`.
+- AGENTS.md: deleting files the work leaves unused needs no asking (user).

@@ -4,6 +4,7 @@ import type { EntityType, FieldDefinition } from "@jobtracker/shared";
 import { ChevronRightIcon, Columns3Icon, LockIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { RowsCard } from "../components/RowsCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -60,7 +61,7 @@ export function FieldRows({ type, onOpen }: { type: EntityType; onOpen: (field: 
   }
 
   return (
-    <div className="flex flex-col">
+    <RowsCard>
       <div className={grid}>
         <ul className="col-span-full grid grid-cols-subgrid">
           {type.fields.map((field) => (
@@ -108,7 +109,7 @@ export function FieldRows({ type, onOpen }: { type: EntityType; onOpen: (field: 
       {error && (
         <ErrorText className="px-option-row-x pb-option-add-y">{error}</ErrorText>
       )}
-    </div>
+    </RowsCard>
   );
 }
 

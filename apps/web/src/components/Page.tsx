@@ -7,18 +7,11 @@ import { cn } from "@/lib/utils";
 import { type Action, Actions } from "./Actions";
 import { IconButton } from "./IconButton";
 import { PageNav, type PageNavProps } from "./PageNav";
-import { useBelowRail } from "../hooks/use-below";
 import { sectionAnchor } from "./section-anchor";
 
 type PageLayout =
-  | { layout: "collection" | "record"; nav?: never; section?: never }
-  | { layout: "config"; nav: Omit<PageNavProps, "className">; section: ConfigSection };
-
-// Below `rail-beside` a config page's sections open from an index page (`SectionIndex`): each one has a back arrow to it.
-interface ConfigSection {
-  title: string;
-  index: string;
-}
+  | { layout: "collection" | "record"; nav?: never }
+  | { layout: "config"; nav: Omit<PageNavProps, "className"> };
 
 export interface PageParent {
   to: string;
@@ -38,11 +31,7 @@ const record =
   "mx-auto flex w-full max-w-column flex-col gap-sections px-record-phone-x pt-record-phone-y pb-record-phone-bottom md:px-record-x md:pt-record-y md:pb-record-bottom lg:max-w-record";
 const pageTitle = "min-w-0 truncate text-page-title";
 
-export function Page({ title: pageTitleText, documentTitle, parent: given, actions = [], children, ...layout }: PageProps) {
-  const narrow = useBelowRail();
-  const asSection = layout.layout === "config" && narrow && layout.nav.items.length > 1;
-  const title = asSection ? layout.section.title : pageTitleText;
-  const parent = asSection ? { to: layout.section.index, label: pageTitleText } : given;
+export function Page({ title, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
   const parentLabel = parent?.label;
   useEffect(() => {
     document.title = (documentTitle ? [documentTitle, appName] : [title, parentLabel, appName]).filter(Boolean).join(" - ");
@@ -61,16 +50,17 @@ export function Page({ title: pageTitleText, documentTitle, parent: given, actio
       </header>
       {layout.layout === "config" ? (
         // The page scrolls as a whole, like every other page; the nav sticks under the bar so it stays in reach. The
-        // rail sits beside the sections when the main panel has the room, else above them. The sections hold no surface of
-        // their own: the cards sit straight on the main panel.
+        // The page scrolls as a whole, like every other page; the nav sticks under the bar so it stays in reach. The
+        // rail sits beside the panel when the main panel has the room, else above it as a row of tabs. The panel
+        // stretches to the main panel's height so a short section does not leave it floating.
         <div data-slot="config-page" className="flex w-full flex-1 flex-col @rail-beside/main:flex-row">
-          {!narrow && (
-            <PageNav
-              {...layout.nav}
-              className="sticky top-bar-clear z-10 shrink-0 border-b bg-background px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:border-b-0 @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y"
-            />
-          )}
-          <div className="flex max-w-panel flex-1 flex-col gap-sections px-panel-x py-panel-y">{children}</div>
+          <PageNav
+            {...layout.nav}
+            className="sticky top-bar-clear z-10 shrink-0 bg-background px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y"
+          />
+          <div className="m-panel-margin mt-0 flex flex-1 flex-col rounded-panel border bg-card px-panel-x py-panel-y @rail-beside/main:mt-panel-margin @rail-beside/main:ml-0">
+            <div className="flex w-full max-w-panel flex-col gap-sections">{children}</div>
+          </div>
         </div>
       ) : (
         <div className={layout.layout === "collection" ? collection : record}>{children}</div>

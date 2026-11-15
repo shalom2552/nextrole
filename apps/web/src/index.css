@@ -189,8 +189,12 @@
     --spacing-column: 48rem;
     --spacing-record: 75.5rem;
     --spacing-collection: 96rem;
-    /* The area a config page's sections sit in: inner padding and its greatest width. The padding shrinks once the
-       rail moves above it (see `config-page` below). */
+    /* The raised panel a config page's sections sit in: corner, margin to the main panel's edges, inner padding and
+       its content's greatest width. Margin and padding shrink once the rail moves above it (see `config-page` below). */
+    --radius-panel: 0.625rem;
+    /* A segmented row of sibling views (`SegmentedNav`): its inner padding and the gap between segments. */
+    --spacing-segment: 0.125rem;
+    --spacing-panel-margin: 0.625rem;
     --spacing-panel-x: 2rem;
     --spacing-panel-y: 1.5rem;
     --spacing-panel: 47.5rem;
@@ -491,10 +495,11 @@
     }
 }
 
-/* A config page's sections sit closer to the edges once its rail moves above it, as there is less room. The page's
+/* A config page's panel sits closer to the edges once its rail moves above it, as there is less room. The page's
    nearest container is the main panel (`@container/main`); the name is left out as the linter cannot parse it here. */
 [data-slot="config-page"] {
     @variant @max-rail-beside {
+        --spacing-panel-margin: 0.5rem;
         --spacing-panel-x: 1rem;
         --spacing-panel-y: var(--spacing-cards);
     }

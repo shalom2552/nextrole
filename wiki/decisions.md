@@ -207,9 +207,10 @@ Date: 2026-11-12 · Status: accepted
 - Phones step up a size; inputs stay 16px below `md` so phones do not zoom on focus. (user)
 - Rejected: stock shadcn sizes with only colors changed, because the app would not read like the design. (user)
 
-## D56 Config pages: an icon rail beside the sections, which sit on the main panel
+## D56 Config pages: sections in a raised panel, with a rail beside it or tabs above it
 Date: 2026-11-12 · Status: accepted
-- When the main panel is too narrow for the rail, the page opens on a short index of its sections and each section gets a back arrow. Why: a sideways bar broke on phones. (user)
+- The sections sit in a raised panel, each group of rows in a card inside it, as in the design. The user asked for the panel back on 2026-11-15 after a day on one flat surface. (user)
+- When the main panel is too narrow for the rail, the sections are a row of tabs above the panel, as in the design. An index page with a back arrow per section was tried and dropped on 2026-11-15: the user wanted the tabs back. (user)
 - Every section has a title, so the panel never opens untitled. (user)
 - One section per view, as sub-routes. Why: a scroll-spy rail over short sections did nothing visible; macOS, GitHub and Linear do the same. (user)
 - Rejected: the rail with a right border and its own surface, because it did not read like the design. (user)
@@ -230,6 +231,7 @@ Date: 2026-11-12 · Status: accepted
 Date: 2026-11-12 · Status: accepted
 - A value reads as plain text until pointed at or focused. Typed values save on Enter or blur, Escape reverts; a choice saves at once; an invalid value shows its error and is not saved. (user)
 - Holds for record pages, settings and Option list rows. Create flows keep their form and Create button. (user)
+- On the Settings page a control keeps its box at rest, as in the design, so rows read as controls; it still saves on its own (2026-11-15). (user)
 - Each save is one change, so undo and redo cover every one. (user)
 - Rejected: staging edits until a card's Save. (user)
 
@@ -275,7 +277,7 @@ Date: 2026-11-15 · Status: accepted
 
 ## D68 Fields & lists is organized by record type; a field opens in a sheet; users make their own lists
 Date: 2026-11-15 · Status: accepted
-- One section per record type listing every field in record order, then Lists, then Colors. Why: every mature CRM checked starts from the record type; inline editing broke at 360px. (user)
+- One Fields section with a switch between record types, each listing every field in record order, then Lists, then Colors. Why: every mature CRM checked starts from the record type; a nav entry per type would grow with every new type (2026-11-15). (user)
 - Users make their own Option lists, on the Lists section or from a field. (user)
 - Organizations' Website, LinkedIn page, Location, Size and Industry and Contacts' Location are built-in fields, the conventional choice in CRMs. (user)
 - Deleting a list a field uses is blocked and names the fields.

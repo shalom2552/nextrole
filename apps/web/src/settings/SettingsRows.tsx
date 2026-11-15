@@ -6,7 +6,6 @@ import {
   type SettingsPatchOf,
 } from "@jobtracker/shared";
 import type { ReactElement } from "react";
-import { Card } from "@/components/ui/card";
 import { FieldGroup } from "@/components/ui/field";
 import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
@@ -30,8 +29,7 @@ export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, 
   }
 
   return (
-    <Card className="gap-0 rounded-card py-0">
-      <FieldGroup className="gap-0">
+    <FieldGroup className="gap-fields">
         {keys.map((key) => (
           <DefinedRow
             key={key}
@@ -41,8 +39,7 @@ export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, 
             onSave={(value) => save(key, value)}
           />
         ))}
-      </FieldGroup>
-    </Card>
+    </FieldGroup>
   );
 }
 
@@ -66,9 +63,9 @@ function DefinedRow({ settingKey, definition, value, onSave }: DefinedRowProps) 
       description={definition.description}
       descriptionId={descriptionId}
       stack={stack}
-      className="pr-option-row-end pl-option-row-x"
+      className="border-b-0 py-0"
     >
-      <InlineField id={id} value={value} saveOn={saveOnByKind[definition.kind]} onSave={onSave}>
+      <InlineField id={id} value={value} saveOn={saveOnByKind[definition.kind]} onSave={onSave} boxed>
         {(control) => (
           <Control
             id={control.id}

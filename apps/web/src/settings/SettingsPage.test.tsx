@@ -160,7 +160,7 @@ test("Ctrl+Z with nothing to undo says so", async () => {
   expect(await screen.findByText("Nothing to undo.")).toBeDefined();
 });
 
-test("on a phone the bare address opens the only section, with no index and no back arrow", async () => {
+test("on a phone the bare address opens the first section, with its tabs and no back arrow", async () => {
   vi.stubGlobal("fetch", api.fetch);
   vi.stubGlobal("innerWidth", 400);
   window.history.replaceState(null, "", "/settings");
@@ -169,7 +169,7 @@ test("on a phone the bare address opens the only section, with no index and no b
   expect(await screen.findByRole("region", { name: settingsLayout[0].title })).toBeDefined();
   expect(window.location.pathname).toBe(`/settings/${settingsLayout[0].id}`);
   expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeDefined();
-  expect(screen.queryByRole("navigation", { name: "Settings sections" })).toBeNull();
+  expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeDefined();
   expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   vi.unstubAllGlobals();
 });

@@ -22,7 +22,7 @@ export function SettingsPage({ section }: { section: SettingsSectionLayout }) {
   const update = useUpdateSettings();
 
   return (
-    <Page title="Settings" layout="config" nav={settingsNav} section={{ title: section.title, index: settingsBasePath }}>
+    <Page title="Settings" layout="config" nav={settingsNav}>
       <PageSection id={section.id} title={section.title}>
         {settings.isPending && <Skeleton className="h-loading-card" />}
         {settings.isError && <LoadError title="Couldn't load settings" error={settings.error.message} onRetry={() => void settings.refetch()} />}
