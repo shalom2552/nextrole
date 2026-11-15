@@ -6,7 +6,6 @@ import {
   organizationType,
   rolesList,
 } from "@jobtracker/shared";
-import { Link } from "@tanstack/react-router";
 import { PencilIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -17,8 +16,6 @@ import { InlineField } from "../components/InlineField";
 import { RelationPicker } from "../components/RelationPicker";
 import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
-import { EntityAvatar } from "../entities/look";
-import { recordPath } from "../entities/paths";
 import { OptionPicker } from "../option-lists/OptionPicker";
 import {
   type LinksOf,
@@ -27,6 +24,7 @@ import {
   useRemoveContactOrganizationLink,
   useUpdateContactOrganizationLink,
 } from "./api";
+import { LinkedRecordRow } from "./LinkedRecordRow";
 
 const otherType = (of: LinksOf): EntityType => ("contact" in of ? organizationType : contactType);
 
@@ -85,22 +83,13 @@ export function LinkedRecordsCard({ of }: { of: LinksOf }) {
 
 function LinkedRow({ type, row, onEdit }: { type: EntityType; row: ContactOrganizationLinkRow; onEdit: () => void }) {
   return (
-    <li className="flex min-w-0 items-center gap-linked-row py-linked-row-y pr-linked-row-end pl-card transition-colors hover:bg-row-hover">
-      <Link to={recordPath(type, row.other.id)} className="flex min-w-0 flex-1 items-center gap-linked-row">
-        <EntityAvatar type={type} title={row.other.title} />
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-row-title" title={row.other.title}>
-            {row.other.title}
-          </span>
-          {row.role && (
-            <span className="truncate text-caption text-muted-foreground" title={row.role.name}>
-              {row.role.name}
-            </span>
-          )}
-        </span>
-      </Link>
-      <Actions actions={[{ label: `Edit ${row.other.title}`, icon: PencilIcon, onClick: onEdit }]} />
-    </li>
+    <LinkedRecordRow
+      type={type}
+      id={row.other.id}
+      title={row.other.title}
+      subtitle={row.role?.name}
+      actions={<Actions actions={[{ label: `Edit ${row.other.title}`, icon: PencilIcon, onClick: onEdit }]} />}
+    />
   );
 }
 

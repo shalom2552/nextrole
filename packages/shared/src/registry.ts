@@ -8,3 +8,9 @@ export const entityTypes = [organizationType, contactType] as const satisfies re
 export type EntitySlug = EntitySlugOf<typeof entityTypes>;
 
 export type EntityParts<Part, Slug extends string = EntitySlug> = { readonly [S in Slug]: Part };
+
+export const linkableTypes: readonly EntityType[] = entityTypes.filter((type) => type.capabilities.linkable);
+
+export function linkableTypeOf(slug: unknown): EntityType | undefined {
+  return linkableTypes.find((type) => type.slug === slug);
+}

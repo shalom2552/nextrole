@@ -1,7 +1,9 @@
 import type { EntityRecord, EntityType, EntityValues, FieldDefinition, FieldOfKind, LabeledValue } from "@jobtracker/shared";
+import { isUuid, mentionTargets, type RichTextDoc } from "@jobtracker/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { References } from "../db/references.js";
 import type { JournalDb, JournalTx } from "../journal/journal.js";
+import { mentions } from "../mentions/table.js";
 import type { ListsContext } from "../option-lists/parts.js";
 import { kindPart, type Row, sideTableKinds } from "./kinds.js";
 import type { EntityTables, OptionLinkTable, ValueTable } from "./table.js";
@@ -39,6 +41,7 @@ export function createEntityStore(
   const columnFields = type.fields.filter((field) => !sideTableKinds.has(field.kind));
   const linkFields = type.fields.filter((field): field is FieldOfKind<"multiOption"> => field.kind === "multiOption");
   const valueFields = type.fields.filter((field): field is FieldOfKind<"labeledValues"> => field.kind === "labeledValues");
+  const richTextFields = type.fields.filter((field) => field.kind === "richText");
   const title = table[type.titleField];
   if (!title) throw new Error(`${type.slug} has no column for its title field`);
 
@@ -150,6 +153,20 @@ export function createEntityStore(
     }
   }
 
+  async function writeMentions(tx: JournalTx, id: string, record: EntityRecord, values: EntityValues) {
+    if (!richTextFields.some((field) => Object.hasOwn(values, field.key))) return;
+    const next = new Map<string, { type: string; id: string }>();
+    for (const field of richTextFields) {
+      const doc = record.values[field.key] as RichTextDoc | null;
+      if (doc) for (const target of mentionTargets(doc)) if (target.id !== id && isUuid(target.id)) next.set(target.id, target);
+    }
+    const current = (await tx.select({ toId: mentions.toId }).from(mentions).where(eq(mentions.fromId, id))).map((row) => row.toId);
+    const removed = current.filter((toId) => !next.has(toId));
+    const added = [...next.values()].filter((target) => !current.includes(target.id));
+    if (removed.length > 0) await tx.delete(mentions).where(and(eq(mentions.fromId, id), inArray(mentions.toId, removed)));
+    if (added.length > 0) await tx.insert(mentions).values(added.map((target) => ({ fromType: type.slug, fromId: id, toType: target.type, toId: target.id })));
+  }
+
   async function get(db: Db, id: string) {
     const rows = (await db.select().from(table).where(eq(table.id, id))) as Row[];
     return (await toRecords(db, rows))[0];
@@ -186,7 +203,9 @@ export function createEntityStore(
       const id = (row as Row).id as string;
       await writeLinks(tx, id, values);
       await writeValues(tx, id, values);
-      return mustGet(tx, id);
+      const record = await mustGet(tx, id);
+      await writeMentions(tx, id, record, values);
+      return record;
     },
 
     async update(tx, id, values) {
@@ -198,10 +217,13 @@ export function createEntityStore(
       if (updated.length === 0) throw new RecordGone();
       await writeLinks(tx, id, values);
       await writeValues(tx, id, values);
-      return mustGet(tx, id);
+      const record = await mustGet(tx, id);
+      await writeMentions(tx, id, record, values);
+      return record;
     },
 
     async remove(tx, id) {
+      await tx.delete(mentions).where(eq(mentions.fromId, id));
       await tx.delete(table).where(eq(table.id, id));
     },
 

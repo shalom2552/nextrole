@@ -34,7 +34,7 @@ export function RecordLayout({ icon: Icon, name, facts, actions = [], notes, chi
       {notes}
       {children}
       {related && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--spacing-related-card)),1fr))] items-start gap-cards">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--spacing-related-card)),1fr))] items-start gap-cards empty:hidden">
           {related}
         </div>
       )}

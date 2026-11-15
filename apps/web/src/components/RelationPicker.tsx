@@ -105,7 +105,7 @@ interface HitRowProps {
   onSelect: () => void;
 }
 
-function HitRow({ value, type, record, className, onSelect }: HitRowProps) {
+export function HitRow({ value, type, record, className, onSelect }: HitRowProps) {
   const Icon = entityIcon(type);
   const title = entityTitle(type, record.values);
   return (

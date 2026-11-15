@@ -33,7 +33,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #10 Organizations
 - [x] #11 Contacts
 - [x] #12 Relation picker and dated Contact-Organization links
-- [ ] #65 @mentions and backlinks
+- [x] #65 @mentions and backlinks
 - [ ] #66 Custom fields
 - [ ] #13 List toolkit: search and sort
 - [ ] #14 List toolkit: filter and group

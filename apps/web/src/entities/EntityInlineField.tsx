@@ -20,6 +20,7 @@ export function useSaveEntityField(type: EntityType, id: string): SaveField {
 interface EntityInlineFieldProps {
   type: EntityType;
   id: string;
+  recordId?: string;
   field: FieldDefinition;
   value: unknown;
   placeholder?: string;
@@ -27,7 +28,7 @@ interface EntityInlineFieldProps {
   onSave: SaveField;
 }
 
-export function EntityInlineField({ type, id, field, value, placeholder, error, onSave }: EntityInlineFieldProps) {
+export function EntityInlineField({ type, id, recordId, field, value, placeholder, error, onSave }: EntityInlineFieldProps) {
   const { Control, saveOn, equals } = webKindPart(field);
   return (
     <InlineField id={id} value={value} saveOn={saveOn} equals={equals} error={error} onSave={(next) => onSave(field, next)} onReject={(message) => toast.error(message)}>
@@ -41,6 +42,7 @@ export function EntityInlineField({ type, id, field, value, placeholder, error, 
           describedBy={control.describedBy}
           placeholder={placeholder}
           inPlace
+          recordId={recordId}
           onChange={control.onChange}
           onCommit={control.commit}
         />

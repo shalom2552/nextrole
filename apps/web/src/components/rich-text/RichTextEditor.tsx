@@ -1,8 +1,11 @@
 import { type RichTextDoc, richTextExtensions } from "@jobtracker/shared";
+import type Mention from "@tiptap/extension-mention";
 import { Placeholder } from "@tiptap/extensions";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { mentionSuggestion } from "./MentionList";
+import { MentionView } from "./MentionView";
 import { RichTextFrame, richTextEditorContent } from "./RichTextFrame";
 import { RichTextToolbar } from "./RichTextToolbar";
 import { showsValue } from "./shows-value";
@@ -13,14 +16,31 @@ interface RichTextEditorProps {
   onChange: (value: RichTextDoc | null) => void;
   placeholder?: string;
   className?: string;
+  recordId?: string;
 }
 
-export function RichTextEditor({ label, value, onChange, placeholder, className }: RichTextEditorProps) {
+function webExtensions(recordId: () => string | undefined) {
+  return richTextExtensions.map((extension) =>
+    extension.name === "mention"
+      ? (extension as typeof Mention)
+          .extend({
+            addNodeView() {
+              return ReactNodeViewRenderer(MentionView);
+            },
+          })
+          .configure({ suggestion: mentionSuggestion(recordId) })
+      : extension,
+  );
+}
+
+export function RichTextEditor({ label, value, onChange, placeholder, className, recordId }: RichTextEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const recordIdRef = useRef(recordId);
+  recordIdRef.current = recordId;
 
   const editor = useEditor({
-    extensions: [...richTextExtensions, Placeholder.configure({ placeholder })],
+    extensions: [...webExtensions(() => recordIdRef.current), Placeholder.configure({ placeholder })],
     content: value,
     editorProps: {
       attributes: {

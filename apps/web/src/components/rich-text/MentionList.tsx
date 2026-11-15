@@ -1,0 +1,114 @@
+import { entityTitle, type EntityType, linkableTypeOf, linkableTypes } from "@jobtracker/shared";
+import type { MentionNodeAttrs } from "@tiptap/extension-mention";
+import type { SuggestionOptions, SuggestionPositionData, SuggestionProps } from "@tiptap/suggestion";
+import { ReactRenderer } from "@tiptap/react";
+import { type Ref, useImperativeHandle, useState } from "react";
+import { Command, CommandList } from "@/components/ui/command";
+import { cn } from "@/lib/utils";
+import { useBelow } from "../../hooks/use-below";
+import { type RecordHit, useRecordSearch } from "../../search/api";
+import { pageGutter, pickerItem } from "../picker/PickerSurface";
+import { HitRow } from "../RelationPicker";
+
+interface MentionListHandle {
+  onKeyDown: (event: KeyboardEvent) => boolean;
+}
+
+interface MentionListProps {
+  query: string;
+  exclude: string | undefined;
+  command: (attrs: MentionNodeAttrs) => void;
+  ref?: Ref<MentionListHandle>;
+}
+
+const typeOf = (hit: RecordHit) => linkableTypeOf(hit.type) as EntityType;
+const hitValue = (hit: RecordHit) => `${hit.type}:${hit.record.id}`;
+
+function MentionList({ query, exclude, command, ref }: MentionListProps) {
+  const [active, setActive] = useState("");
+  const touch = useBelow("md");
+  const found = useRecordSearch({ q: query, types: linkableTypes });
+  const hits = (found.data ?? []).filter((hit) => hit.record.id !== exclude);
+  const values = hits.map(hitValue);
+  const highlighted = values.includes(active) ? active : (values[0] ?? "");
+
+  function pick(hit: RecordHit) {
+    const attrs: MentionNodeAttrs & { type: string } = { id: hit.record.id, type: hit.type, label: entityTitle(typeOf(hit), hit.record.values) };
+    command(attrs);
+  }
+
+  useImperativeHandle(ref, () => ({
+    onKeyDown(event) {
+      const index = values.indexOf(highlighted);
+      const hit = hits[index];
+      if (!hit) return false;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        setActive(values[(index + step + values.length) % values.length] as string);
+        return true;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        pick(hit);
+        return true;
+      }
+      return false;
+    },
+  }));
+
+  if (hits.length === 0) return null;
+  return (
+    <Command
+      shouldFilter={false}
+      value={highlighted}
+      onValueChange={setActive}
+      label="Mention"
+      // Keeps focus, and the phone keyboard, in the editor while a row is tapped.
+      onMouseDown={(event) => event.preventDefault()}
+      className="h-auto w-relation-picker rounded-menu! p-menu-pad text-sm shadow-md"
+    >
+      <CommandList className="max-h-picker-list scroll-py-0">
+        {hits.map((hit) => (
+          <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} className={cn(pickerItem, touch && "min-h-picker-item-phone")} onSelect={() => pick(hit)} />
+        ))}
+      </CommandList>
+    </Command>
+  );
+}
+
+// The list is as wide as a RelationPicker, so near the right edge it is pulled back inside the page gutter.
+function place(element: HTMLElement, { x, y, strategy }: SuggestionPositionData) {
+  const gutter = pageGutter();
+  const left = Math.max(gutter, Math.min(x, window.innerWidth - element.offsetWidth - gutter));
+  Object.assign(element.style, { position: strategy, left: `${left}px`, top: `${y}px`, visibility: "" });
+}
+
+export function mentionSuggestion(exclude: () => string | undefined): Omit<SuggestionOptions<RecordHit, MentionNodeAttrs>, "editor"> {
+  return {
+    allowSpaces: true,
+    floatingUi: { strategy: "fixed" },
+    render: () => {
+      let renderer: ReactRenderer<MentionListHandle, MentionListProps> | undefined;
+      let unmount: (() => void) | undefined;
+      const listProps = (props: SuggestionProps<RecordHit, MentionNodeAttrs>) => ({ query: props.query, exclude: exclude(), command: props.command });
+      return {
+        onStart(props) {
+          renderer = new ReactRenderer(MentionList, { props: listProps(props), editor: props.editor, className: "z-50" });
+          const element = renderer.element;
+          // Placed only once Floating UI resolves; until then the list would sit at the end of the body, and cmdk scrolling its row into view jumps the page.
+          Object.assign(element.style, { position: "fixed", left: "0", top: "0", visibility: "hidden" });
+          unmount = props.mount(element, { onPosition: (data) => place(element, data) });
+        },
+        onUpdate(props) {
+          renderer?.updateProps(listProps(props));
+        },
+        onKeyDown({ event }) {
+          return renderer?.ref?.onKeyDown(event) ?? false;
+        },
+        onExit() {
+          unmount?.();
+          renderer?.destroy();
+        },
+      };
+    },
+  };
+}

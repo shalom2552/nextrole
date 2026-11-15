@@ -9,6 +9,7 @@ import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../components/RecordLayout";
 import { ApiError } from "../api/client";
+import { MentionedInCard } from "../mentions/MentionedInCard";
 import { useEntity } from "./api";
 import { EntityInlineField, type SaveField, useSaveEntityField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
@@ -73,7 +74,13 @@ function RecordPage({ type, icon, record, related }: { type: EntityType; icon: L
       values={record.values}
       actions={[{ ...remove.action, inMenu: true }]}
       onSave={save}
-      related={related?.(record)}
+      recordId={record.id}
+      related={
+        <>
+          {related?.(record)}
+          <MentionedInCard id={record.id} />
+        </>
+      }
     >
       {remove.confirm}
     </EntityRecordView>
@@ -90,10 +97,11 @@ interface EntityRecordViewProps {
   errors?: Partial<Record<string, string>>;
   namePlaceholder?: string;
   related?: ReactNode;
+  recordId?: string;
   children?: ReactNode;
 }
 
-export function EntityRecordView({ type, icon, title, values, actions, onSave, errors = {}, namePlaceholder, related, children }: EntityRecordViewProps) {
+export function EntityRecordView({ type, icon, title, values, actions, onSave, errors = {}, namePlaceholder, related, recordId, children }: EntityRecordViewProps) {
   const idPrefix = useId();
   const { name, facts, notes, card } = recordPageFields(type);
 
@@ -101,6 +109,7 @@ export function EntityRecordView({ type, icon, title, values, actions, onSave, e
     <EntityInlineField
       type={type}
       id={`${idPrefix}-${field.key}`}
+      recordId={recordId}
       field={field}
       value={values[field.key]}
       placeholder={placeholder}

@@ -48,6 +48,8 @@ _Kind: current. Cap: 80 lines._
 
 **Palette**: the editable set of colors every colored thing in the app picks from. (user) _Avoid_: Theme.
 
+**Mention**: an @ reference to any record inside a rich-text field, shown with the record's current name and linking to it. The record it points at lists the mentioning records under "Mentioned in" (its backlinks). (user) _Avoid_: Tag, Link (a Link is a set relation between two records).
+
 **Custom field**: a field the user adds to an entity type from the UI; works like a built-in field in forms, lists, views and export. (user) _Avoid_: Property, Attribute.
 
 **Widget**: one self-contained Dashboard tile (Waiting on me, a saved view, a sticky note, ...), added, moved and resized by the user. (user) _Avoid_: Card, Panel.

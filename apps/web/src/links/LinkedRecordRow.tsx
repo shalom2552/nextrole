@@ -1,0 +1,34 @@
+import type { EntityType } from "@jobtracker/shared";
+import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { EntityAvatar } from "../entities/look";
+import { recordPath } from "../entities/paths";
+
+interface LinkedRecordRowProps {
+  type: EntityType;
+  id: string;
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+}
+
+export function LinkedRecordRow({ type, id, title, subtitle, actions }: LinkedRecordRowProps) {
+  return (
+    <li className="flex min-w-0 items-center gap-linked-row py-linked-row-y pr-linked-row-end pl-card transition-colors hover:bg-row-hover">
+      <Link to={recordPath(type, id)} className="flex min-w-0 flex-1 items-center gap-linked-row">
+        <EntityAvatar type={type} title={title} />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-row-title" title={title}>
+            {title}
+          </span>
+          {subtitle && (
+            <span className="truncate text-caption text-muted-foreground" title={subtitle}>
+              {subtitle}
+            </span>
+          )}
+        </span>
+      </Link>
+      {actions}
+    </li>
+  );
+}

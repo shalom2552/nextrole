@@ -373,3 +373,10 @@ Date: 2026-11-14 · Status: accepted
 - Rejected: an "Opens as" setting per method kind, because the user did not want it. (user)
 - Rejected: a "primary" toggle per kind, because the fixed Email and Phone are the primary ones.
 - The Types field and Contact types list were renamed to Kind and Contact kinds on 2026-11-14, to match Organizations' Kind; it still picks several. (user)
+
+## D66 A mention shows its record's live name, greys out when the record is deleted, and cannot create a record
+Date: 2026-11-14 · Status: accepted
+- The stored label feeds notes search only and refreshes when that note is saved again. Why: a renamed Contact should read right everywhere at once. (user)
+- A mention of a deleted record keeps its last name, greyed and not a link; undoing the delete makes it a link again. Its `mentions` rows stay. Rejected: removing it from every note, because that edits other records and is hard to undo. (user)
+- The @ list picks existing records only. This narrows vision.md "Create inline" and #65's create criterion. (user)
+- Backlinks show in a "Mentioned in" card on every record page, hidden when empty. (user)

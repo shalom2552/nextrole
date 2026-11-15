@@ -1,0 +1,116 @@
+import type { EntityRecord } from "@jobtracker/shared";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { contacts, mentions, organizations } from "../db/schema.js";
+import { withoutJournal } from "../journal/journal.js";
+import { createTestApp, type TestApp } from "../test-app.js";
+
+let testApp: TestApp;
+
+beforeAll(async () => {
+  testApp = await createTestApp();
+});
+
+afterAll(async () => {
+  await testApp.close();
+});
+
+beforeEach(async () => {
+  await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.delete(mentions);
+    await tx.delete(contacts);
+    await tx.delete(organizations);
+  });
+});
+
+function request(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, payload?: object) {
+  return testApp.app.inject({ method, url: path, payload });
+}
+
+async function create(slug: string, values: object): Promise<EntityRecord> {
+  const response = await request("POST", `/api/entities/${slug}`, values);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json().data;
+}
+
+function notes(...targets: EntityRecord[]) {
+  const nodes = targets.map((target) => ({
+    type: "mention",
+    attrs: { type: target.values.kinds === undefined ? "organizations" : "contacts", id: target.id, label: "x" },
+  }));
+  return { type: "doc", content: [{ type: "paragraph", content: nodes }] };
+}
+
+async function mentionedBy(id: string): Promise<{ type: string; id: string; title: string }[]> {
+  const response = await request("GET", `/api/mentions?to=${id}`);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json();
+}
+
+const titles = async (id: string) => (await mentionedBy(id)).map((row) => row.title);
+
+test("create records the mentions, sorted by title ignoring case", async () => {
+  const acme = await create("organizations", { name: "Acme" });
+  await create("contacts", { name: "dana", notes: notes(acme) });
+  await create("organizations", { name: "Beta", notes: notes(acme) });
+  await create("contacts", { name: "Zed", notes: notes(acme) });
+
+  expect(await mentionedBy(acme.id)).toEqual([
+    { type: "organizations", id: expect.any(String), title: "Beta" },
+    { type: "contacts", id: expect.any(String), title: "dana" },
+    { type: "contacts", id: expect.any(String), title: "Zed" },
+  ]);
+});
+
+test("update adds and removes mentions by diff", async () => {
+  const acme = await create("organizations", { name: "Acme" });
+  const globex = await create("organizations", { name: "Globex" });
+  const dana = await create("contacts", { name: "Dana", notes: notes(acme) });
+
+  await request("PATCH", `/api/entities/contacts/${dana.id}`, { notes: notes(acme, globex) });
+  expect(await titles(acme.id)).toEqual(["Dana"]);
+  expect(await titles(globex.id)).toEqual(["Dana"]);
+
+  await request("PATCH", `/api/entities/contacts/${dana.id}`, { notes: notes(globex) });
+  expect(await titles(acme.id)).toEqual([]);
+  expect(await titles(globex.id)).toEqual(["Dana"]);
+
+  await request("PATCH", `/api/entities/contacts/${dana.id}`, { name: "Dana L" });
+  expect(await titles(globex.id)).toEqual(["Dana L"]);
+
+  await request("PATCH", `/api/entities/contacts/${dana.id}`, { notes: null });
+  expect(await titles(globex.id)).toEqual([]);
+});
+
+test("a record mentioning itself is skipped", async () => {
+  const acme = await create("organizations", { name: "Acme" });
+  await request("PATCH", `/api/entities/organizations/${acme.id}`, { notes: notes(acme) });
+
+  expect(await mentionedBy(acme.id)).toEqual([]);
+});
+
+test("deleting the source removes its mentions, and undo restores them", async () => {
+  const acme = await create("organizations", { name: "Acme" });
+  const dana = await create("contacts", { name: "Dana", notes: notes(acme) });
+
+  const deleted = await request("DELETE", `/api/entities/contacts/${dana.id}`);
+  expect(deleted.statusCode, deleted.body).toBe(200);
+  expect(await testApp.database.db.select().from(mentions)).toEqual([]);
+  expect(await mentionedBy(acme.id)).toEqual([]);
+
+  const undone = await request("POST", "/api/changes/undo-latest");
+  expect(undone.statusCode, undone.body).toBe(200);
+  expect(await titles(acme.id)).toEqual(["Dana"]);
+});
+
+test("deleting the target keeps the rows pointing at it", async () => {
+  const acme = await create("organizations", { name: "Acme" });
+  await create("contacts", { name: "Dana", notes: notes(acme) });
+
+  await request("DELETE", `/api/entities/organizations/${acme.id}`);
+
+  expect(await testApp.database.db.select().from(mentions)).toHaveLength(1);
+});
+
+test.each(["", "?to=nope", "?to="])("GET /api/mentions%s is a 400", async (query) => {
+  expect((await request("GET", `/api/mentions${query}`)).statusCode).toBe(400);
+});

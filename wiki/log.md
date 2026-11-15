@@ -114,3 +114,8 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-14] work | #28 moved to Phase 2
 - Generic entity links moved before #32: nothing in Phase 1 uses them, since @mentions keep their own table (D18). (user)
+
+## [2026-11-14] work | @mentions and backlinks (#65)
+- decisions D66: live names, greyed when deleted, no create from the @ list, "Mentioned in" card.
+- ui.md: MentionedInCard row; RichTextEditor row covers mentions and the @ list.
+- glossary: Mention.

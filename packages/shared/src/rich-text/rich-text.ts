@@ -1,11 +1,20 @@
 import { getSchema, getTextSerializersFromSchema, isNodeEmpty, type JSONContent } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { isAllowedUri } from "@tiptap/extension-link";
+import Mention from "@tiptap/extension-mention";
 import StarterKit from "@tiptap/starter-kit";
 import { isRecord, type ParseResult } from "../parse.js";
+import { linkableTypeOf } from "../registry.js";
 
 // The one TipTap extension list behind every rich-text field: the web editor and api validation both use it.
-export const richTextExtensions = [StarterKit];
+export const richTextExtensions = [
+  StarterKit,
+  Mention.extend({
+    addAttributes() {
+      return { ...this.parent?.(), type: { default: null } };
+    },
+  }),
+];
 
 const schema = getSchema(richTextExtensions);
 const textSerializers = getTextSerializersFromSchema(schema);
@@ -17,11 +26,22 @@ export interface RichText {
   text: string;
 }
 
-// The schema checks structure only; a link's href is checked here so a stored document never holds a script URL.
-function hasUnsafeLink(doc: ProseMirrorNode): boolean {
+function isFilled(value: unknown): boolean {
+  return typeof value === "string" && value !== "";
+}
+
+function isUnsafeNode(node: ProseMirrorNode): boolean {
+  if (node.marks.some((mark) => mark.type.name === "link" && !isAllowedUri(mark.attrs.href))) return true;
+  if (node.type.name !== "mention") return false;
+  return linkableTypeOf(node.attrs.type) === undefined || !isFilled(node.attrs.id) || !isFilled(node.attrs.label);
+}
+
+// The schema checks structure only; attrs are checked here so a stored document never holds a script URL or a
+// mention of something that is not a record.
+function hasUnsafeNode(doc: ProseMirrorNode): boolean {
   let unsafe = false;
   doc.descendants((node) => {
-    if (node.marks.some((mark) => mark.type.name === "link" && !isAllowedUri(mark.attrs.href))) unsafe = true;
+    if (isUnsafeNode(node)) unsafe = true;
     return !unsafe;
   });
   return unsafe;
@@ -33,7 +53,7 @@ function documentNode(input: unknown): ProseMirrorNode | null {
     const node = schema.nodeFromJSON(input);
     if (node.type !== schema.topNodeType) return null;
     node.check();
-    return hasUnsafeLink(node) ? null : node;
+    return hasUnsafeNode(node) ? null : node;
   } catch (error) {
     if (error instanceof RangeError) return null;
     throw error;
@@ -68,4 +88,15 @@ export function parseRichText(label: string, input: unknown): ParseResult<RichTe
   if (!node) return { ok: false, message: `${label} must be a rich-text document.` };
   if (isNodeEmpty(node)) return { ok: true, value: null };
   return { ok: true, value: { doc: node.toJSON(), text: plainText(node) } };
+}
+
+// Reads a document already accepted by parseRichText.
+export function mentionTargets(doc: RichTextDoc): { type: string; id: string }[] {
+  const targets = new Map<string, { type: string; id: string }>();
+  schema.nodeFromJSON(doc).descendants((node) => {
+    if (node.type.name === "mention" && !targets.has(node.attrs.id)) {
+      targets.set(node.attrs.id, { type: node.attrs.type, id: node.attrs.id });
+    }
+  });
+  return [...targets.values()];
 }

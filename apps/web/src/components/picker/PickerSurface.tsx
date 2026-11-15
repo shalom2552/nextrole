@@ -57,7 +57,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, classN
 }
 
 // Radix takes the gap kept from the screen's edge in pixels, so it is read from the page's own padding.
-function pageGutter(): number {
+export function pageGutter(): number {
   const root = getComputedStyle(document.documentElement);
   return (parseFloat(root.getPropertyValue("--spacing-page")) || 0) * (parseFloat(root.fontSize) || 0);
 }

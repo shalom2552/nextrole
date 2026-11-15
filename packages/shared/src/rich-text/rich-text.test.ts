@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseRichText } from "./rich-text.js";
+import { mentionTargets, parseRichText } from "./rich-text.js";
 
 function paragraph(...content: object[]) {
   return { type: "paragraph", content };
@@ -78,4 +78,46 @@ test("keeps web and mail links", () => {
   const result = parseRichText("Notes", doc);
 
   expect(result.ok && result.value?.text).toBe("Site Mail");
+});
+
+function mention(type: unknown, id: unknown, label: unknown) {
+  return { type: "mention", attrs: { type, id, label } };
+}
+
+test("a mention reads as @ and its label in plain text", () => {
+  const doc = { type: "doc", content: [paragraph(text("Call "), mention("contacts", "c1", "Dana Levi"), text(" soon."))] };
+
+  const result = parseRichText("Notes", doc);
+
+  expect(result.ok && result.value?.text).toBe("Call @Dana Levi soon.");
+});
+
+test.each([
+  ["a type that is not an entity", mention("video", "c1", "Dana")],
+  ["no type", mention(null, "c1", "Dana")],
+  ["no id", mention("contacts", null, "Dana")],
+  ["an empty id", mention("contacts", "", "Dana")],
+  ["a number id", mention("contacts", 7, "Dana")],
+  ["no label", mention("contacts", "c1", null)],
+  ["an empty label", mention("contacts", "c1", "")],
+])("rejects a mention with %s", (_, node) => {
+  expect(parseRichText("Notes", { type: "doc", content: [paragraph(node)] })).toEqual({
+    ok: false,
+    message: "Notes must be a rich-text document.",
+  });
+});
+
+test("lists each mentioned record once, in document order", () => {
+  const doc = {
+    type: "doc",
+    content: [
+      paragraph(mention("organizations", "o1", "Acme"), text(" and "), mention("contacts", "c1", "Dana")),
+      { type: "bulletList", content: [{ type: "listItem", content: [paragraph(mention("organizations", "o1", "Acme"))] }] },
+    ],
+  };
+
+  expect(mentionTargets(doc)).toEqual([
+    { type: "organizations", id: "o1" },
+    { type: "contacts", id: "c1" },
+  ]);
 });

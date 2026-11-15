@@ -15,6 +15,8 @@ import { entityRoutes } from "./entities/routes.js";
 import { createEntityStore, type EntityRegistration } from "./entities/store.js";
 import { contactOrganizationLinkRoutes } from "./links/contact-organizations/routes.js";
 import { createContactOrganizationLinkStore } from "./links/contact-organizations/store.js";
+import { mentionRoutes } from "./mentions/routes.js";
+import { createMentionStore } from "./mentions/store.js";
 import { searchRoutes } from "./search/routes.js";
 import { createSearchStore } from "./search/store.js";
 import { settingsRoutes } from "./settings/routes.js";
@@ -71,6 +73,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(optionListRoutes(database.db, optionLists, journal));
   app.register(entityRoutes(database.db, entities, journal));
   app.register(contactOrganizationLinkRoutes(database.db, contactOrganizationLinks, journal));
+  app.register(mentionRoutes(database.db, createMentionStore(entities)));
   app.register(searchRoutes(database.db, createSearchStore(entityParts, { lists: apiOptionListParts })));
 
   return app;

@@ -1,7 +1,12 @@
-import type { RichTextDoc } from "@jobtracker/shared";
+import { optionLists, type RichTextDoc } from "@jobtracker/shared";
+import type { Editor } from "@tiptap/core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
+import { fakeEntitiesApi, testRecord } from "../../entities/fake-api";
+import { fakeOptionListsApi, testId, testPalette } from "../../option-lists/fake-api";
 import { RichTextEditor } from "./RichTextEditor";
 
 function notes(...lines: string[]): RichTextDoc {
@@ -82,4 +87,164 @@ test("a new value from outside replaces the content without reporting a change",
 
   expect(screen.getByRole("textbox", { name: "Notes" }).textContent).toBe("Offer in hand");
   expect(onChange).not.toHaveBeenCalled();
+});
+
+const mentionDoc = (id: string): RichTextDoc => ({
+  type: "doc",
+  content: [{ type: "paragraph", content: [{ type: "mention", attrs: { id, type: "organizations", label: "Old name" } }] }],
+});
+
+function renderMention(records: ReturnType<typeof testRecord>[], id: string) {
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
+  const api = fakeEntitiesApi({ records: { organizations: records, contacts: [] }, fallback: lists.fetch });
+  vi.stubGlobal("fetch", api.fetch);
+  const client = new QueryClient();
+  const root = createRootRoute({ component: () => <RichTextEditor label="Notes" value={mentionDoc(id)} onChange={() => {}} /> });
+  const record = createRoute({ getParentRoute: () => root, path: "/organizations/$id" });
+  const router = createRouter({ routeTree: root.addChildren([record]), history: createMemoryHistory() });
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return { api, client, router };
+}
+
+test("a mention shows the record's live name and opens the record", async () => {
+  const acme = testRecord(1, { name: "Acme" });
+  const { api, client, router } = renderMention([acme], acme.id);
+
+  await screen.findByRole("link", { name: "@Acme" });
+  api.records.organizations = [testRecord(1, { name: "Acme Corp" })];
+  await act(() => client.invalidateQueries());
+  expect(await screen.findByRole("link", { name: "@Acme Corp" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("link", { name: "@Acme Corp" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/organizations/${acme.id}`));
+});
+
+test("a mention of a deleted record is greyed and not a link", async () => {
+  renderMention([testRecord(2, { name: "Other" })], testId(1));
+
+  await waitFor(() => expect(screen.getByText("@Old name").className).toContain("text-muted-foreground"));
+  expect(screen.queryByRole("link")).toBeNull();
+});
+
+test("a mention whose record comes back becomes a link again", async () => {
+  const acme = testRecord(1, { name: "Acme" });
+  const { api, client } = renderMention([acme], acme.id);
+
+  await screen.findByRole("link", { name: "@Acme" });
+  api.records.organizations = [];
+  await act(() => client.invalidateQueries());
+  await waitFor(() => expect(screen.queryByRole("link")).toBeNull());
+  api.records.organizations = [acme];
+  await act(() => client.invalidateQueries());
+  expect(await screen.findByRole("link", { name: "@Acme" })).toBeTruthy();
+});
+
+function renderMentionable(recordId?: string) {
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
+  const records = { organizations: [testRecord(1, { name: "Acme" }), testRecord(2, { name: "Globex" })], contacts: [testRecord(3, { name: "Ada" })] };
+  vi.stubGlobal("fetch", fakeEntitiesApi({ records, fallback: lists.fetch }).fetch);
+  const onChange = vi.fn();
+  const root = createRootRoute({ component: () => <RichTextEditor label="Notes" recordId={recordId} value={null} onChange={onChange} /> });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory() });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return { onChange };
+}
+
+async function typeInNotes(text: string) {
+  const textbox = await screen.findByRole("textbox", { name: "Notes" });
+  const editor = (textbox as HTMLElement & { editor: Editor }).editor;
+  act(() => {
+    editor.commands.focus();
+    editor.commands.insertContent(text);
+  });
+  return textbox;
+}
+
+test("typing @ and a name lists matching records and Enter inserts a mention", async () => {
+  const { onChange } = renderMentionable();
+
+  const textbox = await typeInNotes("Met @a");
+  await screen.findByRole("option", { name: /Ada/ });
+  expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(["AcmeOrganization", "AdaContact"]);
+  await typeInNotes("c");
+  await waitFor(() => expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(["AcmeOrganization"]));
+  fireEvent.keyDown(textbox, { key: "Enter" });
+
+  const mention = onChange.mock.lastCall?.[0].content[0].content[1];
+  expect(mention).toMatchObject({ type: "mention", attrs: { id: testId(1), type: "organizations", label: "Acme" } });
+  expect(onChange.mock.lastCall?.[0].content[0].content[2]).toEqual({ type: "text", text: " " });
+  expect(screen.queryByRole("option")).toBeNull();
+});
+
+test("@ alone lists records by title", async () => {
+  renderMentionable();
+
+  await typeInNotes("@");
+  await screen.findByRole("option", { name: /Acme/ });
+  expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(["AcmeOrganization", "AdaContact", "GlobexOrganization"]);
+});
+
+test("Down moves the highlight and Tab picks it", async () => {
+  const { onChange } = renderMentionable();
+
+  const textbox = await typeInNotes("@a");
+  await screen.findByRole("option", { name: /Ada/ });
+  fireEvent.keyDown(textbox, { key: "ArrowDown" });
+  fireEvent.keyDown(textbox, { key: "Tab" });
+
+  expect(onChange.mock.lastCall?.[0].content[0].content[0].attrs).toMatchObject({ id: testId(3), label: "Ada" });
+});
+
+test("Down moves the highlight and Enter picks the second row", async () => {
+  const { onChange } = renderMentionable();
+
+  const textbox = await typeInNotes("@a");
+  await screen.findByRole("option", { name: /Ada/ });
+  fireEvent.keyDown(textbox, { key: "ArrowDown" });
+  await waitFor(() => expect(screen.getAllByRole("option")[1]?.getAttribute("aria-selected")).toBe("true"));
+  fireEvent.keyDown(textbox, { key: "Enter" });
+
+  expect(onChange.mock.lastCall?.[0].content[0].content[0].attrs).toMatchObject({ id: testId(3), label: "Ada" });
+});
+
+test("Escape closes the list and leaves the text", async () => {
+  const { onChange } = renderMentionable();
+
+  const textbox = await typeInNotes("@ac");
+  await screen.findByRole("option", { name: /Acme/ });
+  fireEvent.keyDown(textbox, { key: "Escape" });
+
+  await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
+  expect(textbox.textContent).toBe("@ac");
+  expect(onChange.mock.lastCall?.[0].content[0].content).toEqual([{ type: "text", text: "@ac" }]);
+});
+
+test("the record the notes belong to is not listed", async () => {
+  renderMentionable(testId(1));
+
+  await typeInNotes("@a");
+  await screen.findByRole("option", { name: /Ada/ });
+  expect(screen.queryByRole("option", { name: /Acme/ })).toBeNull();
+});
+
+test("deleting back from a query with no matches lists matches again", async () => {
+  renderMentionable();
+
+  const textbox = await typeInNotes("@acz");
+  const editor = (textbox as HTMLElement & { editor: Editor }).editor;
+  await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  act(() => {
+    const end = editor.state.selection.from;
+    editor.commands.deleteRange({ from: end - 1, to: end });
+  });
+
+  expect(await screen.findByRole("option", { name: /Acme/ })).toBeTruthy();
 });
