@@ -2,7 +2,7 @@ import type { EntityType, FieldDefinition, FieldKind } from "../entity-types.js"
 import { isUuid } from "../ids.js";
 import { isBuiltInList, type OptionListRef } from "../option-lists/registry.js";
 import { parseListTitle } from "../option-lists/user-lists.js";
-import { type FieldsResult, failFields, isRecord, tooLong } from "../parse.js";
+import { cleanText, type FieldsResult, failFields, isRecord, tooLong } from "../parse.js";
 import { type EntitySlug, linkableTypeOf } from "../registry.js";
 
 export const customFieldKinds = [
@@ -172,7 +172,7 @@ function parseLabel(
   input: unknown,
   errors: Errors,
 ): string | undefined {
-  const label = typeof input === "string" ? input.trim() : "";
+  const label = typeof input === "string" ? cleanText(input) : "";
   if (!label) {
     errors.label = "Name is required.";
     return undefined;

@@ -46,3 +46,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the api had no error handler, so Fastify's default sent each unexpected error's message, and a Drizzle error's message is the failed query with its parameters. The web shows the api's `message`.
 - Fix: `answerErrors` (`apps/api/src/errors.ts`) logs a 5xx and sends a plain sentence; Fastify's own 4xx keep their words; unknown routes answer `{ message }` too.
+
+## B10 A pasted NUL character in any text made the save fail with a server error
+Date: 2026-11-16 · Status: fixed
+- Cause: Postgres refuses U+0000 in `text` and `jsonb`, and the shared parsers passed it through (text values, rich text, option names, list titles, field names, link names, the search term).
+- Fix: `cleanText` and `withoutNul` (`packages/shared/src/parse.ts`) drop it wherever text is trimmed; `parseRichText` drops it from every string in the document. Tests next to each parser and route.

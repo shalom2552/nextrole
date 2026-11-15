@@ -31,6 +31,6 @@ test("a user list reads as a Palette-colored list keyed by its id", () => {
   });
 });
 
-test.fails("1.2: a NUL in a list title is stripped or refused", () => {
-  expect(JSON.stringify(parseListTitle(`Mo${String.fromCharCode(0)}des`))).not.toContain("\\u0000");
+test("a NUL in a list title is dropped", () => {
+  expect(parseListTitle(`Mo${String.fromCharCode(0)}des`)).toEqual({ ok: true, value: "Modes" });
 });

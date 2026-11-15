@@ -157,6 +157,6 @@ test("usage is told in records", () => {
   expect(usageText(3)).toBe("3 records");
 });
 
-test.fails("1.2: a NUL in an option name is stripped or refused", () => {
-  expect(JSON.stringify(parseOptionName(stages, { name: `Ap${String.fromCharCode(0)}plied` }))).not.toContain("\\u0000");
+test("a NUL in an option name is dropped", () => {
+  expect(parseOptionName(stages, { name: `Ap${String.fromCharCode(0)}plied` })).toEqual({ ok: true, value: "Applied" });
 });

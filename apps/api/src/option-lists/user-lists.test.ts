@@ -283,9 +283,9 @@ test("renaming a list that is gone is not found, and a bad title is refused", as
   expect(await allLists()).toEqual([modes]);
 });
 
-test.fails("1.2: a NUL in a list title is stored without it or refused, never a server error", async () => {
+test("a NUL in a list title is dropped", async () => {
   const response = await inject("POST", "/api/option-lists", { title: `Mo${String.fromCharCode(0)}des` });
 
-  expect([200, 400]).toContain(response.statusCode);
-  if (response.statusCode === 200) expect(response.json().data.title).toBe("Modes");
+  expect(response.statusCode, response.body).toBe(200);
+  expect(response.json().data.title).toBe("Modes");
 });

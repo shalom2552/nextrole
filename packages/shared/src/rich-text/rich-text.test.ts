@@ -122,8 +122,12 @@ test("lists each mentioned record once, in document order", () => {
   ]);
 });
 
-test.fails("1.2: a NUL in a text node is stripped or refused", () => {
-  const doc = { type: "doc", content: [paragraph(text(`Met${String.fromCharCode(0)} Dana`))] };
+test("a NUL is dropped from the document and its text, and a text node of only NUL goes", () => {
+  const nul = String.fromCharCode(0);
+  const doc = { type: "doc", content: [paragraph(text(`Met${nul} Dana`)), paragraph(text(nul))] };
 
-  expect(JSON.stringify(parseRichText("Notes", doc))).not.toContain("\\u0000");
+  expect(parseRichText("Notes", doc)).toEqual({
+    ok: true,
+    value: { doc: { type: "doc", content: [paragraph(text("Met Dana")), { type: "paragraph" }] }, text: "Met Dana\n" },
+  });
 });

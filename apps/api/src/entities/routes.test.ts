@@ -297,13 +297,11 @@ test.fails("1.5: an edit that changes nothing writes no change and keeps updated
 
 const nul = String.fromCharCode(0);
 
-test.fails("1.2: a NUL in a text or rich text value is stored without it or refused, never a server error", async () => {
+test("a NUL in a text or rich text value is dropped", async () => {
   const response = await request("POST", "/api/entities/organizations", { name: `Ac${nul}me`, notes: paragraph(`Big${nul} on Rust`) });
 
-  expect([200, 400]).toContain(response.statusCode);
-  if (response.statusCode === 200) {
-    expect(response.json().data.values).toMatchObject({ name: "Acme", notes: paragraph("Big on Rust") });
-  }
+  expect(response.statusCode, response.body).toBe(200);
+  expect(response.json().data.values).toMatchObject({ name: "Acme", notes: paragraph("Big on Rust") });
 });
 
 async function deleteLocation(id: string) {

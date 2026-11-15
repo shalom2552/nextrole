@@ -1,18 +1,18 @@
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
 import { isUuid } from "../ids.js";
-import { fail, ok, type ParseResult, tooLong } from "../parse.js";
+import { cleanText, fail, ok, type ParseResult, tooLong } from "../parse.js";
 import { parseRichText } from "../rich-text/rich-text.js";
 
 export const fieldTextLimits = { text: 500, longText: 20000, url: 2000, email: 254, phone: 40 } as const;
 
 function isBlank(input: unknown): boolean {
-  return input === undefined || input === null || (typeof input === "string" && input.trim() === "");
+  return input === undefined || input === null || (typeof input === "string" && cleanText(input) === "");
 }
 
 export function parseString(label: string, input: unknown, max: number): ParseResult<string | null> {
   if (isBlank(input)) return ok(null);
   if (typeof input !== "string") return fail(`${label} must be text.`);
-  const value = input.trim();
+  const value = cleanText(input);
   if (value.length > max) return fail(tooLong(label, max));
   return ok(value);
 }

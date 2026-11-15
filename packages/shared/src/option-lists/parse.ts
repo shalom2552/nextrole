@@ -1,5 +1,5 @@
 import { isUuid } from "../ids.js";
-import { fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
+import { cleanText, fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import { settingValueError } from "../settings/kinds.js";
 import type { OptionDraft, OptionListDefinition, OptionListSave } from "./definition.js";
 
@@ -13,7 +13,7 @@ const hexPattern = /^#[0-9a-f]{6}$/i;
 class Invalid extends Error {}
 
 function parseName(definition: OptionListDefinition, value: unknown): string {
-  const name = typeof value === "string" ? value.trim() : "";
+  const name = typeof value === "string" ? cleanText(value) : "";
   const singular = definition.labels.singular.toLowerCase();
   if (!name) throw new Invalid(`Every ${singular} needs a name.`);
   if (name.length > maxOptionNameLength) throw new Invalid(tooLong(`${definition.labels.singular} names`, maxOptionNameLength));

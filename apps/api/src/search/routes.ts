@@ -1,3 +1,4 @@
+import { cleanText } from "@jobtracker/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { defaultLimit, maxLimit, type SearchStore } from "./store.js";
@@ -26,7 +27,7 @@ export function searchRoutes(db: Db, store: SearchStore) {
       }
 
       return store.search(db, {
-        term: q.trim(),
+        term: cleanText(q),
         types: named.length > 0 ? named : store.types,
         limit: Math.min(count, maxLimit),
       });

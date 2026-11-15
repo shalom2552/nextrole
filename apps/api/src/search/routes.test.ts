@@ -214,7 +214,7 @@ test.fails("1.3: a repeated q, types or limit is refused with a message", async 
   }
 });
 
-test.fails("1.2: a NUL in the term is searched without it, not a server error", async () => {
+test("a NUL in the term is searched without it", async () => {
   await create("organizations", { name: "Acme" });
 
   expect(titles(await search("?q=ac%00me"))).toEqual(["organizations:Acme"]);

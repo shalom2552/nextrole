@@ -418,9 +418,9 @@ test.fails("2.1: a save picking a Palette color deleted meanwhile is refused, no
   expect(await list("work-modes")).toEqual([]);
 });
 
-test.fails("1.2: a NUL in an option name is stored without it or refused, never a server error", async () => {
+test("a NUL in an option name is dropped", async () => {
   const response = await add("work-modes", `Re${String.fromCharCode(0)}mote`);
 
-  expect([200, 400]).toContain(response.statusCode);
-  if (response.statusCode === 200) expect(response.json().data.name).toBe("Remote");
+  expect(response.statusCode, response.body).toBe(200);
+  expect(response.json().data.name).toBe("Remote");
 });

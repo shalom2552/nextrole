@@ -1,4 +1,4 @@
-import { fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
+import { cleanText, fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import type { OptionListDefinition } from "./definition.js";
 import { optionLists } from "./registry.js";
 
@@ -30,7 +30,7 @@ export function userListDefinition(list: UserOptionList): OptionListDefinition {
 
 // Built-in titles are checked here; the api checks the user's own lists.
 export function parseListTitle(input: unknown): ParseResult<string> {
-  const title = typeof input === "string" ? input.trim() : "";
+  const title = typeof input === "string" ? cleanText(input) : "";
   if (!title) return fail(nameRequired);
   if (title.length > maxListTitleLength) return fail(tooLong("Name", maxListTitleLength));
   const lower = title.toLowerCase();

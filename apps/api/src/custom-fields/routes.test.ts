@@ -341,9 +341,9 @@ test.fails("2.3: listing fields of an unknown record type is a bad request, like
   expect((await inject("GET", "/api/custom-fields?entityType=nope")).statusCode).toBe(400);
 });
 
-test.fails("1.2: a NUL in a field label is stored without it or refused, never a server error", async () => {
+test("a NUL in a field label is dropped", async () => {
   const response = await inject("POST", "/api/custom-fields", { entityType: "organizations", label: `Head${String.fromCharCode(0)}count`, kind: "text" });
 
-  expect([200, 400]).toContain(response.statusCode);
-  if (response.statusCode === 200) expect(response.json().data.label).toBe("Headcount");
+  expect(response.statusCode, response.body).toBe(200);
+  expect(response.json().data.label).toBe("Headcount");
 });

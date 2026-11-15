@@ -37,8 +37,9 @@ test("an empty number stays empty whatever its range", () => {
   expect(parseFieldValue(age, null)).toEqual({ ok: true, value: null });
 });
 
-test.fails("1.2: a NUL in a text value is stripped or refused", () => {
+test("a NUL in a text value is dropped, and a value of only NUL is empty", () => {
   const name: FieldDefinition = { key: "name", label: "Name", kind: "text" };
 
-  expect(JSON.stringify(parseFieldValue(name, `Da${String.fromCharCode(0)}na`))).not.toContain("\\u0000");
+  expect(parseFieldValue(name, `Da${String.fromCharCode(0)}na`)).toEqual({ ok: true, value: "Dana" });
+  expect(parseFieldValue(name, String.fromCharCode(0))).toEqual({ ok: true, value: null });
 });

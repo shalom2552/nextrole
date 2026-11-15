@@ -16,6 +16,16 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+// Postgres refuses U+0000 in text and jsonb, and a paste from a PDF can carry it, so every text input drops it.
+export function withoutNul(text: string): string {
+  return text.replaceAll("\u0000", "");
+}
+
+// Text as stored: no NUL, no outer spaces.
+export function cleanText(text: string): string {
+  return withoutNul(text).trim();
+}
+
 export function tooLong(label: string, max: number): string {
   return `${label} can be at most ${max} characters.`;
 }
