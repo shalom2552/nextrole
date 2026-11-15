@@ -24,8 +24,9 @@ export function useRecordSearch({ q, types }: RecordSearch) {
     queryFn: () => apiRequest<RecordHit[]>(`/api/search?${new URLSearchParams({ q: term, types: slugs })}`),
     placeholderData: keepPreviousData,
   });
-  // False while the hits are still for an earlier q, so nothing is judged on stale hits.
-  const current = term === q.trim() && !query.isPlaceholderData;
+  // True only once hits for this very q arrived: not while typing, loading, showing an earlier q's hits or after a
+  // failure, so nothing (no "No matches", no Create) is judged on hits that are not there.
+  const current = term === q.trim() && query.isSuccess && !query.isPlaceholderData;
   return { ...query, current };
 }
 

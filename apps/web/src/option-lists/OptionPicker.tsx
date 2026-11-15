@@ -6,7 +6,16 @@ import { CommandItem } from "@/components/ui/command";
 import { errorMessage } from "../api/client";
 import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
-import { PickerCommand, PickerCreateItem, PickerEmpty, PickerFooterAction, PickerList, pickerItem } from "../components/picker/PickerMenu";
+import {
+  PickerCommand,
+  PickerCreateItem,
+  PickerEmpty,
+  PickerError,
+  PickerFooterAction,
+  PickerList,
+  PickerLoading,
+  pickerItem,
+} from "../components/picker/PickerMenu";
 import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
@@ -57,7 +66,9 @@ export function OptionPicker(props: OptionPickerProps) {
     .map((option) => option.name)
     .join(", ");
 
-  const menu = (inSheet: boolean) => <PickerMenu {...props} options={options} touch={touch} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />;
+  const menu = (inSheet: boolean) => (
+    <PickerMenu {...props} options={options} list={list} touch={touch} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />
+  );
 
   // Inside a dialog, the editor is pushed on top of the form, which keeps its draft; elsewhere it opens in its own.
   function openEditor() {
@@ -95,6 +106,7 @@ export function OptionPicker(props: OptionPickerProps) {
 
 type PickerMenuProps = OptionPickerProps & {
   options: Option[];
+  list: ReturnType<typeof useOptionList>;
   touch: boolean;
   close: () => void;
   // Absent in the phone's sheet, which is its own dialog and so pushes the editor onto its own stack.
@@ -102,7 +114,7 @@ type PickerMenuProps = OptionPickerProps & {
 };
 
 function PickerMenu(props: PickerMenuProps) {
-  const { definition, label, options, touch, close, onEdit } = props;
+  const { definition, label, options, list, touch, close, onEdit } = props;
   const addOption = useAddOption(definition);
   const stack = useDialogStack();
   const [search, setSearch] = useState("");
@@ -110,7 +122,10 @@ function PickerMenu(props: PickerMenuProps) {
 
   const selected = props.multiple ? props.value : props.value ? [props.value] : [];
   const typed = search.trim();
-  const canCreate = typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
+  // Options already shown stay usable when a refetch fails.
+  const known = list.data !== undefined;
+  const failed = !known && list.isError && !list.isFetching;
+  const canCreate = known && typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
 
   function choose(id: string | null) {
     if (props.multiple) {
@@ -148,7 +163,9 @@ function PickerMenu(props: PickerMenuProps) {
         touch={touch}
       />
       <PickerList touch={touch}>
-        {!canCreate && <PickerEmpty />}
+        {known && !canCreate && <PickerEmpty />}
+        {!known && !failed && <PickerLoading label="Loading…" />}
+        {failed && <PickerError error={list.error} fallback={`Couldn't load ${definition.labels.plural.toLowerCase()}.`} touch={touch} onRetry={() => void list.refetch()} />}
         {!props.multiple && search === "" && (
           <CommandItem value="none" data-checked={props.value === null} onSelect={() => choose(null)} className={item}>
             <span className="min-w-0 truncate text-faint">None</span>

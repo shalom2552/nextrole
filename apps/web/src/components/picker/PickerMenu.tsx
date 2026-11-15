@@ -1,7 +1,9 @@
-import { type LucideIcon, PlusIcon } from "lucide-react";
+import { Command as CommandPrimitive } from "cmdk";
+import { type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
+import { errorMessage } from "../../api/client";
 
 const item = "min-h-picker-item gap-icon-label rounded-item px-picker-item-x py-picker-item-y";
 
@@ -18,8 +20,35 @@ export function PickerList({ touch, capped = true, children }: { touch: boolean;
   return <CommandList className={cn("min-h-0 scroll-py-0", capped && !touch && "max-h-picker-list")}>{children}</CommandList>;
 }
 
+const note = "px-picker-item-x py-picker-x text-left text-menu-note text-faint";
+
+// Only once the choices are known: while they load or after they failed, "No matches" (and a Create row) would be a
+// guess, and creating on it can duplicate a record that exists.
 export function PickerEmpty() {
-  return <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>;
+  return <CommandEmpty className={note}>No matches</CommandEmpty>;
+}
+
+export function PickerLoading({ label }: { label: string }) {
+  return (
+    <CommandPrimitive.Loading label={label} className={note}>
+      {label}
+    </CommandPrimitive.Loading>
+  );
+}
+
+// Choices that failed to load: why, and a Retry row Enter reaches from the search.
+export function PickerError({ error, fallback, touch, onRetry }: { error: unknown; fallback: string; touch: boolean; onRetry: () => void }) {
+  return (
+    <>
+      <p role="alert" className={cn(note, "text-destructive")}>
+        {errorMessage(error, fallback)}
+      </p>
+      <CommandItem forceMount value="retry" onSelect={onRetry} className={pickerItem(touch)}>
+        <RotateCwIcon className="size-icon opacity-menu-icon" />
+        <span className="min-w-0 truncate">Retry</span>
+      </CommandItem>
+    </>
+  );
 }
 
 interface PickerCreateItemProps {

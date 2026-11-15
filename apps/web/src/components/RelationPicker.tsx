@@ -6,7 +6,7 @@ import { entityIcon } from "../entities/look";
 import { type RecordHit, useRecordSearch } from "../search/api";
 import { inputName } from "./native-input";
 import { PickerSearch } from "./picker/PickerSearch";
-import { PickerCommand, PickerCreateItem, PickerEmpty, PickerList, pickerItem } from "./picker/PickerMenu";
+import { PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerList, PickerLoading, pickerItem } from "./picker/PickerMenu";
 import { PickerSurface, usePickerSheet } from "./picker/PickerSurface";
 
 interface RelationPickerProps {
@@ -54,7 +54,8 @@ function RelationMenu({ types, label, exclude = [], touch, onPick, onCreate, clo
     !allHits.some((hit) => entityTitle(typeOf(hit), hit.record.values).toLowerCase() === typed.toLowerCase());
 
   const hitValue = (hit: RecordHit) => `${hit.type}:${hit.record.id}`;
-  const values = [...hits.map(hitValue), ...(canCreate ? ["create"] : [])];
+  const failed = found.isError && !found.isFetching;
+  const values = [...hits.map(hitValue), ...(canCreate ? ["create"] : []), ...(failed ? ["retry"] : [])];
   // Hits arrive after the search changes, so cmdk's own highlight can sit on a row that is gone and Enter does nothing.
   const highlighted = values.includes(active) ? active : (values[0] ?? "");
 
@@ -80,6 +81,8 @@ function RelationMenu({ types, label, exclude = [], touch, onPick, onCreate, clo
       />
       <PickerList touch={touch}>
         {!canCreate && found.current && <PickerEmpty />}
+        {hits.length === 0 && !found.current && !failed && <PickerLoading label="Searching…" />}
+        {failed && <PickerError error={found.error} fallback="Couldn't search." touch={touch} onRetry={() => void found.refetch()} />}
         {hits.map((hit) => (
           <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} className={item} onSelect={() => pick(hit)} />
         ))}

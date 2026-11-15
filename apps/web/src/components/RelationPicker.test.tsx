@@ -1,8 +1,9 @@
 import { type Option, optionLists, organizationType } from "@jobtracker/shared";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, type Mock, test, vi } from "vitest";
+import { createQueryClient } from "../api/query-client";
 import { fakeEntitiesApi, testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import type { RecordHit } from "../search/api";
@@ -52,7 +53,7 @@ function renderPicker(options: { creates?: boolean; exclude?: string[] } = {}) {
   exclude = options.exclude ?? [];
   const router = createRouter({ routeTree: createRootRoute({ component: Picker }), history: createMemoryHistory() });
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
@@ -160,4 +161,39 @@ test("arrow keys move the highlight", async () => {
   fireEvent.keyDown(input, { key: "Enter" });
 
   expect(onPick).toHaveBeenCalledWith({ type: "organizations", record: globex });
+});
+
+function searchAnswers(answer: () => Promise<Response>) {
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (url.startsWith("/api/search") ? answer() : api.fetch(url, init)));
+}
+
+test("while a search loads, it says so and offers no Create and no No matches", async () => {
+  searchAnswers(() => new Promise(() => {}));
+  renderPicker();
+  const list = await open();
+
+  search("Acme");
+
+  expect(await within(list).findByText("Searching…")).toBeDefined();
+  expect(within(list).queryByRole("option", { name: /Create/ })).toBeNull();
+  expect(within(list).queryByText("No matches")).toBeNull();
+});
+
+test("a failed search says why and offers Retry, never Create; Retry searches again", async () => {
+  let fail = true;
+  searchAnswers(async () => {
+    if (fail) return Response.json({ message: "Something went wrong. Try again." }, { status: 500 });
+    return api.fetch("/api/search?q=Acme&types=organizations");
+  });
+  renderPicker();
+  const list = await open();
+  search("Acme");
+
+  expect(await within(list).findByRole("alert")).toBeDefined();
+  expect(within(list).queryByRole("option", { name: /Create/ })).toBeNull();
+  expect(within(list).queryByText("No matches")).toBeNull();
+
+  fail = false;
+  fireEvent.click(within(list).getByRole("option", { name: "Retry" }));
+  expect(await within(list).findByRole("option", { name: /Acme/ })).toBeDefined();
 });

@@ -1,10 +1,11 @@
 import { defineOptionList, type Option, paletteList } from "@jobtracker/shared";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { createQueryClient } from "../api/query-client";
 import { UndoProvider } from "../undo/undo";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
 import { OptionPicker } from "./OptionPicker";
@@ -74,7 +75,7 @@ function MultiPicker() {
 function renderInApp(picker: () => React.ReactElement) {
   const router = createRouter({ routeTree: createRootRoute({ component: picker }), history: createMemoryHistory() });
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={createQueryClient()}>
       <UndoProvider>
         <TooltipProvider>
           <RouterProvider router={router} />
@@ -326,4 +327,37 @@ test("arrow keys move the active option and Enter picks it without submitting a 
   expect(submitted).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
   expect(screen.getByRole("combobox", { name: "City" }).textContent).toContain(active?.textContent ?? "missing");
+});
+
+function listAnswers(answer: () => Promise<Response>) {
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    url === "/api/option-lists/work-modes" && (init?.method ?? "GET") === "GET" ? answer() : api.fetch(url, init),
+  );
+}
+
+test("while its options load, the picker says so and offers no Create", async () => {
+  listAnswers(() => new Promise(() => {}));
+  renderInApp(SinglePicker);
+  const list = await open("Work mode");
+
+  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "Remote" } });
+
+  expect(within(list).getByText("Loading…")).toBeDefined();
+  expect(within(list).queryByRole("option", { name: /^Create/ })).toBeNull();
+  expect(within(list).queryByText("No matches")).toBeNull();
+});
+
+test("options that failed to load say why and offer Retry, never Create", async () => {
+  let fail = true;
+  listAnswers(async () => (fail ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 }) : api.fetch("/api/option-lists/work-modes")));
+  renderInApp(SinglePicker);
+  const list = await open("Work mode");
+  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "Remote" } });
+
+  expect(await within(list).findByRole("alert")).toBeDefined();
+  expect(within(list).queryByRole("option", { name: /^Create/ })).toBeNull();
+
+  fail = false;
+  fireEvent.click(within(list).getByRole("option", { name: "Retry" }));
+  expect(await within(list).findByRole("option", { name: "Remote" })).toBeDefined();
 });
