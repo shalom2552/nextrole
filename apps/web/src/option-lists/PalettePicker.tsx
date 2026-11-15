@@ -1,9 +1,15 @@
 import { CheckIcon } from "lucide-react";
+import { ToggleGroup } from "radix-ui";
 import { type Ref, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "../components/LoadError";
 import { usePalette } from "./api";
 import { ColorDot } from "./OptionBadge";
+
+// One row of placeholders, as wide as the colors' grid.
+const loadingSwatches = ["a", "b", "c", "d", "e", "f"];
 
 interface PalettePickerProps {
   value: string;
@@ -18,6 +24,12 @@ export function PalettePicker({ value, label, disabled, onChange, ref }: Palette
   const [open, setOpen] = useState(false);
   const current = palette.data?.find((color) => color.id === value);
 
+  function choose(colorId: string) {
+    // Pressing the picked color again would unpick it; it keeps it instead.
+    if (colorId && colorId !== value) onChange(colorId);
+    setOpen(false);
+  }
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -26,26 +38,33 @@ export function PalettePicker({ value, label, disabled, onChange, ref }: Palette
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-swatch-gap">
-        <div role="listbox" aria-label="Palette" className="grid grid-cols-6 gap-swatch-gap">
-          {palette.data?.map((color) => (
-            <button
-              key={color.id}
-              type="button"
-              role="option"
-              aria-selected={color.id === value}
-              aria-label={color.name}
-              title={color.name}
-              className="relative flex size-swatch items-center justify-center rounded-control hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              onClick={() => {
-                onChange(color.id);
-                setOpen(false);
-              }}
-            >
-              <ColorDot hex={color.color} className="size-swatch-dot" />
-              {color.id === value && <CheckIcon className="absolute size-swatch-check text-background" />}
-            </button>
-          ))}
-        </div>
+        {palette.data ? (
+          // Arrow keys move between colors and Enter or a tap picks one: a radio group with roving focus.
+          <ToggleGroup.Root type="single" value={value} onValueChange={choose} aria-label="Palette" className="grid grid-cols-6 gap-swatch-gap">
+            {palette.data.map((color) => (
+              <ToggleGroup.Item
+                key={color.id}
+                value={color.id}
+                aria-label={color.name}
+                title={color.name}
+                className="relative flex size-swatch items-center justify-center rounded-control hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <ColorDot hex={color.color} className="size-swatch-dot" />
+                {color.id === value && <CheckIcon className="absolute size-swatch-check text-background" />}
+              </ToggleGroup.Item>
+            ))}
+          </ToggleGroup.Root>
+        ) : palette.isError ? (
+          <div className="w-relation-picker">
+            <LoadError inline title="Couldn't load colors" error={palette.error} onRetry={() => void palette.refetch()} />
+          </div>
+        ) : (
+          <div role="status" aria-label="Loading" className="grid grid-cols-6 gap-swatch-gap">
+            {loadingSwatches.map((key) => (
+              <Skeleton key={key} className="size-swatch" />
+            ))}
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );
