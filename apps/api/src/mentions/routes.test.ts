@@ -114,3 +114,14 @@ test("deleting the target keeps the rows pointing at it", async () => {
 test.each(["", "?to=nope", "?to="])("GET /api/mentions%s is a 400", async (query) => {
   expect((await request("GET", `/api/mentions${query}`)).statusCode).toBe(400);
 });
+
+test("a mention whose id is not a record id stores no row", async () => {
+  const acme = await create("organizations", { name: "Acme" });
+  const doc = notes(acme);
+  doc.content[0]?.content.push({ type: "mention", attrs: { type: "organizations", id: "not-an-id", label: "x" } });
+
+  await create("contacts", { name: "Dana", notes: doc });
+
+  expect(await titles(acme.id)).toEqual(["Dana"]);
+  expect(await testApp.database.db.select().from(mentions)).toHaveLength(1);
+});
