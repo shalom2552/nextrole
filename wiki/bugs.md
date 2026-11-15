@@ -71,3 +71,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: a record edit locked its row first and took the option's key share only in the UPDATE's foreign key check; an option save holds every option, then updates the records it moves. Each waited on the other until Postgres aborted one (40P01). Found by reading the lock order; the test reproduces it.
 - Fix: record writes hold every picked option, built-in or custom, before their row (`holdOptions`, `apps/api/src/option-lists/parts.ts`), so an edit waits for the save instead.
+
+## B15 A write waiting over 5 seconds failed with a server error and left its query running
+Date: 2026-11-16 · Status: fixed
+- Cause: the pool's `query_timeout` only stops pg waiting for the answer; the statement keeps running in Postgres with its locks, and the rollback queues behind it. Found by reading pg's client; the test reproduces it.
+- Fix: the pool sets Postgres's own `statement_timeout` (`apps/api/src/db/database.ts`), which cancels the statement, and `answerErrors` answers a cancel, lock timeout, deadlock or serialization failure with 503 "busy, try again" (`busyErrors`, `apps/api/src/db/errors.ts`).

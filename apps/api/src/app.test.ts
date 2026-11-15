@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "./app.js";
 import { createDatabase } from "./db/database.js";
+import { createTestDatabase } from "./db/test-database.js";
 import { createTestApp, type TestApp } from "./test-app.js";
 
 let testApp: TestApp;
@@ -44,6 +45,25 @@ test("a server error answers a plain message and never the SQL or its values", a
   expect(response.body).not.toMatch(/select|secret value/i);
   expect(response.json().message).toEqual(expect.any(String));
   await app.close();
+});
+
+test("a statement past the timeout is cancelled in the database, and the client is told to try again", async () => {
+  const scratch = await createTestDatabase();
+  const slow = createDatabase(scratch.config, { statementTimeoutMillis: 100 });
+  const app = buildApp(slow);
+  app.get("/api/test-slow-query", () => slow.db.execute(sql`SELECT pg_sleep(3)`));
+
+  const response = await app.inject({ method: "GET", url: "/api/test-slow-query" });
+
+  expect(response.statusCode).toBe(503);
+  expect(response.json()).toEqual({ message: expect.any(String) });
+  const running = await testApp.database.db.execute(
+    sql`SELECT 1 FROM pg_stat_activity WHERE datname = ${scratch.config.database} AND state = 'active' AND query LIKE '%pg_sleep%'`,
+  );
+  expect(running.rows).toEqual([]);
+  await app.close();
+  await slow.close();
+  await scratch.drop();
 });
 
 test("Fastify's own client errors keep their message", async () => {

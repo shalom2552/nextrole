@@ -8,7 +8,8 @@ import { journaledTables } from "./journaled-tables.js";
 import * as schema from "./schema.js";
 
 const defaultMigrationsFolder = fileURLToPath(new URL("../../drizzle", import.meta.url));
-const timeoutMillis = 5000;
+const connectTimeoutMillis = 5000;
+const statementTimeoutMillis = 5000;
 
 export interface DatabaseConfig {
   host: string;
@@ -39,13 +40,19 @@ export interface Database {
 
 export interface DatabaseOptions {
   migrationsFolder?: string;
+  statementTimeoutMillis?: number;
 }
 
-export function createDatabase(config: DatabaseConfig, { migrationsFolder = defaultMigrationsFolder }: DatabaseOptions = {}): Database {
+export function createDatabase(
+  config: DatabaseConfig,
+  { migrationsFolder = defaultMigrationsFolder, statementTimeoutMillis: statementTimeout = statementTimeoutMillis }: DatabaseOptions = {},
+): Database {
+  // Postgres cancels a statement past the timeout itself, so its locks go with it; pg's own query_timeout only stops
+  // waiting and leaves the statement running. Migrations connect on their own, without it.
   const pool = new pg.Pool({
     ...config,
-    connectionTimeoutMillis: timeoutMillis,
-    query_timeout: timeoutMillis,
+    connectionTimeoutMillis: connectTimeoutMillis,
+    statement_timeout: statementTimeout,
   });
   const db = drizzle({ client: pool, schema });
 

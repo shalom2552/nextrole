@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyServerOptions } from "fastify";
+import { busyErrors, pgErrorCode } from "./db/errors.js";
 
 export const serverError = "Something went wrong. Try again.";
+const busy = "The app is busy. Try again in a moment.";
 
 function statusOf(error: unknown): number {
   const status = error instanceof Error && "statusCode" in error ? error.statusCode : undefined;
@@ -19,6 +21,7 @@ export function answerErrors(app: FastifyInstance) {
     const status = statusOf(error);
     if (status < 500 && error instanceof Error) return reply.code(status).send({ message: error.message });
     request.log.error({ err: error }, "request failed");
+    if (busyErrors.has(pgErrorCode(error) ?? "")) return reply.code(503).send({ message: busy });
     return reply.code(500).send({ message: serverError });
   });
   app.setNotFoundHandler((_request, reply) => reply.code(404).send({ message: "Not found." }));
