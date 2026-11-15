@@ -44,7 +44,7 @@ export function webAddress(value: string): string | null {
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phonePattern = /^\+?[\d\s().-]+$/;
-const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
+export const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
 const dateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 function calendarDate(value: string): string | null {

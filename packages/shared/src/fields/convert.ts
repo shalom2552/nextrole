@@ -1,6 +1,6 @@
 import { type CustomFieldDefinition, type CustomFieldSettings, customFieldOf, type ListChoice } from "./custom-fields.js";
 import { maxOptionNameLength } from "../option-lists/parse.js";
-import { parseFieldValue } from "./values.js";
+import { datePattern, parseFieldValue } from "./values.js";
 
 export interface ConvertOption {
   id: string;
@@ -115,7 +115,6 @@ function parsed(settings: CustomFieldSettings, input: unknown): unknown {
 const checked = new Set(["yes", "true", "x", "1", "on", "checked"]);
 const unchecked = new Set(["no", "false", "0", "off", "unchecked"]);
 const numberPattern = /^[-+]?(\d+\.?\d*|\.\d+)$/;
-const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
 const wallTime = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2}(\.\d+)?)?$/;
 const zonedTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i;
 
@@ -139,7 +138,7 @@ function fromText(text: string, to: CustomFieldSettings, timeZone: string): unkn
         return to.time ? parsed(to, trimmed) : parsed(to, local.slice(0, 10));
       }
       if (wall) return to.time ? parsed(to, zonedInstant(wall[1] as string, wall[2] as string, timeZone)) : parsed(to, wall[1]);
-      if (dateOnly.test(trimmed) && parsed({ kind: "date", time: false }, trimmed) !== undefined) {
+      if (datePattern.test(trimmed) && parsed({ kind: "date", time: false }, trimmed) !== undefined) {
         return to.time ? parsed(to, zonedInstant(trimmed, "00:00", timeZone)) : trimmed;
       }
       return undefined;

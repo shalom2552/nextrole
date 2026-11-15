@@ -1,4 +1,4 @@
-import { type CustomFieldKind, entityTypes, type FieldDefinition, optionLists } from "@jobtracker/shared";
+import { type CustomFieldKind, entityTypeOf, type FieldDefinition, optionLists } from "@jobtracker/shared";
 import type { CustomFieldListing } from "./api";
 
 export const customFieldKindLabels: Record<CustomFieldKind, string> = {
@@ -18,7 +18,7 @@ export const listTitles: Record<string, string> = Object.fromEntries(optionLists
 
 export function customKindText(field: CustomFieldListing, listTitle: (ref: string) => string): string {
   if (field.kind === "list") return `Select: ${listTitle(field.list)}`;
-  if (field.kind === "relation") return `Relation: ${entityTypes.find((type) => type.slug === field.target)?.labels.plural ?? field.target}`;
+  if (field.kind === "relation") return `Relation: ${entityTypeOf(field.target)?.labels.plural ?? field.target}`;
   return customFieldKindLabels[field.kind];
 }
 

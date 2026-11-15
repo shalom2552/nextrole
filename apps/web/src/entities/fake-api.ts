@@ -1,4 +1,4 @@
-import { type ContactOrganizationLink, type EntityRecord, type LinkRole, type EntityType, emptyEntityValues, entityTitle, entityTypes } from "@jobtracker/shared";
+import { type ContactOrganizationLink, type EntityRecord, type LinkRole, type EntityType, emptyEntityValues, entityTitle, entityTypeOf, entityTypes } from "@jobtracker/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
 
@@ -19,7 +19,7 @@ function withRelated(record: EntityRecord, records: Record<string, EntityRecord[
   for (const value of Object.values(record.values)) {
     for (const id of Array.isArray(value) ? value : [value]) {
       const found = typeof id === "string" ? all.get(id) : undefined;
-      const type = entityTypes.find((candidate) => candidate.slug === found?.slug);
+      const type = found && entityTypeOf(found.slug);
       if (found && type) related[id as string] = { id: found.record.id, title: entityTitle(type, found.record.values) };
     }
   }
@@ -55,7 +55,7 @@ export function fakeEntitiesApi({ records, fallback, references = {}, links = []
     const [, slug = "", id, referencesPath] = match;
     const method = init?.method ?? "GET";
     const list = records[slug] ?? [];
-    const type = entityTypes.find((candidate) => candidate.slug === slug);
+    const type = entityTypeOf(slug);
     if (!type) return Response.json({ message: `There is no entity type ${slug}.` }, { status: 404 });
     const singular = type.labels.singular;
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
@@ -93,7 +93,7 @@ const linksUrl = "/api/links/contact-organizations";
 const linkSides = { contact: "contacts", organization: "organizations" } as const;
 type LinkSideName = keyof typeof linkSides;
 
-const sideType = (side: LinkSideName) => entityTypes.find((type) => type.slug === linkSides[side]) as EntityType;
+const sideType = (side: LinkSideName) => entityTypeOf(linkSides[side]) as EntityType;
 
 // Rows carry no subtitle; the real one is tested in the api.
 function linkRoute(api: FakeEntitiesApi, url: string, init: RequestInit | undefined, nextNumber: () => number, changeId: () => string): Response {

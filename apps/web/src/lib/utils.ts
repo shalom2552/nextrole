@@ -41,7 +41,6 @@ export const spacingTokens = [
   "cards",
   "card",
   "fields",
-  "field-columns",
   "label",
   "rows",
   "buttons",
