@@ -1,5 +1,5 @@
 import { isUuid } from "../ids.js";
-import { isRecord, type ParseResult } from "../parse.js";
+import { fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import { settingValueError } from "../settings/kinds.js";
 import type { OptionDraft, OptionListDefinition, OptionListSave } from "./definition.js";
 
@@ -16,9 +16,7 @@ function parseName(definition: OptionListDefinition, value: unknown): string {
   const name = typeof value === "string" ? value.trim() : "";
   const singular = definition.labels.singular.toLowerCase();
   if (!name) throw new Invalid(`Every ${singular} needs a name.`);
-  if (name.length > maxOptionNameLength) {
-    throw new Invalid(`${definition.labels.singular} names can be at most ${maxOptionNameLength} characters.`);
-  }
+  if (name.length > maxOptionNameLength) throw new Invalid(tooLong(`${definition.labels.singular} names`, maxOptionNameLength));
   return name;
 }
 
@@ -85,7 +83,7 @@ function parseSave(definition: OptionListDefinition, input: unknown): OptionList
     if (names.has(key)) throw new Invalid(`There are two ${definition.labels.plural.toLowerCase()} named "${key}".`);
     names.add(key);
   }
-  if (deleted.some((id) => ids.has(id))) throw new Invalid("An option cannot both stay and be deleted.");
+  if (deleted.some((id) => ids.has(id))) throw new Invalid("An option can't both stay and be deleted.");
 
   const replacements: Record<string, string> = {};
   for (const [from, to] of Object.entries(input.replacements)) {
@@ -103,9 +101,9 @@ function parseSave(definition: OptionListDefinition, input: unknown): OptionList
 
 function attempt<T>(parse: () => T): ParseResult<T> {
   try {
-    return { ok: true, value: parse() };
+    return ok(parse());
   } catch (error) {
-    if (error instanceof Invalid) return { ok: false, message: error.message };
+    if (error instanceof Invalid) return fail(error.message);
     throw error;
   }
 }

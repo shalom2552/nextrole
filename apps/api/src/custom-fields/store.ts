@@ -13,13 +13,12 @@ import {
   seedOptionNames,
 } from "@jobtracker/shared";
 import { and, asc, eq, max, sql } from "drizzle-orm";
-import { getTableConfig } from "drizzle-orm/pg-core";
-import type { EntityRegistration } from "../entities/store.js";
-import type { JournalDb, JournalTx } from "../journal/journal.js";
+import { type EntityRegistration, recordsTable, registrationOf, titleColumn } from "../entities/registration.js";
+import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { type ApiOptionListPart, optionSource } from "../option-lists/parts.js";
 import { customFieldDefinitions as table } from "./table.js";
 
-export type FilledField = CustomFieldDefinition & { filled: number };
+type FilledField = CustomFieldDefinition & { filled: number };
 
 type Row = typeof table.$inferSelect;
 
@@ -36,21 +35,21 @@ export class LossesChanged extends Error {
 export type ExpectedLoss = Pick<CustomFieldLoss, "id" | "value">;
 
 export interface CustomFieldStore {
-  list: (db: JournalDb | JournalTx, entityType?: EntitySlug) => Promise<CustomFieldDefinition[]>;
-  get: (db: JournalDb | JournalTx, id: string) => Promise<CustomFieldDefinition | undefined>;
+  list: (db: JournalReader, entityType?: EntitySlug) => Promise<CustomFieldDefinition[]>;
+  get: (db: JournalReader, id: string) => Promise<CustomFieldDefinition | undefined>;
   // Holds the row until the transaction ends so changes to one field run one after another.
   lock: (tx: JournalTx, id: string) => Promise<CustomFieldDefinition | undefined>;
-  withFilled: (db: JournalDb | JournalTx, definitions: readonly CustomFieldDefinition[]) => Promise<FilledField[]>;
+  withFilled: (db: JournalReader, definitions: readonly CustomFieldDefinition[]) => Promise<FilledField[]>;
   create: (tx: JournalTx, entityType: EntitySlug, draft: CustomFieldDraft) => Promise<CustomFieldDefinition>;
   update: (tx: JournalTx, next: CustomFieldDefinition) => Promise<CustomFieldDefinition>;
   losses: (
-    db: JournalDb | JournalTx,
+    db: JournalReader,
     current: CustomFieldDefinition,
     next: CustomFieldDefinition<ListChoice>,
     timeZone: string,
   ) => Promise<CustomFieldLoss[]>;
   seedNames: (
-    db: JournalDb | JournalTx,
+    db: JournalReader,
     current: CustomFieldDefinition,
     next: CustomFieldDefinition<ListChoice> & { kind: "list" },
     timeZone: string,
@@ -84,7 +83,7 @@ function toRow(definition: CustomFieldDefinition<ListChoice>) {
 
 // `lock` holds the rows until the transaction ends, so a record write checks against fields nobody deletes meanwhile.
 export async function readDefinitions(
-  db: JournalDb | JournalTx,
+  db: JournalReader,
   entityType?: EntitySlug,
   { lock = false }: { lock?: boolean } = {},
 ): Promise<CustomFieldDefinition[]> {
@@ -115,18 +114,14 @@ export function createCustomFieldStore(
   entities: readonly EntityRegistration[],
   lists: OptionListParts<ApiOptionListPart>,
 ): CustomFieldStore {
-  const registration = (entityType: string) => {
-    const found = entities.find((entity) => entity.type.slug === entityType);
-    if (!found) throw new Error(`no entity table for ${entityType}`);
-    return found;
-  };
-  const recordTable = (entityType: string) => sql.identifier(getTableConfig(registration(entityType).table).name);
+  const registration = (entityType: string) => registrationOf(entities, entityType);
+  const recordTable = (entityType: string) => recordsTable(registration(entityType));
 
-  async function optionsOf(db: JournalDb | JournalTx, settings: CustomFieldSettings<ListChoice>): Promise<ConvertOption[]> {
+  async function optionsOf(db: JournalReader, settings: CustomFieldSettings<ListChoice>): Promise<ConvertOption[]> {
     if (settings.kind === "relation") {
-      const { type, table: records } = registration(settings.target);
-      const title = records[type.titleField];
-      if (!title) throw new Error(`${type.slug} has no column for its title field`);
+      const target = registration(settings.target);
+      const records = target.table;
+      const title = titleColumn(target);
       return db.select({ id: records.id, name: title }).from(records).orderBy(asc(title), asc(records.id)) as Promise<ConvertOption[]>;
     }
     if (settings.kind !== "list" || isNewList(settings.list)) return [];
@@ -138,20 +133,19 @@ export function createCustomFieldStore(
       .orderBy(asc(options.position), asc(options.name)) as Promise<ConvertOption[]>;
   }
 
-  async function stored(db: JournalDb | JournalTx, current: CustomFieldDefinition) {
-    const { type, table: records } = registration(current.entityType);
-    const title = records[type.titleField];
-    if (!title) throw new Error(`${type.slug} has no column for its title field`);
-    const rows = (await db
+  async function stored(db: JournalReader, current: CustomFieldDefinition) {
+    const owner = registration(current.entityType);
+    const records = owner.table;
+    const title = titleColumn(owner);
+    return (await db
       .select({ id: records.id, title, value: sql`${records.custom} -> ${current.id}::text` })
       .from(records)
       .where(sql`${records.custom} ? ${current.id}::text`)
       .orderBy(asc(title), asc(records.id))) as { id: string; title: string; value: unknown }[];
-    return rows;
   }
 
   async function seedNames(
-    db: JournalDb | JournalTx,
+    db: JournalReader,
     current: CustomFieldDefinition,
     next: CustomFieldDefinition<ListChoice> & { kind: "list" },
     timeZone: string,
@@ -165,7 +159,7 @@ export function createCustomFieldStore(
     );
   }
 
-  async function plan(db: JournalDb | JournalTx, current: CustomFieldDefinition, next: CustomFieldDefinition<ListChoice>, timeZone: string) {
+  async function plan(db: JournalReader, current: CustomFieldDefinition, next: CustomFieldDefinition<ListChoice>, timeZone: string) {
     if (sameSettings(current, next)) return [];
     const rows = await stored(db, current);
     const from = await optionsOf(db, current);
@@ -177,10 +171,9 @@ export function createCustomFieldStore(
     return rows.map(({ id, title, value }) => ({ id, title, stored: value, ...convertValue(value, current, next, context) }));
   }
 
-  const list = (db: JournalDb | JournalTx, entityType?: EntitySlug) => readDefinitions(db, entityType);
+  const list = (db: JournalReader, entityType?: EntitySlug) => readDefinitions(db, entityType);
 
-
-  async function get(db: JournalDb | JournalTx, id: string) {
+  async function get(db: JournalReader, id: string) {
     const [row] = await db.select().from(table).where(eq(table.id, id));
     return row && toDefinition(row);
   }

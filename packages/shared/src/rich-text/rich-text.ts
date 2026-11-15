@@ -3,7 +3,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { isAllowedUri } from "@tiptap/extension-link";
 import Mention from "@tiptap/extension-mention";
 import StarterKit from "@tiptap/starter-kit";
-import { isRecord, type ParseResult } from "../parse.js";
+import { fail, isRecord, ok, type ParseResult } from "../parse.js";
 import { linkableTypeOf } from "../registry.js";
 
 // The one TipTap extension list behind every rich-text field: the web editor and api validation both use it.
@@ -83,11 +83,11 @@ function plainText(doc: ProseMirrorNode): string {
 
 // `label` names the field in the message. Null and empty documents read as no notes.
 export function parseRichText(label: string, input: unknown): ParseResult<RichText | null> {
-  if (input === null) return { ok: true, value: null };
+  if (input === null) return ok(null);
   const node = documentNode(input);
-  if (!node) return { ok: false, message: `${label} must be a rich-text document.` };
-  if (isNodeEmpty(node)) return { ok: true, value: null };
-  return { ok: true, value: { doc: node.toJSON(), text: plainText(node) } };
+  if (!node) return fail(`${label} must be a rich-text document.`);
+  if (isNodeEmpty(node)) return ok(null);
+  return ok({ doc: node.toJSON(), text: plainText(node) });
 }
 
 // Reads a document already accepted by parseRichText.

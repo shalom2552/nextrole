@@ -3,12 +3,14 @@ import { and, asc, count, desc, eq, gt, gte, isNull, lt, max, sql } from "drizzl
 import type { SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
-import { pgErrorCode } from "../db/errors.js";
+import { pgErrorCode, pgErrors } from "../db/errors.js";
 import { changeIdSetting, errorCodes, undoChangeIdSetting, unjournaledSetting } from "./install.js";
 import { changeRows, changes } from "./tables.js";
 
 export type JournalDb = NodePgDatabase<Record<string, unknown>>;
 export type JournalTx = Parameters<Parameters<JournalDb["transaction"]>[0]>[0];
+// Reads run on the pool or inside a write's transaction.
+export type JournalReader = JournalDb | JournalTx;
 
 export type UndoResult =
   | { ok: true; change: ChangeSummary }
@@ -44,10 +46,10 @@ class UndoConflict extends Error {}
 // Postgres refusals that mean later data stands in the way of the undo.
 const conflictCodes = new Map<string, string>([
   [errorCodes.undoOutsideChange, "Can't undo: later changes depend on it."],
-  ["23503", "Can't undo: other records still point at it."],
-  ["23505", "Can't undo: it would duplicate a record that exists now."],
-  ["23502", "Can't undo: records have changed shape since."],
-  ["23514", "Can't undo: records have changed shape since."],
+  [pgErrors.foreignKeyViolation, "Can't undo: other records still point at it."],
+  [pgErrors.uniqueViolation, "Can't undo: it would duplicate a record that exists now."],
+  [pgErrors.notNullViolation, "Can't undo: records have changed shape since."],
+  [pgErrors.checkViolation, "Can't undo: records have changed shape since."],
 ]);
 
 function setLocal(tx: JournalTx, name: string, value: string) {

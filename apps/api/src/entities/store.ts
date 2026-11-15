@@ -14,16 +14,13 @@ import { emptyFieldValue, isUuid, mentionTargets, parseFieldValue, resolveEntity
 import { and, asc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import type { References } from "../db/references.js";
-import type { JournalDb, JournalTx } from "../journal/journal.js";
+import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
 import { mentions } from "../mentions/table.js";
 import { builtInOptions, type ListsContext, optionSource } from "../option-lists/parts.js";
 import { kindPart, type Row, sideTableKinds } from "./kinds.js";
 import type { Relations } from "./relations.js";
-import type { EntityTables, OptionLinkTable, ValueTable } from "./table.js";
-
-export interface EntityRegistration extends EntityTables {
-  type: EntityType;
-}
+import { type EntityRegistration, titleColumn } from "./registration.js";
+import type { OptionLinkTable, ValueTable } from "./table.js";
 
 export class RecordGone extends Error {}
 
@@ -39,9 +36,9 @@ export class RelationGone extends Error {}
 export interface EntityStore {
   type: EntityType;
   // The type with its custom fields as saved now; read per request, since an undo can change them at any time.
-  resolve: (db: JournalDb | JournalTx) => Promise<ResolvedEntityType>;
+  resolve: (db: JournalReader) => Promise<ResolvedEntityType>;
   list: (db: JournalDb) => Promise<EntityRecord[]>;
-  get: (db: JournalDb | JournalTx, id: string) => Promise<EntityRecord | undefined>;
+  get: (db: JournalReader, id: string) => Promise<EntityRecord | undefined>;
   getMany: (db: JournalDb, ids: readonly string[]) => Promise<EntityRecord[]>;
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
@@ -55,22 +52,20 @@ interface StoreContext extends ListsContext {
   relations: Relations;
 }
 
-type Db = JournalDb | JournalTx;
-
 // Custom values live in the record's `custom` JSONB by definition id; an empty value is no key at all.
 const isEmpty = (value: unknown) => value === null || value === false || (Array.isArray(value) && value.length === 0);
 
 export function createEntityStore(
-  { type, table, optionLinks, valueTables }: EntityRegistration,
+  registration: EntityRegistration,
   { lists, references, relations }: StoreContext,
 ): EntityStore {
+  const { type, table, optionLinks, valueTables } = registration;
   const columnFields = type.fields.filter((field) => !sideTableKinds.has(field.kind));
   const linkFields = type.fields.filter((field): field is FieldOfKind<"multiOption"> => field.kind === "multiOption");
   const valueFields = type.fields.filter((field): field is FieldOfKind<"labeledValues"> => field.kind === "labeledValues");
   const richTextFields = type.fields.filter((field) => field.kind === "richText");
   const builtInKeys = new Set(type.fields.map((field) => field.key));
-  const title = table[type.titleField];
-  if (!title) throw new Error(`${type.slug} has no column for its title field`);
+  const title = titleColumn(registration);
 
   function linkTable(field: FieldDefinition): OptionLinkTable {
     const link = optionLinks.get(field.key);
@@ -84,7 +79,7 @@ export function createEntityStore(
     return values;
   }
 
-  async function readLinks(db: Db, ids: readonly string[]): Promise<Map<string, Row>> {
+  async function readLinks(db: JournalReader, ids: readonly string[]): Promise<Map<string, Row>> {
     const byRecord = new Map<string, Row>(ids.map((id) => [id, {}]));
     if (ids.length === 0) return byRecord;
     for (const field of linkFields) {
@@ -112,7 +107,7 @@ export function createEntityStore(
     return byRecord;
   }
 
-  async function resolve(db: Db, lock = false): Promise<ResolvedEntityType> {
+  async function resolve(db: JournalReader, lock = false): Promise<ResolvedEntityType> {
     return resolveEntityType(type, await readDefinitions(db, type.slug as EntitySlug, { lock }));
   }
 
@@ -132,7 +127,7 @@ export function createEntityStore(
     };
   }
 
-  async function toRecords(db: Db, rows: Row[]): Promise<EntityRecord[]> {
+  async function toRecords(db: JournalReader, rows: Row[]): Promise<EntityRecord[]> {
     const custom = customOf(await resolve(db));
     const links = await readLinks(
       db,
@@ -146,7 +141,7 @@ export function createEntityStore(
 
   // Names the records relation values point at. A value naming a record that is gone or of another type (an undo can
   // leave one, since nothing holds the id) reads as empty.
-  async function attachRelated(db: Db, records: EntityRecord[], custom: readonly ResolvedField[]) {
+  async function attachRelated(db: JournalReader, records: EntityRecord[], custom: readonly ResolvedField[]) {
     const fields = custom.filter((field): field is ResolvedField & FieldOfKind<"relation"> => field.kind === "relation");
     if (fields.length === 0) return;
     const idsOf = (record: EntityRecord, field: FieldOfKind<"relation">) => {
@@ -169,7 +164,7 @@ export function createEntityStore(
     }
   }
 
-  async function orderCustomOptions(db: Db, records: EntityRecord[], custom: readonly ResolvedField[]) {
+  async function orderCustomOptions(db: JournalReader, records: EntityRecord[], custom: readonly ResolvedField[]) {
     for (const field of custom) {
       if (field.kind !== "multiOption") continue;
       const ids = [...new Set(records.flatMap((record) => record.values[field.key] as string[]))];
@@ -289,12 +284,12 @@ export function createEntityStore(
     if (added.length > 0) await tx.insert(mentions).values(added.map((target) => ({ fromType: type.slug, fromId: id, toType: target.type, toId: target.id })));
   }
 
-  async function get(db: Db, id: string): Promise<EntityRecord | undefined> {
+  async function get(db: JournalReader, id: string): Promise<EntityRecord | undefined> {
     const rows = (await db.select().from(table).where(eq(table.id, id))) as Row[];
     return (await toRecords(db, rows))[0];
   }
 
-  async function mustGet(db: Db, id: string): Promise<EntityRecord> {
+  async function mustGet(db: JournalReader, id: string): Promise<EntityRecord> {
     const record = await get(db, id);
     if (!record) throw new Error(`${type.slug} ${id} vanished during a write`);
     return record;

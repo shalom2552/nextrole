@@ -2,7 +2,7 @@ import type { EntityType, FieldDefinition, FieldKind } from "../entity-types.js"
 import { isUuid } from "../ids.js";
 import { isBuiltInList, type OptionListRef } from "../option-lists/registry.js";
 import { parseListTitle } from "../option-lists/user-lists.js";
-import { isRecord } from "../parse.js";
+import { type FieldsResult, failFields, isRecord, tooLong } from "../parse.js";
 import { type EntitySlug, linkableTypeOf } from "../registry.js";
 
 export const customFieldKinds = [
@@ -53,10 +53,6 @@ export type CustomFieldDraft<List extends ListChoice = OptionListRef> = Pick<Cus
   CustomFieldSettings<List>;
 
 export const maxCustomFieldLabelLength = 80;
-
-export type CustomFieldWriteResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; message: string; errors: Partial<Record<string, string>> };
 
 type Errors = Record<string, string>;
 
@@ -182,7 +178,7 @@ function parseLabel(
     return undefined;
   }
   if (label.length > maxCustomFieldLabelLength) {
-    errors.label = `Name can't be over ${maxCustomFieldLabelLength} characters.`;
+    errors.label = tooLong("Name", maxCustomFieldLabelLength);
     return undefined;
   }
   const lower = label.toLowerCase();
@@ -197,12 +193,8 @@ function parseLabel(
   return label;
 }
 
-function failed(errors: Errors): { ok: false; message: string; errors: Errors } {
-  return { ok: false, message: Object.values(errors).join(" "), errors };
-}
-
-function finish<T>(value: T, errors: Errors): CustomFieldWriteResult<T> {
-  return Object.keys(errors).length > 0 ? failed(errors) : { ok: true, value };
+function finish<T>(value: T, errors: Errors): FieldsResult<T> {
+  return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value };
 }
 
 function checkKeys(input: Record<string, unknown>, kind: CustomFieldKind, errors: Errors): void {
@@ -217,7 +209,7 @@ export function parseCustomFieldCreate(
   type: EntityType,
   definitions: readonly CustomFieldDefinition[],
   input: unknown,
-): CustomFieldWriteResult<CustomFieldDraft<ListChoice>> {
+): FieldsResult<CustomFieldDraft<ListChoice>> {
   if (!isRecord(input)) return { ok: false, message: "A field must be an object.", errors: {} };
   const errors: Errors = {};
   const label = parseLabel(type, definitions, undefined, input.label, errors);
@@ -225,11 +217,11 @@ export function parseCustomFieldCreate(
   if (showInTable === undefined) errors.showInTable = "Show in table must be on or off.";
   if (!isCustomFieldKind(input.kind)) {
     errors.kind = "Pick a type.";
-    return failed(errors);
+    return failFields(errors);
   }
   checkKeys(input, input.kind, errors);
   const settings = parseSettings(input.kind, input, undefined, errors);
-  if (label === undefined || showInTable === undefined || settings === null) return failed(errors);
+  if (label === undefined || showInTable === undefined || settings === null) return failFields(errors);
   return finish({ label, showInTable, ...settings }, errors);
 }
 
@@ -239,7 +231,7 @@ export function parseCustomFieldPatch(
   definitions: readonly CustomFieldDefinition[],
   current: CustomFieldDefinition,
   input: unknown,
-): CustomFieldWriteResult<CustomFieldDefinition<ListChoice>> {
+): FieldsResult<CustomFieldDefinition<ListChoice>> {
   if (!isRecord(input)) return { ok: false, message: "A field must be an object.", errors: {} };
   const errors: Errors = {};
   const label = Object.hasOwn(input, "label")
@@ -250,11 +242,11 @@ export function parseCustomFieldPatch(
   const kind = Object.hasOwn(input, "kind") ? input.kind : current.kind;
   if (!isCustomFieldKind(kind)) {
     errors.kind = "Pick a type.";
-    return failed(errors);
+    return failFields(errors);
   }
   checkKeys(input, kind, errors);
   const settings = parseSettings(kind, input, current, errors);
-  if (label === undefined || showInTable === undefined || settings === null) return failed(errors);
+  if (label === undefined || showInTable === undefined || settings === null) return failFields(errors);
   const { id, entityType, position } = current;
   return finish({ id, entityType, position, label, showInTable, ...settings }, errors);
 }

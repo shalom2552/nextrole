@@ -1,6 +1,6 @@
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind, LabeledValue } from "../entity-types.js";
 import { isUuid } from "../ids.js";
-import { fail, ok, type ParseResult } from "../parse.js";
+import { fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import { parseRichText } from "../rich-text/rich-text.js";
 
 export const fieldTextLimits = { text: 500, longText: 20000, url: 2000, email: 254, phone: 40, labeledValue: 500 } as const;
@@ -13,7 +13,7 @@ export function parseString(label: string, input: unknown, max: number): ParseRe
   if (isBlank(input)) return ok(null);
   if (typeof input !== "string") return fail(`${label} must be text.`);
   const value = input.trim();
-  if (value.length > max) return fail(`${label} can be at most ${max} characters.`);
+  if (value.length > max) return fail(tooLong(label, max));
   return ok(value);
 }
 
@@ -124,14 +124,12 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
     const rows: LabeledValue[] = [];
     const ids = new Set<string>();
     for (const row of input as unknown[]) {
-      if (typeof row !== "object" || row === null || Array.isArray(row)) return fail(`${field.label} must be a list of rows.`);
-      const { id, option, value } = row as Record<string, unknown>;
+      if (!isRecord(row)) return fail(`${field.label} must be a list of rows.`);
+      const { id, option, value } = row;
       if (!isUuid(option)) return fail(`${field.label} needs an option on every row.`);
       if (typeof value !== "string" || value.trim() === "") return fail(`${field.label} needs a value on every row.`);
       const text = value.trim();
-      if (text.length > fieldTextLimits.labeledValue) {
-        return fail(`${field.label} can be at most ${fieldTextLimits.labeledValue} characters.`);
-      }
+      if (text.length > fieldTextLimits.labeledValue) return fail(tooLong(field.label, fieldTextLimits.labeledValue));
       if (id === undefined) {
         rows.push({ option, value: text });
         continue;

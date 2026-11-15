@@ -2,19 +2,20 @@ import { type CustomFieldDefinition, type EntityRecord, type FieldDefinition, re
 import { and, ilike, or, type SQL, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import { kindPart } from "../entities/kinds.js";
-import type { EntityRegistration, EntityStore } from "../entities/store.js";
+import { type EntityRegistration, titleColumn } from "../entities/registration.js";
+import type { EntityStore } from "../entities/store.js";
 import type { JournalDb } from "../journal/journal.js";
 import { type ListsContext, optionSource } from "../option-lists/parts.js";
 
 export const defaultLimit = 20;
 export const maxLimit = 50;
 
-export interface SearchHit {
+interface SearchHit {
   type: string;
   record: EntityRecord;
 }
 
-export interface SearchQuery {
+interface SearchQuery {
   term: string;
   types: readonly string[];
   limit: number;
@@ -43,8 +44,7 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
 
   const parts = linkable.map(({ registration }) => {
     const { type } = registration;
-    const title = registration.table[type.titleField];
-    if (!title) throw new Error(`${type.slug} has no column for its title field`);
+    const title = titleColumn(registration);
     const others = type.searchable
       .filter((key) => key !== type.titleField)
       .map((key) => {

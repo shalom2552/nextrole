@@ -1,5 +1,5 @@
 import type { EntityType, FieldDefinition } from "../entity-types.js";
-import { isRecord } from "../parse.js";
+import { type FieldsResult, failFields, isRecord } from "../parse.js";
 import { emptyFieldValue, parseFieldValue } from "./values.js";
 
 export type EntityValues = Record<string, unknown>;
@@ -47,11 +47,7 @@ export function recordSubtitle(type: EntityType, values: EntityValues): RecordSu
 // "create" fills fields left out with their empty value; "update" holds only the fields named.
 export type EntityWriteMode = "create" | "update";
 
-export type EntityValuesResult =
-  | { ok: true; value: EntityValues }
-  | { ok: false; message: string; errors: Partial<Record<string, string>> };
-
-export function parseEntityValues(type: EntityType, input: unknown, mode: EntityWriteMode): EntityValuesResult {
+export function parseEntityValues(type: EntityType, input: unknown, mode: EntityWriteMode): FieldsResult<EntityValues> {
   if (!isRecord(input)) return { ok: false, message: "A record must be an object.", errors: {} };
 
   const value: EntityValues = {};
@@ -67,7 +63,5 @@ export function parseEntityValues(type: EntityType, input: unknown, mode: Entity
     if (!type.fields.some((field) => field.key === key)) errors[key] = `Unknown field: ${key}.`;
   }
 
-  const messages = Object.values(errors);
-  if (messages.length > 0) return { ok: false, message: messages.join(" "), errors };
-  return { ok: true, value };
+  return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value };
 }

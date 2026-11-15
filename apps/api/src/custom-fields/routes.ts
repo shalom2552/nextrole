@@ -1,9 +1,10 @@
 import {
   type CustomFieldDefinition,
   type EntitySlug,
-  entityTypes,
+  entityTypeOf,
   isBuiltInList,
   isNewList,
+  isRecord,
   isTimeZone,
   isUuid,
   type ListChoice,
@@ -37,13 +38,9 @@ class PatchInvalid extends Error {
 
 const isLossList = (value: unknown): value is ExpectedLoss[] =>
   Array.isArray(value) &&
-  value.every((loss) => loss && typeof loss === "object" && typeof loss.id === "string" && typeof loss.value === "string");
+  value.every((loss) => isRecord(loss) && typeof loss.id === "string" && typeof loss.value === "string");
 
 const plural = (count: number) => (count === 1 ? "1 value" : `${count} values`);
-
-function typeOf(slug: unknown) {
-  return entityTypes.find((type) => type.slug === slug);
-}
 
 export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: UserListStore, journal: Journal) {
   async function refusing<T>(reply: FastifyReply, write: () => Promise<T>) {
@@ -74,7 +71,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   // Beside the patch, the body carries the user's zone (a kind or settings change reads dates in it) and, on a PATCH,
   // the losses the preview showed: absent means none.
   function splitBody(reply: FastifyReply, body: unknown) {
-    const { timeZone = "UTC", lost = [], ...patch } = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+    const { timeZone = "UTC", lost = [], ...patch } = isRecord(body) ? body : {};
     if (!isTimeZone(timeZone)) {
       reply.code(400).send({ message: "Unknown time zone.", errors: { timeZone: "Unknown time zone." } });
       return undefined;
@@ -83,11 +80,11 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       reply.code(400).send({ message: "lost must be the list the preview returned.", errors: { lost: "lost must be the list the preview returned." } });
       return undefined;
     }
-    return { patch: body === null || typeof body !== "object" ? body : patch, timeZone, lost };
+    return { patch: isRecord(body) ? patch : body, timeZone, lost };
   }
 
   async function parsePatch(db: Db | JournalTx, current: CustomFieldDefinition, patch: unknown) {
-    const type = typeOf(current.entityType);
+    const type = entityTypeOf(current.entityType);
     if (!type) throw new CustomFieldGone();
     return parseCustomFieldPatch(type, await store.list(db), current, patch);
   }
@@ -112,7 +109,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   return async (app: FastifyInstance) => {
     app.get<{ Querystring: { entityType?: string } }>("/api/custom-fields", async (request, reply) => {
       const { entityType } = request.query;
-      if (entityType !== undefined && !typeOf(entityType)) {
+      if (entityType !== undefined && !entityTypeOf(entityType)) {
         return reply.code(404).send({ message: "Record type not found." });
       }
       return store.withFilled(db, await store.list(db, entityType as EntitySlug | undefined));
@@ -120,7 +117,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
 
     app.post("/api/custom-fields", async (request, reply) => {
       const { entityType, ...draft } = (request.body ?? {}) as Record<string, unknown>;
-      const type = typeOf(entityType);
+      const type = entityTypeOf(entityType);
       if (!type) return reply.code(400).send({ message: "Pick a record type.", errors: { entityType: "Pick a record type." } });
       const parsed = parseCustomFieldCreate(type, await store.list(db), draft);
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
@@ -183,7 +180,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
 
     app.put("/api/custom-fields/order", async (request, reply) => {
       const body = (request.body ?? {}) as { entityType?: unknown; ids?: unknown };
-      const type = typeOf(body.entityType);
+      const type = entityTypeOf(body.entityType);
       if (!type) return reply.code(400).send({ message: "Pick a record type." });
       const { ids } = body;
       if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string" && isUuid(id))) {

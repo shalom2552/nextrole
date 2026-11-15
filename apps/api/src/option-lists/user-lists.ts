@@ -1,4 +1,5 @@
 import {
+  entityTypeOf,
   entityTypes,
   listTitleTaken,
   type UserOptionList,
@@ -9,16 +10,14 @@ import {
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import type { References } from "../db/references.js";
-import type { EntityRegistration } from "../entities/store.js";
-import type { JournalDb, JournalTx } from "../journal/journal.js";
-import { createOptionListStore, OptionListRefusal, type OptionListStore, type OptionTable } from "./store.js";
+import type { EntityRegistration } from "../entities/registration.js";
+import type { JournalReader, JournalTx } from "../journal/journal.js";
+import { createOptionListStore, listGone, OptionListRefusal, type OptionListStore, type OptionTable } from "./store.js";
 import { userListOptions, userLists } from "./user-tables.js";
 
-type Db = JournalDb | JournalTx;
-
 export interface UserListStore {
-  all: (db: Db) => Promise<UserOptionList[]>;
-  get: (db: Db, id: string) => Promise<UserOptionList | undefined>;
+  all: (db: JournalReader) => Promise<UserOptionList[]>;
+  get: (db: JournalReader, id: string) => Promise<UserOptionList | undefined>;
   // Holds the list until the transaction ends so it is not deleted under a field or option write; undefined when gone.
   hold: (tx: JournalTx, id: string) => Promise<UserOptionList | undefined>;
   options: (list: UserOptionList) => OptionListStore;
@@ -34,7 +33,7 @@ interface StoreContext {
   entities: readonly EntityRegistration[];
 }
 
-const gone = () => new OptionListRefusal(404, "This list was deleted. Reload the page.");
+const gone = () => new OptionListRefusal(404, listGone);
 
 const toList = ({ id, title, colored }: typeof userLists.$inferSelect): UserOptionList => ({ id, title, colored });
 
@@ -105,7 +104,7 @@ export function createUserListStore(context: StoreContext): UserListStore {
         .sort((a, b) => rank(a.entityType) - rank(b.entityType));
       if (users.length > 0) {
         const names = users.map((field) => {
-          const type = entityTypes.find((candidate) => candidate.slug === field.entityType);
+          const type = entityTypeOf(field.entityType);
           return type ? `${field.label} (${type.labels.plural})` : field.label;
         });
         throw new OptionListRefusal(409, `Couldn’t delete “${list.title}”: used by ${names.join(", ")}.`);

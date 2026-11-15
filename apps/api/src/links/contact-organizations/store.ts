@@ -13,11 +13,11 @@ import {
 } from "@jobtracker/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { type EntityStore, RecordGone } from "../../entities/store.js";
-import type { JournalDb, JournalTx } from "../../journal/journal.js";
+import type { JournalDb, JournalReader, JournalTx } from "../../journal/journal.js";
 import { type ListsContext, optionSource, roles } from "../../option-lists/parts.js";
 import { contactOrganizationLinks as links } from "./table.js";
 
-export type NewLink = Pick<ContactOrganizationLink, "contactId" | "organizationId"> & LinkFields;
+type NewLink = Pick<ContactOrganizationLink, "contactId" | "organizationId"> & LinkFields;
 
 export interface ContactOrganizationLinkStore {
   sides: Record<LinkSideName, EntityStore>;
@@ -28,18 +28,16 @@ export interface ContactOrganizationLinkStore {
   remove: (tx: JournalTx, id: string) => Promise<ContactOrganizationLink>;
 }
 
-type Db = JournalDb | JournalTx;
-
 const columns = { id: links.id, contactId: links.contactId, organizationId: links.organizationId, roleId: links.roleId, roleName: roles.name };
 
-const selectLinks = (db: Db) => db.select(columns).from(links).leftJoin(roles, eq(links.roleId, roles.id));
+const selectLinks = (db: JournalReader) => db.select(columns).from(links).leftJoin(roles, eq(links.roleId, roles.id));
 
 function toLink({ roleId, roleName, ...link }: { id: string; contactId: string; organizationId: string; roleId: string | null; roleName: string | null }) {
   return { ...link, role: roleId !== null && roleName !== null ? { id: roleId, name: roleName } : null };
 }
 
 export function createContactOrganizationLinkStore(sides: Record<LinkSideName, EntityStore>, { lists }: ListsContext): ContactOrganizationLinkStore {
-  async function optionNames(db: Db, field: FieldOfKind<"singleOption" | "multiOption">, ids: readonly string[]): Promise<string[]> {
+  async function optionNames(db: JournalReader, field: FieldOfKind<"singleOption" | "multiOption">, ids: readonly string[]): Promise<string[]> {
     if (ids.length === 0) return [];
     const { table: options, scope } = optionSource(lists, field.list);
     const rows = await db
@@ -50,7 +48,7 @@ export function createContactOrganizationLinkStore(sides: Record<LinkSideName, E
     return rows.map((row) => row.name as string);
   }
 
-  async function subtitle(db: Db, store: EntityStore, record: EntityRecord): Promise<string | null> {
+  async function subtitle(db: JournalReader, store: EntityStore, record: EntityRecord): Promise<string | null> {
     const found = recordSubtitle(store.type, record.values);
     if (!found) return null;
     const { field, value } = found;
@@ -59,7 +57,7 @@ export function createContactOrganizationLinkStore(sides: Record<LinkSideName, E
     return typeof value === "string" || typeof value === "number" ? String(value) : null;
   }
 
-  async function get(db: Db, id: string): Promise<ContactOrganizationLink | undefined> {
+  async function get(db: JournalReader, id: string): Promise<ContactOrganizationLink | undefined> {
     const [row] = await selectLinks(db).where(eq(links.id, id));
     return row && toLink(row);
   }

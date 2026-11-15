@@ -9,10 +9,10 @@ import {
   usageText,
 } from "@jobtracker/shared";
 import { and, asc, count, eq, inArray, max, sql } from "drizzle-orm";
-import { getTableConfig, type PgColumn, type PgTable } from "drizzle-orm/pg-core";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
-import type { EntityRegistration } from "../entities/store.js";
-import type { JournalDb, JournalTx } from "../journal/journal.js";
+import { type EntityRegistration, recordsTable } from "../entities/registration.js";
+import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
 import type { References } from "../db/references.js";
 
 export type OptionTable = PgTable & { id: PgColumn; name: PgColumn; position: PgColumn; color: PgColumn };
@@ -25,12 +25,15 @@ export interface OptionListRegistration {
 
 // User lists share one options table: `column` = `id` picks this list's rows, `values` go on each new row, and `hold`
 // keeps the list from being deleted until the write ends (false when it is gone already).
-export interface ListScope {
+interface ListScope {
   column: PgColumn;
   id: string;
   values: Record<string, unknown>;
   hold: (tx: JournalTx) => Promise<boolean>;
 }
+
+export const listGone = "This list was deleted. Reload the page.";
+const paletteEmpty = "Add a color to the Palette first.";
 
 export class OptionListRefusal extends Error {
   constructor(
@@ -84,7 +87,7 @@ export function createOptionListStore(
   }
 
   async function hold(tx: JournalTx) {
-    if (scope && !(await scope.hold(tx))) throw new OptionListRefusal(404, "This list was deleted. Reload the page.");
+    if (scope && !(await scope.hold(tx))) throw new OptionListRefusal(404, listGone);
   }
 
   // A list's columns depend on its extras, so Drizzle cannot type these values; parseOptionListSave checked them.
@@ -106,7 +109,7 @@ export function createOptionListStore(
     return Object.entries(next).every(([key, value]) => Object.is(row[key], value));
   }
 
-  async function rows(db: JournalDb | JournalTx): Promise<Row[]> {
+  async function rows(db: JournalReader): Promise<Row[]> {
     return (await db.select().from(table).where(inList).orderBy(asc(table.position), asc(table.name))) as Row[];
   }
 
@@ -115,12 +118,19 @@ export function createOptionListStore(
     return colors.map((row) => row.id as string);
   }
 
-  async function newColor(tx: JournalTx): Promise<string> {
-    if (definition.color === "own") return newColorHex;
-    const [counted] = await tx.select({ options: count() }).from(table).where(inList);
-    const color = nextColor(await paletteIds(tx), counted?.options ?? 0);
-    if (!color) throw new OptionListRefusal(409, "Add a color to the Palette first.");
-    return color;
+  // New options go after the last one, each with the next Palette color in turn.
+  async function append(tx: JournalTx, names: readonly string[]): Promise<Option[]> {
+    await hold(tx);
+    if (names.length === 0) return [];
+    const [last] = await tx.select({ position: max(table.position), options: count() }).from(table).where(inList);
+    const start = ((last?.position as number | null) ?? -1) + 1;
+    const colors = definition.color === "own" ? [] : await paletteIds(tx);
+    const added = names.map((name, index) => {
+      const color = definition.color === "own" ? newColorHex : nextColor(colors, (last?.options ?? 0) + index);
+      if (!color) throw new OptionListRefusal(409, paletteEmpty);
+      return values({ name, color, extras: extrasDefaults(definition) }, start + index);
+    });
+    return ((await insert(tx, added)) as Row[]).map(toOption);
   }
 
   async function checkColors(tx: JournalTx, options: readonly OptionDraft[]) {
@@ -132,15 +142,15 @@ export function createOptionListStore(
   }
 
   // Custom list values are option ids inside a record's `custom` JSONB, which no foreign key sees.
-  async function customFields(db: JournalDb | JournalTx) {
+  async function customFields(db: JournalReader) {
     const found = (await readDefinitions(db)).flatMap((field) => (field.kind === "list" && field.list === definition.slug ? [field] : []));
     return found.flatMap((field) => {
       const entity = entities.find((candidate) => candidate.type.slug === field.entityType);
-      return entity ? [{ id: field.id, several: field.several, table: sql.identifier(getTableConfig(entity.table).name) }] : [];
+      return entity ? [{ id: field.id, several: field.several, table: recordsTable(entity) }] : [];
     });
   }
 
-  async function countCustom(db: JournalDb | JournalTx, optionId: string): Promise<number> {
+  async function countCustom(db: JournalReader, optionId: string): Promise<number> {
     let total = 0;
     for (const { id, several, table: records } of await customFields(db)) {
       const result = await db.execute<{ count: number }>(
@@ -237,11 +247,9 @@ export function createOptionListStore(
     },
 
     async add(tx, name) {
-      await hold(tx);
-      const [last] = await tx.select({ position: max(table.position) }).from(table).where(inList);
-      const draft = { name, color: await newColor(tx), extras: extrasDefaults(definition) };
-      const [row] = await insert(tx, [values(draft, ((last?.position as number | null) ?? -1) + 1)]);
-      return toOption(row as Row);
+      const [option] = await append(tx, [name]);
+      if (!option) throw new Error("insert returned no option");
+      return option;
     },
 
     async save(tx, { options, deleted, replacements, cleared = [] }) {
@@ -285,19 +293,8 @@ export function createOptionListStore(
       return (await rows(tx)).map(toOption);
     },
 
-    async seed(tx, names) {
-      await hold(tx);
-      if (names.length === 0) return [];
-      const [last] = await tx.select({ position: max(table.position), options: count() }).from(table).where(inList);
-      const start = ((last?.position as number | null) ?? -1) + 1;
-      const colors = await paletteIds(tx);
-      const rows = names.map((name, index) => {
-        const color = definition.color === "own" ? newColorHex : nextColor(colors, (last?.options ?? 0) + index);
-        if (!color) throw new OptionListRefusal(409, "Add a color to the Palette first.");
-        return values({ name, color, extras: extrasDefaults(definition) }, start + index);
-      });
-      return ((await insert(tx, rows)) as Row[]).map(toOption);
-    },
+    seed: append,
+
     clearable: () => references.clearable(table),
 
     async usages(db, optionId) {

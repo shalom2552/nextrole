@@ -1,4 +1,4 @@
-import { isRecord, type ParseResult } from "../parse.js";
+import { fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import type { OptionListDefinition } from "./definition.js";
 import { optionLists } from "./registry.js";
 
@@ -33,20 +33,20 @@ export function userListDefinition(list: UserOptionList): OptionListDefinition {
 // Built-in titles are checked here; the api checks the user's own lists.
 export function parseListTitle(input: unknown): ParseResult<string> {
   const title = typeof input === "string" ? input.trim() : "";
-  if (!title) return { ok: false, message: nameRequired };
-  if (title.length > maxListTitleLength) return { ok: false, message: `Name can't be over ${maxListTitleLength} characters.` };
+  if (!title) return fail(nameRequired);
+  if (title.length > maxListTitleLength) return fail(tooLong("Name", maxListTitleLength));
   const lower = title.toLowerCase();
-  if (optionLists.some((list) => list.title.toLowerCase() === lower)) return { ok: false, message: listTitleTaken };
-  return { ok: true, value: title };
+  if (optionLists.some((list) => list.title.toLowerCase() === lower)) return fail(listTitleTaken);
+  return ok(title);
 }
 
 const listKeys = ["title", "colored"];
 
 // A patch names only what changes; a create needs a title.
 export function parseUserListPatch(input: unknown): ParseResult<UserOptionListPatch> {
-  if (!isRecord(input)) return { ok: false, message: "A list must be an object." };
+  if (!isRecord(input)) return fail("A list must be an object.");
   const unknown = Object.keys(input).find((key) => !listKeys.includes(key));
-  if (unknown) return { ok: false, message: `Unknown setting: ${unknown}.` };
+  if (unknown) return fail(`Unknown setting: ${unknown}.`);
   const patch: UserOptionListPatch = {};
   if (Object.hasOwn(input, "title")) {
     const title = parseListTitle(input.title);
@@ -54,15 +54,15 @@ export function parseUserListPatch(input: unknown): ParseResult<UserOptionListPa
     patch.title = title.value;
   }
   if (Object.hasOwn(input, "colored")) {
-    if (typeof input.colored !== "boolean") return { ok: false, message: "Color must be on or off." };
+    if (typeof input.colored !== "boolean") return fail("Color must be on or off.");
     patch.colored = input.colored;
   }
-  return { ok: true, value: patch };
+  return ok(patch);
 }
 
 export function parseUserListCreate(input: unknown): ParseResult<UserOptionListDraft> {
   const patch = parseUserListPatch(input);
   if (!patch.ok) return patch;
-  if (patch.value.title === undefined) return { ok: false, message: nameRequired };
-  return { ok: true, value: { title: patch.value.title, colored: patch.value.colored ?? false } };
+  if (patch.value.title === undefined) return fail(nameRequired);
+  return ok({ title: patch.value.title, colored: patch.value.colored ?? false });
 }

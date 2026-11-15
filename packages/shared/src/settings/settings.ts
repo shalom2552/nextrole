@@ -1,5 +1,6 @@
 import { type OptionListColorKey, optionListColorKey, optionLists } from "../option-lists/registry.js";
 import type { BooleanSetting } from "./boolean.js";
+import { type FieldsResult, failFields, isRecord } from "../parse.js";
 import { type SettingDefinition, type SettingValue, settingValueError } from "./kinds.js";
 
 export type SettingDefinitions = Readonly<Record<string, SettingDefinition>>;
@@ -7,10 +8,6 @@ export type SettingDefinitions = Readonly<Record<string, SettingDefinition>>;
 export type SettingsOf<D extends SettingDefinitions> = { [K in keyof D]: SettingValue<D[K]> };
 
 export type SettingsPatchOf<D extends SettingDefinitions> = Partial<SettingsOf<D>>;
-
-export type SettingsPatchResult<D extends SettingDefinitions> =
-  | { ok: true; value: SettingsPatchOf<D> }
-  | { ok: false; message: string; errors: Partial<Record<string, string>> };
 
 export function defineSettings<const D extends SettingDefinitions>(definitions: D): D {
   for (const [key, definition] of Object.entries(definitions)) {
@@ -20,19 +17,15 @@ export function defineSettings<const D extends SettingDefinitions>(definitions: 
   return definitions;
 }
 
-export function parseSettingsPatch<D extends SettingDefinitions>(definitions: D, input: unknown): SettingsPatchResult<D> {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    return { ok: false, message: "Settings must be an object.", errors: {} };
-  }
+export function parseSettingsPatch<D extends SettingDefinitions>(definitions: D, input: unknown): FieldsResult<SettingsPatchOf<D>> {
+  if (!isRecord(input)) return { ok: false, message: "Settings must be an object.", errors: {} };
   const errors: Record<string, string> = {};
   for (const [key, value] of Object.entries(input)) {
     const definition = Object.hasOwn(definitions, key) ? definitions[key] : undefined;
     const error = definition ? settingValueError(definition, value) : `Unknown setting: ${key}.`;
     if (error) errors[key] = error;
   }
-  const messages = Object.values(errors);
-  if (messages.length > 0) return { ok: false, message: messages.join(" "), errors };
-  return { ok: true, value: input as SettingsPatchOf<D> };
+  return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value: input as SettingsPatchOf<D> };
 }
 
 // Whether each Palette-colored list shows its colors. Set from the list's card, so not on the Settings page.

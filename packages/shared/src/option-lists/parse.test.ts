@@ -119,7 +119,7 @@ test("deleted options are named, and only they can be replaced, by an option tha
     ok: true,
     value: { options, deleted: [ghosted], replacements: { [ghosted]: applied } },
   });
-  expect(save([applied], {})).toEqual({ ok: false, message: "An option cannot both stay and be deleted." });
+  expect(save([applied], {})).toEqual({ ok: false, message: "An option can't both stay and be deleted." });
   expect(save([], { [ghosted]: applied })).toEqual({ ok: false, message: "Only a deleted option can be replaced." });
   expect(save([ghosted], { [ghosted]: wishlist })).toEqual({
     ok: false,

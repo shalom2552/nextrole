@@ -8,11 +8,11 @@ import type { EntityTables } from "./table.js";
 
 export type Row = Record<string, unknown>;
 
-export interface KindContext extends ListsContext {
+interface KindContext extends ListsContext {
   required: boolean;
 }
 
-export interface MatchContext extends ListsContext {
+interface MatchContext extends ListsContext {
   tables: EntityTables;
 }
 
@@ -46,7 +46,7 @@ const asIs: Pick<KindPart<DeclaredFieldKind>, "write" | "read"> = {
   read: (field, row) => row[field.key] ?? null,
 };
 
-export const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
+const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
   text: plainText,
   longText: plainText,
   url: plainText,

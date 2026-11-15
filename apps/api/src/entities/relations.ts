@@ -1,39 +1,32 @@
 import type { CustomFieldDefinition, EntitySlug } from "@jobtracker/shared";
 import { inArray, sql } from "drizzle-orm";
-import { getTableConfig } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
-import type { JournalDb, JournalTx } from "../journal/journal.js";
-import type { EntityRegistration } from "./store.js";
+import type { JournalReader, JournalTx } from "../journal/journal.js";
+import { type EntityRegistration, recordsTable, registrationOf, titleColumn } from "./registration.js";
 
-type Db = JournalDb | JournalTx;
-
-export type RelationField = CustomFieldDefinition & { kind: "relation" };
+type RelationField = CustomFieldDefinition & { kind: "relation" };
 
 // Relation values are record ids in the owning record's `custom` JSONB, so no foreign key holds them; this keeps
 // them true. Lock order is the field definitions, then the target rows, then the records that hold the ids.
 export interface Relations {
-  titles: (db: Db, target: EntitySlug, ids: readonly string[]) => Promise<Map<string, string>>;
+  titles: (db: JournalReader, target: EntitySlug, ids: readonly string[]) => Promise<Map<string, string>>;
   // Holds the rows so none is deleted before the transaction ends.
   hold: (tx: JournalTx, target: EntitySlug, ids: readonly string[]) => Promise<boolean>;
   // Locks the definitions; call it before deleting a record of the type.
   pointingAt: (tx: JournalTx, target: EntitySlug) => Promise<RelationField[]>;
-  count: (db: Db, target: EntitySlug, id: string) => Promise<number>;
+  count: (db: JournalReader, target: EntitySlug, id: string) => Promise<number>;
   strip: (tx: JournalTx, fields: readonly RelationField[], id: string) => Promise<void>;
 }
 
 export function createRelations(entities: readonly EntityRegistration[]): Relations {
-  const registration = (slug: string) => {
-    const found = entities.find((entity) => entity.type.slug === slug);
-    if (!found) throw new Error(`no entity table for ${slug}`);
-    return found;
-  };
+  const registration = (slug: string) => registrationOf(entities, slug);
 
   return {
     async titles(db, target, ids) {
       if (ids.length === 0) return new Map();
-      const { type, table } = registration(target);
-      const title = table[type.titleField];
-      if (!title) throw new Error(`${type.slug} has no column for its title field`);
+      const found = registration(target);
+      const { table } = found;
+      const title = titleColumn(found);
       const rows = (await db
         .select({ id: table.id, title })
         .from(table)
@@ -60,8 +53,7 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
       const fields = (await readDefinitions(db)).filter((field): field is RelationField => field.kind === "relation" && field.target === target);
       let total = 0;
       for (const field of fields) {
-        const { table } = registration(field.entityType);
-        const records = sql.identifier(getTableConfig(table).name);
+        const records = recordsTable(registration(field.entityType));
         const key = sql`${field.id}::text`;
         const rows = await db.execute(sql`
           SELECT count(*)::int AS n FROM ${records}
@@ -75,7 +67,7 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
 
     async strip(tx, fields, id) {
       for (const field of fields) {
-        const records = sql.identifier(getTableConfig(registration(field.entityType).table).name);
+        const records = recordsTable(registration(field.entityType));
         const key = sql`${field.id}::text`;
         // Raw SQL so updatedAt stays: the record did not change, a record it pointed at left.
         if (!field.several) {
