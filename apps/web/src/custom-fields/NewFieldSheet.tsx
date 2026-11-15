@@ -1,0 +1,183 @@
+import { type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxCustomFieldLabelLength, maxListTitleLength, parseCustomFieldCreate } from "@jobtracker/shared";
+import { useId, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { ApiError } from "../api/client";
+import { LineInput } from "../components/LineInput";
+import { inputName, nativeInput } from "../components/native-input";
+import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
+import { SettingRow } from "../components/SettingRow";
+import { type CustomFieldListing, useCreateCustomField } from "./api";
+import { ChoiceField } from "./ChoiceField";
+import { ListPicker } from "./ListPicker";
+import { SwitchRow } from "./FieldSettings";
+import { defaultTarget, kindChoices, LinksToRow } from "./KindFields";
+import { customFieldKindLabels } from "./kind-labels";
+
+interface NewFieldSheetProps {
+  type: EntityType;
+  open: boolean;
+  onClose: () => void;
+  onCreated: (field: CustomFieldListing) => void;
+}
+
+export function NewFieldSheet({ type, open, onClose, onCreated }: NewFieldSheetProps) {
+  return (
+    <ResponsiveDialog open={open} onOpenChange={(next) => !next && onClose()} title="New field">
+      <NewFieldView type={type} onCreated={onCreated} />
+    </ResponsiveDialog>
+  );
+}
+
+function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "onCreated">) {
+  const create = useCreateCustomField(type);
+  const view = useDialogView();
+  const formId = useId();
+  const nameId = useId();
+  const nameError = useId();
+  const typeId = useId();
+  const listId = useId();
+  const listNameId = useId();
+  const [label, setLabel] = useState("");
+  const [kind, setKind] = useState<CustomFieldKind>("text");
+  // Select starts on a new list named after the field until a list is picked or the name is typed.
+  const [picked, setPicked] = useState<ListChoice | null>(null);
+  const [several, setSeveral] = useState(false);
+  const [target, setTarget] = useState<EntitySlug>(defaultTarget(type));
+  const list = picked ?? { new: label };
+  const [errors, setErrors] = useState<{ name?: string; list?: string; form?: string }>({});
+
+  // The shared parser words the errors; taken names need the saved fields, so the api answers those.
+  async function submit() {
+    const draft = { label, showInTable: false, kind, ...(kind === "list" ? { list, several } : {}), ...(kind === "relation" ? { target, several } : {}) };
+    const checked = parseCustomFieldCreate(type, [], draft);
+    if (!checked.ok) {
+      setErrors({ name: checked.errors.label, list: checked.errors.list, form: Object.entries(checked.errors).find(([key]) => key !== "label" && key !== "list")?.[1] });
+      return;
+    }
+    try {
+      const { data } = await create.mutateAsync(checked.value);
+      view.close();
+      onCreated(data);
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : "Couldn't create field.";
+      setErrors(failure instanceof ApiError && failure.status === 409 ? { name: message } : { form: message });
+    }
+  }
+
+  return (
+    <DialogViewBody
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={view.close}>
+            Cancel
+          </Button>
+          <Button type="submit" form={formId} disabled={create.isPending}>
+            {create.isPending ? "Creating…" : "Create field"}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        noValidate
+        className="flex flex-col"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <SettingRow label="Name" htmlFor={nameId} grow>
+          <LineInput
+            id={nameId}
+            {...nativeInput.text}
+            name={inputName(type.slug, "new-custom-field")}
+            autoFocus
+            maxLength={maxCustomFieldLabelLength}
+            value={label}
+            aria-invalid={errors.name ? true : undefined}
+            aria-describedby={errors.name ? nameError : undefined}
+            className="text-right"
+            onChange={(event) => {
+              setLabel(event.target.value);
+              setErrors({});
+            }}
+          />
+          {errors.name && (
+            <p id={nameError} role="alert" className="mt-label text-caption text-destructive">
+              {errors.name}
+            </p>
+          )}
+        </SettingRow>
+        <SettingRow label="Type" htmlFor={typeId}>
+          <ChoiceField<CustomFieldKind>
+            id={typeId}
+            label="Type"
+            value={kind}
+            placeholder={customFieldKindLabels[kind]}
+            choices={kindChoices}
+            onSave={(next) => {
+              setKind(next);
+              setErrors({});
+              return null;
+            }}
+          />
+        </SettingRow>
+        {kind === "list" && (
+          <SettingRow label="List" htmlFor={listId}>
+            <ListPicker
+              id={listId}
+              value={list}
+              fieldName={label}
+              error={errors.list}
+              onSave={(next) => {
+                setPicked(next);
+                setErrors({});
+                return null;
+              }}
+            />
+          </SettingRow>
+        )}
+        {kind === "list" && isNewList(list) && (
+          <SettingRow label="List name" htmlFor={listNameId} grow>
+            <LineInput
+              id={listNameId}
+              {...nativeInput.text}
+              name={inputName(type.slug, "new-list-name")}
+              maxLength={maxListTitleLength}
+              value={list.new}
+              className="text-right"
+              onChange={(event) => {
+                setPicked({ new: event.target.value });
+                setErrors({});
+              }}
+            />
+          </SettingRow>
+        )}
+        {kind === "relation" && (
+          <LinksToRow
+            value={target}
+            onSave={(next) => {
+              setTarget(next);
+              return null;
+            }}
+          />
+        )}
+        {(kind === "list" || kind === "relation") && (
+          <SwitchRow
+            label="Allow multiple"
+            value={several}
+            onSave={async (next) => {
+              setSeveral(next);
+              return null;
+            }}
+          />
+        )}
+        {errors.form && (
+          <p role="alert" className="pt-option-row-y text-caption text-destructive">
+            {errors.form}
+          </p>
+        )}
+      </form>
+    </DialogViewBody>
+  );
+}

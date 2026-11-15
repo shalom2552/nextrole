@@ -1,9 +1,10 @@
-import type { EntityRecord, FieldDefinition } from "@jobtracker/shared";
-import { ilike, or, type SQL, sql } from "drizzle-orm";
+import { type CustomFieldDefinition, type EntityRecord, type FieldDefinition, resolveEntityType } from "@jobtracker/shared";
+import { and, ilike, or, type SQL, sql } from "drizzle-orm";
+import { readDefinitions } from "../custom-fields/store.js";
 import { kindPart } from "../entities/kinds.js";
 import type { EntityRegistration, EntityStore } from "../entities/store.js";
 import type { JournalDb } from "../journal/journal.js";
-import type { ListsContext } from "../option-lists/parts.js";
+import { type ListsContext, optionSource } from "../option-lists/parts.js";
 
 export const defaultLimit = 20;
 export const maxLimit = 50;
@@ -52,15 +53,33 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
         if (!match) throw new Error(`${type.slug}.${key} is a ${field.kind} field, which cannot be searched`);
         return (pattern: string) => match(field, { tables: registration, lists }, pattern);
       });
-    return { slug: type.slug, table: registration.table, title, others };
+    return { slug: type.slug, type, table: registration.table, title, others };
   });
 
-  function rankedIds(term: string, slugs: readonly string[]): SQL[] {
+  // Custom values sit in the `custom` JSONB: text matches on the value, a list field on the names of its options.
+  function customMatches(part: (typeof parts)[number], definitions: readonly CustomFieldDefinition[]) {
+    const resolved = resolveEntityType(part.type, definitions);
+    return resolved.fields
+      .filter((field) => field.custom !== null && resolved.searchable.includes(field.key))
+      .map((field) => (pattern: string) => {
+        const value = sql`${part.table.custom} -> ${field.key}::text`;
+        if (field.kind === "singleOption" || field.kind === "multiOption") {
+          const { table: options, scope } = optionSource(lists, field.list);
+          const held = field.kind === "singleOption" ? sql`${options.id}::text = (${part.table.custom} ->> ${field.key}::text)` : sql`${value} ? (${options.id}::text)`;
+          return sql`exists (select 1 from ${options} where ${and(held, scope, ilike(options.name, pattern))})`;
+        }
+        return sql`(${part.table.custom} ->> ${field.key}::text) ilike ${pattern}`;
+      });
+  }
+
+  function rankedIds(term: string, slugs: readonly string[], definitions: readonly CustomFieldDefinition[]): SQL[] {
     const contains = likePattern(term, { prefix: false });
     const prefix = likePattern(term, { prefix: true });
     return parts
       .filter((part) => slugs.includes(part.slug))
-      .map(({ slug, table, title, others }) => {
+      .map((part) => {
+        const { slug, table, title } = part;
+        const others = [...part.others, ...customMatches(part, definitions)];
         const position = bySlug.get(slug)?.position ?? 0;
         const score = term
           ? sql`case when lower(${title}) = lower(${term}) then ${rank.exact}::int when ${ilike(title, prefix)} then ${rank.prefix}::int when ${ilike(title, contains)} then ${rank.contains}::int else ${rank.otherField}::int end`
@@ -74,7 +93,7 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
     types: linkable.map(({ registration }) => registration.type.slug),
 
     async search(db, { term, types, limit }) {
-      const selects = rankedIds(term, types);
+      const selects = rankedIds(term, types, term ? await readDefinitions(db) : []);
       if (selects.length === 0) return [];
       const { rows } = await db.execute<{ type: string; id: string }>(
         sql`${sql.join(selects, sql` union all `)} order by rank, sort, position, id limit ${limit}`,

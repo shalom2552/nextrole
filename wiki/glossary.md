@@ -50,6 +50,8 @@ _Kind: current. Cap: 80 lines._
 
 **Mention**: an @ reference to any record inside a rich-text field, shown with the record's current name and linking to it. The record it points at lists the mentioning records under "Mentioned in" (its backlinks). (user) _Avoid_: Tag, Link (a Link is a set relation between two records).
 
+**UI label**: where the UI word differs from the term: field kind is shown as "Type"; Option list type is "Select"; several is "Allow multiple". Code names never show as text (decisions D69, 2026-11-15). (user)
+
 **Custom field**: a field the user adds to an entity type from the UI; works like a built-in field in forms, lists, views and export. (user) _Avoid_: Property, Attribute.
 
 **Widget**: one self-contained Dashboard tile (Waiting on me, a saved view, a sticky note, ...), added, moved and resized by the user. (user) _Avoid_: Card, Panel.

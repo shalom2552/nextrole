@@ -1,10 +1,7 @@
 import type { OptionListDefinition, SettingDefinition } from "@jobtracker/shared";
-import { closestCenter, DndContext, KeyboardSensor, type Modifier, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { GripVerticalIcon, PaletteIcon, Trash2Icon } from "lucide-react";
+import { PaletteIcon, Trash2Icon } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type ReactElement, type Ref, useId, useRef, useState } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -12,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { InlineField } from "../components/InlineField";
 import { LineInput } from "../components/LineInput";
 import { RowDeleteButton } from "../components/RowDeleteButton";
+import { ruledRow as row, SortableRows, useSortableRow } from "../components/SortableRows";
 import { inputName, nativeInput } from "../components/native-input";
 import { controlByKind, saveOnByKind } from "../settings/controls/controls";
 import type { ControlProps } from "../settings/controls/types";
@@ -32,14 +30,8 @@ function gridColumns(definition: OptionListDefinition, colored: boolean, badge: 
   ].join(" ");
 }
 
-const row = "col-span-full grid min-h-option-row grid-cols-subgrid items-center border-b py-option-row-y pr-option-row-end pl-option-row-x";
-
-// Rows only reorder, so a drag never moves one sideways (which would scroll the list's frame and shift the other rows).
-const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
-
 export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   const { definition, list, rows } = draft;
-  const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const extras = Object.entries(definition.extras);
   const helpIdBase = useId();
   const helpId = (key: string) => `${helpIdBase}-${key}-help`;
@@ -67,15 +59,11 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
               ))}
             </div>
           )}
-          <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragEnd={draft.move}>
-            <SortableContext items={rows.map((option) => option.id)} strategy={verticalListSortingStrategy}>
-              <ul className="col-span-full grid grid-cols-subgrid">
-                {rows.map((option) => (
-                  <OptionRow key={option.id} draft={draft} option={option} helpId={helpId} />
-                ))}
-              </ul>
-            </SortableContext>
-          </DndContext>
+          <SortableRows ids={rows.map((option) => option.id)} onMove={draft.move}>
+            {rows.map((option) => (
+              <OptionRow key={option.id} draft={draft} option={option} helpId={helpId} />
+            ))}
+          </SortableRows>
         </div>
       </div>
       <AddOption draft={draft} />
@@ -89,6 +77,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
           definition={definition}
           name={draft.deleting.option.name}
           usages={draft.deleting.usages}
+          clearable={draft.deleting.clearable}
           candidates={draft.candidates}
           onCancel={draft.cancelDelete}
           onConfirm={draft.confirmDelete}
@@ -137,7 +126,7 @@ function ExtraHeader({ extra, helpId, column }: { extra: SettingDefinition; help
 
 function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: OptionRowData; helpId: (key: string) => string }) {
   const { definition } = draft;
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: option.id, disabled: option.adding });
+  const { rowProps, isDragging, handle } = useSortableRow(option.id, option.name, option.adding);
   const [editingName, setEditingName] = useState(false);
   const colorControl = useRef<HTMLElement>(null);
   const changeColor = useRef(false);
@@ -150,30 +139,13 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
       {/* While its name is being typed, the row leaves long press and right click to the text. */}
       <ContextMenuTrigger asChild disabled={editingName || adding}>
         <li
-          ref={setNodeRef}
-          style={{ transform: CSS.Transform.toString(transform), transition }}
+          {...rowProps}
           data-row
           // A tap focuses the row, which shows its delete on a touch screen.
           tabIndex={-1}
           className={cn(row, "bg-card outline-none", isDragging && "relative z-10 rounded-control shadow-md")}
         >
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="cursor-grab touch-none text-muted-foreground row-idle:opacity-idle"
-            aria-label={`Move ${label}`}
-            disabled={adding}
-            {...attributes}
-            {...listeners}
-            // A press held on the handle drags; it never opens the row's menu.
-            onPointerDown={(event) => {
-              listeners?.onPointerDown?.(event);
-              event.stopPropagation();
-            }}
-            onContextMenu={(event) => event.stopPropagation()}
-          >
-            <GripVerticalIcon />
-          </Button>
+          {handle}
           {!draft.colored ? null : definition.color === "own" ? (
             <ColorInput
               ref={colorControl as Ref<HTMLInputElement>}
@@ -315,6 +287,7 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
     <div data-slot="option-add" className={cn("py-option-add-y pr-option-row-x", draft.colored ? "pl-option-add-colored-x" : "pl-option-add-x")} data-editing={name ? "" : undefined}>
       <LineInput
         {...nativeInput.text}
+        enterKeyHint="enter"
         name={inputName(draft.definition.slug, "new-option")}
         aria-label={`New ${singular}`}
         placeholder="Add option"

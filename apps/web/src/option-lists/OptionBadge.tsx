@@ -1,7 +1,7 @@
 import type { ComponentProps, CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
-function colorStyle(hex: string | undefined): CSSProperties {
+export function colorStyle(hex: string | undefined): CSSProperties {
   return { "--option-color": hex ?? "var(--muted-foreground)" } as CSSProperties;
 }
 

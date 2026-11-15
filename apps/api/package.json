@@ -6,7 +6,8 @@
     "dev": "tsx watch --include ./drizzle src/server.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "db:seed": "tsx src/seed/seed.ts"
   },
   "dependencies": {
     "@jobtracker/shared": "*",

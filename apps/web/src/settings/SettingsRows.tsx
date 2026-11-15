@@ -7,10 +7,10 @@ import {
 } from "@jobtracker/shared";
 import type { ReactElement } from "react";
 import { Card } from "@/components/ui/card";
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { cn } from "@/lib/utils";
+import { FieldGroup } from "@/components/ui/field";
 import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
+import { SettingRow } from "../components/SettingRow";
 import { controlByKind, layoutByKind, saveOnByKind } from "./controls/controls";
 import type { ControlProps } from "./controls/types";
 
@@ -33,7 +33,7 @@ export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, 
     <Card className="gap-0 rounded-card py-0">
       <FieldGroup className="gap-0">
         {keys.map((key) => (
-          <SettingRow
+          <DefinedRow
             key={key}
             settingKey={key}
             definition={definitions[key] as SettingDefinition}
@@ -46,44 +46,29 @@ export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, 
   );
 }
 
-interface SettingRowProps {
+interface DefinedRowProps {
   settingKey: string;
   definition: SettingDefinition;
   value: unknown;
   onSave: (value: unknown) => Promise<string | null>;
 }
 
-function SettingRow({ settingKey, definition, value, onSave }: SettingRowProps) {
+function DefinedRow({ settingKey, definition, value, onSave }: DefinedRowProps) {
   const id = `setting-${settingKey}`;
   const descriptionId = definition.description ? `${id}-description` : undefined;
   const Control = controlByKind[definition.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
   const stack = layoutByKind[definition.kind] === "stack";
 
   return (
-    <Field
-      orientation="horizontal"
-      className={cn(
-        "min-h-setting-row items-center gap-setting-columns border-b py-option-row-y pr-option-row-end pl-option-row-x last:border-b-0 has-[>[data-slot=field-content]]:items-center",
-        stack && "@max-rail-beside/main:flex-col @max-rail-beside/main:items-stretch @max-rail-beside/main:has-[>[data-slot=field-content]]:items-stretch",
-      )}
+    <SettingRow
+      label={definition.label}
+      htmlFor={id}
+      description={definition.description}
+      descriptionId={descriptionId}
+      stack={stack}
+      className="pr-option-row-end pl-option-row-x"
     >
-      <FieldContent>
-        <FieldLabel htmlFor={id} className="text-setting-title">
-          {definition.label}
-        </FieldLabel>
-        {definition.description && (
-          <FieldDescription id={descriptionId} className="text-help">
-            {definition.description}
-          </FieldDescription>
-        )}
-      </FieldContent>
-      <InlineField
-        id={id}
-        value={value}
-        saveOn={saveOnByKind[definition.kind]}
-        onSave={onSave}
-        className={cn("flex shrink-0 flex-col items-end text-right", stack && "@max-rail-beside/main:items-start @max-rail-beside/main:text-left")}
-      >
+      <InlineField id={id} value={value} saveOn={saveOnByKind[definition.kind]} onSave={onSave}>
         {(control) => (
           <Control
             id={control.id}
@@ -96,6 +81,6 @@ function SettingRow({ settingKey, definition, value, onSave }: SettingRowProps) 
           />
         )}
       </InlineField>
-    </Field>
+    </SettingRow>
   );
 }

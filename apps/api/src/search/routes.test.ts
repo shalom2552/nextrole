@@ -1,6 +1,6 @@
 import type { EntityRecord } from "@jobtracker/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { contacts, organizations } from "../db/schema.js";
+import { contacts, customFieldDefinitions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -23,6 +23,7 @@ beforeEach(async () => {
   await withoutJournal(testApp.database.db, async (tx) => {
     await tx.delete(contacts);
     await tx.delete(organizations);
+    await tx.delete(customFieldDefinitions);
   });
 });
 
@@ -52,8 +53,8 @@ async function search(query: string): Promise<Hit[]> {
 const titles = (hits: Hit[]) => hits.map((hit) => `${hit.type}:${hit.record.values.name}`);
 
 test("a hit carries the type and the same record the list endpoint returns", async () => {
-  await create("organizations", { name: "Acme", location: haifa, notes: paragraph("Big on Rust") });
-  await create("contacts", { name: "Dana Acme", email: "dana@acme.io", location: haifa });
+  await create("organizations", { name: "Acme", notes: paragraph("Big on Rust") });
+  await create("contacts", { name: "Dana Acme", email: "dana@acme.io" });
 
   const hits = await search("?q=acme");
 
@@ -73,10 +74,18 @@ test("the title matches in both types, ignoring case", async () => {
   expect(titles(await search("?q=zEtA"))).toEqual(["organizations:Zeta Labs", "contacts:Noa ZETA"]);
 });
 
-test("a single option field matches on the option name in both types", async () => {
-  await create("organizations", { name: "North", location: haifa });
-  await create("contacts", { name: "Rina", location: haifa });
-  await create("contacts", { name: "Yael", location: jaffa });
+async function addField(entityType: string, field: object): Promise<string> {
+  const response = await request("POST", "/api/custom-fields", { entityType, ...field });
+  expect(response.statusCode).toBe(200);
+  return response.json().data.id;
+}
+
+test("a custom list field matches on the option name in both types", async () => {
+  const orgCity = await addField("organizations", { label: "City", kind: "list", list: "locations" });
+  const contactCities = await addField("contacts", { label: "Cities", kind: "list", list: "locations", several: true });
+  await create("organizations", { name: "North", [orgCity]: haifa });
+  await create("contacts", { name: "Rina", [contactCities]: [jaffa, haifa] });
+  await create("contacts", { name: "Yael", [contactCities]: [jaffa] });
 
   expect(titles(await search("?q=haif"))).toEqual(["organizations:North", "contacts:Rina"]);
 });
@@ -97,10 +106,13 @@ test("Contact email and phone match", async () => {
   expect(titles(await search("?q=50%20123"))).toEqual(["contacts:Dana"]);
 });
 
-test("fields that are not searchable do not match", async () => {
-  await create("organizations", { name: "Hooli", website: "https://piedpiper.com" });
+test("a custom text field matches, a number field does not", async () => {
+  const motto = await addField("organizations", { label: "Motto", kind: "text" });
+  const size = await addField("organizations", { label: "Headcount", kind: "number" });
+  await create("organizations", { name: "Hooli", [motto]: "Making the world better", [size]: 4242 });
 
-  expect(await search("?q=piedpiper")).toEqual([]);
+  expect(titles(await search("?q=world"))).toEqual(["organizations:Hooli"]);
+  expect(await search("?q=4242")).toEqual([]);
 });
 
 test("ranks exact title, then title prefix, then title contains, then other fields", async () => {
@@ -170,4 +182,19 @@ test("a limit that is not a positive whole number is refused", async () => {
     expect(response.statusCode).toBe(400);
     expect(response.json()).toEqual({ message: "limit must be a whole number from 1." });
   }
+});
+
+test("a searchable custom field matches and ranks with the other fields; a number field does not match", async () => {
+  const addField = async (entityType: string, label: string, kind: string) =>
+    (await request("POST", "/api/custom-fields", { entityType, label, kind })).json().data.id;
+  const motto = await addField("organizations", "Motto", "text");
+  const nickname = await addField("contacts", "Nickname", "text");
+  const size = await addField("organizations", "Headcount", "number");
+  await create("organizations", { name: "Globex", [motto]: "Move fast with Elixir" });
+  await create("contacts", { name: "Elixir Fan" });
+  await create("contacts", { name: "Hank", [nickname]: "the elixir guy" });
+  await create("organizations", { name: "Big Co", [size]: 4242 });
+
+  expect(titles(await search("?q=elixir"))).toEqual(["contacts:Elixir Fan", "organizations:Globex", "contacts:Hank"]);
+  expect(await search("?q=4242")).toEqual([]);
 });

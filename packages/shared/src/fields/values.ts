@@ -69,7 +69,13 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
   richText: (field, input) => parseRichText(field.label, input ?? null),
   number: (field, input) => {
     if (input === undefined || input === null) return ok(null);
-    return typeof input === "number" && Number.isFinite(input) ? ok(input) : fail(`${field.label} must be a number.`);
+    if (typeof input !== "number" || !Number.isFinite(input)) return fail(`${field.label} must be a number.`);
+    const { min, max } = field;
+    const below = min !== undefined && input < min;
+    const above = max !== undefined && input > max;
+    if (!below && !above) return ok(input);
+    if (min !== undefined && max !== undefined) return fail(`${field.label} must be between ${min} and ${max}.`);
+    return below ? fail(`${field.label} must be at least ${min}.`) : fail(`${field.label} must be at most ${max}.`);
   },
   date: (field, input) =>
     field.time
@@ -100,6 +106,16 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
     if (!Array.isArray(input)) return fail(`${field.label} must be a list of options.`);
     if (!input.every(isUuid)) return fail(`${field.label} must be one of its options.`);
     if (new Set(input).size !== input.length) return fail(`${field.label} has the same option twice.`);
+    return ok(input);
+  },
+  relation: (field, input) => {
+    if (!field.several) {
+      if (isBlank(input)) return ok(null);
+      return isUuid(input) ? ok(input) : fail(`${field.label} must be a record.`);
+    }
+    if (input === undefined || input === null) return ok([]);
+    if (!Array.isArray(input) || !input.every(isUuid)) return fail(`${field.label} must be a list of records.`);
+    if (new Set(input).size !== input.length) return fail(`${field.label} has the same record twice.`);
     return ok(input);
   },
   labeledValues: (field, input) => {
@@ -134,7 +150,7 @@ export function parseFieldValue(field: FieldDefinition, input: unknown): ParseRe
   return (parserByKind[field.kind] as Parser<DeclaredFieldKind>)(field as never, input);
 }
 
-// What a field holds when nothing is entered: null, false for a checkbox, no options for a multi option, no rows for labeled values.
+// What a field holds when nothing is entered: null, false for a checkbox, no options for a multi option, no records for a multi relation, no rows for labeled values.
 export function emptyFieldValue(field: FieldDefinition): unknown {
   const parsed = parseFieldValue(field, undefined);
   return parsed.ok ? parsed.value : null;

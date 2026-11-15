@@ -1,6 +1,6 @@
 import type { EntityRecord, Option } from "@jobtracker/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { contacts, contactsMethodsValues, contactsKindsLinks } from "../db/schema.js";
+import { contacts, contactsKindsLinks, contactsMethodsValues, customFieldDefinitions } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -23,6 +23,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await withoutJournal(testApp.database.db, async (tx) => {
     await tx.delete(contacts);
+    await tx.delete(customFieldDefinitions);
   });
 });
 
@@ -96,7 +97,7 @@ test("creating a Contact stores every field, keeps method order, and is one undo
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
-  expect(change).toEqual({ id: expect.any(String), label: 'Added Contact "Dana Levi"' });
+  expect(change).toEqual({ id: expect.any(String), label: 'Added Contact “Dana Levi”' });
   expect(data.values).toEqual({
     name: "Dana Levi",
     kinds: expect.arrayContaining([contactKindId("Recruiter"), contactKindId("Friend")]),

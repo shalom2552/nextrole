@@ -12,6 +12,21 @@ interface FakeEntitiesApi {
   writes: { method: string; url: string; body: unknown }[];
 }
 
+// The records a record's values name by id, the way the real api fills `related`.
+function withRelated(record: EntityRecord, records: Record<string, EntityRecord[]>): EntityRecord {
+  const all = new Map(Object.entries(records).flatMap(([slug, list]) => list.map((other) => [other.id, { slug, record: other }] as const)));
+  const related: NonNullable<EntityRecord["related"]> = {};
+  for (const value of Object.values(record.values)) {
+    for (const id of Array.isArray(value) ? value : [value]) {
+      const found = typeof id === "string" ? all.get(id) : undefined;
+      const type = entityTypes.find((candidate) => candidate.slug === found?.slug);
+      if (found && type) related[id as string] = { id: found.record.id, title: entityTitle(type, found.record.values) };
+    }
+  }
+  const { related: _, ...rest } = record;
+  return Object.keys(related).length > 0 ? { ...rest, related } : rest;
+}
+
 export function testRecord(n: number, values: EntityRecord["values"]): EntityRecord {
   return { id: testId(n), createdAt: "2026-11-11T09:00:00.000Z", updatedAt: "2026-11-11T09:00:00.000Z", values };
 }
@@ -33,6 +48,7 @@ export function fakeEntitiesApi({ records, fallback, references = {}, links = []
 
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.startsWith("/api/search?")) return search(records, new URLSearchParams(url.slice("/api/search?".length)));
+    if (url.startsWith("/api/mentions?")) return Response.json([]);
     if (url.startsWith(linksUrl)) return linkRoute(api, url, init, () => nextId++, nextChangeId);
     const match = url.match(/^\/api\/entities\/([^/]+)(?:\/([^/]+))?(\/references)?$/);
     if (!match) return fallback(url, init);
@@ -45,25 +61,25 @@ export function fakeEntitiesApi({ records, fallback, references = {}, links = []
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     const change = (verb: string, record: EntityRecord) => ({
       id: nextChangeId(),
-      label: `${verb} ${singular} "${entityTitle(type, record.values)}"`,
+      label: `${verb} ${singular} “${entityTitle(type, record.values)}”`,
     });
     if (method !== "GET") writes.push({ method, url, body });
 
     if (!id) {
-      if (method === "GET") return Response.json(list);
+      if (method === "GET") return Response.json(list.map((item) => withRelated(item, records)));
       const values = { ...emptyEntityValues(type), ...body };
       const record = testRecord(nextId++, values);
       records[slug] = [...list, record];
-      return Response.json({ data: record, change: change("Added", record) });
+      return Response.json({ data: withRelated(record, records), change: change("Added", record) });
     }
     const record = list.find((candidate) => candidate.id === id);
     if (!record) return Response.json({ message: `There is no such ${singular}.` }, { status: 404 });
     if (referencesPath) return Response.json({ count: references[id] ?? 0 });
-    if (method === "GET") return Response.json(record);
+    if (method === "GET") return Response.json(withRelated(record, records));
     if (method === "PATCH") {
       const updated = { ...record, values: { ...record.values, ...body } };
       records[slug] = list.map((candidate) => (candidate.id === id ? updated : candidate));
-      return Response.json({ data: updated, change: change("Edited", updated) });
+      return Response.json({ data: withRelated(updated, records), change: change("Edited", updated) });
     }
     records[slug] = list.filter((candidate) => candidate.id !== id);
     return Response.json({ data: record, change: change("Deleted", record) });
@@ -90,7 +106,7 @@ function linkRoute(api: FakeEntitiesApi, url: string, init: RequestInit | undefi
     return record ? entityTitle(sideType(side), record.values) : "";
   };
   const roleOf = (id: string | null | undefined) => api.roles.find((role) => role.id === id) ?? null;
-  const quoted = (side: LinkSideName, id: string) => `${sideType(side).labels.singular} "${titleOf(side, id)}"`;
+  const quoted = (side: LinkSideName, id: string) => `${sideType(side).labels.singular} “${titleOf(side, id)}”`;
   const written = (verb: string, link: ContactOrganizationLink) => ({
     data: link,
     change: { id: changeId(), label: `${verb} ${quoted("contact", link.contactId)} ${verb === "Unlinked" ? "from" : "to"} ${quoted("organization", link.organizationId)}` },

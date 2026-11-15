@@ -119,3 +119,32 @@ Entries before the 2026-11-12 lint: `git log -p -- wiki/log.md`.
 - decisions D66: live names, greyed when deleted, no create from the @ list, "Mentioned in" card.
 - ui.md: MentionedInCard row; RichTextEditor row covers mentions and the @ list.
 - glossary: Mention.
+
+## [2026-11-15] work | Custom fields (#66)
+- Design calls settled with the user: decisions D67.
+- S9 done: migration 0028_starter_custom_fields moved Website, LinkedIn page, Location (Organizations) and Location (Contacts) into custom fields with fixed ids and their data. Location left the record header facts and the quick-create dialog; custom list fields are now searchable by option name.
+
+## [2026-11-15] work | Field sheet for custom fields (#66)
+- ui.md: CustomFieldSheet row, FieldRows row updated; built-in rows open nothing until the built-in sheet.
+
+## [2026-11-15] work | New field sheet (#66 R5)
+- Add field row opens NewFieldSheet; AddField removed. Relation kind left out of the grid until it has a target setting.
+
+## [2026-11-15] work | Change kind view (#66 R6)
+- ConvertDialog became ConvertView, pushed in the field sheet; KindPicker and ListPicker shared with NewFieldSheet. Text to list does not yet add distinct values as options (api only clears non-matching).
+
+## [2026-11-15] docs | Copy rules after #66 drift
+- ui: Copy and press-to-edit rules; dropped the deleted CountTabs and Tabs mentions; merged rules to stay at the cap. glossary: UI label. engineering: tests by role, study items into acceptance lists. Banner on fields-and-lists-ux.md (D69 supersedes). From fields-ux-sweep.md section 5 (user).
+
+## [2026-11-15] work | Field sheet rework (#66 B1)
+- ui: SettingRow lifted from SettingsRows; field sheet uses it with ChoiceField (press Type or List to pick). A save that clears values toasts with Undo; settings always preview.
+
+## [2026-11-15] work | Copy pass and phone index (#66 B2)
+- Copy per fields-ux-sweep.md; one wording per custom-field error (shared parser and api, client shows it). New field uses the sheet's Type menu. `ResponsiveDialog` `autoFocus`; Settings skips its phone index with one section; `useBelowRail` follows the main panel; locks on Lists index rows.
+
+## [2026-11-15] work | Relation custom field, api and shared (#66 R12a)
+- D72: ids in JSONB, `Relations` in `apps/api/src/entities/relations.ts`, delete strips, `related` on records. Web has a placeholder `RelationControl`; the picker is the next step.
+
+## [2026-11-15] work | #66 final review fixes
+- User list `hint` dropped end to end, migration 0027 regenerated (0028 snapshot re-chained); relation target now checked against `linkableTypes`; list Color switch saves silently with errors shown.
+- Left: journal label is fixed before the lock (`journal.record` takes a string); needs a label callback.

@@ -30,6 +30,14 @@ docker compose down
 
 > Data persist in `jobtracker_db_data` volume.
 
+### Sample data
+
+```sh
+docker compose run --rm deps npm run db:seed -w @jobtracker/api
+```
+
+> Only works on an empty database.
+
 ## Backups
 
 Daily to `./backups`. Location, schedule and retention: `.env.example`.

@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, entityTitle } from "@jobtracker/shared";
+import { type EntityRecord, type EntityType, entityTitle, type ResolvedEntityType } from "@jobtracker/shared";
 import { PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Action } from "../components/Actions";
@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { type DataTableColumn, DataTable } from "../components/DataTable";
 import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
+import { useResolvedType } from "../custom-fields/api";
 import { useEntityList } from "./api";
 import { CreateEntityDialog } from "./CreateEntityDialog";
 import { listedFields } from "./fields/kinds";
@@ -13,8 +14,8 @@ import { recordPath, newLabel } from "./paths";
 
 const noRecords: readonly EntityRecord[] = [];
 
-function entityColumns(type: EntityType): DataTableColumn<EntityRecord>[] {
-  const listed = listedFields(type.fields);
+function entityColumns(type: ResolvedEntityType): DataTableColumn<EntityRecord>[] {
+  const listed = listedFields(type.fields.filter((field) => !field.custom || field.custom.showInTable));
   const isTitle = ({ field }: (typeof listed)[number]) => field.key === type.titleField;
   return [...listed.filter(isTitle), ...listed.filter((column) => !isTitle(column))].map(({ field, list: { Cell, minWidth } }) => ({
     id: field.key,
@@ -23,11 +24,12 @@ function entityColumns(type: EntityType): DataTableColumn<EntityRecord>[] {
     primary: field.key === type.titleField,
     fact: type.recordPage.facts.includes(field.key),
     cell: (record, plain) =>
-      field.key === type.titleField ? entityTitle(type, record.values) : <Cell field={field} value={record.values[field.key]} plain={plain} />,
+      field.key === type.titleField ? entityTitle(type, record.values) : <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} />,
   }));
 }
 
-export function EntityListPage({ type }: { type: EntityType }) {
+export function EntityListPage({ type: builtIn }: { type: EntityType }) {
+  const type = useResolvedType(builtIn);
   const list = useEntityList(type);
   const [creating, setCreating] = useState(false);
   const columns = useMemo(() => entityColumns(type), [type]);

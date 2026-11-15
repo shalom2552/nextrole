@@ -1,0 +1,221 @@
+import { optionLists } from "@jobtracker/shared";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "../App";
+import { fakeCustomFieldsApi, testCustomField } from "../custom-fields/fake-api";
+import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
+
+const option = (n: number, name: string, position: number) => ({ id: testId(n), name, position, color: testPalette[0]?.id as string, extras: {} });
+const stages = testId(700);
+
+let lists: ReturnType<typeof fakeOptionListsApi>;
+let custom: ReturnType<typeof fakeCustomFieldsApi>;
+
+beforeEach(() => {
+  lists = fakeOptionListsApi(optionLists, {
+    palette: structuredClone(testPalette),
+    "organization-kinds": [option(20, "Employer", 0), option(21, "Course", 1)],
+    locations: [option(30, "Berlin, Germany", 0), option(31, "Remote", 1), option(32, "Online", 2)],
+    "contact-kinds": [option(40, "Recruiter", 0)],
+    [stages]: [option(50, "Applied", 0)],
+  });
+  lists.userLists.push({ id: stages, title: "Stages", colored: false });
+  custom = fakeCustomFieldsApi(
+    [testCustomField(0, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false })],
+    lists.fetch,
+  );
+  vi.stubGlobal("fetch", custom.fetch);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+});
+
+async function openLists(path = "/fields/lists") {
+  window.history.replaceState(null, "", path);
+  render(<App />);
+  // An open sheet hides the page from the accessibility tree.
+  const section = await screen.findByRole("region", { name: "Lists", hidden: true }, { timeout: 3000 });
+  await within(section).findByRole("link", { name: /^Stages/, hidden: true }, { timeout: 3000 });
+  return section;
+}
+
+const rowNames = (section: HTMLElement) =>
+  within(section)
+    .getAllByRole("link")
+    .map((link) => link.firstElementChild?.textContent);
+
+test("the index has one row per list but the Palette, A to Z, user lists too, each with its options", async () => {
+  const section = await openLists();
+
+  const expected = [...optionLists.filter((list) => list.slug !== "palette").map((list) => list.title), "Stages"].toSorted((a, b) => a.localeCompare(b));
+  expect(rowNames(section)).toEqual(expected);
+  const kinds = within(section).getByRole("link", { name: /^Organization kinds/ });
+  expect(kinds.textContent).toBe("Organization kinds2");
+  expect(within(section).queryByRole("img", { name: "Built-in list" })).toBeNull();
+});
+
+test("search finds lists by name and by option name", async () => {
+  const section = await openLists();
+  const search = within(section).getByRole("textbox", { name: "Search lists and options" });
+
+  fireEvent.change(search, { target: { value: "contact" } });
+  expect(rowNames(section)).toEqual(["Contact kinds", "Contact methods"]);
+
+  fireEvent.change(search, { target: { value: "berlin" } });
+  expect(rowNames(section)).toEqual(["Locations"]);
+
+  fireEvent.change(search, { target: { value: "zzz" } });
+  expect(within(section).queryAllByRole("link")).toEqual([]);
+  expect(within(section).getByRole("button", { name: "Create list" })).toBeDefined();
+});
+
+test("a built-in list opens in a sheet marked with a lock, offers no rename or delete, and keeps its options editable", async () => {
+  const section = await openLists();
+  fireEvent.click(within(section).getByRole("link", { name: /^Organization kinds/ }));
+
+  const sheet = await screen.findByRole("dialog", { name: "Organization kinds" });
+  expect(window.location.pathname).toBe("/fields/lists/organization-kinds");
+  expect(within(sheet).getByRole("img", { name: "Built-in list" })).toBeDefined();
+  expect(within(sheet).queryByRole("button", { name: "Delete" })).toBeNull();
+  const box = within(sheet).getAllByRole("textbox", { name: "Name" })[0] as HTMLTextAreaElement;
+  box.focus();
+  fireEvent.change(box, { target: { value: "Company" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(await screen.findByText("Edited Organization kinds")).toBeDefined();
+});
+
+test("closing the sheet returns to the index, and the list's address opens it", async () => {
+  await openLists("/fields/lists/locations");
+  const sheet = await screen.findByRole("dialog", { name: "Locations" });
+
+  fireEvent.keyDown(sheet, { key: "Escape" });
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(window.location.pathname).toBe("/fields/lists");
+});
+
+test("an address naming no list opens the index", async () => {
+  await openLists("/fields/lists/nothing");
+
+  expect(window.location.pathname).toBe("/fields/lists");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("Used by lists the fields as plain pills", async () => {
+  await openLists("/fields/lists/locations");
+  const sheet = await screen.findByRole("dialog", { name: "Locations" });
+
+  expect(within(sheet).getByText("Organizations · Work mode")).toBeDefined();
+  expect(within(sheet).queryByRole("button", { name: /Organizations/ })).toBeNull();
+});
+
+test("a user list renames by pressing its name and shows in the title", async () => {
+  await openLists(`/fields/lists/${stages}`);
+  const sheet = await screen.findByRole("dialog", { name: "Stages" });
+  expect(within(sheet).queryByRole("img", { name: "Built-in list" })).toBeNull();
+
+  const name = within(sheet).getAllByRole("textbox", { name: "Name" })[0] as HTMLTextAreaElement;
+  name.focus();
+  fireEvent.change(name, { target: { value: "Pipeline" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+
+  expect(await screen.findByRole("dialog", { name: "Pipeline" })).toBeDefined();
+  expect(lists.userLists[0]?.title).toBe("Pipeline");
+});
+
+test("deleting an unused user list closes the sheet and removes the row", async () => {
+  const section = await openLists(`/fields/lists/${stages}`);
+  const sheet = await screen.findByRole("dialog", { name: "Stages" });
+  expect(within(sheet).getByText("Not used")).toBeDefined();
+
+  fireEvent.click(within(sheet).getByRole("button", { name: "Delete" }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(within(section).queryByRole("link", { name: /^Stages/ })).toBeNull());
+  expect(window.location.pathname).toBe("/fields/lists");
+});
+
+test("a list a field uses refuses to delete and shows the api's message", async () => {
+  await openLists(`/fields/lists/${stages}`);
+  const sheet = await screen.findByRole("dialog", { name: "Stages" });
+  lists.refuseDelete = "Couldn’t delete “Stages”: used by Stage (Organizations).";
+
+  fireEvent.click(within(sheet).getByRole("button", { name: "Delete" }));
+
+  expect((await within(sheet).findByRole("alert")).textContent).toBe(lists.refuseDelete);
+  expect(screen.getByRole("dialog", { name: "Stages" })).toBeDefined();
+});
+
+test("New list asks for a name only, then opens the new list's sheet", async () => {
+  await openLists();
+  fireEvent.click(screen.getByRole("button", { name: "New list" }));
+
+  const dialog = await screen.findByRole("dialog", { name: "New list" });
+  expect(within(dialog).getAllByRole("textbox")).toHaveLength(1);
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Offers" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create list" }));
+
+  expect(await screen.findByRole("dialog", { name: "Offers" })).toBeDefined();
+  await waitFor(() => expect(window.location.pathname).toBe(`/fields/lists/${lists.userLists.at(-1)?.id}`));
+});
+
+test("New list refuses a name a built-in list has", async () => {
+  await openLists();
+  fireEvent.click(screen.getByRole("button", { name: "New list" }));
+
+  const dialog = await screen.findByRole("dialog", { name: "New list" });
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "locations" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create list" }));
+
+  expect(await within(dialog).findByRole("alert")).toBeDefined();
+  expect(lists.userLists).toHaveLength(1);
+});
+
+test("the search box is at least 44px tall on a phone", async () => {
+  const section = await openLists();
+  expect(within(section).getByRole("textbox", { name: "Search lists and options" }).className).toContain("max-md:min-h-picker-item-phone");
+});
+
+test("opening and closing a sheet keeps the page, so its search stays", async () => {
+  const section = await openLists();
+  fireEvent.change(within(section).getByRole("textbox", { name: "Search lists and options" }), { target: { value: "loc" } });
+  fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
+  const sheet = await screen.findByRole("dialog", { name: "Locations" });
+
+  fireEvent.keyDown(sheet, { key: "Escape" });
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.getByRole("region", { name: "Lists" })).toBe(section);
+  expect(within(section).getByRole("textbox", { name: "Search lists and options" })).toHaveProperty("value", "loc");
+});
+
+test("Back after closing a sheet opened from the index leaves the index, and Back with a sheet open closes it", async () => {
+  const section = await openLists();
+  fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
+  const sheet = await screen.findByRole("dialog", { name: "Locations" });
+  const opened = window.history.length;
+
+  fireEvent.keyDown(sheet, { key: "Escape" });
+  await waitFor(() => expect(window.location.pathname).toBe("/fields/lists"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(window.history.length).toBe(opened);
+
+  fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
+  await screen.findByRole("dialog", { name: "Locations" });
+  window.history.back();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(window.location.pathname).toBe("/fields/lists");
+});
+
+test("closing a sheet opened by address replaces the entry instead of stepping back", async () => {
+  await openLists("/fields/lists/locations");
+  const sheet = await screen.findByRole("dialog", { name: "Locations" });
+  const before = window.history.length;
+
+  fireEvent.keyDown(sheet, { key: "Escape" });
+
+  await waitFor(() => expect(window.location.pathname).toBe("/fields/lists"));
+  expect(window.history.length).toBe(before);
+});

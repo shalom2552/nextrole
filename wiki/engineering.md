@@ -47,6 +47,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - A new convention is recorded on the wiki when introduced. (user)
 - Code never cites the wiki: no decision IDs (D<n>) or wiki page names in comments. (user)
 - Tests sit next to the code they test, as `*.test.ts` or `*.test.tsx`.
+- Tests find controls by role and stable name and never assert whole sentences of copy: a pinned sentence let a missing total pass review (2026-11-15). (user)
 - US English spelling everywhere: code, UI text, docs, wiki (color, behavior). History pages keep their old wording. (user)
 - Commit messages are a subject line only; the one exception is `Closes #<n>` in the body (see Roadmap upkeep). (user)
 - Frontend conventions (nav lists, `.browser/` scratch): docs/agents/development.md "UI" and "Browser checks".
@@ -62,7 +63,8 @@ How all code here is built, whatever the feature or stack. Page types named belo
 ## Agents
 
 - Prompts for subagents include "finish the whole task". (user)
-- Plans list each agent on one line: model, effort, task. Effort is high unless the task is small and safe. (user)
+- Each accepted study or decision item is copied into the issue's acceptance list when it is recorded (D68 items were lost from #66 otherwise, 2026-11-15). UI briefs name the `wiki/ui.md` Copy rules and press-to-edit. (user)
+- Plans list each agent on one line: model, effort, task. Default sonnet at medium effort; opus or high effort only for hard logic, and planned per slice up front, since usage limits cap how many tickets get done (2026-11-15). (user)
 
 ## Wiki upkeep
 

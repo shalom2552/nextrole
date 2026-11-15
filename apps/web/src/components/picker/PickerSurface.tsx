@@ -25,13 +25,13 @@ interface PickerSurfaceProps {
 }
 
 export function PickerSurface({ open, onOpenChange, title, trigger, slot, className, children }: PickerSurfaceProps) {
-  const { sheet } = usePickerSheet();
+  const { sheet, touch } = usePickerSheet();
 
   if (sheet) {
     return (
       <>
         <Slot.Root onClick={() => onOpenChange(true)}>{trigger}</Slot.Root>
-        <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={title}>
+        <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={title} autoFocus={false}>
           <div className="flex min-h-0 flex-1 flex-col p-menu-pad">{children(true)}</div>
         </ResponsiveDialog>
       </>
@@ -44,6 +44,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, classN
       <PopoverContent
         data-slot={slot}
         align="start"
+        onOpenAutoFocus={touch ? (event) => event.preventDefault() : undefined}
         collisionPadding={pageGutter()}
         className={cn(
           "w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-(--radix-popover-content-available-height) gap-0 rounded-menu p-menu-pad ring-0",

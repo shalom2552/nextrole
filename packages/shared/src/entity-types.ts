@@ -1,4 +1,4 @@
-import type { OptionListSlug } from "./option-lists/registry.js";
+import type { OptionListRef, OptionListSlug } from "./option-lists/registry.js";
 
 export type FieldKind =
   | "text"
@@ -27,23 +27,35 @@ interface FieldBase<Key extends string> {
   key: Key;
   label: string;
   placeholder?: string;
+  quickCreate?: false;
 }
 
 type OptionFieldKind = "singleOption" | "multiOption";
 
-// A relation needs its target type, which the relation picker ticket (#12) adds as its own variant, so a relation
-// field cannot be declared before then.
-export type FieldDefinition<Key extends string = string> =
-  | (FieldBase<Key> & { kind: "date"; role?: DateRole; time?: boolean; list?: never })
-  | (FieldBase<Key> & { kind: "singleOption"; list: OptionListSlug; role?: never; time?: never })
-  | (FieldBase<Key> & { kind: "multiOption"; list: OptionListSlug; role?: never; time?: never })
-  | (FieldBase<Key> & { kind: "labeledValues"; list: OptionListSlug; role?: never; time?: never })
-  | (FieldBase<Key> & {
-      kind: Exclude<FieldKind, "date" | OptionFieldKind | "labeledValues" | "relation">;
-      role?: never;
-      list?: never;
-      time?: never;
-    });
+interface NoKindSettings {
+  role?: never;
+  list?: never;
+  time?: never;
+  min?: never;
+  max?: never;
+  target?: never;
+  several?: never;
+}
+
+type SettingsFor<Allowed> = Omit<NoKindSettings, keyof Allowed> & Allowed;
+
+// A relation field points at records of one type (`target` is an entity slug) and is custom only: `defineEntityType`
+// refuses it, since a built-in relation would need columns and a delete rule of its own.
+// Built-in fields name a built-in list (`List` = OptionListSlug, see defineEntityType); custom ones may name a user list.
+export type FieldDefinition<Key extends string = string, List extends OptionListRef = OptionListRef> =
+  | (FieldBase<Key> & SettingsFor<{ kind: "date"; role?: DateRole; time?: boolean }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "number"; min?: number; max?: number }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "singleOption"; list: List }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "multiOption"; list: List }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "labeledValues"; list: OptionListSlug }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean }>)
+  | (FieldBase<Key> &
+      SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "labeledValues" | "relation"> }>);
 
 // The kinds a field can be declared with; every per-kind part covers exactly these.
 export type DeclaredFieldKind = FieldDefinition["kind"];
@@ -78,7 +90,7 @@ export interface EntityType<Slug extends string = string, Key extends string = s
 }
 
 export function defineEntityType<const Slug extends string, const Key extends string>(
-  type: EntityType<Slug, Key>,
+  type: EntityType<Slug, Key> & { fields: readonly Exclude<FieldDefinition<Key, OptionListSlug>, { kind: "relation" }>[] },
 ): EntityType<Slug, Key> {
   return type;
 }

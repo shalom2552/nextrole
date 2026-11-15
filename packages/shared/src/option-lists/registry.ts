@@ -3,7 +3,6 @@ import { defineOptionList, type OptionListDefinition } from "./definition.js";
 export const paletteList = defineOptionList({
   slug: "palette",
   title: "Palette",
-  hint: "The colors every list picks from.",
   labels: { singular: "Color", plural: "Colors" },
   color: "own",
   extras: {},
@@ -39,6 +38,26 @@ export const contactMethodKindsList = defineOptionList({
   extras: {},
 });
 
+export const companySizesList = defineOptionList({
+  slug: "company-sizes",
+  title: "Company sizes",
+  hint: "Headcount ranges.",
+  labels: { singular: "Company size", plural: "Company sizes" },
+  color: "palette",
+  owner: "organizations",
+  extras: {},
+});
+
+export const industriesList = defineOptionList({
+  slug: "industries",
+  title: "Industries",
+  hint: "Software, finance, healthcare.",
+  labels: { singular: "Industry", plural: "Industries" },
+  color: "palette",
+  owner: "organizations",
+  extras: {},
+});
+
 export const locationsList = defineOptionList({
   slug: "locations",
   title: "Locations",
@@ -61,13 +80,27 @@ export const rolesList = defineOptionList({
 export const optionLists = [
   paletteList,
   organizationKindsList,
+  companySizesList,
+  industriesList,
   locationsList,
   contactKindsList,
   contactMethodKindsList,
   rolesList,
 ] as const satisfies readonly OptionListDefinition[];
 
+// Built-in users of a list that are not entity fields. `entityType` is the record type whose fields page covers it.
+export const listUsersOutsideFields = [
+  { list: rolesList.slug, label: "Contacts", field: "Organization role", entityType: "contacts" },
+] as const satisfies readonly { list: string; label: string; field: string; entityType: string }[];
+
 export type OptionListSlug = (typeof optionLists)[number]["slug"];
+
+// A built-in list's slug, or a user list's id.
+export type OptionListRef = OptionListSlug | (string & {});
+
+export function isBuiltInList(ref: unknown): ref is OptionListSlug {
+  return optionLists.some((list) => list.slug === ref);
+}
 
 export type OptionListParts<Part, Slug extends string = OptionListSlug> = { readonly [S in Slug]: Part };
 

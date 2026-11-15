@@ -70,7 +70,7 @@ test("a link reads from both sides with the other side's title and first fact", 
   const role = roles[0] as Option;
   const { data, change } = await link({ contactId: dana.id, organizationId: acme.id, roleId: role.id });
 
-  expect(change.label).toBe('Linked Contact "Dana" to Organization "Acme"');
+  expect(change.label).toBe('Linked Contact “Dana” to Organization “Acme”');
   expect(data).toEqual({ id: expect.any(String), contactId: dana.id, organizationId: acme.id, role: { id: role.id, name: role.name } });
   expect(await linksOf("contact", dana.id)).toEqual([{ ...data, other: { id: acme.id, title: "Acme", subtitle: kind.name } }]);
   expect(await linksOf("organization", acme.id)).toEqual([{ ...data, other: { id: dana.id, title: "Dana", subtitle: contactKind.name } }]);
@@ -99,7 +99,7 @@ test("links sort by the other side's title", async () => {
 test("either side can be created inline, in the same undoable change", async () => {
   const { dana, acme } = await pair();
   const { data, change } = await link({ contactId: dana.id, newOrganization: { name: "Initech" } });
-  expect(change.label).toBe('Linked Contact "Dana" to Organization "Initech"');
+  expect(change.label).toBe('Linked Contact “Dana” to Organization “Initech”');
 
   const orgs: EntityRecord[] = (await request("GET", "/api/entities/organizations")).json();
   expect(orgs.find((org) => org.values.name === "Initech")?.id).toBe(data.organizationId);
@@ -118,7 +118,7 @@ test("a Contact links to an Organization once", async () => {
 
   const again = await request("POST", url, { contactId: dana.id, organizationId: acme.id, roleId: (roles[0] as Option).id });
   expect(again.statusCode).toBe(409);
-  expect(again.json()).toEqual({ message: 'Contact "Dana" is already linked to Organization "Acme".' });
+  expect(again.json()).toEqual({ message: 'Contact “Dana” is already linked to Organization “Acme”.' });
   expect(await linksOf("contact", dana.id)).toHaveLength(1);
 });
 
@@ -134,7 +134,7 @@ test("a patch edits the role and undoes", async () => {
   const response = await request("PATCH", `${url}/${data.id}`, { roleId: null });
   expect(response.statusCode, response.body).toBe(200);
   const patched = response.json();
-  expect(patched.change.label).toBe('Edited link of Contact "Dana" to Organization "Acme"');
+  expect(patched.change.label).toBe('Edited link of Contact “Dana” to Organization “Acme”');
   expect(patched.data).toEqual({ ...data, role: null });
 
   const bad = await request("PATCH", `${url}/${data.id}`, { roleId: "Lead" });
@@ -153,7 +153,7 @@ test("a role in use counts as a usage, and deleting it moves its links to the re
   const keep = roles[0] as Option;
   await link({ contactId: dana.id, organizationId: acme.id, roleId: temp.id });
 
-  expect((await request("GET", `/api/option-lists/roles/${temp.id}/usages`)).json()).toEqual({ count: 1 });
+  expect((await request("GET", `/api/option-lists/roles/${temp.id}/usages`)).json()).toEqual({ count: 1, clearable: true });
   const all: Option[] = (await request("GET", "/api/option-lists/roles")).json();
   const kept = all.filter((option) => option.id !== temp.id);
 
@@ -171,7 +171,7 @@ test("deleting a link removes it; undo brings it back", async () => {
 
   const response = await request("DELETE", `${url}/${data.id}`);
   expect(response.statusCode).toBe(200);
-  expect(response.json().change.label).toBe('Unlinked Contact "Dana" from Organization "Acme"');
+  expect(response.json().change.label).toBe('Unlinked Contact “Dana” from Organization “Acme”');
   expect(await linksOf("contact", dana.id)).toEqual([]);
 
   await undoLatest();

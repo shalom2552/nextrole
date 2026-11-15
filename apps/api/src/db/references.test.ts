@@ -145,3 +145,22 @@ test("columns pointing at other tables are left alone", async () => {
 
   expect(await usages.count(db, modes, other.id)).toBe(0);
 });
+
+test("a list is clearable only when every column pointing at it may be empty", async () => {
+  expect(usages.clearable(modes)).toBe(false);
+  expect(usages.clearable(otherList)).toBe(true);
+});
+
+test("clearing empties the columns that pointed at the option", async () => {
+  await db.insert(jobs).values([
+    { title: "A", modeId: remote, fallbackModeId: remote },
+    { title: "B", modeId: hybrid, fallbackModeId: remote },
+  ]);
+
+  await usages.clear(db, modes, remote);
+
+  expect(await db.select({ title: jobs.title, modeId: jobs.modeId, fallbackModeId: jobs.fallbackModeId }).from(jobs).orderBy(asc(jobs.title))).toEqual([
+    { title: "A", modeId: null, fallbackModeId: null },
+    { title: "B", modeId: hybrid, fallbackModeId: null },
+  ]);
+});

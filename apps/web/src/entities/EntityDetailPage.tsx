@@ -1,6 +1,6 @@
 import { type EntityRecord, type EntityType, type EntityValues, entityTitle, type FieldDefinition } from "@jobtracker/shared";
 import { Link, useParams } from "@tanstack/react-router";
-import { FileQuestionIcon, type LucideIcon, TriangleAlertIcon } from "lucide-react";
+import { FileQuestionIcon, type LucideIcon, SlidersHorizontalIcon, TriangleAlertIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,6 +10,8 @@ import { Page } from "../components/Page";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../components/RecordLayout";
 import { ApiError } from "../api/client";
 import { MentionedInCard } from "../mentions/MentionedInCard";
+import { fieldsPagePath } from "../option-lists/usage";
+import { useResolvedType } from "../custom-fields/api";
 import { useEntity } from "./api";
 import { EntityInlineField, type SaveField, useSaveEntityField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
@@ -19,7 +21,8 @@ import { useDeleteEntityAction } from "./use-delete-entity-action";
 
 export type Related = (record: EntityRecord) => ReactNode;
 
-export function EntityDetailPage({ type, icon, related }: { type: EntityType; icon: LucideIcon; related?: Related }) {
+export function EntityDetailPage({ type: builtIn, icon, related }: { type: EntityType; icon: LucideIcon; related?: Related }) {
+  const type = useResolvedType(builtIn);
   const { id } = useParams({ strict: false }) as { id: string };
   const entity = useEntity(type, id);
   const record = entity.data;
@@ -72,9 +75,10 @@ function RecordPage({ type, icon, record, related }: { type: EntityType; icon: L
       icon={icon}
       title={entityTitle(type, record.values)}
       values={record.values}
-      actions={[{ ...remove.action, inMenu: true }]}
+      actions={[{ label: "Edit fields", icon: SlidersHorizontalIcon, to: fieldsPagePath(type.slug), inMenu: true }, { ...remove.action, inMenu: true }]}
       onSave={save}
       recordId={record.id}
+      relatedRecords={record.related}
       related={
         <>
           {related?.(record)}
@@ -98,10 +102,11 @@ interface EntityRecordViewProps {
   namePlaceholder?: string;
   related?: ReactNode;
   recordId?: string;
+  relatedRecords?: EntityRecord["related"];
   children?: ReactNode;
 }
 
-export function EntityRecordView({ type, icon, title, values, actions, onSave, errors = {}, namePlaceholder, related, recordId, children }: EntityRecordViewProps) {
+export function EntityRecordView({ type, icon, title, values, actions, onSave, errors = {}, namePlaceholder, related, recordId, relatedRecords, children }: EntityRecordViewProps) {
   const idPrefix = useId();
   const { name, facts, notes, card } = recordPageFields(type);
 
@@ -110,6 +115,7 @@ export function EntityRecordView({ type, icon, title, values, actions, onSave, e
       type={type}
       id={`${idPrefix}-${field.key}`}
       recordId={recordId}
+      related={relatedRecords}
       field={field}
       value={values[field.key]}
       placeholder={placeholder}

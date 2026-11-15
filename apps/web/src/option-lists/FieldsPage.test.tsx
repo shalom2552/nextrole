@@ -1,10 +1,8 @@
-import { defineEntityType, locationsList, organizationKindsList, optionLists, paletteList } from "@jobtracker/shared";
+import { locationsList, organizationKindsList, optionLists, paletteList } from "@jobtracker/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
-import { BuiltInFields } from "./BuiltInFields";
-import { listsTabLists } from "./sections";
 
 let api: ReturnType<typeof fakeOptionListsApi>;
 
@@ -32,7 +30,7 @@ afterEach(() => {
 async function openFields() {
   render(<App />);
   fireEvent.click(await screen.findByRole("link", { name: "Fields & lists" }));
-  return screen.findByRole("navigation", { name: "Fields & lists tabs" });
+  return screen.findByRole("navigation", { name: "Fields & lists sections" });
 }
 
 async function openColors() {
@@ -47,37 +45,24 @@ const names = (card: HTMLElement) =>
     .getAllByRole("textbox", { name: "Name" })
     .map((input) => (input as HTMLTextAreaElement).value);
 
-test("Fields & lists opens on its Lists tab: every list but the Palette, with what lists are for", async () => {
+test("Fields & lists has a section per record type, then Lists and Colors, and opens the first type", async () => {
   const tabs = await openFields();
 
   expect(screen.getByRole("heading", { level: 1, name: "Fields & lists" })).toBeDefined();
-  expect(window.location.pathname).toBe("/fields/lists");
-  expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Lists", "Colors", "Built-in"]);
-  expect(within(tabs).getByRole("link", { name: "Lists" }).getAttribute("aria-current")).toBe("page");
-  const section = screen.getByRole("region", { name: "Lists" });
-  expect(within(section).getByText(/^The choices offered in menus/)).toBeDefined();
-  expect(within(section).getByRole("region", { name: "Organization kinds" })).toBeDefined();
-  expect(within(section).getByRole("region", { name: "Locations" })).toBeDefined();
-  expect(screen.queryByRole("region", { name: "Palette" })).toBeNull();
+  expect(window.location.pathname).toBe("/fields/organizations");
+  expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Organizations", "Contacts", "Lists", "Colors"]);
+  expect(within(tabs).getByRole("link", { name: "Organizations" }).getAttribute("aria-current")).toBe("page");
+  expect(await screen.findByRole("button", { name: "Name" })).toBeDefined();
 });
 
-test("the Built-in tab has a locked card of fields per record type", async () => {
+test("a record type's page lists every field, built-in first", async () => {
   const tabs = await openFields();
-  fireEvent.click(within(tabs).getByRole("link", { name: "Built-in" }));
+  fireEvent.click(within(tabs).getByRole("link", { name: "Contacts" }));
 
-  const section = await screen.findByRole("region", { name: "Built-in" });
-  expect(window.location.pathname).toBe("/fields/built-in");
-  const card = within(section).getByRole("region", { name: "Organization fields" });
-  expect(within(card).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-    "NameText",
-    "KindOption",
-    "WebsiteLink",
-    "LinkedIn pageLink",
-    "LocationOption",
-    "NotesRich text",
-  ]);
-  expect(card.querySelectorAll("svg.lucide-lock")).toHaveLength(1);
-  expect(within(card).queryByRole("textbox")).toBeNull();
+  const section = await screen.findByRole("region", { name: "Contacts" });
+  expect(window.location.pathname).toBe("/fields/contacts");
+  expect(within(section).getByRole("button", { name: "Email" })).toBeDefined();
+  expect(within(section).getAllByRole("button", { name: "Built-in" }).length).toBeGreaterThan(0);
 });
 
 test("the Colors tab holds the Palette and its colors", async () => {
@@ -95,35 +80,16 @@ test("Palette rows show each color as a control named for its row, never as a he
   expect(within(palette).queryByText(/#[0-9a-f]{6}/i)).toBeNull();
 });
 
-test("a new record type gets its own card on Built-in with no edit", () => {
-  const type = (slug: string, singular: string, plural: string, label: string) =>
-    defineEntityType({
-      slug,
-      labels: { singular, plural },
-      titleField: "name",
-      fields: [{ key: "name", label, kind: "text" }],
-      searchable: ["name"],
-      recordPage: { facts: [] },
-      capabilities: { taggable: true, linkable: true, inNav: true },
-    });
-  render(<BuiltInFields types={[type("organizations", "Organization", "Organizations", "Org name"), type("contacts", "Contact", "Contacts", "Full name")]} />);
-
-  expect(screen.getAllByRole("region").map((card) => card.getAttribute("aria-labelledby") && card.textContent)).toEqual([
-    "Organization fieldsOrg nameText",
-    "Contact fieldsFull nameText",
-  ]);
-});
-
-test("the bare Fields & lists address opens the first tab", async () => {
+test("the bare Fields & lists address opens the first record type", async () => {
   window.history.replaceState(null, "", "/fields");
   render(<App />);
 
-  expect(await screen.findByRole("region", { name: "Organization kinds" })).toBeDefined();
-  expect(window.location.pathname).toBe("/fields/lists");
+  expect(await screen.findByRole("region", { name: "Organizations" })).toBeDefined();
+  expect(window.location.pathname).toBe("/fields/organizations");
 });
 
 test("every option list is on the page: the Palette on Colors, the rest on Lists", () => {
-  const onLists = listsTabLists().map((list) => list.slug);
+  const onLists = optionLists.filter((list) => list.slug !== paletteList.slug).map((list) => list.slug);
 
   expect([paletteList.slug, ...onLists].toSorted()).toEqual(optionLists.map((list) => list.slug).toSorted());
   expect(onLists).toContain(organizationKindsList.slug);
@@ -197,7 +163,7 @@ test("the add input adds an option on Enter and empties for the next", async () 
   fireEvent.change(add, { target: { value: "Sand" } });
   fireEvent.keyDown(add, { key: "Enter" });
 
-  await toastOf('Added "Sand"');
+  await toastOf('Added “Sand”');
   expect(add).toHaveProperty("value", "");
   await waitFor(() => expect(names(palette)).toEqual(["Gray", "Red", "Blue", "Sand"]));
 });
@@ -209,7 +175,7 @@ test("the add input refuses a name already in the list and says why", async () =
   fireEvent.change(add, { target: { value: "red" } });
   fireEvent.keyDown(add, { key: "Enter" });
 
-  expect((await within(palette).findByRole("alert")).textContent).toBe('A color named "red" exists.');
+  expect((await within(palette).findByRole("alert")).textContent).toBe('A color named “red” exists.');
   expect(add).toHaveProperty("value", "red");
   expect(api.fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
 });
@@ -219,7 +185,7 @@ test("an unused option is deleted at once, and its toast names it and offers Und
 
   fireEvent.click(within(palette).getByRole("button", { name: "Delete Red" }));
 
-  const toast = await toastOf('Deleted "Red"');
+  const toast = await toastOf('Deleted “Red”');
   expect(within(toast).getByRole("button", { name: "Undo" })).toBeDefined();
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[1]?.id], replacements: {} });
   expect(api.saves[0]?.body.options.map((option) => option.name)).toEqual(["Gray", "Blue"]);
@@ -230,7 +196,7 @@ test("deleting an option in use asks what replaces it, then deletes it", async (
   const palette = await openColors();
 
   fireEvent.click(within(palette).getByRole("button", { name: "Delete Gray" }));
-  const dialog = await screen.findByRole("alertdialog", { name: 'Delete "Gray"?' });
+  const dialog = await screen.findByRole("alertdialog", { name: 'Delete “Gray”?' });
   expect(within(dialog).getByText("3 records use it. Move them to:")).toBeDefined();
   expect(within(dialog).getByRole("button", { name: "Delete" })).toHaveProperty("disabled", true);
   expect(api.saves).toEqual([]);
@@ -238,12 +204,37 @@ test("deleting an option in use asks what replaces it, then deletes it", async (
   fireEvent.click(await screen.findByRole("option", { name: "Blue" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
-  await toastOf('Deleted "Gray"');
+  await toastOf('Deleted “Gray”');
   expect(api.saves[0]?.body).toMatchObject({
     options: [{ name: "Red" }, { name: "Blue" }],
     deleted: [testPalette[0]?.id],
     replacements: { [testPalette[0]?.id as string]: testPalette[2]?.id },
   });
+});
+
+test("deleting an option in use on a list that may be empty can clear it instead", async () => {
+  api = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), locations: [] }, { [testPalette[0]?.id as string]: 3 }, true);
+  vi.stubGlobal("fetch", api.fetch);
+  const palette = await openColors();
+
+  fireEvent.click(within(palette).getByRole("button", { name: "Delete Gray" }));
+  const dialog = await screen.findByRole("alertdialog", { name: 'Delete “Gray”?' });
+  fireEvent.click(within(dialog).getByRole("combobox", { name: "Replacement" }));
+  fireEvent.click(await screen.findByRole("option", { name: /^Clear from/ }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+  await toastOf('Deleted “Gray”');
+  expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[0]?.id], replacements: {}, cleared: [testPalette[0]?.id] });
+});
+
+test("deleting an option in use on a required list offers no Clear", async () => {
+  const palette = await openColors();
+
+  fireEvent.click(within(palette).getByRole("button", { name: "Delete Gray" }));
+  const dialog = await screen.findByRole("alertdialog", { name: 'Delete “Gray”?' });
+  fireEvent.click(within(dialog).getByRole("combobox", { name: "Replacement" }));
+  await screen.findByRole("option", { name: "Blue" });
+  expect(screen.queryByRole("option", { name: /^Clear from/ })).toBeNull();
 });
 
 test("quick edits save one after another, each on the list the one before left", async () => {
@@ -269,7 +260,7 @@ test("a row's menu (long press, or right click) holds its color and Delete", asy
   expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Change color", "Delete"]);
   fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
 
-  await toastOf('Deleted "Red"');
+  await toastOf('Deleted “Red”');
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[1]?.id] });
 });
 
@@ -281,4 +272,37 @@ test("the row's menu stays out of the way while its name is being typed", async 
   fireEvent.contextMenu(box);
 
   expect(screen.queryByRole("menu")).toBeNull();
+});
+
+test("on a phone the bare address is an index of the sections; a pick opens one with a back arrow to it", async () => {
+  vi.stubGlobal("innerWidth", 400);
+  window.history.replaceState(null, "", "/fields");
+  render(<App />);
+
+  const index = await screen.findByRole("navigation", { name: "Fields & lists sections" });
+  expect(window.location.pathname).toBe("/fields");
+  expect(within(index).getAllByRole("link").map((link) => link.textContent)).toEqual(["Organizations", "Contacts", "Lists", "Colors"]);
+
+  fireEvent.click(within(index).getByRole("link", { name: "Contacts" }));
+
+  expect(await screen.findByRole("region", { name: "Contacts" })).toBeDefined();
+  expect(window.location.pathname).toBe("/fields/contacts");
+  expect(screen.getByRole("heading", { level: 1, name: "Contacts" })).toBeDefined();
+  expect(screen.queryByRole("navigation", { name: "Fields & lists sections" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+  expect(await screen.findByRole("navigation", { name: "Fields & lists sections" })).toBeDefined();
+  expect(window.location.pathname).toBe("/fields");
+  vi.unstubAllGlobals();
+});
+
+test("on a phone a deep link opens its section with the back arrow", async () => {
+  vi.stubGlobal("innerWidth", 400);
+  window.history.replaceState(null, "", "/fields/colors");
+  render(<App />);
+
+  expect(await screen.findByRole("region", { name: "Colors" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Back" })).toBeDefined();
+  vi.unstubAllGlobals();
 });

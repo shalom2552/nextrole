@@ -95,7 +95,7 @@ Date: 2026-11-11 · Status: accepted
 ## D14 Users add custom fields to any entity type from the UI
 Date: 2026-11-11 · Status: accepted
 - Why: the user wants to configure, not ask for code changes. Built-in fields stay in code where logic depends on them. (user)
-- Definitions live in one table (entity type, key, label, kind, position), editable from the UI. Values live in a JSONB column per entity table; relation values in a join table so links keep integrity.
+- Definitions live in one table (entity type, key, label, kind, position), editable from the UI. Values live in a JSONB column per entity table; relation values too (D72).
 - Kinds: text, long text, number, date (optional time), checkbox, URL, email, phone, single option, multi option, relation. (user)
 - The registry merges built-in and custom fields, so search, filter, sort, group, views, export and Calendar treat them the same. (user)
 - Changing a field's kind converts values; when some would be lost, a dialog lists them first. Built-in fields can be hidden and reordered but not renamed, so the UI keeps glossary terms. (user)
@@ -198,7 +198,7 @@ Date: 2026-11-11 · Status: accepted
 ## D33 Field kinds ship complete now; relation arrives with its picker
 Date: 2026-11-11 · Status: accepted
 - All kinds but relation get parser, columns, control and cell with #10, before most are used; date takes `time` for a date and time. (user)
-- Relation cannot be declared until #12 adds its target property and picker. Why: a relation without a target means nothing.
+- A relation needs its target type, so it exists as a custom field only (D72).
 - Exception: `labeledValues` (decisions D65) was added with #11, after this; it is generic, so later types reuse it.
 - Rejected: kinds added by the ticket that first uses them, because forms and lists would be reworked as each arrives. (user)
 
@@ -357,7 +357,7 @@ Date: 2026-11-13 · Status: accepted
 - Rejected (2026-11-14): naming each Color switch from its list and widening its hit area, because the user declined; the label stays "Color". (user)
 
 ## D63 Fields & lists tabs are Lists, Colors, Built-in; Built-in has a card per entity type
-Date: 2026-11-13 · Status: accepted
+Date: 2026-11-13 · Status: superseded by D68
 - Tabs Lists (every list but the Palette), Colors, Built-in; routes `/fields/lists` (first), `/fields/colors`, `/fields/built-in`. Built-in stacks one locked card of fields per entity type from `entityTypes`, no sub-tabs; a new type appears with no edit. Each tab's section has a short description under its title, like the design. Custom fields (#66) join as their own tab. (user)
 - Every field is built-in until custom fields (#66); no add-field control yet.
 
@@ -380,3 +380,71 @@ Date: 2026-11-14 · Status: accepted
 - A mention of a deleted record keeps its last name, greyed and not a link; undoing the delete makes it a link again. Its `mentions` rows stay. Rejected: removing it from every note, because that edits other records and is hard to undo. (user)
 - The @ list picks existing records only. This narrows vision.md "Create inline" and #65's create criterion. (user)
 - Backlinks show in a "Mentioned in" card on every record page, hidden when empty. (user)
+
+## D67 Custom fields: per-type sub-tabs, fields pick an Option list, built-ins stay locked and some become starter custom fields
+Date: 2026-11-15 · Status: accepted, partly superseded by D68
+- The Custom fields tab shows per-type sub-tabs with counts above one table, as in the design. Each row has a Table switch (show as a list column) and a "N filled" count. (user)
+- A list field picks an existing Option list and a Several switch; a relation field picks a target type and the same Several switch. Rejected: options typed inline per field, because options could not be shared or colored in one place. (user)
+- Custom fields come after built-ins on a record; the tab orders custom fields only. The URL kind is labeled "URL", not the design's "Link", which the glossary uses for record links. (user)
+- Built-in fields stay locked: no hide, no reorder, no rename. Organizations' Website, LinkedIn page and Location and Contacts' Location move to starter custom fields, with their data. This drops #66's "built-ins can be hidden and reordered" criterion and narrows D14. (user)
+- Why: the user sees built-ins as the system's own fields and wants everything else editable.
+- Settings per kind (list + Several, number Min/Max, date Include time) sit on a second line under the field's row, like the design's chips. (user)
+- Custom fields show in Details only: not in the header facts line, not in the quick-create dialog. So Location left both when it moved (2026-11-15). The user left it to the agent; kept lean, since no field setting for either exists yet.
+
+## D68 Fields & lists is organized by record type; a field opens in a sheet; users make their own lists
+Date: 2026-11-15 · Status: accepted
+- Pages: one per record type (from `entityTypes`), listing every field in record order, built-ins locked, then Lists (an index with search, counts and "used by", a page per list) and Colors. Replaces the Lists, Custom fields and Built-in tabs and the per-type sub-tabs. (user)
+- A tap on a field opens a field sheet (`ResponsiveDialog`) holding name, kind, kind settings, list options, the list-column switch and delete. Kind settings move off the row's second line. A kind change shows what happens to the values before saving. (user)
+- Users make their own Option lists, on the Lists page or from a field, inside #66. (user)
+- Below `rail-beside`, Fields & lists and Settings open on a short index page instead of a sideways bar; each section gets a back arrow. (user)
+- Organizations' Website, LinkedIn page and Location and Contacts' Location go back to built-in fields, the conventional choice in CRMs (HubSpot, Attio, Twenty ship them as standard). The user asked for whatever is most conventional and does not mind the migration. (user)
+- Agent's calls, not objected to: text to list adds the distinct text values as options; the list-column switch stays until saved views (#15) take it over; record pages get an "Edit fields" menu entry; deleting a list a field uses is blocked and names the fields.
+- Why: every mature CRM checked starts from the record type; inline editing broke at 360px. Study: `docs/agents/research/fields-and-lists-ux.md`.
+- Supersedes: D63; parts of D67 (sub-tabs, second-line settings, starter custom fields); amends D56 (phone index) and D29 (lists index and pages).
+
+## D69 Field "Type", press to edit, CRM list fields on Organizations
+Date: 2026-11-15 · Status: accepted
+- A field's kind (Text, Number, List, ...) is called its Type in the UI, as in Notion and Airtable, so it no longer clashes with the Kind field on Organizations and Contacts. (user)
+- Settings follow the app's press-to-edit style: press a value (Type, list, ...) to change it, with no separate "Change kind" or "Edit options" buttons. (user)
+- Organizations get built-in list fields like Size and Industry, CRM-style, so lists can filter by them later (#14). Built inside #66. (user)
+- Number fields stay numbers so filters can compare them (less than, between); #14 updated 2026-11-15. (user)
+- Wording: short, generic, CRM-native labels and hints, e.g. "Show in table" not "Show in the Organizations list". Applies to every #66 screen. (user)
+- Field types: the type that picks from an Option list is "Select", with an "Allow multiple" switch (was List and Several). Pressing the list value opens a picker to switch lists, with an "Edit list" row at the bottom. (user)
+- A type or settings change that clears values gets an Undo toast, like delete. (user)
+- Agent's calls: Settings skips its phone index while it has one section; New field picks the type with the same menu as the sheet; a lock marks every list a built-in field uses, Locations included, on index and list page.
+- Amends: D68, D67 (List and Several names).
+
+## D70 Lists open in a sheet
+Date: 2026-11-15 · Status: accepted
+- The Lists index stays, each row with a preview of its options. A row opens the list in a sheet (a bottom drawer on phone), not its own page. The field sheet's "Edit list" opens the same editor inside the field sheet. (user)
+- The sheet footer holds "Used by" and Delete. Each used-by name opens that field's sheet. (user)
+- Agent's call (user left it open): no lock on index rows; a list used by a built-in field says "Built-in" once in its sheet and offers no Rename or Delete. Options stay editable.
+- `/fields/lists/<slug>` opens the index with that list's sheet open, so links keep working.
+- Why: a page per small, rarely edited list was mostly empty and repeated the title three times. Attio, HubSpot, Airtable and Monday edit options in a panel from where you are. Study: `docs/agents/research/lists-page-options.md`.
+- Amends: D68 (a page per list), D69 (lock on index and list page), D29.
+
+## D71 Fewer confirms, lists made where you are
+Date: 2026-11-15 · Status: accepted
+- A type change that clears nothing saves at once, with an Undo toast; the loss preview shows only when values would clear. (agent, user asked why the confirm)
+- A new Select field defaults to a new list named after the field; picking an existing list instead means no new list is made. The list is created only on save. (user)
+- Every List picker gets a "New list" row. (agent, user agreed the gap)
+- Deleting a field with values keeps the confirm and adds Undo. (user)
+- Plain switches (Show in table, ...) save silently; a toast only when values clear, and it names the change. (user)
+- Deleting an option in use offers "Clear" beside "Move to" on fields that aren't required. (user)
+- Study: `docs/agents/research/fields-ux-flows.md`.
+- Amends: D69 (Undo toast), D68 (blocked delete stays for lists, not options).
+
+## D72 Relation fields keep record ids in the record's JSONB and strip them when a record is deleted
+Date: 2026-11-15 · Status: accepted
+- A Relation custom field has a target (Organizations or Contacts) and Allow multiple. Values are record ids in `custom`; reads add `EntityRecord.related` for chips. Built-in fields cannot be relations.
+- Why: one place for every custom value (D67), so list, search and export read it alike. Rejected: a join table per field, because fields are made at runtime and a table per field is migration work with no gain for a single user.
+- Integrity is code, not a foreign key: a write holds the target rows (`FOR KEY SHARE`), a delete strips the id from every value in the same journaled change. Lock order: definitions, target rows, records. Two deletes that point at each other queue on an advisory lock.
+- Trap: undoing an older change that added a target (not undo-latest) can leave an id nothing holds, since the journal checks foreign keys only. Reads drop ids that no record has.
+- Type change: into a Relation clears every value, with the preview and Undo of other lossy changes. Out of a Relation, titles carry over as text. Changing the target type clears; Allow multiple off keeps the first record.
+- Amends: D14 (join table), D33.
+
+## D73 Used by as quiet pills
+Date: 2026-11-15 · Status: accepted
+- The list sheet keeps the D70 layout. "Used by" moves below the options as compact inline pills ("Organizations · Location"), plain info: no link, not pressable. (user)
+- Lists index rows show name and option count only; the options preview was dropped. (user)
+- Amends: D70 (Used by names open the field sheet; options preview on rows).

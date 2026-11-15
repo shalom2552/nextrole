@@ -11,7 +11,7 @@ export function settingsSectionPath(section: SettingsSectionLayout): string {
   return `${settingsBasePath}/${section.id}`;
 }
 
-const nav = {
+export const settingsNav = {
   label: "Settings sections",
   items: settingsLayout.map((section) => ({ label: section.title, icon: section.icon, to: settingsSectionPath(section) })),
 };
@@ -21,7 +21,7 @@ export function SettingsPage({ section }: { section: SettingsSectionLayout }) {
   const update = useUpdateSettings();
 
   return (
-    <Page title="Settings" layout="config" nav={nav}>
+    <Page title="Settings" layout="config" nav={settingsNav} section={{ title: section.title, index: settingsBasePath }}>
       <PageSection id={section.id} title={section.title}>
         {settings.isPending && <Skeleton className="h-loading-card" />}
         {settings.isError && <p className="text-destructive">{settings.error.message}</p>}

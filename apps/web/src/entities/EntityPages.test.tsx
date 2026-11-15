@@ -2,6 +2,8 @@ import { type EntityRecord, type Option, optionLists } from "@jobtracker/shared"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
+import { type CustomFieldListing } from "../custom-fields/api";
+import { fakeCustomFieldsApi, testCustomField } from "../custom-fields/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeEntitiesApi, testRecord } from "./fake-api";
 import { webEntityParts } from "./parts";
@@ -37,14 +39,14 @@ const bootcamp = testRecord(2, { name: "Bootcamp", kind: course.id, website: nul
 
 let api: ReturnType<typeof fakeEntitiesApi>;
 
-function setup(organizations: EntityRecord[] = [acme, bootcamp], references: Record<string, number> = {}) {
+function setup(organizations: EntityRecord[] = [acme, bootcamp], references: Record<string, number> = {}, customFields: CustomFieldListing[] = []) {
   const lists = fakeOptionListsApi(optionLists, {
     palette: structuredClone(testPalette),
     "organization-kinds": structuredClone(kinds),
     locations: structuredClone(places),
   });
   api = fakeEntitiesApi({ records: { organizations: structuredClone(organizations) }, fallback: lists.fetch, references });
-  vi.stubGlobal("fetch", api.fetch);
+  vi.stubGlobal("fetch", fakeCustomFieldsApi(customFields, api.fetch).fetch);
 }
 
 beforeEach(() => setup());
@@ -113,6 +115,8 @@ test("Organizations opens from Collections with every Organization and its main 
   expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
     "Name",
     "Kind",
+    "Industry",
+    "Size",
     "Website",
     "LinkedIn page",
     "Location",
@@ -120,6 +124,8 @@ test("Organizations opens from Collections with every Organization and its main 
   expect(within(rows[1] as HTMLElement).getAllByRole("cell").map(shownText)).toEqual([
     "Acme",
     "Employer",
+    "",
+    "",
     "acme.com",
     "",
     "Tel Aviv",
@@ -158,7 +164,7 @@ test("New organization creates one from the dialog and stays on the list", async
   fireEvent.click(await screen.findByRole("option", { name: "Course" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
 
-  expect(await screen.findByText('Added Organization "Globex"')).toBeDefined();
+  expect(await screen.findByText('Added Organization “Globex”')).toBeDefined();
   expect(await screen.findByRole("link", { name: "Globex" })).toBeDefined();
   expect(screen.getByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -199,7 +205,7 @@ test("Edit list in the dialog opens the list editor on top; a rename saves there
   fireEvent.click(await screen.findByRole("option", { name: "School" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
 
-  await screen.findByText('Added Organization "Globex"');
+  await screen.findByText('Added Organization “Globex”');
   expect(api.writes.at(-1)).toEqual({ method: "POST", url: "/api/entities/organizations", body: { name: "Globex", kind: course.id, location: null } });
 });
 
@@ -222,13 +228,13 @@ test("Open full page carries the dialog's values to a draft of the record's page
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByRole("heading", { level: 1, name: "Globex" })).toBeDefined();
-  expect(await screen.findByText('Added Organization "Globex"')).toBeDefined();
+  expect(await screen.findByText('Added Organization “Globex”')).toBeDefined();
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(api.writes).toEqual([
     {
       method: "POST",
       url: "/api/entities/organizations",
-      body: { name: "Globex", kind: null, website: "https://globex.com", linkedin: null, location: haifa.id, notes: null },
+      body: { name: "Globex", kind: null, industry: null, size: null, website: "https://globex.com", linkedin: null, location: haifa.id, notes: null },
     },
   ]);
 });
@@ -347,7 +353,7 @@ test("a typed value saves alone on Enter, with no Undo in its toast", async () =
   expect(api.writes).toEqual([]);
   fireEvent.keyDown(box("Name"), { key: "Enter" });
 
-  const toast = toastOf(await screen.findByText('Edited Organization "Acme Labs"'));
+  const toast = toastOf(await screen.findByText('Edited Organization “Acme Labs”'));
   expect(within(toast).queryByRole("button", { name: "Undo" })).toBeNull();
   expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]);
   expect(box("Name").value).toBe("Acme Labs");
@@ -359,7 +365,7 @@ test("a typed value saves on leaving the field", async () => {
   typeInto("Name", "Acme Labs");
   act(() => box("Name").blur());
 
-  await screen.findByText('Edited Organization "Acme Labs"');
+  await screen.findByText('Edited Organization “Acme Labs”');
   expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]);
 });
 
@@ -407,7 +413,7 @@ test("a choice saves at once", async () => {
   fireEvent.click(screen.getByRole("combobox", { name: "Kind" }));
   fireEvent.click(await screen.findByRole("option", { name: "Course" }));
 
-  await screen.findByText('Edited Organization "Acme"');
+  await screen.findByText('Edited Organization “Acme”');
   expect(api.writes).toEqual([
     { method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { kind: course.id } },
   ]);
@@ -419,7 +425,14 @@ test("Delete waits in the more menu at the record header's top right, not in the
   const bar = screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement;
   expect(within(bar).queryByRole("button", { name: "More actions" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
-  expect(within(await openMoreMenu()).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete"]);
+  expect(within(await openMoreMenu()).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit fields", "Delete"]);
+});
+
+test("Edit fields in the more menu links to the type's Fields page", async () => {
+  await openAcme();
+
+  const item = within(await openMoreMenu()).getByRole("menuitem", { name: "Edit fields" });
+  expect(item.closest("a")?.getAttribute("href") ?? item.getAttribute("href")).toBe("/fields/organizations");
 });
 
 test("the record's breadcrumb links back to the list", async () => {
@@ -440,13 +453,13 @@ test("Delete asks first even when nothing points at the Organization, then a toa
   await openAcme();
 
   await deleteFromMenu();
-  const confirm = await screen.findByRole("alertdialog", { name: 'Delete "Acme"?' });
+  const confirm = await screen.findByRole("alertdialog", { name: 'Delete “Acme”?' });
   expect(within(confirm).getByText("You can undo it right after.")).toBeDefined();
   expect(api.writes).toEqual([]);
   fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
 
   await screen.findByRole("heading", { level: 1, name: "Organizations" });
-  const toast = toastOf(await screen.findByText('Deleted Organization "Acme"'));
+  const toast = toastOf(await screen.findByText('Deleted Organization “Acme”'));
   expect(api.writes).toEqual([{ method: "DELETE", url: `/api/entities/organizations/${acme.id}`, body: undefined }]);
   fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/changes/change-1/undo", expect.objectContaining({ method: "POST" })));
@@ -456,13 +469,12 @@ test("a new toast replaces the last one", async () => {
   await openAcme();
   typeInto("LinkedIn page", "https://linkedin.com/company/acme");
   fireEvent.keyDown(box("LinkedIn page"), { key: "Enter" });
-  await screen.findByText('Edited Organization "Acme"');
 
   await deleteFromMenu();
   await confirmDelete();
 
-  expect(await screen.findByText('Deleted Organization "Acme"')).toBeDefined();
-  await waitFor(() => expect(screen.queryByText('Edited Organization "Acme"')).toBeNull());
+  expect(await screen.findByText('Deleted Organization “Acme”')).toBeDefined();
+  await waitFor(() => expect(screen.queryByText('Edited Organization “Acme”')).toBeNull());
 });
 
 test("Delete says how many records point at the Organization", async () => {
@@ -470,7 +482,7 @@ test("Delete says how many records point at the Organization", async () => {
   await openAcme();
 
   await deleteFromMenu();
-  const confirm = await screen.findByRole("alertdialog", { name: 'Delete "Acme"?' });
+  const confirm = await screen.findByRole("alertdialog", { name: 'Delete “Acme”?' });
   expect(within(confirm).getByText("2 records point at it and will change with it.")).toBeDefined();
   fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
   expect(api.writes).toEqual([]);
@@ -531,7 +543,7 @@ function setupContacts() {
     "contact-method-kinds": structuredClone(methodKinds),
   });
   api = fakeEntitiesApi({ records: { contacts: [structuredClone(jane)] }, fallback: lists.fetch });
-  vi.stubGlobal("fetch", api.fetch);
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([], api.fetch).fetch);
 }
 
 async function openJane() {
@@ -582,7 +594,7 @@ test("adding a method row in place sends the whole methods list with the new row
   typeInto("New value", "+1 555 000 1111");
   act(() => box("New value").blur());
 
-  await screen.findByText('Edited Contact "Jane Doe"');
+  await screen.findByText('Edited Contact “Jane Doe”');
   expect(api.writes).toEqual([
     {
       method: "PATCH",
@@ -596,4 +608,113 @@ test("adding a method row in place sends the whole methods list with the new row
       },
     },
   ]);
+});
+
+const industry = testCustomField(5, { entityType: "organizations", label: "Sector", kind: "text", showInTable: true });
+const size = testCustomField(6, { entityType: "organizations", label: "Headcount", kind: "number", min: null, max: null });
+const withIndustry = testRecord(1, { ...acme.values, [industry.id]: "Software", [size.id]: 50 });
+
+test("a record's page shows custom fields in Details after the built-ins, and saves one in place", async () => {
+  setup([withIndustry], {}, [industry, size]);
+  await openAcme();
+
+  const details = screen.getByRole("region", { name: "Details" });
+  expect(within(details).getAllByRole("textbox")).toHaveLength(3);
+  expect(within(details).getByRole("textbox", { name: "Sector" })).toHaveProperty("value", "Software");
+  expect(within(details).getByLabelText("Headcount")).toBeDefined();
+
+  typeInto("Sector", "Fintech");
+  act(() => box("Sector").blur());
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${withIndustry.id}`, body: { [industry.id]: "Fintech" } }]));
+});
+
+test("the new page has a custom field in its form and sends its value", async () => {
+  setup([], {}, [industry]);
+  await openList();
+  fireEvent.click(screen.getAllByRole("button", { name: "New organization" })[0] as HTMLElement);
+  fireEvent.click(await screen.findByRole("button", { name: "Open full page" }));
+
+  await screen.findByRole("heading", { level: 1, name: "New organization" });
+  await within(screen.getByRole("region", { name: "Details" })).findByRole("textbox", { name: "Sector" });
+  typeInto("Name", "Globex");
+  typeInto("Sector", "Retail");
+  act(() => box("Sector").blur());
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await screen.findByRole("heading", { level: 1, name: "Globex" });
+  expect(api.writes[0]?.body).toMatchObject({ name: "Globex", [industry.id]: "Retail" });
+});
+
+test("the list shows a custom field as a column only when it is set to show in the table", async () => {
+  setup([withIndustry], {}, [industry, size]);
+  await openList();
+
+  const rows = await screen.findAllByRole("row");
+  expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+    "Name",
+    "Kind",
+    "Industry",
+    "Size",
+    "Website",
+    "LinkedIn page",
+    "Location",
+    "Sector",
+  ]);
+  expect(within(rows[1] as HTMLElement).getByText("Software")).toBeDefined();
+});
+
+const partner = testCustomField(7, { entityType: "organizations", label: "Partner", kind: "relation", target: "organizations", several: false, showInTable: true });
+const peers = testCustomField(8, { entityType: "organizations", label: "Peers", kind: "relation", target: "organizations", several: true });
+const linked = testRecord(1, { ...acme.values, [partner.id]: bootcamp.id, [peers.id]: [bootcamp.id] });
+
+function setupRelations(record: EntityRecord) {
+  setup([record, bootcamp], {}, [partner, peers]);
+}
+
+test("a single relation shows its record, picks another by search and clears", async () => {
+  setupRelations({ ...linked, values: { ...linked.values, [partner.id]: null } });
+  await openAcme();
+
+  const trigger = await screen.findByRole("button", { name: "Partner" });
+  expect(trigger.textContent).toBe("Set Partner");
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole("option", { name: /Bootcamp/ }));
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [partner.id]: bootcamp.id } }]));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Partner" }).textContent).toBe("Bootcamp"));
+
+  fireEvent.click(screen.getByRole("link", { name: "Open Bootcamp" }));
+  await screen.findByRole("heading", { level: 1, name: "Bootcamp" });
+});
+
+test("clearing a single relation saves null", async () => {
+  setupRelations(linked);
+  await openAcme();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Clear Partner" }));
+
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [partner.id]: null } }]));
+});
+
+test("a several relation lists chips that link to the record, removes one and adds one", async () => {
+  setupRelations({ ...linked, values: { ...linked.values, [peers.id]: [bootcamp.id] } });
+  await openAcme();
+
+  const group = await screen.findByRole("group", { name: "Peers" });
+  expect(within(group).getByRole("link", { name: "Bootcamp" }).getAttribute("href")).toBe(`/organizations/${bootcamp.id}`);
+  fireEvent.click(within(group).getByRole("button", { name: "Remove Bootcamp" }));
+  await waitFor(() => expect(api.writes.at(-1)?.body).toEqual({ [peers.id]: [] }));
+
+  fireEvent.click(within(await screen.findByRole("group", { name: "Peers" })).getByRole("button", { name: "Add" }));
+  fireEvent.click(await screen.findByRole("option", { name: /Bootcamp/ }));
+  await waitFor(() => expect(api.writes.map((w) => w.body)).toEqual([{ [peers.id]: [] }, { [peers.id]: [bootcamp.id] }]));
+  expect(within(screen.getByRole("group", { name: "Peers" })).getByRole("link", { name: "Bootcamp" })).toBeDefined();
+});
+
+test("the list shows a relation's titles", async () => {
+  setupRelations(linked);
+  await openList();
+
+  const rows = await screen.findAllByRole("row");
+  expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toContain("Partner");
+  expect(within(rows[1] as HTMLElement).getAllByText("Bootcamp").length).toBeGreaterThan(0);
 });

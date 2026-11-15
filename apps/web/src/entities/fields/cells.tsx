@@ -1,9 +1,9 @@
-import { type DeclaredFieldKind, type FieldOfKind, type Option, optionListDefinition } from "@jobtracker/shared";
+import type { DeclaredFieldKind, FieldOfKind, Option, RelatedRecord } from "@jobtracker/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { OverflowList } from "../../components/OverflowList";
-import { useOptionList } from "../../option-lists/api";
+import { useListDefinition, useOptionList } from "../../option-lists/api";
 import { useListColored, useOptionHex } from "../../option-lists/colors";
 import { OptionBadge } from "../../option-lists/OptionBadge";
 import { contactHref, linkLabel } from "./href";
@@ -12,6 +12,7 @@ interface FieldCellProps<K extends DeclaredFieldKind> {
   field: FieldOfKind<K>;
   value: unknown;
   plain?: boolean;
+  related?: Record<string, RelatedRecord>;
 }
 
 export type FieldCell<K extends DeclaredFieldKind> = (props: FieldCellProps<K>) => ReactNode;
@@ -67,7 +68,7 @@ export function ContactCell({ field, value }: FieldCellProps<"email" | "phone">)
 type OptionField = FieldOfKind<"singleOption" | "multiOption">;
 
 function useChosenOptions(field: OptionField, ids: readonly string[]) {
-  const definition = optionListDefinition(field.list);
+  const definition = useListDefinition(field.list);
   const options = useOptionList(definition);
   const hexOf = useOptionHex(definition);
   return { chosen: (options.data ?? []).filter((option) => ids.includes(option.id)), hexOf };
@@ -104,7 +105,8 @@ function OptionText({ field, ids }: { field: OptionField; ids: readonly string[]
 
 // A badge exists to carry a color, so a list with its color off is plain text.
 export function OptionCell({ field, value, plain }: FieldCellProps<"singleOption" | "multiOption">) {
-  const colored = useListColored(optionListDefinition(field.list));
+  const definition = useListDefinition(field.list);
+  const colored = useListColored(definition);
   const ids = optionIds(value);
   if (ids.length === 0) return null;
   return plain || !colored ? <OptionText field={field} ids={ids} /> : <OptionBadgeLine field={field} ids={ids} />;

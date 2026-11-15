@@ -9,11 +9,15 @@ export interface References {
   // Points every reference at `to`. A record that already holds `to` where a unique key forbids two
   // links loses its link to `from` instead.
   move: (db: Executor, table: PgTable, from: string, to: string) => Promise<void>;
+  // True when every reference may be left empty; a required column (or a link row) cannot be cleared.
+  clearable: (target: PgTable) => boolean;
+  clear: (db: Executor, table: PgTable, id: string) => Promise<void>;
 }
 
 interface Reference {
   table: string;
   column: string;
+  nullable: boolean;
   uniqueWith: string[][];
 }
 
@@ -45,6 +49,7 @@ function referencesTo(tables: readonly PgTable[], target: PgTable): Reference[] 
         return {
           table: config.name,
           column,
+          nullable: !(reference.columns[0] as PgColumn).notNull,
           uniqueWith: keys.filter((key) => key.includes(column)).map((key) => key.filter((name) => name !== column)),
         };
       });
@@ -63,6 +68,16 @@ export function createReferences(tables: readonly PgTable[]): References {
   };
 
   return {
+    clearable: (target) => references(target).every((reference) => reference.nullable),
+
+    async clear(db, target, id) {
+      for (const reference of references(target)) {
+        const table = sql.identifier(reference.table);
+        const column = sql.identifier(reference.column);
+        await db.execute(sql`UPDATE ${table} SET ${column} = NULL WHERE ${column} = ${id}`);
+      }
+    },
+
     async count(db, target, id) {
       let total = 0;
       for (const reference of references(target)) {

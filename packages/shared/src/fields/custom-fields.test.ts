@@ -1,0 +1,194 @@
+import { expect, test } from "vitest";
+import { organizationType } from "../entities/organizations.js";
+import { type CustomFieldDefinition, parseCustomFieldCreate, parseCustomFieldPatch, resolveEntityType } from "./custom-fields.js";
+import { parseEntityValues } from "./entity-values.js";
+
+const id = (n: number) => `0190a1b2-0000-7000-8000-00000000000${n}`;
+
+const field = (n: number, rest: Partial<CustomFieldDefinition> & Pick<CustomFieldDefinition, "label">) =>
+  ({ id: id(n), entityType: "organizations", position: n, showInTable: false, kind: "text", ...rest }) as CustomFieldDefinition;
+
+const salary = field(1, { label: "Salary range" });
+const contactNote = field(2, { label: "Salary range", entityType: "contacts" });
+const definitions = [salary, contactNote];
+
+const create = (input: unknown) => parseCustomFieldCreate(organizationType, definitions, input);
+
+test("a create needs only a name and a kind; Table starts off and settings take their defaults", () => {
+  expect(create({ label: "  Work mode ", kind: "text" })).toEqual({
+    ok: true,
+    value: { label: "Work mode", showInTable: false, kind: "text" },
+  });
+  expect(create({ label: "Applied", kind: "date" })).toEqual({
+    ok: true,
+    value: { label: "Applied", showInTable: false, kind: "date", time: false },
+  });
+  expect(create({ label: "Score", kind: "number", showInTable: true })).toEqual({
+    ok: true,
+    value: { label: "Score", showInTable: true, kind: "number", min: null, max: null },
+  });
+});
+
+test("a create refuses a missing name, a long name and an unknown kind", () => {
+  expect(create({ kind: "text" })).toMatchObject({ ok: false, errors: { label: expect.any(String) } });
+  expect(create({ label: "x".repeat(81), kind: "text" })).toMatchObject({
+    ok: false,
+    errors: { label: expect.any(String) },
+  });
+  expect(create({ label: "Work mode", kind: "singleOption" })).toMatchObject({ ok: false, errors: { kind: expect.any(String) } });
+  expect(create("x")).toMatchObject({ ok: false, message: "A field must be an object." });
+});
+
+test("a name may not repeat a built-in or custom field of the same type, ignoring case", () => {
+  expect(create({ label: "kind", kind: "text" })).toMatchObject({
+    ok: false,
+    errors: { label: expect.any(String) },
+  });
+  expect(create({ label: "SALARY RANGE", kind: "text" })).toMatchObject({
+    ok: false,
+    errors: { label: expect.any(String) },
+  });
+  expect(parseCustomFieldCreate(organizationType, [contactNote], { label: "Salary range", kind: "text" }).ok).toBe(true);
+});
+
+test("settings belong to their kind", () => {
+  expect(create({ label: "Mode", kind: "text", min: 1 })).toMatchObject({ ok: false, errors: { min: "Unknown setting: min." } });
+  expect(create({ label: "Mode", kind: "text", entityType: "contacts" })).toMatchObject({ ok: false });
+});
+
+test("a number range takes numbers or empty ends, min not above max", () => {
+  expect(create({ label: "Excitement", kind: "number", min: 1, max: 5 })).toMatchObject({ ok: true, value: { min: 1, max: 5 } });
+  expect(create({ label: "Excitement", kind: "number", min: 1, max: null })).toMatchObject({ ok: true, value: { min: 1, max: null } });
+  expect(create({ label: "Excitement", kind: "number", min: "1" })).toMatchObject({
+    ok: false,
+    errors: { min: "Min must be a number or empty." },
+  });
+  expect(create({ label: "Excitement", kind: "number", min: 5, max: 1 })).toMatchObject({
+    ok: false,
+    errors: { max: expect.any(String) },
+  });
+});
+
+test("a list field takes a user list id or a new list by name", () => {
+  const userList = "0190a1b2-0000-7000-8000-0000000000ff";
+  expect(create({ label: "Mode", kind: "list", list: userList })).toMatchObject({ ok: true, value: { list: userList } });
+  expect(create({ label: "Mode", kind: "list", list: { new: "  Modes " } })).toMatchObject({ ok: true, value: { list: { new: "Modes" } } });
+  expect(create({ label: "Mode", kind: "list", list: { new: " " } })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
+  expect(create({ label: "Mode", kind: "list", list: { new: "industries" } })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
+  expect(create({ label: "Mode", kind: "list", list: { new: "Modes", extra: 1 } })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
+  expect(create({ label: "Mode", kind: "list", list: "moods" })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
+  expect(parseCustomFieldPatch(organizationType, definitions, salary, { kind: "list", list: { new: "Ranges" } })).toMatchObject({
+    ok: true,
+    value: { id: salary.id, kind: "list", list: { new: "Ranges" }, several: false },
+  });
+});
+
+test("a list field needs an option list other than the Palette", () => {
+  expect(create({ label: "Mode", kind: "list", list: "locations" })).toEqual({
+    ok: true,
+    value: { label: "Mode", showInTable: false, kind: "list", list: "locations", several: false },
+  });
+  expect(create({ label: "Mode", kind: "list", list: "locations", several: true })).toMatchObject({ ok: true, value: { several: true } });
+  expect(create({ label: "Mode", kind: "list" })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
+  expect(create({ label: "Mode", kind: "list", list: "palette" })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
+  expect(create({ label: "Mode", kind: "list", list: "locations", several: "yes" })).toMatchObject({
+    ok: false,
+    errors: { several: expect.any(String) },
+  });
+});
+
+test("a relation field needs a target record type", () => {
+  expect(create({ label: "Referrer", kind: "relation", target: "contacts" })).toEqual({
+    ok: true,
+    value: { label: "Referrer", showInTable: false, kind: "relation", target: "contacts", several: false },
+  });
+  expect(create({ label: "Referrer", kind: "relation", target: "nope" })).toMatchObject({
+    ok: false,
+    errors: { target: "Pick a record type." },
+  });
+});
+
+const patch = (current: CustomFieldDefinition, input: unknown) => parseCustomFieldPatch(organizationType, definitions, current, input);
+
+test("a patch changes only what it names", () => {
+  expect(patch(salary, { showInTable: true })).toEqual({ ok: true, value: { ...salary, showInTable: true } });
+  expect(patch(salary, {})).toEqual({ ok: true, value: salary });
+});
+
+test("a field can be renamed to its own name in another case, but not to another field's", () => {
+  expect(patch(salary, { label: "salary Range" })).toEqual({ ok: true, value: { ...salary, label: "salary Range" } });
+  expect(patch(salary, { label: "Name" })).toMatchObject({ ok: false, errors: { label: expect.any(String) } });
+});
+
+test("a patch keeps settings of an unchanged kind and resets them for a new kind", () => {
+  const score = field(3, { label: "Score", kind: "number", min: 1, max: 5 });
+  expect(patch(score, { max: 10 })).toEqual({ ok: true, value: { ...score, max: 10 } });
+  expect(patch(score, { max: 0 })).toMatchObject({ ok: false, errors: { max: expect.any(String) } });
+  expect(patch(score, { kind: "number" })).toEqual({ ok: true, value: score });
+  expect(patch(score, { kind: "text" })).toEqual({
+    ok: true,
+    value: { id: score.id, entityType: "organizations", position: 3, label: "Score", showInTable: false, kind: "text" },
+  });
+  expect(patch(score, { kind: "list" })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
+  expect(patch(score, { time: true })).toMatchObject({ ok: false, errors: { time: "Unknown setting: time." } });
+});
+
+const mode = field(5, { label: "Mode", kind: "list", list: "locations", several: false });
+const tags = field(4, { label: "Tags", kind: "list", list: "contact-kinds", several: true });
+const score = field(6, { label: "Score", kind: "number", min: 0, max: null });
+const met = field(7, { label: "Met", kind: "date", time: true });
+const referrer = field(8, { label: "Referrer", kind: "relation", target: "contacts", several: false });
+const site = field(9, { label: "Careers page", kind: "url", position: 0 });
+
+test("resolving puts custom fields after built-ins, ordered by position, keyed by id", () => {
+  const resolved = resolveEntityType(organizationType, [mode, contactNote, salary, tags, score, met, referrer, site]);
+  expect(resolved.fields.map((f) => f.key)).toEqual([
+    ...organizationType.fields.map((f) => f.key),
+    site.id,
+    salary.id,
+    tags.id,
+    mode.id,
+    score.id,
+    met.id,
+    referrer.id,
+  ]);
+  expect(resolved.fields[0]).toEqual({ ...organizationType.fields[0], custom: null });
+  expect(resolved.fields.slice(organizationType.fields.length)).toEqual([
+    { key: site.id, label: "Careers page", kind: "url", custom: site },
+    { key: salary.id, label: "Salary range", kind: "text", custom: salary },
+    { key: tags.id, label: "Tags", kind: "multiOption", list: "contact-kinds", custom: tags },
+    { key: mode.id, label: "Mode", kind: "singleOption", list: "locations", custom: mode },
+    { key: score.id, label: "Score", kind: "number", min: 0, custom: score },
+    { key: met.id, label: "Met", kind: "date", time: true, custom: met },
+    { key: referrer.id, label: "Referrer", kind: "relation", target: "contacts", several: false, custom: referrer },
+  ]);
+});
+
+test("custom text-like and list fields are searchable", () => {
+  const resolved = resolveEntityType(organizationType, [salary, site, mode, score]);
+  expect(resolved.searchable).toEqual([...organizationType.searchable, site.id, salary.id, mode.id]);
+});
+
+test("a resolved type validates a relation value as a record id or a list of them", () => {
+  const people = field(0, { label: "People", kind: "relation", target: "contacts", several: true });
+  const record = "0190a1b2-0000-7000-8000-000000000001";
+  const resolved = resolveEntityType(organizationType, [referrer, people]);
+  expect(parseEntityValues(resolved, { [referrer.id]: record, [people.id]: [record] }, "update")).toEqual({
+    ok: true,
+    value: { [referrer.id]: record, [people.id]: [record] },
+  });
+  expect(parseEntityValues(resolved, { [referrer.id]: [record] }, "update")).toMatchObject({ ok: false });
+  expect(parseEntityValues(resolved, { [people.id]: record }, "update")).toMatchObject({ ok: false });
+  expect(parseEntityValues(resolved, { [people.id]: [record, record] }, "update")).toMatchObject({ ok: false });
+  expect(parseEntityValues(resolved, { [referrer.id]: "Ada" }, "update")).toMatchObject({ ok: false });
+  expect(parseEntityValues(resolved, { name: "Acme" }, "create")).toMatchObject({ ok: true, value: { [referrer.id]: null, [people.id]: [] } });
+});
+
+test("a resolved type validates custom values by id, with their range", () => {
+  const resolved = resolveEntityType(organizationType, [score]);
+  expect(parseEntityValues(resolved, { [score.id]: 3 }, "update")).toEqual({ ok: true, value: { [score.id]: 3 } });
+  expect(parseEntityValues(resolved, { [score.id]: -1 }, "update")).toMatchObject({
+    ok: false,
+    errors: { [score.id]: "Score must be at least 0." },
+  });
+});

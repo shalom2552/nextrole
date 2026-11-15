@@ -88,3 +88,29 @@ test("webAddress reads a missing scheme as https and rejects non-web values", ()
   expect(webAddress("jane@example.com")).toBeNull();
   expect(webAddress("https://user:pass@example.com")).toBeNull();
 });
+
+const age: FieldDefinition = { key: "age", label: "Age", kind: "number", min: 0, max: 120 };
+
+test("a number inside its range, ends included, is kept", () => {
+  expect(parseFieldValue(age, 0)).toEqual({ ok: true, value: 0 });
+  expect(parseFieldValue(age, 120)).toEqual({ ok: true, value: 120 });
+  expect(parseFieldValue(age, 33.5)).toEqual({ ok: true, value: 33.5 });
+});
+
+test("a number outside its range fails", () => {
+  expect(parseFieldValue(age, -1)).toEqual({ ok: false, message: "Age must be between 0 and 120." });
+  expect(parseFieldValue(age, 121)).toEqual({ ok: false, message: "Age must be between 0 and 120." });
+});
+
+test("a range with one end checks only that end", () => {
+  const atLeast: FieldDefinition = { key: "score", label: "Score", kind: "number", min: 1 };
+  const atMost: FieldDefinition = { key: "score", label: "Score", kind: "number", max: 5 };
+  expect(parseFieldValue(atLeast, 0)).toEqual({ ok: false, message: "Score must be at least 1." });
+  expect(parseFieldValue(atLeast, 1000)).toEqual({ ok: true, value: 1000 });
+  expect(parseFieldValue(atMost, 6)).toEqual({ ok: false, message: "Score must be at most 5." });
+  expect(parseFieldValue(atMost, -1000)).toEqual({ ok: true, value: -1000 });
+});
+
+test("an empty number stays empty whatever its range", () => {
+  expect(parseFieldValue(age, null)).toEqual({ ok: true, value: null });
+});

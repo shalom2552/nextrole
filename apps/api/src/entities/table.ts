@@ -1,13 +1,13 @@
 import type { EntityType, FieldOfKind, OptionListParts } from "@jobtracker/shared";
-import { index, integer, type PgColumn, type PgTable, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, type PgColumn, type PgTable, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, snakeCase } from "../db/columns.js";
-import type { ApiOptionListPart } from "../option-lists/parts.js";
+import { type ApiOptionListPart, builtInOptions } from "../option-lists/parts.js";
 import { kindPart } from "./kinds.js";
 
 type OptionLists = OptionListParts<ApiOptionListPart>;
 
 // A type's columns follow its fields, so Drizzle cannot type them; the store reads them by field key.
-export type EntityTable = PgTable & { id: PgColumn; createdAt: PgColumn; updatedAt: PgColumn } & Record<string, PgColumn>;
+export type EntityTable = PgTable & { id: PgColumn; createdAt: PgColumn; updatedAt: PgColumn; custom: PgColumn } & Record<string, PgColumn>;
 
 function entityTableName(type: EntityType): string {
   return type.slug.replaceAll("-", "_");
@@ -15,7 +15,7 @@ function entityTableName(type: EntityType): string {
 
 function entityTable(type: EntityType, lists: OptionLists): EntityTable {
   const columns = type.fields.map((field) => kindPart(field).columns(field, { required: field.key === type.titleField, lists }));
-  return pgTable(entityTableName(type), Object.assign(baseColumns(), ...columns)) as unknown as EntityTable;
+  return pgTable(entityTableName(type), Object.assign(baseColumns(), { custom: jsonb("custom").notNull().default({}) }, ...columns)) as unknown as EntityTable;
 }
 
 // One row per option a record holds in a multi option field. Named `<type>_<field>_links`, so it never reads
@@ -31,7 +31,7 @@ function optionLinkTable(type: EntityType, field: FieldOfKind<"multiOption">, re
         .references(() => records.id, { onDelete: "cascade" }),
       optionId: uuid("option_id")
         .notNull()
-        .references(() => lists[field.list].table.id),
+        .references(() => builtInOptions(lists, field.list).id),
     },
     (table) => [uniqueIndex(`${name}_unique`).on(table.recordId, table.optionId)],
   );

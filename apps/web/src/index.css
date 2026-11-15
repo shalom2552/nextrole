@@ -315,7 +315,7 @@
     /* A setting's number is as wide as its digits, but never narrower than this. */
     --spacing-input-digits-min: 2.5rem;
     --spacing-input-date: 12rem;
-    --spacing-input-datetime: 14rem;
+    --spacing-input-datetime: 16rem;
     --spacing-input-choice: 12rem;
     /* A form's text input's height (a picker box and a list's add input too) and corner (an input group's too); a text
        area's least height and padding. */
@@ -486,6 +486,7 @@
         --spacing-properties-x: 0.75rem;
         --spacing-property-label: 5.5rem;
         --spacing-option-handle: var(--spacing-button-touch);
+        --spacing-setting-row: var(--spacing-picker-item-phone);
         --spacing-toast-offset: calc(var(--spacing-tab-bar-clear) + 0.75rem);
     }
 }
@@ -1004,6 +1005,12 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):is(:hover, :has([aria
     }
 }
 :is(button, a)[data-variant][data-size^="icon"]:is([data-slot="contact-input"] > *) {
+    @variant max-md {
+        min-width: 0;
+        min-height: 0;
+    }
+}
+:is(button, a)[data-variant][data-size^="icon"][data-chip-remove] {
     @variant max-md {
         min-width: 0;
         min-height: 0;

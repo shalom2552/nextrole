@@ -11,10 +11,10 @@ import {
   recordSubtitle,
   sortLinks,
 } from "@jobtracker/shared";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { type EntityStore, RecordGone } from "../../entities/store.js";
 import type { JournalDb, JournalTx } from "../../journal/journal.js";
-import { type ListsContext, roles } from "../../option-lists/parts.js";
+import { type ListsContext, optionSource, roles } from "../../option-lists/parts.js";
 import { contactOrganizationLinks as links } from "./table.js";
 
 export type NewLink = Pick<ContactOrganizationLink, "contactId" | "organizationId"> & LinkFields;
@@ -41,11 +41,11 @@ function toLink({ roleId, roleName, ...link }: { id: string; contactId: string; 
 export function createContactOrganizationLinkStore(sides: Record<LinkSideName, EntityStore>, { lists }: ListsContext): ContactOrganizationLinkStore {
   async function optionNames(db: Db, field: FieldOfKind<"singleOption" | "multiOption">, ids: readonly string[]): Promise<string[]> {
     if (ids.length === 0) return [];
-    const options = lists[field.list].table;
+    const { table: options, scope } = optionSource(lists, field.list);
     const rows = await db
       .select({ name: options.name })
       .from(options)
-      .where(inArray(options.id, [...ids]))
+      .where(and(inArray(options.id, [...ids]), scope))
       .orderBy(asc(options.position), asc(options.name));
     return rows.map((row) => row.name as string);
   }

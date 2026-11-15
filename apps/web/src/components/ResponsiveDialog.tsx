@@ -49,6 +49,10 @@ interface ResponsiveDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  // False keeps a phone's keyboard down: nothing inside takes focus on open.
+  autoFocus?: boolean;
+  // Sits beside the title of the first view only.
+  titleIcon?: ReactNode;
   children: ReactNode;
 }
 
@@ -61,7 +65,7 @@ type Leaving = "back" | "out";
 const rootId = 0;
 
 // Each opening starts fresh: closing unmounts every view, so drafts kept in them start empty next time.
-export function ResponsiveDialog({ open, onOpenChange, title, children }: ResponsiveDialogProps) {
+export function ResponsiveDialog({ open, onOpenChange, title, autoFocus = true, titleIcon, children }: ResponsiveDialogProps) {
   const mobile = useBelow("md");
   const [pushed, setPushed] = useState<StackedView[]>([]);
   const [dirty, setDirty] = useState<ReadonlyMap<number, ReadonlySet<string>>>(new Map());
@@ -138,6 +142,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
         </Button>
       )}
       {mobile ? <DrawerTitle className="text-dialog-title">{top.title}</DrawerTitle> : <DialogTitle className="text-dialog-title">{top.title}</DialogTitle>}
+      {pushed.length === 0 && titleIcon}
     </div>
   );
 
@@ -162,7 +167,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
       {mobile ? (
         // The keyboard resizes the page (`interactive-widget` in index.html), so the drawer needs no repositioning of its own.
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
-          <DrawerContent aria-describedby={undefined} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField}>
+          <DrawerContent aria-describedby={undefined} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog}>
             <DrawerHeader className="h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-left">
               {header}
             </DrawerHeader>
@@ -175,6 +180,8 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
             aria-describedby={undefined}
             className="flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog"
             onEscapeKeyDown={leaveEscapeToField}
+            onInteractOutside={keepForToast}
+            onOpenAutoFocus={autoFocus ? undefined : focusDialog}
           >
             <DialogHeader className="h-dialog-head shrink-0 justify-center border-b pl-dialog-x pr-dialog-close">
               {header}
@@ -199,6 +206,18 @@ export function ResponsiveDialog({ open, onOpenChange, title, children }: Respon
 // Escape in a field holding a draft puts the field back (InlineField) instead of dismissing the view.
 function leaveEscapeToField(event: KeyboardEvent) {
   if (event.target instanceof Element && event.target.closest("[data-editing]")) event.preventDefault();
+}
+
+// Pressing Undo on a toast is outside the sheet but must not dismiss it.
+function keepForToast(event: Event) {
+  const target = (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent?.target ?? event.target;
+  if (target instanceof Element && target.closest("[data-sonner-toast]")) event.preventDefault();
+}
+
+// The dialog itself takes focus, so Escape and the focus trap still work.
+function focusDialog(event: Event) {
+  event.preventDefault();
+  if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
 }
 
 const focusOnMount = (button: HTMLButtonElement | null) => button?.focus();

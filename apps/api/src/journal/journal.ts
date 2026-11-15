@@ -157,14 +157,14 @@ export function createJournal(db: JournalDb, { tables }: JournalOptions): Journa
     const summary = { id: change.id, label: change.label };
     const verb = to === "before" ? "undo" : "redo";
     if (to === "before" && change.undoneAt) {
-      return { ok: false, reason: "already_undone", message: `"${change.label}" was already undone.` };
+      return { ok: false, reason: "already_undone", message: `“${change.label}” was already undone.` };
     }
 
     const rows = await tx.select().from(changeRows).where(eq(changeRows.changeId, change.id)).orderBy(asc(changeRows.seq));
     const net = netChanges(rows);
     for (const row of net) {
       if (!(await isStill(tx, row, opposite[to]))) {
-        throw new UndoConflict(`Can't ${verb} "${change.label}": something it changed was changed again since.`);
+        throw new UndoConflict(`Can't ${verb} “${change.label}”: something it changed was changed again since.`);
       }
     }
 

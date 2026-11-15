@@ -1,19 +1,21 @@
 import { type EntityType, type EntityValues, emptyEntityValues, parseEntityValues } from "@jobtracker/shared";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Check, type LucideIcon, X } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
+import { useResolvedType } from "../custom-fields/api";
 import { useCreateEntity } from "./api";
 import { EntityRecordView } from "./EntityDetailPage";
 import { useEntityDraft } from "./EntityFields";
 import type { SaveField } from "./EntityInlineField";
 import { listPath, newLabel, recordPath } from "./paths";
 
-export function EntityNewPage({ type, icon }: { type: EntityType; icon: LucideIcon }) {
+export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon: LucideIcon }) {
+  const type = useResolvedType(builtIn);
   const carried = useLocation({ select: (location) => location.state.entityDraft });
   const [initialEdits] = useState<EntityValues>(() => carried ?? {});
-  const [empty] = useState(() => emptyEntityValues(type));
+  const empty = useMemo(() => emptyEntityValues(type), [type]);
   const draft = useEntityDraft(type, type.fields, empty, initialEdits);
   const create = useCreateEntity(type);
   const navigate = useNavigate();

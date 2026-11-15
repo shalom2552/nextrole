@@ -140,7 +140,7 @@ test("rich-text fields take neither a role nor a list", () => {
   expect(type.fields).toHaveLength(4);
 });
 
-test("only date fields take a time; relation fields wait for their target (#12)", () => {
+test("only date fields take a time, and a built-in field cannot be a relation", () => {
   const type = defineEntityType({
     ...shapeBase,
     titleField: "roleTitle",
@@ -149,8 +149,8 @@ test("only date fields take a time; relation fields wait for their target (#12)"
       { key: "appliedAt", label: "Applied at", kind: "date", time: true },
       // @ts-expect-error a time on a non-date field
       { key: "salary", label: "Salary", kind: "number", time: true },
-      // @ts-expect-error a relation without its target
-      { key: "employer", label: "Employer", kind: "relation" },
+      // @ts-expect-error a relation is custom only
+      { key: "employer", label: "Employer", kind: "relation", target: "organizations", several: false },
     ],
     searchable: ["roleTitle"],
     recordPage: { facts: [] },

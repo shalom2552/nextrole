@@ -4,12 +4,20 @@ import { emptyFieldValue, parseFieldValue } from "./values.js";
 
 export type EntityValues = Record<string, unknown>;
 
-// One record as the api sends it. `values` holds every field by key, in its wire form (rich text as its document).
+// A record a relation field points at, as much as a chip needs.
+export interface RelatedRecord {
+  id: string;
+  title: string;
+}
+
+// One record as the api sends it. `values` holds every field by key, in its wire form (rich text as its document;
+// a relation as the id or ids it points at). `related` names those records by id; it is left out when there are none.
 export interface EntityRecord {
   id: string;
   createdAt: string;
   updatedAt: string;
   values: EntityValues;
+  related?: Record<string, RelatedRecord>;
 }
 
 export function emptyEntityValues(type: EntityType): EntityValues {

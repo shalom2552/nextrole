@@ -41,9 +41,13 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
           createRoute({
             getParentRoute: () => rootRoute,
             path: item.path,
-            beforeLoad: () => {
-              throw redirect({ to: item.pages?.[0].path, replace: true });
-            },
+            ...(item.index
+              ? { component: item.index }
+              : {
+                  beforeLoad: () => {
+                    throw redirect({ to: item.pages?.[0].path, replace: true });
+                  },
+                }),
           }),
         ]
       : [],

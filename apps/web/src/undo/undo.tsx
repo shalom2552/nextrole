@@ -41,21 +41,25 @@ interface UndoableMutationOptions<Data, Variables> {
   mutationFn: (variables: Variables) => Promise<Written<Data>>;
   onSuccess?: (data: Data) => unknown;
   undoable?: boolean | ((variables: Variables) => boolean);
+  // Names the change in the toast; null shows no toast, undefined keeps the api's label.
+  toastLabel?: (variables: Variables) => string | null | undefined;
 }
 
 export function useUndoableMutation<Data, Variables>({
   mutationFn,
   onSuccess,
   undoable = false,
+  toastLabel,
 }: UndoableMutationOptions<Data, Variables>) {
   const undo = useUndo();
   return useMutation({
     mutationFn,
     onSuccess: ({ data, change }, variables) => {
-      if (change) {
+      const named = toastLabel?.(variables);
+      if (change && named !== null) {
         const offersUndo = typeof undoable === "function" ? undoable(variables) : undoable;
         showToast(
-          change.label,
+          named ?? change.label,
           offersUndo
             ? {
                 action: (
@@ -127,7 +131,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
           unstyled: true,
           classNames: {
             toast:
-              "flex items-center gap-icon-label rounded-menu bg-popover px-toast-x py-toast-y font-sans text-toast text-popover-foreground shadow-lg",
+              "pointer-events-auto flex items-center gap-icon-label rounded-menu bg-popover px-toast-x py-toast-y font-sans text-toast text-popover-foreground shadow-lg",
             icon: "flex shrink-0",
             content: "min-w-0",
           },

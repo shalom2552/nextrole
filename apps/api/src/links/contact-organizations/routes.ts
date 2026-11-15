@@ -35,7 +35,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
   const { sides } = store;
 
   function quoted(side: LinkSideName, title: string) {
-    return `${sides[side].type.labels.singular} "${title}"`;
+    return `${sides[side].type.labels.singular} “${title}”`;
   }
 
   const titleOf = (side: LinkSideName, record: EntityRecord) => entityTitle(sides[side].type, record.values);

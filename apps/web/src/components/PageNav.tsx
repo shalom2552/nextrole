@@ -23,7 +23,7 @@ export function PageNav({ label, items, className }: PageNavProps) {
     <nav aria-label={label} className={className}>
       <ul className="flex h-bar items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] @rail-beside/main:h-auto @rail-beside/main:flex-col @rail-beside/main:items-stretch @rail-beside/main:overflow-visible">
         {items.map((item) => {
-          const current = pathname === item.to;
+          const current = pathname === item.to || pathname.startsWith(`${item.to}/`);
           const classes = cn(
             buttonVariants({ variant: "ghost" }),
             "h-nav-item shrink-0 gap-nav-gap rounded-item px-nav-item-x text-nav @rail-beside/main:w-full @rail-beside/main:justify-start",

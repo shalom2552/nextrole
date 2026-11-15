@@ -1,4 +1,4 @@
-import { type EntityType, emptyEntityValues } from "@jobtracker/shared";
+import { emptyEntityValues, type ResolvedEntityType } from "@jobtracker/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { EntityFields, useEntityDraft } from "./EntityFields";
 import { listPath, newPath, newLabel } from "./paths";
 
 interface CreateEntityDialogProps {
-  type: EntityType;
+  type: ResolvedEntityType;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -21,9 +21,9 @@ export function CreateEntityDialog({ type, open, onOpenChange }: CreateEntityDia
   );
 }
 
-function CreateEntityView({ type }: { type: EntityType }) {
+function CreateEntityView({ type }: { type: ResolvedEntityType }) {
   const fields = type.fields.filter(
-    (field) => field.key === type.titleField || field.kind === "singleOption" || field.kind === "multiOption",
+    (field) => !field.custom && field.quickCreate !== false && (field.key === type.titleField || field.kind === "singleOption" || field.kind === "multiOption"),
   );
   const [empty] = useState(() => emptyEntityValues(type));
   const draft = useEntityDraft(type, fields, empty);

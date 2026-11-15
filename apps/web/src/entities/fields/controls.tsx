@@ -4,6 +4,7 @@ import {
   type LabeledValue,
   optionListDefinition,
   parseFieldValue,
+  type RelatedRecord,
   type RichTextDoc,
   webAddress,
 } from "@jobtracker/shared";
@@ -20,7 +21,7 @@ import { LineInput } from "../../components/LineInput";
 import { RowDeleteButton } from "../../components/RowDeleteButton";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { inputName, nativeInput } from "../../components/native-input";
-import { useOptionList } from "../../option-lists/api";
+import { useListDefinition, useOptionList } from "../../option-lists/api";
 import { OptionPicker } from "../../option-lists/OptionPicker";
 import { bareUrl, contactHref } from "./href";
 
@@ -34,6 +35,7 @@ interface FieldControlProps<K extends DeclaredFieldKind> {
   describedBy?: string;
   inPlace?: boolean;
   recordId?: string;
+  related?: Record<string, RelatedRecord>;
   onChange: (value: unknown) => void;
   onCommit?: (value: unknown) => Promise<boolean>;
 }
@@ -232,9 +234,10 @@ export function PhoneControl(props: FieldControlProps<"phone">) {
 }
 
 export function SingleOptionControl({ id, field, value, placeholder, describedBy, onChange }: FieldControlProps<"singleOption">) {
+  const definition = useListDefinition(field.list);
   return (
     <OptionPicker
-      definition={optionListDefinition(field.list)}
+      definition={definition}
       id={id}
       label={field.label}
       placeholder={placeholder}
@@ -246,9 +249,10 @@ export function SingleOptionControl({ id, field, value, placeholder, describedBy
 }
 
 export function MultiOptionControl({ id, field, value, placeholder, describedBy, onChange }: FieldControlProps<"multiOption">) {
+  const definition = useListDefinition(field.list);
   return (
     <OptionPicker
-      definition={optionListDefinition(field.list)}
+      definition={definition}
       id={id}
       label={field.label}
       placeholder={placeholder}

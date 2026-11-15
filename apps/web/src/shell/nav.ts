@@ -7,6 +7,7 @@ export interface NavItem {
   icon: LucideIcon;
   page?: () => ReactElement;
   pages?: readonly [PageRoute, ...PageRoute[]];
+  index?: () => ReactElement;
   phoneTab?: boolean;
 }
 

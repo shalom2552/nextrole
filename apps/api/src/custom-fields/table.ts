@@ -1,0 +1,20 @@
+import { sql } from "drizzle-orm";
+import { boolean, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { baseColumns } from "../db/columns.js";
+import { userLists } from "../option-lists/user-tables.js";
+
+export const customFieldDefinitions = pgTable(
+  "custom_field_definitions",
+  {
+    ...baseColumns(),
+    entityType: text("entity_type").notNull(),
+    label: text("label").notNull(),
+    position: integer("position").notNull(),
+    showInTable: boolean("show_in_table").notNull().default(false),
+    kind: text("kind").notNull(),
+    settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
+    // The user list in `settings.list`, kept as a key too so no undo or delete can leave the field without its list.
+    userListId: uuid("user_list_id").references(() => userLists.id),
+  },
+  (table) => [uniqueIndex("custom_field_definitions_label_unique").on(table.entityType, sql`lower(${table.label})`)],
+);

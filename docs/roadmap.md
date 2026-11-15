@@ -34,7 +34,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #11 Contacts
 - [x] #12 Relation picker and dated Contact-Organization links
 - [x] #65 @mentions and backlinks
-- [ ] #66 Custom fields
+- [x] #66 Custom fields
 - [ ] #13 List toolkit: search and sort
 - [ ] #14 List toolkit: filter and group
 - [ ] #15 List toolkit: saved views

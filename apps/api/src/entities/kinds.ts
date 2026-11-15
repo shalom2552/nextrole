@@ -2,7 +2,7 @@ import type { DeclaredFieldKind, FieldDefinition, FieldOfKind, RichText } from "
 import { ilike, type SQL, sql } from "drizzle-orm";
 import { boolean, date, doublePrecision, type PgColumn, type PgColumnBuilderBase, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { snakeCase } from "../db/columns.js";
-import type { ListsContext } from "../option-lists/parts.js";
+import { builtInOptions, type ListsContext } from "../option-lists/parts.js";
 import { richTextColumns, richTextTextKey, richTextValues } from "../rich-text/columns.js";
 import type { EntityTables } from "./table.js";
 
@@ -75,11 +75,11 @@ export const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
   checkbox: { columns: (field) => ({ [field.key]: boolean(snakeCase(field.key)).notNull().default(false) }), ...asIs, match: null },
   singleOption: {
     columns: (field, { lists }) => ({
-      [field.key]: uuid(`${snakeCase(field.key)}_id`).references(() => lists[field.list].table.id),
+      [field.key]: uuid(`${snakeCase(field.key)}_id`).references(() => builtInOptions(lists, field.list).id),
     }),
     ...asIs,
     match: (field, { tables, lists }, pattern) => {
-      const options = lists[field.list].table;
+      const options = builtInOptions(lists, field.list);
       return sql`${column(tables, field.key)} in (select ${options.id} from ${options} where ${ilike(options.name, pattern)})`;
     },
   },
@@ -90,9 +90,16 @@ export const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
     read: (field, row) => row[field.key] ?? [],
     match: (field, { tables, lists }, pattern) => {
       const link = tables.link(field.key);
-      const options = lists[field.list].table;
+      const options = builtInOptions(lists, field.list);
       return sql`exists (select 1 from ${link} join ${options} on ${options.id} = ${link.optionId} where ${link.recordId} = ${tables.table.id} and ${ilike(options.name, pattern)})`;
     },
+  },
+  // Custom only: the record ids sit in its `custom` JSONB, so a type has no column to declare (see `Relations`).
+  relation: {
+    columns: () => ({}),
+    write: () => ({}),
+    read: (field, row) => row[field.key] ?? (field.several ? [] : null),
+    match: null,
   },
   // Kept in the type's value table for the field (see `labeledValueTable`); the store reads and writes the entries.
   labeledValues: {

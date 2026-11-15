@@ -3,6 +3,8 @@ import { createTestApp, type TestApp } from "../test-app.js";
 
 const otherDefaults = {
   organizationKindsColor: false,
+  companySizesColor: false,
+  industriesColor: false,
   locationsColor: false,
   contactKindsColor: false,
   contactMethodKindsColor: false,
@@ -93,7 +95,7 @@ test("undoing a change twice is refused", async () => {
   const again = await testApp.app.inject({ method: "POST", url });
 
   expect(again.statusCode).toBe(409);
-  expect(again.json()).toEqual({ message: '"Changed Accent color" was already undone.' });
+  expect(again.json()).toEqual({ message: '“Changed Accent color” was already undone.' });
 });
 
 test("undoing an unknown change is not found", async () => {

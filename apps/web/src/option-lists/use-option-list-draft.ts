@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { fetchOptionUsages, optionListKey, useAddOption, useOptionList, useSaveOptionList } from "./api";
 import { useListColored, useOptionHex } from "./colors";
-import type { ReplacementCandidate } from "./DeleteOptionDialog";
+import type { DeleteChoice, ReplacementCandidate } from "./DeleteOptionDialog";
 
 export interface OptionRow extends Option {
   adding?: boolean;
@@ -18,11 +18,12 @@ interface Pending {
   preview: (rows: OptionRow[]) => OptionRow[];
 }
 
-function toSave(options: readonly Option[], deleted: string[] = [], replacements: Record<string, string> = {}): OptionListSave {
-  return { options: options.map(({ id, name, color, extras }) => ({ id, name, color, extras })), deleted, replacements };
+function toSave(options: readonly Option[], deleted: string[] = [], replacements: Record<string, string> = {}, cleared: string[] = []): OptionListSave {
+  const kept = options.map(({ id, name, color, extras }) => ({ id, name, color, extras }));
+  return cleared.length > 0 ? { options: kept, deleted, replacements, cleared } : { options: kept, deleted, replacements };
 }
 
-const messageOf = (failure: unknown) => (failure instanceof Error ? failure.message : "Could not save.");
+const messageOf = (failure: unknown) => (failure instanceof Error ? failure.message : "Couldn't save.");
 
 // A list as its editor shows it: the saved list with every edit applied the moment it is made. Each edit (add, rename,
 // color, extra, reorder, delete) is its own save and undo step. Saves go one at a time, each built on the list as the
@@ -36,7 +37,7 @@ export function useOptionListDraft(definition: OptionListDefinition) {
   const colored = useListColored(definition);
   const [pending, setPending] = useState<Pending[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<{ option: Option; usages: number } | null>(null);
+  const [deleting, setDeleting] = useState<{ option: Option; usages: number; clearable: boolean } | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const nextKey = useRef(0);
 
@@ -83,17 +84,19 @@ export function useOptionListDraft(definition: OptionListDefinition) {
     void report(enqueue(sort, (options) => saveList.mutateAsync(toSave(sort(options)))));
   }
 
-  function drop(id: string, replacement?: string) {
+  function drop(id: string, choice?: DeleteChoice) {
     const without = <O extends Option>(options: O[]) => options.filter((option) => option.id !== id);
-    void report(enqueue(without, (options) => saveList.mutateAsync(toSave(without(options), [id], replacement ? { [id]: replacement } : {}))));
+    const replacements = choice?.replacement ? { [id]: choice.replacement } : {};
+    const cleared = choice?.clear ? [id] : [];
+    void report(enqueue(without, (options) => saveList.mutateAsync(toSave(without(options), [id], replacements, cleared))));
   }
 
   async function remove(option: Option) {
     setError(null);
     try {
-      const usages = await fetchOptionUsages(definition, option.id);
-      if (usages === 0) drop(option.id);
-      else setDeleting({ option, usages });
+      const { count, clearable } = await fetchOptionUsages(definition, option.id);
+      if (count === 0) drop(option.id);
+      else setDeleting({ option, usages: count, clearable });
     } catch (failure) {
       setError(messageOf(failure));
     }
@@ -103,7 +106,7 @@ export function useOptionListDraft(definition: OptionListDefinition) {
     const name = parseOptionName(definition, { name: input });
     if (!name.ok) return Promise.resolve(name.message);
     if (rows.some((row) => row.name.toLowerCase() === name.value.toLowerCase())) {
-      return Promise.resolve(`A ${definition.labels.singular.toLowerCase()} named "${name.value}" exists.`);
+      return Promise.resolve(`A ${definition.labels.singular.toLowerCase()} named “${name.value}” exists.`);
     }
     const row: OptionRow = { id: `adding-${nextKey.current + 1}`, name: name.value, position: rows.length, color: "", extras: {}, adding: true };
     return enqueue(
@@ -131,9 +134,9 @@ export function useOptionListDraft(definition: OptionListDefinition) {
     remove,
     add,
     cancelDelete: () => setDeleting(null),
-    confirmDelete: (replacement: string) => {
+    confirmDelete: (choice: DeleteChoice) => {
       if (!deleting) return;
-      drop(deleting.option.id, replacement);
+      drop(deleting.option.id, choice);
       setDeleting(null);
     },
   };

@@ -1,8 +1,9 @@
 import type { EntityRecord, Option } from "@jobtracker/shared";
+import { eq } from "drizzle-orm";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { baseColumns } from "../db/columns.js";
-import { organizations } from "../db/schema.js";
+import { customFieldDefinitions, locations, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -34,6 +35,7 @@ beforeEach(async () => {
   await withoutJournal(testApp.database.db, async (tx) => {
     await tx.delete(badges);
     await tx.delete(organizations);
+    await tx.delete(customFieldDefinitions);
   });
 });
 
@@ -74,7 +76,7 @@ test("creating an Organization stores every field and is one undoable change", a
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
-  expect(change).toEqual({ id: expect.any(String), label: 'Added Organization "Acme"' });
+  expect(change).toEqual({ id: expect.any(String), label: 'Added Organization “Acme”' });
   expect(data).toEqual({
     id: expect.any(String),
     createdAt: expect.any(String),
@@ -82,6 +84,8 @@ test("creating an Organization stores every field and is one undoable change", a
     values: {
       name: "Acme",
       kind: kindId("Recruiting agency"),
+      industry: null,
+      size: null,
       website: "https://acme.com",
       linkedin: null,
       location: telAviv,
@@ -128,7 +132,7 @@ test("an edit changes only the fields it names, kind included, and undoes in one
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
-  expect(change.label).toBe('Edited Organization "Acme Ltd"');
+  expect(change.label).toBe('Edited Organization “Acme Ltd”');
   expect(data.values).toMatchObject({ name: "Acme Ltd", kind: kindId("Course"), location: haifa });
 
   await request("POST", `/api/changes/${change.id}/undo`);
@@ -141,7 +145,7 @@ test("deleting an Organization removes it; undo brings it back", async () => {
   const response = await request("DELETE", `/api/entities/organizations/${acme.id}`);
 
   expect(response.statusCode).toBe(200);
-  expect(response.json().change.label).toBe('Deleted Organization "Acme"');
+  expect(response.json().change.label).toBe('Deleted Organization “Acme”');
   expect((await get(acme.id)).statusCode).toBe(404);
 
   await request("POST", `/api/changes/${response.json().change.id}/undo`);
@@ -174,4 +178,94 @@ test("unknown kinds and records are not found", async () => {
   expect((await get("not-an-id")).json()).toEqual({ message: "There is no such Organization." });
   expect((await request("PATCH", "/api/entities/organizations/0190a1b2-0000-7000-8000-000000000001", { name: "X" })).statusCode).toBe(404);
   expect((await request("DELETE", "/api/entities/organizations/0190a1b2-0000-7000-8000-000000000001")).statusCode).toBe(404);
+});
+
+async function addField(field: object): Promise<string> {
+  const response = await request("POST", "/api/custom-fields", { entityType: "organizations", ...field });
+  expect(response.statusCode).toBe(200);
+  return response.json().data.id;
+}
+
+async function storedCustom(id: string) {
+  const [row] = await testApp.database.db.select({ custom: organizations.custom }).from(organizations).where(eq(organizations.id, id));
+  return row?.custom;
+}
+
+test("custom values are written and read by field id, empty ones as the kind's empty value", async () => {
+  const size = await addField({ label: "Headcount", kind: "number" });
+  const remote = await addField({ label: "Remote", kind: "checkbox" });
+  const city = await addField({ label: "City", kind: "list", list: "locations" });
+  const cities = await addField({ label: "Cities", kind: "list", list: "locations", several: true });
+  const motto = await addField({ label: "Motto", kind: "text" });
+
+  const acme = await create({ name: "Acme", [size]: 40, [remote]: true, [city]: haifa, [cities]: [telAviv, haifa] });
+
+  expect(acme.values).toMatchObject({ [size]: 40, [remote]: true, [city]: haifa, [cities]: [telAviv, haifa], [motto]: null });
+  expect(await storedCustom(acme.id)).toEqual({ [size]: 40, [remote]: true, [city]: haifa, [cities]: [telAviv, haifa] });
+  expect((await get(acme.id)).json()).toEqual(acme);
+  expect((await request("GET", "/api/entities/organizations")).json()).toEqual([acme]);
+});
+
+test("a patch merges custom values, clearing one removes its key, and undo restores it", async () => {
+  const size = await addField({ label: "Headcount", kind: "number" });
+  const motto = await addField({ label: "Motto", kind: "text" });
+  const remote = await addField({ label: "Remote", kind: "checkbox" });
+  const acme = await create({ name: "Acme", [size]: 40, [motto]: "Ship it", [remote]: true });
+
+  const merged = await request("PATCH", `/api/entities/organizations/${acme.id}`, { [size]: 50 });
+  expect(merged.json().data.values).toMatchObject({ [size]: 50, [motto]: "Ship it", [remote]: true });
+  expect(await storedCustom(acme.id)).toEqual({ [size]: 50, [motto]: "Ship it", [remote]: true });
+
+  const cleared = await request("PATCH", `/api/entities/organizations/${acme.id}`, { [motto]: "", [remote]: false });
+  expect(cleared.json().data.values).toMatchObject({ [size]: 50, [motto]: null, [remote]: false });
+  expect(await storedCustom(acme.id)).toEqual({ [size]: 50 });
+
+  await request("POST", `/api/changes/${cleared.json().change.id}/undo`);
+  expect(await storedCustom(acme.id)).toEqual({ [size]: 50, [motto]: "Ship it", [remote]: true });
+});
+
+test("custom multi option values come back in option order", async () => {
+  const cities = await addField({ label: "Cities", kind: "list", list: "locations", several: true });
+
+  const acme = await create({ name: "Acme", [cities]: [haifa, telAviv] });
+
+  expect(acme.values[cities]).toEqual([telAviv, haifa]);
+  expect((await get(acme.id)).json().values[cities]).toEqual([telAviv, haifa]);
+});
+
+test("a custom number outside its range is refused", async () => {
+  const size = await addField({ label: "Headcount", kind: "number", min: 1, max: 10 });
+
+  const response = await request("POST", "/api/entities/organizations", { name: "Acme", [size]: 11 });
+
+  expect(response.statusCode).toBe(400);
+  expect(response.json().errors).toEqual({ [size]: "Headcount must be between 1 and 10." });
+});
+
+test("a custom list value naming an unknown or deleted option is refused like a built-in one", async () => {
+  const city = await addField({ label: "City", kind: "list", list: "locations" });
+  const cities = await addField({ label: "Cities", kind: "list", list: "locations", several: true });
+  const eilat = (await request("POST", "/api/option-lists/locations", { name: "Eilat" })).json().data.id;
+  await withoutJournal(testApp.database.db, (tx) => tx.delete(locations).where(eq(locations.id, eilat)));
+  const acme = await create({ name: "Acme" });
+  const gone = { message: "An option was deleted since this page was loaded. Reload and try again." };
+
+  const unknown = await request("POST", "/api/entities/organizations", { name: "Beta", [city]: "0190a1b2-0000-7000-8000-000000000001" });
+  const deleted = await request("PATCH", `/api/entities/organizations/${acme.id}`, { [cities]: [haifa, eilat] });
+
+  expect([unknown.statusCode, unknown.json()]).toEqual([409, gone]);
+  expect([deleted.statusCode, deleted.json()]).toEqual([409, gone]);
+  expect(await storedCustom(acme.id)).toEqual({});
+});
+
+test("a patch naming a deleted custom field is refused as stale", async () => {
+  const motto = await addField({ label: "Motto", kind: "text" });
+  const acme = await create({ name: "Acme", [motto]: "Ship it" });
+  await request("DELETE", `/api/custom-fields/${motto}`);
+
+  const response = await request("PATCH", `/api/entities/organizations/${acme.id}`, { [motto]: "Again" });
+
+  expect(response.statusCode).toBe(409);
+  expect(response.json()).toEqual({ message: "A field was deleted or changed since this page was loaded. Reload and try again." });
+  expect((await get(acme.id)).json().values).not.toHaveProperty(motto);
 });

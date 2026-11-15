@@ -1,0 +1,129 @@
+import { entityTypes, optionLists } from "@jobtracker/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
+import { UndoProvider } from "../undo/undo";
+import { fakeCustomFieldsApi, testCustomField } from "./fake-api";
+import { FieldRows, type OpenedField } from "./FieldRows";
+
+let api: ReturnType<typeof fakeCustomFieldsApi>;
+const onOpen = vi.fn<(field: OpenedField) => void>();
+const organizations = entityTypes[0];
+
+beforeEach(() => {
+  const options = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
+  api = fakeCustomFieldsApi(
+    [
+      { ...testCustomField(0, { entityType: "organizations", label: "Salary range", kind: "text" }), filled: 4 },
+      testCustomField(1, { entityType: "organizations", label: "Excitement", kind: "number", min: null, max: null, showInTable: true }),
+      testCustomField(3, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false }),
+      testCustomField(2, { entityType: "contacts", label: "Birthday", kind: "date", time: false }),
+    ],
+    options.fetch,
+  );
+  vi.stubGlobal("fetch", api.fetch);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  onOpen.mockClear();
+});
+
+async function renderRows() {
+  const router = createRouter({ routeTree: createRootRoute({ component: () => <FieldRows type={organizations} onOpen={onOpen} /> }), history: createMemoryHistory() });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <UndoProvider>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("button", { name: "Work mode" });
+}
+
+const names = () => screen.getAllByRole("listitem").filter((item) => item.tagName === "LI" && !item.hasAttribute("data-sonner-toast")).map((item) => within(item).getByRole("button", { name: /^(?!Move|Built-in)/ }).textContent);
+
+test("built-in fields come first, locked, then the custom ones in order, with no header row", async () => {
+  await renderRows();
+
+  expect(names()).toEqual(["Name", "Kind", "Industry", "Size", "Website", "LinkedIn page", "Location", "Notes", "Salary range", "Excitement", "Work mode"]);
+  expect(screen.getAllByRole("button", { name: "Built-in" })).toHaveLength(organizations.fields.length);
+  expect(screen.getAllByRole("button", { name: /^Move / })).toHaveLength(3);
+  expect(screen.queryByText("Values")).toBeNull();
+});
+
+test("a row shows its kind, filled count and a quiet column icon", async () => {
+  await renderRows();
+
+  const [salary, excitement, workMode] = screen.getAllByRole("listitem").slice(-3) as HTMLElement[];
+  expect(within(salary as HTMLElement).getByText("Text")).toBeDefined();
+  expect(within(salary as HTMLElement).getByText("4 filled")).toBeDefined();
+  expect(within(salary as HTMLElement).queryByRole("img", { name: "Shown in table" })).toBeNull();
+  expect(within(excitement as HTMLElement).getByRole("img", { name: "Shown in table" })).toBeDefined();
+  expect(within(workMode as HTMLElement).getByText("Select: Locations")).toBeDefined();
+});
+
+test("built-in rows name their kind, a list with its list", async () => {
+  await renderRows();
+
+  const kind = screen.getAllByRole("listitem")[1] as HTMLElement;
+  expect(within(kind).getByText("Select: Organization kinds")).toBeDefined();
+  expect(within(screen.getAllByRole("listitem")[4] as HTMLElement).getByText("URL")).toBeDefined();
+});
+
+test("clicking a row opens its field", async () => {
+  await renderRows();
+
+  fireEvent.click(screen.getByRole("button", { name: "Excitement" }));
+  fireEvent.click(screen.getByRole("button", { name: "Name" }));
+
+  expect(onOpen.mock.calls.map(([field]) => field.label)).toEqual(["Excitement", "Name"]);
+});
+
+test("dragging a custom row's handle reorders the type's custom fields", async () => {
+  await renderRows();
+  // jsdom has no layout: give each row a 40px slot so the keyboard drag has somewhere to move.
+  const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const index = this.tagName === "LI" ? [...(this.parentElement?.children ?? [])].indexOf(this) : 0;
+    return { x: 0, y: index * 40, top: index * 40, bottom: index * 40 + 40, left: 0, right: 200, width: 200, height: 40, toJSON: () => ({}) };
+  });
+  const handle = screen.getByRole("button", { name: "Move Salary range" });
+  handle.focus();
+  const press = async (code: string) => {
+    fireEvent.keyDown(handle, { code });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  };
+  await press("Space");
+  await press("ArrowDown");
+  await press("Space");
+
+  await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/custom-fields/order", expect.objectContaining({ method: "PUT" })));
+  rect.mockRestore();
+  const sent = api.fetch.mock.calls.find(([url]) => url === "/api/custom-fields/order")?.[1];
+  expect(JSON.parse(String(sent?.body)).ids).toEqual([testId(901), testId(900), testId(903)]);
+  await waitFor(() => expect(names().slice(-3)).toEqual(["Excitement", "Salary range", "Work mode"]));
+});
+
+test("a failed load shows the message with Retry and keeps the built-in rows", async () => {
+  api.fetch.mockImplementationOnce(async () => Response.json({ message: "Down." }, { status: 500 }));
+  const router = createRouter({ routeTree: createRootRoute({ component: () => <FieldRows type={organizations} onOpen={onOpen} /> }), history: createMemoryHistory() });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <UndoProvider>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toContain("Retry");
+  expect(screen.getByRole("button", { name: "Name" })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("button", { name: "Work mode" })).toBeDefined();
+});

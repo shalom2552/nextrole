@@ -93,7 +93,12 @@ function parseSave(definition: OptionListDefinition, input: unknown): OptionList
     if (!isUuid(to) || !ids.has(to)) throw new Invalid("A replacement must be an option that stays.");
     replacements[from] = to;
   }
-  return { options, deleted, replacements };
+  const cleared = input.cleared === undefined ? [] : parseIds(input.cleared);
+  for (const id of cleared) {
+    if (!deleted.includes(id)) throw new Invalid("Only a deleted option can be cleared.");
+    if (replacements[id]) throw new Invalid("An option is either replaced or cleared.");
+  }
+  return cleared.length > 0 ? { options, deleted, replacements, cleared } : { options, deleted, replacements };
 }
 
 function attempt<T>(parse: () => T): ParseResult<T> {

@@ -3,6 +3,8 @@ import { createTestApp, type TestApp } from "../test-app.js";
 
 const otherDefaults = {
   organizationKindsColor: false,
+  companySizesColor: false,
+  industriesColor: false,
   locationsColor: false,
   contactKindsColor: false,
   contactMethodKindsColor: false,

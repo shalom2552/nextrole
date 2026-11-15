@@ -25,6 +25,7 @@ import {
   TextControl,
   UrlControl,
 } from "./controls";
+import { RelationCell, RelationControl, sameRecords } from "./relation";
 
 interface WebKindPart<K extends DeclaredFieldKind> {
   Control: FieldControl<K>;
@@ -63,6 +64,7 @@ export const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   phone: { Control: PhoneControl, saveOn: "commit", list: { Cell: ContactCell, minWidth: 120 }, wide: false, equals: sameJson },
   singleOption: { Control: SingleOptionControl, saveOn: "change", list: { Cell: OptionCell, minWidth: 120 }, wide: false, equals: sameJson },
   multiOption: { Control: MultiOptionControl, saveOn: "change", list: { Cell: OptionCell, minWidth: 140 }, wide: false, equals: sameSet },
+  relation: { Control: RelationControl, saveOn: "change", list: { Cell: RelationCell, minWidth: 140 }, wide: false, equals: sameRecords },
   labeledValues: { Control: LabeledValuesControl, saveOn: "commit", list: null, wide: true, equals: sameJson },
 };
 

@@ -106,7 +106,7 @@ test("a name not in a long list can be created on the spot and is selected", asy
   fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "Hybrid" } });
   fireEvent.click(await screen.findByRole("option", { name: "Create “Hybrid”" }));
 
-  expect(await screen.findByText('Added "Hybrid"')).toBeDefined();
+  expect(await screen.findByText('Added “Hybrid”')).toBeDefined();
   expect(api.lists.cities?.map((option) => option.name)).toEqual([...cityNames, "Hybrid"]);
   expect((await screen.findByRole("combobox", { name: "City" })).textContent).toContain("Hybrid");
 });
@@ -205,16 +205,17 @@ test("the menu lists the options by name, the chosen ones checked, then the Edit
   expect(screen.getByRole("combobox", { name: "Work modes" }).textContent).toBe("Office");
 });
 
-test("a short list is a plain menu, with no search field and no create row", async () => {
+test("a short list also has the search field, so a choice can be created", async () => {
   renderInApp(SinglePicker);
 
   await open("Work mode");
+  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "Hybrid" } });
 
-  expect(screen.queryByPlaceholderText("Search or create")).toBeNull();
+  expect(await screen.findByRole("option", { name: "Create “Hybrid”" })).toBeDefined();
   expect(screen.getByRole("button", { name: "Edit list" })).toBeDefined();
 });
 
-test("a list of seven or more shows the search field on top of the options", async () => {
+test("the search field sits on top of the options", async () => {
   renderInApp(LongPicker);
 
   const list = await open("City");

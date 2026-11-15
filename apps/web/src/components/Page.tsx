@@ -8,9 +8,18 @@ import { appName } from "@/lib/app-name";
 import { cn } from "@/lib/utils";
 import { type Action, Actions } from "./Actions";
 import { PageNav, type PageNavProps } from "./PageNav";
+import { useBelowRail } from "../hooks/use-below";
 import { sectionAnchor } from "./section-anchor";
 
-type PageLayout = { layout: "collection" | "record"; nav?: never } | { layout: "config"; nav: Omit<PageNavProps, "className"> };
+type PageLayout =
+  | { layout: "collection" | "record"; nav?: never; section?: never }
+  | { layout: "config"; nav: Omit<PageNavProps, "className">; section: ConfigSection };
+
+// Below `rail-beside` a config page's sections open from an index page (`SectionIndex`): each one has a back arrow to it.
+export interface ConfigSection {
+  title: string;
+  index: string;
+}
 
 export interface PageParent {
   to: string;
@@ -30,7 +39,12 @@ const record =
   "mx-auto flex w-full max-w-column flex-col gap-sections px-record-phone-x pt-record-phone-y pb-record-phone-bottom md:px-record-x md:pt-record-y md:pb-record-bottom lg:max-w-record";
 const pageTitle = "min-w-0 truncate text-page-title";
 
-export function Page({ title, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
+export function Page({ title: pageTitleText, documentTitle, parent: given, actions = [], children, ...layout }: PageProps) {
+  const narrow = useBelowRail();
+  const indexed = layout.layout === "config" && narrow && layout.nav.items.length > 1;
+  const asSection = indexed;
+  const title = asSection ? layout.section.title : pageTitleText;
+  const parent = asSection ? { to: layout.section.index, label: pageTitleText } : given;
   const parentLabel = parent?.label;
   useEffect(() => {
     document.title = (documentTitle ? [documentTitle, appName] : [title, parentLabel, appName]).filter(Boolean).join(" - ");
@@ -52,10 +66,10 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
         // rail sits beside the sections when the main panel has the room, else above them. The sections hold no surface of
         // their own: the cards sit straight on the main panel.
         <div data-slot="config-page" className="flex w-full flex-1 flex-col @rail-beside/main:flex-row">
-          <PageNav
+          {!narrow && <PageNav
             {...layout.nav}
             className="sticky top-bar-clear z-10 shrink-0 border-b bg-background px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:border-b-0 @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y"
-          />
+          />}
           <div className="flex max-w-panel flex-1 flex-col gap-sections px-panel-x py-panel-y">
             {children}
           </div>

@@ -9,9 +9,13 @@ import { apiOptionListParts, optionListRegistrations } from "./option-lists/part
 import { optionListRoutes } from "./option-lists/routes.js";
 import { createOptionListStore, type OptionListRegistration } from "./option-lists/store.js";
 import { palette } from "./option-lists/palette.js";
+import { createUserListStore } from "./option-lists/user-lists.js";
+import { customFieldRoutes } from "./custom-fields/routes.js";
+import { createCustomFieldStore } from "./custom-fields/store.js";
 import { createReferences } from "./db/references.js";
 import { entityRegistrations } from "./entities/parts.js";
 import { entityRoutes } from "./entities/routes.js";
+import { createRelations } from "./entities/relations.js";
 import { createEntityStore, type EntityRegistration } from "./entities/store.js";
 import { contactOrganizationLinkRoutes } from "./links/contact-organizations/routes.js";
 import { createContactOrganizationLinkStore } from "./links/contact-organizations/store.js";
@@ -47,15 +51,18 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   const settings = createSettingsStore(database.db);
   const journal = createJournal(database.db, { tables: parts.tables });
   const references = createReferences(parts.tables);
-  const optionLists = parts.optionLists.map((registration) => createOptionListStore(registration, { palette, references }));
+  const optionLists = parts.optionLists.map((registration) => createOptionListStore(registration, { palette, references, entities: parts.entities }));
+  const userLists = createUserListStore({ palette, references, entities: parts.entities });
 
   app.register(settingsRoutes(settings, journal));
   app.register(journalRoutes(journal));
+  const relations = createRelations(parts.entities);
   const entityParts = parts.entities.map((registration) => {
     const ownTables = new Set<PgTable>(registration.ownTables);
     const store = createEntityStore(registration, {
       lists: apiOptionListParts,
       references: createReferences(parts.tables.filter((table) => !ownTables.has(table))),
+      relations,
     });
     return { registration, store };
   });
@@ -70,7 +77,8 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
     { lists: apiOptionListParts },
   );
 
-  app.register(optionListRoutes(database.db, optionLists, journal));
+  app.register(customFieldRoutes(database.db, createCustomFieldStore(parts.entities, apiOptionListParts), userLists, journal));
+  app.register(optionListRoutes(database.db, optionLists, userLists, journal));
   app.register(entityRoutes(database.db, entities, journal));
   app.register(contactOrganizationLinkRoutes(database.db, contactOrganizationLinks, journal));
   app.register(mentionRoutes(database.db, createMentionStore(entities)));

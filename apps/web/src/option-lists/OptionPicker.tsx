@@ -115,8 +115,7 @@ function PickerMenu(props: PickerMenuProps) {
 
   const selected = props.multiple ? props.value : props.value ? [props.value] : [];
   const typed = search.trim();
-  const searchable = options.length > searchFrom;
-  const canCreate = searchable && typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
+  const canCreate = typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
 
   function choose(id: string | null) {
     if (props.multiple) {
@@ -134,7 +133,7 @@ function PickerMenu(props: PickerMenuProps) {
       setSearch("");
       choose(data.id);
     } catch (failure) {
-      toast.error(failure instanceof Error ? failure.message : "Could not add it.");
+      toast.error(failure instanceof Error ? failure.message : "Couldn't add.");
     }
   }
 
@@ -145,18 +144,16 @@ function PickerMenu(props: PickerMenuProps) {
 
   return (
     <Command filter={matchesName} className="min-h-0 rounded-none! bg-transparent p-0">
-      {searchable && (
-        <PickerSearch
-          value={search}
-          onValueChange={setSearch}
-          name={inputName(definition.slug, "search")}
-          label={`Search ${label}`}
-          placeholder="Search or create"
-          touch={touch}
-        />
-      )}
+      <PickerSearch
+        value={search}
+        onValueChange={setSearch}
+        name={inputName(definition.slug, "search")}
+        label={`Search ${label}`}
+        placeholder="Search or create"
+        touch={touch}
+      />
       <CommandList className={cn("min-h-0 scroll-py-0", !touch && "max-h-picker-list")}>
-        {searchable && !canCreate && <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>}
+        {!canCreate && <CommandEmpty className="px-picker-item-x py-picker-x text-left text-menu-note text-faint">No matches</CommandEmpty>}
         {!props.multiple && search === "" && (
           <CommandItem value="none" data-checked={props.value === null} onSelect={() => choose(null)} className={item}>
             <span className="min-w-0 truncate text-faint">None</span>
@@ -199,5 +196,3 @@ function PickerMenu(props: PickerMenuProps) {
     </Command>
   );
 }
-
-const searchFrom = 6;

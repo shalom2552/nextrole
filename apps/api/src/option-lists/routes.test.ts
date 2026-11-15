@@ -1,9 +1,9 @@
 import { defineOptionList, defineSettings, type Option } from "@jobtracker/shared";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { baseColumns } from "../db/columns.js";
-import { contactKinds, contactMethodKinds, contactOrganizationLinks, organizationKinds, organizations, roles } from "../db/schema.js";
+import { companySizes, contactKinds, industries, customFieldDefinitions, locations, contactMethodKinds, contactOrganizationLinks, organizationKinds, organizations, roles } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 import { optionListTable } from "./table.js";
@@ -39,6 +39,11 @@ afterAll(async () => {
 beforeEach(async () => {
   await withoutJournal(testApp.database.db, async (tx) => {
     await tx.delete(jobs);
+    await tx.delete(customFieldDefinitions);
+    await tx.delete(organizations);
+    await tx.delete(companySizes);
+    await tx.delete(industries);
+    await tx.delete(locations);
     await tx.delete(modes);
     await tx.update(organizations).set({ kind: null });
     await tx.delete(organizationKinds);
@@ -58,10 +63,11 @@ async function list(slug: string): Promise<Option[]> {
 interface Deletes {
   deleted?: string[];
   replacements?: Record<string, string>;
+  cleared?: string[];
 }
 
-function save(slug: string, options: readonly object[], { deleted = [], replacements = {} }: Deletes = {}) {
-  return testApp.app.inject({ method: "PUT", url: `/api/option-lists/${slug}`, payload: { options, deleted, replacements } });
+function save(slug: string, options: readonly object[], { deleted = [], replacements = {}, cleared }: Deletes = {}) {
+  return testApp.app.inject({ method: "PUT", url: `/api/option-lists/${slug}`, payload: { options, deleted, replacements, cleared } });
 }
 
 function add(slug: string, name: string) {
@@ -110,7 +116,7 @@ test("a save reorders, renames, recolors, adds and deletes in one undoable chang
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
-  expect(change).toMatchObject({ label: 'Deleted "Gray"' });
+  expect(change).toMatchObject({ label: 'Deleted “Gray”' });
   expect(data[0]).toEqual({ id: red.id, name: "Crimson", color: "#dc2626", position: 0, extras: {} });
   expect(data.at(-1)).toMatchObject({ name: "Sand", color: "#d6c7a1", position: 12 });
   expect(data.map((option: Option) => option.name)).not.toContain("Gray");
@@ -130,7 +136,7 @@ test("a save is named by what it deletes, else as an edit of the list", async ()
   expect(renamed.json().change).toMatchObject({ label: "Edited Work modes" });
 
   const one = await save("work-modes", [{ ...remote, name: "Away" }, office], { deleted: [hybrid.id] });
-  expect(one.json().change).toMatchObject({ label: 'Deleted "Hybrid"' });
+  expect(one.json().change).toMatchObject({ label: 'Deleted “Hybrid”' });
 
   const two = await save("work-modes", [], { deleted: [remote.id, office.id] });
   expect(two.json().change).toMatchObject({ label: "Deleted 2 work modes" });
@@ -183,7 +189,7 @@ test("a quick-add appends the option with the next Palette color and default ext
   expect(response.statusCode).toBe(200);
   expect(response.json()).toMatchObject({
     data: { name: "Remote", color: color("Gray").id, position: 0, extras: { onSite: false } },
-    change: { label: 'Added "Remote"' },
+    change: { label: 'Added “Remote”' },
   });
   expect(await addMode("Office")).toMatchObject({ color: color("Red").id, position: 1 });
 });
@@ -194,7 +200,7 @@ test("a quick-add of an existing name is refused, ignoring case", async () => {
   const response = await add("work-modes", "remote");
 
   expect(response.statusCode).toBe(409);
-  expect(response.json()).toEqual({ message: 'A work mode named "remote" exists.' });
+  expect(response.json()).toEqual({ message: 'A work mode named “remote” exists.' });
 });
 
 test("usages count the records that use an option", async () => {
@@ -204,7 +210,7 @@ test("usages count the records that use an option", async () => {
 
   const response = await testApp.app.inject({ method: "GET", url: `/api/option-lists/work-modes/${remote.id}/usages` });
 
-  expect(response.json()).toEqual({ count: 2 });
+  expect(response.json()).toEqual({ count: 2, clearable: true });
 });
 
 test("deleting an option in use needs a replacement, which takes its records", async () => {
@@ -214,7 +220,7 @@ test("deleting an option in use needs a replacement, which takes its records", a
 
   const refused = await save("work-modes", [office], { deleted: [remote.id] });
   expect(refused.statusCode).toBe(409);
-  expect(refused.json()).toEqual({ message: 'Work mode "Remote" is used by 1 record. Choose what replaces it.' });
+  expect(refused.json()).toEqual({ message: 'Work mode “Remote” is used by 1 record. Choose what replaces it.' });
 
   const response = await save("work-modes", [office], { deleted: [remote.id], replacements: { [remote.id]: office.id } });
   expect(response.statusCode).toBe(200);
@@ -244,4 +250,124 @@ test("a list option must use a color that is in the Palette", async () => {
 
   expect(response.statusCode).toBe(409);
   expect(response.json()).toEqual({ message: "A color was deleted from the Palette since this list was loaded. Reload and try again." });
+});
+
+async function customSetup(several: boolean) {
+  const field = await testApp.app.inject({
+    method: "POST",
+    url: "/api/custom-fields",
+    payload: { entityType: "organizations", label: "Where", kind: "list", list: "locations", several },
+  });
+  const fieldId: string = field.json().data.id;
+  const place = async (name: string): Promise<Option> =>
+    (await testApp.app.inject({ method: "POST", url: "/api/option-lists/locations", payload: { name } })).json().data;
+  const create = async (name: string, value: unknown) =>
+    (await testApp.app.inject({ method: "POST", url: "/api/entities/organizations", payload: { name, [fieldId]: value } })).json().data.id as string;
+  return { fieldId, place, create };
+}
+
+async function stored(id: string) {
+  const [row] = await testApp.database.db.select().from(organizations).where(eq(organizations.id, id));
+  return row;
+}
+
+test("custom list usages are counted and a delete needs a replacement", async () => {
+  const { place, create } = await customSetup(false);
+  const rome = await place("Rome 1");
+  await create("A", rome.id);
+
+  const usages = await testApp.app.inject({ method: "GET", url: `/api/option-lists/locations/${rome.id}/usages` });
+  expect(usages.json()).toEqual({ count: 1, clearable: true });
+
+  const refused = await save("locations", [], { deleted: [rome.id] });
+  expect(refused.statusCode).toBe(409);
+});
+
+test("deleting a used option replaces it in custom values without touching updatedAt, and undo restores it", async () => {
+  const { fieldId, place, create } = await customSetup(false);
+  const rome = await place("Rome 2");
+  const oslo = await place("Oslo 2");
+  const id = await create("A", rome.id);
+  const before = (await stored(id))?.updatedAt;
+
+  const response = await save("locations", [oslo], { deleted: [rome.id], replacements: { [rome.id]: oslo.id } });
+  expect(response.statusCode).toBe(200);
+  const row = await stored(id);
+  expect(row?.custom).toEqual({ [fieldId]: oslo.id });
+  expect(row?.updatedAt).toEqual(before);
+
+  const undo = await testApp.app.inject({ method: "POST", url: `/api/changes/${response.json().change.id}/undo` });
+  expect(undo.statusCode).toBe(200);
+  expect((await stored(id))?.custom).toEqual({ [fieldId]: rome.id });
+});
+
+test("replacing in a multi custom value leaves no duplicate", async () => {
+  const { fieldId, place, create } = await customSetup(true);
+  const rome = await place("Rome 3");
+  const oslo = await place("Oslo 3");
+  const lima = await place("Lima 3");
+  const both = await create("Both", [rome.id, oslo.id, lima.id]);
+  const only = await create("Only", [rome.id]);
+
+  const options = (await list("locations")).filter((option) => option.id !== rome.id);
+  const response = await save("locations", options, { deleted: [rome.id], replacements: { [rome.id]: oslo.id } });
+
+  expect(response.statusCode).toBe(200);
+  expect((await stored(both))?.custom).toEqual({ [fieldId]: [oslo.id, lima.id] });
+  expect((await stored(only))?.custom).toEqual({ [fieldId]: [oslo.id] });
+});
+
+test("deleting an option in use can clear it from its records instead", async () => {
+  const remote = await addMode("Remote");
+  const office = await addMode("Office");
+  await addJob("A", remote.id);
+  await addJob("B", office.id);
+
+  const response = await save("work-modes", [office], { deleted: [remote.id], cleared: [remote.id] });
+
+  expect(response.statusCode).toBe(200);
+  expect(await testApp.database.db.select({ title: jobs.title, modeId: jobs.modeId }).from(jobs).orderBy(asc(jobs.title))).toEqual([
+    { title: "A", modeId: null },
+    { title: "B", modeId: office.id },
+  ]);
+
+  const undo = await testApp.app.inject({ method: "POST", url: `/api/changes/${response.json().change.id}/undo` });
+  expect(undo.statusCode).toBe(200);
+  expect(await testApp.database.db.select({ modeId: jobs.modeId }).from(jobs).where(eq(jobs.title, "A"))).toEqual([{ modeId: remote.id }]);
+});
+
+test("a cleared option must be deleted and not replaced", async () => {
+  const remote = await addMode("Remote");
+  const office = await addMode("Office");
+
+  const kept = await save("work-modes", [remote, office], { cleared: [remote.id] });
+  expect(kept.statusCode).toBe(400);
+
+  const both = await save("work-modes", [office], { deleted: [remote.id], cleared: [remote.id], replacements: { [remote.id]: office.id } });
+  expect(both.statusCode).toBe(400);
+});
+
+test("clearing drops the option from custom values, single and multi, and undo restores them", async () => {
+  const field = (several: boolean) =>
+    testApp.app.inject({ method: "POST", url: "/api/custom-fields", payload: { entityType: "organizations", label: several ? "Many" : "One", kind: "list", list: "industries", several } });
+  const oneId: string = (await field(false)).json().data.id;
+  const manyId: string = (await field(true)).json().data.id;
+  const pick = async (name: string): Promise<Option> =>
+    (await testApp.app.inject({ method: "POST", url: "/api/option-lists/industries", payload: { name } })).json().data;
+  const finance = await pick("Finance");
+  const retail = await pick("Retail");
+  const write = async (name: string, values: Record<string, unknown>) =>
+    (await testApp.app.inject({ method: "POST", url: "/api/entities/organizations", payload: { name, ...values } })).json().data.id as string;
+  const a = await write("A", { [oneId]: finance.id, [manyId]: [finance.id, retail.id] });
+  const b = await write("B", { [manyId]: [finance.id] });
+
+  const response = await save("industries", [retail], { deleted: [finance.id], cleared: [finance.id] });
+
+  expect(response.statusCode).toBe(200);
+  expect((await stored(a))?.custom).toEqual({ [manyId]: [retail.id] });
+  expect((await stored(b))?.custom).toEqual({});
+
+  await testApp.app.inject({ method: "POST", url: `/api/changes/${response.json().change.id}/undo` });
+  expect((await stored(a))?.custom).toEqual({ [oneId]: finance.id, [manyId]: [finance.id, retail.id] });
+  expect((await stored(b))?.custom).toEqual({ [manyId]: [finance.id] });
 });
