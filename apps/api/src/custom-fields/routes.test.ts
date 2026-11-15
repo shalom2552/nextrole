@@ -87,7 +87,6 @@ test("GET lists all fields or one type's, with filled counts", async () => {
   expect(all).toHaveLength(2);
   const mine = (await inject("GET", "/api/custom-fields?entityType=organizations")).json();
   expect(mine).toMatchObject([{ id: size.id, filled: 1 }]);
-  expect((await inject("GET", "/api/custom-fields?entityType=nope")).statusCode).toBe(404);
 });
 
 test("a checkbox counts as filled only when checked", async () => {
@@ -347,7 +346,7 @@ test("reorder needs a record type and a list of field ids", async () => {
   }
 });
 
-test.fails("2.3: listing fields of an unknown record type is a bad request, like creating one", async () => {
+test("listing fields of an unknown record type is a bad request, like creating one", async () => {
   expect((await inject("GET", "/api/custom-fields?entityType=nope")).statusCode).toBe(400);
 });
 

@@ -27,6 +27,7 @@ interface IdParams {
 }
 
 const gone = "This field was deleted. Reload the page.";
+const pickType = "Pick a record type.";
 
 class PatchInvalid extends Error {
   readonly errors: Partial<Record<string, string>>;
@@ -110,16 +111,14 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   return async (app: FastifyInstance) => {
     app.get<{ Querystring: { entityType?: string } }>("/api/custom-fields", { schema: queryOf("entityType") }, async (request, reply) => {
       const { entityType } = request.query;
-      if (entityType !== undefined && !entityTypeOf(entityType)) {
-        return reply.code(404).send({ message: "Record type not found." });
-      }
+      if (entityType !== undefined && !entityTypeOf(entityType)) return reply.code(400).send({ message: pickType });
       return store.withFilled(db, await store.list(db, entityType as EntitySlug | undefined));
     });
 
     app.post("/api/custom-fields", async (request, reply) => {
       const { entityType, ...draft } = (request.body ?? {}) as Record<string, unknown>;
       const type = entityTypeOf(entityType);
-      if (!type) return reply.code(400).send({ message: "Pick a record type.", errors: { entityType: "Pick a record type." } });
+      if (!type) return reply.code(400).send({ message: pickType, errors: { entityType: pickType } });
       const parsed = parseCustomFieldCreate(type, await store.list(db), draft);
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       return refusing(reply, async () => {
@@ -182,7 +181,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
     app.put("/api/custom-fields/order", async (request, reply) => {
       const body = (request.body ?? {}) as { entityType?: unknown; ids?: unknown };
       const type = entityTypeOf(body.entityType);
-      if (!type) return reply.code(400).send({ message: "Pick a record type." });
+      if (!type) return reply.code(400).send({ message: pickType });
       const { ids } = body;
       if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string" && isUuid(id))) {
         return reply.code(400).send({ message: "ids must be a list of field ids." });
