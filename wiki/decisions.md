@@ -249,17 +249,16 @@ Date: 2026-11-12 · Status: accepted
 - Why: the user found the shell buggy when resizing and wants the design's three levels. (user)
 - Rejected: each piece checking the window on its own, because the checks disagreed at the edges.
 
-## D62 Each Palette-colored Option list has a Color switch, off by default
+## D62 Option lists show their options as plain text; there is no Color switch
 Date: 2026-11-13 · Status: accepted
-- Off, options show as plain text and keep their stored color. Why: the design shows organization kinds as plain text; colored badges are for stages and tags. (user)
-- A built-in list's switch is a derived boolean setting. Why: the settings row is already journaled and typed. Rejected: a column on each list's table, because each would need its own journaled write path.
-- Rejected (2026-11-14): naming each switch from its list; the label stays "Color". (user)
+- Why: the design shows organization kinds as plain text; colored badges are for stages and tags. The per-list Color switch was removed on 2026-11-15: the user did not need it. (user)
+- Every option still stores a Palette color, so a list that logic needs colored (Stages, Tags) turns it on in its definition.
+- The Colors page stays for now; the user may remove it later. (user)
 
-## D65 Contacts keep fixed Email and Phone fields plus a Contact methods list
+## D65 Contacts keep fixed Email and Phone; every other way to reach one is a custom field
 Date: 2026-11-14 · Status: accepted
 - Why: the conventional phone-book shape; the user asked for Email and Phone fixed in code. (user)
-- The list is a generic field kind (`labeledValues`: an option plus a text value per row), so later types reuse it.
-- Rejected: an "Opens as" setting per method kind; a "primary" toggle, because the fixed Email and Phone are the primary ones. (user)
+- The Contact methods list and its field kind were removed on 2026-11-15: LinkedIn and websites are plain URL custom fields. (user)
 
 ## D66 A mention shows its record's live name, greys out when the record is deleted, and cannot create a record
 Date: 2026-11-14 · Status: accepted
@@ -279,7 +278,7 @@ Date: 2026-11-15 · Status: accepted
 Date: 2026-11-15 · Status: accepted
 - One Fields section with a switch between record types, each listing every field in record order, then Lists, then Colors. Why: every mature CRM checked starts from the record type; a nav entry per type would grow with every new type (2026-11-15). (user)
 - Users make their own Option lists, on the Lists section or from a field. (user)
-- Organizations' Website, LinkedIn page, Location, Size and Industry and Contacts' Location are built-in fields, the conventional choice in CRMs. (user)
+- Built-in fields are the core only: Organization Name, Kind, Location and About; Contact Name, Email, Phone and About. Everything else is a custom field the user adds (2026-11-15, reversing the wider built-in set). (user)
 - Deleting a list a field uses is blocked and names the fields.
 
 ## D69 A field's kind is called its "Type"; values are pressed to edit

@@ -6,7 +6,7 @@ _Kind: current. Cap: 80 lines._
 
 **Organization**: any org in the job hunt, with one kind in its Kind field, picked from the Organization kinds Option list (employer, academy/bootcamp, course, association, recruiting agency, ...). An Application is always at an Organization with a kind that can employ. (user) _Avoid_: Company (casual synonym for an employer only), org-type Contact.
 
-**Contact**: a person in the job-hunt network, with one or more kinds in its Kind field, picked from the Contact kinds Option list (friend, recruiter, HR, engineer, ...), with or without an Organization. Links to any number of Organizations, each with an optional Role from the Roles Option list. Always a person; the Contacts list is everyone, like a phone's contacts app. (user) _Avoid_: Person, Lead.
+**Contact**: a person in the job-hunt network, with or without an Organization. Built in: Name, Email, Phone and About; anything else (kind, LinkedIn, location) is a Custom field. Links to any number of Organizations, each with an optional Role from the Roles Option list. Always a person; the Contacts list is everyone, like a phone's contacts app. (user) _Avoid_: Person, Lead.
 
 **Stage**: a user-editable pipeline column an Application sits in (add, rename, reorder, color). (user) _Avoid_: Status, Column.
 
@@ -40,8 +40,6 @@ _Kind: current. Cap: 80 lines._
 
 **Project**: one of the user's own projects, kept as a reference to link and pitch: description, links, tags, Documents, talking points. Not managed: no status, to-dos or progress. (user) _Avoid_: Portfolio item.
 
-**Contact method**: a way to reach a Contact beyond Email and Phone: a kind from the Contact methods Option list (LinkedIn, WhatsApp, GitHub, ...) and a value. A Contact has any number. _Avoid_: Channel (that is a Source's), Link.
-
 **Source**: how an Application came about: a channel from an Option list (referral, LinkedIn, academy, agency, direct, meetup, ...) plus optionally the referring Contact and/or Organization. (user) _Avoid_: Channel (that is one part of a Source), Origin.
 
 **Option list**: a user-editable list of values a field picks from (Stages, Source channels, Organization kinds, Contact kinds, Interaction mediums, ...): add, rename, reorder, color, quick-add from any picker. (user) _Avoid_: Enum (fixed in code), Lookup, Dropdown.
@@ -50,7 +48,7 @@ _Kind: current. Cap: 80 lines._
 
 **Mention**: an @ reference to any record inside a rich-text field, shown with the record's current name and linking to it. The record it points at lists the mentioning records under "Mentioned in" (its backlinks). (user) _Avoid_: Tag, Link (a Link is a set relation between two records).
 
-**UI label**: where the UI word differs from the term: field kind is shown as "Type"; Option list type is "Select"; several is "Allow multiple". Code names never show as text (decisions D69, 2026-11-15). (user)
+**UI label**: where the UI word differs from the term: field kind is shown as "Type"; Option list type is "Select"; several is "Allow multiple"; a record's `notes` field is "About". Code names never show as text (decisions D69, 2026-11-15). (user)
 
 **Custom field**: a field the user adds to an entity type from the UI; works like a built-in field in forms, lists, views and export. (user) _Avoid_: Property, Attribute.
 
