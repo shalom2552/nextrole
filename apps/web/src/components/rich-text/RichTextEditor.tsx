@@ -17,6 +17,19 @@ interface RichTextEditorProps {
   placeholder?: string;
   className?: string;
   recordId?: string;
+  invalid?: boolean;
+  describedBy?: string;
+}
+
+function contentAttributes(label: string, invalid: boolean, describedBy: string | undefined): Record<string, string> {
+  return {
+    role: "textbox",
+    "aria-multiline": "true",
+    "aria-label": label,
+    class: richTextEditorContent,
+    ...(invalid && { "aria-invalid": "true" }),
+    ...(describedBy && { "aria-describedby": describedBy }),
+  };
 }
 
 function webExtensions(recordId: () => string | undefined) {
@@ -33,7 +46,7 @@ function webExtensions(recordId: () => string | undefined) {
   );
 }
 
-export function RichTextEditor({ label, value, onChange, placeholder, className, recordId }: RichTextEditorProps) {
+export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy }: RichTextEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const recordIdRef = useRef(recordId);
@@ -42,16 +55,13 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   const editor = useEditor({
     extensions: [...webExtensions(() => recordIdRef.current), Placeholder.configure({ placeholder })],
     content: value,
-    editorProps: {
-      attributes: {
-        role: "textbox",
-        "aria-multiline": "true",
-        "aria-label": label,
-        class: richTextEditorContent,
-      },
-    },
+    editorProps: { attributes: contentAttributes(label, invalid, describedBy) },
     onUpdate: ({ editor }) => onChangeRef.current(editor.isEmpty ? null : editor.getJSON()),
   });
+
+  useEffect(() => {
+    editor.setOptions({ editorProps: { attributes: contentAttributes(label, invalid, describedBy) } });
+  }, [editor, label, invalid, describedBy]);
 
   // A value that differs from the content came from outside (a refetch, an undo): show it.
   useEffect(() => {
@@ -59,7 +69,7 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   }, [editor, value]);
 
   return (
-    <RichTextFrame className={cn("transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50", className)}>
+    <RichTextFrame className={cn("transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[[aria-invalid=true]]:border-destructive", className)}>
       <RichTextToolbar editor={editor} />
       <EditorContent editor={editor} />
     </RichTextFrame>

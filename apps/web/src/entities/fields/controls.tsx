@@ -73,10 +73,12 @@ export function LongTextControl({ id, name, value, invalid, placeholder, describ
   );
 }
 
-export function RichTextControl({ field, value, placeholder, inPlace, recordId, onChange }: FieldControlProps<"richText">) {
+export function RichTextControl({ field, value, invalid, describedBy, placeholder, inPlace, recordId, onChange }: FieldControlProps<"richText">) {
   return (
     <RichTextEditor
       label={field.label}
+      invalid={invalid}
+      describedBy={describedBy}
       value={(value as RichTextDoc | null) ?? null}
       placeholder={placeholder}
       recordId={recordId}

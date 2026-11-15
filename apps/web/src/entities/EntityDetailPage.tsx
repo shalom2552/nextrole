@@ -99,8 +99,11 @@ interface EntityRecordViewProps {
   related?: ReactNode;
   recordId?: string;
   relatedRecords?: EntityRecord["related"];
+  idPrefix?: string;
   children?: ReactNode;
 }
+
+export const fieldControlId = (idPrefix: string, field: FieldDefinition) => `${idPrefix}-${field.key}`;
 
 export function EntityRecordView({
   type,
@@ -115,15 +118,17 @@ export function EntityRecordView({
   related,
   recordId,
   relatedRecords,
+  idPrefix: givenPrefix,
   children,
 }: EntityRecordViewProps) {
-  const idPrefix = useId();
+  const ownPrefix = useId();
+  const idPrefix = givenPrefix ?? ownPrefix;
   const { name, facts, notes, card } = recordPageFields(type);
 
   const inline = (field: FieldDefinition, placeholder?: string) => (
     <EntityInlineField
       type={type}
-      id={`${idPrefix}-${field.key}`}
+      id={fieldControlId(idPrefix, field)}
       recordId={recordId}
       related={relatedRecords}
       field={field}
@@ -134,7 +139,7 @@ export function EntityRecordView({
     />
   );
   const fact = (field: FieldDefinition, placeholder = webKindPart(field).placeholder ?? field.label) => (
-    <RecordFact key={field.key} label={field.label} htmlFor={`${idPrefix}-${field.key}`} typed={webKindPart(field).saveOn === "commit"}>
+    <RecordFact key={field.key} label={field.label} htmlFor={fieldControlId(idPrefix, field)} typed={webKindPart(field).saveOn === "commit"}>
       {inline(field, placeholder)}
     </RecordFact>
   );
@@ -144,7 +149,7 @@ export function EntityRecordView({
       {card.map((field) => {
         const { placeholder = "Empty", wide } = webKindPart(field);
         return (
-          <RecordProperty key={field.key} label={field.label} htmlFor={`${idPrefix}-${field.key}`} wide={wide}>
+          <RecordProperty key={field.key} label={field.label} htmlFor={fieldControlId(idPrefix, field)} wide={wide}>
             {inline(field, placeholder)}
           </RecordProperty>
         );

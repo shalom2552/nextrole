@@ -187,6 +187,54 @@ test("the draft's name hints New organization, and Save without one shows the er
   expect(api.writes).toEqual([]);
 });
 
+test("on the draft an invalid value stays, Save refuses it and focus goes to it", async () => {
+  await openNewPage();
+  typeInto("Name", "Globex");
+  typeInto("Website", "ftp://globex");
+  act(() => box("Website").blur());
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(box("Website").value).toBe("ftp://globex");
+
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await waitFor(() => expect(document.activeElement).toBe(box("Website")));
+  expect(box("Website").value).toBe("ftp://globex");
+  expect(box("Name").value).toBe("Globex");
+  expect(api.writes).toEqual([]);
+});
+
+test("a create that fails keeps every typed value and Save can be pressed again", async () => {
+  await openNewPage();
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    init?.method === "POST" ? Response.json({ message: "The app is busy. Try again in a moment." }, { status: 503 }) : api.fetch(url, init),
+  );
+  typeInto("Name", "Globex");
+  act(() => box("Name").blur());
+
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByText("The app is busy. Try again in a moment.")).toBeDefined();
+  expect(screen.getByRole("heading", { level: 1, name: "New organization" })).toBeDefined();
+  expect(box("Name").value).toBe("Globex");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false));
+});
+
+test("a create the api refuses field by field shows each reason at its field and focuses the first", async () => {
+  await openNewPage();
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    init?.method === "POST" ? Response.json({ message: "Name is taken.", errors: { name: "Name is taken." } }, { status: 400 }) : api.fetch(url, init),
+  );
+  typeInto("Name", "Globex");
+  act(() => box("Name").blur());
+
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  const error = await screen.findByRole("alert");
+  expect(error.textContent).toBe("Name is taken.");
+  expect(box("Name").getAttribute("aria-describedby")).toBe(error.id);
+  await waitFor(() => expect(document.activeElement).toBe(box("Name")));
+});
+
 test("Cancel on the full form returns to the list", async () => {
   await openNewPage();
 
@@ -320,21 +368,67 @@ test("the name saves in place and the page bar follows it", async () => {
   expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]);
 });
 
-test("an invalid value goes back to the saved one with a toast giving the reason, and is not sent", async () => {
+test("an invalid value keeps what was typed with its reason at the field, and is not sent", async () => {
   await openAcme();
-  const saved = box("Website").value;
 
   typeInto("Website", "ftp://acme");
   fireEvent.keyDown(box("Website"), { key: "Enter" });
-  expect(await screen.findByText("Website must be a web address like https://example.com.")).toBeDefined();
-  await waitFor(() => expect(box("Website").value).toBe(saved));
-  expect(box("Website").getAttribute("aria-invalid")).toBeNull();
+  const error = await screen.findByRole("alert");
+  expect(error.textContent).toMatch(/^Website/);
+  expect(box("Website").value).toBe("ftp://acme");
+  expect(box("Website").getAttribute("aria-invalid")).toBe("true");
+  expect(box("Website").getAttribute("aria-describedby")).toBe(error.id);
+  expect(screen.queryByText(error.textContent ?? "", { selector: "[data-sonner-toast] *" })).toBeNull();
 
   typeInto("Name", "");
   fireEvent.keyDown(box("Name"), { key: "Enter" });
   expect(await screen.findByText("Name is required.")).toBeDefined();
-  await waitFor(() => expect(box("Name").value).toBe("Acme"));
+  expect(box("Name").value).toBe("");
   expect(api.writes).toEqual([]);
+});
+
+test("the error stays while the value is still invalid and goes once it is fixed", async () => {
+  await openAcme();
+  typeInto("Website", "ftp://acme");
+  fireEvent.keyDown(box("Website"), { key: "Enter" });
+  await screen.findByRole("alert");
+
+  typeInto("Website", "ftp://acme.com");
+  expect(box("Website").getAttribute("aria-invalid")).toBe("true");
+
+  typeInto("Website", "https://acme.io");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(box("Website").getAttribute("aria-invalid")).toBeNull();
+  fireEvent.keyDown(box("Website"), { key: "Enter" });
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [website.id]: "https://acme.io" } }]));
+});
+
+test("Escape on an invalid value puts the saved one back", async () => {
+  await openAcme();
+  const saved = box("Website").value;
+  typeInto("Website", "ftp://acme");
+  fireEvent.keyDown(box("Website"), { key: "Enter" });
+  await screen.findByRole("alert");
+
+  fireEvent.keyDown(box("Website"), { key: "Escape" });
+
+  expect(box("Website").value).toBe(saved);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a save that fails keeps the typed value and says why in plain words", async () => {
+  await openAcme();
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    init?.method === "PATCH" ? Promise.reject(new TypeError("Failed to fetch")) : api.fetch(url, init),
+  );
+
+  typeInto("Website", "https://acme.io");
+  fireEvent.keyDown(box("Website"), { key: "Enter" });
+
+  const error = await screen.findByRole("alert");
+  expect(error.textContent).not.toMatch(/fetch/);
+  act(() => box("Website").focus());
+  expect(box("Website").value).toBe("https://acme.io");
 });
 
 test("a choice saves at once", async () => {

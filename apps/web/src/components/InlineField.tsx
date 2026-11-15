@@ -19,7 +19,9 @@ interface InlineFieldProps<T> {
   onSave: (value: T) => string | null | Promise<string | null>;
   saveOn?: InlineSaveOn;
   equals?: (a: T, b: T) => boolean;
-  onReject?: (message: string) => void;
+  // The client's own check of a value, run as the user edits one that shows an error, so the error goes as soon as
+  // the value is fixed (or changes to the new reason). Without it, any edit clears the error.
+  check?: (value: T) => string | null;
   error?: string;
   id?: string;
   // Keeps the control's own box at rest, where a row of controls should read as controls (Settings).
@@ -28,13 +30,21 @@ interface InlineFieldProps<T> {
   children: (control: InlineFieldControl<T>) => ReactNode;
 }
 
-export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Object.is, onReject, error: outsideError, id, boxed = false, className, children }: InlineFieldProps<T>) {
+export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Object.is, check, error: outsideError, id, boxed = false, className, children }: InlineFieldProps<T>) {
   const ownId = useId();
   const controlId = id ?? ownId;
   const errorId = `${controlId}-error`;
   const [draft, setDraftState] = useState<{ value: T } | null>(null);
-  const [ownError, setError] = useState<string | null>(null);
-  const error = ownError ?? outsideError ?? null;
+  // The field's own verdict on the shown value; null leaves it to the `error` from outside (a page's check on Save),
+  // until the user edits the value or a new outside error arrives.
+  const [own, setOwn] = useState<{ error: string | null } | null>(null);
+  const [seenOutside, setSeenOutside] = useState(outsideError);
+  if (outsideError !== seenOutside) {
+    setSeenOutside(outsideError);
+    setOwn(null);
+  }
+  const error = own ? own.error : (outsideError ?? null);
+  const setError = (next: string | null) => setOwn({ error: next });
   // The draft as last typed, the value being saved and the one newer value waiting behind it. Handlers read them before a render catches up.
   const latest = useRef<{ value: T } | null>(null);
   const saving = useRef<{ value: T } | null>(null);
@@ -56,21 +66,19 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
     }
     if (equals(next, value)) {
       setDraft(null);
-      setError(null);
+      setOwn(null);
       return Promise.resolve(true);
     }
     sent.current = send(next);
     return sent.current;
   }
 
-  // False only when the field dropped the value unsaved; a failed save keeps it as the draft.
+  // True once the value is saved. A refused or failed save keeps it as the draft, with the reason at the field.
   async function send(next: T): Promise<boolean> {
     saving.current = { value: next };
     let failure: string | null;
-    let rejected = false;
     try {
       failure = await onSave(next);
-      rejected = Boolean(failure && onReject);
     } catch (thrown) {
       failure = errorMessage(thrown);
     }
@@ -86,15 +94,9 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
       setError(null);
       return true;
     }
-    if (rejected && failure && onReject) {
-      setDraft(null);
-      setError(null);
-      onReject(failure);
-      return false;
-    }
     setError(failure);
     if (!failure && latest.current && equals(latest.current.value, next)) setDraft(null);
-    return true;
+    return failure === null;
   }
 
   function commit(...given: [T] | []): Promise<boolean> {
@@ -104,7 +106,7 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
 
   function onChange(next: T) {
     setDraft({ value: next });
-    setError(null);
+    if (error !== null) setError(check ? check(next) : null);
     if (saveOn === "change") void save(next);
   }
 
@@ -113,7 +115,7 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
     if (saveOn === "change" || event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === "Escape" && latest.current) {
       setDraft(null);
-      setError(null);
+      setOwn(null);
       return;
     }
     if (event.key !== "Enter" || !(event.target instanceof HTMLElement)) return;

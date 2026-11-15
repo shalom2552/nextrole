@@ -1,16 +1,16 @@
-import { type EntityType, type EntityValues, emptyEntityValues, parseEntityValues } from "@jobtracker/shared";
+import { type EntityType, type EntityValues, emptyEntityValues, type FieldErrors, parseEntityValues } from "@jobtracker/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, type LucideIcon, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { useResolvedType } from "../custom-fields/api";
 import { useCreateEntity } from "./api";
-import { EntityRecordView } from "./EntityDetailPage";
-import type { SaveField } from "./EntityInlineField";
+import { EntityRecordView, fieldControlId } from "./EntityDetailPage";
+import { checkEntityField, type SaveField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
 import { listPath, newLabel, recordPath } from "./paths";
-import { errorMessage } from "../api/client";
+import { ApiError, errorMessage } from "../api/client";
 
 export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon: LucideIcon }) {
   const type = useResolvedType(builtIn);
@@ -18,22 +18,33 @@ export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon:
   const draft = useEntityDraft(type, empty);
   const create = useCreateEntity(type);
   const navigate = useNavigate();
+  const idPrefix = useId();
 
+  // Focus goes to the first field Save refused, so the keyboard and a screen reader land on the reason.
+  function refuse(errors: FieldErrors) {
+    draft.refuse(errors);
+    const first = type.fields.find((field) => errors[field.key]);
+    if (first) document.getElementById(fieldControlId(idPrefix, first))?.focus();
+  }
+
+  // An invalid value stays in the draft with its error, so the field shows what was typed and Save refuses it.
   const editField: SaveField = async (field, value) => {
-    const parsed = parseEntityValues(type, { [field.key]: value }, "update");
-    if (!parsed.ok) return parsed.errors[field.key] ?? parsed.message;
-    draft.edit(field.key, value);
-    return null;
+    const refusal = checkEntityField(type, field, value);
+    draft.edit(field.key, value, refusal);
+    return refusal;
   };
 
   async function save() {
-    const payload = draft.check(draft.shown);
-    if (!payload) return;
+    const parsed = parseEntityValues(type, draft.shown, "create");
+    if (!parsed.ok) return refuse(parsed.errors);
+    const payload = draft.shown;
     let id: string;
     try {
       id = (await create.mutateAsync(payload)).data.id;
     } catch (error) {
-      toast.error(errorMessage(error, "Couldn't create it."));
+      // Every typed value stays; the api's reasons go to their fields when it gives them.
+      if (error instanceof ApiError && error.errors && Object.keys(error.errors).length > 0) refuse(error.errors);
+      else toast.error(errorMessage(error, "Couldn't create it."));
       return;
     }
     // The draft is saved, so the unsaved-changes guard has nothing to protect.
@@ -45,6 +56,7 @@ export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon:
       type={type}
       icon={icon}
       title={newLabel(type)}
+      idPrefix={idPrefix}
       values={draft.shown}
       errors={draft.errors}
       namePlaceholder={newLabel(type)}
@@ -61,7 +73,7 @@ export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon:
 
 function useEntityDraft(type: EntityType, values: EntityValues) {
   const [edits, setEdits] = useState<EntityValues>({});
-  const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
+  const [errors, setErrors] = useState<FieldErrors>({});
 
   const shown = Object.fromEntries(type.fields.map((field) => [field.key, Object.hasOwn(edits, field.key) ? edits[field.key] : values[field.key]]));
   const dirty = type.fields.some((field) => Object.hasOwn(edits, field.key) && !webKindPart(field).equals(edits[field.key], values[field.key]));
@@ -70,15 +82,10 @@ function useEntityDraft(type: EntityType, values: EntityValues) {
     shown,
     dirty,
     errors,
-    edit(key: string, value: unknown) {
+    edit(key: string, value: unknown, error: string | null) {
       setEdits((current) => ({ ...current, [key]: value }));
-      setErrors(({ [key]: _, ...rest }) => rest);
+      setErrors(({ [key]: _, ...rest }) => (error ? { ...rest, [key]: error } : rest));
     },
-    check(payload: EntityValues): EntityValues | null {
-      const parsed = parseEntityValues(type, payload, "create");
-      if (parsed.ok) return payload;
-      setErrors(parsed.errors);
-      return null;
-    },
+    refuse: setErrors,
   };
 }

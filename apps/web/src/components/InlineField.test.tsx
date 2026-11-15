@@ -9,12 +9,14 @@ function Harness({
   multiline = false,
   onSave = vi.fn(),
   reject,
+  check,
 }: {
   initial?: string;
   saveOn?: InlineSaveOn;
   multiline?: boolean;
   onSave?: (value: string) => void;
   reject?: (value: string) => string | null;
+  check?: (value: string) => string | null;
 }) {
   const [value, setValue] = useState(initial);
   return (
@@ -22,6 +24,7 @@ function Harness({
       <InlineField
         value={value}
         saveOn={saveOn}
+        check={check}
         onSave={async (next) => {
           const failure = reject?.(next) ?? null;
           if (failure) return failure;
@@ -121,6 +124,34 @@ test("an invalid value shows why at the field, keeps the draft and saves nothing
 
   fireEvent.change(nameBox(), { target: { value: "Globex" } });
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("with a check, the error follows the edits: it stays while the value is still wrong and goes once fixed", async () => {
+  const rule = (value: string) => (value.includes("@") ? null : "Must have an @.");
+  render(<Harness reject={rule} check={rule} />);
+
+  type("ada");
+  fireEvent.keyDown(nameBox(), { key: "Enter" });
+  expect((await screen.findByRole("alert")).textContent).toBe("Must have an @.");
+
+  fireEvent.change(nameBox(), { target: { value: "ada." } });
+  expect(screen.getByRole("alert").textContent).toBe("Must have an @.");
+  expect(nameBox().getAttribute("aria-invalid")).toBe("true");
+
+  fireEvent.change(nameBox(), { target: { value: "ada@x" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(nameBox().getAttribute("aria-invalid")).toBeNull();
+});
+
+test("leaving an invalid value keeps it as typed, with its reason", async () => {
+  render(<Harness reject={() => "Not that one."} />);
+
+  type("Globex");
+  fireEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+  nameBox().blur();
+
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(nameBox().value).toBe("Globex");
 });
 
 test("Escape after an invalid value clears the error with the draft", async () => {
