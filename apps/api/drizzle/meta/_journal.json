@@ -218,6 +218,13 @@
       "when": 1794782994710,
       "tag": "0030_foreign_key_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1794783285717,
+      "tag": "0031_registry_name_checks",
+      "breakpoints": true
     }
   ]
 }

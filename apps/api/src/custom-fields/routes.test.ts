@@ -356,3 +356,10 @@ test("a NUL in a field label is dropped", async () => {
   expect(response.statusCode, response.body).toBe(200);
   expect(response.json().data.label).toBe("Headcount");
 });
+
+test("the database refuses a field naming a record type or kind the registry lacks", async () => {
+  for (const row of [{ entityType: "moods", kind: "text" }, { entityType: "organizations", kind: "mood" }]) {
+    const insert = withoutJournal(testApp.database.db, (tx) => tx.insert(customFieldDefinitions).values({ ...row, label: "Odd", position: 0 }));
+    await expect(insert).rejects.toMatchObject({ cause: { code: "23514" } });
+  }
+});

@@ -1,6 +1,7 @@
+import { customFieldKinds, entityTypes } from "@jobtracker/shared";
 import { sql } from "drizzle-orm";
 import { boolean, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { baseColumns, foreignKeyIndexes } from "../db/columns.js";
+import { baseColumns, foreignKeyIndexes, oneOf } from "../db/columns.js";
 import { userLists } from "../option-lists/user-tables.js";
 
 export const customFieldDefinitions = pgTable(
@@ -19,5 +20,7 @@ export const customFieldDefinitions = pgTable(
   (table) => [
     uniqueIndex("custom_field_definitions_label_unique").on(table.entityType, sql`lower(${table.label})`),
     ...foreignKeyIndexes("custom_field_definitions", [table.userListId]),
+    oneOf("custom_field_definitions", table.entityType, entityTypes.map((type) => type.slug)),
+    oneOf("custom_field_definitions", table.kind, customFieldKinds),
   ],
 );

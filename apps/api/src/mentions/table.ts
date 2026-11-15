@@ -1,5 +1,8 @@
+import { entityTypes } from "@jobtracker/shared";
 import { index, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { baseColumns } from "../db/columns.js";
+import { baseColumns, oneOf } from "../db/columns.js";
+
+const slugs = entityTypes.map((type) => type.slug);
 
 export const mentions = pgTable(
   "mentions",
@@ -10,5 +13,10 @@ export const mentions = pgTable(
     toType: text("to_type").notNull(),
     toId: uuid("to_id").notNull(),
   },
-  (table) => [uniqueIndex("mentions_unique").on(table.fromId, table.toId), index("mentions_to_id").on(table.toId)],
+  (table) => [
+    uniqueIndex("mentions_unique").on(table.fromId, table.toId),
+    index("mentions_to_id").on(table.toId),
+    oneOf("mentions", table.fromType, slugs),
+    oneOf("mentions", table.toType, slugs),
+  ],
 );
