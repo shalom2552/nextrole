@@ -121,3 +121,9 @@ test("lists each mentioned record once, in document order", () => {
     { type: "contacts", id: "c1" },
   ]);
 });
+
+test.fails("1.2: a NUL in a text node is stripped or refused", () => {
+  const doc = { type: "doc", content: [paragraph(text(`Met${String.fromCharCode(0)} Dana`))] };
+
+  expect(JSON.stringify(parseRichText("Notes", doc))).not.toContain("\\u0000");
+});

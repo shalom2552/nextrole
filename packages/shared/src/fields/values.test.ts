@@ -36,3 +36,9 @@ test("a range with one end checks only that end", () => {
 test("an empty number stays empty whatever its range", () => {
   expect(parseFieldValue(age, null)).toEqual({ ok: true, value: null });
 });
+
+test.fails("1.2: a NUL in a text value is stripped or refused", () => {
+  const name: FieldDefinition = { key: "name", label: "Name", kind: "text" };
+
+  expect(JSON.stringify(parseFieldValue(name, `Da${String.fromCharCode(0)}na`))).not.toContain("\\u0000");
+});

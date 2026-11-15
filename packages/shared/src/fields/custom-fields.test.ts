@@ -192,3 +192,7 @@ test("a resolved type validates custom values by id, with their range", () => {
     errors: { [score.id]: "Score must be at least 0." },
   });
 });
+
+test.fails("1.2: a NUL in a field name is stripped or refused", () => {
+  expect(JSON.stringify(create({ label: `Work${String.fromCharCode(0)} mode`, kind: "text" }))).not.toContain("\\u0000");
+});
