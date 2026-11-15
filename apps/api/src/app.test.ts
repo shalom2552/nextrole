@@ -114,3 +114,10 @@ test("a body sent as plain text is refused, so a cross-site form cannot post one
   expect(response.statusCode).toBe(415);
   expect(response.json()).toEqual({ message: expect.any(String) });
 });
+
+test("a body over Fastify's 1 MiB limit is refused with a message before any route reads it", async () => {
+  const response = await testApp.app.inject({ method: "POST", url: "/api/option-lists", payload: { title: "x".repeat(1024 * 1024) } });
+
+  expect(response.statusCode).toBe(413);
+  expect(response.json()).toEqual({ message: expect.any(String) });
+});
