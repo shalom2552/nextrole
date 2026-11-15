@@ -12,7 +12,7 @@ import {
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../../db/database.js";
 import { pgErrorCode, pgErrors } from "../../db/errors.js";
-import { RecordGone } from "../../entities/store.js";
+import { OptionGone, RecordGone } from "../../entities/store.js";
 import type { Journal, JournalTx } from "../../journal/journal.js";
 import { queryOf } from "../../query.js";
 import type { ContactOrganizationLinkStore } from "./store.js";
@@ -70,12 +70,14 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
     return (await sides[side].create(tx, values.value)).id;
   }
 
-  // Writes from a stale page: the link is gone (404), or a record it points at was deleted (409).
+  // Writes from a stale page: the link is gone (404), its Role was deleted (409), or a record it points at was deleted
+  // (409).
   async function refusingStale<T>(reply: FastifyReply, titles: Titles, write: () => Promise<T>) {
     try {
       return await write();
     } catch (error) {
       if (error instanceof RecordGone) return reply.code(404).send({ message: linkGone });
+      if (error instanceof OptionGone) return reply.code(409).send({ message: error.message });
       if (pgErrorCode(error) === pgErrors.foreignKeyViolation) return reply.code(409).send({ message: recordGone });
       if (pgErrorCode(error) === pgErrors.uniqueViolation) {
         return reply.code(409).send({ message: `${quoted("contact", titles.contact)} is already linked to ${quoted("organization", titles.organization)}.` });

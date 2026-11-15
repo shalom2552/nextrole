@@ -81,3 +81,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: an option save and quick-add read the Palette without locking it, so a color deleted meanwhile failed the foreign key (23503, unmapped); and a list save locked its own options before the Palette, the reverse of a Palette save, so the two could deadlock.
 - Fix: they hold the Palette `FOR KEY SHARE`, before the list's options (`paletteIds` and `save` in `apps/api/src/option-lists/store.ts`), so the 409 "color was deleted" check is the only refusal.
+
+## B17 A link naming a Role deleted meanwhile said a record was deleted
+Date: 2026-11-16 · Status: fixed
+- Cause: the link routes read every foreign key failure as a deleted Contact or Organization, the Role's included; and a link edit locked its row before the Role, the same deadlock as B14.
+- Fix: link writes hold the Role first (`holdRole`, `apps/api/src/links/contact-organizations/store.ts`) and refuse with the record routes' "option was deleted" message, which `OptionGone` now carries.

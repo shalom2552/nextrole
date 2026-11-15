@@ -1,8 +1,9 @@
 import type { ContactOrganizationLink, ContactOrganizationLinkRow, EntityRecord, Option } from "@jobtracker/shared";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, organizations } from "../../db/schema.js";
 import { withoutJournal } from "../../journal/journal.js";
-import { createTestApp, type TestApp } from "../../test-app.js";
+import { createTestApp, type TestApp, whileHeld } from "../../test-app.js";
 
 let testApp: TestApp;
 let orgKinds: Option[];
@@ -250,7 +251,7 @@ test("a link patch that changes nothing writes no change", async () => {
   }
 });
 
-test.fails("2.2: a link naming a deleted Role is refused as a deleted option, like a record write", async () => {
+test("a link naming a deleted Role is refused as a deleted option, like a record write", async () => {
   const { dana, acme } = await pair();
   const missing = "33333333-3333-4333-8333-333333333333";
   const { data } = await link({ contactId: dana.id, organizationId: acme.id });
@@ -264,4 +265,23 @@ test.fails("2.2: a link naming a deleted Role is refused as a deleted option, li
     expect(response.statusCode).toBe(409);
     expect(response.json()).toEqual(recordWrite.json());
   }
+});
+
+// A Role save holds every Role, then moves links off the one it deletes; a link edit must not hold its row first.
+test("a Role edit racing a Role save that moves links waits for it instead of deadlocking", async () => {
+  const { dana, acme } = await pair();
+  const [engineer, manager] = roles as [Option, Option];
+  const { data } = await link({ contactId: dana.id, organizationId: acme.id, roleId: engineer.id });
+
+  const response = await whileHeld(
+    testApp.database.db,
+    async (tx) => {
+      await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
+      await tx.execute(sql`SELECT id FROM roles FOR UPDATE`);
+    },
+    () => request("PATCH", `${url}/${data.id}`, { roleId: manager.id }),
+    (tx) => tx.execute(sql`UPDATE contact_organization_links SET role_id = ${manager.id} WHERE role_id = ${engineer.id}`),
+  );
+
+  expect(response.statusCode, response.body).toBe(200);
 });

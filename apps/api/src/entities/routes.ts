@@ -13,7 +13,6 @@ interface RecordParams extends TypeParams {
   id: string;
 }
 
-const optionGone = "An option was deleted since this page was loaded. Reload and try again.";
 const relationGone = "A linked record was deleted since this page was loaded, or is not of the right type. Reload and try again.";
 const fieldGone = "A field was deleted or changed since this page was loaded. Reload and try again.";
 
@@ -56,10 +55,10 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       return await write();
     } catch (error) {
       if (error instanceof RecordGone) return reply.code(404).send({ message: `There is no such ${singular}.` });
-      if (error instanceof OptionGone) return reply.code(409).send({ message: optionGone });
+      if (error instanceof OptionGone) return reply.code(409).send({ message: error.message });
       if (error instanceof RelationGone) return reply.code(409).send({ message: relationGone });
       if (error instanceof FieldGone) return reply.code(409).send({ message: fieldGone });
-      if (pgErrorCode(error) === pgErrors.foreignKeyViolation) return reply.code(409).send({ message: optionGone });
+      if (pgErrorCode(error) === pgErrors.foreignKeyViolation) return reply.code(409).send({ message: new OptionGone().message });
       throw error;
     }
   }

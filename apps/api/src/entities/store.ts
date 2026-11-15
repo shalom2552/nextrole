@@ -25,7 +25,11 @@ import type { OptionLinkTable } from "./table.js";
 export class RecordGone extends Error {}
 
 
-export class OptionGone extends Error {}
+export class OptionGone extends Error {
+  constructor() {
+    super("An option was deleted since this page was loaded. Reload and try again.");
+  }
+}
 
 export class FieldGone extends Error {}
 

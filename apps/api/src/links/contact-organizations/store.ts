@@ -9,13 +9,14 @@ import {
   type LinkSideName,
   linkSides,
   recordSubtitle,
+  rolesList,
   sortLinks,
 } from "@jobtracker/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { updateChanged } from "../../db/update.js";
-import { type EntityStore, RecordGone } from "../../entities/store.js";
+import { type EntityStore, OptionGone, RecordGone } from "../../entities/store.js";
 import type { JournalDb, JournalReader, JournalTx } from "../../journal/journal.js";
-import { type ListsContext, optionSource, roles } from "../../option-lists/parts.js";
+import { holdOptions, type ListsContext, optionSource, roles } from "../../option-lists/parts.js";
 import { contactOrganizationLinks as links } from "./table.js";
 
 type NewLink = Pick<ContactOrganizationLink, "contactId" | "organizationId"> & LinkFields;
@@ -63,6 +64,11 @@ export function createContactOrganizationLinkStore(sides: Record<LinkSideName, E
     return row && toLink(row);
   }
 
+  // Before the link's row, as a record write holds its options.
+  async function holdRole(tx: JournalTx, roleId: string | null | undefined) {
+    if (roleId && !(await holdOptions(tx, lists, rolesList.slug, [roleId]))) throw new OptionGone();
+  }
+
   async function written(tx: JournalTx, id: string | undefined): Promise<ContactOrganizationLink> {
     const link = id === undefined ? undefined : await get(tx, id);
     if (!link) throw new RecordGone();
@@ -90,12 +96,14 @@ export function createContactOrganizationLinkStore(sides: Record<LinkSideName, E
     get,
 
     async create(tx, link) {
+      await holdRole(tx, link.roleId);
       const [row] = await tx.insert(links).values(link).returning({ id: links.id });
       if (!row) throw new Error("insert returned no link");
       return written(tx, row.id);
     },
 
     async update(tx, id, patch) {
+      await holdRole(tx, patch.roleId);
       await updateChanged(tx, links, id, patch);
       return written(tx, id);
     },
