@@ -1,9 +1,9 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { pgErrorCode, pgErrors } from "../db/errors.js";
-import { customFieldDefinitions, locations, organizations } from "../db/schema.js";
+import { customFieldDefinitions, locations, organizations, userLists } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
 let testApp: TestApp;
 
@@ -48,22 +48,13 @@ async function patchAsPreviewed(id: string, patch: object) {
 
 // Runs `racing` while another transaction holds the field's row with `kind` changed but not yet committed, and lets
 // that transaction commit only once `racing` waits on its lock.
-async function whileKindChanges(fieldId: string, settings: { kind: string } & Record<string, unknown>, racing: () => Promise<unknown>) {
-  let pending: Promise<unknown> | undefined;
-  await withoutJournal(testApp.database.db, async (tx) => {
-    const { kind, ...rest } = settings;
-    await tx.update(customFieldDefinitions).set({ kind, settings: rest }).where(eq(customFieldDefinitions.id, fieldId));
-    pending = racing();
-    for (let tries = 0; ; tries++) {
-      const result = await testApp.database.db.execute(
-        sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-      );
-      if ((result.rows[0] as { waiting: number }).waiting > 0) break;
-      if (tries > 200) throw new Error("the racing request never waited on the lock");
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-  });
-  return pending;
+function whileKindChanges(fieldId: string, settings: { kind: string } & Record<string, unknown>, racing: () => Promise<unknown>) {
+  const { kind, ...rest } = settings;
+  return whileHeld(
+    testApp.database.db,
+    (tx) => tx.update(customFieldDefinitions).set({ kind, settings: rest }).where(eq(customFieldDefinitions.id, fieldId)),
+    racing,
+  );
 }
 
 async function customOf(id: string) {
@@ -286,4 +277,73 @@ test("the database keeps field names unique per type ignoring case", async () =>
 test("creates for one type at once take positions one after another", async () => {
   const [a, b, c] = await Promise.all(["A", "B", "C"].map((label) => create("organizations", label)));
   expect([a.position, b.position, c.position].sort()).toEqual([0, 1, 2]);
+});
+
+test("a field created while another of the same name is being saved is refused", async () => {
+  const response = await whileHeld(
+    testApp.database.db,
+    (tx) => tx.insert(customFieldDefinitions).values({ entityType: "organizations", label: "Headcount", position: 0, kind: "text" }),
+    () => inject("POST", "/api/custom-fields", { entityType: "organizations", label: "headcount", kind: "text" }),
+  );
+
+  expect(response.statusCode).toBe(409);
+  expect(response.json().message).toEqual(expect.any(String));
+  expect(await testApp.database.db.select().from(customFieldDefinitions)).toHaveLength(1);
+});
+
+test("a field made with a new list whose title another save takes meanwhile is refused on the list", async () => {
+  try {
+    const response = await whileHeld(
+      testApp.database.db,
+      (tx) => tx.insert(userLists).values({ title: "Modes" }),
+      () => inject("POST", "/api/custom-fields", { entityType: "organizations", label: "Mode", kind: "list", list: { new: "modes" } }),
+    );
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json().errors.list).toEqual(expect.any(String));
+    expect(await testApp.database.db.select().from(customFieldDefinitions)).toEqual([]);
+  } finally {
+    await withoutJournal(testApp.database.db, (tx) => tx.delete(userLists));
+  }
+});
+
+test("preview, delete and patch of a field that is not there are not found", async () => {
+  const missing = "0190a1b2-0000-7000-8000-000000000001";
+
+  expect((await inject("POST", `/api/custom-fields/${missing}/preview`, { label: "x" })).statusCode).toBe(404);
+  expect((await inject("DELETE", `/api/custom-fields/${missing}`)).statusCode).toBe(404);
+  expect((await inject("DELETE", "/api/custom-fields/nope")).statusCode).toBe(404);
+  expect((await inject("PATCH", `/api/custom-fields/${missing}`, { label: "x" })).statusCode).toBe(404);
+});
+
+test("a patch or preview with an unknown time zone, a malformed lost list or bad settings is refused and changes nothing", async () => {
+  const field = await create("organizations", "Score", { kind: "number" });
+
+  for (const body of [{ max: 5, timeZone: "Mars/Olympus" }, { max: 5, lost: "all" }, { max: 5, lost: [{ id: 1 }] }, { max: "five" }]) {
+    for (const url of [`/api/custom-fields/${field.id}`, `/api/custom-fields/${field.id}/preview`]) {
+      const response = await inject(url.endsWith("preview") ? "POST" : "PATCH", url, body);
+      expect(response.statusCode, JSON.stringify(body)).toBe(400);
+      expect(response.json().errors).toEqual(expect.any(Object));
+    }
+  }
+  expect((await inject("GET", "/api/custom-fields?entityType=organizations")).json()).toMatchObject([{ id: field.id, max: null }]);
+});
+
+test("reorder needs a record type and a list of field ids", async () => {
+  const field = await create("organizations", "Score");
+
+  for (const body of [{ ids: [field.id] }, { entityType: "nope", ids: [field.id] }, { entityType: "organizations" }, { entityType: "organizations", ids: ["nope"] }]) {
+    expect((await inject("PUT", "/api/custom-fields/order", body)).statusCode, JSON.stringify(body)).toBe(400);
+  }
+});
+
+test.fails("2.3: listing fields of an unknown record type is a bad request, like creating one", async () => {
+  expect((await inject("GET", "/api/custom-fields?entityType=nope")).statusCode).toBe(400);
+});
+
+test.fails("1.2: a NUL in a field label is stored without it or refused, never a server error", async () => {
+  const response = await inject("POST", "/api/custom-fields", { entityType: "organizations", label: `Head${String.fromCharCode(0)}count`, kind: "text" });
+
+  expect([200, 400]).toContain(response.statusCode);
+  if (response.statusCode === 200) expect(response.json().data.label).toBe("Headcount");
 });
