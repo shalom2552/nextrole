@@ -7,7 +7,8 @@ import { fieldsPagePath } from "./usage";
 // The Lists section also answers at /fields/lists/<list>, the same page with that list's sheet open, so opening one keeps the page mounted.
 const sectionPath = (section: FieldsSection) => (section.slug === "lists" ? `${fieldsSectionPath(section)}/{-$slug}` : fieldsSectionPath(section));
 const sectionPage = (section: FieldsSection): PageRoute => ({ path: sectionPath(section), page: () => <FieldsPage section={section} /> });
-const typePage = (type: EntityType): PageRoute => ({ path: fieldsPagePath(type.slug), page: () => <TypeFieldsPage type={type} /> });
+// A record type's fields page also answers at /fields/<type>/<field>, with that field's sheet open, the same way.
+const typePage = (type: EntityType): PageRoute => ({ path: `${fieldsPagePath(type.slug)}/{-$field}`, page: () => <TypeFieldsPage type={type} /> });
 const [firstType, ...otherTypes] = entityTypes;
 
 export const fieldsNavItem: NavItem = {

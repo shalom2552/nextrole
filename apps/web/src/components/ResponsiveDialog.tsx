@@ -1,15 +1,19 @@
-import { ArrowLeftIcon } from "lucide-react";
-import { flushSync } from "react-dom";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeftIcon, XIcon } from "lucide-react";
+import { createPortal, flushSync } from "react-dom";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { useBelow } from "../hooks/use-below";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
+import { IconButton } from "./IconButton";
+import { useSidePanelSlot } from "./Page";
 import { UnsavedChangesGuard } from "./UnsavedChangesGuard";
 
 interface DialogViewContent {
   title: string;
+  // Shown in place of the title, which then names the view for screen readers only: a title edited in place.
+  heading?: ReactNode;
   content: ReactNode;
 }
 
@@ -56,6 +60,9 @@ interface ResponsiveDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  heading?: ReactNode;
+  // Docks beside a config page's sections, where the window has the room, instead of covering the page.
+  side?: boolean;
   // False keeps a phone's keyboard down: nothing inside takes focus on open.
   autoFocus?: boolean;
   // Sits beside the title of the first view only.
@@ -72,8 +79,12 @@ type Leaving = "back" | "out";
 const rootId = 0;
 
 // Each opening starts fresh: closing unmounts every view, so drafts kept in them start empty next time.
-export function ResponsiveDialog({ open, onOpenChange, title, autoFocus = true, titleIcon, children }: ResponsiveDialogProps) {
+export function ResponsiveDialog({ open, onOpenChange, title, heading, side = false, autoFocus = true, titleIcon, children }: ResponsiveDialogProps) {
   const mobile = useBelow("md");
+  const narrow = useBelow("xl");
+  const slot = useSidePanelSlot();
+  const dock = side && !narrow ? slot : null;
+  const titleId = useId();
   const [pushed, setPushed] = useState<StackedView[]>([]);
   const [dirty, setDirty] = useState<ReadonlyMap<number, ReadonlySet<string>>>(new Map());
   const [leaving, setLeaving] = useState<Leaving | null>(null);
@@ -88,7 +99,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, autoFocus = true, 
     }
   }
 
-  const views: StackedView[] = [{ id: rootId, title, content: children }, ...pushed];
+  const views: StackedView[] = [{ id: rootId, title, heading, content: children }, ...pushed];
   const top = views.at(-1) as StackedView;
   const isDirty = (id: number) => (dirty.get(id)?.size ?? 0) > 0;
   const anyDirty = views.some((view) => isDirty(view.id));
@@ -145,14 +156,31 @@ export function ResponsiveDialog({ open, onOpenChange, title, autoFocus = true, 
     else leave(kind);
   }, []);
 
+  // A docked panel closes on Escape from the page beside it too, as a modal would. Popovers opened from either are
+  // portaled outside this area and keep their own Escape; a React handler would still get theirs, through the portal.
+  const area = open ? dock?.parentElement : null;
+  useEffect(() => {
+    if (!area) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.target instanceof Element && event.target.closest("[data-editing]")) return;
+      viewAction("cancel");
+    }
+    area.addEventListener("keydown", closeOnEscape);
+    return () => area.removeEventListener("keydown", closeOnEscape);
+  }, [area, viewAction]);
+
   const header = (
-    <div className="flex items-center gap-buttons">
+    <div className="flex min-w-0 flex-1 items-center gap-buttons">
       {pushed.length > 0 && (
         <Button ref={focusOnMount} variant="ghost" size="icon-sm" aria-label="Back" onClick={() => request("back")}>
           <ArrowLeftIcon />
         </Button>
       )}
-      {mobile ? <DrawerTitle className="text-dialog-title">{top.title}</DrawerTitle> : <DialogTitle className="text-dialog-title">{top.title}</DialogTitle>}
+      <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : "min-w-0 truncate text-dialog-title"}>
+        {top.title}
+      </ViewTitle>
+      {top.heading}
       {pushed.length === 0 && titleIcon}
     </div>
   );
@@ -173,9 +201,22 @@ export function ResponsiveDialog({ open, onOpenChange, title, autoFocus = true, 
     if (!next) request(pushed.length > 0 ? "back" : "out");
   }
 
+
   return (
     <>
-      {mobile ? (
+      {dock ? (
+        open &&
+        createPortal(
+          <section aria-labelledby={titleId} className="sticky top-bar-clear flex h-side-panel-height flex-col">
+            <div className="flex h-dialog-head shrink-0 items-center justify-between gap-buttons border-b pr-dialog-close-inset pl-dialog-x">
+              {header}
+              <IconButton label="Close" icon={XIcon} size="icon-sm" onClick={() => dismiss(false)} />
+            </div>
+            {content}
+          </section>,
+          dock,
+        )
+      ) : mobile ? (
         // The keyboard resizes the page (`interactive-widget` in index.html), so the drawer needs no repositioning of its own.
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
           <DrawerContent aria-describedby={undefined} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog}>
@@ -229,6 +270,16 @@ function keepForToast(event: Event) {
 function focusDialog(event: Event) {
   event.preventDefault();
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+}
+
+function ViewTitle({ id, kind, className, children }: { id: string; kind: "side" | "drawer" | "dialog"; className: string; children: ReactNode }) {
+  if (kind === "drawer") return <DrawerTitle className={className}>{children}</DrawerTitle>;
+  if (kind === "dialog") return <DialogTitle className={className}>{children}</DialogTitle>;
+  return (
+    <h2 id={id} className={className}>
+      {children}
+    </h2>
+  );
 }
 
 const focusOnMount = (button: HTMLButtonElement | null) => button?.focus();

@@ -102,12 +102,12 @@ test("an address naming no list opens the index", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("Used by lists the fields as plain pills", async () => {
+test("Used by lists each field as a row that opens it", async () => {
   await openLists("/fields/lists/locations");
   const sheet = await screen.findByRole("dialog", { name: "Locations" });
+  const usedBy = within(sheet).getByRole("region", { name: /^Used by/ });
 
-  expect(within(sheet).getByText("Organizations · Work mode")).toBeDefined();
-  expect(within(sheet).queryByRole("button", { name: /Organizations/ })).toBeNull();
+  expect(within(usedBy).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/fields/organizations/location", `/fields/organizations/${testId(900)}`]);
 });
 
 test("a user list renames by pressing its name and shows in the title", async () => {
@@ -115,7 +115,7 @@ test("a user list renames by pressing its name and shows in the title", async ()
   const sheet = await screen.findByRole("dialog", { name: "Stages" });
   expect(within(sheet).queryByRole("img", { name: "Built-in list" })).toBeNull();
 
-  const name = within(sheet).getAllByRole("textbox", { name: "Name" })[0] as HTMLTextAreaElement;
+  const name = within(sheet).getByRole("textbox", { name: "List name" }) as HTMLTextAreaElement;
   name.focus();
   fireEvent.change(name, { target: { value: "Pipeline" } });
   fireEvent.keyDown(name, { key: "Enter" });
@@ -127,7 +127,7 @@ test("a user list renames by pressing its name and shows in the title", async ()
 test("deleting an unused user list closes the sheet and removes the row", async () => {
   const section = await openLists(`/fields/lists/${stages}`);
   const sheet = await screen.findByRole("dialog", { name: "Stages" });
-  expect(within(sheet).getByText("Not used")).toBeDefined();
+  expect(within(within(sheet).getByRole("region", { name: /^Used by/ })).queryAllByRole("link")).toEqual([]);
 
   fireEvent.click(within(sheet).getByRole("button", { name: "Delete" }));
 
@@ -212,4 +212,44 @@ test("closing a sheet opened by address replaces the entry instead of stepping b
 
   await waitFor(() => expect(window.location.pathname).toBe("/fields/lists"));
   expect(window.history.length).toBe(before);
+});
+
+test("from xl wide a list docks beside the index; another row swaps it, and Close steps back to the index", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 1440;
+  try {
+    const section = await openLists();
+    fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
+
+    const panel = await screen.findByRole("region", { name: "Locations" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(section).getByRole("link", { name: /^Locations/ }).getAttribute("aria-current")).toBe("page");
+
+    fireEvent.click(within(section).getByRole("link", { name: /^Organization kinds/ }));
+    expect(await screen.findByRole("region", { name: "Organization kinds" })).toBeDefined();
+    expect(panel.isConnected).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/fields/lists"));
+    expect(screen.queryByRole("region", { name: "Organization kinds" })).toBeNull();
+  } finally {
+    window.innerWidth = width;
+  }
+});
+
+test("from xl wide Escape on the index closes the docked list, as it would a modal", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 1440;
+  try {
+    const section = await openLists();
+    const row = within(section).getByRole("link", { name: /^Locations/ });
+    fireEvent.click(row);
+    await screen.findByRole("region", { name: "Locations" });
+
+    fireEvent.keyDown(row, { key: "Escape" });
+    await waitFor(() => expect(window.location.pathname).toBe("/fields/lists"));
+    expect(screen.queryByRole("region", { name: "Locations" })).toBeNull();
+  } finally {
+    window.innerWidth = width;
+  }
 });

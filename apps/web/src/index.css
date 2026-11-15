@@ -199,6 +199,13 @@
     --spacing-panel-x: 2rem;
     --spacing-panel-y: 1.5rem;
     --spacing-panel: 47.5rem;
+    /* A config page's side panel (`ResponsiveDialog` `side`), docked at the panel's right from `xl`: its width, and its
+       height: the shell's inset scroller (`m-inset`, bordered) less the bar it sticks under and the panel's margins and
+       border, so it ends where the panel does. */
+    --spacing-side-panel: 24rem;
+    --spacing-side-panel-height: calc(
+        100dvh - 2 * var(--spacing-inset) - 4 * var(--spacing-hairline) - var(--spacing-bar-clear) - 2 * var(--spacing-panel-margin)
+    );
     /* A record list: header row and body rows (`DataTable`), and a cell's side padding. */
     --spacing-table-head: 2.125rem;
     --spacing-table-row: 2.5rem;
@@ -905,6 +912,14 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):has([aria-expanded="t
     line-height: var(--text-record-title--line-height);
     font-weight: var(--text-record-title--font-weight);
     letter-spacing: var(--text-record-title--letter-spacing);
+}
+/* A name edited as a sheet's title (`ListTitleField`) reads at the title's size, its text where a plain title's sits. Its
+   box reaches past the text on the left only, so its focus ring keeps clear of the Close button. */
+[data-slot="sheet-name"] [data-slot="line-input"] {
+    margin-left: calc(-1 * var(--spacing-input-x) - var(--spacing-hairline));
+    width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline));
+    font-size: var(--text-dialog-title);
+    font-weight: var(--text-dialog-title--font-weight);
 }
 /* A name wraps like a title and the box grows with it. It stays one value: Enter and pasted breaks are handled in
    LineInput, and a textarea cannot show an ellipsis. */

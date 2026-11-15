@@ -46,13 +46,13 @@ async function renderRows() {
   await screen.findByRole("button", { name: "Work mode" });
 }
 
-const names = () => screen.getAllByRole("listitem").filter((item) => item.tagName === "LI" && !item.hasAttribute("data-sonner-toast")).map((item) => within(item).getByRole("button", { name: /^(?!Move|Built-in)/ }).textContent);
+const names = () => screen.getAllByRole("listitem").filter((item) => item.tagName === "LI" && !item.hasAttribute("data-sonner-toast")).map((item) => document.getElementById(within(item).getByRole("button", { name: /^(?!Move)/ }).getAttribute("aria-labelledby") ?? "")?.textContent);
 
 test("built-in fields come first, locked, then the custom ones in order, with no header row", async () => {
   await renderRows();
 
   expect(names()).toEqual(["Name", "Kind", "Location", "About", "Salary range", "Excitement", "Work mode"]);
-  expect(screen.getAllByRole("button", { name: "Built-in" })).toHaveLength(organizations.fields.length);
+  expect(screen.getAllByRole("img", { name: "Built-in" })).toHaveLength(organizations.fields.length);
   expect(screen.getAllByRole("button", { name: /^Move / })).toHaveLength(3);
   expect(screen.queryByText("Values")).toBeNull();
 });

@@ -65,7 +65,7 @@ test("a record type's page lists every field, built-in first", async () => {
   const section = await screen.findByRole("region", { name: "Fields" });
   expect(await within(section).findByRole("button", { name: "Email" })).toBeDefined();
   expect(within(screen.getByRole("navigation", { name: "Fields & lists sections" })).getByRole("link", { name: "Fields" }).getAttribute("aria-current")).toBe("page");
-  expect(within(section).getAllByRole("button", { name: "Built-in" }).length).toBeGreaterThan(0);
+  expect(within(section).getAllByRole("img", { name: "Built-in" }).length).toBeGreaterThan(0);
 });
 
 test("the Colors tab holds the Palette and its colors", async () => {
@@ -290,4 +290,15 @@ test("on a phone the sections stay as tabs: the bare address opens the first, wi
   expect(screen.getByRole("heading", { level: 1, name: "Fields & lists" })).toBeDefined();
   expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   vi.unstubAllGlobals();
+});
+
+test("a field's address opens its record type with that field's sheet, and closing it keeps the record type", async () => {
+  window.history.replaceState(null, "", "/fields/organizations/location");
+  render(<App />);
+
+  const sheet = await screen.findByRole("dialog", { name: "Location" });
+  fireEvent.keyDown(sheet, { key: "Escape" });
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(window.location.pathname).toBe("/fields/organizations");
 });

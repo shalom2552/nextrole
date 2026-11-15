@@ -177,7 +177,7 @@ test("pressing Type lists the types, marks the current one, and a pick that clea
 
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
   expect(await screen.findByRole("heading", { name: "Salary range" })).toBeDefined();
-  expect(screen.getByLabelText("Name")).toBeDefined();
+  expect(within(sheet).getByLabelText("Name")).toBeDefined();
   expect(patches()).toEqual([]);
 });
 

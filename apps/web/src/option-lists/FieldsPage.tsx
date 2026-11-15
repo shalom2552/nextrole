@@ -1,14 +1,14 @@
-import { type EntityType, entityTypes, type FieldDefinition, paletteList } from "@jobtracker/shared";
-import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { type EntityType, entityTypes, paletteList } from "@jobtracker/shared";
+import { useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { ListIcon, type LucideIcon, PaletteIcon, SlidersHorizontalIcon } from "lucide-react";
-import { type ReactElement, useState } from "react";
-import { FieldRows } from "../custom-fields/FieldRows";
+import type { ReactElement } from "react";
+import { FieldRows, type OpenedField } from "../custom-fields/FieldRows";
 import { BuiltInFieldSheet, CustomFieldSheet } from "../custom-fields/FieldSheet";
 import { Page, PageSection } from "../components/Page";
 import { SegmentedNav } from "../components/SegmentedNav";
 import { OptionListEditor } from "./OptionListEditor";
 import { ListsIndex } from "./ListsIndex";
-import { fieldsPagePath } from "./usage";
+import { fieldPath, fieldsPagePath } from "./usage";
 
 export interface FieldsSection {
   slug: string;
@@ -26,26 +26,28 @@ declare module "@tanstack/history" {
 }
 
 function TypeSection({ type }: { type: EntityType }) {
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [builtIn, setBuiltIn] = useState<FieldDefinition | null>(null);
   const router = useRouter();
   const navigate = useNavigate();
+  const { field: opened } = useParams({ strict: false }) as { field?: string };
   const openedHere = useLocation({ select: (location) => location.state.fieldSheet === true });
-  // The sheet pushes a history entry so phone Back closes it; closing steps back over that entry.
-  const open = (field: FieldDefinition | { id: string }) => {
-    setOpenId("id" in field ? field.id : null);
-    setBuiltIn("id" in field ? null : field);
-    void navigate({ to: ".", state: { fieldSheet: true }, resetScroll: false });
-  };
-  const close = () => {
-    if (openedHere) router.history.back();
-  };
+  const builtIn = type.fields.find((field) => field.key === opened) ?? null;
+  const customId = opened !== undefined && !builtIn ? opened : null;
+
+  // Opening pushes a history entry so phone Back closes the sheet; switching to another field replaces it, and closing steps back over it.
+  const open = (field: OpenedField) =>
+    navigate({
+      to: fieldPath(type.slug, "id" in field ? field.id : field.key),
+      state: { fieldSheet: opened === undefined || openedHere },
+      replace: opened !== undefined,
+      resetScroll: false,
+    });
+  const close = () => (openedHere ? router.history.back() : navigate({ to: fieldsPagePath(type.slug), replace: true, resetScroll: false }));
   return (
     <PageSection id="fields" title="Fields" description="Fields on every record of a type.">
       <SegmentedNav label="Record types" items={typeLinks} />
-      <FieldRows type={type} onOpen={open} />
-      <CustomFieldSheet type={type} fieldId={openedHere ? openId : null} onClose={close} />
-      <BuiltInFieldSheet field={openedHere ? builtIn : null} onClose={close} />
+      <FieldRows type={type} selected={opened} onOpen={(field) => void open(field)} />
+      <CustomFieldSheet type={type} fieldId={customId} onClose={() => void close()} />
+      <BuiltInFieldSheet field={builtIn} onClose={() => void close()} />
     </PageSection>
   );
 }

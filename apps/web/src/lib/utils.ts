@@ -80,6 +80,8 @@ export const spacingTokens = [
   "record",
   "collection",
   "panel-margin",
+  "side-panel",
+  "side-panel-height",
   "segment",
   "panel-x",
   "panel-y",

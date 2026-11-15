@@ -1,10 +1,11 @@
 import { useId } from "react";
+import { isBuiltInList } from "@jobtracker/shared";
 import { Input } from "@/components/ui/input";
 import { InlineField } from "../components/InlineField";
 import { inputName, nativeInput } from "../components/native-input";
 import { SettingRow } from "../components/SettingRow";
 import { useDialogStack } from "../components/ResponsiveDialog";
-import { ListEditView } from "../option-lists/ListEditView";
+import { ListEditView, ListTitleField } from "../option-lists/ListEditView";
 import { useListTitle } from "../option-lists/api";
 import type { CustomFieldListing } from "./api";
 import { LinksToRow } from "./KindFields";
@@ -83,7 +84,15 @@ function ListRows({ field, onSetting }: { field: CustomFieldListing & { kind: "l
           onSave={(list) => onSetting({ list })}
           footer={
             stack
-              ? { label: "Edit list", onSelect: () => stack.push({ title: listTitle(field.list), content: <ListEditView listRef={field.list} /> }) }
+              ? {
+                  label: "Edit list",
+                  onSelect: () =>
+                    stack.push({
+                      title: listTitle(field.list),
+                      heading: isBuiltInList(field.list) ? undefined : <ListTitleField listRef={field.list} />,
+                      content: <ListEditView listRef={field.list} />,
+                    }),
+                }
               : undefined
           }
         />

@@ -76,7 +76,14 @@ export function ListsIndex() {
         )
       ) : (
         <LinkRows
-          rows={rows.map(({ definition, options }) => ({ to: listPath(definition), label: definition.title, note: String(options.length), link: { state: { listSheet: true }, resetScroll: false } }))}
+          rows={rows.map(({ definition, options }) => ({
+            key: definition.slug,
+            to: listPath(definition),
+            label: definition.title,
+            note: String(options.length),
+            // Switching to another list replaces the open one's history entry, so closing still steps back over a single entry.
+            link: { state: { listSheet: slug === undefined || openedHere }, replace: slug !== undefined, resetScroll: false },
+          }))}
           add={{ label: "New list", onClick: () => setCreating(true) }}
         />
       )}

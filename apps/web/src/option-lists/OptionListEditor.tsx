@@ -1,5 +1,4 @@
 import type { OptionListDefinition } from "@jobtracker/shared";
-import type { ReactNode } from "react";
 import { DialogViewBody } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
 import { OptionListRows } from "./OptionListRows";
@@ -15,14 +14,12 @@ export function OptionListEditor({ definition }: { definition: OptionListDefinit
   );
 }
 
-export function OptionListDialogView({ definition, header, after, footer }: { definition: OptionListDefinition; header?: ReactNode; after?: ReactNode; footer?: ReactNode }) {
+export function OptionListDialogView({ definition }: { definition: OptionListDefinition }) {
   const draft = useOptionListDraft(definition);
 
   return (
-    <DialogViewBody footer={footer}>
-      {header}
+    <DialogViewBody>
       <OptionListRows draft={draft} />
-      {after}
     </DialogViewBody>
   );
 }

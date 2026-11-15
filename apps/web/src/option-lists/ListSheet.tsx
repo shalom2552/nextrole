@@ -4,20 +4,21 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAllCustomFields } from "../custom-fields/api";
-import { ResponsiveDialog } from "../components/ResponsiveDialog";
+import { LinkRowList } from "../components/LinkRows";
+import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
+import { TitledCard } from "../components/TitledCard";
 import { useDeleteList, useListDefinition } from "./api";
-import { ListNameRow } from "./ListEditView";
-import { OptionListDialogView } from "./OptionListEditor";
+import { ListTitleField } from "./ListEditView";
+import { OptionListRows } from "./OptionListRows";
 import { listUsage } from "./usage";
+import { useOptionListDraft } from "./use-option-list-draft";
 import { errorMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
-import { OptionBadge } from "./OptionBadge";
 
 interface ListSheetProps {
   listRef: OptionListRef | null;
   onClose: () => void;
 }
-
 
 // The sheet keeps the last list it showed while it closes.
 export function ListSheet({ listRef, onClose }: ListSheetProps) {
@@ -25,8 +26,18 @@ export function ListSheet({ listRef, onClose }: ListSheetProps) {
   if (listRef && listRef !== shown) setShown(listRef);
   const current = listRef ?? shown;
   const definition = useListDefinition(current ?? "");
+  const builtIn = current !== null && isBuiltInList(current);
   return (
-    <ResponsiveDialog open={listRef !== null} onOpenChange={(open) => !open && onClose()} title={definition.title || "List"} autoFocus={false} titleIcon={current && isBuiltInList(current) ? <BuiltInMark /> : undefined}>
+    <ResponsiveDialog
+      key={current ?? undefined}
+      side
+      open={listRef !== null}
+      onOpenChange={(open) => !open && onClose()}
+      title={definition.title || "List"}
+      heading={current && !builtIn ? <ListTitleField listRef={current} /> : undefined}
+      autoFocus={false}
+      titleIcon={builtIn ? <BuiltInMark /> : undefined}
+    >
       {current && <ListSheetView listRef={current} onClose={onClose} />}
     </ResponsiveDialog>
   );
@@ -47,6 +58,7 @@ function BuiltInMark() {
 
 function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: () => void }) {
   const definition = useListDefinition(listRef);
+  const draft = useOptionListDraft(definition);
   const builtIn = isBuiltInList(listRef);
   const remove = useDeleteList();
   const custom = useAllCustomFields(entityTypes);
@@ -63,27 +75,9 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
     }
   }
 
-  const header = (
-    <div className="flex flex-col pb-option-row-y">
-      {!builtIn && <ListNameRow listRef={listRef} />}
-    </div>
-  );
-
-  const usedBy = (
-    <div className="flex flex-wrap items-center gap-chips pt-option-row-y text-help text-muted-foreground">
-      <span>Used by</span>
-      {users.length === 0 && <span className="text-faint">Not used</span>}
-      {users.map((user) => (
-        <OptionBadge key={`${user.group}/${user.label}`} name={`${user.group} · ${user.label}`} hex={undefined} />
-      ))}
-    </div>
-  );
-
   const footer = !builtIn && (
     <>
-      {refusal && (
-        <ErrorText className="mr-auto self-center">{refusal}</ErrorText>
-      )}
+      {refusal && <ErrorText className="mr-auto self-center">{refusal}</ErrorText>}
       <Button variant="destructive" disabled={remove.isPending} onClick={() => void erase()}>
         <Trash2Icon data-icon="inline-start" />
         Delete
@@ -91,5 +85,20 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
     </>
   );
 
-  return <OptionListDialogView definition={definition} header={header} after={usedBy} footer={footer} />;
+  return (
+    <DialogViewBody footer={footer}>
+      <div className="flex flex-col gap-cards">
+        <TitledCard title="Options" level={3} count={draft.rows.length} flush>
+          <OptionListRows draft={draft} />
+        </TitledCard>
+        <TitledCard title="Used by" level={3} count={users.length} flush>
+          {users.length > 0 ? (
+            <LinkRowList rows={users.map((user) => ({ key: `${user.group}/${user.label}`, to: user.to, label: user.label, note: user.group }))} />
+          ) : (
+            <p className="px-card py-option-row-y text-body text-muted-foreground">Not used by any field.</p>
+          )}
+        </TitledCard>
+      </div>
+    </DialogViewBody>
+  );
 }

@@ -13,7 +13,7 @@ export function SegmentedNav({ label, items }: SegmentedNavProps) {
   return (
     <nav aria-label={label} className="flex w-fit max-w-full gap-segment overflow-x-auto rounded-control border p-segment [scrollbar-width:none]">
       {items.map((item) => {
-        const current = pathname === item.to;
+        const current = pathname === item.to || pathname.startsWith(`${item.to}/`);
         return (
           <Link
             key={item.to}

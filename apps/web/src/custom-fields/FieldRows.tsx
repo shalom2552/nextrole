@@ -1,8 +1,8 @@
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import type { EntityType, FieldDefinition } from "@jobtracker/shared";
-import { ChevronRightIcon, Columns3Icon, LockIcon } from "lucide-react";
-import { useState } from "react";
+import { ChevronRightIcon, Columns3Icon, LockIcon, type LucideIcon } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
 import { AddRow, RowsCard } from "../components/RowsCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -22,12 +22,13 @@ export type OpenedField = FieldDefinition | CustomFieldListing;
 
 const grid =
   "grid grid-cols-[auto_fit-content(60%)_minmax(0,1fr)_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto_auto_auto]";
-const row = cn(ruledRow, "relative max-md:min-h-picker-item-phone");
-const open = "min-w-0 truncate text-left text-body outline-none after:absolute after:inset-0 focus-visible:after:rounded-control focus-visible:after:ring-3 focus-visible:after:ring-ring/50";
+const row = cn(ruledRow, "relative max-md:min-h-picker-item-phone aria-[current=true]:bg-muted");
+// The open button spans the row's columns so its marks, which sit above the overlay for their tooltips, still open the row.
+const open = "grid grid-cols-subgrid items-center text-left outline-none after:absolute after:inset-0 focus-visible:after:rounded-control focus-visible:after:ring-3 focus-visible:after:ring-ring/50";
 const kindText = "min-w-0 truncate text-field-label text-muted-foreground";
 
 // Every field of a record type in record order: built-in ones first, locked, then the custom ones, which reorder.
-export function FieldRows({ type, onOpen }: { type: EntityType; onOpen: (field: OpenedField) => void }) {
+export function FieldRows({ type, selected, onOpen }: { type: EntityType; selected?: string; onOpen: (field: OpenedField) => void }) {
   const list = useCustomFields(type);
   const reorder = useReorderCustomFields(type);
   const [order, setOrder] = useState<string[] | null>(null);
@@ -65,15 +66,12 @@ export function FieldRows({ type, onOpen }: { type: EntityType; onOpen: (field: 
       <div className={grid}>
         <ul className="col-span-full grid grid-cols-subgrid">
           {type.fields.map((field) => (
-            <li key={field.key} className={row}>
-              <BuiltInMark />
-              <button type="button" className={open} onClick={() => onOpen(field)}>
-                {field.label}
-              </button>
-              <span className={kindText}>{builtInKindText(field)}</span>
-              <span aria-hidden className="max-md:hidden" />
-              {webKindPart(field).list ? <ShownInTable /> : <span aria-hidden className="max-md:hidden" />}
-              <ChevronRightIcon aria-hidden className="size-icon text-faint" />
+            <li key={field.key} aria-current={field.key === selected || undefined} className={row}>
+              <OpenButton label={field.label} mark={<Mark label="Built-in" tip="Built-in field" icon={LockIcon} />} onClick={() => onOpen(field)}>
+                <span className={kindText}>{builtInKindText(field)}</span>
+                <span aria-hidden className="max-md:hidden" />
+                {webKindPart(field).list ? shownInTable : <span aria-hidden className="max-md:hidden" />}
+              </OpenButton>
             </li>
           ))}
         </ul>
@@ -86,7 +84,7 @@ export function FieldRows({ type, onOpen }: { type: EntityType; onOpen: (field: 
         ) : (
           <SortableRows ids={custom.map((field) => field.id)} onMove={move}>
             {custom.map((field) => (
-              <CustomRow key={field.id} field={field} onOpen={onOpen} />
+              <CustomRow key={field.id} field={field} selected={field.id === selected} onOpen={onOpen} />
             ))}
           </SortableRows>
         )}
@@ -108,45 +106,50 @@ export function FieldRows({ type, onOpen }: { type: EntityType; onOpen: (field: 
   );
 }
 
-function BuiltInMark() {
+function OpenButton({ label, mark, onClick, children }: { label: string; mark?: ReactNode; onClick: () => void; children: ReactNode }) {
+  const id = useId();
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button type="button" aria-label="Built-in" className="relative z-10 grid size-option-handle cursor-default place-items-center text-faint outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-          <LockIcon className="size-icon" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent>Built-in field</TooltipContent>
-    </Tooltip>
+    <button
+      type="button"
+      aria-labelledby={`${id}-label`}
+      aria-describedby={mark ? `${id}-mark ${id}-details` : `${id}-details`}
+      className={cn(open, mark ? "col-span-full" : "col-[2/-1]")}
+      onClick={onClick}
+    >
+      {mark && <span id={`${id}-mark`} className="contents">{mark}</span>}
+      <span id={`${id}-label`} className="min-w-0 truncate text-body">{label}</span>
+      <span id={`${id}-details`} className="contents">{children}</span>
+      <ChevronRightIcon aria-hidden className="size-icon text-faint" />
+    </button>
   );
 }
 
-function ShownInTable() {
+function Mark({ label, tip, icon: Icon, className }: { label: string; tip: string; icon: LucideIcon; className?: string }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span role="img" aria-label="Shown in table" className="relative z-10 grid size-option-handle place-items-center text-faint max-md:hidden">
-          <Columns3Icon className="size-icon" />
+        <span role="img" aria-label={label} className={cn("relative z-10 grid size-option-handle place-items-center text-faint", className)}>
+          <Icon className="size-icon" />
         </span>
       </TooltipTrigger>
-      <TooltipContent>Shown in table</TooltipContent>
+      <TooltipContent>{tip}</TooltipContent>
     </Tooltip>
   );
 }
 
-function CustomRow({ field, onOpen }: { field: CustomFieldListing; onOpen: (field: OpenedField) => void }) {
+const shownInTable = <Mark label="Shown in table" tip="Shown in table" icon={Columns3Icon} className="max-md:hidden" />;
+
+function CustomRow({ field, selected, onOpen }: { field: CustomFieldListing; selected: boolean; onOpen: (field: OpenedField) => void }) {
   const { rowProps, isDragging, handle } = useSortableRow(field.id, field.label);
   const listTitle = useListTitle();
   return (
-    <li {...rowProps} data-row className={cn(row, "bg-card", isDragging && "z-10 rounded-control shadow-md")}>
+    <li {...rowProps} data-row aria-current={selected || undefined} className={cn(row, "bg-card", isDragging && "z-10 rounded-control shadow-md")}>
       <span className="relative z-10">{handle}</span>
-      <button type="button" className={open} onClick={() => onOpen(field)}>
-        {field.label}
-      </button>
-      <span className={kindText}>{customKindText(field, listTitle)}</span>
-      <span className="whitespace-nowrap text-field-label text-muted-foreground max-md:hidden">{field.filled} filled</span>
-      {field.showInTable ? <ShownInTable /> : <span aria-hidden className="max-md:hidden" />}
-      <ChevronRightIcon aria-hidden className="size-icon text-faint" />
+      <OpenButton label={field.label} onClick={() => onOpen(field)}>
+        <span className={kindText}>{customKindText(field, listTitle)}</span>
+        <span className="whitespace-nowrap text-field-label text-muted-foreground max-md:hidden">{field.filled} filled</span>
+        {field.showInTable ? shownInTable : <span aria-hidden className="max-md:hidden" />}
+      </OpenButton>
     </li>
   );
 }

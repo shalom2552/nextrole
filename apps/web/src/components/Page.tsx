@@ -1,6 +1,6 @@
 import { Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { appName } from "@/lib/app-name";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,13 @@ type PageProps = PageLayout & {
   actions?: readonly Action[];
   children: ReactNode;
 };
+
+const SidePanelContext = createContext<HTMLElement | null>(null);
+
+// Where a config page docks a side panel, beside its sections; null on other pages.
+export function useSidePanelSlot(): HTMLElement | null {
+  return useContext(SidePanelContext);
+}
 
 const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections";
 const record =
@@ -57,14 +64,26 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
             {...layout.nav}
             className="sticky top-bar-clear z-10 shrink-0 bg-background px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y"
           />
-          <div className="m-panel-margin mt-0 flex flex-1 flex-col rounded-panel border bg-card px-panel-x py-panel-y @rail-beside/main:mt-panel-margin @rail-beside/main:ml-0">
-            <div className="flex w-full max-w-panel flex-col gap-sections">{children}</div>
-          </div>
+          <ConfigPanel>{children}</ConfigPanel>
         </div>
       ) : (
         <div className={layout.layout === "collection" ? collection : record}>{children}</div>
       )}
     </>
+  );
+}
+
+function ConfigPanel({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  return (
+    <div className="m-panel-margin mt-0 flex flex-1 rounded-panel border bg-card @rail-beside/main:mt-panel-margin @rail-beside/main:ml-0">
+      <div className="flex min-w-0 flex-1 flex-col px-panel-x py-panel-y">
+        <div className="flex w-full max-w-panel flex-col gap-sections">
+          <SidePanelContext.Provider value={slot}>{children}</SidePanelContext.Provider>
+        </div>
+      </div>
+      <div ref={setSlot} className="w-side-panel shrink-0 border-l empty:hidden" />
+    </div>
   );
 }
 

@@ -97,7 +97,7 @@ test("a typed fact is marked so a dot parts it from the typed fact before; a cho
   expect(screen.getByRole("textbox", { name: "Location" }).closest("[data-slot=record-fact]")?.hasAttribute("data-typed")).toBe(true);
 });
 
-test("a wide property stacks its label above the value on a narrow panel; a normal one keeps its label beside", () => {
+test("a wide property spans the full row and keeps its label beside, lined up with the others", () => {
   render(
     <RecordProperties title="Details">
       <RecordProperty label="Contact methods" htmlFor="methods" wide>
@@ -109,6 +109,8 @@ test("a wide property stacks its label above the value on a narrow panel; a norm
     </RecordProperties>,
   );
 
-  expect(screen.getByText("Contact methods").closest("label")?.parentElement?.className).toContain("@max-rail-beside/main:grid-cols-1");
-  expect(screen.getByText("LinkedIn page").closest("label")?.parentElement?.className).not.toContain("grid-cols-1");
+  const wide = screen.getByText("Contact methods").closest("label")?.parentElement?.className;
+  expect(wide).toContain("col-span-full");
+  expect(wide).not.toContain("grid-cols-1");
+  expect(screen.getByText("LinkedIn page").closest("label")?.parentElement?.className).not.toContain("col-span-full");
 });
