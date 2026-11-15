@@ -236,3 +236,31 @@ test("editing or deleting a link that is gone is a 404", async () => {
   }
   expect((await request("DELETE", `${url}/nope`)).statusCode).toBe(404);
 });
+
+test.fails("1.5: a link patch that changes nothing writes no change", async () => {
+  const { dana, acme } = await pair();
+  const [engineer] = roles as [Option];
+  const { data } = await link({ contactId: dana.id, organizationId: acme.id, roleId: engineer.id });
+
+  for (const patch of [{}, { roleId: engineer.id }]) {
+    const response = await request("PATCH", `${url}/${data.id}`, patch);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json().change).toBeNull();
+  }
+});
+
+test.fails("2.2: a link naming a deleted Role is refused as a deleted option, like a record write", async () => {
+  const { dana, acme } = await pair();
+  const missing = "33333333-3333-4333-8333-333333333333";
+  const { data } = await link({ contactId: dana.id, organizationId: acme.id });
+  const recordWrite = await request("PATCH", `/api/entities/organizations/${acme.id}`, { kind: missing });
+  expect(recordWrite.statusCode).toBe(409);
+
+  for (const response of [
+    await request("POST", url, { contactId: dana.id, newOrganization: { name: "Initech" }, roleId: missing }),
+    await request("PATCH", `${url}/${data.id}`, { roleId: missing }),
+  ]) {
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual(recordWrite.json());
+  }
+});
