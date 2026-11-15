@@ -45,7 +45,6 @@ async function stored(table: typeof organizations | typeof contacts, id: string)
   return row as { custom: Record<string, unknown>; updatedAt: Date };
 }
 
-
 test("a relation stores record ids and reads them back with the titles", async () => {
   const referrer = await addField("organizations", { label: "Referrer", target: "contacts" });
   const people = await addField("organizations", { label: "People", target: "contacts", several: true });

@@ -58,7 +58,6 @@ async function customOf(id: string) {
 
 const allLists = async (): Promise<UserOptionList[]> => (await inject("GET", "/api/option-lists")).json();
 
-
 test("a list is created, renamed and given its color switch, each one undoable change", async () => {
   const created = await inject("POST", "/api/option-lists", { title: " Work modes " });
   expect(created.json()).toMatchObject({

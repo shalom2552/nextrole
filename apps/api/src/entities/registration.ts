@@ -7,9 +7,10 @@ export interface EntityRegistration extends EntityTables {
   type: EntityType;
 }
 
-export function registrationOf(entities: readonly EntityRegistration[], slug: string): EntityRegistration {
+// A type's registration, store or other per-type part, by slug.
+export function registrationOf<T extends { type: EntityType }>(entities: readonly T[], slug: string): T {
   const found = entities.find((entity) => entity.type.slug === slug);
-  if (!found) throw new Error(`no entity table for ${slug}`);
+  if (!found) throw new Error(`no entity type ${slug}`);
   return found;
 }
 

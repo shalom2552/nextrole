@@ -17,7 +17,7 @@ import { createReferences } from "./db/references.js";
 import { entityRegistrations } from "./entities/parts.js";
 import { entityRoutes } from "./entities/routes.js";
 import { createRelations } from "./entities/relations.js";
-import type { EntityRegistration } from "./entities/registration.js";
+import { type EntityRegistration, registrationOf } from "./entities/registration.js";
 import { createEntityStore } from "./entities/store.js";
 import { contactOrganizationLinkRoutes } from "./links/contact-organizations/routes.js";
 import { createContactOrganizationLinkStore } from "./links/contact-organizations/store.js";
@@ -72,13 +72,8 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
     return { registration, store };
   });
   const entities = entityParts.map(({ store }) => store);
-  const entityStore = (slug: string) => {
-    const found = entities.find((store) => store.type.slug === slug);
-    if (!found) throw new Error(`no entity store for ${slug}`);
-    return found;
-  };
   const contactOrganizationLinks = createContactOrganizationLinkStore(
-    { contact: entityStore(contactType.slug), organization: entityStore(organizationType.slug) },
+    { contact: registrationOf(entities, contactType.slug), organization: registrationOf(entities, organizationType.slug) },
     { lists: apiOptionListParts },
   );
 

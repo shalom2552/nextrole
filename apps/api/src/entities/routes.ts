@@ -12,7 +12,6 @@ interface RecordParams extends TypeParams {
   id: string;
 }
 
-
 // Custom field keys are definition ids, so an unknown id is a field deleted since the page loaded, not a typo.
 function namesGoneField(type: ResolvedEntityType, body: unknown): boolean {
   if (!isRecord(body)) return false;

@@ -252,7 +252,6 @@ export function createEntityStore(
     return changed;
   }
 
-
   async function writeMentions(tx: JournalTx, id: string, record: EntityRecord, values: EntityValues) {
     if (!richTextFields.some((field) => Object.hasOwn(values, field.key))) return;
     const next = new Map<string, { type: string; id: string }>();
