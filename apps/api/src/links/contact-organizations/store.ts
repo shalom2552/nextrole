@@ -8,6 +8,7 @@ import {
   type LinkPatch,
   type LinkSideName,
   linkSides,
+  type RecordSubtitle,
   recordSubtitle,
   rolesList,
   sortLinks,
@@ -38,25 +39,32 @@ function toLink({ roleId, roleName, ...link }: { id: string; contactId: string; 
   return { ...link, role: roleId !== null && roleName !== null ? { id: roleId, name: roleName } : null };
 }
 
+function subtitleText({ field, value }: RecordSubtitle, names: ReadonlyMap<string, string>): string | null {
+  if (field.kind === "singleOption") return names.get(value as string) ?? null;
+  if (field.kind === "multiOption") return [...names].flatMap(([id, name]) => ((value as string[]).includes(id) ? [name] : [])).join(", ") || null;
+  return typeof value === "string" || typeof value === "number" ? String(value) : null;
+}
+
 export function createContactOrganizationLinkStore(sides: Record<LinkSideName, EntityStore>, { lists }: ListsContext): ContactOrganizationLinkStore {
-  async function optionNames(db: JournalReader, field: FieldOfKind<"singleOption" | "multiOption">, ids: readonly string[]): Promise<string[]> {
-    if (ids.length === 0) return [];
+  // Names by id, in the list's order.
+  async function optionNames(db: JournalReader, field: FieldOfKind<"singleOption" | "multiOption">, ids: readonly string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
     const { table: options, scope } = optionSource(lists, field.list);
     const rows = await db
-      .select({ name: options.name })
+      .select({ id: options.id, name: options.name })
       .from(options)
-      .where(and(inArray(options.id, [...ids]), scope))
+      .where(and(inArray(options.id, [...new Set(ids)]), scope))
       .orderBy(asc(options.position), asc(options.name));
-    return rows.map((row) => row.name as string);
+    return new Map(rows.map((row) => [row.id as string, row.name as string]));
   }
 
-  async function subtitle(db: JournalReader, store: EntityStore, record: EntityRecord): Promise<string | null> {
-    const found = recordSubtitle(store.type, record.values);
-    if (!found) return null;
-    const { field, value } = found;
-    if (field.kind === "singleOption") return (await optionNames(db, field, [value as string]))[0] ?? null;
-    if (field.kind === "multiOption") return (await optionNames(db, field, value as string[])).join(", ") || null;
-    return typeof value === "string" || typeof value === "number" ? String(value) : null;
+  // Every record's subtitle, with one query for the names when it is an option field.
+  async function subtitles(db: JournalReader, store: EntityStore, records: readonly EntityRecord[]): Promise<Map<string, string | null>> {
+    const found = records.map((record) => [record.id, recordSubtitle(store.type, record.values)] as const);
+    const field = found.find(([, subtitle]) => subtitle)?.[1]?.field;
+    const picked = found.flatMap(([, subtitle]) => (subtitle ? [subtitle.value].flat() : [])) as string[];
+    const names = field?.kind === "singleOption" || field?.kind === "multiOption" ? await optionNames(db, field, picked) : new Map<string, string>();
+    return new Map(found.map(([id, subtitle]) => [id, subtitle && subtitleText(subtitle, names)]));
   }
 
   async function get(db: JournalReader, id: string): Promise<ContactOrganizationLink | undefined> {
@@ -83,12 +91,14 @@ export function createContactOrganizationLinkStore(sides: Record<LinkSideName, E
       const otherKey = linkSides[other].idKey;
       const rows = (await selectLinks(db).where(eq(links[idKey], recordId))).map(toLink);
       const store = sides[other];
-      const others = new Map((await store.getMany(db, [...new Set(rows.map((row) => row[otherKey]))])).map((record) => [record.id, record]));
+      const records = await store.getMany(db, [...new Set(rows.map((row) => row[otherKey]))]);
+      const others = new Map(records.map((record) => [record.id, record]));
+      const subtitleOf = await subtitles(db, store, records);
       const withOther: ContactOrganizationLinkRow[] = [];
       for (const row of rows) {
         const record = others.get(row[otherKey]);
         if (!record) continue;
-        withOther.push({ ...row, other: { id: record.id, title: entityTitle(store.type, record.values), subtitle: await subtitle(db, store, record) } });
+        withOther.push({ ...row, other: { id: record.id, title: entityTitle(store.type, record.values), subtitle: subtitleOf.get(record.id) ?? null } });
       }
       return sortLinks(withOther);
     },

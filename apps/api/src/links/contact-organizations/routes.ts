@@ -1,7 +1,5 @@
 import {
   type ContactOrganizationLink,
-  type EntityRecord,
-  entityTitle,
   isUuid,
   type LinkSide,
   type LinkSideName,
@@ -39,11 +37,11 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
     return `${sides[side].type.labels.singular} “${title}”`;
   }
 
-  const titleOf = (side: LinkSideName, record: EntityRecord) => entityTitle(sides[side].type, record.values);
+  const titleOf = async (side: LinkSideName, id: string) => (await sides[side].titles(db, [id])).get(id);
 
   async function titlesOf(link: ContactOrganizationLink): Promise<Titles | undefined> {
-    const [contact, organization] = await Promise.all([sides.contact.get(db, link.contactId), sides.organization.get(db, link.organizationId)]);
-    return contact && organization ? { contact: titleOf("contact", contact), organization: titleOf("organization", organization) } : undefined;
+    const [contact, organization] = await Promise.all([titleOf("contact", link.contactId), titleOf("organization", link.organizationId)]);
+    return contact !== undefined && organization !== undefined ? { contact, organization } : undefined;
   }
 
   async function findLink(id: string, reply: FastifyReply) {
@@ -57,9 +55,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
   }
 
   async function sideTitle(side: LinkSideName, given: LinkSide): Promise<string | undefined> {
-    if ("name" in given) return given.name;
-    const record = await sides[side].get(db, given.id);
-    return record && titleOf(side, record);
+    return "name" in given ? given.name : titleOf(side, given.id);
   }
 
   async function sideId(tx: JournalTx, side: LinkSideName, given: LinkSide): Promise<string> {

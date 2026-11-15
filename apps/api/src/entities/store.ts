@@ -43,6 +43,8 @@ export interface EntityStore {
   list: (db: JournalDb) => Promise<EntityRecord[]>;
   get: (db: JournalReader, id: string) => Promise<EntityRecord | undefined>;
   getMany: (db: JournalDb, ids: readonly string[]) => Promise<EntityRecord[]>;
+  // Titles by id, without reading the whole records; a missing id is left out.
+  titles: (db: JournalReader, ids: readonly string[]) => Promise<Map<string, string>>;
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
   remove: (tx: JournalTx, id: string) => Promise<void>;
@@ -280,6 +282,8 @@ export function createEntityStore(
     },
 
     get,
+
+    titles: (db, ids) => relations.titles(db, type.slug as EntitySlug, ids),
 
     async getMany(db, ids) {
       if (ids.length === 0) return [];

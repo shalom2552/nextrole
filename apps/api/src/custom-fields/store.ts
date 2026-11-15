@@ -188,16 +188,20 @@ export function createCustomFieldStore(
       return row && toDefinition(row);
     },
 
+    // One query per record type, counting every field of it at once.
     async withFilled(db, definitions) {
-      return Promise.all(
-        definitions.map(async (definition) => {
-          const result = await db.execute(sql`
-            SELECT count(*)::int AS filled FROM ${recordTable(definition.entityType)}
-            WHERE custom ? ${definition.id}
-              AND custom -> ${definition.id} NOT IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb, 'false'::jsonb)`);
-          return { ...definition, filled: (result.rows[0] as { filled: number }).filled };
-        }),
-      );
+      const filled = new Map<string, number>();
+      for (const entityType of new Set(definitions.map((definition) => definition.entityType))) {
+        const fields = definitions.filter((definition) => definition.entityType === entityType);
+        const counts = fields.map(
+          (field, index) => sql`count(*) FILTER (WHERE custom ? ${field.id}
+            AND custom -> ${field.id} NOT IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb, 'false'::jsonb))::int AS ${sql.identifier(`f${index}`)}`,
+        );
+        const result = await db.execute(sql`SELECT ${sql.join(counts, sql`, `)} FROM ${recordTable(entityType)}`);
+        const row = result.rows[0] as Record<string, number>;
+        for (const [index, field] of fields.entries()) filled.set(field.id, row[`f${index}`] ?? 0);
+      }
+      return definitions.map((definition) => ({ ...definition, filled: filled.get(definition.id) ?? 0 }));
     },
 
     async create(tx, entityType, draft) {
