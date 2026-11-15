@@ -86,3 +86,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the link routes read every foreign key failure as a deleted Contact or Organization, the Role's included; and a link edit locked its row before the Role, the same deadlock as B14.
 - Fix: link writes hold the Role first (`holdRole`, `apps/api/src/links/contact-organizations/store.ts`) and refuse with the record routes' "option was deleted" message, which `OptionGone` now carries.
+
+## B18 Any web page open on a tailnet device could undo the user's last change
+Date: 2026-11-16 · Status: fixed
+- Cause: undo and redo are bodyless POSTs, which a cross-site page can send with no preflight (a no-cors fetch or a form), and the api checked no origin.
+- Fix: `secure` (`apps/api/src/security.ts`) refuses writes whose `Sec-Fetch-Site` is another site, takes JSON bodies only, and sets helmet's headers; the Vite server sends `frame-ancestors 'none'` and a same-origin referrer policy (`apps/web/vite.config.ts`). Found by audit, not seen in use.

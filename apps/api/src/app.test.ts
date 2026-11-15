@@ -94,9 +94,23 @@ test("same-origin writes and writes with no fetch metadata reach the route", asy
   }
 });
 
-test.fails("3.1: a cross-site write is refused before it reaches the route", async () => {
+test("a cross-site write is refused before it reaches the route", async () => {
   for (const site of ["cross-site", "same-site"]) {
     const response = await undoLatest({ "sec-fetch-site": site, "content-type": "text/plain" });
     expect(response.statusCode).toBe(403);
   }
+});
+
+test("a cross-site read still passes, and answers carry the standard security headers", async () => {
+  const response = await testApp.app.inject({ method: "GET", url: "/api/health", headers: { "sec-fetch-site": "cross-site" } });
+
+  expect(response.statusCode).toBe(200);
+  expect(response.headers).toMatchObject({ "x-content-type-options": "nosniff", "x-frame-options": "SAMEORIGIN", "cross-origin-resource-policy": "same-origin" });
+});
+
+test("a body sent as plain text is refused, so a cross-site form cannot post one", async () => {
+  const response = await testApp.app.inject({ method: "POST", url: "/api/option-lists", headers: { "content-type": "text/plain" }, payload: "title" });
+
+  expect(response.statusCode).toBe(415);
+  expect(response.json()).toEqual({ message: expect.any(String) });
 });

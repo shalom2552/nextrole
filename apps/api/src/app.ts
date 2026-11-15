@@ -24,6 +24,7 @@ import { createContactOrganizationLinkStore } from "./links/contact-organization
 import { mentionRoutes } from "./mentions/routes.js";
 import { createMentionStore } from "./mentions/store.js";
 import { searchRoutes } from "./search/routes.js";
+import { secure } from "./security.js";
 import { createSearchStore } from "./search/store.js";
 import { settingsRoutes } from "./settings/routes.js";
 import { createSettingsStore } from "./settings/store.js";
@@ -43,6 +44,7 @@ export const appParts: AppParts = {
 export function buildApp(database: Database, options: FastifyServerOptions = {}, parts: AppParts = appParts) {
   const app = Fastify({ schemaErrorFormatter, ...options });
   answerErrors(app);
+  secure(app);
 
   app.get("/api/health", async (_request, reply) => {
     if (await database.isUp()) {

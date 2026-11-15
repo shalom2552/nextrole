@@ -21,6 +21,13 @@ function devServer() {
     strictPort: true,
     allowedHosts: requireEnv("ALLOWED_HOSTS").split(","),
     proxy: { "/api": requireEnv("API_PROXY_TARGET") },
+    // No other site may frame the app (a click under a decoy) or learn its address from a link the user follows.
+    headers: {
+      "Content-Security-Policy": "frame-ancestors 'none'",
+      "X-Frame-Options": "DENY",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "same-origin",
+    },
   };
 }
 
