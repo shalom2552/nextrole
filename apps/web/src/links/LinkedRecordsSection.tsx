@@ -24,6 +24,8 @@ import {
 } from "./api";
 import { LinkedRecordRow } from "./LinkedRecordRow";
 import { IconButton } from "../components/IconButton";
+import { LoadError } from "../components/LoadError";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const otherType = (of: LinksOf): EntityType => ("contact" in of ? organizationType : contactType);
 
@@ -53,10 +55,15 @@ export function LinkedRecordsSection({ of }: { of: LinksOf }) {
           label={`Add ${singular}`}
           onPick={(hit) => link({ id: hit.record.id })}
           onCreate={(name) => link({ name })}
-          trigger={<IconButton label={`Add ${singular}`} icon={PlusIcon} size="icon-sm" />}
+          // Until the links load, the picker cannot leave out the records already linked.
+          trigger={<IconButton label={`Add ${singular}`} icon={PlusIcon} size="icon-sm" disabled={!links.data} />}
         />
       }
     >
+      {links.isPending && <Skeleton role="status" aria-label="Loading" className="h-loading-row w-full" />}
+      {links.isError && !links.data && (
+        <LoadError inline title={`Couldn't load ${title.toLowerCase()}`} error={links.error} onRetry={() => void links.refetch()} />
+      )}
       {links.data && rows.length === 0 && <RecordSectionEmpty>No {title.toLowerCase()} yet.</RecordSectionEmpty>}
       {rows.length > 0 && (
         <ul className="flex flex-col">

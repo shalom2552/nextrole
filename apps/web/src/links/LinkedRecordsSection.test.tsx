@@ -1,9 +1,10 @@
 import { type ContactOrganizationLink, type Option, optionLists } from "@jobtracker/shared";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { createQueryClient } from "../api/query-client";
 import { fakeEntitiesApi, testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { UndoProvider } from "../undo/undo";
@@ -40,7 +41,7 @@ function renderSection(of: LinksOf) {
   history = createMemoryHistory();
   const router = createRouter({ routeTree: createRootRoute({ component: () => <LinkedRecordsSection of={of} /> }), history });
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={createQueryClient()}>
       <TooltipProvider>
         <UndoProvider>
           <RouterProvider router={router} />
@@ -52,8 +53,14 @@ function renderSection(of: LinksOf) {
 
 const section = (name: string) => screen.findByRole("region", { name });
 
+async function addButton() {
+  const button = await screen.findByRole("button", { name: /^Add / });
+  await waitFor(() => expect(button).toHaveProperty("disabled", false));
+  return button;
+}
+
 async function pick(placeholder: string, text: string, option: RegExp) {
-  fireEvent.click(await screen.findByRole("button", { name: /^Add / }));
+  fireEvent.click(await addButton());
   fireEvent.change(await screen.findByPlaceholderText(placeholder), { target: { value: text } });
   fireEvent.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: option }));
 }
@@ -115,7 +122,7 @@ test("creating a Contact inline from an Organization links it in one request", a
 
 test("records already linked are not offered", async () => {
   renderSection({ contact: ada.id });
-  fireEvent.click(await screen.findByRole("button", { name: /^Add / }));
+  fireEvent.click(await addButton());
   const list = await screen.findByRole("listbox");
 
   await within(list).findByRole("option", { name: /Globex/ });
@@ -167,4 +174,24 @@ test("a Remove that fails says why, though its dialog has closed", async () => {
 
   expect(await screen.findByText("The link changed since the page was loaded.")).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("links that fail to load say so with Retry, and Add waits for them, so nothing is linked twice", async () => {
+  let fail = true;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    fail && url.startsWith("/api/links") && (init?.method ?? "GET") === "GET"
+      ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 })
+      : api.fetch(url, init),
+  );
+  renderSection({ contact: ada.id });
+  const region = await section("Organizations");
+
+  const alert = await within(region).findByRole("alert");
+  expect(within(region).queryByText(/No organizations yet/)).toBeNull();
+  expect(within(region).getByRole("button", { name: "Add organization" })).toHaveProperty("disabled", true);
+
+  fail = false;
+  fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+  expect(await within(region).findByRole("link", { name: /Acme/ })).toBeDefined();
+  expect(within(region).getByRole("button", { name: "Add organization" })).toHaveProperty("disabled", false);
 });
