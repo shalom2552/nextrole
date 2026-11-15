@@ -233,6 +233,16 @@ test("a rename of a field whose saved settings came back from jsonb converts not
   expect((await customOf(odd.id)).custom).toEqual({ [score.id]: 50 });
 });
 
+test("a PATCH that changes nothing writes no change", async () => {
+  const score = await create("organizations", "Score", { kind: "number", min: 0, max: 10 });
+
+  for (const patch of [{}, { label: "Score", min: 0 }]) {
+    const response = await inject("PATCH", `/api/custom-fields/${score.id}`, patch);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json().change).toBeNull();
+  }
+});
+
 test("a PATCH that overlaps a kind change applies on top of it instead of undoing it", async () => {
   const size = await create("organizations", "Headcount");
   const response = (await whileKindChanges(size.id, { kind: "number", min: null, max: null }, () =>

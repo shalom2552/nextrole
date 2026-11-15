@@ -10,6 +10,7 @@ import {
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import type { References } from "../db/references.js";
+import { updateChanged } from "../db/update.js";
 import type { EntityRegistration } from "../entities/registration.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { createOptionListStore, listGone, OptionListRefusal, type OptionListStore, type OptionTable } from "./store.js";
@@ -88,10 +89,9 @@ export function createUserListStore(context: StoreContext): UserListStore {
     async update(tx, id, patch) {
       const current = await lockRow(tx, id, "update");
       if (!current) throw gone();
-      if (Object.keys(patch).length === 0) return current;
       if (patch.title !== undefined) await checkTitleFree(tx, patch.title, id);
-      const [row] = await tx.update(userLists).set(patch).where(eq(userLists.id, id)).returning();
-      return toList(row as typeof userLists.$inferSelect);
+      await updateChanged(tx, userLists, id, patch);
+      return (await lockRow(tx, id, "update")) as UserOptionList;
     },
 
     async remove(tx, id) {

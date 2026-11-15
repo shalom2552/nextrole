@@ -61,3 +61,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: custom list values are option ids in the record's `custom` JSONB, which no foreign key covers. Undoing an older edit by id after the option was deleted put its id back, and reads returned single picks as stored.
 - Fix: reads keep only ids the list still has, single and several (`readCustomOptions`, `apps/api/src/entities/store.ts`), as they already did for relations.
+
+## B13 Undo first stepped back over an edit that changed nothing
+Date: 2026-11-16 · Status: fixed
+- Cause: record, link, settings, field and list updates always set `updated_at`, so the journal kept a change for a save of the values already stored (a toast "Edited ..." for nothing, and a second Ctrl+Z to reach the real last change).
+- Fix: `updateChanged` (`apps/api/src/db/update.ts`) writes only when a value differs from the row, compared in the UPDATE itself; those stores use it, so a no-op save answers `change: null` and keeps `updatedAt`.

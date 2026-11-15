@@ -283,6 +283,16 @@ test("renaming a list that is gone is not found, and a bad title is refused", as
   expect(await allLists()).toEqual([modes]);
 });
 
+test("a rename to the title the list has writes no change", async () => {
+  const modes = await makeList("Modes");
+
+  for (const patch of [{}, { title: "Modes" }]) {
+    const response = await inject("PATCH", `/api/option-lists/${modes.id}`, patch);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toEqual({ data: modes, change: null });
+  }
+});
+
 test("a NUL in a list title is dropped", async () => {
   const response = await inject("POST", "/api/option-lists", { title: `Mo${String.fromCharCode(0)}des` });
 

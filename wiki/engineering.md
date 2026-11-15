@@ -51,6 +51,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - Frontend conventions (nav lists, `.browser/` scratch): docs/agents/development.md "UI" and "Browser checks".
 - Entity-type registry, its api and web parts, and `baseColumns()` on every table: docs/agents/development.md "Entity types" and "Migrations".
 - Settings, undo and web server data: docs/agents/development.md "Settings", "Change journal (undo)" and "Server data (web)".
+- Api updates of a row go through `updateChanged` (`apps/api/src/db/update.ts`), so a save that changes nothing makes no undo step; raw SQL that must keep `updatedAt` says why.
 
 ## Environment
 

@@ -2,6 +2,7 @@ import { type Settings, type SettingsPatch, settingDefinitions } from "@jobtrack
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/database.js";
 import { settings } from "../db/schema.js";
+import { updateChanged } from "../db/update.js";
 import { type JournalTx, withoutJournal } from "../journal/journal.js";
 
 export interface SettingsStore {
@@ -29,9 +30,9 @@ export function createSettingsStore(db: Db): SettingsStore {
     },
     async update(tx, patch) {
       const row = await ensureRow();
-      if (Object.keys(patch).length === 0) return toSettings(row);
-      const [updated] = await tx.update(settings).set(patch).where(eq(settings.id, row.id)).returning();
-      if (!updated) throw new Error("the settings row could not be updated");
+      await updateChanged(tx, settings, row.id, patch);
+      const [updated] = await tx.select().from(settings).where(eq(settings.id, row.id));
+      if (!updated) throw new Error("the settings row is gone");
       return toSettings(updated);
     },
   };

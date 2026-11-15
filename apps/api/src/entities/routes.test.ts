@@ -284,10 +284,13 @@ test("writes and references on an unknown type or record are not found", async (
   expect((await request("PATCH", "/api/entities/organizations/not-an-id", { name: "X" })).statusCode).toBe(404);
 });
 
-test.fails("1.5: an edit that changes nothing writes no change and keeps updatedAt", async () => {
-  const acme = await create({ name: "Acme", kind: kindId("Employer") });
+test("an edit that changes nothing writes no change and keeps updatedAt", async () => {
+  const motto = await addField({ label: "Motto", kind: "text" });
+  const founded = await addField({ label: "Founded", kind: "date", time: true });
+  const values = { name: "Acme", kind: kindId("Employer"), notes: paragraph("Big on Rust"), [motto]: "Ship it", [founded]: "2020-01-02T03:04:05.000Z" };
+  const acme = await create(values);
 
-  for (const patch of [{}, { name: "Acme", kind: kindId("Employer") }]) {
+  for (const patch of [{}, { name: " Acme ", kind: kindId("Employer") }, values, { [founded]: "2020-01-02T05:04:05+02:00" }]) {
     const response = await request("PATCH", `/api/entities/organizations/${acme.id}`, patch);
     expect(response.statusCode).toBe(200);
     expect(response.json().change).toBeNull();

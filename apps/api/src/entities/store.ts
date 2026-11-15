@@ -13,6 +13,7 @@ import { emptyFieldValue, isUuid, mentionTargets, parseFieldValue, resolveEntity
 import { and, asc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import type { References } from "../db/references.js";
+import { updateChanged } from "../db/update.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
 import { mentions } from "../mentions/table.js";
 import { builtInOptions, type ListsContext, optionSource } from "../option-lists/parts.js";
@@ -215,7 +216,9 @@ export function createEntityStore(
     );
   }
 
-  async function writeLinks(tx: JournalTx, id: string, values: EntityValues) {
+  // True when a link was added or removed.
+  async function writeLinks(tx: JournalTx, id: string, values: EntityValues): Promise<boolean> {
+    let changed = false;
     for (const field of linkFields) {
       if (!Object.hasOwn(values, field.key)) continue;
       const link = linkTable(field);
@@ -225,7 +228,9 @@ export function createEntityStore(
       const added = next.filter((optionId) => !current.includes(optionId));
       if (removed.length > 0) await tx.delete(link).where(and(eq(link.recordId, id), inArray(link.optionId, removed)));
       if (added.length > 0) await tx.insert(link).values(added.map((optionId) => ({ recordId: id, optionId })));
+      changed ||= removed.length > 0 || added.length > 0;
     }
+    return changed;
   }
 
 
@@ -288,13 +293,12 @@ export function createEntityStore(
 
     async update(tx, id, values) {
       const custom = await customValues(tx, values);
-      const updated = await tx
-        .update(table)
-        .set({ ...columnValues(values), ...(custom && { custom: customUpdate(custom) }), updatedAt: sql`now()` } as never)
-        .where(eq(table.id, id))
-        .returning({ id: table.id });
-      if (updated.length === 0) throw new RecordGone();
-      await writeLinks(tx, id, values);
+      const written = await updateChanged(tx, table, id, { ...columnValues(values), ...(custom && { custom: customUpdate(custom) }) });
+      if (!written) {
+        const [found] = await tx.select({ id: table.id }).from(table).where(eq(table.id, id)).for("no key update");
+        if (!found) throw new RecordGone();
+      }
+      if ((await writeLinks(tx, id, values)) && !written) await tx.update(table).set({ updatedAt: sql`now()` } as never).where(eq(table.id, id));
       const record = await mustGet(tx, id);
       await writeMentions(tx, id, record, values);
       return record;

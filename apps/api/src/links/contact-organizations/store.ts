@@ -11,7 +11,8 @@ import {
   recordSubtitle,
   sortLinks,
 } from "@jobtracker/shared";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { updateChanged } from "../../db/update.js";
 import { type EntityStore, RecordGone } from "../../entities/store.js";
 import type { JournalDb, JournalReader, JournalTx } from "../../journal/journal.js";
 import { type ListsContext, optionSource, roles } from "../../option-lists/parts.js";
@@ -95,12 +96,8 @@ export function createContactOrganizationLinkStore(sides: Record<LinkSideName, E
     },
 
     async update(tx, id, patch) {
-      const [row] = await tx
-        .update(links)
-        .set({ ...patch, updatedAt: sql`now()` })
-        .where(eq(links.id, id))
-        .returning({ id: links.id });
-      return written(tx, row?.id);
+      await updateChanged(tx, links, id, patch);
+      return written(tx, id);
     },
 
     async remove(tx, id) {

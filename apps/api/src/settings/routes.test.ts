@@ -37,7 +37,7 @@ test("an invalid patch is rejected with a message", async () => {
   expect(response.json()).toEqual({ message: "Accent color must be one of its colors." });
 });
 
-test.fails("1.5: a patch to the value already set writes no change", async () => {
+test("a patch to the value already set writes no change", async () => {
   await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { accentColor: "green" } });
 
   const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { accentColor: "green" } });

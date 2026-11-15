@@ -238,7 +238,7 @@ test("editing or deleting a link that is gone is a 404", async () => {
   expect((await request("DELETE", `${url}/nope`)).statusCode).toBe(404);
 });
 
-test.fails("1.5: a link patch that changes nothing writes no change", async () => {
+test("a link patch that changes nothing writes no change", async () => {
   const { dana, acme } = await pair();
   const [engineer] = roles as [Option];
   const { data } = await link({ contactId: dana.id, organizationId: acme.id, roleId: engineer.id });

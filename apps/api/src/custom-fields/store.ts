@@ -13,6 +13,7 @@ import {
   seedOptionNames,
 } from "@jobtracker/shared";
 import { and, asc, eq, max, sql } from "drizzle-orm";
+import { updateChanged } from "../db/update.js";
 import { type EntityRegistration, recordsTable, registrationOf, titleColumn } from "../entities/registration.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { type ApiOptionListPart, optionSource } from "../option-lists/parts.js";
@@ -212,9 +213,10 @@ export function createCustomFieldStore(
     },
 
     async update(tx, next) {
-      const [row] = await tx.update(table).set(toRow(next)).where(eq(table.id, next.id)).returning();
-      if (!row) throw new CustomFieldGone();
-      return toDefinition(row);
+      await updateChanged(tx, table, next.id, toRow(next));
+      const found = await get(tx, next.id);
+      if (!found) throw new CustomFieldGone();
+      return found;
     },
 
     seedNames,
