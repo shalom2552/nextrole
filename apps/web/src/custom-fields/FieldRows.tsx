@@ -13,6 +13,7 @@ import { useListTitle } from "../option-lists/api";
 import { NewFieldSheet } from "./NewFieldSheet";
 import { builtInKindText, customKindText } from "./kind-labels";
 import { errorMessage } from "../api/client";
+import { webKindPart } from "../entities/fields/kinds";
 import { ErrorText } from "../components/ErrorText";
 import { LoadError } from "../components/LoadError";
 
@@ -71,7 +72,7 @@ export function FieldRows({ type, onOpen }: { type: EntityType; onOpen: (field: 
               </button>
               <span className={kindText}>{builtInKindText(field)}</span>
               <span aria-hidden className="max-md:hidden" />
-              <span aria-hidden className="max-md:hidden" />
+              {webKindPart(field).list ? <ShownInTable /> : <span aria-hidden className="max-md:hidden" />}
               <ChevronRightIcon aria-hidden className="size-icon text-faint" />
             </li>
           ))}

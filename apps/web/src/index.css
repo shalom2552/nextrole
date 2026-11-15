@@ -589,8 +589,10 @@
 :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="input-group-control"])::placeholder {
     color: var(--faint);
 }
-:is([data-slot="input"], [data-slot="line-input"], [data-slot="input-group"]):not(:disabled, :has(:disabled), [aria-invalid="true"], :has([aria-invalid="true"])):hover {
-    border-color: var(--rule-strong);
+@media (hover: hover) {
+    :is([data-slot="input"], [data-slot="line-input"], [data-slot="input-group"]):not(:disabled, :has(:disabled), [aria-invalid="true"], :has([aria-invalid="true"])):hover {
+        border-color: var(--rule-strong);
+    }
 }
 :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="input-group"]:has([data-slot="input-group-control"])):not(
         [aria-invalid="true"],
@@ -613,15 +615,17 @@
     background-color: transparent;
     box-shadow: none;
 }
-[data-slot="inline-field"]
-    :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="input-group"], [role="combobox"]):not(
-        :focus-within,
-        [aria-expanded="true"],
-        [aria-invalid="true"],
-        :has([aria-invalid="true"]),
-        :disabled
-    ):hover {
-    background-color: var(--muted);
+@media (hover: hover) {
+    [data-slot="inline-field"]
+        :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="input-group"], [role="combobox"]):not(
+            :focus-within,
+            [aria-expanded="true"],
+            [aria-invalid="true"],
+            :has([aria-invalid="true"]),
+            :disabled
+        ):hover {
+        background-color: var(--muted);
+    }
 }
 
 /* A contact input (website, email, phone) is one tree: on a phone its wrapper is the box, with the open button inside
@@ -637,8 +641,10 @@
     [data-slot="inline-field"] [data-slot="contact-input"] {
         height: var(--spacing-choice);
     }
-    [data-slot="contact-input"]:not(:has(:disabled), :has([aria-invalid="true"])):hover {
-        border-color: var(--rule-strong);
+    @media (hover: hover) {
+        [data-slot="contact-input"]:not(:has(:disabled), :has([aria-invalid="true"])):hover {
+            border-color: var(--rule-strong);
+        }
     }
     [data-slot="contact-input"]:not(:has([aria-invalid="true"])):focus-within {
         border-color: var(--ring);
@@ -654,8 +660,10 @@
         background-color: transparent;
         box-shadow: none;
     }
-    [data-slot="inline-field"] [data-slot="contact-input"]:not(:focus-within, :has([aria-invalid="true"], :disabled)):hover {
-        background-color: var(--muted);
+    @media (hover: hover) {
+        [data-slot="inline-field"] [data-slot="contact-input"]:not(:focus-within, :has([aria-invalid="true"], :disabled)):hover {
+            background-color: var(--muted);
+        }
     }
 }
 
@@ -674,12 +682,38 @@
 [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"]):not(:focus-visible) {
     background-color: transparent;
 }
-[data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"]):is(:hover, [aria-expanded="true"]) {
+[data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"])[aria-expanded="true"] {
     background-color: var(--muted);
+}
+@media (hover: hover) {
+    [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"]):hover {
+        background-color: var(--muted);
+    }
 }
 [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"]) svg {
     width: var(--spacing-choice-chevron);
     height: var(--spacing-choice-chevron);
+}
+
+/* On a phone a Details row is a finger tall, and a value's picker or open button takes taps across its height. */
+@variant max-md {
+    [data-slot="record-properties"] {
+        --spacing-property: var(--spacing-button-hit);
+    }
+    [data-slot="record-properties"] [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a) {
+        position: relative;
+    }
+    [data-slot="record-properties"] [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a)::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        translate: -50% -50%;
+        width: 100%;
+        height: 100%;
+        min-width: var(--spacing-button-hit);
+        min-height: var(--spacing-button-hit);
+    }
 }
 
 /* An option picker's check on a chosen row: small, at the row's end, in the accent's ink. */
@@ -700,8 +734,10 @@
     border-radius: var(--radius-item);
     background-color: var(--background);
 }
-[data-slot="select-trigger"]:not(:disabled, [aria-invalid="true"]):hover {
-    border-color: var(--rule-strong);
+@media (hover: hover) {
+    [data-slot="select-trigger"]:not(:disabled, [aria-invalid="true"]):hover {
+        border-color: var(--rule-strong);
+    }
 }
 [data-slot="select-trigger"]:not([aria-invalid="true"]):focus-visible {
     border-color: var(--ring);
@@ -779,8 +815,13 @@
 
 /* A body row's hover fill is the shared row hover, not the generated half-strength muted, which is near invisible on
    dark. Unlayered, so it wins over the generated row's classes; a selected row keeps its own fill. */
-tbody [data-slot="table-row"]:not([data-state="selected"]):is(:hover, :has([aria-expanded="true"])) {
+tbody [data-slot="table-row"]:not([data-state="selected"]):has([aria-expanded="true"]) {
     background-color: var(--row-hover);
+}
+@media (hover: hover) {
+    tbody [data-slot="table-row"]:not([data-state="selected"]):hover {
+        background-color: var(--row-hover);
+    }
 }
 
 /* A checkbox is a bordered square that fills with the accent when checked, and a switch a pill whose knob slides; both
@@ -952,8 +993,10 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):is(:hover, :has([aria
     outline: var(--spacing-accent-swatch-ring) solid transparent;
     outline-offset: var(--spacing-accent-swatch-gap);
 }
-[data-slot="accent-swatch"]:hover > [data-slot="accent-swatch-dot"] {
-    outline-color: var(--primary);
+@media (hover: hover) {
+    [data-slot="accent-swatch"]:hover > [data-slot="accent-swatch-dot"] {
+        outline-color: var(--primary);
+    }
 }
 [data-slot="accent-swatch"][data-state="checked"] > [data-slot="accent-swatch-dot"] {
     outline-color: var(--foreground);
@@ -995,16 +1038,16 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):is(:hover, :has([aria
         min-height: var(--spacing-button-touch);
     }
 }
-/* An icon button's tap area grows to `--spacing-button-hit` without growing the button. Layered so a button that sets its
-   own position (the dialog Close is `absolute`) keeps it. */
+/* On a phone a button's tap area grows to `--spacing-button-hit` without growing the button. Layered so a button that
+   sets its own position (the dialog Close is `absolute`) keeps it. */
 @layer components {
-    :is(button, a)[data-variant][data-size^="icon"]:not([data-slot="input-group"] *) {
+    :is(button, a)[data-variant]:not([data-slot="input-group"] *) {
         @variant max-md {
             position: relative;
         }
     }
 }
-:is(button, a)[data-variant][data-size^="icon"]:not([data-slot="input-group"] *, [data-slot="contact-input"] > *)::after {
+:is(button, a)[data-variant]:not([data-slot="input-group"] *, [data-slot="contact-input"] > *)::after {
     @variant max-md {
         content: "";
         position: absolute;
@@ -1039,24 +1082,34 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):is(:hover, :has([aria
     background-color: var(--primary);
     color: var(--primary-foreground);
 }
-:is(button, a)[data-variant="default"][data-size]:hover {
-    background-color: var(--primary-hover);
+@media (hover: hover) {
+    :is(button, a)[data-variant="default"][data-size]:hover {
+        background-color: var(--primary-hover);
+    }
 }
 :is(button, a):is([data-variant="outline"], [data-variant="destructive"])[data-size] {
     border-color: var(--border);
     background-color: var(--card);
     color: var(--foreground);
 }
-:is(button, a)[data-variant="outline"][data-size]:is(:hover, [aria-expanded="true"]) {
+:is(button, a)[data-variant="outline"][data-size][aria-expanded="true"] {
     border-color: var(--rule-strong);
     background-color: var(--surface-2);
+}
+@media (hover: hover) {
+    :is(button, a)[data-variant="outline"][data-size]:hover {
+        border-color: var(--rule-strong);
+        background-color: var(--surface-2);
+    }
 }
 :is(button, a)[data-variant="destructive"][data-size] {
     color: var(--destructive);
 }
-:is(button, a)[data-variant="destructive"][data-size]:hover {
-    border-color: transparent;
-    background-color: var(--destructive-tint);
+@media (hover: hover) {
+    :is(button, a)[data-variant="destructive"][data-size]:hover {
+        border-color: transparent;
+        background-color: var(--destructive-tint);
+    }
 }
 /* A call site that colors its ghost button (a delete's red on hover) marks that color important to win over these. */
 :is(button, a)[data-variant="ghost"][data-size] {
@@ -1064,9 +1117,15 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):is(:hover, :has([aria
     background-color: transparent;
     color: var(--muted-foreground);
 }
-:is(button, a)[data-variant="ghost"][data-size]:is(:hover, [aria-expanded="true"]) {
+:is(button, a)[data-variant="ghost"][data-size][aria-expanded="true"] {
     background-color: var(--muted);
     color: var(--foreground);
+}
+@media (hover: hover) {
+    :is(button, a)[data-variant="ghost"][data-size]:hover {
+        background-color: var(--muted);
+        color: var(--foreground);
+    }
 }
 /* The generated overlays' backdrop, behind every dialog, drawer and sheet: the scrim alone, unblurred, as in the design
    reference. */

@@ -102,12 +102,7 @@ interface RecordPropertyProps {
 
 export function RecordProperty({ label, htmlFor, wide = false, children }: RecordPropertyProps) {
   return (
-    <div
-      className={cn(
-        "grid min-w-0 grid-cols-[var(--spacing-property-label)_minmax(0,1fr)] items-start gap-property-gap",
-        wide && "col-span-full @max-rail-beside/main:grid-cols-1",
-      )}
-    >
+    <div className={cn("grid min-w-0 grid-cols-[var(--spacing-property-label)_minmax(0,1fr)] items-start gap-property-gap", wide && "col-span-full")}>
       <label htmlFor={htmlFor} className="flex min-h-property min-w-0 items-center text-field-label text-faint">
         <span className="min-w-0 truncate" title={label}>
           {label}

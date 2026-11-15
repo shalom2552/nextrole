@@ -63,6 +63,7 @@ export function LongTextControl({ id, name, value, invalid, placeholder, describ
       id={id}
       name={name}
       {...nativeInput.longText}
+      className="resize-none"
       value={asText(value)}
       placeholder={placeholder}
       aria-invalid={invalid || undefined}
