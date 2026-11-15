@@ -1,0 +1,53 @@
+import { onlineManager, QueryObserver } from "@tanstack/react-query";
+import { afterEach, expect, test, vi } from "vitest";
+import { ApiError } from "./client";
+import { createQueryClient, shouldRetry } from "./query-client";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  onlineManager.setOnline(true);
+});
+
+test("a refusal is never retried; a transient failure is, twice", () => {
+  expect(shouldRetry(0, new ApiError("Not found.", 404))).toBe(false);
+  expect(shouldRetry(0, new ApiError("Bad request.", 400))).toBe(false);
+  expect(shouldRetry(0, new ApiError("Something went wrong. Try again.", 500))).toBe(false);
+  expect(shouldRetry(0, new TypeError("x is undefined"))).toBe(false);
+
+  const busy = new ApiError("The app is busy. Try again in a moment.", 503);
+  expect(shouldRetry(0, busy)).toBe(true);
+  expect(shouldRetry(1, busy)).toBe(true);
+  expect(shouldRetry(2, busy)).toBe(false);
+  expect(shouldRetry(0, new ApiError("Couldn't reach the server.", 0))).toBe(true);
+});
+
+test("offline, nothing is retried", () => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+
+  expect(shouldRetry(0, new ApiError("You're offline.", 0))).toBe(false);
+});
+
+test("offline, a read runs and fails into its error state instead of waiting as loading", async () => {
+  onlineManager.setOnline(false);
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const client = createQueryClient();
+  const queryFn = vi.fn(async () => {
+    throw new ApiError("You're offline.", 0);
+  });
+
+  const observer = new QueryObserver(client, { queryKey: ["offline"], queryFn });
+  const settled = new Promise<string>((resolve) => observer.subscribe((result) => result.status !== "pending" && resolve(result.status)));
+
+  expect(await settled).toBe("error");
+  expect(queryFn).toHaveBeenCalledTimes(1);
+});
+
+test("offline, a write runs and fails instead of waiting", async () => {
+  onlineManager.setOnline(false);
+  const client = createQueryClient();
+  const mutationFn = vi.fn(async () => {
+    throw new ApiError("You're offline.", 0);
+  });
+
+  await expect(client.getMutationCache().build(client, { mutationFn }).execute(undefined)).rejects.toThrow("You're offline.");
+});

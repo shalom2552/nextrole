@@ -1,6 +1,6 @@
 import type { EntityRecord, EntityType, EntityValues, Written } from "@jobtracker/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, apiRequest } from "../api/client";
+import { apiRequest } from "../api/client";
 import { customFieldsKey, entitiesKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
 
@@ -24,7 +24,6 @@ export function useEntity(type: EntityType, id: string) {
   return useQuery({
     queryKey: [...entitiesKey, type.slug, id],
     queryFn: () => apiRequest<EntityRecord>(recordApiPath(type, id)),
-    retry: (failures, error) => !(error instanceof ApiError && error.status === 404) && failures < 3,
   });
 }
 
