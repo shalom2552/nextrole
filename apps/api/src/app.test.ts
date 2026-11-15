@@ -85,12 +85,24 @@ test("an unknown route answers 404 with a message, like every other refusal", as
   expect(response.json()).toEqual({ message: expect.any(String) });
 });
 
-const undoLatest =(headers: Record<string, string>) => testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest", headers });
+const undoLatest = (headers: Record<string, string>) => testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest", headers });
 
 test("same-origin writes and writes with no fetch metadata reach the route", async () => {
   const allowed: Record<string, string>[] = [{}, { "sec-fetch-site": "same-origin" }, { "sec-fetch-site": "none" }];
   for (const headers of allowed) {
     expect((await undoLatest(headers)).statusCode).toBe(404);
+  }
+});
+
+test("with no fetch metadata, a write whose Origin is the app's own host reaches the route", async () => {
+  const response = await undoLatest({ host: "jobtracker.example", origin: "https://jobtracker.example" });
+
+  expect(response.statusCode).toBe(404);
+});
+
+test("with no fetch metadata, a write from another origin is refused", async () => {
+  for (const origin of ["https://evil.example", "null"]) {
+    expect((await undoLatest({ host: "jobtracker.example", origin })).statusCode).toBe(403);
   }
 });
 

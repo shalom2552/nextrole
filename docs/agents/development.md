@@ -206,7 +206,7 @@ A table or column rename makes `db:generate` ask "create or rename?" in an inter
 ## Traps
 
 - Calls inside a container use `127.0.0.1`, not `localhost` (decisions D4).
-- The api refuses a write whose `Sec-Fetch-Site` names another site (403) and takes JSON bodies only (415 otherwise; `apps/api/src/security.ts`). A script that calls it sends JSON and no fetch metadata, as the seed does.
+- The api refuses a write whose `Sec-Fetch-Site` names another site, or, from a browser that sends no fetch metadata, whose `Origin` is not the request's host (403). It takes JSON bodies only (415 otherwise; `apps/api/src/security.ts`). A script that calls it sends JSON and neither header, as the seed does.
 - `apps/web/vite.config.ts` skips dev server settings in Vitest's `test` mode, so tests run without the dev server env vars.
 - PostgreSQL 18+ images keep data under `/var/lib/postgresql`, not `/var/lib/postgresql/data`; the volume mounts the former.
 - The empty root-owned `node_modules/` on the host is Docker's mount point for the volume. Leave it.
