@@ -1,11 +1,11 @@
 import type { EntityRecord, Option } from "@jobtracker/shared";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { baseColumns } from "../db/columns.js";
 import { customFieldDefinitions, locations, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
 const badges = pgTable("badges", {
   ...baseColumns(),
@@ -47,7 +47,7 @@ function kindId(name: string): string {
 
 const paragraph = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 
-function request(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) {
+function request(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: object) {
   return testApp.app.inject({ method, url, payload });
 }
 
@@ -263,4 +263,101 @@ test("a patch naming a deleted custom field is refused as stale", async () => {
   expect(response.statusCode).toBe(409);
   expect(response.json()).toEqual({ message: "A field was deleted or changed since this page was loaded. Reload and try again." });
   expect((await get(acme.id)).json().values).not.toHaveProperty(motto);
+});
+
+test("an invalid edit is refused with a message per field and changes nothing", async () => {
+  const acme = await create({ name: "Acme" });
+
+  const response = await request("PATCH", `/api/entities/organizations/${acme.id}`, { name: "", location: "nope" });
+
+  expect(response.statusCode).toBe(400);
+  expect(Object.keys(response.json().errors)).toEqual(["name", "location"]);
+  expect((await get(acme.id)).json()).toEqual(acme);
+});
+
+test("writes and references on an unknown type or record are not found", async () => {
+  const missing = "0190a1b2-0000-7000-8000-000000000001";
+
+  expect((await request("POST", "/api/entities/moods", { name: "Calm" })).statusCode).toBe(404);
+  expect((await request("PATCH", `/api/entities/moods/${missing}`, { name: "Calm" })).statusCode).toBe(404);
+  expect((await request("GET", `/api/entities/organizations/${missing}/references`)).statusCode).toBe(404);
+  expect((await request("PATCH", "/api/entities/organizations/not-an-id", { name: "X" })).statusCode).toBe(404);
+});
+
+test.fails("1.5: an edit that changes nothing writes no change and keeps updatedAt", async () => {
+  const acme = await create({ name: "Acme", kind: kindId("Employer") });
+
+  for (const patch of [{}, { name: "Acme", kind: kindId("Employer") }]) {
+    const response = await request("PATCH", `/api/entities/organizations/${acme.id}`, patch);
+    expect(response.statusCode).toBe(200);
+    expect(response.json().change).toBeNull();
+  }
+  expect((await get(acme.id)).json().updatedAt).toBe(acme.updatedAt);
+});
+
+const nul = String.fromCharCode(0);
+
+test.fails("1.2: a NUL in a text or rich text value is stored without it or refused, never a server error", async () => {
+  const response = await request("POST", "/api/entities/organizations", { name: `Ac${nul}me`, notes: paragraph(`Big${nul} on Rust`) });
+
+  expect([200, 400]).toContain(response.statusCode);
+  if (response.statusCode === 200) {
+    expect(response.json().data.values).toMatchObject({ name: "Acme", notes: paragraph("Big on Rust") });
+  }
+});
+
+async function deleteLocation(id: string) {
+  const all: Option[] = (await request("GET", "/api/option-lists/locations")).json();
+  const response = await request("PUT", "/api/option-lists/locations", {
+    options: all.filter((option) => option.id !== id),
+    deleted: [id],
+    replacements: {},
+  });
+  expect(response.statusCode, response.body).toBe(200);
+}
+
+const addLocation = async (name: string): Promise<string> =>
+  (await request("POST", "/api/option-lists/locations", { name })).json().data.id;
+
+test.fails("1.4: an undo that puts back a deleted option in a single custom value reads it as empty", async () => {
+  const city = await addField({ label: "City", kind: "list", list: "locations" });
+  const acre = await addLocation("Acre");
+  const acme = await create({ name: "Acme", [city]: acre });
+  const cleared = (await request("PATCH", `/api/entities/organizations/${acme.id}`, { [city]: null })).json().change;
+  await deleteLocation(acre);
+
+  expect((await request("POST", `/api/changes/${cleared.id}/undo`)).statusCode).toBe(200);
+
+  expect((await get(acme.id)).json().values[city]).toBeNull();
+});
+
+test.fails("1.4: an undo that puts back a deleted option in a multi custom value leaves it out", async () => {
+  const cities = await addField({ label: "Cities", kind: "list", list: "locations", several: true });
+  const nazareth = await addLocation("Nazareth");
+  const acme = await create({ name: "Acme", [cities]: [nazareth, haifa] });
+  const edited = (await request("PATCH", `/api/entities/organizations/${acme.id}`, { [cities]: [haifa] })).json().change;
+  await deleteLocation(nazareth);
+
+  expect((await request("POST", `/api/changes/${edited.id}/undo`)).statusCode).toBe(200);
+
+  expect((await get(acme.id)).json().values[cities]).toEqual([haifa]);
+});
+
+// An option save locks every option, then moves records off the one it deletes. A record edit that locks its row
+// before it checks the option it picks deadlocks with it.
+test.fails("1.6: a kind edit racing an option save that moves records is not a server error", async () => {
+  const acme = await create({ name: "Acme", kind: kindId("Employer") });
+
+  const response = await whileHeld(
+    testApp.database.db,
+    async (tx) => {
+      // Keeps this side from being the one Postgres picks to abort.
+      await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
+      await tx.execute(sql`SELECT id FROM organization_kinds FOR UPDATE`);
+    },
+    () => request("PATCH", `/api/entities/organizations/${acme.id}`, { kind: kindId("Course") }),
+    (tx) => tx.execute(sql`UPDATE organizations SET kind_id = ${kindId("Course")} WHERE kind_id = ${kindId("Employer")}`),
+  );
+
+  expect([200, 409]).toContain(response.statusCode);
 });
