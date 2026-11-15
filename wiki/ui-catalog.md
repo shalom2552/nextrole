@@ -66,7 +66,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | TitledCard | `apps/web/src/components/TitledCard.tsx` | every card with a title: header bar, optional footer, `flush` rows |
 | PageNav, SectionIndex | `apps/web/src/components/PageNav.tsx`, `SectionIndex.tsx` | a config page's sections: a rail once the main panel is `rail-beside` wide, else an index page with a back arrow per section (decisions D56) |
 | PalettePicker, PlaceholderPage | `apps/web/src/option-lists/PalettePicker.tsx`, `apps/web/src/shell/PlaceholderPage.tsx` | every color choice; pages not built yet |
-| ResponsiveDialog | `apps/web/src/components/ResponsiveDialog.tsx` | every dialog but confirmations: modal from `md`, bottom drawer below, view stack (decisions D38); `autoFocus={false}` for sheets opened to look, so a phone keyboard stays down |
+| ResponsiveDialog | `apps/web/src/components/ResponsiveDialog.tsx` | every dialog but confirmations: modal from `md`, bottom drawer below, view stack (decisions D38); a view with typed text calls `useDialogDraft` so closing asks first; `autoFocus={false}` for sheets opened to look, so a phone keyboard stays down |
 | RichTextEditor | `apps/web/src/components/rich-text/` | every rich-text field (notes), mentions and the `@` list (`MentionList.tsx`, decisions D66) |
 | SettingRow, SwitchRow, SettingsRows | `apps/web/src/components/`, `apps/web/src/settings/SettingsRows.tsx` | every setting's row, field sheets too: label left, control right, one line; an on/off row; a Settings section's rows by kind (`settings/controls/controls.ts`) |
 | Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows one toast, Undo when `undoable` (decisions D57); Ctrl+Z and Ctrl+Shift+Z (decisions D24) |

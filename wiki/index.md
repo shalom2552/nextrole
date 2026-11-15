@@ -40,6 +40,4 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 - Journal labels are built before the write takes its locks (`journal.record` takes a string), so a label can name a stale value; needs a label callback.
 - `ResponsiveDialog` closing returns focus to `body`, not the trigger (all dialogs; 2026-11-14).
 - Android Chrome, not reproduced in emulation, skipped by the user (2026-11-14): pull-to-refresh lost after a dialog or menu closes (guess: `react-remove-scroll` leaves `overscroll-behavior`; needs a `chrome://inspect` look at `body` once it breaks); in the picker sheet with the keyboard up, the first swipe on the list does not scroll.
-- Record delete: the code always asks first (`use-delete-entity-action.tsx`, since 2026-11-13), while decisions D34 and ui "Confirm dialogs" say ask only when other records point at it. Which stays? Asked 2026-11-15, user not sure yet.
-- `ResponsiveDialog` tracks unsaved edits per view (`markDirty`, `cancel`) but no view calls it, so a create dialog drops typed text without asking. Remove it, or wire the create dialogs?
 - Light theme (#71) not checked: light `--faint` contrast, and dark `--faint` on hover overlays (about 3.4 to 4.1:1, `lib/contrast.test.ts` covers surfaces only).
