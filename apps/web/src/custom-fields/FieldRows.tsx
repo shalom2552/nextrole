@@ -1,10 +1,9 @@
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import type { EntityType, FieldDefinition } from "@jobtracker/shared";
-import { ChevronRightIcon, Columns3Icon, LockIcon, PlusIcon } from "lucide-react";
+import { ChevronRightIcon, Columns3Icon, LockIcon } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { RowsCard } from "../components/RowsCard";
+import { AddRow, RowsCard } from "../components/RowsCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -21,10 +20,10 @@ export type OpenedField = FieldDefinition | CustomFieldListing;
 
 
 const grid =
-  "grid grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto_auto_auto]";
+  "grid grid-cols-[auto_fit-content(60%)_minmax(0,1fr)_auto_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto_auto_auto]";
 const row = cn(ruledRow, "relative max-md:min-h-picker-item-phone");
 const open = "min-w-0 truncate text-left text-body outline-none after:absolute after:inset-0 focus-visible:after:rounded-control focus-visible:after:ring-3 focus-visible:after:ring-ring/50";
-const kindText = "min-w-0 max-w-field-kind truncate text-field-label text-muted-foreground md:max-w-none";
+const kindText = "min-w-0 truncate text-field-label text-muted-foreground";
 
 // Every field of a record type in record order: built-in ones first, locked, then the custom ones, which reorder.
 export function FieldRows({ type, onOpen }: { type: EntityType; onOpen: (field: OpenedField) => void }) {
@@ -91,12 +90,7 @@ export function FieldRows({ type, onOpen }: { type: EntityType; onOpen: (field: 
           </SortableRows>
         )}
       </div>
-      <div className="py-option-add-y pr-option-row-x pl-option-add-x">
-        <Button variant="ghost" size="sm" onClick={() => setAdding(true)}>
-          <PlusIcon data-icon="inline-start" />
-          Add field
-        </Button>
-      </div>
+      <AddRow label="Add field" onClick={() => setAdding(true)} className="gap-option-columns pr-option-row-end pl-option-row-x" iconClassName="size-option-handle" />
       <NewFieldSheet
         type={type}
         open={adding}

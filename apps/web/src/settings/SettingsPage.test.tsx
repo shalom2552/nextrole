@@ -92,11 +92,11 @@ test("Settings opens from the sidebar on its first section, one section per view
 test("every setting but the lists' color switches appears in exactly one section", async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
-  const nav = await screen.findByRole("navigation", { name: "Settings sections" });
   const shown: string[] = [];
 
   for (const section of settingsLayout) {
-    fireEvent.click(within(nav).getByRole("link", { name: section.title }));
+    // One section has no nav to switch with.
+    if (settingsLayout.length > 1) fireEvent.click(within(await screen.findByRole("navigation", { name: "Settings sections" })).getByRole("link", { name: section.title }));
     await screen.findByRole("heading", { level: 2, name: section.title });
     for (const key of section.keys) {
       expect(await screen.findAllByLabelText(settingDefinitions[key].label)).toHaveLength(1);
@@ -160,7 +160,7 @@ test("Ctrl+Z with nothing to undo says so", async () => {
   expect(await screen.findByText("Nothing to undo.")).toBeDefined();
 });
 
-test("on a phone the bare address opens the first section, with its tabs and no back arrow", async () => {
+test("on a phone the bare address opens the first section, with no back arrow, and tabs only when there is more than one section", async () => {
   vi.stubGlobal("fetch", api.fetch);
   vi.stubGlobal("innerWidth", 400);
   window.history.replaceState(null, "", "/settings");
@@ -169,7 +169,7 @@ test("on a phone the bare address opens the first section, with its tabs and no 
   expect(await screen.findByRole("region", { name: settingsLayout[0].title })).toBeDefined();
   expect(window.location.pathname).toBe(`/settings/${settingsLayout[0].id}`);
   expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeDefined();
-  expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeDefined();
+  expect(screen.queryByRole("navigation", { name: "Settings sections" }) !== null).toBe(settingsLayout.length > 1);
   expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   vi.unstubAllGlobals();
 });

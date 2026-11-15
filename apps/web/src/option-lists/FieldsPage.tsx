@@ -1,10 +1,9 @@
 import { type EntityType, entityTypes, type FieldDefinition, paletteList } from "@jobtracker/shared";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import { ListIcon, type LucideIcon, PaletteIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
+import { ListIcon, type LucideIcon, PaletteIcon, SlidersHorizontalIcon } from "lucide-react";
 import { type ReactElement, useState } from "react";
 import { FieldRows } from "../custom-fields/FieldRows";
 import { BuiltInFieldSheet, CustomFieldSheet } from "../custom-fields/FieldSheet";
-import type { Action } from "../components/Actions";
 import { Page, PageSection } from "../components/Page";
 import { SegmentedNav } from "../components/SegmentedNav";
 import { OptionListEditor } from "./OptionListEditor";
@@ -15,7 +14,7 @@ export interface FieldsSection {
   slug: string;
   label: string;
   icon: LucideIcon;
-  content: (context: { creating: boolean; onCreatingChange: (creating: boolean) => void }) => ReactElement;
+  content: () => ReactElement;
 }
 
 export const fieldsBasePath = "/fields";
@@ -54,7 +53,7 @@ function TypeSection({ type }: { type: EntityType }) {
 const typeLinks = entityTypes.map((type) => ({ label: type.labels.plural, to: fieldsPagePath(type.slug) }));
 
 export const fieldsSections: readonly FieldsSection[] = [
-  { slug: "lists", label: "Lists", icon: ListIcon, content: (context) => <ListsIndex {...context} /> },
+  { slug: "lists", label: "Lists", icon: ListIcon, content: () => <ListsIndex /> },
   { slug: "colors", label: "Colors", icon: PaletteIcon, content: () => <ColorsSection /> },
 ];
 
@@ -80,11 +79,9 @@ export function TypeFieldsPage({ type }: { type: EntityType }) {
 }
 
 export function FieldsPage({ section }: { section: FieldsSection }) {
-  const [creating, setCreating] = useState(false);
-  const actions: Action[] = section.slug === "lists" ? [{ label: "New list", icon: PlusIcon, primary: true, onClick: () => setCreating(true) }] : [];
   return (
-    <Page title="Fields & lists" layout="config" nav={fieldsNav} actions={actions}>
-      {section.content({ creating, onCreatingChange: setCreating })}
+    <Page title="Fields & lists" layout="config" nav={fieldsNav}>
+      {section.content()}
     </Page>
   );
 }

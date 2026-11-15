@@ -41,6 +41,7 @@
     --text-step-5: 1.125rem;
     --text-step-6: 1.375rem;
     /* Phones: 16px body keeps inputs from zooming, and titles sit above it so they outrank values. */
+    --text-step-phone-label: 0.875rem;
     --text-step-phone-body: 1rem;
     --text-step-phone-title: 1.0625rem;
     --text-step-phone-record: 1.5rem;
@@ -427,8 +428,6 @@
     --spacing-option-name-min: 6rem;
     --spacing-option-name: 17.5rem;
     --spacing-option-badge: 9rem;
-    /* The most a field row gives its type on a phone, so the name keeps the room. */
-    --spacing-field-kind: 7rem;
     --spacing-option-add-y: 0.5rem;
     --spacing-option-add: 15rem;
     /* An icon button in an option row (move, color, delete): the page bar's icon button, a finger's size on a phone. */
@@ -487,8 +486,10 @@
         --text-button: var(--text-step-phone-body);
         --text-toast: var(--text-step-phone-body);
         --text-caption: var(--text-step-3);
+        --text-field-label: var(--text-step-phone-label);
+        --spacing-input: 2.5rem;
         --spacing-properties-x: 0.75rem;
-        --spacing-property-label: 5.5rem;
+        --spacing-property-label: 6.25rem;
         --spacing-option-handle: var(--spacing-button-touch);
         --spacing-setting-row: var(--spacing-picker-item-phone);
         --spacing-toast-offset: calc(var(--spacing-tab-bar-clear) + 0.75rem);
@@ -839,6 +840,18 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):is(:hover, :has([aria
 }
 [data-slot="rich-text-frame"]:not(:focus-within) .rich-text:has(p.is-editor-empty:only-child) {
     min-height: var(--spacing-rich-text-empty);
+}
+
+/* In a record's fields card a typed value starts where a choice's value does, under the same edge; its box reaches past it. */
+[data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="contact-input"]) {
+    margin-left: calc(-1 * var(--spacing-input-x) - var(--spacing-hairline));
+}
+[data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="line-input"], [data-slot="textarea"], [data-slot="contact-input"]) {
+    width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline));
+}
+[data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="textarea"] {
+    padding-block: calc((var(--spacing-property) - var(--text-body--line-height)) / 2 - var(--spacing-hairline));
+    padding-inline: var(--spacing-input-x);
 }
 
 /* A record's name (`RecordLayout`) reads at the record title's size; its box reaches past its text. */

@@ -23,7 +23,7 @@ export function RecordLayout({ icon: Icon, name, facts, actions = [], notes, chi
         <span aria-hidden className="flex size-tile shrink-0 items-center self-center justify-center rounded-tile border bg-surface-2 text-muted-foreground">
           <Icon className="size-tile-icon" />
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-record-facts">
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-record-facts self-stretch">
           <div data-slot="record-name">{name}</div>
           {facts && (
             <div data-slot="record-facts" className="flex flex-wrap items-start gap-x-fact-gap">
@@ -72,7 +72,7 @@ interface RecordPropertiesProps {
 export function RecordProperties({ title, fieldsPath, children }: RecordPropertiesProps) {
   const titleId = useId();
   return (
-    <Card role="region" aria-labelledby={titleId} className="min-w-0 gap-0 overflow-visible rounded-card px-properties-x py-properties-y">
+    <Card data-slot="record-properties" role="region" aria-labelledby={titleId} className="min-w-0 gap-0 overflow-visible rounded-card px-properties-x py-properties-y">
       <div className="mb-label flex min-h-card-label items-center justify-between gap-buttons">
         <h2 id={titleId} className="text-field-label text-faint">
           {title}

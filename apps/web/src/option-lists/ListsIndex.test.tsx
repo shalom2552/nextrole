@@ -172,11 +172,6 @@ test("New list refuses a name a built-in list has", async () => {
   expect(lists.userLists).toHaveLength(1);
 });
 
-test("the search box is at least 44px tall on a phone", async () => {
-  const section = await openLists();
-  expect(within(section).getByRole("textbox", { name: "Search lists and options" }).className).toContain("max-md:min-h-picker-item-phone");
-});
-
 test("opening and closing a sheet keeps the page, so its search stays", async () => {
   const section = await openLists();
   fireEvent.change(within(section).getByRole("textbox", { name: "Search lists and options" }), { target: { value: "loc" } });

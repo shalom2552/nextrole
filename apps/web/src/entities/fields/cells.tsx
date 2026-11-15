@@ -54,9 +54,10 @@ export function UrlCell({ value, plain }: FieldCellProps<"url">) {
   return plain ? <span title={stored}>{linkLabel(stored)}</span> : <UrlLink url={stored} />;
 }
 
-export function ContactCell({ field, value }: FieldCellProps<"email" | "phone">) {
+export function ContactCell({ field, value, plain }: FieldCellProps<"email" | "phone">) {
   const stored = text(value);
   if (!stored) return null;
+  if (plain) return <span title={stored}>{stored}</span>;
   return (
     <a href={contactHref(field.kind, stored)} rel="noreferrer" title={stored} className="underline-offset-4 hover:underline">
       {stored}

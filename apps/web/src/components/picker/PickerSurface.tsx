@@ -1,7 +1,7 @@
-import { Slot } from "radix-ui";
+import { Popover as PopoverPrimitive, Slot } from "radix-ui";
 import type { ReactElement, ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverContent } from "@/components/ui/popover";
 import { useBelow } from "../../hooks/use-below";
 import { ResponsiveDialog, useDialogStack } from "../ResponsiveDialog";
 
@@ -38,7 +38,8 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, classN
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      {/* The generated PopoverTrigger would replace the trigger's own slot, which `index.css` styles. */}
+      <PopoverPrimitive.Trigger asChild>{trigger}</PopoverPrimitive.Trigger>
       <PopoverContent
         data-slot={slot}
         align="start"

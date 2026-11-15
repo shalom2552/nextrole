@@ -1,6 +1,6 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronRightIcon } from "lucide-react";
-import { RowsCard } from "./RowsCard";
+import { AddRow, RowsCard } from "./RowsCard";
 
 export interface LinkRow {
   to: string;
@@ -9,8 +9,13 @@ export interface LinkRow {
   link?: Pick<LinkProps, "state" | "resetScroll">;
 }
 
-// A card of one-line rows that each open something.
-export function LinkRows({ rows }: { rows: readonly LinkRow[] }) {
+interface LinkRowsProps {
+  rows: readonly LinkRow[];
+  add?: { label: string; onClick: () => void };
+}
+
+// A card of one-line rows that each open something, ending with the action that adds a row.
+export function LinkRows({ rows, add }: LinkRowsProps) {
   return (
     <RowsCard>
       <ul>
@@ -24,6 +29,7 @@ export function LinkRows({ rows }: { rows: readonly LinkRow[] }) {
           </li>
         ))}
       </ul>
+      {add && <AddRow label={add.label} onClick={add.onClick} className="gap-nav-gap border-t px-nav-item-x" />}
     </RowsCard>
   );
 }

@@ -22,7 +22,8 @@ declare module "@tanstack/history" {
 const listsPath = "/fields/lists";
 const listPath = (definition: OptionListDefinition) => `${listsPath}/${definition.slug}`;
 
-export function ListsIndex({ creating, onCreatingChange }: { creating: boolean; onCreatingChange: (creating: boolean) => void }) {
+export function ListsIndex() {
+  const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
   const searchId = useId();
   const navigate = useNavigate();
@@ -54,33 +55,33 @@ export function ListsIndex({ creating, onCreatingChange }: { creating: boolean; 
 
   return (
     <PageSection id="lists" title="Lists" description="Choices for list fields. A rename shows on every record.">
-      <div className="flex items-center">
-        <LineInput
-          id={searchId}
-          {...nativeInput.text}
-          name={inputName("lists", "search")}
-          aria-label="Search lists and options"
-          placeholder="Search lists and options"
-          className="max-md:min-h-picker-item-phone max-md:py-2.5"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
+      <LineInput
+        id={searchId}
+        {...nativeInput.text}
+        name={inputName("lists", "search")}
+        aria-label="Search lists and options"
+        placeholder="Search lists and options"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
       {rows.length === 0 ? (
         lists.some((list) => list.isPending) || userListsPending ? (
           <Skeleton className="h-loading-list" />
         ) : (
           <EmptyState icon={ListIcon} title={needle ? "No lists found" : "No lists yet"}>
-            <Button variant="outline" onClick={() => onCreatingChange(true)}>
+            <Button variant="outline" onClick={() => setCreating(true)}>
               Create list
             </Button>
           </EmptyState>
         )
       ) : (
-        <LinkRows rows={rows.map(({ definition, options }) => ({ to: listPath(definition), label: definition.title, note: String(options.length), link: { state: { listSheet: true }, resetScroll: false } }))} />
+        <LinkRows
+          rows={rows.map(({ definition, options }) => ({ to: listPath(definition), label: definition.title, note: String(options.length), link: { state: { listSheet: true }, resetScroll: false } }))}
+          add={{ label: "New list", onClick: () => setCreating(true) }}
+        />
       )}
       <ListSheet listRef={known ? (slug ?? null) : null} onClose={() => void close()} />
-      <NewListDialog open={creating} onClose={() => onCreatingChange(false)} onCreated={(id) => void open(id)} />
+      <NewListDialog open={creating} onClose={() => setCreating(false)} onCreated={(id) => void open(id)} />
     </PageSection>
   );
 }

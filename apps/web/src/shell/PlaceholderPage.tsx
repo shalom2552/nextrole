@@ -1,9 +1,11 @@
+import { HammerIcon } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
 import { Page } from "@/components/Page";
 
 export function PlaceholderPage({ title }: { title: string }) {
   return (
     <Page title={title} layout="collection">
-      <p className="p-page text-muted-foreground">Coming soon.</p>
+      <EmptyState icon={HammerIcon} title="Coming soon" />
     </Page>
   );
 }
