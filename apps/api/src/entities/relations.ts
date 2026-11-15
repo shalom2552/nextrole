@@ -1,6 +1,7 @@
 import type { CustomFieldDefinition, EntitySlug } from "@jobtracker/shared";
 import { inArray, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
+import { holds, stripped } from "../custom-fields/values-sql.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { type EntityRegistration, recordsTable, registrationOf, titleColumn } from "./registration.js";
 
@@ -54,12 +55,7 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
       let total = 0;
       for (const field of fields) {
         const records = recordsTable(registration(field.entityType));
-        const key = sql`${field.id}::text`;
-        const rows = await db.execute(sql`
-          SELECT count(*)::int AS n FROM ${records}
-          WHERE id <> ${id}
-            AND (custom ->> ${key} = ${id}
-              OR (jsonb_typeof(custom -> ${key}) = 'array' AND (custom -> ${key}) ? ${id}::text))`);
+        const rows = await db.execute(sql`SELECT count(*)::int AS n FROM ${records} WHERE id <> ${id} AND ${holds(field.id, id)}`);
         total += Number((rows.rows[0] as { n: number }).n);
       }
       return total;
@@ -68,17 +64,7 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
     async strip(tx, fields, id) {
       for (const field of fields) {
         const records = recordsTable(registration(field.entityType));
-        const key = sql`${field.id}::text`;
-        // Raw SQL so updatedAt stays: the record did not change, a record it pointed at left.
-        if (!field.several) {
-          await tx.execute(sql`UPDATE ${records} SET custom = custom - ${key} WHERE custom ->> ${key} = ${id}`);
-          continue;
-        }
-        await tx.execute(sql`
-          UPDATE ${records}
-          SET custom = CASE WHEN (custom -> ${key}) - ${id}::text = '[]'::jsonb THEN custom - ${key}
-                            ELSE jsonb_set(custom, ARRAY[${key}], (custom -> ${key}) - ${id}::text) END
-          WHERE jsonb_typeof(custom -> ${key}) = 'array' AND (custom -> ${key}) ? ${id}::text`);
+        await tx.execute(sql`UPDATE ${records} SET custom = ${stripped(field, id)} WHERE ${holds(field.id, id)}`);
       }
     },
   };

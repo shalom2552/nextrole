@@ -10,8 +10,9 @@ import type {
   ResolvedField,
 } from "@jobtracker/shared";
 import { emptyFieldValue, isEmptyValue, isUuid, mentionTargets, parseFieldValue, resolveEntityType, type RichTextDoc } from "@jobtracker/shared";
-import { and, asc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
+import { merged } from "../custom-fields/values-sql.js";
 import type { References } from "../db/references.js";
 import { updateChanged } from "../db/update.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
@@ -214,11 +215,6 @@ export function createEntityStore(
     for (const field of type.fields) if (Object.hasOwn(values, field.key)) await holdPicked(tx, field, values[field.key]);
   }
 
-  function customUpdate(custom: { set: Row; cleared: string[] }): SQL {
-    const kept = custom.cleared.reduce<SQL>((current, key) => sql`(${current} - ${key}::text)`, sql`${table.custom}`);
-    return sql`${kept} || ${JSON.stringify(custom.set)}::jsonb`;
-  }
-
   function columnValues(values: EntityValues): Row {
     return Object.assign(
       {},
@@ -307,7 +303,7 @@ export function createEntityStore(
     async update(tx, id, values) {
       const custom = await customValues(tx, values);
       await holdBuiltInOptions(tx, values);
-      const written = await updateChanged(tx, table, id, { ...columnValues(values), ...(custom && { custom: customUpdate(custom) }) });
+      const written = await updateChanged(tx, table, id, { ...columnValues(values), ...(custom && { custom: merged(custom.set, custom.cleared) }) });
       if (!written) {
         const [found] = await tx.select({ id: table.id }).from(table).where(eq(table.id, id)).for("no key update");
         if (!found) throw new RecordGone();

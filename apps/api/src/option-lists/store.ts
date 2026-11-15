@@ -11,6 +11,7 @@ import {
 import { and, asc, count, eq, inArray, max, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
+import { holds, replaced, stripped } from "../custom-fields/values-sql.js";
 import { type EntityRegistration, recordsTable } from "../entities/registration.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
 import type { References } from "../db/references.js";
@@ -147,55 +148,28 @@ export function createOptionListStore(
     const found = (await readDefinitions(db)).flatMap((field) => (field.kind === "list" && field.list === definition.slug ? [field] : []));
     return found.flatMap((field) => {
       const entity = entities.find((candidate) => candidate.type.slug === field.entityType);
-      return entity ? [{ id: field.id, several: field.several, table: recordsTable(entity) }] : [];
+      return entity ? [{ field, table: recordsTable(entity) }] : [];
     });
   }
 
   async function countCustom(db: JournalReader, optionId: string): Promise<number> {
     let total = 0;
-    for (const { id, several, table: records } of await customFields(db)) {
-      const result = await db.execute<{ count: number }>(
-        several
-          ? sql`SELECT count(*)::int AS count FROM ${records} WHERE custom -> ${id}::text ? ${optionId}::text`
-          : sql`SELECT count(*)::int AS count FROM ${records} WHERE custom ->> ${id}::text = ${optionId}::text`,
-      );
+    for (const { field, table: records } of await customFields(db)) {
+      const result = await db.execute<{ count: number }>(sql`SELECT count(*)::int AS count FROM ${records} WHERE ${holds(field.id, optionId)}`);
       total += result.rows[0]?.count ?? 0;
     }
     return total;
   }
 
-  // Raw SQL so updatedAt stays: the records did not change, an option left them.
   async function moveCustom(tx: JournalTx, from: string, to: string) {
-    for (const { id, several, table: records } of await customFields(tx)) {
-      if (!several) {
-        await tx.execute(
-          sql`UPDATE ${records} SET custom = jsonb_set(custom, ARRAY[${id}::text], to_jsonb(${to}::text)) WHERE custom ->> ${id}::text = ${from}::text`,
-        );
-        continue;
-      }
-      const kept = sql`(SELECT jsonb_agg(picked ORDER BY first) FROM (
-          SELECT picked, min(ord) AS first FROM (
-            SELECT CASE WHEN e.value = ${from}::text THEN ${to}::text ELSE e.value END AS picked, e.ord
-            FROM jsonb_array_elements_text(custom -> ${id}::text) WITH ORDINALITY AS e(value, ord)
-          ) AS mapped GROUP BY picked
-        ) AS grouped)`;
-      await tx.execute(
-        sql`UPDATE ${records} SET custom = jsonb_set(custom, ARRAY[${id}::text], ${kept}) WHERE custom -> ${id}::text ? ${from}::text`,
-      );
+    for (const { field, table: records } of await customFields(tx)) {
+      await tx.execute(sql`UPDATE ${records} SET custom = ${replaced(field, from, to)} WHERE ${holds(field.id, from)}`);
     }
   }
 
-  // Raw SQL for the same reason as moveCustom.
   async function clearCustom(tx: JournalTx, optionId: string) {
-    for (const { id, several, table: records } of await customFields(tx)) {
-      if (!several) {
-        await tx.execute(sql`UPDATE ${records} SET custom = custom - ${id}::text WHERE custom ->> ${id}::text = ${optionId}::text`);
-        continue;
-      }
-      const kept = sql`(SELECT jsonb_agg(e.value ORDER BY e.ord) FROM jsonb_array_elements_text(custom -> ${id}::text) WITH ORDINALITY AS e(value, ord) WHERE e.value <> ${optionId}::text)`;
-      await tx.execute(
-        sql`UPDATE ${records} SET custom = CASE WHEN ${kept} IS NULL THEN custom - ${id}::text ELSE jsonb_set(custom, ARRAY[${id}::text], ${kept}) END WHERE custom -> ${id}::text ? ${optionId}::text`,
-      );
+    for (const { field, table: records } of await customFields(tx)) {
+      await tx.execute(sql`UPDATE ${records} SET custom = ${stripped(field, optionId)} WHERE ${holds(field.id, optionId)}`);
     }
   }
 

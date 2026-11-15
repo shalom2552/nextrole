@@ -5,7 +5,6 @@ import {
   type CustomFieldLoss,
   type CustomFieldSettings,
   convertValue,
-  emptyValues,
   type EntitySlug,
   isBuiltInList,
   isNewList,
@@ -19,13 +18,9 @@ import { type EntityRegistration, recordsTable, registrationOf, titleColumn } fr
 import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { type ApiOptionListPart, optionSource } from "../option-lists/parts.js";
 import { customFieldDefinitions as table } from "./table.js";
+import { hasValue, isFilled, storedValue, withValue, without } from "./values-sql.js";
 
 type FilledField = CustomFieldDefinition & { filled: number };
-
-const emptyJson = sql.join(
-  emptyValues.map((value) => sql`${JSON.stringify(value)}::jsonb`),
-  sql`, `,
-);
 
 type Row = typeof table.$inferSelect;
 
@@ -145,9 +140,9 @@ export function createCustomFieldStore(
     const records = owner.table;
     const title = titleColumn(owner);
     return (await db
-      .select({ id: records.id, title, value: sql`${records.custom} -> ${current.id}::text` })
+      .select({ id: records.id, title, value: storedValue(current.id) })
       .from(records)
-      .where(sql`${records.custom} ? ${current.id}::text`)
+      .where(hasValue(current.id))
       .orderBy(asc(title), asc(records.id))) as { id: string; title: string; value: unknown }[];
   }
 
@@ -200,8 +195,7 @@ export function createCustomFieldStore(
       for (const entityType of new Set(definitions.map((definition) => definition.entityType))) {
         const fields = definitions.filter((definition) => definition.entityType === entityType);
         const counts = fields.map(
-          (field, index) =>
-            sql`count(*) FILTER (WHERE custom ? ${field.id} AND custom -> ${field.id} NOT IN (${emptyJson}))::int AS ${sql.identifier(`f${index}`)}`,
+          (field, index) => sql`count(*) FILTER (WHERE ${isFilled(field.id)})::int AS ${sql.identifier(`f${index}`)}`,
         );
         const result = await db.execute(sql`SELECT ${sql.join(counts, sql`, `)} FROM ${recordTable(entityType)}`);
         const row = result.rows[0] as Record<string, number>;
@@ -240,12 +234,9 @@ export function createCustomFieldStore(
       const planned = await plan(tx, current, next, timeZone);
       const lost = planned.flatMap(({ id, lost }) => (lost === null ? [] : [{ id, value: lost }]));
       if (!sameLosses(lost, expected)) throw new LossesChanged(lost.length);
-      // Raw SQL so updatedAt stays: the field changed, not the records.
       for (const { id, stored, value } of planned) {
         if (JSON.stringify(value) === JSON.stringify(stored)) continue;
-        const custom =
-          value === null ? sql`custom - ${current.id}::text` : sql`jsonb_set(custom, ARRAY[${current.id}::text], ${JSON.stringify(value)}::jsonb)`;
-        await tx.execute(sql`UPDATE ${target} SET custom = ${custom} WHERE id = ${id}`);
+        await tx.execute(sql`UPDATE ${target} SET custom = ${value === null ? without(current.id) : withValue(current.id, value)} WHERE id = ${id}`);
       }
     },
 
@@ -267,8 +258,7 @@ export function createCustomFieldStore(
     async remove(tx, id) {
       const [row] = await tx.delete(table).where(eq(table.id, id)).returning();
       if (!row) throw new CustomFieldGone();
-      // Raw SQL so updatedAt stays: the records did not change, a field left them.
-      await tx.execute(sql`UPDATE ${recordTable(row.entityType)} SET custom = custom - ${id}::text WHERE custom ? ${id}`);
+      await tx.execute(sql`UPDATE ${recordTable(row.entityType)} SET custom = ${without(id)} WHERE ${hasValue(id)}`);
     },
   };
 }
