@@ -257,3 +257,22 @@ test("from xl wide Escape on the index closes the docked list, as it would a mod
     window.innerWidth = width;
   }
 });
+
+test("when the user's lists fail to load, the index says so, and a user list's address waits instead of being dropped", async () => {
+  let fail = true;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    fail && url === "/api/option-lists" && (init?.method ?? "GET") === "GET"
+      ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 })
+      : custom.fetch(url, init),
+  );
+  window.history.replaceState(null, "", `/fields/lists/${stages}`);
+  render(<App />);
+
+  const alert = await screen.findByRole("alert");
+  expect(window.location.pathname).toBe(`/fields/lists/${stages}`);
+
+  fail = false;
+  fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("dialog", { name: "Stages" })).toBeDefined();
+  expect(window.location.pathname).toBe(`/fields/lists/${stages}`);
+});

@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "../components/EmptyState";
 import { LineInput } from "../components/LineInput";
 import { LinkRows } from "../components/LinkRows";
+import { LoadError } from "../components/LoadError";
 import { PageSection } from "../components/Page";
 import { inputName, nativeInput } from "../components/native-input";
 import { useListDefinitions, useOptionLists } from "./api";
@@ -28,7 +29,7 @@ export function ListsIndex() {
   const searchId = useId();
   const navigate = useNavigate();
   const { slug } = useParams({ strict: false }) as { slug?: string };
-  const { definitions, isPending: userListsPending } = useListDefinitions();
+  const { definitions, userLists } = useListDefinitions();
   const lists = useOptionLists(definitions);
   const needle = query.trim().toLowerCase();
 
@@ -47,7 +48,8 @@ export function ListsIndex() {
   const open = (id: string) => navigate({ to: `${listsPath}/${id}`, state: { listSheet: true }, resetScroll: false });
 
   const known = slug !== undefined && definitions.some((definition) => definition.slug === slug);
-  const unknown = slug !== undefined && !userListsPending && !known;
+  // Only once the user's lists are in: before that, or when they failed, a user list's address is not yet known.
+  const unknown = slug !== undefined && userLists.isSuccess && !known;
 
   useEffect(() => {
     if (unknown) void navigate({ to: listsPath, replace: true, resetScroll: false });
@@ -64,8 +66,9 @@ export function ListsIndex() {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
+      {userLists.isError && <LoadError title="Couldn't load your lists" error={userLists.error} onRetry={() => void userLists.refetch()} />}
       {rows.length === 0 ? (
-        lists.some((list) => list.isPending) || userListsPending ? (
+        lists.some((list) => list.isPending) || (!userLists.isSuccess && !userLists.isError) ? (
           <Skeleton className="h-loading-list" />
         ) : (
           <EmptyState icon={ListIcon} title={needle ? "No lists found" : "No lists yet"}>
