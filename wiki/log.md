@@ -46,3 +46,5 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-16] work | hardening pass: api fixes
 - bugs B8 onward: fixes from the api audit of the hardening pass.
+- engineering "Consistency": api refusals go through `Refusal`, row updates through `updateChanged`.
+- gotchas: dangling custom ids also cover options.
