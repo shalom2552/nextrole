@@ -9,7 +9,7 @@ import type {
   RelatedRecord,
   ResolvedField,
 } from "@jobtracker/shared";
-import { emptyFieldValue, isUuid, mentionTargets, parseFieldValue, resolveEntityType, type RichTextDoc } from "@jobtracker/shared";
+import { emptyFieldValue, isEmptyValue, isUuid, mentionTargets, parseFieldValue, resolveEntityType, type RichTextDoc } from "@jobtracker/shared";
 import { and, asc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import type { References } from "../db/references.js";
@@ -56,9 +56,6 @@ interface StoreContext extends ListsContext {
   references: References;
   relations: Relations;
 }
-
-// Custom values live in the record's `custom` JSONB by definition id; an empty value is no key at all.
-const isEmpty = (value: unknown) => value === null || value === false || (Array.isArray(value) && value.length === 0);
 
 export function createEntityStore(
   registration: EntityRegistration,
@@ -178,6 +175,7 @@ export function createEntityStore(
     }
   }
 
+  // Custom values live in the record's `custom` JSONB by definition id; an empty value is no key at all.
   // Checks the custom values against the fields as saved now, with the fields and picked options locked, so a
   // field or option deleted after the request was parsed refuses the write instead of storing a dangling id.
   async function customValues(tx: JournalTx, values: EntityValues): Promise<{ set: Row; cleared: string[] } | null> {
@@ -189,14 +187,14 @@ export function createEntityStore(
     for (const key of named) {
       const field = fields.find((candidate) => candidate.key === key);
       if (!field) {
-        if (isEmpty(values[key])) continue;
+        if (isEmptyValue(values[key])) continue;
         throw new FieldGone();
       }
       const parsed = parseFieldValue(field, values[key]);
       if (!parsed.ok) throw new FieldGone();
-      if (isEmpty(parsed.value)) cleared.push(key);
+      if (isEmptyValue(parsed.value)) cleared.push(key);
       else set[key] = parsed.value;
-      if (field.kind === "relation" && !isEmpty(parsed.value)) {
+      if (field.kind === "relation" && !isEmptyValue(parsed.value)) {
         const ids = field.several ? (parsed.value as string[]) : [parsed.value as string];
         if (!(await relations.hold(tx, field.target as EntitySlug, ids))) throw new RelationGone();
       }

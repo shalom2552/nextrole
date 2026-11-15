@@ -3,6 +3,14 @@ import { isUuid } from "../ids.js";
 import { cleanText, fail, ok, type ParseResult, tooLong } from "../parse.js";
 import { parseRichText } from "../rich-text/rich-text.js";
 
+// The stored values that mean nothing is there: no text, an unchecked box, no options or records. The api's SQL
+// counts filled values from this list too.
+export const emptyValues: readonly unknown[] = [null, "", false, []];
+
+export function isEmptyValue(value: unknown): boolean {
+  return value === undefined || emptyValues.some((empty) => (Array.isArray(empty) ? Array.isArray(value) && value.length === 0 : value === empty));
+}
+
 export const fieldTextLimits = { text: 500, longText: 20000, url: 2000, email: 254, phone: 40 } as const;
 
 function isBlank(input: unknown): boolean {

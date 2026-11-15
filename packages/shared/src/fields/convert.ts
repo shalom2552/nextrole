@@ -1,6 +1,6 @@
 import { type CustomFieldDefinition, type CustomFieldSettings, customFieldOf, type ListChoice } from "./custom-fields.js";
 import { maxOptionNameLength } from "../option-lists/parse.js";
-import { datePattern, parseFieldValue } from "./values.js";
+import { datePattern, isEmptyValue, parseFieldValue } from "./values.js";
 
 export interface ConvertOption {
   id: string;
@@ -28,9 +28,6 @@ export interface CustomFieldLoss {
   title: string;
   value: string;
 }
-
-const isEmpty = (value: unknown) =>
-  value === undefined || value === null || value === false || value === "" || (Array.isArray(value) && value.length === 0);
 
 export function isTimeZone(value: unknown): value is string {
   if (typeof value !== "string" || value === "") return false;
@@ -85,7 +82,7 @@ function relationTitles(value: unknown, options: readonly ConvertOption[]): stri
 
 // How a stored value reads as plain text: what a text field gets and what the loss list shows.
 export function valueText(value: unknown, settings: CustomFieldSettings, options: readonly ConvertOption[], timeZone: string): string {
-  if (isEmpty(value)) return "";
+  if (isEmptyValue(value)) return "";
   switch (settings.kind) {
     case "checkbox":
       return "Yes";
@@ -193,7 +190,7 @@ function convertRelation(
 // Converts one stored value from a field's current kind and settings to new ones.
 // `to` may name a list not made yet; `context.to` then holds the options it will start with.
 export function convertValue(value: unknown, from: CustomFieldSettings, to: CustomFieldSettings<ListChoice>, context: ConvertContext): Conversion {
-  if (isEmpty(value)) return { value: null, lost: null };
+  if (isEmptyValue(value)) return { value: null, lost: null };
   const whole = () => valueText(value, from, context.from, context.timeZone);
   if (from.kind === "relation" && to.kind === "relation") return convertRelation(value, from, to, context.from);
   if (to.kind === "relation") return { value: null, lost: whole() };
@@ -202,7 +199,7 @@ export function convertValue(value: unknown, from: CustomFieldSettings, to: Cust
   const next = sameShape ? parsed(to, value) : fromText(whole(), to, context.timeZone);
   if (next === undefined) return { value: null, lost: whole() };
   const dropsTime = from.kind === "date" && from.time && to.kind === "date" && !to.time;
-  return { value: isEmpty(next) ? null : next, lost: dropsTime ? whole().slice(11) : null };
+  return { value: isEmptyValue(next) ? null : next, lost: dropsTime ? whole().slice(11) : null };
 }
 
 // The options a list made by a field change starts with, so no value is lost: every name the values hold, in the
@@ -215,7 +212,7 @@ export function seedOptionNames(
 ): string[] {
   const names = new Map<string, string>();
   for (const value of values) {
-    if (isEmpty(value)) continue;
+    if (isEmptyValue(value)) continue;
     for (const { name } of listItems(value, from, several, { ...context, to: [] })) {
       const trimmed = name.trim();
       const key = trimmed.toLowerCase();

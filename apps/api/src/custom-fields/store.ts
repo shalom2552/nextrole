@@ -5,6 +5,7 @@ import {
   type CustomFieldLoss,
   type CustomFieldSettings,
   convertValue,
+  emptyValues,
   type EntitySlug,
   isBuiltInList,
   isNewList,
@@ -20,6 +21,11 @@ import { type ApiOptionListPart, optionSource } from "../option-lists/parts.js";
 import { customFieldDefinitions as table } from "./table.js";
 
 type FilledField = CustomFieldDefinition & { filled: number };
+
+const emptyJson = sql.join(
+  emptyValues.map((value) => sql`${JSON.stringify(value)}::jsonb`),
+  sql`, `,
+);
 
 type Row = typeof table.$inferSelect;
 
@@ -194,8 +200,8 @@ export function createCustomFieldStore(
       for (const entityType of new Set(definitions.map((definition) => definition.entityType))) {
         const fields = definitions.filter((definition) => definition.entityType === entityType);
         const counts = fields.map(
-          (field, index) => sql`count(*) FILTER (WHERE custom ? ${field.id}
-            AND custom -> ${field.id} NOT IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb, 'false'::jsonb))::int AS ${sql.identifier(`f${index}`)}`,
+          (field, index) =>
+            sql`count(*) FILTER (WHERE custom ? ${field.id} AND custom -> ${field.id} NOT IN (${emptyJson}))::int AS ${sql.identifier(`f${index}`)}`,
         );
         const result = await db.execute(sql`SELECT ${sql.join(counts, sql`, `)} FROM ${recordTable(entityType)}`);
         const row = result.rows[0] as Record<string, number>;

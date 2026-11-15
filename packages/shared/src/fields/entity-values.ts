@@ -1,6 +1,6 @@
 import type { EntityType, FieldDefinition } from "../entity-types.js";
 import { type FieldsResult, failFields, isRecord } from "../parse.js";
-import { emptyFieldValue, parseFieldValue } from "./values.js";
+import { emptyFieldValue, isEmptyValue, parseFieldValue } from "./values.js";
 
 export type EntityValues = Record<string, unknown>;
 
@@ -40,8 +40,7 @@ export function recordSubtitle(type: EntityType, values: EntityValues): RecordSu
   const field = type.fields.find((candidate) => candidate.key === key);
   if (!field) return null;
   const value = values[field.key];
-  const empty = value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
-  return empty ? null : { field, value };
+  return isEmptyValue(value) ? null : { field, value };
 }
 
 // "create" fills fields left out with their empty value; "update" holds only the fields named.
