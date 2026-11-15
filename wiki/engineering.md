@@ -26,8 +26,8 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 ## The user owns the architecture
 
-- These choices are proposed (options, trade-offs, recommendation) and approved before building: a new dependency, a new module boundary, a data model change, a new pattern or convention, or reversing a decision. Everything else, decide and build; note the choice in the report. (user)
-- An approved choice is recorded in `decisions` with its reasoning. (user)
+- These choices are proposed (options, trade-offs, recommendation) and approved before building: a new dependency, a new module boundary, a data model change, a new code pattern, or reversing a decision. Everything else, decide and build; note the choice in the report. (user)
+- An approved choice goes in `decisions` only if it passes the bar in [rules](rules.md) "Project rules"; UI look and behavior go in [ui](ui.md); the rest stays in the report. (user)
 - Explain options in plain terms: what each one is, what changes for the user, then a recommendation. The user may not know the tooling. (user)
 - A question to the user gives a concrete example in the question itself, not internal terms; the user asked "wdym" otherwise (2026-11-15). (user)
 
@@ -42,7 +42,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - Follow existing conventions before inventing new ones. (user)
 - Before writing a helper, component or class string, search for one that does it (ui-catalog, `packages/shared/src/parse.ts`, `apps/web/src/api/`); a second copy means extract, in the same change. Drift came from copies of the picker trigger, error lines and slug lookups (2026-11-15).
 - `check` guards this: Biome fails on unused imports, variables and parameters; `tokens.test.ts` on literal style values.
-- A new convention is recorded on the wiki when introduced. (user)
+- A new code convention no tool enforces goes on this page when introduced; a UI one goes in [ui](ui.md). (user)
 - Code never cites the wiki: no decision IDs (D<n>) or wiki page names in comments. (user)
 - Tests sit next to the code they test, as `*.test.ts` or `*.test.tsx`.
 - Tests find controls by role and stable name and never assert whole sentences of copy: a pinned sentence let a missing total pass review (2026-11-15). (user)
@@ -67,7 +67,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 ## Wiki upkeep
 
-- Decisions, conventions, fixed bugs and lessons learned are recorded as part of the work, not after. (user)
+- Durable outcomes (decisions that pass the bar, conventions, fixed bugs, traps) are recorded as part of the work, not after. Routine work writes nothing. (user)
 
 ## Roadmap upkeep
 

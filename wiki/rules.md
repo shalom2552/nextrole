@@ -119,6 +119,11 @@ Date: YYYY-MM-DD · Status: fixed | reopened
 ```
 If the trap can recur elsewhere, also add a `gotchas` bullet.
 
+### decisions (history, cap 150)
+- Overrides the decisions type above. An entry is only data model, stack, architecture, or a product choice costly to undo. Not every choice the user approves is a decision: UI look and behavior go in `ui.md`, edited in place. (user)
+- Up to 5 bullets: what is in force, why, what was rejected. No build details, values or file paths; the code holds those.
+- Past the cap, prune in the same write: drop what the code now shows plainly, merge entries, move UI rules to `ui.md`. Deleting follows [writing](writing.md) "Decisions". (user)
+
 ### tech-debt (current, cap 60)
 `- **<shortcut>**: why it was unavoidable; what the real fix needs; pointer. (YYYY-MM-DD)` Delete the bullet once paid.
 

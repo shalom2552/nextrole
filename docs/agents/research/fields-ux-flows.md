@@ -1,7 +1,7 @@
 # Fields & lists: flow friction
 
 > [!WARNING]
-> Input to decisions D71; where they differ, D71 wins. Labels and toast text here are placeholders, not copy: final text follows the Formats in `wiki/ui.md`.
+> Input to decisions D71; where they differ, D71 wins. Labels and toast text here are placeholders, not copy: final text follows the Formats in `wiki/ui.md`. Decision numbers below that are no longer in `wiki/decisions.md` moved to `wiki/ui.md`.
 
 Date: 2026-11-15. Branch `feat/phase1`, working tree, mid B1/B2. Read-only review of flows and steps, not looks. Does not repeat `fields-ux-sweep.md` (drifts, copy) or `lists-page-options.md` (list sheet, D70). Checked in code and in the live app (desktop 1440, phone 390; script `.browser/ux-flows/walk.mjs`).
 

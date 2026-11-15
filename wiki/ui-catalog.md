@@ -18,7 +18,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | What | Where |
 | --- | --- |
 | Colors, radius, fonts (CSS variables) | `apps/web/src/index.css` |
-| Type roles, spacing steps, sizes, opacities, the `row-idle` and `row-rest` variants (row actions faded or hidden until hover or focus), `--spacing-choice` (every value edited in place) and `--spacing-input` (form controls, the picker box too), `--spacing-nav-item`, the safe-area insets `--spacing-safe-*`; adding a token: docs/agents/development.md "UI"; tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css`: `@theme static` holds the app's tokens; the plain `@theme` re-tunes Tailwind's `text-xs`, `text-sm` and shadows (decisions D54) |
+| Type roles, spacing steps, sizes, opacities, the `row-idle` and `row-rest` variants (row actions faded or hidden until hover or focus), `--spacing-choice` (every value edited in place) and `--spacing-input` (form controls, the picker box too), `--spacing-nav-item`, the safe-area insets `--spacing-safe-*`; adding a token: docs/agents/development.md "UI"; tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css`: `@theme static` holds the app's tokens; the plain `@theme` re-tunes Tailwind's `text-xs`, `text-sm` and shadows |
 
 ## Primitives (shadcn, generated)
 
@@ -39,37 +39,37 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 
 | Piece | Where | Use for |
 | --- | --- | --- |
-| AppShell, PhoneNav | `apps/web/src/shell/` | the app frame and nav, from one `Nav` (`nav.ts`) at the level `useShellLevel` gives (decisions D58, D61); the content panel is the `main` container (`@container/main`) pages lay out by |
-| Actions | `apps/web/src/components/Actions.tsx` | every row of buttons (page bar, card header, record header): typed list, overflow menu (decisions D37) |
-| InlineField | `apps/web/src/components/InlineField.tsx` | every value edited in place (decisions D59): reads as plain text until pointed at or focused, saves on Enter or blur (`saveOn="change"`: at once), Escape reverts, the error shows at the field |
+| AppShell, PhoneNav | `apps/web/src/shell/` | the app frame and nav, from one `Nav` (`nav.ts`) at the level `useShellLevel` gives ([ui](ui.md) "Nav by window width"); the content panel is the `main` container (`@container/main`) pages lay out by |
+| Actions | `apps/web/src/components/Actions.tsx` | every row of buttons (page bar, card header, record header): typed list, overflow menu |
+| InlineField | `apps/web/src/components/InlineField.tsx` | every value edited in place: reads as plain text until pointed at or focused, saves on Enter or blur (`saveOn="change"`: at once), Escape reverts, the error shows at the field |
 | DataTable | `apps/web/src/components/DataTable.tsx` | every list of records: table from `md` (decisions D35), stacked rows below, a row click opens it, empty and error states, toolbar slot for the list toolkit (decisions D35) |
 | EmptyState | `apps/web/src/components/EmptyState.tsx` | every empty, error and not-found message: icon, title, optional sentence, action |
-| Entity pages | `apps/web/src/entities/` | every entity type's list, new and record pages and Delete; generic, never per type (decisions D32, D34, D59, D60) |
+| Entity pages | `apps/web/src/entities/` | every entity type's list, new and record pages and Delete; generic, never per type (decisions D32) |
 | Field kind parts | `apps/web/src/entities/fields/kinds.ts` | each field kind's control, cell, save timing and width; add a kind here |
-| OptionBadge, BadgeLine, ColorDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option (decisions D62), any neutral chip, badges on one line with "+N", or a Palette color |
-| OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette, on `useOptionListDraft` and `OptionListRows` (each edit saves at once, decisions D59) |
-| ListsIndex, ListSheet, ListTitleField, NewListDialog | `apps/web/src/option-lists/` | the Lists index at `/fields/lists`; a list opens in `ListSheet` (decisions D70); a user list's name as its sheet's title; New list |
-| OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field: popover, or a bottom sheet below `md` outside a dialog; search for 7+ options; "Edit list" row (decisions D13, D29, D38) |
+| OptionBadge, BadgeLine, ColorDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option, any neutral chip, badges on one line with "+N", or a Palette color |
+| OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette, on `useOptionListDraft` and `OptionListRows` (each edit saves at once) |
+| ListsIndex, ListSheet, ListTitleField, NewListDialog | `apps/web/src/option-lists/` | the Lists index at `/fields/lists`; a list opens in `ListSheet`; a user list's name as its sheet's title; New list |
+| OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field: popover, or a bottom sheet below `md` outside a dialog; search for 7+ options; "Edit list" row (decisions D13) |
 | PickerSurface, PickerTrigger, PickerSearch, PickerMenu parts | `apps/web/src/components/picker/` | every picker: the box it opens from, popover or phone sheet (`usePickerSheet`), cmdk search as a `LineInput`, list, empty line, Create row, footer action |
 | RelationPicker | `apps/web/src/components/RelationPicker.tsx` | every pick of an existing record, with an optional `Create <type> “q”` row (`onCreate`) |
 | FieldRows | `apps/web/src/custom-fields/FieldRows.tsx` | a record type's fields as one-line rows on Fields & lists, ending with "Add field" (decisions D68) |
-| Field sheets | `apps/web/src/custom-fields/` (`FieldSheet.tsx`, `NewFieldSheet.tsx`, `ConvertView.tsx`, `ChoiceField.tsx`, `ListPicker.tsx`) | a field's settings as `SettingRow`s in a `ResponsiveDialog`, each saved alone; type changes preview loss in `ConvertView` (decisions D68, D69, D71) |
+| Field sheets | `apps/web/src/custom-fields/` (`FieldSheet.tsx`, `NewFieldSheet.tsx`, `ConvertView.tsx`, `ChoiceField.tsx`, `ListPicker.tsx`) | a field's settings as `SettingRow`s in a `ResponsiveDialog`, each saved alone; type changes preview loss in `ConvertView` (decisions D68) |
 | SortableRows | `apps/web/src/components/SortableRows.tsx` | every drag-to-reorder list of editor rows (`useSortableRow` gives the row props and handle) |
 | IconButton, RowDeleteButton, AddButton | `apps/web/src/components/` | every icon-only button with its tooltip (Back, Open, Clear); a row's delete, faded or hidden until the row is hovered or focused; the dashed Add beside a set |
 | ErrorText, LoadError | `apps/web/src/components/` | every error line at a field, row or form; every failed load, with Retry |
 | RowsCard, AddRow, LinkRows, LinkRowList | `apps/web/src/components/` | every card of ruled, edge-to-edge rows (fields, lists) and its last row that adds one ("Add field", "New list"), never a button in the page bar; one whose rows each open something (Lists index), the open one filled; `LinkRowList` for those rows inside another card (Used by) |
 | OverflowList | `apps/web/src/components/OverflowList.tsx` | items on one line: as many as fit, then "+N" |
-| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title or back arrow and breadcrumb (decisions D53), typed `actions` |
-| RecordLayout | `apps/web/src/components/RecordLayout.tsx` | every record's page: header, notes, fields card with its "Edit fields" link, related cards (decisions D60) |
+| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title or back arrow and breadcrumb, typed `actions` |
+| RecordLayout | `apps/web/src/components/RecordLayout.tsx` | every record's page: header, notes, fields card with its "Edit fields" link, related cards |
 | LinkedRecordsCard | `apps/web/src/links/LinkedRecordsCard.tsx` | every card of linked records, both sides |
 | MentionedInCard | `apps/web/src/mentions/MentionedInCard.tsx` | "Mentioned in" on every record page, hidden when empty |
 | TitledCard | `apps/web/src/components/TitledCard.tsx` | every card with a title: header bar, optional footer, `flush` rows |
-| PageNav, SegmentedNav | `apps/web/src/components/PageNav.tsx`, `SegmentedNav.tsx` | a config page's sections: a rail once the main panel is `rail-beside` wide, else a row of tabs (decisions D56); a bordered row of sibling views inside one section (Fields' record types) |
+| PageNav, SegmentedNav | `apps/web/src/components/PageNav.tsx`, `SegmentedNav.tsx` | a config page's sections: a rail once the main panel is `rail-beside` wide, else a row of tabs; a bordered row of sibling views inside one section (Fields' record types) |
 | PalettePicker, PlaceholderPage | `apps/web/src/option-lists/PalettePicker.tsx`, `apps/web/src/shell/PlaceholderPage.tsx` | every color choice; pages not built yet |
-| ResponsiveDialog | `apps/web/src/components/ResponsiveDialog.tsx` | every dialog but confirmations: modal from `md`, bottom drawer below, view stack (decisions D38); `side` docks it in a config page's side panel from `xl` (`useSidePanelSlot` in `Page.tsx`); `heading` puts a control (a name edited in place) where the title sits; a view with typed text calls `useDialogDraft` so closing asks first; `autoFocus={false}` for sheets opened to look, so a phone keyboard stays down |
+| ResponsiveDialog | `apps/web/src/components/ResponsiveDialog.tsx` | every dialog but confirmations: modal from `md`, bottom drawer below, view stack; `side` docks it in a config page's side panel from `xl` (`useSidePanelSlot` in `Page.tsx`); `heading` puts a control (a name edited in place) where the title sits; a view with typed text calls `useDialogDraft` so closing asks first; `autoFocus={false}` for sheets opened to look, so a phone keyboard stays down |
 | RichTextEditor | `apps/web/src/components/rich-text/` | every rich-text field (notes), mentions and the `@` list (`MentionList.tsx`, decisions D66) |
 | SettingRow, SwitchRow, SettingsRows | `apps/web/src/components/`, `apps/web/src/settings/SettingsRows.tsx` | every setting's row, field sheets too: label left, control right, one line; an on/off row; a Settings section's rows by kind (`settings/controls/controls.ts`) |
-| Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows one toast, Undo when `undoable` (decisions D57); Ctrl+Z and Ctrl+Shift+Z (decisions D24) |
+| Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows one toast, Undo when `undoable`; Ctrl+Z and Ctrl+Shift+Z (decisions D24) |
 | ConfirmDialog, UnsavedChangesGuard, DiscardChangesDialog | `apps/web/src/components/` | every confirmation; asking before leaving or dropping unsaved edits |
 
 ## Planned shared pieces

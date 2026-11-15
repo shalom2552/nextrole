@@ -1,7 +1,7 @@
 # Fields & lists: whole-area UX study
 
 > [!WARNING]
-> Input to decisions D68 to D72; where they differ, the decision wins. D69 replaces the buttons and wording in 3.4 to 3.7 (settings are press-to-edit, the kind is "Type"); D70 replaces the page per list in 3.8 and 3.9 with a sheet; D71 drops the confirm when a type change loses nothing (3.6). Wireframe labels are placeholders, not copy: final text follows the Formats in `wiki/ui.md`.
+> Input to decisions D68 to D72; where they differ, the decision wins. D69 replaces the buttons and wording in 3.4 to 3.7 (settings are press-to-edit, the kind is "Type"); D70 replaces the page per list in 3.8 and 3.9 with a sheet; D71 drops the confirm when a type change loses nothing (3.6). Wireframe labels are placeholders, not copy: final text follows the Formats in `wiki/ui.md`. Decision numbers below that are no longer in `wiki/decisions.md` moved to `wiki/ui.md`.
 
 Date: 2026-11-15. Branch feat/phase1 with the uncommitted #66 work. Read-only study; nothing in the app or its data was changed. Measurements come from Playwright against the live app (desktop 1440x900, Pixel 7 at 412 wide, and 360 and 393 wide), scripts in `.browser/fields-study/`.
 

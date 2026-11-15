@@ -28,3 +28,8 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-15] work | New opens the full page
 - decisions D34: New opens the record's full page; the create dialog and `quickCreate` are gone (user). D67 and ui-catalog follow.
+
+## [2026-11-15] work | decisions get a bar and a cap
+- rules "Project rules": decisions only for data model, stack, architecture or costly product choices; UI goes in `ui.md`; cap 150 (user).
+- engineering: approved choices and conventions no longer all go to decisions (user).
+- decisions pruned to 29 entries (user's OK): UI entries moved into `ui.md` conventions; D9 and D58 dropped too (cheap to reverse; nav now in `ui.md`); D72 trap moved to gotchas; references repointed.

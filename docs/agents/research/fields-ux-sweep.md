@@ -1,7 +1,7 @@
 # Fields & lists UX sweep (#66 screens)
 
 > [!WARNING]
-> Input to decisions D69 and the Formats in `wiki/ui.md`; where they differ, those win. The copy table's rewrites are proposals, not approved copy, and section 5's prevention steps are folded into `wiki/ui.md`.
+> Input to decisions D69 and the Formats in `wiki/ui.md`; where they differ, those win. The copy table's rewrites are proposals, not approved copy, and section 5's prevention steps are folded into `wiki/ui.md`. Decision numbers below that are no longer in `wiki/decisions.md` moved to `wiki/ui.md`.
 
 Date: 2026-11-15. Branch `feat/phase1`, working tree. Read-only sweep: code, live app (desktop 1440 and Pixel 7, seed data), the design reference and the CRM conventions from `fields-and-lists-ux.md`. Rules checked against: decisions D67, D68, D69; `wiki/ui.md`.
 
