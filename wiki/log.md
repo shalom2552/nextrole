@@ -33,3 +33,6 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - rules "Project rules": decisions only for data model, stack, architecture or costly product choices; UI goes in `ui.md`; cap 150 (user).
 - engineering: approved choices and conventions no longer all go to decisions (user).
 - decisions pruned to 29 entries (user's OK): UI entries moved into `ui.md` conventions; D9 and D58 dropped too (cheap to reverse; nav now in `ui.md`); D72 trap moved to gotchas; references repointed.
+
+## [2026-11-15] work | softer agent model rule
+- engineering "Agents": model and effort matched per task, Opus by default, Fable saved since it is usage-limited.
