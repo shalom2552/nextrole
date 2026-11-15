@@ -281,3 +281,26 @@ test("redo is refused when a row changed since the undo, and nothing is written"
   expect(await journal.redoLatest()).toMatchObject({ ok: false, reason: "conflict" });
   expect(await snapshot()).toEqual(current);
 });
+
+test("undo of an older change leaves a newer change to other rows in place and still undoable", async () => {
+  const acme = await seedAcme();
+  const renamed = await journal.record("Renamed Acme", (tx) => tx.update(orgs).set({ name: "Acme Corp" }).where(eq(orgs.id, acme.id)));
+  const added = await journal.record("Created Globex", (tx) => tx.insert(orgs).values({ name: "Globex" }));
+
+  expect(await journal.undo(changeId(renamed))).toEqual({ ok: true, change: renamed.change });
+  expect((await snapshot()).orgs.map((org) => org.name)).toEqual(["Acme", "Globex"]);
+
+  expect(await journal.undoLatest()).toEqual({ ok: true, change: added.change });
+  expect((await snapshot()).orgs.map((org) => org.name)).toEqual(["Acme"]);
+});
+
+test("undo of a change to a table that is no longer journaled is refused, and nothing is restored", async () => {
+  await seedAcme();
+  const written = await journal.record("Added a memo", (tx) => tx.insert(memos).values({ body: "Call back" }));
+  const current = await snapshot();
+  const narrower = createJournal(db, { tables: [orgs, people, badges] });
+
+  expect(await narrower.undo(changeId(written))).toMatchObject({ ok: false, reason: "conflict" });
+  expect(await snapshot()).toEqual(current);
+  expect(await journal.undo(changeId(written))).toMatchObject({ ok: true });
+});
