@@ -53,19 +53,11 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
         // rail sits beside the panel when the main panel has the room, else above it as a row of tabs. The panel
         // stretches to the main panel's height so a short section does not leave it floating.
         <div data-slot="config-page" className="flex w-full flex-1 flex-col @rail-beside/main:flex-row">
-          {/* One section needs no way to switch. */}
-          {layout.nav.items.length > 1 && (
-            <PageNav
-              {...layout.nav}
-              className="sticky top-bar-clear z-10 shrink-0 bg-background px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y"
-            />
-          )}
-          <div
-            className={cn(
-              "m-panel-margin flex flex-1 flex-col rounded-panel border bg-card px-panel-x py-panel-y",
-              layout.nav.items.length > 1 && "mt-0 @rail-beside/main:mt-panel-margin @rail-beside/main:ml-0",
-            )}
-          >
+          <PageNav
+            {...layout.nav}
+            className="sticky top-bar-clear z-10 shrink-0 bg-background px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y"
+          />
+          <div className="m-panel-margin mt-0 flex flex-1 flex-col rounded-panel border bg-card px-panel-x py-panel-y @rail-beside/main:mt-panel-margin @rail-beside/main:ml-0">
             <div className="flex w-full max-w-panel flex-col gap-sections">{children}</div>
           </div>
         </div>

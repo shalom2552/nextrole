@@ -211,7 +211,6 @@ Date: 2026-11-12 · Status: accepted
 Date: 2026-11-12 · Status: accepted
 - The sections sit in a raised panel, each group of rows in a card inside it, as in the design. The user asked for the panel back on 2026-11-15 after a day on one flat surface. (user)
 - When the main panel is too narrow for the rail, the sections are a row of tabs above the panel, as in the design. An index page with a back arrow per section was tried and dropped on 2026-11-15: the user wanted the tabs back. (user)
-- A page with one section shows no rail or tabs: nothing to switch to.
 - Every section has a title, so the panel never opens untitled. (user)
 - One section per view, as sub-routes. Why: a scroll-spy rail over short sections did nothing visible; macOS, GitHub and Linear do the same. (user)
 - Rejected: the rail with a right border and its own surface, because it did not read like the design. (user)
