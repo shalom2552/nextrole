@@ -79,7 +79,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
           <Skeleton className="col-span-full h-option-row" />
         ) : list.isError ? (
           <div className="col-span-full">
-            <LoadError title="Couldn't load fields" error={list.error.message} onRetry={() => void list.refetch()} />
+            <LoadError title="Couldn't load fields" error={list.error} onRetry={() => void list.refetch()} />
           </div>
         ) : (
           <SortableRows ids={custom.map((field) => field.id)} onMove={move}>

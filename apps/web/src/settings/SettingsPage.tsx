@@ -25,7 +25,7 @@ export function SettingsPage({ section }: { section: SettingsSectionLayout }) {
     <Page title="Settings" layout="config" nav={settingsNav}>
       <PageSection id={section.id} title={section.title}>
         {settings.isPending && <Skeleton className="h-loading-card" />}
-        {settings.isError && <LoadError title="Couldn't load settings" error={settings.error.message} onRetry={() => void settings.refetch()} />}
+        {settings.isError && <LoadError title="Couldn't load settings" error={settings.error} onRetry={() => void settings.refetch()} />}
         {settings.data && (
           <SettingsRows
             definitions={settingDefinitions}

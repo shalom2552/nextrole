@@ -22,7 +22,8 @@ export interface DataTableProps<Row> {
   rowId: (row: Row) => string;
   rowLink: (row: Row) => string;
   loading: boolean;
-  error: string | null;
+  // The failure to show, or null when the rows loaded.
+  error: unknown;
   errorTitle: string;
   onRetry: () => void;
   empty: ReactNode;
@@ -53,7 +54,7 @@ export function DataTable<Row extends RowData>({ rows, columns, rowId, rowLink, 
             <Skeleton className="h-loading-row w-full" />
             <Skeleton className="h-loading-row w-full" />
           </div>
-        ) : error ? (
+        ) : error !== null ? (
           <LoadError title={errorTitle} error={error} onRetry={onRetry} />
         ) : rows.length === 0 ? (
           empty

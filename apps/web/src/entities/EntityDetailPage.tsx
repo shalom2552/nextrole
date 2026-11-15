@@ -56,7 +56,7 @@ function RecordMissing({ type, error, retry }: { type: EntityType; error: Error;
       </EmptyState>
     );
   }
-  return <LoadError title={`Couldn't load ${type.labels.singular.toLowerCase()}`} error={error.message} onRetry={retry} />;
+  return <LoadError title={`Couldn't load ${type.labels.singular.toLowerCase()}`} error={error} onRetry={retry} />;
 }
 
 function RecordPage({ type, icon, record, related }: { type: EntityType; icon: LucideIcon; record: EntityRecord; related?: Related }) {

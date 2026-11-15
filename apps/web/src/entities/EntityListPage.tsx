@@ -44,7 +44,7 @@ export function EntityListPage({ type: builtIn }: { type: EntityType }) {
         rowLink={(record) => recordPath(type, record.id)}
         loading={list.isPending}
         // A failed refetch keeps the rows already loaded on screen.
-        error={list.isError && !list.data ? list.error.message : null}
+        error={list.isError && !list.data ? list.error : null}
         errorTitle={`Couldn't load ${plural}`}
         onRetry={() => void list.refetch()}
         empty={

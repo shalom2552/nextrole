@@ -2,6 +2,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { UsersIcon } from "lucide-react";
 import { afterEach, expect, test, vi } from "vitest";
+import { ApiError } from "../api/client";
 import { EmptyState } from "./EmptyState";
 import { type DataTableColumn, DataTable, type DataTableProps } from "./DataTable";
 
@@ -160,7 +161,7 @@ test("loading shows a placeholder and no rows", async () => {
 });
 
 test("an error names what failed, keeps the server text as detail and retries", async () => {
-  renderTable({ rows: [], error: "The server is down." });
+  renderTable({ rows: [], error: new ApiError("The server is down.", 503) });
 
   expect(await screen.findByText("Couldn't load people")).toBeDefined();
   expect(screen.getByText("The server is down.")).toBeDefined();

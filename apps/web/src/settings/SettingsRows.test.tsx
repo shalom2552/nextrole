@@ -1,6 +1,7 @@
 import { defineSettings } from "@jobtracker/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import { ApiError } from "../api/client";
 import { SettingsRows } from "./SettingsRows";
 
 const definitions = defineSettings({
@@ -155,7 +156,7 @@ test("the number keyboard is asked for", () => {
 });
 
 test("a failed save keeps the edit and shows why", async () => {
-  renderRows(vi.fn(async () => Promise.reject(new Error("Server is down."))));
+  renderRows(vi.fn(async () => Promise.reject(new ApiError("Server is down.", 503))));
 
   typeQuietDays("20");
   fireEvent.keyDown(quietDays(), { key: "Enter" });

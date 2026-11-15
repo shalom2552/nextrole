@@ -40,7 +40,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
 
   if (list.isPending) return <Skeleton className="h-loading-list" />;
   if (list.isError) {
-    return <LoadError title={`Couldn't load ${definition.labels.plural.toLowerCase()}`} error={list.error.message} onRetry={() => void list.refetch()} />;
+    return <LoadError title={`Couldn't load ${definition.labels.plural.toLowerCase()}`} error={list.error} onRetry={() => void list.refetch()} />;
   }
 
   return (

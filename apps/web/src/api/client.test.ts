@@ -1,0 +1,84 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { ApiError, apiRequest, errorMessage, isTransient } from "./client";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+async function failure(answer: () => Promise<Response>): Promise<ApiError> {
+  vi.stubGlobal("fetch", vi.fn(answer));
+  const thrown = await apiRequest("/api/anything").catch((error: unknown) => error);
+  expect(thrown).toBeInstanceOf(ApiError);
+  return thrown as ApiError;
+}
+
+test("a request that never reaches the server says so in plain words, not the browser's", async () => {
+  const error = await failure(() => Promise.reject(new TypeError("Failed to fetch")));
+
+  expect(error.status).toBe(0);
+  expect(error.message).not.toContain("fetch");
+  expect(error.message).toMatch(/^Couldn't reach the server/);
+  expect(isTransient(error)).toBe(true);
+});
+
+test("offline, the failure says the device is offline", async () => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const error = await failure(() => Promise.reject(new TypeError("Failed to fetch")));
+
+  expect(error.status).toBe(0);
+  expect(error.message).toMatch(/offline/);
+});
+
+test("a request with no answer in time is given up and says so", async () => {
+  const error = await failure(() => Promise.reject(new DOMException("signal timed out", "TimeoutError")));
+
+  expect(error.status).toBe(0);
+  expect(error.message).toMatch(/too long/);
+});
+
+test("every request carries a timeout", async () => {
+  const fetch = vi.fn(async (_path: string, _init: RequestInit) => Response.json([]));
+  vi.stubGlobal("fetch", fetch);
+
+  await apiRequest("/api/anything");
+
+  expect(fetch.mock.calls[0]?.[1].signal).toBeInstanceOf(AbortSignal);
+});
+
+test("a gateway error page with no api body reads as the server not answering", async () => {
+  const error = await failure(async () => new Response("<html>Bad Gateway</html>", { status: 502 }));
+
+  expect(error.status).toBe(502);
+  expect(error.message).not.toMatch(/502|Request failed/);
+  expect(isTransient(error)).toBe(true);
+});
+
+test("an error with no message never shows its status code", async () => {
+  const error = await failure(async () => new Response(null, { status: 500 }));
+
+  expect(error.message).not.toMatch(/500|Request failed/);
+  expect(isTransient(error)).toBe(false);
+});
+
+test("the api's own message and field errors come through", async () => {
+  const error = await failure(async () => Response.json({ message: "Email is not valid.", errors: { email: "Email is not valid." } }, { status: 400 }));
+
+  expect(error.status).toBe(400);
+  expect(error.message).toBe("Email is not valid.");
+  expect(error.errors).toEqual({ email: "Email is not valid." });
+  expect(isTransient(error)).toBe(false);
+});
+
+test("the api's busy answer is worth trying again", async () => {
+  const error = await failure(async () => Response.json({ message: "The app is busy. Try again in a moment." }, { status: 503 }));
+
+  expect(error.message).toBe("The app is busy. Try again in a moment.");
+  expect(isTransient(error)).toBe(true);
+});
+
+test("errorMessage shows only the api's words; any other error gets the fallback", () => {
+  expect(errorMessage(new ApiError("Name is taken.", 409), "Couldn't save.")).toBe("Name is taken.");
+  expect(errorMessage(new TypeError("Cannot read properties of undefined"), "Couldn't save.")).toBe("Couldn't save.");
+  expect(errorMessage("nope", "Couldn't save.")).toBe("Couldn't save.");
+});
