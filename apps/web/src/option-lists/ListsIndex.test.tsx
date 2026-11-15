@@ -128,12 +128,16 @@ test("deleting an unused user list closes the sheet and removes the row", async 
   const section = await openLists(`/fields/lists/${stages}`);
   const sheet = await screen.findByRole("dialog", { name: "Stages" });
   expect(within(within(sheet).getByRole("region", { name: /^Used by/ })).queryAllByRole("link")).toEqual([]);
+  const optionReads = () => lists.fetch.mock.calls.filter(([url, init]) => url === `/api/option-lists/${stages}` && init?.method === "GET").length;
+  const readsBefore = optionReads();
 
   fireEvent.click(within(sheet).getByRole("button", { name: "Delete" }));
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(within(section).queryByRole("link", { name: /^Stages/ })).toBeNull());
   expect(window.location.pathname).toBe("/fields/lists");
+  // A refetch of the deleted list 404s and retries, so the delete settled seconds later and closed whatever was open by then.
+  expect(optionReads()).toBe(readsBefore);
 });
 
 test("a list a field uses refuses to delete and shows the api's message", async () => {

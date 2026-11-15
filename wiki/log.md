@@ -43,3 +43,6 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-15] work | softer agent model rule
 - engineering "Agents": model and effort matched per task, Opus by default, Fable saved since it is usage-limited.
+
+## [2026-11-16] work | hardening pass: api fixes
+- bugs B8 onward: fixes from the api audit of the hardening pass.

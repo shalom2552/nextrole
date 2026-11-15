@@ -125,12 +125,9 @@ export function useDeleteList() {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<UserOptionList>>(`/api/option-lists/${id}`, { method: "DELETE" }),
     undoable: true,
-    onSuccess: async (list: UserOptionList) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: userListsKey }),
-        queryClient.invalidateQueries({ queryKey: [...optionListsKey, list.id] }),
-      ]);
-    },
+    // Not the deleted list's options: their refetch would 404 and retry for seconds, holding the delete (and the
+    // sheet's close) open. An undo refetches everything anyway.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: userListsKey }),
   });
 }
 

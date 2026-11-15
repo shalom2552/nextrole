@@ -36,3 +36,8 @@ Date: 2026-11-12 · Status: fixed
 Date: 2026-11-14 · Status: fixed
 - Cause: `webAddress` adds `https://` to a value with no scheme, and the URL parser reads `jane@example.com` as login `jane` on host `example.com`, so it passed as a web address.
 - Fix: `webAddress` rejects an address with a username or password (`packages/shared/src/fields/values.ts`), so it no longer reads emails as links. Test in `values.test.ts`.
+
+## B8 A deleted user list's sheet closed late, and could close a list opened after it
+Date: 2026-11-16 · Status: fixed
+- Cause: `useDeleteList` refetched the deleted list's options. That GET answers 404 and TanStack Query retries it, so the delete's `mutateAsync` resolved about a second later and its `onClose` navigated away from whatever was open by then. In tests it leaked into the next test through the shared `window.history` and failed `ListsIndex.test.tsx` at random.
+- Fix: the delete refetches only the user lists (`apps/web/src/option-lists/api.ts`); an undo refetches everything anyway. The ListsIndex delete test checks no option read follows.
