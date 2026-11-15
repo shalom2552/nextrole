@@ -235,6 +235,16 @@ test("a create the api refuses field by field shows each reason at its field and
   await waitFor(() => expect(document.activeElement).toBe(box("Name")));
 });
 
+test("on the draft, leaving with a value still being typed asks first", async () => {
+  await openNewPage();
+  typeInto("Name", "Globex");
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  expect(await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" })).toBeDefined();
+  expect(api.writes).toEqual([]);
+});
+
 test("Cancel on the full form returns to the list", async () => {
   await openNewPage();
 
@@ -414,6 +424,81 @@ test("Escape on an invalid value puts the saved one back", async () => {
 
   expect(box("Website").value).toBe(saved);
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+const listLink = () => screen.getAllByRole("link", { name: "Organizations" })[0] as HTMLElement;
+
+test("leaving a record while a value is still being typed saves it, then leaves", async () => {
+  await openAcme();
+  typeInto("Website", "https://acme.io");
+
+  fireEvent.click(listLink());
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
+  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [website.id]: "https://acme.io" } }]);
+});
+
+test("Back while a value is still being typed saves it too", async () => {
+  await openAcme();
+  typeInto("Website", "https://acme.io");
+
+  act(() => window.history.back());
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
+  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [website.id]: "https://acme.io" } }]);
+});
+
+test("leaving with a value that cannot be saved asks first, and Keep editing keeps it with the reason", async () => {
+  await openAcme();
+  typeInto("Website", "ftp://acme");
+
+  fireEvent.click(listLink());
+  const confirm = await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Keep editing" }));
+
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(screen.getByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
+  expect(box("Website").value).toBe("ftp://acme");
+  expect(screen.getByRole("alert")).toBeDefined();
+  expect(api.writes).toEqual([]);
+});
+
+test("leaving while offline asks first instead of dropping the typed value", async () => {
+  await openAcme();
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    init?.method === "PATCH" ? Promise.reject(new TypeError("Failed to fetch")) : api.fetch(url, init),
+  );
+  typeInto("Website", "https://acme.io");
+
+  fireEvent.click(listLink());
+
+  expect(await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" })).toBeDefined();
+});
+
+test("closing the tab with a value still being typed asks the browser to confirm", async () => {
+  await openAcme();
+  const quiet = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(quiet);
+  expect(quiet.defaultPrevented).toBe(false);
+
+  typeInto("Website", "https://acme.io");
+  const typed = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(typed);
+
+  expect(typed.defaultPrevented).toBe(true);
+});
+
+test("a typed value saves when the app goes to the background", async () => {
+  await openAcme();
+  typeInto("Website", "https://acme.io");
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  visibility.mockRestore();
+
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [website.id]: "https://acme.io" } }]));
 });
 
 test("a save that fails keeps the typed value and says why in plain words", async () => {

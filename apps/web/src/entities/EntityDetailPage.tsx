@@ -19,6 +19,7 @@ import { listParent } from "./paths";
 import { recordPageFields } from "./record-page";
 import { useDeleteEntityAction } from "./use-delete-entity-action";
 import { LoadError } from "../components/LoadError";
+import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 
 export type Related = (record: EntityRecord) => ReactNode;
 
@@ -100,6 +101,8 @@ interface EntityRecordViewProps {
   recordId?: string;
   relatedRecords?: EntityRecord["related"];
   idPrefix?: string;
+  // A draft record's own unsaved state; without it the record is saved, and leaving saves any value still being typed.
+  draftDirty?: boolean;
   children?: ReactNode;
 }
 
@@ -119,6 +122,7 @@ export function EntityRecordView({
   recordId,
   relatedRecords,
   idPrefix: givenPrefix,
+  draftDirty,
   children,
 }: EntityRecordViewProps) {
   const ownPrefix = useId();
@@ -158,27 +162,29 @@ export function EntityRecordView({
   );
 
   return (
-    <Page
-      title={title}
-      layout="record"
-      parent={listParent(type)}
-      panel={
-        (details || related) && (
-          <>
-            {details}
-            {related}
-          </>
-        )
-      }
-    >
-      <RecordLayout
-        icon={icon}
-        name={fact(name, namePlaceholder)}
-        facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
-        actions={actions}
-        notes={notes && inline(notes, notes.placeholder ?? notes.label)}
-      />
-      {children}
-    </Page>
+    <UnsavedChangesGuard when={draftDirty} saveOnLeave={draftDirty === undefined}>
+      <Page
+        title={title}
+        layout="record"
+        parent={listParent(type)}
+        panel={
+          (details || related) && (
+            <>
+              {details}
+              {related}
+            </>
+          )
+        }
+      >
+        <RecordLayout
+          icon={icon}
+          name={fact(name, namePlaceholder)}
+          facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
+          actions={actions}
+          notes={notes && inline(notes, notes.placeholder ?? notes.label)}
+        />
+        {children}
+      </Page>
+    </UnsavedChangesGuard>
   );
 }

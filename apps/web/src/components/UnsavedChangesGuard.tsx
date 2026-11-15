@@ -1,15 +1,74 @@
-import { useBlocker } from "@tanstack/react-router";
+import { type RegisteredRouter, useBlocker } from "@tanstack/react-router";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 
-export function UnsavedChangesGuard({ when }: { when: boolean }) {
-  const blocker = useBlocker({ shouldBlockFn: () => when, enableBeforeUnload: () => when, withResolver: true });
+// A value typed into a field and not saved yet, as the page's guard sees it. Read when the user leaves, not on render,
+// so a draft typed a moment ago counts.
+export interface UnsavedDraft {
+  unsaved: () => boolean;
+  // Saves it; true once saved.
+  save: () => Promise<boolean>;
+}
+
+const DraftsContext = createContext<Set<UnsavedDraft> | null>(null);
+
+// Puts a field's draft under the page's guard, if the page has one.
+export function useUnsavedDraft(draft: UnsavedDraft) {
+  const drafts = useContext(DraftsContext);
+  const current = useRef(draft);
+  current.current = draft;
+  useEffect(() => {
+    if (!drafts) return;
+    const entry: UnsavedDraft = { unsaved: () => current.current.unsaved(), save: () => current.current.save() };
+    drafts.add(entry);
+    return () => {
+      drafts.delete(entry);
+    };
+  }, [drafts]);
+}
+
+interface UnsavedChangesGuardProps {
+  // Unsaved changes the page holds itself (a draft record).
+  when?: boolean;
+  // Fields here save on their own, so leaving saves their drafts first and asks only if one cannot be saved. Without
+  // it, leaving with a draft asks.
+  saveOnLeave?: boolean;
+  children?: ReactNode;
+}
+
+// One per page: asks before the page is left (a link, Back, closing the tab) while it holds unsaved changes.
+export function UnsavedChangesGuard({ when = false, saveOnLeave = false, children }: UnsavedChangesGuardProps) {
+  const [drafts] = useState(() => new Set<UnsavedDraft>());
+  const pageDirty = useRef(when);
+  pageDirty.current = when;
+
+  const pending = useCallback(() => [...drafts].filter((draft) => draft.unsaved()), [drafts]);
+  const unsaved = useCallback(() => pageDirty.current || pending().length > 0, [pending]);
+
+  const shouldBlockFn = useCallback(async () => {
+    if (!saveOnLeave) return unsaved();
+    const saved = await Promise.all(pending().map((draft) => draft.save()));
+    return saved.includes(false) || pageDirty.current;
+  }, [saveOnLeave, unsaved, pending]);
+
+  // Type arguments pin the options form; the overloads that take a bare function or `condition` are deprecated.
+  const blocker = useBlocker<RegisteredRouter, true>({ shouldBlockFn, enableBeforeUnload: unsaved, withResolver: true });
   const open = blocker.status === "blocked";
 
+  // A phone app that goes to the background may be closed without another event, so its drafts save as it leaves.
+  useEffect(() => {
+    if (!saveOnLeave) return;
+    function onHide() {
+      if (document.visibilityState === "hidden") for (const draft of pending()) void draft.save();
+    }
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [saveOnLeave, pending]);
+
   return (
-    <DiscardChangesDialog
-      open={open}
-      onKeepEditing={() => open && blocker.reset()}
-      onDiscard={() => open && blocker.proceed()}
-    />
+    <DraftsContext.Provider value={drafts}>
+      {children}
+      <DiscardChangesDialog open={open} onKeepEditing={() => open && blocker.reset()} onDiscard={() => open && blocker.proceed()} />
+    </DraftsContext.Provider>
   );
 }

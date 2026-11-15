@@ -2,6 +2,7 @@ import { type FocusEvent, type KeyboardEvent, type ReactNode, useId, useRef, use
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../api/client";
 import { ErrorText } from "./ErrorText";
+import { useUnsavedDraft } from "./UnsavedChangesGuard";
 
 export type InlineSaveOn = "commit" | "change";
 
@@ -109,6 +110,12 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
     if (error !== null) setError(check ? check(next) : null);
     if (saveOn === "change") void save(next);
   }
+
+  // A choice saves as it is made; a typed value waits for Enter or blur, so it is what a page left too soon would lose.
+  useUnsavedDraft({
+    unsaved: () => saveOn === "commit" && latest.current !== null && !equals(latest.current.value, savedValue.current),
+    save: () => commit(),
+  });
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     // Safari ends a composition's keydown with keyCode 229 and isComposing already false.

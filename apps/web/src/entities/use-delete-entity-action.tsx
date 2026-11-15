@@ -11,7 +11,7 @@ import { errorMessage } from "../api/client";
 
 export function useDeleteEntityAction(type: EntityType, record: EntityRecord): { action: Action; confirm: ReactNode } {
   const navigate = useNavigate();
-  const remove = useDeleteEntity(type, () => navigate({ to: listPath(type) }));
+  const remove = useDeleteEntity(type, () => navigate({ to: listPath(type), ignoreBlocker: true }));
   const [references, setReferences] = useState(0);
   const [asking, setAsking] = useState(false);
   const [checking, setChecking] = useState(false);

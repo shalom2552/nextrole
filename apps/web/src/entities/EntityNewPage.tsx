@@ -3,7 +3,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { Check, type LucideIcon, X } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { useResolvedType } from "../custom-fields/api";
 import { useCreateEntity } from "./api";
 import { EntityRecordView, fieldControlId } from "./EntityDetailPage";
@@ -57,6 +56,7 @@ export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon:
       icon={icon}
       title={newLabel(type)}
       idPrefix={idPrefix}
+      draftDirty={draft.dirty}
       values={draft.shown}
       errors={draft.errors}
       namePlaceholder={newLabel(type)}
@@ -65,9 +65,7 @@ export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon:
         { label: "Cancel", icon: X, onClick: () => navigate({ to: listPath(type) }) },
       ]}
       onSave={editField}
-    >
-      <UnsavedChangesGuard when={draft.dirty} />
-    </EntityRecordView>
+    />
   );
 }
 
