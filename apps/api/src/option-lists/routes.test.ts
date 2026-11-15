@@ -405,7 +405,7 @@ test("a Palette color can't be cleared from options, since every option needs on
   expect(await list("palette")).toEqual(seededPalette);
 });
 
-test.fails("2.1: a save picking a Palette color deleted meanwhile is refused, not a server error", async () => {
+test("a save picking a Palette color deleted meanwhile is refused, not a server error", async () => {
   const last = seededPalette.at(-1) as Option;
 
   const response = await whileHeld(
@@ -416,6 +416,20 @@ test.fails("2.1: a save picking a Palette color deleted meanwhile is refused, no
 
   expect(response.statusCode).toBe(409);
   expect(await list("work-modes")).toEqual([]);
+});
+
+test("a list save waits for a Palette save that recolors its options instead of deadlocking with it", async () => {
+  const [first, second] = seededPalette as [Option, Option];
+  const remote = (await add("work-modes", "Remote")).json().data as Option;
+
+  const response = await whileHeld(
+    testApp.database.db,
+    (tx) => tx.select().from(palette).for("update"),
+    () => save("work-modes", [{ ...remote, name: "Hybrid", color: second.id }]),
+    (tx) => tx.update(modes).set({ color: first.id }).where(eq(modes.id, remote.id)),
+  );
+
+  expect(response.statusCode, response.body).toBe(200);
 });
 
 test("a NUL in an option name is dropped", async () => {

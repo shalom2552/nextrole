@@ -76,3 +76,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the pool's `query_timeout` only stops pg waiting for the answer; the statement keeps running in Postgres with its locks, and the rollback queues behind it. Found by reading pg's client; the test reproduces it.
 - Fix: the pool sets Postgres's own `statement_timeout` (`apps/api/src/db/database.ts`), which cancels the statement, and `answerErrors` answers a cancel, lock timeout, deadlock or serialization failure with 503 "busy, try again" (`busyErrors`, `apps/api/src/db/errors.ts`).
+
+## B16 Saving a list while another tab deleted a Palette color it used gave a server error, or a deadlock
+Date: 2026-11-16 · Status: fixed
+- Cause: an option save and quick-add read the Palette without locking it, so a color deleted meanwhile failed the foreign key (23503, unmapped); and a list save locked its own options before the Palette, the reverse of a Palette save, so the two could deadlock.
+- Fix: they hold the Palette `FOR KEY SHARE`, before the list's options (`paletteIds` and `save` in `apps/api/src/option-lists/store.ts`), so the 409 "color was deleted" check is the only refusal.

@@ -113,8 +113,9 @@ export function createOptionListStore(
     return (await db.select().from(table).where(inList).orderBy(asc(table.position), asc(table.name))) as Row[];
   }
 
+  // Held until the write ends, so no color it picks is deleted under it.
   async function paletteIds(tx: JournalTx): Promise<string[]> {
-    const colors = await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.position), asc(palette.name));
+    const colors = await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.position), asc(palette.name)).for("key share");
     return colors.map((row) => row.id as string);
   }
 
@@ -257,6 +258,9 @@ export function createOptionListStore(
       // meanwhile is counted, and no lock waits on another the other way round.
       await readDefinitions(tx, undefined, { lock: true });
       await hold(tx);
+      // The Palette before this list's options: a Palette save holds its colors, then recolors the options that used
+      // the ones it deletes.
+      await checkColors(tx, options);
       const current = (await tx.select().from(table).where(inList).for("update")) as Row[];
       const byId = new Map(current.map((row) => [row.id, row]));
       const kept = new Set(options.flatMap((option) => (option.id ? [option.id] : [])));
@@ -266,7 +270,6 @@ export function createOptionListStore(
       if (current.some((row) => !kept.has(row.id) && !deleted.includes(row.id))) {
         throw new OptionListRefusal(409, `Some ${plural} were added since this list was loaded. Reload and try again.`);
       }
-      await checkColors(tx, options);
 
       await deleteOptions(
         tx,
