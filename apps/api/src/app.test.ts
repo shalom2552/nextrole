@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "./app.js";
 import { createDatabase } from "./db/database.js";
@@ -31,4 +32,44 @@ test("health check reports an error when the database is down", async () => {
 
   await app.close();
   await unreachable.close();
+});
+
+test.fails("1.1: a server error answers a plain message and never the SQL or its values", async () => {
+  const app = buildApp(testApp.database);
+  app.get("/api/test-failing-query", () => testApp.database.db.execute(sql`SELECT ${"secret value"}::int`));
+
+  const response = await app.inject({ method: "GET", url: "/api/test-failing-query" });
+
+  expect(response.statusCode).toBe(500);
+  expect(response.body).not.toMatch(/select|secret value/i);
+  expect(response.json().message).toEqual(expect.any(String));
+  await app.close();
+});
+
+test("Fastify's own client errors keep their message", async () => {
+  const response = await testApp.app.inject({
+    method: "PATCH",
+    url: "/api/settings",
+    headers: { "content-type": "application/json" },
+    payload: "{not json",
+  });
+
+  expect(response.statusCode).toBe(400);
+  expect(response.json().message).toEqual(expect.any(String));
+});
+
+const undoLatest = (headers: Record<string, string>) => testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest", headers });
+
+test("same-origin writes and writes with no fetch metadata reach the route", async () => {
+  const allowed: Record<string, string>[] = [{}, { "sec-fetch-site": "same-origin" }, { "sec-fetch-site": "none" }];
+  for (const headers of allowed) {
+    expect((await undoLatest(headers)).statusCode).toBe(404);
+  }
+});
+
+test.fails("3.1: a cross-site write is refused before it reaches the route", async () => {
+  for (const site of ["cross-site", "same-site"]) {
+    const response = await undoLatest({ "sec-fetch-site": site, "content-type": "text/plain" });
+    expect(response.statusCode).toBe(403);
+  }
 });
