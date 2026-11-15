@@ -56,3 +56,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: Fastify reads `?q=a&q=b` as a list, and the search route called string methods on it.
 - Fix: each route's query parameters are declared as single strings in its Fastify schema (`queryOf`, `apps/api/src/query.ts`), so a repeat is a 400 naming the parameter (`schemaErrorFormatter`, `apps/api/src/errors.ts`).
+
+## B12 After an undo in another tab, a record showed a deleted option, and saving it back failed
+Date: 2026-11-16 · Status: fixed
+- Cause: custom list values are option ids in the record's `custom` JSONB, which no foreign key covers. Undoing an older edit by id after the option was deleted put its id back, and reads returned single picks as stored.
+- Fix: reads keep only ids the list still has, single and several (`readCustomOptions`, `apps/api/src/entities/store.ts`), as they already did for relations.

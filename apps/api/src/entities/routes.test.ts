@@ -317,7 +317,7 @@ async function deleteLocation(id: string) {
 const addLocation = async (name: string): Promise<string> =>
   (await request("POST", "/api/option-lists/locations", { name })).json().data.id;
 
-test.fails("1.4: an undo that puts back a deleted option in a single custom value reads it as empty", async () => {
+test("an undo that puts back a deleted option in a single custom value reads it as empty", async () => {
   const city = await addField({ label: "City", kind: "list", list: "locations" });
   const acre = await addLocation("Acre");
   const acme = await create({ name: "Acme", [city]: acre });
@@ -329,7 +329,7 @@ test.fails("1.4: an undo that puts back a deleted option in a single custom valu
   expect((await get(acme.id)).json().values[city]).toBeNull();
 });
 
-test.fails("1.4: an undo that puts back a deleted option in a multi custom value leaves it out", async () => {
+test("an undo that puts back a deleted option in a multi custom value leaves it out", async () => {
   const cities = await addField({ label: "Cities", kind: "list", list: "locations", several: true });
   const nazareth = await addLocation("Nazareth");
   const acme = await create({ name: "Acme", [cities]: [nazareth, haifa] });

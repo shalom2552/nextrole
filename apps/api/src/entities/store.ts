@@ -115,7 +115,7 @@ export function createEntityStore(
       rows.map((row) => row.id as string),
     );
     const records = rows.map((row) => toRecord(row, links.get(row.id as string) ?? {}, custom));
-    await orderCustomOptions(db, records, custom);
+    await readCustomOptions(db, records, custom);
     await attachRelated(db, records, custom);
     return records;
   }
@@ -145,10 +145,17 @@ export function createEntityStore(
     }
   }
 
-  async function orderCustomOptions(db: JournalReader, records: EntityRecord[], custom: readonly ResolvedField[]) {
+  // Puts several picked options in their list's order. An id the list no longer has reads as no pick: an undo by id can
+  // put one back, since no foreign key holds custom values.
+  async function readCustomOptions(db: JournalReader, records: EntityRecord[], custom: readonly ResolvedField[]) {
     for (const field of custom) {
-      if (field.kind !== "multiOption") continue;
-      const ids = [...new Set(records.flatMap((record) => record.values[field.key] as string[]))];
+      if (field.kind !== "singleOption" && field.kind !== "multiOption") continue;
+      const several = field.kind === "multiOption";
+      const picked = (record: EntityRecord) => {
+        const value = record.values[field.key];
+        return several ? (value as string[]) : value === null ? [] : [value as string];
+      };
+      const ids = [...new Set(records.flatMap(picked))];
       if (ids.length === 0) continue;
       const { table: options, scope } = optionSource(lists, field.list);
       const found = await db
@@ -158,8 +165,8 @@ export function createEntityStore(
         .orderBy(asc(options.position), asc(options.name));
       const rank = new Map(found.map((option, index) => [option.id as string, index]));
       for (const record of records) {
-        const picked = record.values[field.key] as string[];
-        record.values[field.key] = [...picked].sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0));
+        const known = picked(record).filter((id) => rank.has(id));
+        record.values[field.key] = several ? known.sort((a, b) => (rank.get(a) as number) - (rank.get(b) as number)) : (known[0] ?? null);
       }
     }
   }
