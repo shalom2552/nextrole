@@ -5,6 +5,8 @@ import { roles } from "../../option-lists/parts.js";
 
 const name = "contact_organization_links";
 
+export const linkUnique = `${name}_unique`;
+
 export const contactOrganizationLinks = pgTable(
   name,
   {
@@ -18,7 +20,7 @@ export const contactOrganizationLinks = pgTable(
     roleId: uuid("role_id").references(() => roles.id),
   },
   (table) => [
-    uniqueIndex(`${name}_unique`).on(table.contactId, table.organizationId),
+    uniqueIndex(linkUnique).on(table.contactId, table.organizationId),
     ...foreignKeyIndexes(name, [table.organizationId, table.roleId]),
   ],
 );

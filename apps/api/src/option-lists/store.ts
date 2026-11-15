@@ -8,7 +8,7 @@ import {
   type OptionListSave,
   usageText,
 } from "@jobtracker/shared";
-import { and, asc, count, eq, inArray, max, sql } from "drizzle-orm";
+import { and, asc, count, eq, getTableName, inArray, max, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
 import { holds, replaced, stripped } from "../custom-fields/values-sql.js";
@@ -16,6 +16,7 @@ import { type EntityRegistration, recordsTable } from "../entities/registration.
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
 import type { References } from "../db/references.js";
 import { Refusal } from "../errors.js";
+import { optionNameUnique } from "./table.js";
 
 export type OptionTable = PgTable & { id: PgColumn; name: PgColumn; position: PgColumn; color: PgColumn };
 
@@ -39,6 +40,8 @@ const paletteEmpty = "Add a color to the Palette first.";
 
 export interface OptionListStore {
   definition: OptionListDefinition;
+  // The unique index on option names, which a write racing another add or rename can hit.
+  nameUnique: string;
   list: (db: JournalDb) => Promise<Option[]>;
   add: (tx: JournalTx, name: string) => Promise<Option>;
   save: (tx: JournalTx, save: OptionListSave) => Promise<Option[]>;
@@ -208,6 +211,7 @@ export function createOptionListStore(
 
   return {
     definition,
+    nameUnique: optionNameUnique(getTableName(table)),
 
     async list(db) {
       return (await rows(db)).map(toOption);

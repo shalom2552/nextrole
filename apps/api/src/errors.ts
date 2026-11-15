@@ -17,17 +17,18 @@ export class Refusal extends Error {
   }
 }
 
-// What a Postgres constraint refusal means to this write, by error code: a message (409), or a Refusal built from
-// the constraint's name.
-type Violations = Partial<Record<string, string | ((constraint: string | undefined) => Refusal)>>;
+// What a Postgres constraint refusal means to this write, by the constraint's name: a message (409) or a Refusal. Any
+// other violation stays a server error, so a constraint added later never answers with a message meant for another.
+type Violations = Readonly<Record<string, string | Refusal>>;
 
 export async function refusingViolations<T>(violations: Violations, write: () => Promise<T>): Promise<T> {
   try {
     return await write();
   } catch (error) {
-    const meaning = violations[pgErrorCode(error) ?? ""];
-    if (meaning === undefined) throw error;
-    throw typeof meaning === "string" ? new Refusal(409, meaning) : meaning(pgErrorConstraint(error));
+    const constraint = pgErrorConstraint(error);
+    if (constraint === undefined || !Object.hasOwn(violations, constraint)) throw error;
+    const meaning = violations[constraint];
+    throw typeof meaning === "string" ? new Refusal(409, meaning) : meaning;
   }
 }
 

@@ -9,11 +9,12 @@ import {
 } from "@jobtracker/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../../db/database.js";
-import { pgErrors } from "../../db/errors.js";
+import { foreignKeyName } from "../../db/errors.js";
 import { refusingViolations } from "../../errors.js";
 import type { Journal, JournalTx } from "../../journal/journal.js";
 import { queryOf } from "../../query.js";
 import { type ContactOrganizationLinkStore, linkGone } from "./store.js";
+import { contactOrganizationLinks, linkUnique } from "./table.js";
 
 interface ListQuery {
   contact?: string;
@@ -26,6 +27,9 @@ interface LinkParams {
 
 const url = "/api/links/contact-organizations";
 const recordGone = "A record was deleted since this page was loaded. Reload and try again.";
+const sideKeys = [contactOrganizationLinks.contactId, contactOrganizationLinks.organizationId].map((column) =>
+  foreignKeyName(contactOrganizationLinks, column),
+);
 
 type Titles = Record<LinkSideName, string>;
 
@@ -69,8 +73,8 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
   function refusingStale<T>(titles: Titles, write: () => Promise<T>) {
     return refusingViolations(
       {
-        [pgErrors.foreignKeyViolation]: recordGone,
-        [pgErrors.uniqueViolation]: `${quoted("contact", titles.contact)} is already linked to ${quoted("organization", titles.organization)}.`,
+        ...Object.fromEntries(sideKeys.map((key) => [key, recordGone])),
+        [linkUnique]: `${quoted("contact", titles.contact)} is already linked to ${quoted("organization", titles.organization)}.`,
       },
       write,
     );

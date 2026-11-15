@@ -16,12 +16,13 @@ import {
 } from "@jobtracker/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
-import { pgErrors } from "../db/errors.js";
 import { Refusal, refusingViolations } from "../errors.js";
 import type { Journal, JournalTx } from "../journal/journal.js";
 import type { UserListStore } from "../option-lists/user-lists.js";
+import { userListTitleUnique } from "../option-lists/user-tables.js";
 import { queryOf } from "../query.js";
 import { type CustomFieldStore, CustomFieldGone, type ExpectedLoss } from "./store.js";
+import { fieldLabelUnique } from "./table.js";
 
 interface IdParams {
   id: string;
@@ -40,10 +41,8 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   const refusing = <T>(write: () => Promise<T>) =>
     refusingViolations(
       {
-        [pgErrors.uniqueViolation]: (constraint) =>
-          constraint === "user_lists_title_unique"
-            ? new Refusal(409, listTitleTaken, { list: listTitleTaken })
-            : new Refusal(409, "A field with this name exists."),
+        [fieldLabelUnique]: "A field with this name exists.",
+        [userListTitleUnique]: new Refusal(409, listTitleTaken, { list: listTitleTaken }),
       },
       write,
     );

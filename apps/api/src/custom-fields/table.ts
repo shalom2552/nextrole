@@ -4,6 +4,8 @@ import { boolean, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizz
 import { baseColumns, foreignKeyIndexes, oneOf } from "../db/columns.js";
 import { userLists } from "../option-lists/user-tables.js";
 
+export const fieldLabelUnique = "custom_field_definitions_label_unique";
+
 export const customFieldDefinitions = pgTable(
   "custom_field_definitions",
   {
@@ -18,7 +20,7 @@ export const customFieldDefinitions = pgTable(
     userListId: uuid("user_list_id").references(() => userLists.id),
   },
   (table) => [
-    uniqueIndex("custom_field_definitions_label_unique").on(table.entityType, sql`lower(${table.label})`),
+    uniqueIndex(fieldLabelUnique).on(table.entityType, sql`lower(${table.label})`),
     ...foreignKeyIndexes("custom_field_definitions", [table.userListId]),
     oneOf("custom_field_definitions", table.entityType, entityTypes.map((type) => type.slug)),
     oneOf("custom_field_definitions", table.kind, customFieldKinds),

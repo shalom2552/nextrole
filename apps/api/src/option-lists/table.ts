@@ -17,8 +17,10 @@ export function optionColumns(definition: OptionListDefinition) {
   };
 }
 
+export const optionNameUnique = (tableName: string) => `${tableName}_name_unique`;
+
 export function optionNameIndex(tableName: string, name: PgColumn) {
-  return uniqueIndex(`${tableName}_name_unique`).on(sql`lower(${name})`);
+  return uniqueIndex(optionNameUnique(tableName)).on(sql`lower(${name})`);
 }
 
 export function optionListTable(definition: OptionListDefinition, palette: { id: PgColumn }) {

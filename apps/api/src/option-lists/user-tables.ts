@@ -2,6 +2,9 @@ import { sql } from "drizzle-orm";
 import { integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, foreignKeyIndexes } from "../db/columns.js";
 import { palette } from "./palette.js";
+import { optionNameUnique } from "./table.js";
+
+export const userListTitleUnique = "user_lists_title_unique";
 
 // Built-in lists each have a table of their own; the user's lists share these two.
 export const userLists = pgTable(
@@ -10,7 +13,7 @@ export const userLists = pgTable(
     ...baseColumns(),
     title: text("title").notNull(),
   },
-  (table) => [uniqueIndex("user_lists_title_unique").on(sql`lower(${table.title})`)],
+  (table) => [uniqueIndex(userListTitleUnique).on(sql`lower(${table.title})`)],
 );
 
 export const userListOptions = pgTable(
@@ -26,5 +29,5 @@ export const userListOptions = pgTable(
       .notNull()
       .references(() => palette.id),
   },
-  (table) => [uniqueIndex("user_list_options_name_unique").on(table.listId, sql`lower(${table.name})`), ...foreignKeyIndexes("user_list_options", [table.color])],
+  (table) => [uniqueIndex(optionNameUnique("user_list_options")).on(table.listId, sql`lower(${table.name})`), ...foreignKeyIndexes("user_list_options", [table.color])],
 );

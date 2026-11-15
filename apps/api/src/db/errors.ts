@@ -1,3 +1,5 @@
+import { getTableConfig, type PgColumn, type PgTable } from "drizzle-orm/pg-core";
+
 export const pgErrors = {
   uniqueViolation: "23505",
   foreignKeyViolation: "23503",
@@ -29,4 +31,11 @@ export function pgErrorCode(error: unknown): string | undefined {
     if ("code" in current && typeof current.code === "string") return current.code;
   }
   return undefined;
+}
+
+// The name Postgres reports for the foreign key on `column`, as Drizzle names it.
+export function foreignKeyName(table: PgTable, column: PgColumn): string {
+  const key = getTableConfig(table).foreignKeys.find((candidate) => candidate.reference().columns.includes(column));
+  if (!key) throw new Error(`${column.name} has no foreign key`);
+  return key.getName();
 }
