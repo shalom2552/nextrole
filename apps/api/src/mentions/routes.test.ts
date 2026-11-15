@@ -111,7 +111,9 @@ test("deleting the target keeps the rows pointing at it", async () => {
   expect(await testApp.database.db.select().from(mentions)).toHaveLength(1);
 });
 
-test.each(["", "?to=nope", "?to="])("GET /api/mentions%s is a 400", async (query) => {
+const someId = "33333333-3333-4333-8333-333333333333";
+
+test.each(["", "?to=nope", "?to=", `?to=${someId}&to=${someId}`])("GET /api/mentions%s is a 400", async (query) => {
   expect((await request("GET", `/api/mentions${query}`)).statusCode).toBe(400);
 });
 

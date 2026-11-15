@@ -19,6 +19,7 @@ import { pgErrorCode, pgErrorConstraint, pgErrors } from "../db/errors.js";
 import type { Journal, JournalTx } from "../journal/journal.js";
 import { OptionListRefusal } from "../option-lists/store.js";
 import type { UserListStore } from "../option-lists/user-lists.js";
+import { queryOf } from "../query.js";
 import { type CustomFieldStore, CustomFieldGone, type ExpectedLoss, LossesChanged, OrderStale } from "./store.js";
 
 interface IdParams {
@@ -107,7 +108,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   }
 
   return async (app: FastifyInstance) => {
-    app.get<{ Querystring: { entityType?: string } }>("/api/custom-fields", async (request, reply) => {
+    app.get<{ Querystring: { entityType?: string } }>("/api/custom-fields", { schema: queryOf("entityType") }, async (request, reply) => {
       const { entityType } = request.query;
       if (entityType !== undefined && !entityTypeOf(entityType)) {
         return reply.code(404).send({ message: "Record type not found." });

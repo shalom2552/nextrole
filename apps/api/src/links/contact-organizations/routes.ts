@@ -14,6 +14,7 @@ import type { Db } from "../../db/database.js";
 import { pgErrorCode, pgErrors } from "../../db/errors.js";
 import { RecordGone } from "../../entities/store.js";
 import type { Journal, JournalTx } from "../../journal/journal.js";
+import { queryOf } from "../../query.js";
 import type { ContactOrganizationLinkStore } from "./store.js";
 
 interface ListQuery {
@@ -84,7 +85,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
   }
 
   return async (app: FastifyInstance) => {
-    app.get<{ Querystring: ListQuery }>(url, async (request, reply) => {
+    app.get<{ Querystring: ListQuery }>(url, { schema: queryOf("contact", "organization") }, async (request, reply) => {
       const named = (["contact", "organization"] as const).filter((side) => request.query[side] !== undefined);
       const [side] = named;
       if (named.length !== 1 || !side) return reply.code(400).send({ message: "Name either a contact or an organization." });

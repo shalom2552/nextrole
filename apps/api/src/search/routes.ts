@@ -1,6 +1,7 @@
 import { cleanText } from "@jobtracker/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
+import { queryOf } from "../query.js";
 import { defaultLimit, maxLimit, type SearchStore } from "./store.js";
 
 interface SearchParams {
@@ -11,7 +12,7 @@ interface SearchParams {
 
 export function searchRoutes(db: Db, store: SearchStore) {
   return async (app: FastifyInstance) => {
-    app.get<{ Querystring: SearchParams }>("/api/search", async (request, reply) => {
+    app.get<{ Querystring: SearchParams }>("/api/search", { schema: queryOf("q", "types", "limit") }, async (request, reply) => {
       const { q = "", types = "", limit } = request.query;
 
       const named = types

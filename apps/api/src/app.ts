@@ -2,7 +2,7 @@ import { contactType, organizationType } from "@jobtracker/shared";
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { PgTable } from "drizzle-orm/pg-core";
 import type { Database } from "./db/database.js";
-import { answerErrors } from "./errors.js";
+import { answerErrors, schemaErrorFormatter } from "./errors.js";
 import { journaledTables } from "./db/journaled-tables.js";
 import { createJournal } from "./journal/journal.js";
 import { journalRoutes } from "./journal/routes.js";
@@ -41,7 +41,7 @@ export const appParts: AppParts = {
 };
 
 export function buildApp(database: Database, options: FastifyServerOptions = {}, parts: AppParts = appParts) {
-  const app = Fastify(options);
+  const app = Fastify({ schemaErrorFormatter, ...options });
   answerErrors(app);
 
   app.get("/api/health", async (_request, reply) => {

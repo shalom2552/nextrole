@@ -51,3 +51,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: Postgres refuses U+0000 in `text` and `jsonb`, and the shared parsers passed it through (text values, rich text, option names, list titles, field names, link names, the search term).
 - Fix: `cleanText` and `withoutNul` (`packages/shared/src/parse.ts`) drop it wherever text is trimmed; `parseRichText` drops it from every string in the document. Tests next to each parser and route.
+
+## B11 Search answered a server error when a query parameter repeated
+Date: 2026-11-16 · Status: fixed
+- Cause: Fastify reads `?q=a&q=b` as a list, and the search route called string methods on it.
+- Fix: each route's query parameters are declared as single strings in its Fastify schema (`queryOf`, `apps/api/src/query.ts`), so a repeat is a 400 naming the parameter (`schemaErrorFormatter`, `apps/api/src/errors.ts`).

@@ -206,7 +206,7 @@ test("an Organization matches on its Location's name", async () => {
   expect(titles(await search("?q=haif"))).toEqual(["organizations:North"]);
 });
 
-test.fails("1.3: a repeated q, types or limit is refused with a message", async () => {
+test("a repeated q, types or limit is refused with a message", async () => {
   for (const query of ["q=a&q=b", "types=contacts&types=organizations", "limit=1&limit=2"]) {
     const response = await request("GET", `/api/search?${query}`);
     expect(response.statusCode).toBe(400);

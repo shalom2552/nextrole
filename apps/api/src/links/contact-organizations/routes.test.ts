@@ -202,6 +202,7 @@ test("a list needs exactly one existing side", async () => {
 
   expect((await request("GET", url)).statusCode).toBe(400);
   expect((await request("GET", `${url}?contact=${dana.id}&organization=${acme.id}`)).statusCode).toBe(400);
+  expect((await request("GET", `${url}?contact=${dana.id}&contact=${dana.id}`)).statusCode).toBe(400);
   const gone = await request("GET", `${url}?contact=${missing}`);
   expect(gone.statusCode).toBe(404);
   expect(gone.json()).toEqual({ message: "There is no such Contact." });

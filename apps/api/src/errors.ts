@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyServerOptions } from "fastify";
 
 export const serverError = "Something went wrong. Try again.";
 
@@ -6,6 +6,10 @@ function statusOf(error: unknown): number {
   const status = error instanceof Error && "statusCode" in error ? error.statusCode : undefined;
   return typeof status === "number" && status >= 400 && status < 600 ? status : 500;
 }
+
+// A request the route's schema refuses names the field and what it must be: "q must be string".
+export const schemaErrorFormatter: NonNullable<FastifyServerOptions["schemaErrorFormatter"]> = (errors) =>
+  new Error(errors.map((error) => `${error.instancePath.slice(1).replaceAll("/", ".") || "The request"} ${error.message}.`).join(" "));
 
 // Every error answer is `{ message }`. Fastify's own client errors (bad JSON, a body too large, a wrong content type)
 // keep their words. Anything else is a bug or an outage: the log gets the error and the client a plain sentence, since
