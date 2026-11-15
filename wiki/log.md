@@ -16,4 +16,4 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-15] work | polish pass, phone first
 - ui: "Phone sizes" convention; ui-catalog: `AddRow`; decisions D56: one section shows no nav.
-- Checked from screenshots at 390 and 1440 wide (every page, sheets, pickers, menus), not on a device; no separate reviewer ran.
+- Checked from screenshots at 360, 412 and 1440 wide (every page, sheets, pickers, menus), not on a device; no separate reviewer ran.

@@ -5,7 +5,7 @@ import type { ControlProps } from "./types";
 export function SelectControl({ id, definition, value, invalid, describedBy, onChange }: ControlProps<SelectSetting>) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger id={id} className="w-input-choice" aria-invalid={invalid || undefined} aria-describedby={describedBy}>
+      <SelectTrigger id={id} className="w-input-choice max-md:w-input-number" aria-invalid={invalid || undefined} aria-describedby={describedBy}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent position="popper" align="start">

@@ -43,7 +43,7 @@ What this app settled where the standards leave a choice.
 
 ## Self-check
 
-Check at phone (390 wide) and desktop (1440 wide), from screenshots you have looked at; code alone misses what the user sees. Fix what fails, or report it with the reason. Beyond the Formats and Conventions above, the misses that reached the user before:
+Check at a narrow phone (360 wide), a wide phone (412 wide) and desktop (1440 wide), from screenshots you have looked at; code alone misses what the user sees. Fix what fails, or report it with the reason. Beyond the Formats and Conventions above, the misses that reached the user before:
 
 1. Side by side with the design screen it reads the same (spacing, weight, density, hints), not only has the same parts. (user)
 2. Every piece is from the catalog and every visual value a token.

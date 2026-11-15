@@ -20,7 +20,7 @@ export type OpenedField = FieldDefinition | CustomFieldListing;
 
 
 const grid =
-  "grid grid-cols-[auto_fit-content(60%)_minmax(0,1fr)_auto_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto_auto_auto]";
+  "grid grid-cols-[auto_fit-content(60%)_minmax(0,1fr)_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto_auto_auto]";
 const row = cn(ruledRow, "relative max-md:min-h-picker-item-phone");
 const open = "min-w-0 truncate text-left text-body outline-none after:absolute after:inset-0 focus-visible:after:rounded-control focus-visible:after:ring-3 focus-visible:after:ring-ring/50";
 const kindText = "min-w-0 truncate text-field-label text-muted-foreground";
@@ -71,7 +71,7 @@ export function FieldRows({ type, onOpen }: { type: EntityType; onOpen: (field: 
               </button>
               <span className={kindText}>{builtInKindText(field)}</span>
               <span aria-hidden className="max-md:hidden" />
-              <span aria-hidden />
+              <span aria-hidden className="max-md:hidden" />
               <ChevronRightIcon aria-hidden className="size-icon text-faint" />
             </li>
           ))}
@@ -124,7 +124,7 @@ function ShownInTable() {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span role="img" aria-label="Shown in table" className="relative z-10 grid size-option-handle place-items-center text-faint">
+        <span role="img" aria-label="Shown in table" className="relative z-10 grid size-option-handle place-items-center text-faint max-md:hidden">
           <Columns3Icon className="size-icon" />
         </span>
       </TooltipTrigger>
@@ -144,7 +144,7 @@ function CustomRow({ field, onOpen }: { field: CustomFieldListing; onOpen: (fiel
       </button>
       <span className={kindText}>{customKindText(field, listTitle)}</span>
       <span className="whitespace-nowrap text-field-label text-muted-foreground max-md:hidden">{field.filled} filled</span>
-      {field.showInTable ? <ShownInTable /> : <span aria-hidden />}
+      {field.showInTable ? <ShownInTable /> : <span aria-hidden className="max-md:hidden" />}
       <ChevronRightIcon aria-hidden className="size-icon text-faint" />
     </li>
   );

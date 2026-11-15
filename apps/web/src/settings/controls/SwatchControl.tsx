@@ -14,7 +14,7 @@ export function SwatchControl({ id, definition, value, invalid, describedBy, onC
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       orientation="horizontal"
-      className="flex flex-wrap gap-accent-swatches"
+      className="flex flex-wrap gap-accent-swatches max-md:gap-0"
     >
       {definition.swatches.map((swatch) => (
         <RadioGroup.Item
