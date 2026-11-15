@@ -64,7 +64,7 @@ export interface EntityCapabilities {
 }
 
 // Where a record's page shows each field: the title field as its name, `facts` on the line under the name, `notes`
-// (a rich-text field) in the box below, and every other field in the fields card, in declared order.
+// (a rich-text field) in the box below, and every other field in the panel's Details, in declared order.
 export interface RecordPagePlacement<Key extends string = string> {
   facts: readonly Key[];
   notes?: Key;

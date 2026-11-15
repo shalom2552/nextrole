@@ -70,7 +70,7 @@ test("a link reads from both sides with the other side's title and first fact", 
   expect(change.label).toBe('Linked Contact “Dana” to Organization “Acme”');
   expect(data).toEqual({ id: expect.any(String), contactId: dana.id, organizationId: acme.id, role: { id: role.id, name: role.name } });
   expect(await linksOf("contact", dana.id)).toEqual([{ ...data, other: { id: acme.id, title: "Acme", subtitle: kind.name } }]);
-  expect(await linksOf("organization", acme.id)).toEqual([{ ...data, other: { id: dana.id, title: "Dana", subtitle: null } }]);
+  expect(await linksOf("organization", acme.id)).toEqual([{ ...data, other: { id: dana.id, title: "Dana", subtitle: "dana@example.com" } }]);
 });
 
 test("the subtitle is null when the first fact is empty", async () => {

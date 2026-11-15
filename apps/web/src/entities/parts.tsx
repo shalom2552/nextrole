@@ -1,6 +1,6 @@
 import { type EntityParts, type EntityType, entityTypes } from "@jobtracker/shared";
 import type { LucideIcon } from "lucide-react";
-import { LinkedRecordsCard } from "../links/LinkedRecordsCard";
+import { LinkedRecordsSection } from "../links/LinkedRecordsSection";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { EntityDetailPage, type Related } from "./EntityDetailPage";
 import { EntityListPage } from "./EntityListPage";
@@ -14,8 +14,8 @@ interface WebEntityPart {
 }
 
 export const webEntityParts: EntityParts<WebEntityPart> = {
-  organizations: { icon: entityLooks.organizations.icon, related: (record) => <LinkedRecordsCard of={{ organization: record.id }} /> },
-  contacts: { icon: entityLooks.contacts.icon, related: (record) => <LinkedRecordsCard of={{ contact: record.id }} /> },
+  organizations: { icon: entityLooks.organizations.icon, related: (record) => <LinkedRecordsSection of={{ organization: record.id }} /> },
+  contacts: { icon: entityLooks.contacts.icon, related: (record) => <LinkedRecordsSection of={{ contact: record.id }} /> },
 };
 
 export function entityNavItems<Slug extends string>(

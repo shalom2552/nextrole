@@ -168,19 +168,21 @@ function StackedRows<Row extends RowData>({ rows, primary, columns, rowId, rowLi
   return (
     <ul className="divide-y border-b">
       {rows.map((row) => (
+        // Each side is as wide as its text; when they meet, both give way in proportion, so a short name leaves a long
+        // email its room and neither is cut while the row has space.
         <li
           key={rowId(row)}
-          className="grid cursor-pointer grid-cols-[minmax(0,1fr)_var(--spacing-fact)] items-center gap-x-stacked-gap px-page py-stacked-y transition-colors hover:bg-row-hover"
+          className="flex cursor-pointer items-center gap-x-stacked-gap px-page py-stacked-y transition-colors hover:bg-row-hover"
           {...openRow(row)}
         >
-          <div className="flex min-w-0 flex-col">
+          <div className="flex min-w-0 flex-auto flex-col">
             <Link to={rowLink(row)} className={cn("text-row-title", stackedLine)}>
               {primary?.cell(row)}
             </Link>
             {subtitle && <div className={cn("text-caption text-muted-foreground", stackedLine)}>{subtitle.cell(row, true)}</div>}
           </div>
           {fact && (
-            <div className="flex min-w-0 flex-col text-right text-caption text-muted-foreground">
+            <div className="flex min-w-0 flex-initial flex-col text-right text-caption text-muted-foreground">
               <div className={stackedLine}>{fact.cell(row, true)}</div>
               {fact2 && <div className={stackedLine}>{fact2.cell(row, true)}</div>}
             </div>

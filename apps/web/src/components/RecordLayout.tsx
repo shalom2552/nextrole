@@ -1,9 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { Children, type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
-import { Card } from "./ui/card";
 import { type Action, Actions } from "./Actions";
 
 interface RecordLayoutProps {
@@ -13,10 +12,9 @@ interface RecordLayoutProps {
   actions?: readonly Action[];
   notes?: ReactNode;
   children?: ReactNode;
-  related?: ReactNode;
 }
 
-export function RecordLayout({ icon: Icon, name, facts, actions = [], notes, children, related }: RecordLayoutProps) {
+export function RecordLayout({ icon: Icon, name, facts, actions = [], notes, children }: RecordLayoutProps) {
   return (
     <div className="flex min-w-0 flex-col gap-cards">
       <div className="flex min-w-0 items-start gap-cards">
@@ -26,7 +24,7 @@ export function RecordLayout({ icon: Icon, name, facts, actions = [], notes, chi
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-record-facts self-stretch">
           <div data-slot="record-name">{name}</div>
           {facts && (
-            <div data-slot="record-facts" className="flex flex-wrap items-start gap-x-fact-gap">
+            <div data-slot="record-facts" className="flex flex-wrap items-start gap-x-fact-gap max-md:flex-col">
               {facts}
             </div>
           )}
@@ -35,11 +33,6 @@ export function RecordLayout({ icon: Icon, name, facts, actions = [], notes, chi
       </div>
       {notes}
       {children}
-      {related && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--spacing-related-card)),1fr))] items-start gap-cards empty:hidden">
-          {related}
-        </div>
-      )}
     </div>
   );
 }
@@ -53,7 +46,7 @@ interface RecordFactProps {
 
 export function RecordFact({ label, htmlFor, typed = false, children }: RecordFactProps) {
   return (
-    <div data-slot="record-fact" data-typed={typed || undefined} className="flex min-w-0 items-start *:last:min-w-0 *:last:flex-1">
+    <div data-slot="record-fact" data-typed={typed || undefined} className="flex min-w-0 items-start *:last:min-w-0 *:last:flex-1 max-md:min-h-button-hit max-md:items-center">
       <label htmlFor={htmlFor} className="sr-only">
         {label}
       </label>
@@ -62,34 +55,60 @@ export function RecordFact({ label, htmlFor, typed = false, children }: RecordFa
   );
 }
 
+interface RecordSectionProps {
+  title: string;
+  control?: ReactNode;
+  children: ReactNode;
+}
+
+export function RecordSection({ title, control, children }: RecordSectionProps) {
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className="flex min-w-0 flex-col gap-label">
+      <div className="flex min-h-button items-center justify-between gap-buttons">
+        <h2 id={titleId} className="text-field-label text-faint">
+          {title}
+        </h2>
+        {control}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function RecordSectionEmpty({ children }: { children: ReactNode }) {
+  return <p className="text-body text-muted-foreground">{children}</p>;
+}
+
 interface RecordPropertiesProps {
   title: string;
-  // Where the record type's fields are edited.
   fieldsPath?: string;
   children: ReactNode;
 }
 
 export function RecordProperties({ title, fieldsPath, children }: RecordPropertiesProps) {
-  const titleId = useId();
   return (
-    <Card data-slot="record-properties" role="region" aria-labelledby={titleId} className="min-w-0 gap-0 overflow-visible rounded-card px-properties-x py-properties-y">
-      <div className="mb-label flex min-h-card-label items-center justify-between gap-buttons">
-        <h2 id={titleId} className="text-field-label text-faint">
-          {title}
-        </h2>
-        {fieldsPath && (
+    <RecordSection
+      title={title}
+      control={
+        fieldsPath && (
           <Button asChild variant="ghost" size="xs" className="text-muted-foreground">
             <Link to={fieldsPath}>
               <SlidersHorizontalIcon data-icon="inline-start" />
-              Edit fields
+              Fields
             </Link>
           </Button>
-        )}
-      </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--spacing-property-min)),1fr))] gap-x-property-columns">
-        {children}
-      </div>
-    </Card>
+        )
+      }
+    >
+      {Children.count(children) > 0 ? (
+        <div data-slot="record-properties" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--spacing-property-min)),1fr))] gap-x-property-columns">
+          {children}
+        </div>
+      ) : (
+        <RecordSectionEmpty>No fields yet.</RecordSectionEmpty>
+      )}
+    </RecordSection>
   );
 }
 

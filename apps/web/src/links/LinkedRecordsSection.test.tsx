@@ -8,7 +8,7 @@ import { fakeEntitiesApi, testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { UndoProvider } from "../undo/undo";
 import type { LinksOf } from "./api";
-import { LinkedRecordsCard } from "./LinkedRecordsCard";
+import { LinkedRecordsSection } from "./LinkedRecordsSection";
 
 const ada = testRecord(1, { name: "Ada Lovelace" });
 const grace = testRecord(2, { name: "Grace" });
@@ -36,9 +36,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderCard(of: LinksOf) {
+function renderSection(of: LinksOf) {
   history = createMemoryHistory();
-  const router = createRouter({ routeTree: createRootRoute({ component: () => <LinkedRecordsCard of={of} /> }), history });
+  const router = createRouter({ routeTree: createRootRoute({ component: () => <LinkedRecordsSection of={of} /> }), history });
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider>
@@ -50,10 +50,10 @@ function renderCard(of: LinksOf) {
   );
 }
 
-const card = (name: string) => screen.findByRole("region", { name });
+const section = (name: string) => screen.findByRole("region", { name });
 
 async function pick(placeholder: string, text: string, option: RegExp) {
-  fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Add / }));
   fireEvent.change(await screen.findByPlaceholderText(placeholder), { target: { value: text } });
   fireEvent.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: option }));
 }
@@ -63,60 +63,59 @@ async function openEdit(title: string) {
   return screen.findByRole("dialog", { name: title });
 }
 
-test("a Contact's card lists its Organizations with their roles and a count", async () => {
-  renderCard({ contact: ada.id });
-  const region = await card("Organizations");
+test("a Contact's section lists its Organizations with their roles", async () => {
+  renderSection({ contact: ada.id });
+  const region = await section("Organizations");
 
   const row = await within(region).findByRole("link", { name: /Acme/ });
   expect(within(row).getByText("Engineer")).toBeDefined();
   expect(row.querySelector("svg.lucide-building2, svg.lucide-building-2")).not.toBeNull();
-  expect(within(region).getByText("1")).toBeDefined();
 });
 
-test("an Organization's card lists its Contacts with initials, and no role line when it has none", async () => {
+test("an Organization's section lists its Contacts with initials, and no role line when it has none", async () => {
   api.links.push({ id: testId(11), contactId: grace.id, organizationId: acme.id, role: null });
-  renderCard({ organization: acme.id });
-  const region = await card("Contacts");
+  renderSection({ organization: acme.id });
+  const region = await section("Contacts");
 
   const rows = await within(region).findAllByRole("link");
   expect(rows.map((row) => row.textContent)).toEqual(["ALAda LovelaceEngineer", "GGrace"]);
 });
 
-test("an empty card says so in one line", async () => {
-  renderCard({ contact: grace.id });
-  const region = await card("Organizations");
+test("an empty section says so in one line", async () => {
+  renderSection({ contact: grace.id });
+  const region = await section("Organizations");
 
   expect(await within(region).findByText("No organizations yet.")).toBeDefined();
 });
 
 test("a row opens the record on the other side", async () => {
-  renderCard({ contact: ada.id });
-  fireEvent.click(await within(await card("Organizations")).findByRole("link", { name: /Acme/ }));
+  renderSection({ contact: ada.id });
+  fireEvent.click(await within(await section("Organizations")).findByRole("link", { name: /Acme/ }));
 
   await waitFor(() => expect(history.location.pathname).toBe(`/organizations/${acme.id}`));
 });
 
 test("adding an existing Organization links it", async () => {
-  renderCard({ contact: ada.id });
+  renderSection({ contact: ada.id });
   await pick("Search or create organization", "Glo", /Globex/);
 
-  await within(await card("Organizations")).findByRole("link", { name: /Globex/ });
+  await within(await section("Organizations")).findByRole("link", { name: /Globex/ });
   expect(api.writes).toEqual([{ method: "POST", url: "/api/links/contact-organizations", body: { contactId: ada.id, organizationId: globex.id } }]);
 });
 
 test("creating a Contact inline from an Organization links it in one request", async () => {
-  renderCard({ organization: globex.id });
+  renderSection({ organization: globex.id });
   await pick("Search or create contact", "Linus", /Create contact “Linus”/);
 
-  await within(await card("Contacts")).findByRole("link", { name: /Linus/ });
+  await within(await section("Contacts")).findByRole("link", { name: /Linus/ });
   expect(api.writes).toEqual([
     { method: "POST", url: "/api/links/contact-organizations", body: { newContact: { name: "Linus" }, organizationId: globex.id } },
   ]);
 });
 
 test("records already linked are not offered", async () => {
-  renderCard({ contact: ada.id });
-  fireEvent.click(await screen.findByRole("button", { name: "Add" }));
+  renderSection({ contact: ada.id });
+  fireEvent.click(await screen.findByRole("button", { name: /^Add / }));
   const list = await screen.findByRole("listbox");
 
   await within(list).findByRole("option", { name: /Globex/ });
@@ -124,22 +123,22 @@ test("records already linked are not offered", async () => {
 });
 
 test("the edit dialog saves the role picked from Roles at once", async () => {
-  renderCard({ contact: ada.id });
+  renderSection({ contact: ada.id });
   const dialog = await openEdit("Acme");
   fireEvent.click(within(dialog).getByRole("combobox", { name: "Role" }));
   fireEvent.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: "Lead" }));
 
-  // The modal hides the card from the accessibility tree, so find the row's new line by text.
+  // The modal hides the section from the accessibility tree, so find the row's new line by text.
   expect(await screen.findByText("Lead", { selector: "a span" })).toBeDefined();
   expect(api.writes).toEqual([{ method: "PATCH", url: `/api/links/contact-organizations/${adaAtAcme.id}`, body: { roleId: lead.id } }]);
 });
 
 test("Remove in the edit dialog unlinks the record and offers Undo", async () => {
-  renderCard({ organization: acme.id });
+  renderSection({ organization: acme.id });
   const dialog = await openEdit("Ada Lovelace");
   fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
 
-  const region = await card("Contacts");
+  const region = await section("Contacts");
   await waitFor(() => expect(within(region).queryByRole("link")).toBeNull());
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(await screen.findByRole("button", { name: "Undo" })).toBeDefined();

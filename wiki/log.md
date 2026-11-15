@@ -34,5 +34,12 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - engineering: approved choices and conventions no longer all go to decisions (user).
 - decisions pruned to 29 entries (user's OK): UI entries moved into `ui.md` conventions; D9 and D58 dropped too (cheap to reverse; nav now in `ui.md`); D72 trap moved to gotchas; references repointed.
 
+## [2026-11-15] work | record pages get the design's side panel
+- ui: "Page width by page kind", "Record page" and "Facts line" (panel at the right, below when narrow; Contact facts are Email and Phone); ui-catalog: `RecordSection`, `LinkedRecordsSection`, `MentionedInSection`.
+- Checked from screenshots at 360, 412, 1024 and 1440 wide; a separate reviewer ran on the live app, its tap-area and hover-shift findings fixed.
+- Seen, not changed: Details text values are 28px tall inside 44px phone rows, so taps above or below them miss.
+- Then linked rows' Edit shows on hover, a section's Add is an icon-only "+", stacked list rows no longer cut an email with room to spare, and number inputs lost their step arrows. ui: "Rows never wrap", "Row actions".
+- The user first wanted fewer things in the panel, then kept linked records and Mentioned in there: the main column is for the record's own big content still to come (Activity, Applications). ui: "Record page".
+
 ## [2026-11-15] work | softer agent model rule
 - engineering "Agents": model and effort matched per task, Opus by default, Fable saved since it is usage-limited.

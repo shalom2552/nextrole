@@ -6,16 +6,15 @@ import {
   organizationType,
   rolesList,
 } from "@jobtracker/shared";
-import { PencilIcon } from "lucide-react";
+import { PencilIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { Actions } from "../components/Actions";
 import { InlineField } from "../components/InlineField";
 import { RelationPicker } from "../components/RelationPicker";
 import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
-import { TitledCard } from "../components/TitledCard";
+import { RecordSection, RecordSectionEmpty } from "../components/RecordLayout";
 import { OptionPicker } from "../option-lists/OptionPicker";
 import {
   type LinksOf,
@@ -25,11 +24,11 @@ import {
   useUpdateContactOrganizationLink,
 } from "./api";
 import { LinkedRecordRow } from "./LinkedRecordRow";
-import { AddButton } from "../components/AddButton";
+import { IconButton } from "../components/IconButton";
 
 const otherType = (of: LinksOf): EntityType => ("contact" in of ? organizationType : contactType);
 
-export function LinkedRecordsCard({ of }: { of: LinksOf }) {
+export function LinkedRecordsSection({ of }: { of: LinksOf }) {
   const type = otherType(of);
   const title = type.labels.plural;
   const links = useContactOrganizationLinks(of);
@@ -46,11 +45,8 @@ export function LinkedRecordsCard({ of }: { of: LinksOf }) {
 
   const singular = type.labels.singular.toLowerCase();
   return (
-    <TitledCard
+    <RecordSection
       title={title}
-      level={2}
-      count={links.data ? rows.length : undefined}
-      flush
       control={
         <RelationPicker
           types={[type]}
@@ -58,13 +54,13 @@ export function LinkedRecordsCard({ of }: { of: LinksOf }) {
           label={`Add ${singular}`}
           onPick={(hit) => link({ id: hit.record.id })}
           onCreate={(name) => link({ name })}
-          trigger={<AddButton />}
+          trigger={<IconButton label={`Add ${singular}`} icon={PlusIcon} size="icon-sm" />}
         />
       }
     >
-      {links.data && rows.length === 0 && <p className="px-card py-linked-row-y text-body text-muted-foreground">No {title.toLowerCase()} yet.</p>}
+      {links.data && rows.length === 0 && <RecordSectionEmpty>No {title.toLowerCase()} yet.</RecordSectionEmpty>}
       {rows.length > 0 && (
-        <ul className="divide-y">
+        <ul className="flex flex-col">
           {rows.map((row) => (
             <LinkedRow key={row.id} type={type} row={row} onEdit={() => setEditingId(row.id)} />
           ))}
@@ -73,7 +69,7 @@ export function LinkedRecordsCard({ of }: { of: LinksOf }) {
       <ResponsiveDialog open={editing !== undefined} onOpenChange={(open) => !open && setEditingId(null)} title={editing?.other.title ?? ""}>
         {editing && <EditLinkView row={editing} />}
       </ResponsiveDialog>
-    </TitledCard>
+    </RecordSection>
   );
 }
 
@@ -84,7 +80,16 @@ function LinkedRow({ type, row, onEdit }: { type: EntityType; row: ContactOrgani
       id={row.other.id}
       title={row.other.title}
       subtitle={row.role?.name}
-      actions={<Actions actions={[{ label: `Edit ${row.other.title}`, icon: PencilIcon, onClick: onEdit }]} />}
+      actions={
+        <IconButton
+          label={`Edit ${row.other.title}`}
+          tooltip="Edit"
+          icon={PencilIcon}
+          size="icon-sm"
+          className="row-idle:invisible row-rest:opacity-idle"
+          onClick={onEdit}
+        />
+      }
     />
   );
 }

@@ -1,26 +1,27 @@
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Building2, PlusIcon, TrashIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "./RecordLayout";
+import { RecordFact, RecordLayout, RecordProperties, RecordProperty, RecordSection, RecordSectionEmpty } from "./RecordLayout";
 
-test("the parts sit in order: name, facts, notes, the record's cards, then related cards", () => {
+function renderWithRouter(ui: ReactNode) {
+  const router = createRouter({ routeTree: createRootRoute({ component: () => ui }), history: createMemoryHistory() });
+  render(<RouterProvider router={router} />);
+}
+
+test("the parts sit in order: name, facts, notes, then the record's own content", () => {
   const { container } = render(
-    <RecordLayout
-      icon={Building2}
-      name={<p>Name</p>}
-      facts={<p>Fact</p>}
-      notes={<p>Notes</p>}
-      related={<p>Related</p>}
-    >
-      <p>Card</p>
+    <RecordLayout icon={Building2} name={<p>Name</p>} facts={<p>Fact</p>} notes={<p>Notes</p>}>
+      <p>Content</p>
     </RecordLayout>,
   );
 
-  expect([...container.querySelectorAll("p")].map((part) => part.textContent)).toEqual(["Name", "Fact", "Notes", "Card", "Related"]);
+  expect([...container.querySelectorAll("p")].map((part) => part.textContent)).toEqual(["Name", "Fact", "Notes", "Content"]);
 });
 
-test("with no facts or related cards, their areas are left out", () => {
+test("with no facts, their line is left out", () => {
   const { container } = render(<RecordLayout icon={Building2} name={<p>Name</p>} />);
 
   expect(container.querySelector('[data-slot="record-facts"]')).toBeNull();
@@ -45,18 +46,37 @@ test("a header value is named by its label without showing it; a property shows 
   expect(screen.getByText("LinkedIn page").closest(".sr-only")).toBeNull();
 });
 
-test("the fields card is a region named by its small label", () => {
-  render(
-    <RecordProperties title="Details">
+test("Details is a region named by its small label, with a link to the type's fields", async () => {
+  renderWithRouter(
+    <RecordProperties title="Details" fieldsPath="/fields/things">
       <RecordProperty label="LinkedIn page" htmlFor="linkedin">
         <input id="linkedin" />
       </RecordProperty>
     </RecordProperties>,
   );
 
-  const card = screen.getByRole("region", { name: "Details" });
-  expect(within(card).getByRole("heading", { name: "Details" })).toBeDefined();
-  expect(within(card).getByRole("textbox", { name: "LinkedIn page" })).toBeDefined();
+  const section = await screen.findByRole("region", { name: "Details" });
+  expect(within(section).getByRole("heading", { name: "Details" })).toBeDefined();
+  expect(within(section).getByRole("textbox", { name: "LinkedIn page" })).toBeDefined();
+  expect(within(section).getByRole("link", { name: "Fields" }).getAttribute("href")).toBe("/fields/things");
+});
+
+test("Details with no fields says so", () => {
+  render(<RecordProperties title="Details">{[]}</RecordProperties>);
+
+  expect(within(screen.getByRole("region", { name: "Details" })).getByText("No fields yet.")).toBeDefined();
+});
+
+test("a panel section is a region named by its title, with its control beside it", () => {
+  render(
+    <RecordSection title="Organizations" control={<button type="button">Add</button>}>
+      <RecordSectionEmpty>No organizations yet.</RecordSectionEmpty>
+    </RecordSection>,
+  );
+
+  const section = screen.getByRole("region", { name: "Organizations" });
+  expect(within(section).getByRole("button", { name: "Add" })).toBeDefined();
+  expect(within(section).getByText("No organizations yet.")).toBeDefined();
 });
 
 test("the header's actions sit after the name, primary first and the more menu last, in the corner", async () => {

@@ -14,8 +14,8 @@ interface LinkedRecordRowProps {
 
 export function LinkedRecordRow({ type, id, title, subtitle, actions }: LinkedRecordRowProps) {
   return (
-    <li className="flex min-w-0 items-center gap-linked-row py-linked-row-y pr-linked-row-end pl-card transition-colors hover:bg-row-hover">
-      <Link to={recordPath(type, id)} className="flex min-w-0 flex-1 items-center gap-linked-row">
+    <li data-row className="-mx-linked-row-x flex min-w-0 items-center gap-linked-row rounded-item px-linked-row-x transition-colors hover:bg-row-hover">
+      <Link to={recordPath(type, id)} className="flex min-w-0 flex-1 items-center gap-linked-row py-linked-row-y">
         <EntityAvatar type={type} title={title} />
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-row-title" title={title}>

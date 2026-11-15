@@ -55,14 +55,14 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | FieldRows | `apps/web/src/custom-fields/FieldRows.tsx` | a record type's fields as one-line rows on Fields & lists, ending with "Add field" (decisions D68) |
 | Field sheets | `apps/web/src/custom-fields/` (`FieldSheet.tsx`, `NewFieldSheet.tsx`, `ConvertView.tsx`, `ChoiceField.tsx`, `ListPicker.tsx`) | a field's settings as `SettingRow`s in a `ResponsiveDialog`, each saved alone; type changes preview loss in `ConvertView` (decisions D68) |
 | SortableRows | `apps/web/src/components/SortableRows.tsx` | every drag-to-reorder list of editor rows (`useSortableRow` gives the row props and handle) |
-| IconButton, RowDeleteButton, AddButton | `apps/web/src/components/` | every icon-only button with its tooltip (Back, Open, Clear); a row's delete, faded or hidden until the row is hovered or focused; the dashed Add beside a set |
+| IconButton, RowDeleteButton, AddButton | `apps/web/src/components/` | every icon-only button with its tooltip (Back, Open, Clear, a section's Add); a row's delete, faded or hidden until the row is hovered or focused; the dashed Add beside a set of chips |
 | ErrorText, LoadError | `apps/web/src/components/` | every error line at a field, row or form; every failed load, with Retry |
 | RowsCard, AddRow, LinkRows, LinkRowList | `apps/web/src/components/` | every card of ruled, edge-to-edge rows (fields, lists) and its last row that adds one ("Add field", "New list"), never a button in the page bar; one whose rows each open something (Lists index), the open one filled; `LinkRowList` for those rows inside another card (Used by) |
 | OverflowList | `apps/web/src/components/OverflowList.tsx` | items on one line: as many as fit, then "+N" |
-| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title or back arrow and breadcrumb, typed `actions` |
-| RecordLayout | `apps/web/src/components/RecordLayout.tsx` | every record's page: header, notes, fields card with its "Edit fields" link, related cards |
-| LinkedRecordsCard | `apps/web/src/links/LinkedRecordsCard.tsx` | every card of linked records, both sides |
-| MentionedInCard | `apps/web/src/mentions/MentionedInCard.tsx` | "Mentioned in" on every record page, hidden when empty |
+| Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title or back arrow and breadcrumb, typed `actions`; a `record` page's `panel` sits beside its main column once the main panel is `record-panel-beside` wide, else below it |
+| RecordLayout, RecordSection, RecordProperties | `apps/web/src/components/RecordLayout.tsx` | every record's page: header and notes in the main column; each part of its panel a `RecordSection` (small title, a control beside it), Details as `RecordProperties` with its "Fields" link |
+| LinkedRecordsSection, LinkedRecordRow | `apps/web/src/links/` | every panel section of linked records, both sides, with an icon-only Add; a row naming a record (Mentioned in too), its Edit shown on hover |
+| MentionedInSection | `apps/web/src/mentions/MentionedInSection.tsx` | "Mentioned in" in every record's panel, hidden when empty |
 | TitledCard | `apps/web/src/components/TitledCard.tsx` | every card with a title: header bar, optional footer, `flush` rows |
 | PageNav, SegmentedNav | `apps/web/src/components/PageNav.tsx`, `SegmentedNav.tsx` | a config page's sections: a rail once the main panel is `rail-beside` wide, else a row of tabs; a bordered row of sibling views inside one section (Fields' record types) |
 | PalettePicker, PlaceholderPage | `apps/web/src/option-lists/PalettePicker.tsx`, `apps/web/src/shell/PlaceholderPage.tsx` | every color choice; pages not built yet |

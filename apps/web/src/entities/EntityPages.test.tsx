@@ -222,7 +222,7 @@ test("Cancel on the full form asks first when something was typed", async () => 
   expect(api.writes).toEqual([]);
 });
 
-test("a record's page: the name and its facts in the header, the notes box, then the other fields in Details", async () => {
+test("a record's page: the name and its facts in the header, the notes box, the other fields in the panel's Details", async () => {
   await openAcme();
 
   expect(box("Name").value).toBe("Acme");
@@ -237,12 +237,13 @@ test("a record's page: the name and its facts in the header, the notes box, then
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 });
 
-test("a type's related cards show below a record's page, and not on a draft", async () => {
+test("a type's related records show in a record's panel, and not on a draft", async () => {
   const { related } = webEntityParts.organizations;
   webEntityParts.organizations.related = (record) => <section aria-label="Related">Related to {record.values.name as string}</section>;
   try {
     await openAcme();
-    expect(screen.getByRole("region", { name: "Related" }).textContent).toBe("Related to Acme");
+    const panel = screen.getByRole("complementary");
+    expect(within(panel).getByRole("region", { name: "Related" }).textContent).toBe("Related to Acme");
 
     fireEvent.click(screen.getAllByRole("link", { name: "Organizations" })[0] as HTMLElement);
     fireEvent.click(await screen.findByRole("link", { name: "New organization" }));
@@ -357,11 +358,11 @@ test("Delete waits in the more menu at the record header's top right, not in the
   expect(within(await openMoreMenu()).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete"]);
 });
 
-test("Edit fields on the Details card links to the type's Fields page", async () => {
+test("Fields in Details links to the type's Fields page", async () => {
   await openAcme();
 
   const details = screen.getByRole("region", { name: "Details" });
-  expect(within(details).getByRole("link", { name: "Edit fields" }).getAttribute("href")).toBe("/fields/organizations");
+  expect(within(details).getByRole("link", { name: "Fields" }).getAttribute("href")).toBe("/fields/organizations");
 });
 
 test("the record's breadcrumb links back to the list", async () => {
@@ -453,15 +454,16 @@ test("Contacts lists a created Contact", async () => {
   expect(await screen.findByRole("link", { name: "Jane Doe" })).toBeDefined();
 });
 
-test("a Contact's page: email and phone in Details with their links, and the About box", async () => {
+test("a Contact's page: email and phone under the name with their links, and the About box", async () => {
   setupContacts();
   await openJane();
 
   const details = screen.getByRole("region", { name: "Details" });
-  expect(within(details).getByRole("textbox", { name: "Email" })).toHaveProperty("value", "jane@example.com");
-  expect(within(details).getByRole("textbox", { name: "Phone" })).toHaveProperty("value", "+1 555 123 4567");
-  expect(within(details).getByRole("link", { name: "Email Email" }).getAttribute("href")).toBe("mailto:jane@example.com");
-  expect(within(details).getByRole("link", { name: "Call Phone" }).getAttribute("href")).toMatch(/^tel:/);
+  expect(within(details).queryByRole("textbox", { name: "Email" })).toBeNull();
+  expect(box("Email").value).toBe("jane@example.com");
+  expect(box("Phone").value).toBe("+1 555 123 4567");
+  expect(screen.getByRole("link", { name: "Email Email" }).getAttribute("href")).toBe("mailto:jane@example.com");
+  expect(screen.getByRole("link", { name: "Call Phone" }).getAttribute("href")).toMatch(/^tel:/);
   expect(screen.getByRole("textbox", { name: "About" })).toBeDefined();
 });
 

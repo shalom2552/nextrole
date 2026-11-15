@@ -10,8 +10,9 @@ import { PageNav, type PageNavProps } from "./PageNav";
 import { sectionAnchor } from "./section-anchor";
 
 type PageLayout =
-  | { layout: "collection" | "record"; nav?: never }
-  | { layout: "config"; nav: Omit<PageNavProps, "className"> };
+  | { layout: "collection"; nav?: never; panel?: never }
+  | { layout: "record"; nav?: never; panel?: ReactNode }
+  | { layout: "config"; nav: Omit<PageNavProps, "className">; panel?: never };
 
 export interface PageParent {
   to: string;
@@ -34,8 +35,6 @@ export function useSidePanelSlot(): HTMLElement | null {
 }
 
 const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections";
-const record =
-  "mx-auto flex w-full max-w-column flex-col gap-sections px-record-phone-x pt-record-phone-y pb-record-phone-bottom md:px-record-x md:pt-record-y md:pb-record-bottom lg:max-w-record";
 const pageTitle = "min-w-0 truncate text-page-title";
 
 export function Page({ title, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
@@ -66,10 +65,32 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
           />
           <ConfigPanel>{children}</ConfigPanel>
         </div>
+      ) : layout.layout === "record" ? (
+        <RecordColumns panel={layout.panel}>{children}</RecordColumns>
       ) : (
-        <div className={layout.layout === "collection" ? collection : record}>{children}</div>
+        <div className={collection}>{children}</div>
       )}
     </>
+  );
+}
+
+// The record's own content in the main column; its fields and related records in a panel, beside it where the main
+// panel has the room, else below it. The panel fills to the page's end so its edge and tint run the full height.
+function RecordColumns({ panel, children }: { panel?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="grid flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] @record-panel-beside/main:grid-cols-[minmax(0,1fr)_var(--spacing-record-panel)] @record-panel-beside/main:grid-rows-1">
+      <div className="mx-auto flex w-full min-w-0 max-w-record-main flex-col gap-sections px-record-phone-x pt-record-phone-y pb-record-phone-bottom md:px-record-x md:pt-record-y md:pb-record-bottom">
+        {children}
+      </div>
+      {panel && (
+        <aside
+          data-slot="record-panel"
+          className="flex min-w-0 flex-col gap-record-panel-gap border-t bg-panel-tint px-record-phone-x pt-record-panel-y pb-record-phone-bottom md:px-record-x md:pb-record-panel-bottom @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l @record-panel-beside/main:px-record-panel-x"
+        >
+          {panel}
+        </aside>
+      )}
+    </div>
   );
 }
 

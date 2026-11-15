@@ -9,7 +9,7 @@ import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../components/RecordLayout";
 import { ApiError } from "../api/client";
-import { MentionedInCard } from "../mentions/MentionedInCard";
+import { MentionedInSection } from "../mentions/MentionedInSection";
 import { fieldsPagePath } from "../option-lists/usage";
 import { useResolvedType } from "../custom-fields/api";
 import { useEntity } from "./api";
@@ -77,7 +77,7 @@ function RecordPage({ type, icon, record, related }: { type: EntityType; icon: L
       related={
         <>
           {related?.(record)}
-          <MentionedInCard id={record.id} />
+          <MentionedInSection id={record.id} />
         </>
       }
     >
@@ -102,7 +102,21 @@ interface EntityRecordViewProps {
   children?: ReactNode;
 }
 
-export function EntityRecordView({ type, icon, title, values, actions, fieldsPath, onSave, errors = {}, namePlaceholder, related, recordId, relatedRecords, children }: EntityRecordViewProps) {
+export function EntityRecordView({
+  type,
+  icon,
+  title,
+  values,
+  actions,
+  fieldsPath,
+  onSave,
+  errors = {},
+  namePlaceholder,
+  related,
+  recordId,
+  relatedRecords,
+  children,
+}: EntityRecordViewProps) {
   const idPrefix = useId();
   const { name, facts, notes, card } = recordPageFields(type);
 
@@ -125,29 +139,40 @@ export function EntityRecordView({ type, icon, title, values, actions, fieldsPat
     </RecordFact>
   );
 
+  const details = (card.length > 0 || fieldsPath !== undefined) && (
+    <RecordProperties title="Details" fieldsPath={fieldsPath}>
+      {card.map((field) => {
+        const { placeholder = "Empty", wide } = webKindPart(field);
+        return (
+          <RecordProperty key={field.key} label={field.label} htmlFor={`${idPrefix}-${field.key}`} wide={wide}>
+            {inline(field, placeholder)}
+          </RecordProperty>
+        );
+      })}
+    </RecordProperties>
+  );
+
   return (
-    <Page title={title} layout="record" parent={listParent(type)}>
+    <Page
+      title={title}
+      layout="record"
+      parent={listParent(type)}
+      panel={
+        (details || related) && (
+          <>
+            {details}
+            {related}
+          </>
+        )
+      }
+    >
       <RecordLayout
         icon={icon}
         name={fact(name, namePlaceholder)}
         facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
         actions={actions}
         notes={notes && inline(notes, notes.placeholder ?? notes.label)}
-        related={related}
-      >
-        {(card.length > 0 || fieldsPath) && (
-          <RecordProperties title="Details" fieldsPath={fieldsPath}>
-            {card.map((field) => {
-              const { placeholder = "Empty", wide } = webKindPart(field);
-              return (
-                <RecordProperty key={field.key} label={field.label} htmlFor={`${idPrefix}-${field.key}`} wide={wide}>
-                  {inline(field, placeholder)}
-                </RecordProperty>
-              );
-            })}
-          </RecordProperties>
-        )}
-      </RecordLayout>
+      />
       {children}
     </Page>
   );
