@@ -145,6 +145,7 @@ Every change is undoable (decisions D15, D24). Code: `apps/api/src/journal/`.
 - TanStack Query is the web's server-data layer. `QueryClientProvider` sits in `apps/web/src/App.tsx`.
 - Requests go through `apiRequest` (`apps/web/src/api/client.ts`); a non-2xx response throws `ApiError` with the api's `message`.
 - Each feature keeps its query and mutation hooks next to its pages (`apps/web/src/settings/api.ts`). A query key more than one feature uses lives in `apps/web/src/api/keys.ts`.
+- The api answers every error as `{ message, errors? }` (`answerErrors`, `apps/api/src/errors.ts`): refusals with their reason, a server error with a plain sentence (500), a database timeout, deadlock or lock wait with "busy, try again" (503).
 - A failed write shows `errorMessage(error, fallback)` (`api/client.ts`): the api's words, else the fallback.
 - Shared parsers answer `ParseResult` or, per field, `FieldsResult` (`packages/shared/src/parse.ts`, with `ok`, `fail`, `failFields`, `isRecord`, `tooLong`).
 
@@ -203,6 +204,7 @@ A table or column rename makes `db:generate` ask "create or rename?" in an inter
 ## Traps
 
 - Calls inside a container use `127.0.0.1`, not `localhost` (decisions D4).
+- The api refuses a write whose `Sec-Fetch-Site` names another site (403) and takes JSON bodies only (415 otherwise; `apps/api/src/security.ts`). A script that calls it sends JSON and no fetch metadata, as the seed does.
 - `apps/web/vite.config.ts` skips dev server settings in Vitest's `test` mode, so tests run without the dev server env vars.
 - PostgreSQL 18+ images keep data under `/var/lib/postgresql`, not `/var/lib/postgresql/data`; the volume mounts the former.
 - The empty root-owned `node_modules/` on the host is Docker's mount point for the volume. Leave it.
