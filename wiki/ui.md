@@ -38,6 +38,7 @@ What this app settled where the standards leave a choice.
 - **Rows never wrap**: table rows, stacked list rows and editor rows are one line of one height. Text truncates (full value on hover), option lists collapse to "+N" (`OverflowList`), a hint repeated per row becomes a column header shown once. Widths come from the column, never the content. (user)
 - **Page width by page kind** (`Page` `layout`): `collection` (lists, boards, calendars, Dashboard) is wide, `record` fits two field columns, `config` (Fields & lists, Settings) has its sections in a raised panel, with a `PageNav` rail beside it or tabs above it when the main panel is narrow (decisions D56). Below `lg` the others are one column (decisions D39). (user)
 - **Theme**: dark and light, dark by default. The accent (`--primary`: primary buttons, the app mark, focus rings) is white by default, not the design reference's purple; the user picks it from presets in Settings > Appearance. Density follows the design reference (decisions D54). (user)
+- **Phone sizes**: body and values 16px, field labels 14px, inputs 40px tall; a stacked list row holds text only, so a tap anywhere opens the record. In a record's fields card every value starts on one edge.
 - **Same everywhere**: one name per thing across screens; one shared piece per pattern ([ui-catalog](ui-catalog.md)); a fix to a pattern goes to every place that has it.
 
 ## Self-check

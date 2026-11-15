@@ -57,7 +57,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | SortableRows | `apps/web/src/components/SortableRows.tsx` | every drag-to-reorder list of editor rows (`useSortableRow` gives the row props and handle) |
 | IconButton, RowDeleteButton, AddButton | `apps/web/src/components/` | every icon-only button with its tooltip (Back, Open, Clear); a row's delete, faded or hidden until the row is hovered or focused; the dashed Add beside a set |
 | ErrorText, LoadError | `apps/web/src/components/` | every error line at a field, row or form; every failed load, with Retry |
-| RowsCard, LinkRows | `apps/web/src/components/` | every card of ruled, edge-to-edge rows (settings, fields); one whose rows each open something (section index, Lists index) |
+| RowsCard, AddRow, LinkRows | `apps/web/src/components/` | every card of ruled, edge-to-edge rows (fields, lists) and its last row that adds one ("Add field", "New list"), never a button in the page bar; one whose rows each open something (Lists index) |
 | OverflowList | `apps/web/src/components/OverflowList.tsx` | items on one line: as many as fit, then "+N" |
 | Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title or back arrow and breadcrumb (decisions D53), typed `actions` |
 | RecordLayout | `apps/web/src/components/RecordLayout.tsx` | every record's page: header, notes, fields card with its "Edit fields" link, related cards (decisions D60) |

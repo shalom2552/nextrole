@@ -13,3 +13,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - decisions D56: raised panel at every width, tabs above it when narrow (index page dropped); ui-catalog: `RowsCard`, `SegmentedNav`.
 - AGENTS.md: deleting files the work leaves unused needs no asking (user).
 - decisions D62 (no Color switch), D65 (no Contact methods), D68 (core built-in fields only, one Fields section); glossary: Contact, "About"; dev data reset and reseeded with the user's OK.
+
+## [2026-11-15] work | polish pass, phone first
+- ui: "Phone sizes" convention; ui-catalog: `AddRow`; decisions D56: one section shows no nav.
+- Checked from screenshots at 390 and 1440 wide (every page, sheets, pickers, menus), not on a device; no separate reviewer ran.
