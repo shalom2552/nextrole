@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "./app.js";
+import { serverError } from "./errors.js";
 import { createDatabase } from "./db/database.js";
 import { createTestDatabase } from "./db/test-database.js";
 import { createTestApp, type TestApp } from "./test-app.js";
@@ -66,6 +67,12 @@ test("a statement past the timeout is cancelled in the database, and the client 
   await scratch.drop();
 });
 
+// Fastify's words for a client error, not the sentence a server error gets.
+function expectOwnMessage(body: unknown) {
+  expect(body).toEqual({ message: expect.any(String) });
+  expect(body).not.toEqual({ message: serverError });
+}
+
 test("Fastify's own client errors keep their message", async () => {
   const response = await testApp.app.inject({
     method: "PATCH",
@@ -75,7 +82,7 @@ test("Fastify's own client errors keep their message", async () => {
   });
 
   expect(response.statusCode).toBe(400);
-  expect(response.json().message).toEqual(expect.any(String));
+  expectOwnMessage(response.json());
 });
 
 test("an unknown route answers 404 with a message, like every other refusal", async () => {
@@ -118,18 +125,19 @@ test("a cross-site read still passes, and answers carry the standard security he
 
   expect(response.statusCode).toBe(200);
   expect(response.headers).toMatchObject({ "x-content-type-options": "nosniff", "x-frame-options": "SAMEORIGIN", "cross-origin-resource-policy": "same-origin" });
+  expect(response.headers).not.toHaveProperty("strict-transport-security");
 });
 
 test("a body sent as plain text is refused, so a cross-site form cannot post one", async () => {
   const response = await testApp.app.inject({ method: "POST", url: "/api/option-lists", headers: { "content-type": "text/plain" }, payload: "title" });
 
   expect(response.statusCode).toBe(415);
-  expect(response.json()).toEqual({ message: expect.any(String) });
+  expectOwnMessage(response.json());
 });
 
 test("a body over Fastify's 1 MiB limit is refused with a message before any route reads it", async () => {
   const response = await testApp.app.inject({ method: "POST", url: "/api/option-lists", payload: { title: "x".repeat(1024 * 1024) } });
 
   expect(response.statusCode).toBe(413);
-  expect(response.json()).toEqual({ message: expect.any(String) });
+  expectOwnMessage(response.json());
 });

@@ -22,9 +22,10 @@ async function refuseCrossSite(request: FastifyRequest, reply: FastifyReply) {
 }
 
 // Standard response headers (nosniff, no framing, same-origin resources); bodies are JSON only, so a cross-site form
-// cannot post text the routes would read.
+// cannot post text the routes would read. HSTS is left to whatever serves the page over HTTPS: sent from here, it
+// would pin the app's host to HTTPS for a year through the proxy, whatever that server is set up to do.
 export function secure(app: FastifyInstance) {
-  app.register(helmet);
+  app.register(helmet, { hsts: false });
   app.removeContentTypeParser("text/plain");
   app.addHook("onRequest", refuseCrossSite);
 }
