@@ -64,7 +64,7 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
     async strip(tx, fields, id) {
       for (const field of fields) {
         const records = recordsTable(registration(field.entityType));
-        await tx.execute(sql`UPDATE ${records} SET custom = ${stripped(field, id)} WHERE ${holds(field.id, id)}`);
+        await tx.execute(sql`UPDATE ${records} SET custom = ${stripped(field.id, id)} WHERE ${holds(field.id, id)}`);
       }
     },
   };

@@ -344,6 +344,24 @@ test("an undo that puts back a deleted option in a multi custom value leaves it 
   expect((await get(acme.id)).json().values[cities]).toEqual([haifa]);
 });
 
+test("deleting an option moves a value whose shape is not the field's to the replacement", async () => {
+  const cities = await addField({ label: "Cities", kind: "list", list: "locations", several: true });
+  const acre = await addLocation("Acre");
+  const acme = await create({ name: "Acme" });
+  await withoutJournal(testApp.database.db, (tx) => tx.update(organizations).set({ custom: { [cities]: acre } }).where(eq(organizations.id, acme.id)));
+  expect((await get(acme.id)).json().values[cities]).toEqual([acre]);
+
+  const all: Option[] = (await request("GET", "/api/option-lists/locations")).json();
+  const saved = await request("PUT", "/api/option-lists/locations", {
+    options: all.filter((option) => option.id !== acre),
+    deleted: [acre],
+    replacements: { [acre]: haifa },
+  });
+  expect(saved.statusCode, saved.body).toBe(200);
+
+  expect((await get(acme.id)).json().values[cities]).toEqual([haifa]);
+});
+
 // An option save locks every option, then moves records off the one it deletes. A record edit that locks its row
 // before it checks the option it picks deadlocks with it.
 test("a kind edit racing an option save that moves records is not a server error", async () => {

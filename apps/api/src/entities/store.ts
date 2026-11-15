@@ -182,7 +182,7 @@ export function createEntityStore(
       const several = field.kind === "multiOption";
       const picked = (record: EntityRecord) => {
         const value = record.values[field.key];
-        return several ? (value as string[]) : value === null ? [] : [value as string];
+        return Array.isArray(value) ? (value as string[]) : typeof value === "string" ? [value] : [];
       };
       const ids = [...new Set(records.flatMap(picked))];
       if (ids.length === 0) continue;

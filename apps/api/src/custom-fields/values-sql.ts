@@ -5,11 +5,6 @@ import { type SQL, sql } from "drizzle-orm";
 // id as a string, several as an array. Each fragment names the bare `custom` column of the one records table in its
 // statement. Raw updates that use them keep updatedAt: the field or what it points at changed, not the record.
 
-export interface CustomField {
-  id: string;
-  several: boolean;
-}
-
 const key = (fieldId: string) => sql`${fieldId}::text`;
 
 const emptyJson = sql.join(
@@ -31,23 +26,26 @@ export const without = (fieldId: string): SQL => sql`custom - ${key(fieldId)}`;
 export const withValue = (fieldId: string, value: unknown): SQL =>
   sql`jsonb_set(custom, ARRAY[${key(fieldId)}], ${JSON.stringify(value)}::jsonb)`;
 
-// The value without `id`; a value left empty goes, since an empty value is no key at all.
-export function stripped(field: CustomField, id: string): SQL {
-  if (!field.several) return without(field.id);
-  const rest = sql`(custom -> ${key(field.id)}) - ${id}::text`;
-  return sql`CASE WHEN ${rest} = '[]'::jsonb THEN ${without(field.id)} ELSE jsonb_set(custom, ARRAY[${key(field.id)}], ${rest}) END`;
+// The two below read each row's shape rather than the field's Allow multiple: an undo of that setting can leave a
+// value of the other shape, and the array forms fail on a lone id. CASE, unlike AND, tests its branches in order.
+const isArray = (fieldId: string): SQL => sql`jsonb_typeof(custom -> ${key(fieldId)}) = 'array'`;
+
+// The value without `id`, on a row whose value holds it; a value left empty goes, since an empty value is no key.
+export function stripped(fieldId: string, id: string): SQL {
+  const rest = sql`(custom -> ${key(fieldId)}) - ${id}::text`;
+  return sql`CASE WHEN NOT ${isArray(fieldId)} THEN ${without(fieldId)} WHEN ${rest} = '[]'::jsonb THEN ${without(fieldId)} ELSE jsonb_set(custom, ARRAY[${key(fieldId)}], ${rest}) END`;
 }
 
-// The value with `from` swapped for `to`; several keep their order and hold `to` once.
-export function replaced(field: CustomField, from: string, to: string): SQL {
-  if (!field.several) return sql`jsonb_set(custom, ARRAY[${key(field.id)}], to_jsonb(${to}::text))`;
+// The value with `from` swapped for `to`, on a row whose value holds `from`; several keep their order and hold `to`
+// once.
+export function replaced(fieldId: string, from: string, to: string): SQL {
   const swapped = sql`(SELECT jsonb_agg(picked ORDER BY first) FROM (
       SELECT picked, min(ord) AS first FROM (
         SELECT CASE WHEN e.value = ${from}::text THEN ${to}::text ELSE e.value END AS picked, e.ord
-        FROM jsonb_array_elements_text(custom -> ${key(field.id)}) WITH ORDINALITY AS e(value, ord)
+        FROM jsonb_array_elements_text(custom -> ${key(fieldId)}) WITH ORDINALITY AS e(value, ord)
       ) AS mapped GROUP BY picked
     ) AS grouped)`;
-  return sql`jsonb_set(custom, ARRAY[${key(field.id)}], ${swapped})`;
+  return sql`jsonb_set(custom, ARRAY[${key(fieldId)}], CASE WHEN ${isArray(fieldId)} THEN ${swapped} ELSE to_jsonb(${to}::text) END)`;
 }
 
 // A record write's new `custom`: `cleared` fields dropped, `set` ones written.

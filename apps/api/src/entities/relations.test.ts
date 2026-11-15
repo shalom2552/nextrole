@@ -143,6 +143,26 @@ test("deleting a target clears single values and strips multiple ones, in one ch
   expect((await get("contacts", ada.id)).values).toMatchObject({ name: "Ada" });
 });
 
+// An undo of a field's Allow multiple can leave a lone id under a field that now takes several, or a list under one
+// that takes one.
+async function storeRaw(id: string, custom: Record<string, unknown>) {
+  await withoutJournal(testApp.database.db, (tx) => tx.update(organizations).set({ custom }).where(eq(organizations.id, id)));
+}
+
+test("deleting a target strips it from a value whose shape is not the field's", async () => {
+  const referrer = await addField("organizations", { label: "Referrer", target: "contacts" });
+  const people = await addField("organizations", { label: "People", target: "contacts", several: true });
+  const ada = await create("contacts", { name: "Ada" });
+  const grace = await create("contacts", { name: "Grace" });
+  const acme = await create("organizations", { name: "Acme" });
+  await storeRaw(acme.id, { [referrer]: [grace.id, ada.id], [people]: ada.id });
+  expect((await get("organizations", acme.id)).values).toMatchObject({ [referrer]: grace.id, [people]: [ada.id] });
+
+  expect((await inject("DELETE", `/api/entities/contacts/${ada.id}`)).statusCode).toBe(200);
+
+  expect((await stored(organizations, acme.id)).custom).toEqual({ [referrer]: [grace.id] });
+});
+
 test("deleting an Organization strips it from Contacts' relation values", async () => {
   const employer = await addField("contacts", { label: "Employer", target: "organizations" });
   const acme = await create("organizations", { name: "Acme" });
