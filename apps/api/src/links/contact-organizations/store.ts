@@ -1,10 +1,12 @@
 import {
   type ContactOrganizationLink,
   type ContactOrganizationLinkRow,
+  type ContactOrganizationLinkWithSides,
   type EntityRecord,
   entityTitle,
   type FieldOfKind,
   type LinkFields,
+  type LinkOtherSide,
   type LinkPatch,
   type LinkSideName,
   linkSides,
@@ -28,7 +30,7 @@ export interface ContactOrganizationLinkStore {
   sides: Record<LinkSideName, EntityStore>;
   list: (db: JournalDb, side: LinkSideName, recordId: string) => Promise<ContactOrganizationLinkRow[]>;
   get: (db: JournalDb, id: string) => Promise<ContactOrganizationLink | undefined>;
-  create: (tx: JournalTx, link: NewLink) => Promise<ContactOrganizationLink>;
+  create: (tx: JournalTx, link: NewLink) => Promise<ContactOrganizationLinkWithSides>;
   update: (tx: JournalTx, id: string, patch: LinkPatch) => Promise<ContactOrganizationLink>;
   remove: (tx: JournalTx, id: string) => Promise<ContactOrganizationLink>;
 }
@@ -69,6 +71,16 @@ export function createContactOrganizationLinkStore(sides: Record<LinkSideName, E
     return new Map(found.map(([id, subtitle]) => [id, subtitle && subtitleText(subtitle, names)]));
   }
 
+  // Records of one side as the other side's list shows them, by id. A record that is gone has none.
+  async function ends(db: JournalReader, side: LinkSideName, ids: readonly string[]): Promise<Map<string, LinkOtherSide>> {
+    const store = sides[side];
+    const records = await store.getMany(db, [...new Set(ids)]);
+    const subtitleOf = await subtitles(db, store, records);
+    return new Map(
+      records.map((record) => [record.id, { id: record.id, title: entityTitle(store.type, record.values), subtitle: subtitleOf.get(record.id) ?? null }]),
+    );
+  }
+
   async function get(db: JournalReader, id: string): Promise<ContactOrganizationLink | undefined> {
     const [row] = await selectLinks(db).where(eq(links.id, id));
     return row && toLink(row);
@@ -92,17 +104,13 @@ export function createContactOrganizationLinkStore(sides: Record<LinkSideName, E
       const { idKey, other } = linkSides[side];
       const otherKey = linkSides[other].idKey;
       const rows = (await selectLinks(db).where(eq(links[idKey], recordId))).map(toLink);
-      const store = sides[other];
-      const records = await store.getMany(db, [...new Set(rows.map((row) => row[otherKey]))]);
-      const others = new Map(records.map((record) => [record.id, record]));
-      const subtitleOf = await subtitles(db, store, records);
-      const withOther: ContactOrganizationLinkRow[] = [];
-      for (const row of rows) {
-        const record = others.get(row[otherKey]);
-        if (!record) continue;
-        withOther.push({ ...row, other: { id: record.id, title: entityTitle(store.type, record.values), subtitle: subtitleOf.get(record.id) ?? null } });
-      }
-      return sortLinks(withOther);
+      const others = await ends(db, other, rows.map((row) => row[otherKey]));
+      return sortLinks(
+        rows.flatMap((row) => {
+          const end = others.get(row[otherKey]);
+          return end ? [{ ...row, other: end }] : [];
+        }),
+      );
     },
 
     get,
@@ -111,7 +119,11 @@ export function createContactOrganizationLinkStore(sides: Record<LinkSideName, E
       await holdRole(tx, link.roleId);
       const [row] = await tx.insert(links).values(link).returning({ id: links.id });
       if (!row) throw new Error("insert returned no link");
-      return written(tx, row.id);
+      const created = await written(tx, row.id);
+      const contact = (await ends(tx, "contact", [created.contactId])).get(created.contactId);
+      const organization = (await ends(tx, "organization", [created.organizationId])).get(created.organizationId);
+      if (!contact || !organization) throw new Error("a new link's record vanished during the write");
+      return { ...created, contact, organization };
     },
 
     async update(tx, id, patch) {

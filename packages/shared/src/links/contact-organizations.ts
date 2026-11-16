@@ -18,10 +18,18 @@ export type ContactOrganizationLinkRow = ContactOrganizationLink & { other: Link
 
 export type LinkSideName = "contact" | "organization";
 
+// A new link with both its records as the other's list shows them, so each side's list can show it without a refetch.
+export type ContactOrganizationLinkWithSides = ContactOrganizationLink & Record<LinkSideName, LinkOtherSide>;
+
 export const linkSides = {
   contact: { other: "organization", idKey: "contactId", newKey: "newContact" },
   organization: { other: "contact", idKey: "organizationId", newKey: "newOrganization" },
 } as const satisfies Record<LinkSideName, { other: LinkSideName; idKey: keyof ContactOrganizationLink; newKey: string }>;
+
+// The row `side`'s list shows for a link.
+export function linkRowOn(side: LinkSideName, { contact, organization, ...link }: ContactOrganizationLinkWithSides): ContactOrganizationLinkRow {
+  return { ...link, other: side === "contact" ? organization : contact };
+}
 
 export type LinkFields = { roleId: string | null };
 
@@ -63,6 +71,10 @@ export function parseLinkPatch(input: unknown): ParseResult<LinkPatch> {
   return roleId.ok ? ok({ roleId: roleId.value }) : roleId;
 }
 
-export function sortLinks<T extends { other: Pick<LinkOtherSide, "title"> }>(links: readonly T[]): T[] {
-  return [...links].sort((a, b) => a.other.title.localeCompare(b.other.title, undefined, { sensitivity: "base" }));
+type Sortable = { other: Pick<LinkOtherSide, "title"> };
+
+export const linkOrder = (a: Sortable, b: Sortable) => a.other.title.localeCompare(b.other.title, undefined, { sensitivity: "base" });
+
+export function sortLinks<T extends Sortable>(links: readonly T[]): T[] {
+  return [...links].sort(linkOrder);
 }

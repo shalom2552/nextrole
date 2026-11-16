@@ -1,4 +1,4 @@
-import type { ContactOrganizationLink, ContactOrganizationLinkRow, EntityRecord, Option } from "@jobtracker/shared";
+import { type ContactOrganizationLinkRow, type ContactOrganizationLinkWithSides, type EntityRecord, linkRowOn, type Option } from "@jobtracker/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, organizations } from "../../db/schema.js";
@@ -38,7 +38,7 @@ async function create(slug: string, values: object): Promise<EntityRecord> {
   return response.json().data;
 }
 
-async function link(body: object): Promise<{ data: ContactOrganizationLink; change: { id: string; label: string } }> {
+async function link(body: object): Promise<{ data: ContactOrganizationLinkWithSides; change: { id: string; label: string } }> {
   const response = await request("POST", url, body);
   expect(response.statusCode, response.body).toBe(200);
   return response.json();
@@ -69,9 +69,11 @@ test("a link reads from both sides with the other side's title and first fact", 
   const { data, change } = await link({ contactId: dana.id, organizationId: acme.id, roleId: role.id });
 
   expect(change.label).toBe('Linked “Dana” to “Acme”');
-  expect(data).toEqual({ id: expect.any(String), contactId: dana.id, organizationId: acme.id, role: { id: role.id, name: role.name } });
-  expect(await linksOf("contact", dana.id)).toEqual([{ ...data, other: { id: acme.id, title: "Acme", subtitle: kind.name } }]);
-  expect(await linksOf("organization", acme.id)).toEqual([{ ...data, other: { id: dana.id, title: "Dana", subtitle: "dana@example.com" } }]);
+  expect(data).toMatchObject({ id: expect.any(String), contactId: dana.id, organizationId: acme.id, role: { id: role.id, name: role.name } });
+  expect(await linksOf("contact", dana.id)).toEqual([linkRowOn("contact", data)]);
+  expect(await linksOf("organization", acme.id)).toEqual([linkRowOn("organization", data)]);
+  expect(linkRowOn("contact", data).other).toEqual({ id: acme.id, title: "Acme", subtitle: kind.name });
+  expect(linkRowOn("organization", data).other).toEqual({ id: dana.id, title: "Dana", subtitle: "dana@example.com" });
 });
 
 test("the subtitle is null when the first fact is empty", async () => {
@@ -123,7 +125,7 @@ test("a Contact links to an Organization once", async () => {
 test("a patch edits the role and undoes", async () => {
   const { dana, acme } = await pair();
   const [engineer, other] = roles as [Option, Option];
-  const { data } = await link({ contactId: dana.id, organizationId: acme.id, roleId: engineer.id });
+  const { contact, organization, ...data } = (await link({ contactId: dana.id, organizationId: acme.id, roleId: engineer.id })).data;
 
   const changed = await request("PATCH", `${url}/${data.id}`, { roleId: other.id });
   expect(changed.statusCode, changed.body).toBe(200);
