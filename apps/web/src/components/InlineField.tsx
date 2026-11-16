@@ -2,7 +2,10 @@ import { type FocusEvent, type KeyboardEvent, type ReactNode, useEffect, useEffe
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../api/client";
 import { ErrorText } from "./ErrorText";
+import { dropDraftCopy, keepDraftCopy, readDraftCopy } from "./draft-copy";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
+
+const changedSince = "Not saved: this changed since you typed it.";
 
 export type InlineSaveOn = "commit" | "change";
 
@@ -27,11 +30,26 @@ interface InlineFieldProps<T> {
   id?: string;
   // Keeps the control's own box at rest, where a row of controls should read as controls (Settings).
   boxed?: boolean;
+  // Names the value for a copy kept while the page is hidden (`draft-copy.ts`), so a page closed before its save
+  // landed has the typed value back. Only a saved value has one: a New page's draft asks before it is left instead.
+  copyKey?: string;
   className?: string;
   children: (control: InlineFieldControl<T>) => ReactNode;
 }
 
-export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Object.is, check, error: outsideError, id, boxed = false, className, children }: InlineFieldProps<T>) {
+export function InlineField<T>({
+  value,
+  onSave,
+  saveOn = "commit",
+  equals = Object.is,
+  check,
+  error: outsideError,
+  id,
+  boxed = false,
+  copyKey,
+  className,
+  children,
+}: InlineFieldProps<T>) {
   const ownId = useId();
   const controlId = id ?? ownId;
   const errorId = `${controlId}-error`;
@@ -57,6 +75,7 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
   function setDraft(next: { value: T } | null) {
     latest.current = next;
     setDraftState(next);
+    if (!next && copyKey) dropDraftCopy(copyKey);
   }
 
   // One save at a time: a change made while one is out waits and goes after it, so the last thing the user chose is what ends up saved.
@@ -122,10 +141,36 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
   }
 
   // A choice saves as it is made; a typed value waits for Enter or blur, so it is what a page left too soon would lose.
-  useUnsavedDraft({
-    unsaved: () => saveOn === "commit" && latest.current !== null && !equals(latest.current.value, savedValue.current),
-    save: () => commit(),
+  const unsaved = () => saveOn === "commit" && latest.current !== null && !equals(latest.current.value, savedValue.current);
+  useUnsavedDraft({ unsaved, save: () => commit() });
+
+  // The guard saves the value as the page hides; the copy covers a page closed before that save lands. Leaving within
+  // the app has saved or discarded the value by the time the field goes, so its copy goes with it.
+  const keepCopy = useEffectEvent(() => {
+    if (copyKey && latest.current && unsaved()) keepDraftCopy(copyKey, { value: latest.current.value, base: savedValue.current });
   });
+  // A copy left by a closed page: saved meanwhile, it goes; typed over the value still saved, its save goes again;
+  // typed over a value changed since, it shows unsaved with why, for the user to save or Escape.
+  const restoreCopy = useEffectEvent(() => {
+    const copy = copyKey ? readDraftCopy<T>(copyKey) : null;
+    if (!copy || !copyKey) return;
+    if (equals(copy.value, value)) return dropDraftCopy(copyKey);
+    setDraft({ value: copy.value });
+    if (equals(copy.base, value)) void save(copy.value);
+    else setError(changedSince);
+  });
+  useEffect(() => {
+    if (!copyKey) return;
+    restoreCopy();
+    function onHide() {
+      if (document.visibilityState === "hidden") keepCopy();
+    }
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      dropDraftCopy(copyKey);
+    };
+  }, [copyKey]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     // Safari ends a composition's keydown with keyCode 229 and isComposing already false.

@@ -44,6 +44,7 @@ export function EntityInlineField({ type, id, recordId, related, field, value, p
       equals={equals}
       check={(next) => checkEntityField(type, field, next)}
       error={error}
+      copyKey={recordId && `${type.slug}/${recordId}/${field.key}`}
       onSave={(next) => onSave(field, next)}
     >
       {(control) => (

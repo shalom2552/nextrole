@@ -1,5 +1,5 @@
 import { type EntityRecord, type Option, optionLists } from "@jobtracker/shared";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import type { CustomFieldListing } from "../custom-fields/api";
@@ -50,6 +50,7 @@ beforeEach(() => setup());
 afterEach(() => {
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
+  localStorage.clear();
 });
 
 async function openList() {
@@ -554,6 +555,53 @@ test("a typed value saves when the app goes to the background", async () => {
   visibility.mockRestore();
 
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [website.id]: "https://acme.io" } }]));
+});
+
+function hidePage() {
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  visibility.mockRestore();
+}
+
+// What a page the phone closed while hidden leaves behind: its storage, with no unmount having run.
+async function closePage() {
+  const kept = Object.entries(localStorage);
+  cleanup();
+  await act(async () => {});
+  for (const [key, value] of kept) localStorage.setItem(key, value);
+}
+
+test("a value typed as the app went to the background comes back after the phone closed the page, and saves", async () => {
+  await openAcme();
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));
+  typeInto("Website", "https://acme.io");
+  hidePage();
+  await closePage();
+
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([website, linkedinPage], api.fetch).fetch);
+  render(<App />);
+
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [website.id]: "https://acme.io" } }]));
+  await waitFor(() => expect(localStorage.length).toBe(0));
+});
+
+test("a value kept from a closed page whose value changed elsewhere since shows unsaved with why, and sends nothing", async () => {
+  await openAcme();
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));
+  typeInto("Name", "Acme Labs");
+  hidePage();
+  await closePage();
+  const record = api.records.organizations?.[0] as EntityRecord;
+  record.values = { ...record.values, name: "Acme Inc" };
+
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([website, linkedinPage], api.fetch).fetch);
+  render(<App />);
+
+  await waitFor(() => expect(box("Name").value).toBe("Acme Labs"));
+  expect(screen.getByRole("alert")).toBeDefined();
+  expect(api.writes).toEqual([]);
 });
 
 test("a save that fails keeps the typed value and says why in plain words", async () => {
