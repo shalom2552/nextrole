@@ -1,6 +1,7 @@
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { BriefcaseBusinessIcon } from "lucide-react";
-import { type CSSProperties, useId, useState } from "react";
+import { type CSSProperties, useId, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { pageScrollerProps } from "@/components/page-scroller";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { appName } from "@/lib/app-name";
@@ -52,6 +53,7 @@ const sidebarWidths = {
 export function AppShell({ nav }: AppShellProps) {
   const level = useShellLevel();
   const [expanded, setExpanded] = useState(true);
+  const content = useRef<HTMLElement>(null);
   return (
     <TooltipProvider>
       <SidebarProvider
@@ -60,6 +62,9 @@ export function AppShell({ nav }: AppShellProps) {
         className="pr-safe-right pl-safe-left md:h-svh"
         style={sidebarWidths}
       >
+        <Button variant="outline" size="sm" className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-inset focus-visible:left-inset focus-visible:z-50" onClick={() => content.current?.focus()}>
+          Skip to content
+        </Button>
         {level !== "phone" && (
           <Sidebar variant="inset" collapsible="icon" className="data-[side=left]:left-safe-left p-0 group-data-[collapsible=icon]:w-sidebar-icon">
             <SidebarHeader className="h-sidebar-header flex-row items-center justify-between px-sidebar-x py-0 group-data-[collapsible=icon]:justify-center">
@@ -76,7 +81,7 @@ export function AppShell({ nav }: AppShellProps) {
             </SidebarFooter>
           </Sidebar>
         )}
-        <SidebarInset {...pageScrollerProps} className={panelClasses}>
+        <SidebarInset ref={content} tabIndex={-1} {...pageScrollerProps} className={panelClasses}>
           <UnsavedChangesGuard saveOnLeave>
             <Outlet />
           </UnsavedChangesGuard>

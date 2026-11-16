@@ -72,3 +72,13 @@ test("below md there is no sidebar", async () => {
   expect(document.querySelector('[data-slot="sidebar"]')).toBeNull();
   expect(screen.getByRole("navigation", { name: "Main" })).toBeDefined();
 });
+
+test("Skip to content comes before the nav and moves focus into the page", async () => {
+  await renderAppAt(1440);
+  const skip = screen.getByRole("button", { name: "Skip to content" });
+  const firstNavLink = screen.getAllByRole("link")[0];
+  expect(skip.compareDocumentPosition(firstNavLink as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  fireEvent.click(skip);
+  expect(document.activeElement).toBe(screen.getByRole("main"));
+});

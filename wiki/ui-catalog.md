@@ -39,7 +39,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 
 | Piece | Where | Use for |
 | --- | --- | --- |
-| AppShell, PhoneNav | `apps/web/src/shell/` | the app frame and nav, from one `Nav` (`nav.ts`) at the level `useShellLevel` gives ([ui](ui.md) "Nav by window width"); the content panel is the `main` container (`@container/main`) pages lay out by |
+| AppShell, PhoneNav | `apps/web/src/shell/` | the app frame and nav, from one `Nav` (`nav.ts`) at the level `useShellLevel` gives ([ui](ui.md) "Nav by window width"); the content panel is the `main` container (`@container/main`) pages lay out by, and the target of the shell's "Skip to content" link |
 | Actions | `apps/web/src/components/Actions.tsx` | every row of buttons (page bar, card header, record header): typed list, overflow menu |
 | InlineField | `apps/web/src/components/InlineField.tsx` | every value edited in place: reads as plain text until pointed at or focused, saves on Enter or blur (`saveOn="change"`: at once), Escape reverts; a refused or failed value stays as typed, in its box, with the reason at the field (linked for screen readers) until fixed (`check` re-runs as the user edits) or reverted |
 | DataTable | `apps/web/src/components/DataTable.tsx` | every list of records: table from `md` (decisions D35), stacked rows below, a row click opens it, empty and error states, toolbar slot for the list toolkit (decisions D35) |
