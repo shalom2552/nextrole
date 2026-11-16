@@ -141,7 +141,7 @@ test("a name the list refuses shows why at the name and saves nothing; Escape pu
   rename(palette, 1, "gray");
 
   const error = await within(palette).findByRole("alert");
-  expect(error.textContent).toBe('There are two colors named "gray".');
+  expect(error.textContent).toBe('There are two colors named “gray”.');
   expect(nameBox(palette, 1).getAttribute("aria-describedby")).toBe(error.id);
   expect(api.saves).toEqual([]);
   fireEvent.keyDown(nameBox(palette, 1), { key: "Escape" });
@@ -160,7 +160,7 @@ test("a color saves when the picker closes on it", async () => {
 test("the add input adds an option on Enter and empties for the next", async () => {
   const palette = await openColors();
   const add = within(palette).getByRole("textbox", { name: "New color" });
-  expect(add.getAttribute("placeholder")).toBe("Add option");
+  expect(add.getAttribute("placeholder")).toBe("Add color");
 
   fireEvent.change(add, { target: { value: "Sand" } });
   fireEvent.keyDown(add, { key: "Enter" });

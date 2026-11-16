@@ -67,7 +67,7 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
       {refusal && <ErrorText className="mr-auto self-center">{refusal}</ErrorText>}
       <Button variant="destructive" disabled={remove.isPending} onClick={() => void erase()}>
         <Trash2Icon data-icon="inline-start" />
-        Delete
+        Delete list
       </Button>
     </>
   );

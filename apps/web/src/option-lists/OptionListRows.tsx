@@ -291,7 +291,7 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
         enterKeyHint="enter"
         name={inputName(draft.definition.slug, "new-option")}
         aria-label={`New ${singular}`}
-        placeholder="Add option"
+        placeholder={`Add ${singular}`}
         value={name}
         disabled={!draft.list.data}
         aria-invalid={error ? true : undefined}

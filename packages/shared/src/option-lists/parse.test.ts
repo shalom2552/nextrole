@@ -66,7 +66,7 @@ test("Palette colors are hex values, stored lowercase", () => {
   for (const color of ["red", "#fff", "#12345g", red]) {
     expect(parseOptionListSave(palette, { options: [{ name: "Red", color, extras: {} }], deleted: [], replacements: {} })).toEqual({
       ok: false,
-      message: 'Color "Red" must be a hex color like #3b82f6.',
+      message: 'Color “Red” must be a hex color like #3b82f6.',
     });
   }
 });
@@ -74,7 +74,7 @@ test("Palette colors are hex values, stored lowercase", () => {
 test("a list option's color must be a Palette color id", () => {
   expect(
     parseOptionListSave(stages, { options: [{ name: "Applied", color: "#ef4444", extras: { category: "open" } }], deleted: [], replacements: {} }),
-  ).toEqual({ ok: false, message: 'Stage "Applied" needs a color from the Palette.' });
+  ).toEqual({ ok: false, message: 'Stage “Applied” needs a color from the Palette.' });
 });
 
 test("names must be present, short and unique ignoring case", () => {
@@ -83,16 +83,16 @@ test("names must be present, short and unique ignoring case", () => {
 
   expect(save(["  "])).toEqual({ ok: false, message: "Every color needs a name." });
   expect(save(["x".repeat(81)])).toEqual({ ok: false, message: "Color names can be at most 80 characters." });
-  expect(save(["Red", "red "])).toEqual({ ok: false, message: 'There are two colors named "red".' });
+  expect(save(["Red", "red "])).toEqual({ ok: false, message: 'There are two colors named “red”.' });
 });
 
 test("extras must be exactly the list's extras, each valid", () => {
   const save = (extras: unknown) =>
     parseOptionListSave(stages, { options: [{ name: "Applied", color: red, extras }], deleted: [], replacements: {} });
 
-  expect(save({ category: "won" })).toEqual({ ok: false, message: 'Stage "Applied": Category must be one of its choices.' });
-  expect(save({})).toEqual({ ok: false, message: 'Stage "Applied": Category must be one of its choices.' });
-  expect(save({ category: "open", colorful: true })).toEqual({ ok: false, message: 'Stage "Applied": unknown field colorful.' });
+  expect(save({ category: "won" })).toEqual({ ok: false, message: 'Stage “Applied”: Category must be one of its choices.' });
+  expect(save({})).toEqual({ ok: false, message: 'Stage “Applied”: Category must be one of its choices.' });
+  expect(save({ category: "open", colorful: true })).toEqual({ ok: false, message: 'Stage “Applied”: unknown field colorful.' });
 });
 
 test("ids are uuids and appear once", () => {

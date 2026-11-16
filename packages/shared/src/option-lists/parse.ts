@@ -21,7 +21,7 @@ function parseName(definition: OptionListDefinition, value: unknown): string {
 }
 
 function optionLabel(definition: OptionListDefinition, name: string): string {
-  return `${definition.labels.singular} "${name}"`;
+  return `${definition.labels.singular} “${name}”`;
 }
 
 function parseColor(definition: OptionListDefinition, name: string, value: unknown): string {
@@ -80,7 +80,7 @@ function parseSave(definition: OptionListDefinition, input: unknown): OptionList
       ids.add(option.id);
     }
     const key = option.name.toLowerCase();
-    if (names.has(key)) throw new Invalid(`There are two ${definition.labels.plural.toLowerCase()} named "${key}".`);
+    if (names.has(key)) throw new Invalid(`There are two ${definition.labels.plural.toLowerCase()} named “${key}”.`);
     names.add(key);
   }
   if (deleted.some((id) => ids.has(id))) throw new Invalid("An option can't both stay and be deleted.");

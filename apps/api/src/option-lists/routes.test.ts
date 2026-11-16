@@ -155,7 +155,7 @@ test("an invalid save is rejected with a message", async () => {
   const response = await save("palette", [{ name: "Red", color: "red", extras: {} }]);
 
   expect(response.statusCode).toBe(400);
-  expect(response.json()).toEqual({ message: 'Color "Red" must be a hex color like #3b82f6.' });
+  expect(response.json()).toEqual({ message: 'Color “Red” must be a hex color like #3b82f6.' });
 });
 
 test("a save keeping an option deleted since is refused", async () => {
