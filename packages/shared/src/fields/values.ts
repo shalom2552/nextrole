@@ -101,14 +101,14 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
   url: (field, input) =>
     parseChecked(field, input, fieldTextLimits.url, webAddress, "must be a web address like https://example.com."),
   email: (field, input) =>
-    parseChecked(field, input, fieldTextLimits.email, (value) => (emailPattern.test(value) ? value : null), "must be an email address."),
+    parseChecked(field, input, fieldTextLimits.email, (value) => (emailPattern.test(value) ? value : null), "must be an email address like name@example.com."),
   phone: (field, input) =>
     parseChecked(
       field,
       input,
       fieldTextLimits.phone,
       (value) => (phonePattern.test(value) && /\d.*\d.*\d/.test(value) ? value : null),
-      "must be a phone number.",
+      "must be a phone number like +1 555 123 4567.",
     ),
   singleOption: (field, input) => {
     if (isBlank(input)) return ok(null);
