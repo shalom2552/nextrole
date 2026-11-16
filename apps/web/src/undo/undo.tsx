@@ -29,14 +29,24 @@ export function showErrorToast(error: unknown, fallback: string) {
   toast.error(errorMessage(error, fallback));
 }
 
+// An undo or redo answers with no data, and may have rewritten anything in the cache. So nothing may keep showing
+// what it had: a query on screen whose refetch fails loads afresh (and shows its failure), and one off screen is
+// dropped to load when shown. Else a save built on that data would write back what the undo took away.
+async function refetchAfterMove(queryClient: QueryClient) {
+  const movedAt = Date.now();
+  await queryClient.invalidateQueries();
+  queryClient.removeQueries({ type: "inactive" });
+  await queryClient.resetQueries({ predicate: ({ state }) => state.status === "error" && state.errorUpdatedAt >= movedAt });
+}
+
 function useUndo() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (target: UndoTarget | { kind: "redo" }) =>
       apiRequest<Moved>(target.kind === "redo" ? "/api/changes/redo-latest" : undoPath(target), { method: "POST" }),
-    onSuccess: (moved) => {
+    onSuccess: async (moved) => {
       showToast("undone" in moved ? `Undone: ${moved.undone.label}` : `Redone: ${moved.redone.label}`);
-      return queryClient.invalidateQueries();
+      await refetchAfterMove(queryClient);
     },
     onError: (error) => showErrorToast(error, "Couldn't undo."),
   });
