@@ -588,6 +588,10 @@
     min-height: var(--spacing-textarea);
     padding: var(--spacing-textarea-y) var(--spacing-textarea-x);
 }
+/* Edited in place, a text area is as tall as its text, one line when empty, like the values around it. */
+[data-slot="inline-field"] [data-slot="textarea"] {
+    min-height: 0;
+}
 [data-slot="textarea"] {
     max-height: var(--spacing-textarea-max);
     overflow-y: auto;
