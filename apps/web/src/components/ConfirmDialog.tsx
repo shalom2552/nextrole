@@ -44,7 +44,7 @@ export function ConfirmDialog({
   const focus = useReturnFocus(open);
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && open && onCancel()}>
-      <AlertDialogContent onCloseAutoFocus={focus.onCloseAutoFocus}>
+      <AlertDialogContent ref={focus.ref} onCloseAutoFocus={focus.onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogMedia>
             <Icon />

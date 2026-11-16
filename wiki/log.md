@@ -73,3 +73,6 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - bugs B43 to B49 (typed value through a closed page, stale cache after a failed refetch or undo, deleted record as stale, failed loads read as empty, page bar not announced, keepalive budget); B37 status reopened, completed by B43.
 - ui: "Leaving mid-typing" scoped to what saves in the background; "Data stays on screen" points at `PageStatus` instead of copying its words. ui-catalog: `Loaded` gone rule and `bothLoaded`, `InlineField` `copyKey`.
 - gotchas: `invalidateQueries` swallows refetch failures; test waits on the page bar instead of a zero timeout; `cleanup()` and deferred effect cleanups.
+
+## [2026-11-16] work | hardening pass: UI review fix-ups
+- bugs B50 (focus after a dialog); gotchas: what Radix and Safari leave focused.

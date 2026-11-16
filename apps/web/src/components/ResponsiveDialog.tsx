@@ -225,7 +225,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
       {dock ? (
         open &&
         createPortal(
-          <section aria-labelledby={titleId} className="sticky top-bar-clear flex h-side-panel-height flex-col">
+          <section ref={focus.ref} aria-labelledby={titleId} className="sticky top-bar-clear flex h-side-panel-height flex-col">
             <div className="flex h-dialog-head shrink-0 items-center justify-between gap-buttons border-b pr-dialog-close-inset pl-dialog-x">
               {header}
               <IconButton label="Close" icon={XIcon} size="icon-sm" onClick={() => dismiss(false)} />
@@ -237,7 +237,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
       ) : mobile ? (
         // The keyboard resizes the page (`interactive-widget` in index.html), so the drawer needs no repositioning of its own.
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
-          <DrawerContent aria-describedby={undefined} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={focus.onCloseAutoFocus}>
+          <DrawerContent ref={focus.ref} aria-describedby={undefined} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={focus.onCloseAutoFocus}>
             <DrawerHeader className="h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-left">
               {header}
             </DrawerHeader>
@@ -247,6 +247,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
       ) : (
         <Dialog open={open} onOpenChange={dismiss}>
           <DialogContent
+            ref={focus.ref}
             aria-describedby={undefined}
             className="flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog"
             onEscapeKeyDown={leaveEscapeToField}

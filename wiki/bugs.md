@@ -246,3 +246,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the keepalive budget was released once headers arrived, but the browser counts a keepalive body until the answer is read, so a second write could pass 64 KiB.
 - Fix: `apiRequest` releases it after reading the body (`apps/web/src/api/client.ts`).
+
+## B50 After a dialog closed, focus could jump to an unrelated text field and raise the phone keyboard
+Date: 2026-11-16 · Status: fixed
+- Cause: B41's fix returned focus to the newest recently focused element still on the page. A menu opened by pointer, a button clicked in Safari or an opener deleted while the dialog was open left none of the right ones in that list, so an older field (the Lists search, a record's name) got focus.
+- Fix: `useReturnFocus` learns the opener from the press or key that opened the dialog, follows a menu or popover item to its trigger and a dialog inside a dialog to that one's opener, never picks a text field, and falls back to the main panel (`apps/web/src/components/return-focus.ts`).
