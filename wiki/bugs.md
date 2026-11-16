@@ -251,3 +251,13 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: B41's fix returned focus to the newest recently focused element still on the page. A menu opened by pointer, a button clicked in Safari or an opener deleted while the dialog was open left none of the right ones in that list, so an older field (the Lists search, a record's name) got focus.
 - Fix: `useReturnFocus` learns the opener from the press or key that opened the dialog, follows a menu or popover item to its trigger and a dialog inside a dialog to that one's opener, never picks a text field, and falls back to the main panel (`apps/web/src/components/return-focus.ts`).
+
+## B51 An undo could put back a relation value naming a record deleted since
+Date: 2026-11-16 · Status: fixed
+- Cause: relation values live in `custom` with no foreign key, and undo held only foreign-key targets, so neither a delete before the undo nor one racing it was seen.
+- Fix: `holdTargets` (`apps/api/src/journal/journal.ts`) also holds the records relation values name, from `Relations.named`, and refuses when one is gone.
+
+## B52 An undo whose target was deleted since said "other records still point at it"
+Date: 2026-11-16 · Status: fixed
+- Cause: the restore failed on the foreign key, and that error meant only the reverse case (a row still referenced).
+- Fix: `holdTargets` counts the targets it holds and refuses with "Something it points at was deleted since." before writing.

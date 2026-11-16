@@ -25,8 +25,17 @@ export interface Journal {
 
 const retentionHours = 24;
 
+// Rows the change's rows will name in their `to` states with no foreign key to hold them (relation values in
+// `custom`), by table name. All the rows come at once: the change may also bring back the fields that say which
+// values are relations.
+export type NamedRows = (
+  db: JournalReader,
+  rows: readonly { tableName: string; rowId: string; state: Record<string, unknown> | null }[],
+) => Promise<{ tableName: string; ids: string[] }[]>;
+
 export interface JournalOptions {
   tables: readonly PgTable[];
+  named?: NamedRows;
 }
 
 type ChangeRow = typeof changeRows.$inferSelect;
@@ -98,7 +107,7 @@ function netChanges(rows: readonly ChangeRow[]): RowChange[] {
   return [...byRow.values()];
 }
 
-export function createJournal(db: JournalDb, { tables }: JournalOptions): Journal {
+export function createJournal(db: JournalDb, { tables, named }: JournalOptions): Journal {
   const tablesByName = new Map(tables.map((table) => [getTableConfig(table).name, table]));
   const ranks = foreignKeyRanks(tables);
   const rankOf = (row: RowChange) => ranks.get(row.tableName) ?? 0;
@@ -133,9 +142,19 @@ export function createJournal(db: JournalDb, { tables }: JournalOptions): Journa
   // Takes the rows the change's rows will point at, before the change's own rows: the lock order every write follows
   // (a row before the rows that name it). Writing a row takes a key share on what it names; taken after the row's own
   // lock, that waits on an option save holding its options, which in turn waits on the row to move it: a deadlock.
+  // Relation values name records with no foreign key, so they are held here too, or a delete could land meanwhile and
+  // the undo would put back a value naming a record that is gone. One already gone refuses the undo.
   async function holdTargets(tx: JournalTx, net: readonly RowChange[], to: Side) {
     const own = new Set(net.map((row) => `${row.tableName}:${row.rowId}`));
     const wanted = new Map<string, { table: PgTable; column: string; ids: Set<string> }>();
+    const want = (table: PgTable, column: string, id: unknown) => {
+      const parent = getTableConfig(table).name;
+      if (typeof id !== "string" || own.has(`${parent}:${id}`)) return;
+      const key = `${parent}.${column}`;
+      const entry = wanted.get(key) ?? { table, column, ids: new Set<string>() };
+      entry.ids.add(id);
+      wanted.set(key, entry);
+    };
     for (const row of net) {
       const state = row[to];
       const table = tablesByName.get(row.tableName);
@@ -144,14 +163,14 @@ export function createJournal(db: JournalDb, { tables }: JournalOptions): Journa
         const { columns, foreignTable, foreignColumns } = foreignKey.reference();
         const [column] = columns;
         const [target] = foreignColumns;
-        const id = column && (state as Record<string, unknown>)[column.name];
-        const parent = getTableConfig(foreignTable).name;
-        if (columns.length !== 1 || !target || typeof id !== "string" || own.has(`${parent}:${id}`)) continue;
-        const key = `${parent}.${target.name}`;
-        const entry = wanted.get(key) ?? { table: foreignTable, column: target.name, ids: new Set<string>() };
-        entry.ids.add(id);
-        wanted.set(key, entry);
+        if (columns.length !== 1 || !column || !target) continue;
+        want(foreignTable, target.name, (state as Record<string, unknown>)[column.name]);
       }
+    }
+    const states = net.map((row) => ({ tableName: row.tableName, rowId: row.rowId, state: row[to] as Record<string, unknown> | null }));
+    for (const { tableName, ids } of (await named?.(tx, states)) ?? []) {
+      const target = tablesByName.get(tableName);
+      if (target) for (const id of ids) want(target, "id", id);
     }
     const byRank = [...wanted.values()].toSorted(
       (a, b) => (ranks.get(getTableConfig(a.table).name) ?? 0) - (ranks.get(getTableConfig(b.table).name) ?? 0),
@@ -159,7 +178,8 @@ export function createJournal(db: JournalDb, { tables }: JournalOptions): Journa
     for (const { table, column, ids } of byRank) {
       const name = sql.identifier(getTableConfig(table).name);
       const key = sql.identifier(column);
-      await tx.execute(sql`SELECT 1 FROM ${name} WHERE ${key} IN (${sql.join([...ids].sort().map((id) => sql`${id}`), sql`, `)}) ORDER BY ${key} FOR KEY SHARE`);
+      const held = await tx.execute(sql`SELECT 1 FROM ${name} WHERE ${key} IN (${sql.join([...ids].sort().map((id) => sql`${id}`), sql`, `)}) ORDER BY ${key} FOR KEY SHARE`);
+      if (held.rows.length < ids.size) throw new UndoConflict("Something it points at was deleted since.");
     }
   }
 

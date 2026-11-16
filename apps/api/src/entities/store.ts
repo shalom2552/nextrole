@@ -151,8 +151,8 @@ export function createEntityStore(
     return records;
   }
 
-  // Names the records relation values point at. A value naming a record that is gone or of another type (an undo can
-  // leave one, since nothing holds the id) reads as empty.
+  // Names the records relation values point at. A value naming a record that is gone or of another type (written
+  // outside the app) reads as empty.
   async function attachRelated(db: JournalReader, records: EntityRecord[], custom: readonly ResolvedField[]) {
     const fields = custom.filter((field): field is ResolvedField & FieldOfKind<"relation"> => field.kind === "relation");
     if (fields.length === 0) return;

@@ -1,8 +1,10 @@
-import type { CustomFieldDefinition, EntitySlug } from "@jobtracker/shared";
+import { type CustomFieldDefinition, type EntitySlug, isRecord } from "@jobtracker/shared";
 import { inArray, sql } from "drizzle-orm";
+import { getTableConfig } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
+import { customFieldDefinitions } from "../custom-fields/table.js";
 import { holds, stripped } from "../custom-fields/values-sql.js";
-import type { JournalReader, JournalTx } from "../journal/journal.js";
+import type { JournalReader, JournalTx, NamedRows } from "../journal/journal.js";
 import { type EntityRegistration, recordsTable, registrationOf, titleColumn } from "./registration.js";
 
 type RelationField = CustomFieldDefinition & { kind: "relation" };
@@ -17,7 +19,11 @@ export interface Relations {
   pointingAt: (tx: JournalTx, target: EntitySlug) => Promise<RelationField[]>;
   count: (db: JournalReader, target: EntitySlug, id: string) => Promise<number>;
   strip: (tx: JournalTx, fields: readonly RelationField[], id: string) => Promise<void>;
+  // The records a journaled row's relation values name, for undo to hold.
+  named: NamedRows;
 }
+
+const definitionsTable = getTableConfig(customFieldDefinitions).name;
 
 export function createRelations(entities: readonly EntityRegistration[]): Relations {
   const registration = (slug: string) => registrationOf(entities, slug);
@@ -59,6 +65,29 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
         total += Number((rows.rows[0] as { n: number }).n);
       }
       return total;
+    },
+
+    // Field definitions as the change leaves them: a change that turns a field into a relation brings back its values.
+    async named(db, rows) {
+      const definitions = new Map((await readDefinitions(db)).map((definition) => [definition.id, definition]));
+      for (const { tableName, rowId, state } of rows) {
+        if (tableName !== definitionsTable) continue;
+        if (state === null) definitions.delete(rowId);
+        else definitions.set(rowId, { id: rowId, entityType: state.entity_type, kind: state.kind, ...(isRecord(state.settings) ? state.settings : {}) } as CustomFieldDefinition);
+      }
+      const fields = [...definitions.values()].filter((field): field is RelationField => field.kind === "relation");
+      return rows.flatMap(({ tableName, state }) => {
+        const owner = entities.find((entity) => getTableConfig(entity.table).name === tableName);
+        const custom = state?.custom;
+        if (!owner || !isRecord(custom)) return [];
+        return fields
+          .filter((field) => field.entityType === owner.type.slug)
+          .flatMap((field) => {
+            const value = custom[field.id];
+            const ids = (Array.isArray(value) ? value : [value]).filter((id): id is string => typeof id === "string");
+            return ids.length > 0 ? [{ tableName: getTableConfig(registration(field.target).table).name, ids }] : [];
+          });
+      });
     },
 
     async strip(tx, fields, id) {

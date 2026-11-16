@@ -210,6 +210,53 @@ test("a value naming a record that is gone reads as empty", async () => {
   ]);
 });
 
+test("an undo that would put back a value naming a record deleted since is refused, and says so", async () => {
+  const referrer = await addField("organizations", { label: "Referrer", target: "contacts" });
+  const ada = await create("contacts", { name: "Ada" });
+  const grace = await create("contacts", { name: "Grace" });
+  const acme = await create("organizations", { name: "Acme", [referrer]: ada.id });
+  const moved = (await inject("PATCH", `/api/entities/organizations/${acme.id}`, { [referrer]: grace.id })).json().change;
+  expect((await inject("DELETE", `/api/entities/contacts/${ada.id}`)).statusCode).toBe(200);
+
+  const undo = await inject("POST", `/api/changes/${moved.id}/undo`);
+
+  expect(undo.statusCode).toBe(409);
+  expect(undo.json().message).toMatch(/deleted since/);
+  expect((await stored(organizations, acme.id)).custom).toEqual({ [referrer]: grace.id });
+});
+
+test("an undo holds the records its relation values name, so a delete waits and then strips the value", async () => {
+  const referrer = await addField("organizations", { label: "Referrer", target: "contacts" });
+  const ada = await create("contacts", { name: "Ada" });
+  const acme = await create("organizations", { name: "Acme", [referrer]: ada.id });
+  const cleared = (await inject("PATCH", `/api/entities/organizations/${acme.id}`, { [referrer]: null })).json().change;
+
+  // The undo waits on the record, holding Ada; the delete of Ada then waits on the undo, unless nothing holds her.
+  let deleting: Promise<{ statusCode: number }> | undefined;
+  const undone = await whileHeld(
+    testApp.database.db,
+    (tx) => tx.execute(sql`SELECT 1 FROM organizations WHERE id = ${acme.id} FOR UPDATE`),
+    () => inject("POST", `/api/changes/${cleared.id}/undo`),
+    async () => {
+      let settled = false;
+      deleting = inject("DELETE", `/api/entities/contacts/${ada.id}`).finally(() => {
+        settled = true;
+      });
+      while (!settled) {
+        const result = await testApp.database.db.execute(
+          sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        if ((result.rows[0] as { waiting: number }).waiting > 1) break;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    },
+  );
+
+  expect(undone.statusCode).toBe(200);
+  expect((await deleting)?.statusCode).toBe(200);
+  expect((await stored(organizations, acme.id)).custom).toEqual({});
+});
+
 test("a write naming a target that a delete holds is refused once the delete commits", async () => {
   const referrer = await addField("organizations", { label: "Referrer", target: "contacts" });
   const ada = await create("contacts", { name: "Ada" });

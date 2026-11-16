@@ -75,4 +75,5 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - gotchas: `invalidateQueries` swallows refetch failures; test waits on the page bar instead of a zero timeout; `cleanup()` and deferred effect cleanups.
 
 ## [2026-11-16] work | hardening pass: UI review fix-ups
-- bugs B50 (focus after a dialog); gotchas: what Radix and Safari leave focused.
+- bugs B50 (focus after a dialog), B51 and B52 (undo and gone targets); gotchas: what Radix and Safari leave focused.
+- ui: toast wording follows the user's examples, thing first; labels built in `changeLabel`. ui-catalog: Undo toast row.

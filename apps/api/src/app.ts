@@ -54,14 +54,14 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   });
 
   const settings = createSettingsStore(database.db);
-  const journal = createJournal(database.db, { tables: parts.tables });
+  const relations = createRelations(parts.entities);
+  const journal = createJournal(database.db, { tables: parts.tables, named: relations.named });
   const references = createReferences(parts.tables);
   const optionLists = parts.optionLists.map((registration) => createOptionListStore(registration, { palette, references, entities: parts.entities }));
   const userLists = createUserListStore({ palette, references, entities: parts.entities });
 
   app.register(settingsRoutes(settings, journal));
   app.register(journalRoutes(journal));
-  const relations = createRelations(parts.entities);
   const entityParts = parts.entities.map((registration) => {
     const ownTables = new Set<PgTable>(registration.ownTables);
     const store = createEntityStore(registration, {

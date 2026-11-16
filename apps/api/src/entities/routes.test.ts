@@ -330,6 +330,19 @@ async function deleteLocation(id: string) {
 const addLocation = async (name: string): Promise<string> =>
   (await request("POST", "/api/option-lists/locations", { name })).json().data.id;
 
+test("an undo that would point a record at an option deleted since says it was deleted", async () => {
+  const acre = await addLocation("Acre");
+  const acme = await create({ name: "Acme", kind: kindId("Employer"), location: acre });
+  const moved = (await request("PATCH", `/api/entities/organizations/${acme.id}`, { location: haifa })).json().change;
+  await deleteLocation(acre);
+
+  const undo = await request("POST", `/api/changes/${moved.id}/undo`);
+
+  expect(undo.statusCode).toBe(409);
+  expect(undo.json().message).toMatch(/deleted since/);
+  expect((await get(acme.id)).json().values.location).toBe(haifa);
+});
+
 test("an undo that puts back a deleted option in a single custom value reads it as empty", async () => {
   const city = await addField({ label: "City", kind: "list", list: "locations" });
   const acre = await addLocation("Acre");
