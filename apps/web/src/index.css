@@ -145,6 +145,8 @@
     /* A setting's row on Settings: the gap between its name and its control, and its least height. */
     --spacing-setting-columns: 0.625rem;
     --spacing-setting-row: 2.625rem;
+    /* A setting's name keeps at least this beside a control that may not fit beside it, or the control goes under it. */
+    --spacing-setting-label: 8rem;
     --spacing-option-row: 2.625rem;
     --spacing-option-row-y: 0.25rem;
     --spacing-option-row-x: 0.75rem;
@@ -191,8 +193,11 @@
     /* The raised panel a config page's sections sit in: corner, margin to the main panel's edges, inner padding and
        its content's greatest width. Margin and padding shrink once the rail moves above it (see `config-page` below). */
     --radius-panel: 0.625rem;
-    /* A segmented row of sibling views (`SegmentedNav`): its inner padding and the gap between segments. */
+    /* A segmented row of sibling views (`SegmentedNav`) or choices (`SegmentedControl`): its inner padding and the gap
+       between segments; a choice's height (a finger's on a phone, below) and side padding. */
     --spacing-segment: 0.125rem;
+    --spacing-segment-choice: 1.5rem;
+    --spacing-segment-x: 0.5rem;
     --spacing-panel-margin: 0.625rem;
     --spacing-panel-x: 2rem;
     --spacing-panel-y: 1.5rem;
@@ -504,6 +509,7 @@
         --spacing-property-label: 6.25rem;
         --spacing-option-handle: var(--spacing-button-touch);
         --spacing-setting-row: var(--spacing-picker-item-phone);
+        --spacing-segment-choice: var(--spacing-button-touch);
         --spacing-option-row: var(--spacing-picker-item-phone);
         --spacing-toast-offset: calc(var(--spacing-tab-bar-clear) + 0.75rem);
     }
@@ -1083,7 +1089,7 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):has([aria-expanded="t
         min-height: var(--spacing-button-touch);
     }
 }
-/* On a phone a button's or section tab's tap area grows to `--spacing-button-hit` without growing it. Layered so a
+/* On a phone a button's, section tab's or segment's tap area grows to `--spacing-button-hit` without growing it. Layered so a
    button that sets its own position (the dialog Close is `absolute`) keeps it. */
 @layer components {
     :is(:is(button, a)[data-variant]:not([data-slot="input-group"] *), [data-slot="page-nav-link"]) {
@@ -1092,7 +1098,7 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):has([aria-expanded="t
         }
     }
 }
-:is(:is(button, a)[data-variant]:not([data-slot="input-group"] *, [data-slot="contact-input"] > *), [data-slot="page-nav-link"])::after {
+:is(:is(button, a)[data-variant]:not([data-slot="input-group"] *, [data-slot="contact-input"] > *), [data-slot="page-nav-link"], [data-slot="segmented-choice"])::after {
     @variant max-md {
         content: "";
         position: absolute;
@@ -1296,6 +1302,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --color-muted-foreground: var(--muted-foreground);
     --color-faint: var(--faint);
     --color-row-hover: var(--row-hover);
+    --color-segment-thumb: var(--segment-thumb);
     --color-panel-tint: var(--panel-tint);
     --color-primary-ink: var(--primary-ink);
     --color-primary-tint: var(--primary-tint);
@@ -1353,6 +1360,8 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --destructive-tint: rgba(207, 52, 52, 0.08);
     --rule-strong: rgba(15, 20, 35, 0.28);
     --row-hover: color-mix(in oklab, var(--muted) 50%, transparent);
+    /* The chosen segment's raised fill. */
+    --segment-thumb: #ffffff;
     /* A record's panel, a shade off the page it sits on. */
     --panel-tint: rgba(15, 20, 35, 0.035);
     --overlay-border: rgba(15, 15, 25, 0.09);
@@ -1423,6 +1432,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --sidebar-border: rgba(255, 255, 255, 0.09);
     --sidebar-ring: var(--ring);
     --row-hover: rgba(255, 255, 255, 0.055);
+    --segment-thumb: #34353b;
     --panel-tint: rgba(255, 255, 255, 0.04);
     --overlay-border: rgba(255, 255, 255, 0.16);
     --overlay-shadow: 0 20px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--overlay-border);

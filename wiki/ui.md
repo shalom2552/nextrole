@@ -51,6 +51,7 @@ What this app settled where the standards leave a choice.
 - **Row actions**: a linked row's Edit, like a row's Delete, shows on hover or focus where the device can point, and stays faded but visible on touch. A section adds with an icon-only "+" named "Add <thing>" (tooltip too); the dashed "+ Add" stays for chips. Number inputs show no step arrows; arrow keys still step.
 - **Facts line**: a type's few most used values. A link's open button always shows; on a phone the facts stack one per line, each a finger tall. So a Contact's Email and Phone (its facts) sit at the top with Call one tap away while the panel sits at the bottom.
 - **Fields**: a type change that clears nothing saves at once; one that clears values previews the loss first. A new Select field gets a new list named after it. Deleting an option in use offers "Move to", and "Clear" when the field is optional. (user)
+- **Few fixed choices**: shown side by side as the design's segmented control (`SegmentedControl`), so the current one reads at a glance and another is one tap away; more than `segmentedMax` go in a menu. The user asked for it on Settings' Reduce motion (user, 2026-11-16).
 - **Option lists**: options show as plain text; color badges only where a list's logic needs color (Stages, Tags). (user)
 - **Same everywhere**: one name per thing across screens; one shared piece per pattern ([ui-catalog](ui-catalog.md)); a fix to a pattern goes to every place that has it.
 

@@ -1,0 +1,89 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { SegmentedControl } from "./SegmentedControl";
+
+const options = [
+  { value: "system", label: "System" },
+  { value: "on", label: "On" },
+  { value: "off", label: "Off" },
+] as const;
+
+function renderControl(value: "system" | "on" | "off" = "on", onChange = vi.fn()) {
+  render(<SegmentedControl label="Reduce motion" options={options} value={value} onChange={onChange} />);
+  return onChange;
+}
+
+const thumb = () => document.querySelector<HTMLElement>('[data-slot="segmented-thumb"]');
+
+afterEach(() => vi.restoreAllMocks());
+
+test("is a radio group named by its label, one radio per choice, the value checked", () => {
+  renderControl();
+
+  const group = screen.getByRole("radiogroup", { name: "Reduce motion" });
+  const radios = within(group).getAllByRole("radio");
+  expect(radios.map((radio) => radio.textContent)).toEqual(["System", "On", "Off"]);
+  expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
+});
+
+test("the group is one tab stop", () => {
+  renderControl();
+
+  const group = screen.getByRole("radiogroup", { name: "Reduce motion" });
+  const stops = [group, ...within(group).getAllByRole("radio")].filter((element) => element.tabIndex === 0);
+  expect(stops).toHaveLength(1);
+});
+
+test("a tapped choice is chosen", () => {
+  const onChange = renderControl();
+
+  fireEvent.click(screen.getByRole("radio", { name: "Off" }));
+
+  expect(onChange).toHaveBeenCalledWith("off");
+});
+
+test("arrow keys move to the next choice and choose it", async () => {
+  const onChange = renderControl();
+
+  const on = screen.getByRole("radio", { name: "On" });
+  on.focus();
+  fireEvent.keyDown(on, { key: "ArrowRight" });
+
+  await waitFor(() => expect(onChange).toHaveBeenCalledWith("off"));
+  expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Off" }));
+});
+
+test("the thumb sits under the chosen choice and follows a new value", () => {
+  vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+    return 40 * options.findIndex((option) => option.value === this.getAttribute("value"));
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(36);
+  const { rerender } = render(<SegmentedControl label="Reduce motion" options={options} value="on" onChange={vi.fn()} />);
+
+  expect(thumb()?.style.translate).toBe("40px");
+  expect(thumb()?.style.width).toBe("36px");
+
+  rerender(<SegmentedControl label="Reduce motion" options={options} value="off" onChange={vi.fn()} />);
+  expect(thumb()?.style.translate).toBe("80px");
+});
+
+test("the thumb is hidden from screen readers", () => {
+  renderControl();
+
+  expect(thumb()?.getAttribute("aria-hidden")).toBe("true");
+});
+
+test("a value none of the choices hold checks nothing and shows no thumb", () => {
+  render(<SegmentedControl label="Reduce motion" options={options} value={"gone" as "on"} onChange={vi.fn()} />);
+
+  expect(screen.getAllByRole("radio").every((radio) => radio.getAttribute("aria-checked") === "false")).toBe(true);
+  expect(thumb()).toBeNull();
+});
+
+test("an invalid value marks the group and points at the reason", () => {
+  render(<SegmentedControl label="Reduce motion" options={options} value="on" invalid describedBy="why" onChange={vi.fn()} />);
+
+  const group = screen.getByRole("radiogroup", { name: "Reduce motion" });
+  expect(group.getAttribute("aria-invalid")).toBe("true");
+  expect(group.getAttribute("aria-describedby")).toBe("why");
+});

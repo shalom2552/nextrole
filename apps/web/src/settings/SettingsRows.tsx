@@ -54,7 +54,6 @@ function DefinedRow({ settingKey, definition, value, onSave }: DefinedRowProps) 
   const id = `setting-${settingKey}`;
   const descriptionId = definition.description ? `${id}-description` : undefined;
   const Control = controlByKind[definition.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
-  const stack = layoutByKind[definition.kind] === "stack";
 
   return (
     <SettingRow
@@ -62,7 +61,7 @@ function DefinedRow({ settingKey, definition, value, onSave }: DefinedRowProps) 
       htmlFor={id}
       description={definition.description}
       descriptionId={descriptionId}
-      stack={stack}
+      layout={layoutByKind[definition.kind]}
       className="border-b-0 py-0"
     >
       <InlineField id={id} value={value} saveOn={saveOnByKind[definition.kind]} onSave={onSave} boxed>

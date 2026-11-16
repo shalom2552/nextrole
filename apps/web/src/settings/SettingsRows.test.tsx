@@ -2,6 +2,7 @@ import { defineSettings } from "@jobtracker/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
+import { segmentedMax } from "./controls/SelectControl";
 import { SettingsRows } from "./SettingsRows";
 import { WithQueries } from "../test-queries";
 
@@ -55,7 +56,7 @@ test("shows each setting with its label, description and unit", () => {
   expect(screen.getByText("Waiting on them turns Quiet after this.")).toBeDefined();
   expect(screen.getByText("days")).toBeDefined();
   expect(screen.getByRole("switch", { name: "Week starts on Monday" }).getAttribute("aria-checked")).toBe("true");
-  expect(screen.getByRole("combobox", { name: "Snap step" }).textContent).toContain("15 minutes");
+  expect(screen.getByRole("radio", { name: "15 minutes" }).getAttribute("aria-checked")).toBe("true");
 });
 
 test("the unit is singular for one", () => {
@@ -109,13 +110,45 @@ test("a switch saves at once", async () => {
   await waitFor(() => expect(onSave).toHaveBeenCalledWith({ weekStartsMonday: false }));
 });
 
-test("a choice saves at once", async () => {
+test("a few choices show side by side as a radio group named by the setting", () => {
+  renderRows();
+
+  const group = screen.getByRole("radiogroup", { name: "Snap step" });
+  expect(within(group).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["15 minutes", "30 minutes"]);
+  expect(screen.queryByRole("combobox", { name: "Snap step" })).toBeNull();
+});
+
+test("a choice saves at once, without a toast", async () => {
   const onSave = renderRows();
 
-  fireEvent.click(screen.getByRole("combobox", { name: "Snap step" }));
-  fireEvent.click(await screen.findByRole("option", { name: "30 minutes" }));
+  fireEvent.click(screen.getByRole("radio", { name: "30 minutes" }));
 
   await waitFor(() => expect(onSave).toHaveBeenCalledWith({ snapStep: "30" }));
+  expect(document.querySelector("[data-sonner-toast]")).toBeNull();
+});
+
+test("a choice that failed to save shows why at the group", async () => {
+  renderRows(vi.fn(async () => Promise.reject(new ApiError("Server is down.", 503))));
+
+  fireEvent.click(screen.getByRole("radio", { name: "30 minutes" }));
+
+  const reason = await screen.findByText("Server is down.");
+  const group = screen.getByRole("radiogroup", { name: "Snap step" });
+  expect(group.getAttribute("aria-invalid")).toBe("true");
+  expect(group.getAttribute("aria-describedby")?.split(" ")).toContain(reason.id);
+});
+
+test("more choices than fit side by side go in a menu", async () => {
+  const many = Array.from({ length: segmentedMax + 1 }, (_, i) => ({ value: String(i), label: `Choice ${i}` }));
+  const manyDefinitions = defineSettings({ startPage: { kind: "select", label: "Start page", options: many, default: "0" } });
+  const onSave = vi.fn(async (_patch: object) => {});
+  render(<SettingsRows definitions={manyDefinitions} keys={["startPage"]} values={{ startPage: "0" }} onSave={onSave} />, { wrapper: WithQueries });
+
+  expect(screen.queryByRole("radiogroup")).toBeNull();
+  fireEvent.click(screen.getByRole("combobox", { name: "Start page" }));
+  fireEvent.click(await screen.findByRole("option", { name: `Choice ${segmentedMax}` }));
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ startPage: String(segmentedMax) }));
 });
 
 test("a number outside the range is not saved and the box goes back on leaving", async () => {

@@ -95,3 +95,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - ui: Keep editing returns to the field being typed in. engineering: agents clean up before reporting. index Open: offline `gcTime` and crash Retry added.
 - The option-name refusal is one shared check (`optionNameTaken`, `parseOptionName` with `taken`), run by the web before sending again; B79's fix line predates this.
 - A lint is due (19 entries since the last one); the rules leave it to the user to accept.
+
+## [2026-11-16] work | hardening pass: segmented control on Settings
+- ui: few fixed choices show as a segmented control; ui-catalog: `SegmentedControl` joins the segmented row.
+- gotchas: scripted arrow presses in a Radix radio group.
