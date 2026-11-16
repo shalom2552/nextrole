@@ -73,7 +73,16 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" disabled={confirmDisabled} onClick={() => open && onConfirm()}>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={confirmDisabled}
+            onClick={(event) => {
+              // The action is a Radix close button: kept from closing, so only Cancel and Escape reach onOpenChange as a
+              // cancel, and the caller closes the dialog once it has acted.
+              event.preventDefault();
+              if (open) onConfirm();
+            }}
+          >
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

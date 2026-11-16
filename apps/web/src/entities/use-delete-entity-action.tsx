@@ -47,7 +47,10 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
       title={`Delete “${entityTitle(type, record.values)}”?`}
       body={`It will also be removed from ${usageText(references)}.`}
       confirmLabel="Delete"
-      onConfirm={deleteNow}
+      onConfirm={() => {
+        setAsking(false);
+        deleteNow();
+      }}
       onCancel={() => setAsking(false)}
     />
   );

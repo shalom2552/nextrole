@@ -42,7 +42,6 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   // The row the user is deleting, and where it stood: once it is gone, focus goes to the row now in its place (else the
   // one before), so a keyboard user keeps their place instead of landing on the page.
   const deleting = useRef<{ id: string; index: number } | null>(null);
-  const confirmed = useRef(false);
   const remove = (option: OptionRowData) => {
     deleting.current = { id: option.id, index: rows.findIndex((row) => row.id === option.id) };
     void draft.remove(option);
@@ -104,15 +103,10 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
               clearable={draft.deleting.clearable}
               candidates={draft.candidates}
               onCancel={() => {
-                // The prompt also closes this way after Delete, which leaves the row to go.
-                if (!confirmed.current) deleting.current = null;
-                confirmed.current = false;
+                deleting.current = null;
                 draft.cancelDelete();
               }}
-              onConfirm={(choice) => {
-                confirmed.current = true;
-                draft.confirmDelete(choice);
-              }}
+              onConfirm={draft.confirmDelete}
             />
           )}
         </div>

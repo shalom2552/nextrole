@@ -103,3 +103,6 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-16] work | hardening pass: last review fix-ups
 - bugs B84 to B87 (kept copy over a fresh save, notes key order, trimmed value as "changed since", unseen row actions taking taps); ui-catalog: `row-idle:unseen`.
 - tech-debt: a record delete can deadlock with an undo (503); development.md says what the lock order holds.
+
+## [2026-11-16] work | hardening pass: Settings polish
+- bugs B88 (confirm also ran cancel); gotchas: Radix `AlertDialogAction` closes too.

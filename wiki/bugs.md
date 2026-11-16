@@ -436,3 +436,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: idle row actions were only faded to `opacity: 0` (bugs B83), which still takes a pointer, and a touchscreen laptop reports hover, so they were faded there.
 - Fix: one rule hides them, `row-idle:unseen` (`@utility unseen`, `apps/web/src/index.css`): no opacity and no pointer while unseen, still focusable and named; `tokens.test.ts` refuses another way.
+
+## B88 Confirming a prompt also ran its cancel: Discard counted as Keep editing, and a cancel handler ran twice
+Date: 2026-11-16 · Status: fixed
+- Cause: Radix `AlertDialogAction` is a close button, so after its `onClick` it calls `onOpenChange(false)`, which `ConfirmDialog` read as a cancel.
+- Fix: the action prevents its default close and the caller closes the dialog once it has acted, so only Cancel and Escape cancel (`components/ConfirmDialog.tsx`); the option row's workaround for the double call is gone.
