@@ -86,3 +86,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-16] work | hardening pass: final server review fix-ups
 - bugs B61 to B67 (undo, record delete, field create and multi-row writes out of lock order; expired change cleanup; lone surrogate halves); gotchas: the lock order trap, and undo leaves only list option ids dangling.
 - index Open: two-tab last-write-wins added.
+
+## [2026-11-16] work | hardening pass: final web review fix-ups
+- bugs B68 to B83 (in-place field state table, reconnect resend, read since mount, focus return, tooltips on touch, picker keyboard, double create, facts errors, docked Escape, idle row actions); B53, B54 and B82 reopened by later entries.
+- gotchas: three library traps (TanStack cache writes, Radix tooltip focus, cmdk focus); tech-debt: hand edit in `tooltip.tsx`.
