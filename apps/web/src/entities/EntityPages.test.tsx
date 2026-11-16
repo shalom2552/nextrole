@@ -562,6 +562,7 @@ test("leaving with a value that cannot be saved asks first, and Keep editing kee
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(screen.getByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
   expect(box("Website").value).toBe("ftp://acme");
+  await waitFor(() => expect(document.activeElement).toBe(box("Website")));
   expect(screen.getByRole("alert")).toBeDefined();
   expect(api.writes).toEqual([]);
 });

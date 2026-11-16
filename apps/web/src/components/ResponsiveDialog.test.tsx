@@ -47,6 +47,46 @@ function renderDialog() {
   return { onOpenChange };
 }
 
+async function typeDetail() {
+  const dialog = await screen.findByRole("dialog", { name: "New thing" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Open detail" }));
+  const detail = within(dialog).getByRole("textbox", { name: "Detail" }) as HTMLInputElement;
+  detail.focus();
+  fireEvent.change(detail, { target: { value: "draft" } });
+  detail.setSelectionRange(0, 0);
+  return { detail, back: within(dialog).getByRole("button", { name: "Back" }) };
+}
+
+async function keepEditing() {
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+}
+
+test("Keep editing after Back was pressed puts focus back in the field being typed in, caret at the end", async () => {
+  renderDialog();
+  const { detail, back } = await typeDetail();
+
+  fireEvent.pointerDown(back, { button: 0, ctrlKey: false, pointerType: "mouse" });
+  back.focus();
+  fireEvent.click(back);
+  await keepEditing();
+
+  await waitFor(() => expect(document.activeElement).toBe(detail));
+  expect(detail.selectionStart).toBe(detail.value.length);
+});
+
+test("Keep editing after Back was pressed from the keyboard, away from the field, returns to Back", async () => {
+  renderDialog();
+  const { back } = await typeDetail();
+
+  back.focus();
+  fireEvent.keyDown(back, { key: "Enter" });
+  fireEvent.click(back);
+  await keepEditing();
+
+  await waitFor(() => expect(document.activeElement).toBe(back));
+});
+
 test("a pushed view takes the dialog with a back arrow; back returns to the view below with its draft", async () => {
   renderDialog();
   const dialog = await screen.findByRole("dialog", { name: "New thing" });

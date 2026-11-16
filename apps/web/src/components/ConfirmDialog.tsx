@@ -1,5 +1,5 @@
 import { Trash2Icon, TriangleAlertIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,6 +23,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   confirmDisabled?: boolean;
   purpose?: keyof typeof icons;
+  // Cancel goes back to the text field the user was in as the dialog opened, caret at the end, if it is still there.
+  cancelToField?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   children?: ReactNode;
@@ -36,15 +38,31 @@ export function ConfirmDialog({
   cancelLabel = "Cancel",
   confirmDisabled,
   purpose = "delete",
+  cancelToField = false,
   onConfirm,
   onCancel,
   children,
 }: ConfirmDialogProps) {
   const Icon = icons[purpose];
   const focus = useReturnFocus(open);
+  const cancelled = useRef(false);
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !next && open && onCancel()}>
-      <AlertDialogContent ref={focus.ref} onCloseAutoFocus={focus.onCloseAutoFocus}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !open) return;
+        cancelled.current = true;
+        onCancel();
+      }}
+    >
+      <AlertDialogContent
+        ref={focus.ref}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          focus.restore(cancelToField && cancelled.current);
+          cancelled.current = false;
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogMedia>
             <Icon />

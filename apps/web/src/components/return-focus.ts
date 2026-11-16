@@ -10,6 +10,10 @@ const control =
   "button, a[href], input, textarea, select, [contenteditable], [tabindex], [role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], [role='option'], [role='combobox'], [role='tab']";
 
 let latest: HTMLElement[] = [];
+// The text field focus was in as that press or key came: a pointer press reads it before the press moves focus, so the
+// click that follows keeps it.
+let fieldAtPress: HTMLElement | null = null;
+let afterPointerDown = false;
 // Whether a press or key came since a dialog last opened, so `latest` is what opens the next one.
 let fresh = false;
 let listening = false;
@@ -21,6 +25,8 @@ const openers = new WeakMap<HTMLElement, RefObject<HTMLElement[]>>();
 function note(event: Event) {
   const target = event.target instanceof Element ? event.target : null;
   latest = openerChain(event.type === "keydown" ? target : (target?.closest(control) ?? null));
+  if (event.type !== "click" || !afterPointerDown) fieldAtPress = textField(document.activeElement);
+  afterPointerDown = event.type === "pointerdown";
   fresh = true;
 }
 
@@ -65,6 +71,23 @@ function takesText(element: HTMLElement): boolean {
   return false;
 }
 
+function textField(element: Element | null): HTMLElement | null {
+  return element instanceof HTMLElement && takesText(element) ? element : null;
+}
+
+// Puts the caret at the end, where the user goes on typing. Inputs that keep no selection (email, number) just take focus.
+function focusAtEnd(field: HTMLElement): boolean {
+  field.focus({ preventScroll: true });
+  if (document.activeElement !== field && !field.contains(document.activeElement)) return false;
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+    if (field.selectionStart !== null) field.setSelectionRange(field.value.length, field.value.length);
+  } else {
+    document.getSelection()?.selectAllChildren(field);
+    document.getSelection()?.collapseToEnd();
+  }
+  return true;
+}
+
 // The press or key that opens what comes next (a dialog, a pushed view), with the controls that outlast it.
 export function pressedOpener(): HTMLElement[] {
   return [...latest];
@@ -82,6 +105,7 @@ export function focusFirst(candidates: readonly (Element | null | undefined)[]):
 
 export function useReturnFocus(open: boolean) {
   const opener = useRef<HTMLElement[]>([]);
+  const field = useRef<HTMLElement | null>(null);
   const opened = useRef(false);
   const contentNode = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -93,23 +117,27 @@ export function useReturnFocus(open: boolean) {
     }
     if (!open) return;
     opened.current = true;
+    const active = document.activeElement;
+    // Safari keeps focus in the field when a link is tapped, and a route opens with no press at all.
+    field.current = textField(active) ?? (fresh ? fieldAtPress : null);
     if (fresh) {
       fresh = false;
       opener.current = latest;
       return;
     }
     // Opened by no press or key the page saw (a route): what has focus is the best guess, unless it takes text.
-    const active = document.activeElement;
     opener.current = active instanceof HTMLElement && active !== document.body && !takesText(active) ? openerChain(active) : [];
   }, [open]);
 
   // Once per opening: the first of the opener's chain still on the page that takes focus, else the page's main panel.
+  // `toField` first tries the text field focus was in as the dialog opened, caret at the end (Keep editing).
   // Focus the app has already put somewhere outside the dialog as it closed (the row after a deleted one) stays.
-  const restore = useCallback(() => {
+  const restore = useCallback((toField = false) => {
     if (!opened.current) return;
     opened.current = false;
     const active = document.activeElement;
     if (active instanceof HTMLElement && active !== document.body && active.isConnected && !contentNode.current?.contains(active)) return;
+    if (toField && field.current?.isConnected && focusAtEnd(field.current)) return;
     focusFirst([...opener.current, document.querySelector("main")]);
   }, []);
 

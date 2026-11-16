@@ -15,6 +15,7 @@ export function DiscardChangesDialog({ open, onKeepEditing, onDiscard }: Discard
       confirmLabel="Discard"
       cancelLabel="Keep editing"
       purpose="discard"
+      cancelToField
       onConfirm={onDiscard}
       onCancel={onKeepEditing}
     />
