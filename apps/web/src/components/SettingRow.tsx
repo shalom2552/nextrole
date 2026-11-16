@@ -33,7 +33,7 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
     >
       <FieldContent className={cn("min-w-0", grow && "flex-none", wrap && "basis-setting-label")}>
         <FieldLabel htmlFor={htmlFor} className="max-w-full text-setting-title">
-          <span className="min-w-0 truncate">{label}</span>
+          <span className="min-w-0 wrap-break-word">{label}</span>
         </FieldLabel>
         {description && (
           <FieldDescription id={descriptionId} className="text-help">

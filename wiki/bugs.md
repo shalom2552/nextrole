@@ -441,3 +441,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: Radix `AlertDialogAction` is a close button, so after its `onClick` it calls `onOpenChange(false)`, which `ConfirmDialog` read as a cancel.
 - Fix: the action prevents its default close and the caller closes the dialog once it has acted, so only Cancel and Escape cancel (`components/ConfirmDialog.tsx`); the option row's workaround for the double call is gone.
+
+## B89 A setting name longer than the label's basis was cut short beside its control ("Default Calend…" at 360)
+Date: 2026-11-16 · Status: fixed
+- Cause: `SettingRow` truncated the name, and its `wrap` layout broke the line by the name's 8rem basis, not its real width.
+- Fix: the name wraps beside the control, as the design's phone rows do (`components/SettingRow.tsx`).
