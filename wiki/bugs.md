@@ -141,3 +141,23 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: `ListsIndex` treated a user list's slug as unknown once the request was no longer pending, failed included, and showed no error.
 - Fix: redirect only after the user lists loaded; a `LoadError` with Retry otherwise (commit `07e1252`).
+
+## B29 A cross-site write from a browser that sends no fetch metadata reached the api
+Date: 2026-11-16 · Status: fixed
+- Cause: the cross-site guard let any write with no `Sec-Fetch-Site` through; older browsers and webviews send `Origin` but no fetch metadata.
+- Fix: with no `Sec-Fetch-Site`, a write whose `Origin` host is not the request's `Host` is 403 (`apps/api/src/security.ts`, commit `7c17c4d`).
+
+## B30 Deleting a record or an option failed on a custom value of the other shape
+Date: 2026-11-16 · Status: fixed
+- Cause: the strip and replace SQL chose the array or single form from the field's Allow multiple, and the array form fails on a lone id; reading a lone id under a several option field threw too. Only an out-of-order undo of that setting leaves one.
+- Fix: `stripped` and `replaced` (`apps/api/src/custom-fields/values-sql.ts`) and `readCustomOptions` read each value's own shape (commit `f5ddaf4`).
+
+## B31 The Fields page counted a field as filled on records that show it empty
+Date: 2026-11-16 · Status: fixed
+- Cause: the fill count counted any non-empty value, also an option or record id that is gone (left by an undo by id), which reads as empty.
+- Fix: list and relation fields count only values that name an id that exists (`isFilled` with `knownIds`, `apps/api/src/custom-fields/store.ts`, commit `8568ebd`).
+
+## B32 A refusal by one constraint could answer with the message meant for another
+Date: 2026-11-16 · Status: fixed
+- Cause: `refusingViolations` mapped by error code, so every foreign key or unique violation in a write got the one message its route wrote for that code (a Role gone would read "a record was deleted").
+- Fix: it maps by constraint name, read from the table definitions (`foreignKeyName`, `apps/api/src/db/errors.ts`); any other violation stays a server error (commit `816141e`).
