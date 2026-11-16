@@ -1,5 +1,5 @@
 import { Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowLeftIcon, ChevronRightIcon, CloudOffIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronRightIcon, CloudOffIcon, LoaderCircleIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { appName } from "@/lib/app-name";
@@ -9,6 +9,7 @@ import { type Action, Actions } from "./Actions";
 import { IconButton } from "./IconButton";
 import { PageNav, type PageNavProps } from "./PageNav";
 import { sectionAnchor } from "./section-anchor";
+import { useSavingToLeave } from "./UnsavedChangesGuard";
 
 type PageLayout =
   | { layout: "collection"; nav?: never; panel?: never }
@@ -54,7 +55,7 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
         {parent && <BackButton parent={parent} />}
         {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
         <div className="ml-auto flex shrink-0 items-center gap-buttons">
-          <RefreshFailed />
+          <PageStatus />
           {actions.length > 0 && <Actions actions={actions} />}
         </div>
       </header>
@@ -112,18 +113,27 @@ function ConfigPanel({ children }: { children: ReactNode }) {
   );
 }
 
-// Data a refetch failed to refresh stays on screen (`loadFailure`), so the bar says, quietly, that it may be out of
-// date. It goes once a refetch succeeds: on reconnect, on returning to the app, or on the next visit.
-function RefreshFailed() {
+// The page's quiet status. Leaving waits for a value still being typed to save, which on a slow link takes a moment,
+// so the bar says why nothing has moved yet. Data a refetch failed to refresh stays on screen (`loadFailure`), so the
+// bar says it may be out of date, until a refetch succeeds: on reconnect, on returning to the app, or on the next visit.
+function PageStatus() {
+  const saving = useSavingToLeave();
   const failed = useRefreshFailed();
   const online = useOnline();
   return (
     <p role="status" className="flex items-center gap-inline text-caption text-faint empty:hidden">
-      {failed && (
+      {saving ? (
         <>
-          <CloudOffIcon aria-hidden className="size-icon" />
-          {online ? "Couldn't refresh" : "Offline"}
+          <LoaderCircleIcon aria-hidden className="size-icon animate-spin" />
+          Saving…
         </>
+      ) : (
+        failed && (
+          <>
+            <CloudOffIcon aria-hidden className="size-icon" />
+            {online ? "Couldn't refresh" : "Offline"}
+          </>
+        )
       )}
     </p>
   );

@@ -437,6 +437,27 @@ test("leaving a record while a value is still being typed saves it, then leaves"
   expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [website.id]: "https://acme.io" } }]);
 });
 
+test("while leaving waits on a slow save, the page bar says it is saving", async () => {
+  await openAcme();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") await held;
+    return api.fetch(url, init);
+  });
+  const status = within(screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement).getByRole("status");
+  expect(status.textContent).toBe("");
+  typeInto("Website", "https://acme.io");
+
+  fireEvent.click(listLink());
+
+  await waitFor(() => expect(status.textContent).not.toBe(""));
+  release();
+  expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
+});
+
 test("Back while a value is still being typed saves it too", async () => {
   await openAcme();
   typeInto("Website", "https://acme.io");

@@ -11,6 +11,12 @@ export interface UnsavedDraft {
 }
 
 const DraftsContext = createContext<Set<UnsavedDraft> | null>(null);
+const SavingToLeaveContext = createContext(false);
+
+// True while leaving waits for a value still being typed to save, so the page can say so.
+export function useSavingToLeave(): boolean {
+  return useContext(SavingToLeaveContext);
+}
 
 // Puts a draft under the nearest guard. `save` answers false for one that cannot save itself (a dialog's form), so
 // leaving asks.
@@ -42,6 +48,7 @@ interface UnsavedChangesGuardProps {
 // whose values wait for its own Save (the New page) nests one without, and its fields register there instead.
 export function UnsavedChangesGuard({ when = false, saveOnLeave = false, children }: UnsavedChangesGuardProps) {
   const [drafts] = useState(() => new Set<UnsavedDraft>());
+  const [saving, setSaving] = useState(false);
   const pageDirty = useRef(when);
   pageDirty.current = when;
 
@@ -50,8 +57,15 @@ export function UnsavedChangesGuard({ when = false, saveOnLeave = false, childre
 
   const shouldBlockFn = useCallback(async () => {
     if (!saveOnLeave) return unsaved();
-    const saved = await Promise.all(pending().map((draft) => draft.save()));
-    return saved.includes(false) || pageDirty.current;
+    const toSave = pending();
+    if (toSave.length === 0) return pageDirty.current;
+    setSaving(true);
+    try {
+      const saved = await Promise.all(toSave.map((draft) => draft.save()));
+      return saved.includes(false) || pageDirty.current;
+    } finally {
+      setSaving(false);
+    }
   }, [saveOnLeave, unsaved, pending]);
 
   // Type arguments pin the options form; the overloads that take a bare function or `condition` are deprecated.
@@ -68,10 +82,11 @@ export function UnsavedChangesGuard({ when = false, saveOnLeave = false, childre
     return () => document.removeEventListener("visibilitychange", onHide);
   }, [saveOnLeave, pending]);
 
-  return (
+  const guarded = (
     <DraftsContext.Provider value={drafts}>
       {children}
       <DiscardChangesDialog open={open} onKeepEditing={() => open && blocker.reset()} onDiscard={() => open && blocker.proceed()} />
     </DraftsContext.Provider>
   );
+  return saveOnLeave ? <SavingToLeaveContext.Provider value={saving}>{guarded}</SavingToLeaveContext.Provider> : guarded;
 }
