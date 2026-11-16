@@ -219,7 +219,7 @@ docker compose start api
 
 `api` re-applies every migration on start; wait for it before seeding.
 
-Seed made-up data (about 15 Organizations, 20 Contacts, links with Roles, notes with mentions, custom fields of every kind):
+Seed made-up data (about 15 Organizations, 20 Contacts, links with Roles, notes with mentions, user lists, custom fields of every kind with relations between records, saved views with filters, sorts and groups):
 
 ```sh
 docker compose run --rm deps npm run db:seed -w @nextrole/api
