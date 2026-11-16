@@ -186,15 +186,24 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
   // A docked panel closes on Escape from the page beside it too, as a modal would. Popovers opened from either are
   // portaled outside this area and keep their own Escape; a React handler would still get theirs, through the portal.
   const area = open ? dock?.parentElement : null;
+  // Whether the field the Escape came from held a draft is read on the way down: the field's own handler clears the
+  // draft, and with it `data-editing`, before the key bubbles up here.
   useEffect(() => {
     if (!area) return;
+    let fromDraft = false;
+    function noteField(event: KeyboardEvent) {
+      fromDraft = event.target instanceof Element && event.target.closest("[data-editing]") !== null;
+    }
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (event.target instanceof Element && event.target.closest("[data-editing]")) return;
+      if (event.key !== "Escape" || event.defaultPrevented || fromDraft) return;
       viewAction("cancel");
     }
+    area.addEventListener("keydown", noteField, true);
     area.addEventListener("keydown", closeOnEscape);
-    return () => area.removeEventListener("keydown", closeOnEscape);
+    return () => {
+      area.removeEventListener("keydown", noteField, true);
+      area.removeEventListener("keydown", closeOnEscape);
+    };
   }, [area, viewAction]);
 
   // A docked panel is no Radix dialog, so nothing hands focus back when it closes.

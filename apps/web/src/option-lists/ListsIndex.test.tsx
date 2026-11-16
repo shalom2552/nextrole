@@ -284,6 +284,26 @@ test("from xl wide Escape on the index closes the docked list, as it would a mod
   }
 });
 
+test("from xl wide Escape in a docked list's field with text clears the field and leaves the list open", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 1440;
+  try {
+    const section = await openLists();
+    fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
+    const panel = await screen.findByRole("region", { name: "Locations" });
+    const add = within(panel).getByRole("textbox", { name: "New location" });
+    fireEvent.change(add, { target: { value: "Eilat" } });
+
+    fireEvent.keyDown(add, { key: "Escape" });
+
+    expect(add).toHaveProperty("value", "");
+    expect(panel.isConnected).toBe(true);
+    expect(window.location.pathname).not.toBe("/fields/lists");
+  } finally {
+    window.innerWidth = width;
+  }
+});
+
 test("when the user's lists fail to load, the index says so, and a user list's address waits instead of being dropped", async () => {
   let fail = true;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>

@@ -401,3 +401,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the save cancels reads in flight, the undo's refetch too, which put back the data from before the undo (bugs B45).
 - Fix: a write that cancelled an undo's refetch resets queries whose own refetch then fails (`refetchAfterWrite`, `apps/web/src/undo/undo.tsx`).
+
+## B81 At desktop width, Escape in a docked list's or field's box with text cleared it and also closed the panel
+Date: 2026-11-16 · Status: fixed
+- Cause: the panel's Escape listener sits above the field, and the field's own handler had already cleared the draft and its `data-editing` when the key reached it (React flushes a key's updates before the event bubbles on).
+- Fix: the panel reads `data-editing` on the way down, in the capture phase (`ResponsiveDialog`). jsdom batches the update, so the test cannot fail on the old code; checked live.
