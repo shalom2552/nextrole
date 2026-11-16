@@ -51,3 +51,31 @@ test("offline, a write runs and fails instead of waiting", async () => {
 
   await expect(client.getMutationCache().build(client, { mutationFn }).execute(undefined)).rejects.toThrow("You're offline.");
 });
+
+test("opened offline, a failed read refetches by itself once the connection is back", async () => {
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const client = createQueryClient();
+  client.mount();
+  let up = false;
+  const queryFn = vi.fn(async () => {
+    if (!up) throw new ApiError("You're offline.", 0);
+    return "rows";
+  });
+  const observer = new QueryObserver(client, { queryKey: ["opened-offline"], queryFn });
+  const results: string[] = [];
+  const loaded = new Promise<void>((resolve) =>
+    observer.subscribe((result) => {
+      results.push(result.status);
+      if (result.data === "rows") resolve();
+    }),
+  );
+  await vi.waitFor(() => expect(results).toContain("error"));
+
+  up = true;
+  online.mockReturnValue(true);
+  window.dispatchEvent(new Event("online"));
+
+  await loaded;
+  expect(queryFn).toHaveBeenCalledTimes(2);
+  client.unmount();
+});
