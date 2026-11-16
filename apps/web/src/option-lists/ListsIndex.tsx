@@ -71,9 +71,13 @@ export function ListsIndex() {
         lists.some((list) => list.isPending) || (userLists.data === undefined && !userListsFailure) ? (
           <Skeleton className="h-loading-list" />
         ) : (
-          <EmptyState icon={ListIcon} title={needle ? "No lists found" : "No lists yet"}>
+          <EmptyState
+            icon={ListIcon}
+            title={needle ? "No lists found" : "No lists yet"}
+            description={needle ? `No list or option matches “${query.trim()}”.` : "Lists hold the choices for list fields."}
+          >
             <Button variant="outline" onClick={() => setCreating(true)}>
-              Create list
+              New list
             </Button>
           </EmptyState>
         )
@@ -91,7 +95,15 @@ export function ListsIndex() {
         />
       )}
       <ListSheet listRef={known ? (slug ?? null) : null} onClose={() => void close()} />
-      <NewListDialog open={creating} onClose={() => setCreating(false)} onCreated={(id) => void open(id)} />
+      <NewListDialog
+        open={creating}
+        initialName={query.trim()}
+        onClose={() => setCreating(false)}
+        onCreated={(id) => {
+          setQuery("");
+          void open(id);
+        }}
+      />
     </PageSection>
   );
 }

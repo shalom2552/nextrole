@@ -49,7 +49,7 @@ function renderTable(props: Partial<DataTableProps<Person>> = {}) {
         rowId={(person) => person.id}
         rowLink={(person) => `/people/${person.id}`}
         errorTitle="Couldn't load people"
-        empty={<EmptyState icon={UsersIcon} title="No people yet" />}
+        empty={<EmptyState icon={UsersIcon} title="No people yet" description="People you add show up here." />}
         {...props}
       />
     ),

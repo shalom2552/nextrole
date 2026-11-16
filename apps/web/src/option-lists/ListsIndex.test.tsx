@@ -67,7 +67,21 @@ test("search finds lists by name and by option name", async () => {
 
   fireEvent.change(search, { target: { value: "zzz" } });
   expect(within(section).queryAllByRole("link")).toEqual([]);
-  expect(within(section).getByRole("button", { name: "Create list" })).toBeDefined();
+  expect(within(section).getByRole("button", { name: "New list" })).toBeDefined();
+});
+
+test("New list from a search that found nothing starts with the search as its name, and the search clears after", async () => {
+  const section = await openLists();
+  const search = within(section).getByRole("textbox", { name: "Search lists and options" });
+  fireEvent.change(search, { target: { value: "Offers " } });
+  fireEvent.click(within(section).getByRole("button", { name: "New list" }));
+
+  const dialog = await screen.findByRole("dialog", { name: "New list" });
+  expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveProperty("value", "Offers");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create list" }));
+
+  expect(await screen.findByRole("dialog", { name: "Offers" })).toBeDefined();
+  expect(search).toHaveProperty("value", "");
 });
 
 test("a built-in list opens in a sheet marked with a lock, offers no rename or delete, and keeps its options editable", async () => {
@@ -77,7 +91,7 @@ test("a built-in list opens in a sheet marked with a lock, offers no rename or d
   const sheet = await screen.findByRole("dialog", { name: "Organization kinds" });
   expect(window.location.pathname).toBe("/fields/lists/organization-kinds");
   expect(within(sheet).getByRole("img", { name: "Built-in list" })).toBeDefined();
-  expect(within(sheet).queryByRole("button", { name: "Delete" })).toBeNull();
+  expect(within(sheet).queryByRole("button", { name: "Delete list" })).toBeNull();
   const box = within(sheet).getAllByRole("textbox", { name: "Name" })[0] as HTMLTextAreaElement;
   box.focus();
   fireEvent.change(box, { target: { value: "Company" } });
@@ -131,7 +145,7 @@ test("deleting an unused user list closes the sheet and removes the row", async 
   const optionReads = () => lists.fetch.mock.calls.filter(([url, init]) => url === `/api/option-lists/${stages}` && init?.method === "GET").length;
   const readsBefore = optionReads();
 
-  fireEvent.click(within(sheet).getByRole("button", { name: "Delete" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Delete list" }));
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(within(section).queryByRole("link", { name: /^Stages/ })).toBeNull());
@@ -145,7 +159,7 @@ test("a list a field uses refuses to delete and shows the api's message", async 
   const sheet = await screen.findByRole("dialog", { name: "Stages" });
   lists.refuseDelete = "Couldn’t delete “Stages”: used by Stage (Organizations).";
 
-  fireEvent.click(within(sheet).getByRole("button", { name: "Delete" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Delete list" }));
 
   expect((await within(sheet).findByRole("alert")).textContent).toBe(lists.refuseDelete);
   expect(screen.getByRole("dialog", { name: "Stages" })).toBeDefined();

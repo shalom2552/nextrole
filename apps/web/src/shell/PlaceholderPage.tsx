@@ -5,7 +5,7 @@ import { Page } from "@/components/Page";
 export function PlaceholderPage({ title }: { title: string }) {
   return (
     <Page title={title} layout="collection">
-      <EmptyState icon={HammerIcon} title="Coming soon" />
+      <EmptyState icon={HammerIcon} title="Coming soon" description="This part of the app isn't built yet." />
     </Page>
   );
 }

@@ -42,7 +42,7 @@ export function EntityListPage({ type: builtIn }: { type: EntityType }) {
         rowLink={(record) => recordPath(type, record.id)}
         errorTitle={`Couldn't load ${plural}`}
         empty={
-          <EmptyState icon={create.icon} title={`No ${plural} yet`}>
+          <EmptyState icon={create.icon} title={`No ${plural} yet`} description={`${type.labels.plural} you add show up here.`}>
             <Button size="sm" asChild>
               <Link to={create.to}>
                 <create.icon />

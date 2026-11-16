@@ -46,7 +46,7 @@ function missingTitle(type: EntityType, error: Error) {
 function RecordMissing({ type, error, retry }: { type: EntityType; error: Error; retry: () => void }) {
   if (isNotFound(error)) {
     return (
-      <EmptyState icon={FileQuestionIcon} title={`${type.labels.singular} not found`}>
+      <EmptyState icon={FileQuestionIcon} title={`${type.labels.singular} not found`} description="It may have been deleted, or the link is wrong.">
         <Button variant="outline" size="sm" asChild>
           <Link to={listParent(type).to}>Back to {type.labels.plural.toLowerCase()}</Link>
         </Button>
