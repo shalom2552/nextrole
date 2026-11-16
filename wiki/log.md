@@ -124,3 +124,6 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-16] work | list toolkit restyle (on `feat/list-toolkit`)
 - ui: Display panel, second toolbar row, `+` new view, groups by several-option fields; ui-catalog: toolbar, view tabs, scroll edges, DataTable and token rows; gotchas: ghost button `!` pointer repointed.
+
+## [2026-11-16] work | list toolkit layout (on `feat/list-toolkit`)
+- ui: list rows, Saving a view, Page bar; ui-catalog: toolbar, view tabs, DataTable pin, scroll edges, Actions, token rows; gotchas: scroll capture, sticky fill.

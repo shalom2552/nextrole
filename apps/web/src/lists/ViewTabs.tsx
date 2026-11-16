@@ -8,7 +8,7 @@ import { ApiError } from "../api/client";
 import { loadFailure } from "../api/query-client";
 import { IconButton } from "../components/IconButton";
 import { LoadError } from "../components/LoadError";
-import { useScrollEdges } from "../components/scroll-edges";
+import { useScrollEdges, useSidewaysWheel } from "../components/scroll-edges";
 import { segmentedChoice, segmentedCurrent, segmentedTrack } from "../components/SegmentedControl";
 import type { ViewsHandle } from "./use-views";
 import { ViewMenu } from "./ViewMenu";
@@ -26,11 +26,11 @@ function saveFailed(error: unknown, name: string | null) {
   toast.error(error instanceof ApiError ? `${failed} ${error.message}` : failed);
 }
 
-// The tabs and the Save and Reset buttons sit in different rows of the toolbar but share their state: a view made by
-// Save as view or `+` has its menu opened from its tab, and Save and Reset hand focus back to the current tab. So one
-// hook makes both. The current tab opens its menu when pressed again (rename, save as new, delete) and carries a dot
-// while the list differs from its view. A rename rejects with the api's refusal, shown at the name; a delete's failure
-// is toasted by the delete itself.
+// The tabs and the Save and Reset buttons are two parts of the toolbar, in other rows on a phone, but share their state:
+// a view made by Save as view or `+` has its menu opened from its tab, and Save and Reset hand focus back to the current
+// tab. So one hook makes both. The current tab opens its menu when pressed again (rename, save as new, delete) and
+// carries a dot while the list differs from its view. A rename rejects with the api's refusal, shown at the name; a
+// delete's failure is toasted by the delete itself.
 export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
   const { views, current, dirty, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete } = handle;
   const saved = views.data;
@@ -57,7 +57,8 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
   const trackBox = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   // A wheel over the track's padding or `+` scrolls the tabs too.
-  const { more, measure } = useScrollEdges(scroller, trackBox);
+  const { more, measure } = useScrollEdges(scroller);
+  useSidewaysWheel(scroller, trackBox);
   const actionsBox = useRef<HTMLDivElement>(null);
   const changedId = useId();
   const optionsId = useId();
@@ -304,8 +305,7 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
   };
 }
 
-// As tall as the search and menu buttons above them; a finger tall on a phone. A small button's height is set unlayered
-// in `index.css`.
+// As tall as the tab track beside them; a finger tall on a phone. A small button's height is set unlayered in `index.css`.
 const actionSize = "h-input! max-md:h-button-hit!";
 
 // A name cut off at the tab's width shows in full on hover.

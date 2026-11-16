@@ -159,6 +159,26 @@ test("an empty list says so", async () => {
   expect(await screen.findByRole("heading", { level: 1, name: "New organization" })).toBeDefined();
 });
 
+test.each([
+  ["on a desktop", window.innerWidth],
+  ["on a phone", 400],
+])("%s the list's title bar holds only its title, and New sits in the list's toolbar", async (_case, width) => {
+  const before = window.innerWidth;
+  window.innerWidth = width;
+  try {
+    window.history.replaceState(null, "", "/organizations");
+    render(<App />);
+    const bar = (await screen.findByRole("heading", { level: 1, name: "Organizations" })).closest("header") as HTMLElement;
+    const create = await screen.findByRole("link", { name: "New organization" });
+
+    expect(within(bar).queryAllByRole("link")).toEqual([]);
+    expect(within(bar).queryAllByRole("button")).toEqual([]);
+    expect(bar.contains(create)).toBe(false);
+  } finally {
+    window.innerWidth = before;
+  }
+});
+
 test("an unknown URL shows Page not found inside the shell, with a Go home link", async () => {
   window.history.replaceState(null, "", "/nope");
   render(<App />);
@@ -1856,7 +1876,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     expect(screen.getByText(count(3))).toBeDefined();
     expect(screen.getByRole("button", { name: "Filter" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Display" })).toBeDefined();
-    expect(document.querySelector("[data-filtered]")).toBeNull();
+    expect(within(screen.getByRole("list", { name: "Filters" })).queryAllByRole("listitem")).toEqual([]);
     expect(bands()).toEqual([]);
   });
 
@@ -1892,7 +1912,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 
     await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]));
     expect(box("Search").value).toBe("");
-    expect(document.querySelector("[data-filtered]")).toBeNull();
+    expect(within(screen.getByRole("list", { name: "Filters" })).queryAllByRole("listitem")).toEqual([]);
   });
 
   test("grouping by a multi select shows a record under each option it holds, while the count stays the number of records", async () => {

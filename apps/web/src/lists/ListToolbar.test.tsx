@@ -26,7 +26,19 @@ function Harness({ onChange, initial, ...props }: Given & { onChange: (patch: Pa
       onChange(patch);
       return { ...current, ...patch };
     });
-  return <ListToolbar fields={fields} state={state} onChange={change} context={context} matched={12} labels={organizationType.labels} loading={false} {...props} />;
+  return (
+    <ListToolbar
+      fields={fields}
+      state={state}
+      onChange={change}
+      context={context}
+      matched={12}
+      labels={organizationType.labels}
+      loading={false}
+      create={{ label: "New organization", to: "/organizations/new" }}
+      {...props}
+    />
+  );
 }
 
 function renderToolbar({ width = desktopWidth, ...props }: Given & { width?: number } = {}) {
@@ -72,27 +84,66 @@ test.each([
   expect(within(chips).getByRole("button", { name: "Kind: Employer" })).toBeDefined();
 });
 
-test("with no filters nothing marks the second row to show", async () => {
-  renderToolbar();
-  await screen.findByRole("button", { name: "Filter" });
-  expect(document.querySelector("[data-filtered], [data-slot=view-actions]")).toBeNull();
+const views = { tabs: <div role="tablist" aria-label="Views" />, actions: <button type="button">Reset changes</button> };
+
+const order = () => [...document.querySelectorAll("[role=tablist], textarea, button, a")].map((each) => each.getAttribute("aria-label") ?? each.textContent);
+
+// Each element's row: the toolbar's child that holds it.
+function rowsOf(elements: readonly HTMLElement[]) {
+  const rows = [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])];
+  return elements.map((element) => rows.findIndex((row) => row.contains(element)));
+}
+
+const parts = {
+  tabs: () => screen.getByRole("tablist", { name: "Views" }),
+  reset: () => screen.getByRole("button", { name: "Reset changes" }),
+  create: () => screen.getByRole("link", { name: "New organization" }),
+  search: () => screen.getByRole("textbox", { name: "Search" }),
+  filter: () => screen.getByRole("button", { name: "Filter, 1 active" }),
+  display: () => screen.getByRole("button", { name: "Display" }),
+  chip: () => screen.getByRole("button", { name: "Kind: Employer" }),
+  count: () => screen.getByText("12 organizations"),
+};
+
+test("on a desktop the first row holds the tabs, the view's Reset and Save, then New; the second search, Filter, Display and the count; the third the chips", async () => {
+  renderToolbar({ initial: { filters: [kindFilter] }, views });
+  await screen.findByRole("button", { name: "Kind: Employer" });
+
+  expect(order()).toEqual(["Views", "Reset changes", "New organization", "Search", "Filter, 1 active", "Display", "Kind: Employer", "Remove Kind filter"]);
+  const { tabs, reset, create, search, filter, display, count, chip } = parts;
+  expect(rowsOf([tabs(), reset(), create(), search(), filter(), display(), count(), chip()])).toEqual([0, 0, 0, 1, 1, 1, 1, 2]);
 });
 
-test("a change without filters shows Add filter beside the view's Reset and Save", async () => {
-  renderToolbar({ views: { tabs: <div role="tablist" aria-label="Views" />, actions: <button type="button">Reset changes</button> } });
-  await screen.findByRole("button", { name: "Reset changes" });
-  const order = [...document.querySelectorAll("button")].map((each) => each.getAttribute("aria-label") ?? each.textContent);
-  expect(order.slice(order.indexOf("Display") + 1)).toEqual(["Add filter", "Reset changes"]);
+test("on a phone the rows are the tabs; search, Filter, Display and New; the chips; then the count with Reset and Save", async () => {
+  renderToolbar({ width: 400, initial: { filters: [kindFilter] }, views });
+  await screen.findByRole("button", { name: "Kind: Employer" });
+
+  expect(order()).toEqual(["Views", "Search", "Filter, 1 active", "Display", "New organization", "Kind: Employer", "Remove Kind filter", "Reset changes"]);
+  const { tabs, reset, create, search, filter, display, count, chip } = parts;
+  expect(rowsOf([tabs(), search(), filter(), display(), create(), chip(), count(), reset()])).toEqual([0, 1, 1, 1, 1, 2, 3, 3]);
 });
 
-test("the view tabs lead the first row, and the view's Reset and Save end the second, after the chips and Add filter", async () => {
-  renderToolbar({
-    initial: { filters: [kindFilter] },
-    views: { tabs: <div role="tablist" aria-label="Views" />, actions: <button type="button">Reset changes</button> },
-  });
-  await screen.findByRole("button", { name: "Add filter" });
-  const order = [...document.querySelectorAll("[role=tablist], textarea, button")].map((each) => each.getAttribute("aria-label") ?? each.textContent);
-  expect(order).toEqual(["Views", "Search", "Filter, 1 active", "Display", "Kind: Employer", "Remove Kind filter", "Add filter", "Reset changes"]);
+test.each([
+  ["on a desktop", desktopWidth, "sm"],
+  ["on a phone", 400, "icon"],
+])("%s New is a filled button linking to the new record's page", async (_case, width, size) => {
+  renderToolbar({ width });
+  const create = await screen.findByRole("link", { name: "New organization" });
+  expect(create.getAttribute("href")).toBe("/organizations/new");
+  expect(create.dataset.variant).toBe("default");
+  expect(create.dataset.size).toBe(size);
+});
+
+test.each([
+  ["on a desktop", desktopWidth],
+  ["on a phone", 400],
+])("%s the Filter button is the one way to add a filter, and the count shows", async (_case, width) => {
+  renderToolbar({ width, initial: { filters: [kindFilter] } });
+  await screen.findByRole("button", { name: "Kind: Employer" });
+
+  expect(screen.queryByRole("button", { name: "Add filter" })).toBeNull();
+  expect(screen.getAllByRole("button", { name: /^Filter/ })).toHaveLength(1);
+  expect(screen.getByText("12 organizations").closest(".sr-only")).toBeNull();
 });
 
 test("on a phone the Display sheet holds the Sort and Group boxes and the columns, and a group choice goes back to it", async () => {

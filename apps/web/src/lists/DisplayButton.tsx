@@ -51,17 +51,9 @@ export function DisplayButton({ touch, disabled, ...controls }: DisplayProps) {
   );
 
   // On a desktop opening focuses the popover itself (the panel has no search or list for `PickerSurface` to start on),
-  // so Tab walks it from the top. As wide as the Filter menu beside it, and kept inside the toolbar's right edge.
+  // so Tab walks it from the top. As wide as the Filter menu beside it.
   return (
-    <PickerSurface
-      open={open && !disabled}
-      onOpenChange={setOpen}
-      title="Display"
-      slot="toolbar-menu"
-      className="w-filter-menu"
-      align="end"
-      trigger={trigger}
-    >
+    <PickerSurface open={open && !disabled} onOpenChange={setOpen} title="Display" slot="toolbar-menu" className="w-filter-menu" trigger={trigger}>
       {(inSheet) =>
         inSheet ? (
           // Not a flex box, so nothing in it shrinks to scroll on its own: the sheet scrolls the panel as one.

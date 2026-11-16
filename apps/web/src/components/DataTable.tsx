@@ -2,7 +2,7 @@ import type { ListGroup, ListSort, SortDirection } from "@jobtracker/shared";
 import { type ColumnDef, type RowData, tableFeatures, useTable } from "@tanstack/react-table";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon, type LucideIcon } from "lucide-react";
-import { Fragment, type MouseEvent, type ReactNode, useId, useMemo } from "react";
+import { Fragment, type MouseEvent, type ReactNode, type UIEvent, useId, useMemo, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ import { useBelow } from "../hooks/use-below";
 import { ColorDot } from "../option-lists/OptionBadge";
 import type { LoadingQuery } from "../api/query-client";
 import { Loaded } from "./LoadError";
+import { scrollEdges } from "./scroll-edges";
 
 export interface DataTableColumn<Row> {
   id: string;
@@ -42,7 +43,9 @@ export interface DataTableProps<Row> {
   onSort?: (column: string) => void;
 }
 
-const line = "h-line truncate leading-(--spacing-line)";
+const oneLine = "h-line leading-(--spacing-line)";
+
+const oneLineClipped = cn(oneLine, "truncate");
 
 const stackedSecondary = 3;
 
@@ -54,14 +57,24 @@ const features = tableFeatures({});
 export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, toolbar, sort, onSort }: DataTableProps<Row>) {
   const stacked = useBelow("md");
   const primary = columns.find((column) => column.primary) ?? columns[0];
+  const [more, setMore] = useState("");
+  const scrolled = (event: UIEvent<HTMLElement>) => {
+    const box = event.target as HTMLElement;
+    if (box.dataset.slot === "table-container") setMore(scrollEdges(box));
+  };
 
   return (
     // From `md` the list fills the page's frame and the table scrolls inside it both ways, so its sideways scrollbar
     // is on screen whatever the list's length; on a phone the page scrolls.
     <div className="flex flex-col md:min-h-0 md:flex-1">
       {toolbar && <div className="border-b px-page">{toolbar}</div>}
-      {/* The scroll padding keeps a row that takes focus clear of the sticky header row. */}
-      <div className="md:flex md:min-h-0 md:flex-1 md:flex-col *:data-[slot=table-container]:scroll-pt-table-head">
+      {/* The scroll padding keeps a row that takes focus clear of the sticky header row. `data-more` draws the
+          pinned title column's edge (`index.css`); scroll does not bubble, so it is caught on the way down. */}
+      <div
+        data-more={more || undefined}
+        onScrollCapture={scrolled}
+        className="md:flex md:min-h-0 md:flex-1 md:flex-col *:data-[slot=table-container]:scroll-pt-table-head"
+      >
         <Loaded
           query={groups}
           title={errorTitle}
@@ -126,6 +139,10 @@ const cellPadding = "px-cell-x first:pl-page last:pr-page";
 
 const band = "h-table-head bg-panel-tint";
 
+// The title column stays at the left while the table scrolls sideways, above the cells passing under it; the header's
+// title cell sits above both (`index.css` gives it the row's opaque fill and its edge).
+const pinned = "sticky left-0 z-1";
+
 // Named by both parts through their ids, so the count is read with a space before it however the parts are laid out.
 function groupName(id: string) {
   return `${id}-label ${id}-count`;
@@ -150,6 +167,8 @@ interface TableRowsProps<Row> extends RowsProps<Row> {
   onSort: ((column: string) => void) | undefined;
 }
 
+const titleOf = (content: ReactNode) => (typeof content === "string" ? content : undefined);
+
 function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, sort, onSort }: TableRowsProps<Row>) {
   const definitions = useMemo<ColumnDef<typeof features, Row>[]>(
     () =>
@@ -158,7 +177,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLi
         header: column.header,
         cell: ({ row }) =>
           column === primary ? (
-            <Link to={rowLink(row.original)} className="block truncate text-row-title leading-(--spacing-line) underline-offset-4 hover:underline">
+            <Link to={rowLink(row.original)} title={titleOf(column.cell(row.original))} className="block truncate text-row-title leading-(--spacing-line) underline-offset-4 hover:underline">
               {column.cell(row.original)}
             </Link>
           ) : (
@@ -174,6 +193,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLi
   const openRow = useOpenRow(rowLink);
   const minWidth = columns.reduce((sum, column) => sum + column.minWidth, 0);
   const id = useId();
+  const isTitle = (columnId: string) => columnId === primary?.id;
 
   return (
     // Fixed layout with each column's share as a percentage: widths come from the columns, never the content.
@@ -188,14 +208,18 @@ function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLi
           <TableRow key={group.id} className="hover:bg-transparent">
             {group.headers.map((header) => {
               const column = columns.find(({ id }) => id === header.column.id);
-              const sorted = column?.sortable && onSort && sort?.field === column.id ? sortDirectionFaces[sort.direction] : undefined;
+              const title = isTitle(header.column.id);
+              const sortable = column?.sortable && onSort;
+              const sorted = sortable && sort?.field === column.id ? sortDirectionFaces[sort.direction] : undefined;
               return (
                 <TableHead
                   key={header.id}
                   aria-sort={sorted?.word}
-                  className={cn("h-table-head truncate text-field-label text-faint shadow-table-head", cellPadding)}
+                  data-pinned={title || undefined}
+                  // The button truncates its own label, so the cell does not clip the button's focus ring.
+                  className={cn("h-table-head text-field-label text-faint shadow-table-head", !sortable && "truncate", cellPadding, title && pinned)}
                 >
-                  {column?.sortable && onSort ? (
+                  {sortable ? (
                     <button
                       type="button"
                       onClick={() => onSort(column.id)}
@@ -234,13 +258,17 @@ function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLi
             return (
               row && (
                 <TableRow key={row.id} data-row className="h-table-row cursor-pointer" {...openRow(original)}>
-                  {row.getAllCells().map((cell) => (
-                    <TableCell key={cell.id} className={cn("py-0 text-body", cellPadding)}>
-                      <div className={line}>
-                        <table.FlexRender cell={cell} />
-                      </div>
-                    </TableCell>
-                  ))}
+                  {row.getAllCells().map((cell) => {
+                    const title = isTitle(cell.column.id);
+                    return (
+                      <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", cellPadding, title && pinned)}>
+                        {/* The title link truncates itself, so its focus ring is not clipped. */}
+                        <div className={title ? oneLine : oneLineClipped}>
+                          <table.FlexRender cell={cell} />
+                        </div>
+                      </TableCell>
+                    );
+                  })}
                 </TableRow>
               )
             );

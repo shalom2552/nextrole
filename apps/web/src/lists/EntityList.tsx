@@ -109,6 +109,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
           loading={!data || waiting}
           searchRef={searchBox}
           views={viewTabs}
+          create={{ label: newLabel(builtIn), to: newPath(builtIn) }}
         />
       }
       empty={

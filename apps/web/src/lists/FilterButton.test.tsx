@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import { FilterButton } from "./FilterMenu";
+import { FilterButton } from "./FilterButton";
 import { fields, ids, manyFields, renderControls } from "./filter-fixtures";
 
 const desktopWidth = window.innerWidth;

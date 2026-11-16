@@ -1,14 +1,14 @@
 import type { ListField, ListFilter } from "@jobtracker/shared";
-import { PlusIcon, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { follows, PickerSurface, tabStops } from "../components/picker/PickerSurface";
-import { useScrollEdges } from "../components/scroll-edges";
+import { useScrollEdges, useSidewaysWheel } from "../components/scroll-edges";
 import { focusFirst } from "../components/return-focus";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { dropFilter } from "./filter-editors/filter-change";
 import { filterCondition } from "./filter-editors/filter-ui";
-import { FilterEditor, FilterMenu } from "./FilterMenu";
+import { FilterEditor } from "./FilterButton";
 import type { ListControls } from "./list-controls";
 
 interface Chip {
@@ -29,8 +29,7 @@ function stopBefore(node: HTMLElement | null): HTMLElement | null {
   return tabStops(document.body).findLast((stop) => !node.contains(stop) && follows(stop, node)) ?? null;
 }
 
-// It should stay mounted: it is what moves focus on when the last chip leaves. With no chips it holds only Add filter, and
-// is marked `data-filtered` while it holds any, which shows the toolbar's row.
+// It should stay mounted: it is what moves focus on when the last chip leaves.
 export function FilterChips(controls: ListControls) {
   const { fields, state, onChange, context } = controls;
   const [editing, setEditing] = useState<{ field: string; at: number } | null>(null);
@@ -69,18 +68,18 @@ export function FilterChips(controls: ListControls) {
   }
 
   const { more, measure } = useScrollEdges(root);
+  useSidewaysWheel(root);
 
   return (
     // A phone scrolls the chips inside their row, never the page; the row is a tap tall so their tap areas fit in it. From
-    // `md` the chips wrap. Add filter ends the row as its last item, so it scrolls and wraps with the chips.
+    // `md` they wrap onto more lines.
     <ul
       ref={root}
       aria-label="Filters"
       data-slot="filter-chips"
-      data-filtered={chips.length > 0 || undefined}
       data-more={more}
       onScroll={measure}
-      className="flex min-w-0 items-center gap-chips max-md:min-h-button-hit max-md:scroll-fade max-md:overflow-x-auto md:flex-wrap"
+      className="flex min-w-0 items-center gap-chips max-md:gap-buttons empty:hidden max-md:min-h-button-hit max-md:scroll-fade max-md:overflow-x-auto md:flex-wrap"
     >
       {chips.map((chip, at) => {
         const condition = chip.filter && filterCondition(chip.filter, chip.field, context);
@@ -146,17 +145,6 @@ export function FilterChips(controls: ListControls) {
           </li>
         );
       })}
-      <li className="flex shrink-0">
-        <FilterMenu
-          {...controls}
-          trigger={
-            <Button variant="ghost" size="sm" aria-label="Add filter" className="shrink-0">
-              <PlusIcon aria-hidden />
-              Filter
-            </Button>
-          }
-        />
-      </li>
     </ul>
   );
 }

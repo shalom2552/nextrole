@@ -1,6 +1,6 @@
 import type { FilterOf, FilterType, ListField, ListFilter } from "@jobtracker/shared";
 import { FunnelIcon } from "lucide-react";
-import { type ReactElement, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CommandItem } from "@/components/ui/command";
 import { IconButton } from "../components/IconButton";
@@ -15,29 +15,14 @@ import type { ListControls } from "./list-controls";
 
 const title = "Filter";
 
-interface FilterMenuProps extends ListControls {
-  trigger: ReactElement;
-  disabled?: boolean;
-  align?: "start" | "end";
-}
-
-// The filterable fields in a popover on a desktop, a sheet on a phone, opened by the toolbar's Filter button or the
-// chips' Add filter.
-export function FilterMenu({ trigger, disabled = false, align, ...controls }: FilterMenuProps) {
-  const [open, setOpen] = useState(false);
-  return (
-    <PickerSurface open={open && !disabled} onOpenChange={setOpen} title={title} trigger={trigger} slot="toolbar-menu" className="w-filter-menu" align={align}>
-      {(inSheet) => <FilterBody {...controls} touch={inSheet} />}
-    </PickerSurface>
-  );
-}
-
 interface FilterButtonProps extends ListControls {
   touch: boolean;
   disabled: boolean;
 }
 
+// The filterable fields in a popover on a desktop, a sheet on a phone.
 export function FilterButton({ touch, disabled, ...controls }: FilterButtonProps) {
+  const [open, setOpen] = useState(false);
   const count = controls.state.filters.length;
   // Holds the visible text, so a voice command naming what shows still finds the button.
   const name = count === 0 ? title : `${title}, ${count} active`;
@@ -63,8 +48,11 @@ export function FilterButton({ touch, disabled, ...controls }: FilterButtonProps
       {badge}
     </Button>
   );
-  // Its popover keeps inside the toolbar's right edge, clear of Reset and Save below.
-  return <FilterMenu {...controls} trigger={trigger} disabled={disabled} align="end" />;
+  return (
+    <PickerSurface open={open && !disabled} onOpenChange={setOpen} title={title} trigger={trigger} slot="toolbar-menu" className="w-filter-menu">
+      {(inSheet) => <FilterBody {...controls} touch={inSheet} />}
+    </PickerSurface>
+  );
 }
 
 interface FilterEditorProps {

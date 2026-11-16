@@ -28,10 +28,7 @@ function renderChips(filters: ListFilter[]) {
   );
 }
 
-const chips = () =>
-  within(screen.getByRole("list", { name: "Filters" }))
-    .getAllByRole("listitem")
-    .filter((item) => item.querySelector("[data-chip-edit]"));
+const chips = () => within(screen.getByRole("list", { name: "Filters" })).getAllByRole("listitem");
 
 test("each filter is a chip that says what it keeps, in the order the filters were added", async () => {
   renderChips([headcount, stage, remote]);
@@ -68,11 +65,10 @@ test.each(["Pacific/Kiritimati", "Pacific/Pago_Pago"])("a filter day reads as it
   expect(await chipText({ field: ids.founded, type: "date", op: "after", date: "2024-03-10" })).toMatch(/Mar 10, 2024$/);
 });
 
-test("no filters: the row holds only Add filter and is not marked as filtered, which keeps the toolbar's row hidden", async () => {
+test("no filters: the row holds nothing", async () => {
   renderChips([]);
   const list = await screen.findByRole("list", { name: "Filters" });
-  expect(within(list).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Add filter"]);
-  expect(list.hasAttribute("data-filtered")).toBe(false);
+  expect(list.childElementCount).toBe(0);
 });
 
 test("× removes its filter, and focus moves to the chip now in its place", async () => {
@@ -92,19 +88,6 @@ test("removing the last chip sends focus to the control before the row", async (
   fireEvent.click(remove);
 
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Before" })));
-});
-
-test("Add filter ends the row and opens the Filter menu's fields, where a field adds its filter", async () => {
-  const list = renderChips([remote]);
-  const add = await screen.findByRole("button", { name: "Add filter" });
-  expect(screen.getAllByRole("listitem").at(-1)?.contains(add)).toBe(true);
-  expect(screen.queryByRole("button", { name: /^Clear/ })).toBeNull();
-  fireEvent.click(add);
-
-  const menu = await screen.findByRole("dialog", { name: "Filter" });
-  fireEvent.click(within(within(menu).getByRole("listbox", { name: "Filter by" })).getByRole("option", { name: "Stage" }));
-  fireEvent.click(within(menu).getByRole("option", { name: "Seed" }));
-  expect(list.filters()).toEqual([remote, { field: ids.stage, type: "options", ids: [ids.seed] }]);
 });
 
 test("pressing a chip opens its filter's editor, where a change applies and keeps the chip's place", async () => {

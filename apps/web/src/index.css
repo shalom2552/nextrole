@@ -247,6 +247,8 @@
     /* The line under the header row. A drawn line, not a border: a collapsed border stays behind when the sticky header
        row moves. */
     --shadow-table-head: inset 0 -1px 0 var(--border);
+    /* The pinned title column's right edge while the table is scrolled sideways, drawn for the same reason. */
+    --shadow-pin-edge: inset -1px 0 0 var(--border);
     --spacing-table-row: 2.5rem;
     --spacing-cell-x: 0.75rem;
     --spacing-sort-arrow: 0.75rem;
@@ -935,14 +937,32 @@
 }
 
 /* A body row's hover fill is the shared row hover, not the generated half-strength muted, which is near invisible on
-   dark. Unlayered, so it wins over the generated row's classes; a selected row keeps its own fill. */
+   dark. Unlayered, so it wins over the generated row's classes; a selected row keeps its own fill. Set as `--row-fill`,
+   which the pinned title cell reads too. */
 tbody [data-slot="table-row"]:not([data-state="selected"]):has([aria-expanded="true"]) {
-    background-color: var(--row-hover);
+    --row-fill: var(--row-hover);
 }
 @media (hover: hover) {
     tbody [data-slot="table-row"]:not([data-state="selected"]):hover {
-        background-color: var(--row-hover);
+        --row-fill: var(--row-hover);
     }
+}
+tbody [data-slot="table-row"]:not([data-state="selected"]) {
+    background-color: var(--row-fill);
+}
+
+/* The pinned title column (`DataTable`) is opaque, so cells scrolling under it never show through: the page's fill,
+   with the row's see-through hover fill laid over it. Its edge line shows only while the table is scrolled sideways
+   (`data-more` on the table's frame). */
+[data-pinned] {
+    background-color: var(--background);
+    background-image: linear-gradient(var(--row-fill), var(--row-fill));
+}
+[data-more~="start"] [data-pinned] {
+    box-shadow: var(--shadow-pin-edge);
+}
+[data-more~="start"] th[data-pinned] {
+    box-shadow: var(--shadow-table-head), var(--shadow-pin-edge);
 }
 
 /* A checkbox is a bordered square that fills with the accent when checked, and a switch a pill whose knob slides; both

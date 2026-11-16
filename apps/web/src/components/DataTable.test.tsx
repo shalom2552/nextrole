@@ -79,6 +79,7 @@ test("a row per record, a column per column, the primary cell links to the recor
   ]);
   expect(within(rows[1] as HTMLElement).getByRole("link").getAttribute("href")).toBe("/people/p1");
   expect(within(rows[1] as HTMLElement).getByRole("link").textContent).toBe("Ada");
+  expect(within(rows[1] as HTMLElement).getByRole("link").getAttribute("title")).toBe("Ada");
 });
 
 test("columns share the table's width in proportion to their minimums; it scrolls only below their sum", async () => {
@@ -87,6 +88,31 @@ test("columns share the table's width in proportion to their minimums; it scroll
   const table = await screen.findByRole("table");
   expect(table.style.minWidth).toBe("500px");
   expect([...table.querySelectorAll("col")].map((col) => col.style.width)).toEqual(["40%", "20%", "20%", "20%"]);
+});
+
+test("the title column's header and cells are pinned, in groups too; no other cell is", async () => {
+  renderTable({ groups: loaded(teams) });
+
+  const table = await screen.findByRole("table");
+  const pinned = [...table.querySelectorAll("[data-pinned]")].map((cell) => cell.textContent);
+  expect(pinned).toEqual(["Name", "Grace", "Ada", "Grace"]);
+  expect([...table.querySelectorAll("[data-pinned]")].every((cell) => cell.matches("th:first-child, td:first-child"))).toBe(true);
+});
+
+test("the table says when it is scrolled sideways, so the pinned column draws its edge only then", async () => {
+  renderTable();
+
+  const container = (await screen.findByRole("table")).parentElement as HTMLElement;
+  const frame = container.parentElement as HTMLElement;
+  const scrollTo = (left: number) => {
+    Object.defineProperty(container, "scrollLeft", { configurable: true, value: left });
+    fireEvent.scroll(container);
+  };
+  expect(frame.dataset.more).toBeUndefined();
+  scrollTo(40);
+  expect(frame.dataset.more).toContain("start");
+  scrollTo(0);
+  expect(frame.dataset.more ?? "").not.toContain("start");
 });
 
 test("a click anywhere on a row opens it", async () => {

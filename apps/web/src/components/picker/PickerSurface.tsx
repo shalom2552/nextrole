@@ -20,12 +20,10 @@ interface PickerSurfaceProps {
   trigger: ReactElement;
   slot: string;
   className?: string;
-  // Which edge of the popover lines up with the trigger's; a trigger at a row's right end takes "end".
-  align?: "start" | "end";
   children: (inSheet: boolean) => ReactNode;
 }
 
-export function PickerSurface({ open, onOpenChange, title, trigger, slot, className, align = "start", children }: PickerSurfaceProps) {
+export function PickerSurface({ open, onOpenChange, title, trigger, slot, className, children }: PickerSurfaceProps) {
   const { sheet, touch } = usePickerSheet();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
@@ -53,7 +51,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, classN
       <PopoverContent
         data-slot={slot}
         aria-label={title}
-        align={align}
+        align="start"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           // On touch the keyboard stays down until the user taps the search. Else the search or the first input takes
