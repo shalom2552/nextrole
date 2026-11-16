@@ -207,6 +207,20 @@ test("changes older than 24 hours are dropped, newer ones are kept", async () =>
   expect(await journal.undo(changeId(recent))).toMatchObject({ ok: true });
 });
 
+test("a write leaves an expired change an undo holds for the next write, instead of waiting on it", async () => {
+  const old = await journal.record("Created Acme", (tx) => tx.insert(orgs).values({ name: "Acme" }));
+  await backdate(changeId(old), 25);
+
+  const written = await db.transaction(async (tx) => {
+    await tx.select().from(changes).where(eq(changes.id, changeId(old))).for("update");
+    return journal.record("Created Initech", (write) => write.insert(orgs).values({ name: "Initech" }));
+  });
+
+  expect(written.change).not.toBeNull();
+  await journal.record("Created Globex", (tx) => tx.insert(orgs).values({ name: "Globex" }));
+  expect(await db.select().from(changes).where(eq(changes.id, changeId(old)))).toEqual([]);
+});
+
 test("a change past 24 hours cannot be undone, even before it is dropped", async () => {
   const old = await journal.record("Created Acme", (tx) => tx.insert(orgs).values({ name: "Acme" }));
   await backdate(changeId(old), 25);

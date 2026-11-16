@@ -321,3 +321,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: writes locked several rows of one table in different orders (field position, Palette position, storage order), so two could each hold a row the other wanted next.
 - Fix: every locking read of several rows orders by id (`readDefinitions`, `reorder`, `save`, `paletteIds`, `holdOptions`, `Relations.hold`).
+
+## B65 A save made while an undo of a change just under a day old ran could deadlock with it
+Date: 2026-11-16 · Status: fixed
+- Cause: a write drops expired changes last, after its own locks, and an undo locks its change's row first.
+- Fix: the cleanup skips a change row an undo holds (`record`, `apps/api/src/journal/journal.ts`).

@@ -1,5 +1,5 @@
 import { type ChangeSummary, isUuid, moveLabel, type Written } from "@jobtracker/shared";
-import { and, asc, count, desc, eq, gt, gte, isNull, lt, max, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, max, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
@@ -263,7 +263,10 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
         const data = await write(tx);
         await setLocal(tx, changeIdSetting, "");
 
-        await tx.delete(changes).where(lt(changes.createdAt, retentionStart()));
+        // An undo locks its change before anything else, so waiting on one here, last, would be a deadlock; the next
+        // write drops it.
+        const expired = tx.select({ id: changes.id }).from(changes).where(lt(changes.createdAt, retentionStart())).for("update", { skipLocked: true });
+        await tx.delete(changes).where(inArray(changes.id, expired));
         const [written] = await tx.select({ rows: count() }).from(changeRows).where(eq(changeRows.changeId, change.id));
         if (!written?.rows) {
           await tx.delete(changes).where(eq(changes.id, change.id));
