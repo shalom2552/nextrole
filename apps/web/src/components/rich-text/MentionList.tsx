@@ -7,7 +7,8 @@ import { Command, CommandList } from "@/components/ui/command";
 import { useBelow } from "../../hooks/use-below";
 import { type RecordHit, useRecordSearch } from "../../search/api";
 import { HitRow, hitValue } from "../../search/HitRow";
-import { pickerItem } from "../picker/PickerMenu";
+import { loadFailure } from "../../api/query-client";
+import { PickerError, pickerItem } from "../picker/PickerMenu";
 import { pageGutter } from "../picker/PickerSurface";
 
 
@@ -55,7 +56,9 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
     },
   }));
 
-  if (hits.length === 0) return null;
+  // No match shows nothing, as typing on past an @ is normal; a failed search says so, so it never reads as none.
+  const failure = found.current ? null : loadFailure(found);
+  if (hits.length === 0 && !failure) return null;
   return (
     <Command
       shouldFilter={false}
@@ -66,6 +69,7 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
       onMouseDown={(event) => event.preventDefault()}
       className="h-auto w-relation-picker rounded-menu! p-menu-pad text-body shadow-md"
     >
+      {failure && <PickerError error={failure} fallback="Couldn't search." />}
       <CommandList className="max-h-picker-list scroll-py-0">
         {hits.map((hit) => (
           <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} className={pickerItem(touch)} onSelect={() => pick(hit)} />

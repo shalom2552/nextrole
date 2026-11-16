@@ -5,6 +5,7 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter, Router
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
+import { createQueryClient } from "../../api/query-client";
 import { fakeEntitiesApi, testRecord } from "../../entities/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../../option-lists/fake-api";
 import { RichTextEditor } from "./RichTextEditor";
@@ -157,7 +158,7 @@ function renderMentionable(recordId?: string) {
   const root = createRootRoute({ component: () => <RichTextEditor label="Notes" recordId={recordId} value={null} onChange={onChange} /> });
   const router = createRouter({ routeTree: root, history: createMemoryHistory() });
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
@@ -188,6 +189,15 @@ test("typing @ and a name lists matching records and Enter inserts a mention", a
   expect(mention).toMatchObject({ type: "mention", attrs: { id: testId(1), type: "organizations", label: "Acme" } });
   expect(onChange.mock.lastCall?.[0].content[0].content[2]).toEqual({ type: "text", text: " " });
   expect(screen.queryByRole("option")).toBeNull();
+});
+
+test("a search that fails says so in the list instead of showing nothing", async () => {
+  renderMentionable();
+  vi.stubGlobal("fetch", async () => Response.json({ message: "The server is busy." }, { status: 500 }));
+
+  await typeInNotes("@a");
+
+  expect((await screen.findByRole("alert")).textContent).toBe("The server is busy.");
 });
 
 test("@ alone lists records by title", async () => {
