@@ -1,4 +1,4 @@
-import { changeLabel, listName, type Option, type OptionListDefinition, type OptionListSave, type UserOptionList, userListDefinition } from "@jobtracker/shared";
+import { changeLabel, listName, listTitleTaken, type Option, type OptionListDefinition, type OptionListSave, type UserOptionList, userListDefinition } from "@jobtracker/shared";
 import { type Mock, vi } from "vitest";
 
 export function testId(n: number): string {
@@ -51,24 +51,26 @@ export function fakeOptionListsApi(
     if (url === "/api/option-lists" && method === "POST") {
       const { title } = JSON.parse(String(init?.body));
       if ([...definitions, ...userLists.map(userListDefinition)].some((list) => list.title.toLowerCase() === title.toLowerCase())) {
-        return Response.json({ message: "A list with this name exists." }, { status: 409 });
+        return Response.json({ message: listTitleTaken }, { status: 409 });
       }
       const created: UserOptionList = { id: testId(nextId++), title };
       userLists.push(created);
       lists[created.id] = [];
-      return Response.json({ data: created, change: change(`Added list “${title}”`) });
+      return Response.json({ data: created, change: change(changeLabel.added("list", title)) });
     }
 
     const listMatch = url.match(/^\/api\/option-lists\/([^/]+)$/);
     const userList = userLists.find((list) => list.id === listMatch?.[1]);
     if (userList && method === "PATCH") {
+      const was = userList.title;
       Object.assign(userList, JSON.parse(String(init?.body)));
-      return Response.json({ data: userList, change: change(`Edited list “${userList.title}”`) });
+      const label = userList.title !== was ? changeLabel.renamed(was, userList.title) : changeLabel.edited("list", was);
+      return Response.json({ data: userList, change: change(label) });
     }
     if (userList && method === "DELETE") {
       if (refusal.refuseDelete) return Response.json({ message: refusal.refuseDelete }, { status: 409 });
       userLists.splice(userLists.indexOf(userList), 1);
-      return Response.json({ data: userList, change: change(`Deleted list “${userList.title}”`) });
+      return Response.json({ data: userList, change: change(changeLabel.deleted("list", userList.title)) });
     }
     const definition = userList ? userListDefinition(userList) : definitions.find((list) => list.slug === listMatch?.[1]);
     if (!listMatch || !definition) return Response.json({ message: "not found" }, { status: 404 });
@@ -78,6 +80,10 @@ export function fakeOptionListsApi(
     if (method === "GET") return Response.json(current);
     if (method === "POST") {
       const { name } = JSON.parse(String(init?.body));
+      if (current.some((option) => option.name.toLowerCase() === String(name).toLowerCase())) {
+        const singular = definition.labels.singular.toLowerCase();
+        return Response.json({ message: `${/^[aeiou]/.test(singular) ? "An" : "A"} ${singular} named “${name}” exists.` }, { status: 409 });
+      }
       const palette = lists.palette ?? [];
       const option: Option = {
         id: testId(nextId++),

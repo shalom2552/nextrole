@@ -107,10 +107,8 @@ export function useOptionListDraft(definition: OptionListDefinition) {
 
   function add(input: string): Promise<string | null> {
     const name = parseOptionName(definition, { name: input });
+    // A name the list holds is refused by the api, in its words.
     if (!name.ok) return Promise.resolve(name.message);
-    if (rows.some((row) => row.name.toLowerCase() === name.value.toLowerCase())) {
-      return Promise.resolve(`A ${definition.labels.singular.toLowerCase()} named “${name.value}” exists.`);
-    }
     const row: OptionRow = { id: `adding-${nextKey.current + 1}`, name: name.value, position: rows.length, color: "", extras: {}, adding: true };
     return enqueue(
       (current) => [...current, row],

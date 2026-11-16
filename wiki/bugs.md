@@ -391,3 +391,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the error sat inside its fact, so the fact was as wide as the sentence.
 - Fix: from `md` the facts row lays out the controls itself and every fact's error takes a line under the whole row (`record-facts` in `apps/web/src/index.css`).
+
+## B79 The delete-option prompt said "Choose a option", and the web restated the api's duplicate-name refusal
+Date: 2026-11-16 · Status: fixed
+- Cause: a noun was spliced after a fixed "a"; the web checked duplicate names itself with its own copy of the api's sentence, against "the client checks only what the server cannot".
+- Fix: the prompt says "Choose one"; a duplicate name is refused by the api alone, in its words (`useOptionListDraft`). The web's option list fake now words changes as the api does.

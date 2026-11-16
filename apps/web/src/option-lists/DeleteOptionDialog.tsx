@@ -26,7 +26,7 @@ interface DeleteOptionDialogProps {
 const clearValue = "clear";
 
 export function DeleteOptionDialog({ definition, name, usages, clearable, candidates, onConfirm, onCancel }: DeleteOptionDialogProps) {
-  const [chosen, setChosen] = useState<string>();
+  const [chosen, setChosen] = useState("");
   const singular = definition.labels.singular.toLowerCase();
   const hasChoice = candidates.length > 0 || clearable;
   const one = usages === 1;
@@ -50,7 +50,7 @@ export function DeleteOptionDialog({ definition, name, usages, clearable, candid
       {hasChoice && (
         <Select value={chosen} onValueChange={setChosen}>
           <SelectTrigger aria-label="Replacement" className="mt-confirm-gap w-full">
-            <SelectValue placeholder={`Choose a ${singular}`} />
+            <SelectValue placeholder="Choose one" />
           </SelectTrigger>
           <SelectContent position="popper" align="start" className="[--select-min:0px]">
             {clearable && (
