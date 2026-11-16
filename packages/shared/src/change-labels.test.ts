@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { changeLabel, listName } from "./change-labels.js";
+import { changeLabel, listName, moveLabel } from "./change-labels.js";
 import type { CustomFieldDefinition } from "./fields/custom-fields.js";
 
 test("a label leads with the thing, then what happened to it", () => {
@@ -41,4 +41,69 @@ test("a list save is named by the one thing it changed", () => {
   expect(save([haifa, telAviv, { name: "Eilat", color: "red" }])).toMatch(/^“Eilat” added/);
   expect(save([telAviv], ["a"])).toMatch(/^Location “Haifa”.* deleted/);
   expect(save([{ ...telAviv, name: "Jaffa" }, { ...haifa, name: "Akko" }])).toMatch(/^Locations edited/);
+});
+
+test("each label names its thing in quotes and says what happened", () => {
+  expect(changeLabel.edited("contact", "Amit Levi")).toMatch(/^Contact “Amit Levi” .*edited/);
+  expect(changeLabel.deletedCount(3, "contacts")).toMatch(/^3 contacts /);
+  expect(changeLabel.linked("Amit Levi", "Acme")).toMatch(/^“Amit Levi” linked .*“Acme”/);
+  expect(changeLabel.unlinked("Amit Levi", "Acme")).toMatch(/^“Amit Levi” unlinked .*“Acme”/);
+  expect(changeLabel.linkChanged("role", "Amit Levi", "Acme")).toMatch(/^Role of “Amit Levi” .*“Acme”/);
+});
+
+test("a field's setting is named with its new value in the user's words", () => {
+  const base = { id: "f", entityType: "organizations", label: "Score", position: 0, showInTable: false } as const;
+  const noList = () => undefined;
+  const score: CustomFieldDefinition = { ...base, kind: "number", min: null, max: 5 };
+  expect(changeLabel.fieldPatched(score, { ...score, max: 10 }, noList)).toMatch(/^“Score”: Max 10/);
+  expect(changeLabel.fieldPatched(score, { ...score, max: null }, noList)).toMatch(/^“Score”: Max none/);
+
+  const link: CustomFieldDefinition = { ...base, label: "Referrer", kind: "relation", target: "contacts", several: false };
+  expect(changeLabel.fieldPatched(link, { ...link, target: "organizations" }, noList)).toMatch(/^“Referrer”: Links to Organizations/);
+
+  const list: CustomFieldDefinition = { ...base, label: "Office", kind: "list", list: "roles", several: false };
+  expect(changeLabel.fieldPatched(list, { ...list, list: "locations" }, noList)).toMatch(/: List Locations$/);
+  expect(changeLabel.fieldPatched(list, { ...list, list: { new: "Offices" } }, noList)).toMatch(/: List “Offices”$/);
+  const unknown = "0190a1b2-0000-7000-8000-000000000009";
+  expect(changeLabel.fieldPatched(list, { ...list, list: unknown }, noList)).toMatch(new RegExp(`: List “${unknown}”$`));
+});
+
+test("a field's patch that changes no named setting reads as the field edited", () => {
+  const field: CustomFieldDefinition = { id: "f", entityType: "organizations", label: "Motto", position: 0, showInTable: false, kind: "text" };
+
+  expect(changeLabel.fieldPatched(field, { ...field, position: 3 }, () => undefined)).toMatch(/^Field “Motto” .*edited/);
+});
+
+test("a list save that deletes several options counts them, and one that changes an extra names it", () => {
+  const definition = {
+    slug: "stages",
+    title: "Stages",
+    labels: { singular: "Stage", plural: "Stages" },
+    color: "palette",
+    extras: { category: { kind: "select", label: "Category", options: [{ value: "open", label: "Open" }], default: "open" } },
+  } as const;
+  const before = [
+    { id: "a", name: "Applied", position: 0, color: "red", extras: { category: "open" } },
+    { id: "b", name: "Offer", position: 1, color: "blue", extras: { category: "open" } },
+    { id: "c", name: "Hired", position: 2, color: "green", extras: { category: "open" } },
+  ];
+  const [applied, offer, hired] = before;
+  if (!applied || !offer || !hired) throw new Error("no options");
+
+  expect(changeLabel.optionsSaved(definition, before, { options: [applied], deleted: ["b", "c"], replacements: {} })).toMatch(/^2 stages /);
+  const recategorized = { ...offer, extras: { category: "closed" } };
+  expect(changeLabel.optionsSaved(definition, before, { options: [applied, recategorized, hired], deleted: [], replacements: {} })).toMatch(
+    /^Category of “Offer” /,
+  );
+});
+
+test("undo and redo lead with what they did, then the change's own label", () => {
+  const label = "Contact “Amit Levi” added";
+
+  expect(moveLabel.undone(label)).toMatch(/^Undone: Contact “Amit Levi” added/);
+  expect(moveLabel.redone(label)).toMatch(/^Redone: Contact “Amit Levi” added/);
+  expect(moveLabel.alreadyUndone(label)).toMatch(/^Already undone: Contact “Amit Levi” added/);
+  const refused = moveLabel.refused("undo", label, "It was deleted since.");
+  expect(refused).toMatch(/^Can't undo: Contact “Amit Levi” added\. /);
+  expect(refused).toContain("It was deleted since.");
 });
