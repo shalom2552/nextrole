@@ -16,7 +16,7 @@ interface LinkRowsProps {
   add?: { label: string; onClick: () => void };
 }
 
-const rowClasses = "flex min-h-picker-item-phone items-center gap-nav-gap px-card text-body";
+const rowClasses = "flex min-h-option-row items-center gap-nav-gap px-card text-body";
 
 // One-line rows that each open something, the open one filled. For a card of them, `LinkRows`.
 export function LinkRowList({ rows }: { rows: readonly LinkRow[] }) {

@@ -21,7 +21,7 @@ export function AddRow({ label, onClick, className, iconClassName }: AddRowProps
   return (
     <button
       type="button"
-      className={cn("flex min-h-picker-item-phone w-full items-center rounded-b-card text-nav text-muted-foreground outline-none transition-colors hover:bg-row-hover hover:text-foreground", className)}
+      className={cn("flex min-h-option-row w-full items-center rounded-b-card text-nav text-muted-foreground outline-none transition-colors hover:bg-row-hover hover:text-foreground", className)}
       onClick={onClick}
     >
       <span aria-hidden className={cn("grid shrink-0 place-items-center", iconClassName)}>

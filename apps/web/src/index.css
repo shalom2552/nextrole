@@ -504,6 +504,7 @@
         --spacing-property-label: 6.25rem;
         --spacing-option-handle: var(--spacing-button-touch);
         --spacing-setting-row: var(--spacing-picker-item-phone);
+        --spacing-option-row: var(--spacing-picker-item-phone);
         --spacing-toast-offset: calc(var(--spacing-tab-bar-clear) + 0.75rem);
     }
 }
