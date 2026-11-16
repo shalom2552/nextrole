@@ -945,8 +945,10 @@ test("a value kept while its field was of another type is not brought back into 
 
   vi.stubGlobal("fetch", fakeCustomFieldsApi([{ ...website, kind: "text" }, linkedinPage], api.fetch).fetch);
   render(<App />);
+  await screen.findByRole("textbox", { name: "Website" });
   await waitFor(() => expect(recordReads()).toBeGreaterThan(readsBefore));
-  await act(async () => {});
+  // TanStack tells the page of the read after a macrotask.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
   expect(box("Website").value).toBe("https://acme.com");
   expect(screen.queryByRole("alert")).toBeNull();
