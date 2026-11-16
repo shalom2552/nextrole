@@ -14,7 +14,7 @@ export function SwatchControl({ id, definition, value, invalid, describedBy, onC
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       orientation="horizontal"
-      className="flex flex-wrap gap-accent-swatches max-md:gap-0"
+      className="flex flex-wrap gap-accent-swatches max-md:grid max-md:auto-cols-fr max-md:grid-flow-col max-md:gap-0"
     >
       {definition.swatches.map((swatch) => (
         <RadioGroup.Item
@@ -23,7 +23,7 @@ export function SwatchControl({ id, definition, value, invalid, describedBy, onC
           aria-label={swatch.label}
           title={swatch.label}
           data-slot="accent-swatch"
-          className="flex size-accent-swatch items-center justify-center rounded-full max-md:size-button-touch"
+          className="flex size-accent-swatch items-center justify-center rounded-full max-md:h-button-hit max-md:w-auto"
         >
           <span
             data-slot="accent-swatch-dot"

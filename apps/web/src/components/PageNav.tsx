@@ -34,7 +34,7 @@ export function PageNav({ label, items, className }: PageNavProps) {
           return (
             <li key={item.to}>
               <ScrollIntoViewWhen current={current}>
-                <Link to={item.to} aria-current={current ? "page" : undefined} className={classes}>
+                <Link to={item.to} data-slot="page-nav-link" aria-current={current ? "page" : undefined} className={classes}>
                   {item.icon && <item.icon />}
                   {item.label}
                 </Link>

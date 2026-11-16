@@ -39,7 +39,7 @@ export function SettingRow({ label, htmlFor, description, descriptionId, stack, 
         className={cn(
           "flex min-w-0 flex-col items-end text-right",
           grow ? "flex-1" : "shrink-0",
-          stack && "@max-rail-beside/main:items-start @max-rail-beside/main:text-left",
+          stack && "@max-rail-beside/main:items-stretch @max-rail-beside/main:text-left",
         )}
       >
         {children}
