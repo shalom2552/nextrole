@@ -58,7 +58,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | SortableRows | `apps/web/src/components/SortableRows.tsx` | every drag-to-reorder list of editor rows (`useSortableRow` gives the row props and handle) |
 | IconMark | `apps/web/src/components/IconMark.tsx` | a faint icon marking a state (built-in, shown in table), named for screen readers, its tip on hover |
 | IconButton, RowDeleteButton, AddButton | `apps/web/src/components/` | every icon-only button with its tooltip (Back, Open, Clear, a section's Add); a row's delete, faded or hidden until the row is hovered or focused; the dashed Add beside a set of chips |
-| ErrorText, LoadError | `apps/web/src/components/` | every error line at a field, row or form; every failed load, with Retry (`inline`: one line, for a panel section or popover) |
+| ErrorText, LoadError, Loaded | `apps/web/src/components/` | every error line at a field, row or form; every failed load, with Retry (`inline`: one line, for a panel section or popover); `Loaded` picks data, loading or the failure for a query, so a failed refresh keeps the data (`loadFailure` in `apps/web/src/api/query-client.ts` for screens with their own failure look) |
 | RowsCard, AddRow, LinkRows, LinkRowList | `apps/web/src/components/` | every card of ruled, edge-to-edge rows (fields, lists) and its last row that adds one ("Add field", "New list"), never a button in the page bar; one whose rows each open something (Lists index), the open one filled; `LinkRowList` for those rows inside another card (Used by) |
 | OverflowList | `apps/web/src/components/OverflowList.tsx` | items on one line: as many as fit, then "+N" |
 | Page, PageSection | `apps/web/src/components/Page.tsx` | every full page: `layout`, top bar with title or back arrow and breadcrumb, typed `actions`; a `record` page's `panel` sits beside its main column once the main panel is `record-panel-beside` wide, else below it |
@@ -72,7 +72,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | RichTextEditor | `apps/web/src/components/rich-text/` | every rich-text field (notes), mentions and the `@` list (`MentionList.tsx`, decisions D66) |
 | SettingRow, SwitchRow, SettingsRows | `apps/web/src/components/`, `apps/web/src/settings/SettingsRows.tsx` | every setting's row, field sheets too: label left, control right, one line; an on/off row; a Settings section's rows by kind (`settings/controls/controls.ts`) |
 | Undo toast | `apps/web/src/undo/undo.tsx` | every write: `useUndoableMutation` shows one toast, Undo when `undoable`; Ctrl+Z and Ctrl+Shift+Z (decisions D24) |
-| ConfirmDialog, UnsavedChangesGuard, DiscardChangesDialog | `apps/web/src/components/` | every confirmation; asking before leaving or dropping unsaved edits (the guard wraps its page and sees every `InlineField` draft inside; on a record page it saves them on leaving instead) |
+| ConfirmDialog, UnsavedChangesGuard, DiscardChangesDialog | `apps/web/src/components/` | every confirmation; asking before leaving or dropping unsaved edits (one guard in the shell sees every `InlineField` draft and a dialog's typed text, saves the drafts on leaving and asks only when one cannot be saved; the New page nests its own, which asks) |
 
 ## Planned shared pieces
 

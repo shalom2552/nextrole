@@ -30,7 +30,9 @@ Each UI text or feedback takes one shape. Wording in a study, wireframe or brief
 
 What this app settled where the standards leave a choice.
 
-- **Press the thing to edit it**: a value is its own control (Type, list, name), with no separate "Change X" or "Edit X" button. Values save in place, each on its own: Enter or blur saves, Escape reverts, a choice saves at once; no edit mode, no Save button. (user) Leaving the page (a link, Back, the app sent to the background) saves a value still being typed too; one that cannot be saved (invalid, offline) asks first, so typing is never lost silently.
+- **Press the thing to edit it**: a value is its own control (Type, list, name), with no separate "Change X" or "Edit X" button. Values save in place, each on its own: Enter or blur saves, Escape reverts, a choice saves at once; no edit mode, no Save button. (user)
+- **Leaving mid-typing**: leaving any page or sheet (a link, Back, the app sent to the background) saves a value still being typed; one that cannot be saved (invalid, offline) asks first. The New page asks before dropping its draft, and closing the tab asks while anything is unsaved. A choice that failed to save shows why at the field only.
+- **Data stays on screen**: a failed refresh never replaces what is shown; the page bar says "Offline" or "Couldn't refresh" in faint text until a refresh works (on reconnect or on return to the app). Only a first load that fails shows its error with Retry.
 - **Fit the container to the content**: in place, then a menu or popover, then a sheet (`ResponsiveDialog`), then a page. A page holds a collection, a record or a config area; a small thing on its own page sits mostly empty with its title repeated. Lists open in a sheet from their index.
 - **No dead ends**: a picker that chooses from a set can also add to it, or leads to where you can; every view has a way back. Option pickers add from their search and end in "Edit list"; list pickers have "New list". (user)
 - **Undo over confirm**: act at once and offer Undo; confirm only per the format above. Undo stays clickable over an open sheet.

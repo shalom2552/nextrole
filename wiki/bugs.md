@@ -161,3 +161,43 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: `refusingViolations` mapped by error code, so every foreign key or unique violation in a write got the one message its route wrote for that code (a Role gone would read "a record was deleted").
 - Fix: it maps by constraint name, read from the table definitions (`foreignKeyName`, `apps/api/src/db/errors.ts`); any other violation stays a server error (commit `816141e`).
+
+## B33 A failed background refresh swapped loaded rows for an error, and unmounted an option name being typed
+Date: 2026-11-16 · Status: fixed
+- Cause: under `networkMode: "always"` a refetch that fails sets the query's error and keeps its data; Fields, the list editor, Settings and the Lists index checked the error before the data. Offline, every return to the app did it.
+- Fix: `Loaded` and `loadFailure` show data once there is any (`apps/web/src/components/LoadError.tsx`, `apps/web/src/api/query-client.ts`); the page bar says the data could not be refreshed (`RefreshFailed`, `apps/web/src/components/Page.tsx`; commit `22defb1`).
+
+## B34 A value typed in a field, list or option name sheet was lost on Back
+Date: 2026-11-16 · Status: fixed
+- Cause: B26's guard was mounted by record pages only, and React fires no blur on unmount, so Back, swipe-back or a link while a sheet or another page held a draft dropped it. A tapped link does blur the field; B26's cause misnamed that case.
+- Fix: one `UnsavedChangesGuard saveOnLeave` around the shell's outlet (`apps/web/src/shell/AppShell.tsx`); the New page nests its own; a dialog's typed text registers with it instead of a second guard (commit `cee17dc`).
+
+## B35 An app opened offline did not reload by itself when the connection came back
+Date: 2026-11-16 · Status: fixed
+- Cause: TanStack's `onlineManager` starts online and only hears `online`/`offline` events, so the `online` event changed nothing; see gotchas for the reconnect default.
+- Fix: `createQueryClient` sets the online state from `navigator.onLine` (commit `62f3b8e`).
+
+## B36 Every write from a browser without fetch metadata was refused as cross-site
+Date: 2026-11-16 · Status: fixed
+- Cause: Vite's string proxy shorthand sets `changeOrigin`, so the api saw its own host, not the browser's, and the Origin check (B29) failed. Browsers send no fetch metadata to a page not on HTTPS or localhost (the `browser` service's `http://web:5173`), nor Safari before 16.4.
+- Fix: the object form keeps `Host` (`apiProxy`, `apps/web/vite.config.ts`; commit `f404418`).
+
+## B37 A save made as the app went to the background could die with the page
+Date: 2026-11-16 · Status: fixed
+- Cause: a plain fetch is cancelled when the page is frozen or closed right after `visibilitychange`.
+- Fix: `apiRequest` sends writes with `keepalive` while the page's keepalive bodies stay under 60 KiB; a bigger write goes as a plain request (commit `235216a`).
+
+## B38 A record's option read as empty ("Set kind") while its list loaded or after it failed
+Date: 2026-11-16 · Status: fixed
+- Cause: `OptionPicker` named the value from `list.data ?? []`.
+- Fix: the trigger shows a loading bar, or that the list could not load (`PickerTrigger` `loading`; commit `3997e15`).
+
+## B39 Pasting a very long note answered with Fastify's "Request body is too large"
+Date: 2026-11-16 · Status: fixed
+- Cause: rich text had no length cap, and `answerErrors` passed Fastify's own 4xx words through.
+- Fix: `fieldTextLimits.richText` in the shared parser refuses it at the field; the api answers Fastify's refusals in plain words, 413 as too long (commit `2799e69`).
+
+## B40 A field kept its red error after a save that timed out but had gone through
+Date: 2026-11-16 · Status: fixed
+- Cause: `InlineField` cleared its error only on an edit or a new save.
+- Fix: a refetch bringing the draft's own value settles the draft and its error (commit `e9c5780`).

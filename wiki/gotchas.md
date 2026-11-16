@@ -9,12 +9,13 @@ _Kind: current. Cap: 60 lines._
 - dnd-kit's `DndContext` moves a dragged item on both axes, even with `verticalListSortingStrategy`; inside an `overflow-x-auto` frame the drag scrolls it sideways (bugs B6). Way around: an inline modifier zeroing `x` (`verticalOnly`, `apps/web/src/components/SortableRows.tsx`).
 - A width check on `window.innerWidth` disagreed with Tailwind's `md:` classes while resizing a zoomed window: `innerWidth` is rounded, and a `(max-width: 767px)` listener never fires between 767 and 768. The tab bar went missing or showed beside the sidebar. Way around: ask `matchMedia` the same `(width < 48rem)` query the classes compile to (`useBelow`).
 - Biome cannot parse a named container variant inside `@variant` in CSS (`@variant @max-rail-beside/main`). Way around: the unnamed `@variant @max-rail-beside`, on an element whose nearest container is the one meant (`config-page` in `apps/web/src/index.css`).
-
 - Radix modal dialogs set `pointer-events: none` on `body`, so a toast shown over an open sheet cannot be clicked. Way around: `pointer-events-auto` on the toast (`apps/web/src/undo/undo.tsx`).
 - A list mounted through `@tiptap/suggestion` `mount` starts at the end of `body` before Floating UI places it, and cmdk scrolling its selected row into view jumps the page. Way around: start it fixed and hidden, show it in `onPosition` (`place`, `apps/web/src/components/rich-text/MentionList.tsx`).
 - `.extend` on an item of `richTextExtensions` fails to type-check: the array's union type is not callable. Cast to the concrete extension type first.
-
 - TanStack Query runs `mutate(variables, { onError })` callbacks only while the calling component is mounted; a write sent from a dialog that then closes failed silently (bugs B23). Way around: put the reaction on the hook (`errorToast` on `useUndoableMutation`, `apps/web/src/undo/undo.tsx`) or await `mutateAsync`.
+- TanStack Query under `networkMode: "always"` defaults `refetchOnReconnect` to false, and its `onlineManager` starts online whatever the browser says, so an app opened offline never refetched (bugs B35). Way around: both set in `createQueryClient` (`apps/web/src/api/query-client.ts`).
+- TanStack Query tells observers on a zero timeout after a fetch settles, so a test that awaits `refetchQueries` sees the old render. Way around: also await a zero `setTimeout` inside `act` (`LoadError.test.tsx`).
+- Vite's string proxy shorthand (`"/api": target`) rewrites `Host` to the target's, so the api's Origin check refused every write from a browser without fetch metadata (bugs B36). Way around: the object form (`apiProxy`, `apps/web/vite.config.ts`).
 
 ## Dependencies
 

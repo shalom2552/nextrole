@@ -58,3 +58,8 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - bugs B29 to B32: Origin check without fetch metadata, value shapes, fill counts, constraint mapping by name.
 - engineering "Consistency": the `Refusal` and `updateChanged` lines say what the code does; `check` now also fails on import cycles, undeclared dependencies and floating promises.
 - gotchas: value shapes after an undo; pg `query_timeout`. ui-catalog: `HitRow`, `IconMark`, `FieldGoneView`, list parts.
+
+## [2026-11-16] work | hardening pass: web review fix-ups
+- bugs B33 to B40: failed refresh over loaded data, typing lost in sheets on Back, opened offline, dev proxy Host, keepalive saves, empty-looking options, Fastify's words, stale field error. B34 also corrects B26's cause.
+- ui: "Leaving mid-typing" split out of a `(user)` bullet and scoped; "Data stays on screen". ui-catalog: `Loaded`, the shell guard.
+- gotchas: TanStack reconnect defaults, test notification timing, Vite proxy Host.
