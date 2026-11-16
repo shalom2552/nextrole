@@ -1,6 +1,6 @@
 import type { OptionListDefinition, SettingDefinition } from "@jobtracker/shared";
 import { PaletteIcon, Trash2Icon } from "lucide-react";
-import { type CSSProperties, type KeyboardEvent, type ReactElement, type Ref, useId, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactElement, type Ref, useEffect, useId, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { InlineField } from "../components/InlineField";
 import { LineInput } from "../components/LineInput";
 import { RowDeleteButton } from "../components/RowDeleteButton";
+import { focusFirst } from "../components/return-focus";
 import { ruledRow as row, SortableRows, useSortableRow } from "../components/SortableRows";
 import { inputName, nativeInput } from "../components/native-input";
 import { controlByKind, saveOnByKind } from "../settings/controls/controls";
@@ -37,6 +38,29 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   const extras = Object.entries(definition.extras);
   const helpIdBase = useId();
   const helpId = (key: string) => `${helpIdBase}-${key}-help`;
+  const grid = useRef<HTMLDivElement>(null);
+  // The row the user is deleting, and where it stood: once it is gone, focus goes to the row now in its place (else the
+  // one before), so a keyboard user keeps their place instead of landing on the page.
+  const deleting = useRef<{ id: string; index: number } | null>(null);
+  const confirmed = useRef(false);
+  const remove = (option: OptionRowData) => {
+    deleting.current = { id: option.id, index: rows.findIndex((row) => row.id === option.id) };
+    void draft.remove(option);
+  };
+  useEffect(() => {
+    const gone = deleting.current;
+    if (!gone || rows.some((row) => row.id === gone.id)) return;
+    deleting.current = null;
+    const left = grid.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [];
+    const next = left[Math.min(gone.index, left.length - 1)];
+    // A row's delete shows only while the row is pointed at or holds focus, and a hidden button takes none.
+    next?.focus({ preventScroll: true });
+    focusFirst([next?.querySelector("[data-row-delete]"), next, grid.current?.closest("[role='dialog']"), document.querySelector("main")]);
+  }, [rows]);
+  // A delete that failed or was cancelled leaves the row, and focus with it.
+  useEffect(() => {
+    if (draft.error) deleting.current = null;
+  }, [draft.error]);
 
   return (
     <Loaded query={list} title={`Couldn't load ${definition.labels.plural.toLowerCase()}`} loading={<Skeleton className="h-loading-list" />}>
@@ -44,6 +68,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
         <div className="flex flex-col">
           <div className="-my-focus-ring overflow-x-auto py-focus-ring">
             <div
+              ref={grid}
               className="grid min-w-min grid-cols-(--option-grid) gap-x-option-columns max-sm:grid-cols-(--option-grid-phone)"
               style={
                 {
@@ -62,7 +87,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
               )}
               <SortableRows ids={rows.map((option) => option.id)} onMove={draft.move}>
                 {rows.map((option) => (
-                  <OptionRow key={option.id} draft={draft} option={option} helpId={helpId} />
+                  <OptionRow key={option.id} draft={draft} option={option} helpId={helpId} onDelete={remove} />
                 ))}
               </SortableRows>
             </div>
@@ -78,8 +103,16 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
               usages={draft.deleting.usages}
               clearable={draft.deleting.clearable}
               candidates={draft.candidates}
-              onCancel={draft.cancelDelete}
-              onConfirm={draft.confirmDelete}
+              onCancel={() => {
+                // The prompt also closes this way after Delete, which leaves the row to go.
+                if (!confirmed.current) deleting.current = null;
+                confirmed.current = false;
+                draft.cancelDelete();
+              }}
+              onConfirm={(choice) => {
+                confirmed.current = true;
+                draft.confirmDelete(choice);
+              }}
             />
           )}
         </div>
@@ -125,7 +158,14 @@ function ExtraHeader({ extra, helpId, column }: { extra: SettingDefinition; help
   );
 }
 
-function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: OptionRowData; helpId: (key: string) => string }) {
+interface OptionRowProps {
+  draft: OptionListDraft;
+  option: OptionRowData;
+  helpId: (key: string) => string;
+  onDelete: (option: OptionRowData) => void;
+}
+
+function OptionRow({ draft, option, helpId, onDelete }: OptionRowProps) {
   const { definition } = draft;
   const { rowProps, isDragging, handle } = useSortableRow(option.id, option.name, option.adding);
   const [editingName, setEditingName] = useState(false);
@@ -190,7 +230,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
           {Object.entries(definition.extras).map(([key, extra]) => (
             <ExtraCell key={key} draft={draft} option={option} extraKey={key} extra={extra} helpId={helpId(key)} />
           ))}
-          <RowDeleteButton label={label} disabled={adding} onClick={() => draft.remove(option)} />
+          <RowDeleteButton label={label} disabled={adding} onClick={() => onDelete(option)} />
         </li>
       </ContextMenuTrigger>
       <ContextMenuContent
@@ -212,7 +252,7 @@ function OptionRow({ draft, option, helpId }: { draft: OptionListDraft; option: 
             Change color
           </ContextMenuItem>
         )}
-        <ContextMenuItem variant="destructive" onSelect={() => draft.remove(option)}>
+        <ContextMenuItem variant="destructive" onSelect={() => onDelete(option)}>
           <Trash2Icon />
           Delete
         </ContextMenuItem>

@@ -376,6 +376,19 @@ const excitementFilled = (filled: number) => {
 };
 const minFive = (patch: Record<string, unknown>) => (patch.min === 5 ? [{ id: "r3", title: "Initech", value: "2" }] : []);
 
+test("Cancel in the outcomes view of a type change puts focus back on Type", async () => {
+  api.losses = (patch) => (patch.kind === "number" ? [salary] : []);
+  const sheet = await openSheet("Salary range");
+  const type = within(sheet).getByRole("combobox", { name: "Type" });
+
+  fireEvent.click(type);
+  fireEvent.click(await screen.findByRole("option", { name: "Number" }));
+  expect(await screen.findByRole("heading", { name: "Change type" })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  await waitFor(() => expect(document.activeElement).toBe(type));
+});
+
 test("a setting that would clear values goes through the outcomes view, and Cancel saves nothing", async () => {
   api.losses = minFive;
   excitementFilled(3);

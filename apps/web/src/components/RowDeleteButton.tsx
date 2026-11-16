@@ -17,6 +17,7 @@ export function RowDeleteButton({ label, disabled, onClick }: RowDeleteButtonPro
       tone="default"
       className="hover:text-destructive! row-idle:invisible row-rest:opacity-idle"
       disabled={disabled}
+      data-row-delete=""
       onClick={onClick}
     />
   );

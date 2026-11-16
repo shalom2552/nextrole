@@ -194,6 +194,38 @@ test("an unused option is deleted at once, and its toast names it and offers Und
   await waitFor(() => expect(names(palette)).toEqual(["Gray", "Blue"]));
 });
 
+test("deleting a row puts focus on the row now in its place, else the one before, not on the page", async () => {
+  const palette = await openColors();
+
+  fireEvent.click(within(palette).getByRole("button", { name: "Delete Red" }));
+  await waitFor(() => expect(document.activeElement).toBe(within(palette).getByRole("button", { name: "Delete Blue" })));
+
+  fireEvent.click(within(palette).getByRole("button", { name: "Delete Blue" }));
+  await waitFor(() => expect(document.activeElement).toBe(within(palette).getByRole("button", { name: "Delete Gray" })));
+});
+
+test("a row deleted through the replacement prompt leaves focus on the row now in its place", async () => {
+  const palette = await openColors();
+
+  fireEvent.click(within(palette).getByRole("button", { name: "Delete Gray" }));
+  const dialog = await screen.findByRole("alertdialog", { name: 'Delete “Gray”?' });
+  fireEvent.click(within(dialog).getByRole("combobox", { name: "Replacement" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Blue" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(within(palette).getByRole("button", { name: "Delete Red" })));
+});
+
+test("a Fields page opened at desktop width leaves focus where it was: no dialog opened, none to return from", async () => {
+  vi.stubGlobal("innerWidth", 1440);
+  window.history.replaceState(null, "", "/fields/organizations");
+  render(<App />);
+
+  expect(await screen.findByRole("button", { name: "Name" })).toBeDefined();
+  expect(document.activeElement).toBe(document.body);
+});
+
 test("deleting an option in use asks what replaces it, then deletes it", async () => {
   const palette = await openColors();
 

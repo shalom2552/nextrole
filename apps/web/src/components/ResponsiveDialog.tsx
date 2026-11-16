@@ -7,7 +7,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/u
 import { useBelow } from "../hooks/use-below";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { IconButton } from "./IconButton";
-import { useReturnFocus } from "./return-focus";
+import { focusFirst, pressedOpener, useReturnFocus } from "./return-focus";
 import { useSidePanelSlot } from "./Page";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
 
@@ -79,6 +79,8 @@ interface ResponsiveDialogProps {
 
 interface StackedView extends DialogViewContent {
   id: number;
+  // What was pressed to push it, for focus to go back to in the view below.
+  opener: HTMLElement[];
 }
 
 type Leaving = "back" | "out";
@@ -98,6 +100,14 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
   const nextId = useRef(rootId + 1);
   const [wasOpen, setWasOpen] = useState(open);
   const focus = useReturnFocus(open);
+  const contentNode = useRef<HTMLElement | null>(null);
+  const contentRef = useCallback(
+    (node: HTMLElement | null) => {
+      contentNode.current = node;
+      focus.ref(node);
+    },
+    [focus.ref],
+  );
 
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -107,7 +117,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
     }
   }
 
-  const views: StackedView[] = [{ id: rootId, title, heading, content: children }, ...pushed];
+  const views: StackedView[] = [{ id: rootId, title, heading, content: children, opener: [] }, ...pushed];
   const top = views.at(-1) as StackedView;
   const isDirty = (id: number) => (dirty.get(id)?.size ?? 0) > 0;
   const anyDirty = views.some((view) => isDirty(view.id));
@@ -132,7 +142,8 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
       push: (view) => {
         const id = nextId.current;
         nextId.current += 1;
-        setPushed((current) => [...current, { ...view, id }]);
+        const opener = pressedOpener();
+        setPushed((current) => [...current, { ...view, id, opener }]);
       },
     }),
     [],
@@ -144,12 +155,16 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
       flushSync(() => setDirty(new Map()));
       return onOpenChange(false);
     }
-    setDirty((current) => {
-      const next = new Map(current);
-      next.delete(top.id);
-      return next;
+    flushSync(() => {
+      setDirty((current) => {
+        const next = new Map(current);
+        next.delete(top.id);
+        return next;
+      });
+      setPushed((current) => current.slice(0, -1));
     });
-    setPushed((current) => current.slice(0, -1));
+    // The view gone back from hid the control that had focus: focus goes to what pushed it, else to the dialog.
+    focusFirst([...top.opener, contentNode.current]);
   }
 
   function request(kind: Leaving) {
@@ -225,7 +240,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
       {dock ? (
         open &&
         createPortal(
-          <section ref={focus.ref} aria-labelledby={titleId} className="sticky top-bar-clear flex h-side-panel-height flex-col">
+          <section ref={contentRef} aria-labelledby={titleId} className="sticky top-bar-clear flex h-side-panel-height flex-col">
             <div className="flex h-dialog-head shrink-0 items-center justify-between gap-buttons border-b pr-dialog-close-inset pl-dialog-x">
               {header}
               <IconButton label="Close" icon={XIcon} size="icon-sm" onClick={() => dismiss(false)} />
@@ -237,7 +252,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
       ) : mobile ? (
         // The keyboard resizes the page (`interactive-widget` in index.html), so the drawer needs no repositioning of its own.
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
-          <DrawerContent ref={focus.ref} aria-describedby={undefined} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={focus.onCloseAutoFocus}>
+          <DrawerContent ref={contentRef} aria-describedby={undefined} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={focus.onCloseAutoFocus}>
             <DrawerHeader className="h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-left">
               {header}
             </DrawerHeader>
@@ -247,7 +262,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
       ) : (
         <Dialog open={open} onOpenChange={dismiss}>
           <DialogContent
-            ref={focus.ref}
+            ref={contentRef}
             aria-describedby={undefined}
             className="flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog"
             onEscapeKeyDown={leaveEscapeToField}

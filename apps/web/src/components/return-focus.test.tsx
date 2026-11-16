@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { expect, test } from "vitest";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -176,4 +176,39 @@ test("a confirm opened from a picker inside a dialog returns to the picker, and 
 
   await closeWithEscape("dialog");
   await waitFor(() => expect(document.activeElement).toBe(opener));
+});
+
+test("on Safari, where a click focuses nothing, focus returns to the row pressed, not the one focused before", async () => {
+  render(<Rows />);
+  screen.getByRole("button", { name: "Remote" }).focus();
+
+  press(screen.getByRole("button", { name: "Hybrid" }));
+  await screen.findByRole("dialog", { name: "Hybrid" });
+  await closeWithEscape("dialog");
+
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Hybrid" })));
+});
+
+function FromKey() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === "k" && setOpen(true);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  return (
+    <main tabIndex={-1}>
+      <Confirm open={open} onClose={() => setOpen(false)} />
+    </main>
+  );
+}
+
+test("a dialog opened by a key while nothing had focus returns focus to the main panel", async () => {
+  render(<FromKey />);
+
+  fireEvent.keyDown(document.body, { key: "k" });
+  await screen.findByRole("alertdialog");
+  await closeWithEscape("alertdialog");
+
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
 });

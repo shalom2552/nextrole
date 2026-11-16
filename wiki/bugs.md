@@ -356,3 +356,18 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: a copy's key named only the record and field, and a live draft outlived a type change.
 - Fix: the key and the field's React key name its type, list, target and several (`EntityInlineField`).
+
+## B72 On Safari and iOS, closing a sheet returned focus to the row focused before, not the one pressed
+Date: 2026-11-16 · Status: fixed
+- Cause: the focused control beat the pressed one, and Safari focuses nothing on click, so focus stayed where the last close had put it.
+- Fix: `useReturnFocus` notes the click too and uses what has focus only when no press or key came since the last opening (`apps/web/src/components/return-focus.ts`).
+
+## B73 Loading a Fields page at desktop width moved focus into the page with no dialog opened
+Date: 2026-11-16 · Status: fixed
+- Cause: the docked panel's restore ran on mount while closed, and restore with no opener fell back to `main`.
+- Fix: restore acts once per opening only, and skips `body` as an opener.
+
+## B74 Focus dropped to the page after Cancel in a sheet's pushed view, and after deleting an option row
+Date: 2026-11-16 · Status: fixed
+- Cause: going back hid the focused button without moving focus; a deleted row took its focused delete button with it.
+- Fix: going back focuses what pushed the view (`ResponsiveDialog`); `OptionListRows` focuses the row now in the deleted one's place, and a dialog's restore leaves focus the app placed outside it.

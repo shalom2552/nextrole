@@ -3,12 +3,15 @@ import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef } from "r
 // Radix dialogs hand focus back to their own Trigger on close. Ours open from state (a menu item, a row, a picker's
 // item, a route), so the dialog learns its opener from the press or key that opened it instead. It is read then, not
 // as the dialog opens: by that render the menu or popover holding the item has closed, and a popover trigger drops the
-// `aria-controls` that leads back to it. A pointer press is read from the press itself, since Safari does not focus a
-// button on click and Radix never focuses a menu trigger opened by pointer.
+// `aria-controls` that leads back to it. A press is read from the press itself, since Safari does not focus a button
+// on click and Radix never focuses a menu trigger opened by pointer. A click wins over the pointer press before it: its
+// target is what was activated, by mouse, touch, Enter, Space or a screen reader alike.
 const control =
   "button, a[href], input, textarea, select, [contenteditable], [tabindex], [role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], [role='option'], [role='combobox'], [role='tab']";
 
 let latest: HTMLElement[] = [];
+// Whether a press or key came since a dialog last opened, so `latest` is what opens the next one.
+let fresh = false;
 let listening = false;
 
 // Our open dialogs by their content element, each with its opener, so a dialog opened from inside one that is closing
@@ -18,6 +21,7 @@ const openers = new WeakMap<HTMLElement, RefObject<HTMLElement[]>>();
 function note(event: Event) {
   const target = event.target instanceof Element ? event.target : null;
   latest = openerChain(event.type === "keydown" ? target : (target?.closest(control) ?? null));
+  fresh = true;
 }
 
 // The element acted on, then the controls that outlast it: a menu's or popover's trigger, then the open dialog holding
@@ -61,40 +65,63 @@ function takesText(element: HTMLElement): boolean {
   return false;
 }
 
+// The press or key that opens what comes next (a dialog, a pushed view), with the controls that outlast it.
+export function pressedOpener(): HTMLElement[] {
+  return [...latest];
+}
+
+// Focuses the first candidate still on the page that takes focus and holds no text; false if none did.
+export function focusFirst(candidates: readonly (Element | null | undefined)[]): boolean {
+  for (const candidate of candidates) {
+    if (!(candidate instanceof HTMLElement) || candidate === document.body || !candidate.isConnected || takesText(candidate)) continue;
+    candidate.focus({ preventScroll: true });
+    if (document.activeElement === candidate) return true;
+  }
+  return false;
+}
+
 export function useReturnFocus(open: boolean) {
   const opener = useRef<HTMLElement[]>([]);
+  const opened = useRef(false);
+  const contentNode = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (!listening) {
       document.addEventListener("pointerdown", note, true);
+      document.addEventListener("click", note, true);
       document.addEventListener("keydown", note, true);
       listening = true;
     }
     if (!open) return;
-    // A focused control other than the one pressed wins: a screen reader activates a control with no press or key the
-    // page sees. Safari leaves focus on a panel holding the pressed button, or on the page; a field keeps it while a
-    // button beside it is pressed.
+    opened.current = true;
+    if (fresh) {
+      fresh = false;
+      opener.current = latest;
+      return;
+    }
+    // Opened by no press or key the page saw (a route): what has focus is the best guess, unless it takes text.
     const active = document.activeElement;
-    const focusedControl = active instanceof HTMLElement && active !== document.body && !takesText(active);
-    const pressedInside = latest[0] !== undefined && active?.contains(latest[0]);
-    opener.current = focusedControl && !pressedInside ? openerChain(active) : latest;
+    opener.current = active instanceof HTMLElement && active !== document.body && !takesText(active) ? openerChain(active) : [];
   }, [open]);
 
-  // The first of the opener's chain still on the page that takes focus, else the page's main panel.
+  // Once per opening: the first of the opener's chain still on the page that takes focus, else the page's main panel.
+  // Focus the app has already put somewhere outside the dialog as it closed (the row after a deleted one) stays.
   const restore = useCallback(() => {
-    const candidates = [...opener.current, document.querySelector("main")];
-    for (const candidate of candidates) {
-      if (!(candidate instanceof HTMLElement) || !candidate.isConnected || takesText(candidate)) continue;
-      candidate.focus({ preventScroll: true });
-      if (document.activeElement === candidate) return;
-    }
+    if (!opened.current) return;
+    opened.current = false;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body && active.isConnected && !contentNode.current?.contains(active)) return;
+    focusFirst([...opener.current, document.querySelector("main")]);
   }, []);
 
   const content = useCallback((node: HTMLElement | null) => {
-    if (node) openers.set(node, opener);
+    if (node) {
+      openers.set(node, opener);
+      contentNode.current = node;
+    }
   }, []);
 
-  // `ref` goes on the dialog's content, `onCloseAutoFocus` on a Radix content. Radix's own fallback would focus what had
-  // focus as the dialog opened, a text field too, so it is always replaced.
+  // `ref` goes on the dialog's content, `onCloseAutoFocus` on a Radix content. Radix's own close focuses only its
+  // Trigger, which these dialogs do not have, so it would leave focus on the page; it is always replaced.
   return useMemo(
     () => ({
       restore,

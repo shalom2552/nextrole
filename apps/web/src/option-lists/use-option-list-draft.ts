@@ -63,9 +63,9 @@ export function useOptionListDraft(definition: OptionListDefinition) {
   }
 
   // For an edit with no control of its own to show why it failed: the line under the list does.
-  const report = (done: Promise<string | null | void>) =>
+  const report = (done: Promise<unknown>) =>
     done.then(
-      (message) => message && setError(message),
+      (message) => typeof message === "string" && setError(message),
       (failure: unknown) => setError(errorMessage(failure)),
     );
 
