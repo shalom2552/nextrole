@@ -43,7 +43,12 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, classN
       <PopoverContent
         data-slot={slot}
         align="start"
-        onOpenAutoFocus={touch ? (event) => event.preventDefault() : undefined}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          // On touch the keyboard stays down until the user taps the search. Else the search takes focus, or with none
+          // the list, so arrows and Enter work: cmdk's parts are not tabbable, and Radix would focus the box itself.
+          if (!touch && event.currentTarget instanceof HTMLElement) focusList(event.currentTarget);
+        }}
         collisionPadding={pageGutter()}
         className={cn(
           "w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-(--radix-popover-content-available-height) gap-0 rounded-menu p-menu-pad ring-0",
@@ -54,6 +59,10 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, classN
       </PopoverContent>
     </Popover>
   );
+}
+
+function focusList(content: HTMLElement) {
+  (content.querySelector<HTMLElement>("[cmdk-input], [cmdk-list]") ?? content).focus();
 }
 
 // Radix takes the gap kept from the screen's edge in pixels, so it is read from the page's own padding.

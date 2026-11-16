@@ -1,6 +1,7 @@
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
+import { Command, CommandItem, CommandList } from "@/components/ui/command";
 import { expect, test } from "vitest";
 import { ResponsiveDialog } from "../ResponsiveDialog";
 import { PickerSurface } from "./PickerSurface";
@@ -66,5 +67,47 @@ test(
 
     expect(await screen.findByText("In popover")).toBeDefined();
     expect(screen.queryByRole("dialog", { name: "City" })).toBeNull();
+  }),
+);
+
+function ListPicker() {
+  const [open, setOpen] = useState(false);
+  const [city, setCity] = useState("Haifa");
+  return (
+    <PickerSurface open={open} onOpenChange={setOpen} title="City" slot="test-picker" trigger={<button type="button">{city}</button>}>
+      {() => (
+        <Command>
+          <CommandList>
+            {["Haifa", "Tel Aviv"].map((name) => (
+              <CommandItem
+                key={name}
+                value={name}
+                onSelect={() => {
+                  setCity(name);
+                  setOpen(false);
+                }}
+              >
+                {name}
+              </CommandItem>
+            ))}
+          </CommandList>
+        </Command>
+      )}
+    </PickerSurface>
+  );
+}
+
+test(
+  "a picker with no search box is used from the keyboard: its list takes focus, arrows move and Enter picks",
+  withWidth(1024, async () => {
+    renderIn(ListPicker);
+    fireEvent.click(await screen.findByRole("button", { name: "Haifa" }));
+
+    const list = await screen.findByRole("listbox");
+    expect(document.activeElement).toBe(list);
+    fireEvent.keyDown(list, { key: "ArrowDown" });
+    fireEvent.keyDown(list, { key: "Enter" });
+
+    expect(await screen.findByRole("button", { name: "Tel Aviv" })).toBeDefined();
   }),
 );

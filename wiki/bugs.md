@@ -376,3 +376,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: Radix opens a tip on any focus, and focus returned to the Back button after the tap.
 - Fix: a tip opens on focus only when the browser shows that focus (`TooltipTrigger`, `apps/web/src/components/ui/tooltip.tsx`), for every icon button and tip.
+
+## B76 The field Type picker, and any picker with no search box, could not be used from the keyboard
+Date: 2026-11-16 · Status: fixed
+- Cause: cmdk's list is not tabbable, so Radix focused the popover box, which hears no arrows or Enter.
+- Fix: `PickerSurface` focuses the search, else the list, as the popover opens (`apps/web/src/components/picker/PickerSurface.tsx`).
