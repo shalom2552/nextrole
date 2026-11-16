@@ -1,7 +1,7 @@
 import { defineOptionList, defineSettings, type Option, paletteList } from "@jobtracker/shared";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
@@ -84,7 +84,7 @@ test("an extra's choice saves at once", async () => {
 
   fireEvent.click(await within(card).findByRole("switch", { name: "On site: Remote" }));
 
-  expect(await screen.findByText("Edited Work modes")).toBeDefined();
+  await waitFor(() => expect(api.saves).toHaveLength(1));
   expect(api.saves[0]?.body.options[0]).toEqual({ id: testId(10), name: "Remote", color: testPalette[0]?.id, extras: { onSite: true } });
 });
 

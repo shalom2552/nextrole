@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { settingDefinitions } from "@jobtracker/shared";
 import { App } from "../App";
@@ -73,7 +73,7 @@ async function openSettings() {
 
 async function save(color: string) {
   fireEvent.click(await screen.findByRole("radio", { name: color }));
-  await screen.findByText("Changed Accent color");
+  await waitFor(() => expect(api.requests).toContain("PATCH /api/settings"));
 }
 
 const accent = () => screen.getAllByRole("radio").find((radio) => radio.getAttribute("aria-checked") === "true")?.getAttribute("aria-label");
@@ -107,16 +107,15 @@ test("every setting but the lists' color switches appears in exactly one section
   expect(shown.sort()).toEqual(expected.sort());
 });
 
-test("a saved setting gets a toast without an Undo button", async () => {
+test("a saved setting shows itself, with no toast", async () => {
   await openSettings();
   expect(accent()).toBe("White");
 
   await save("Blue");
   expect(accent()).toBe("Blue");
 
-  const toast = screen.getByText("Changed Accent color").closest("li");
-  if (!toast) throw new Error("toast not found");
-  expect(within(toast).queryByRole("button", { name: "Undo" })).toBeNull();
+  await act(() => new Promise((settle) => setTimeout(settle, 50)));
+  expect(document.querySelector("[data-sonner-toast]")).toBeNull();
 });
 
 test("Ctrl+Z undoes the latest change", async () => {

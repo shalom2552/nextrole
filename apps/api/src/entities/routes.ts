@@ -39,7 +39,15 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
   }
 
   function label(verb: string, store: EntityStore, record: Pick<EntityRecord, "values">) {
-    return `${verb} ${store.type.labels.singular} “${entityTitle(store.type, record.values)}”`;
+    return `${verb} ${store.type.labels.singular.toLowerCase()} “${entityTitle(store.type, record.values)}”`;
+  }
+
+  // A page saves one value at a time, so its undo step names that value.
+  function editLabel(type: ResolvedEntityType, store: EntityStore, before: EntityRecord, after: Pick<EntityRecord, "values">, keys: string[]) {
+    const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
+    if (!field) return label("Edited", store, after);
+    const [was, now] = [entityTitle(type, before.values), entityTitle(type, after.values)];
+    return was === now ? `Changed ${field.label} of “${now}”` : `Renamed “${was}” to “${now}”`;
   }
 
   return async (app: FastifyInstance) => {
@@ -74,7 +82,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       const values = parsed.value;
       const next = { values: { ...record.values, ...values } };
-      return journal.record(label("Edited", store, next), (tx) => store.update(tx, record.id, values));
+      return journal.record(editLabel(type, store, record, next, Object.keys(values)), (tx) => store.update(tx, record.id, values));
     });
 
     app.delete<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request, reply) => {

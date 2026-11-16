@@ -75,7 +75,7 @@ test("creating an Organization stores every field and is one undoable change", a
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
-  expect(change).toEqual({ id: expect.any(String), label: 'Added Organization “Acme”' });
+  expect(change).toEqual({ id: expect.any(String), label: 'Added organization “Acme”' });
   expect(data).toEqual({
     id: expect.any(String),
     createdAt: expect.any(String),
@@ -127,11 +127,19 @@ test("an edit changes only the fields it names, kind included, and undoes in one
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
-  expect(change.label).toBe('Edited Organization “Acme Ltd”');
+  expect(change.label).toBe('Edited organization “Acme Ltd”');
   expect(data.values).toMatchObject({ name: "Acme Ltd", kind: kindId("Course"), location: haifa });
 
   await request("POST", `/api/changes/${change.id}/undo`);
   expect((await get(acme.id)).json()).toEqual(acme);
+});
+
+test("an edit of one value names it, and a rename names both titles, so undo says what it brings back", async () => {
+  const acme = await create({ name: "Acme", kind: kindId("Employer") });
+  const patch = async (body: object) => (await request("PATCH", `/api/entities/organizations/${acme.id}`, body)).json().change.label;
+
+  expect(await patch({ kind: kindId("Course") })).toBe("Changed Kind of “Acme”");
+  expect(await patch({ name: "Acme Ltd" })).toBe("Renamed “Acme” to “Acme Ltd”");
 });
 
 test("deleting an Organization removes it; undo brings it back", async () => {
@@ -140,7 +148,7 @@ test("deleting an Organization removes it; undo brings it back", async () => {
   const response = await request("DELETE", `/api/entities/organizations/${acme.id}`);
 
   expect(response.statusCode).toBe(200);
-  expect(response.json().change.label).toBe('Deleted Organization “Acme”');
+  expect(response.json().change.label).toBe('Deleted organization “Acme”');
   expect((await get(acme.id)).statusCode).toBe(404);
 
   await request("POST", `/api/changes/${response.json().change.id}/undo`);

@@ -82,7 +82,7 @@ test("a built-in list opens in a sheet marked with a lock, offers no rename or d
   box.focus();
   fireEvent.change(box, { target: { value: "Company" } });
   fireEvent.keyDown(box, { key: "Enter" });
-  expect(await screen.findByText("Edited Organization kinds")).toBeDefined();
+  await waitFor(() => expect(lists.saves).toHaveLength(1));
 });
 
 test("closing the sheet returns to the index, and the list's address opens it", async () => {

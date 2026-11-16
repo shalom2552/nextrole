@@ -14,6 +14,7 @@ export function useUpdateSettings() {
   return useUndoableMutation({
     mutationFn: (patch: SettingsPatch) =>
       apiRequest<Written<Settings>>("/api/settings", { method: "PATCH", body: patch }),
+    toastLabel: () => null,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: settingsKey }),
   });
 }

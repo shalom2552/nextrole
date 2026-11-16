@@ -47,6 +47,7 @@ export function useUpdateEntity(type: EntityType) {
   return useUndoableMutation({
     mutationFn: ({ id, values }: { id: string; values: EntityValues }) =>
       apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "PATCH", body: values }),
+    toastLabel: () => null,
     onSuccess: invalidate,
   });
 }

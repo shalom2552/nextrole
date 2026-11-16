@@ -70,6 +70,7 @@ export function useSaveOptionList(definition: OptionListDefinition) {
   return useUndoableMutation({
     mutationFn: (save: OptionListSave) => apiRequest<Written<Option[]>>(listPath(definition), { method: "PUT", body: save }),
     undoable: (save) => save.deleted.length > 0,
+    toastLabel: (save) => (save.deleted.length > 0 ? undefined : null),
     onSuccess: () => queryClient.invalidateQueries(),
   });
 }
@@ -114,7 +115,7 @@ export function useUpdateList() {
   return useUndoableMutation({
     mutationFn: ({ id, patch }: { id: string; patch: UserOptionListPatch }) =>
       apiRequest<Written<UserOptionList>>(`/api/option-lists/${id}`, { method: "PATCH", body: patch }),
-    toastLabel: ({ patch }) => ("title" in patch ? undefined : null),
+    toastLabel: () => null,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: userListsKey }),
   });
 }

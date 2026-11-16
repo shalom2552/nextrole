@@ -334,16 +334,16 @@ test("an empty value hints at what it holds: a fact its label, a Details field i
   expect(box("LinkedIn page").getAttribute("placeholder")).toBe("https://…");
 });
 
-test("a typed value saves alone on Enter, with no Undo in its toast", async () => {
+test("a typed value saves alone on Enter and shows itself, with no toast", async () => {
   await openAcme();
 
   typeInto("Name", "Acme Labs");
   expect(api.writes).toEqual([]);
   fireEvent.keyDown(box("Name"), { key: "Enter" });
 
-  const toast = toastOf(await screen.findByText('Edited Organization “Acme Labs”'));
-  expect(within(toast).queryByRole("button", { name: "Undo" })).toBeNull();
-  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]);
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]));
+  await screen.findByRole("heading", { level: 1, name: "Acme Labs" });
+  expect(document.querySelector("[data-sonner-toast]")).toBeNull();
   expect(box("Name").value).toBe("Acme Labs");
 });
 
@@ -353,8 +353,7 @@ test("a typed value saves on leaving the field", async () => {
   typeInto("Name", "Acme Labs");
   act(() => box("Name").blur());
 
-  await screen.findByText('Edited Organization “Acme Labs”');
-  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]);
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]));
 });
 
 test("Escape puts the saved value back and sends nothing", async () => {
@@ -522,10 +521,9 @@ test("a choice saves at once", async () => {
   fireEvent.click(screen.getByRole("combobox", { name: "Kind" }));
   fireEvent.click(await screen.findByRole("option", { name: "Course" }));
 
-  await screen.findByText('Edited Organization “Acme”');
-  expect(api.writes).toEqual([
-    { method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { kind: course.id } },
-  ]);
+  await waitFor(() =>
+    expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { kind: course.id } }]),
+  );
 });
 
 test("Delete waits in the more menu at the record header's top right, not in the page bar", async () => {

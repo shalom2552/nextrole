@@ -37,9 +37,7 @@ type Titles = Record<LinkSideName, string>;
 export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganizationLinkStore, journal: Journal) {
   const { sides } = store;
 
-  function quoted(side: LinkSideName, title: string) {
-    return `${sides[side].type.labels.singular} “${title}”`;
-  }
+  const quoted = (title: string) => `“${title}”`;
 
   const titleOf = async (side: LinkSideName, id: string) => (await sides[side].titles(db, [id])).get(id);
 
@@ -75,7 +73,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
     return refusingViolations(
       {
         ...Object.fromEntries(sideKeys.map((key) => [key, recordGone])),
-        [linkUnique]: `${quoted("contact", titles.contact)} is already linked to ${quoted("organization", titles.organization)}.`,
+        [linkUnique]: `${quoted(titles.contact)} is already linked to ${quoted(titles.organization)}.`,
       },
       write,
     );
@@ -99,7 +97,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
       const [contactTitle, organizationTitle] = await Promise.all([sideTitle("contact", contact), sideTitle("organization", organization)]);
       if (contactTitle === undefined || organizationTitle === undefined) return reply.code(409).send({ message: recordGone });
       const titles = { contact: contactTitle, organization: organizationTitle };
-      const label = `Linked ${quoted("contact", titles.contact)} to ${quoted("organization", titles.organization)}`;
+      const label = `Linked ${quoted(titles.contact)} to ${quoted(titles.organization)}`;
       return refusingStale(titles, () =>
         journal.record(label, async (tx) =>
           store.create(tx, { contactId: await sideId(tx, "contact", contact), organizationId: await sideId(tx, "organization", organization), ...fields }),
@@ -113,7 +111,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
       const parsed = parseLinkPatch(request.body);
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message });
       const { link, titles } = found;
-      const label = `Edited link of ${quoted("contact", titles.contact)} to ${quoted("organization", titles.organization)}`;
+      const label = `Changed Role of ${quoted(titles.contact)} at ${quoted(titles.organization)}`;
       return refusingStale(titles, () => journal.record(label, (tx) => store.update(tx, link.id, parsed.value)));
     });
 
@@ -121,7 +119,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
       const found = await findLink(request.params.id, reply);
       if (!found) return reply;
       const { link, titles } = found;
-      const label = `Unlinked ${quoted("contact", titles.contact)} from ${quoted("organization", titles.organization)}`;
+      const label = `Unlinked ${quoted(titles.contact)} from ${quoted(titles.organization)}`;
       return refusingStale(titles, () => journal.record(label, (tx) => store.remove(tx, link.id)));
     });
   };

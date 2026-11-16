@@ -185,7 +185,7 @@ test("a quick-add appends the option with the next Palette color and default ext
   expect(response.statusCode).toBe(200);
   expect(response.json()).toMatchObject({
     data: { name: "Remote", color: color("Gray").id, position: 0, extras: { onSite: false } },
-    change: { label: 'Added “Remote”' },
+    change: { label: 'Added “Remote” to Work modes' },
   });
   expect(await addMode("Office")).toMatchObject({ color: color("Red").id, position: 1 });
 });

@@ -42,6 +42,7 @@ export function useUpdateContactOrganizationLink() {
   return useUndoableMutation({
     mutationFn: ({ id, patch }: { id: string; patch: LinkPatch }) =>
       apiRequest<Written<ContactOrganizationLink>>(`${url}/${id}`, { method: "PATCH", body: patch }),
+    toastLabel: () => null,
     onSuccess: invalidate,
   });
 }

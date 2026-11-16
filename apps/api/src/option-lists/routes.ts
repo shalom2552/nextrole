@@ -96,7 +96,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
       if (!name.ok) return reply.code(400).send({ message: name.message });
       const singular = labels.singular.toLowerCase();
       return refusingName(store, `${article(singular)} ${singular} named “${name.value}” exists.`, () =>
-        journal.record(`Added “${name.value}”`, (tx) => store.add(tx, name.value)),
+        journal.record(`Added “${name.value}” to ${store.definition.title}`, (tx) => store.add(tx, name.value)),
       );
     });
 

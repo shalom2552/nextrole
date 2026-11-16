@@ -46,7 +46,8 @@ interface UndoableMutationOptions<Data, Variables> {
   mutationFn: (variables: Variables) => Promise<Written<Data>>;
   onSuccess?: (data: Data) => unknown;
   undoable?: boolean | ((variables: Variables) => boolean);
-  // Names the change in the toast; null shows no toast, undefined keeps the api's label.
+  // Names the change in the toast; null shows no toast, undefined keeps the api's label. A value edited in place shows
+  // itself, so its write passes null; Undo's toast still names it from the api's label.
   toastLabel?: (variables: Variables) => string | null | undefined;
   // Toasts a failure, in these words when the api gave none. For writes sent with no one waiting on the answer (the
   // sheet or row that sent it may be gone by then); a caller that awaits the write shows its failure itself.
@@ -144,6 +145,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
               "pointer-events-auto flex items-center gap-icon-label rounded-menu bg-popover px-toast-x py-toast-y font-sans text-toast text-popover-foreground shadow-lg",
             icon: "flex shrink-0",
             content: "min-w-0",
+            title: "line-clamp-2",
           },
         }}
       />

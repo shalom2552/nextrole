@@ -116,8 +116,7 @@ test("a rename saves on Enter, as one save of the whole list, with no Save butto
 
   rename(palette, 1, "Crimson");
 
-  const toast = await toastOf("Edited Palette");
-  expect(within(toast).queryByRole("button", { name: "Undo" })).toBeNull();
+  await waitFor(() => expect(api.saves).toHaveLength(1));
   expect(api.saves).toEqual([
     {
       slug: "palette",
@@ -133,6 +132,7 @@ test("a rename saves on Enter, as one save of the whole list, with no Save butto
     },
   ]);
   await waitFor(() => expect(names(palette)).toEqual(["Gray", "Crimson", "Blue"]));
+  expect(document.querySelector("[data-sonner-toast]")).toBeNull();
 });
 
 test("a name the list refuses shows why at the name and saves nothing; Escape puts it back", async () => {
@@ -153,8 +153,7 @@ test("a color saves when the picker closes on it", async () => {
 
   fireEvent.change(within(palette).getByLabelText("Color of Red"), { target: { value: "#dc2626" } });
 
-  await toastOf("Edited Palette");
-  expect(api.saves).toHaveLength(1);
+  await waitFor(() => expect(api.saves).toHaveLength(1));
   expect(api.saves[0]?.body.options[1]).toEqual({ id: testPalette[1]?.id, name: "Red", color: "#dc2626", extras: {} });
 });
 
