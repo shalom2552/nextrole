@@ -119,7 +119,7 @@ export function DateControl({ id, name, field, value, invalid, describedBy, onCh
   const shown = field.time ? localDateTime(value) : asText(value);
   // In place a change waits for focus to leave the field, which a clear never does: focus goes back to the input.
   function clear() {
-    (onCommit ?? onChange)(null);
+    void (onCommit ?? onChange)(null);
     input.current?.focus();
   }
   return (
