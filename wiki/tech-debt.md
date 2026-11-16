@@ -9,7 +9,7 @@ _Kind: current. Cap: 60 lines._
   - `RichTextFrame`: copies the Input/Textarea look and padding (`--spacing-rich-text-x`/`-y`).
   - Sidebar inset variant: `AppShell` offsets `--sidebar-width-icon` and undoes the collapsed button size; `hooks/use-mobile.ts` is rewritten onto `useBelow` (a re-add brings back the `innerWidth` bug, gotchas).
   - Drawer grab handle: styled by position in `index.css`, no slot.
-  - `ColorInput` (`OptionListRows.tsx`): copies Button's ghost, focus and disabled look onto a wrapper, since a native color input cannot sit in a button; keep equal to `button.tsx`.
+  - `ColorInput` (`option-lists/ColorInput.tsx`): copies Button's ghost, focus and disabled look onto a wrapper, since a native color input cannot sit in a button; keep equal to `button.tsx`.
 
 - **`LineInput` instead of `<input>`**: Chrome Android shows key, card and address buttons on every `<input>` with no native opt-out, so one-line fields and picker search are a one-row textarea; confirmed on Android that it hides them (user). Loses native url, email and number checks; decimal number and date inputs still show the buttons. Real fix: a native opt-out (`docs/agents/research/chrome-autofill.md`). (2026-11-13)
 
