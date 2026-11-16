@@ -55,22 +55,23 @@ export function EntityRecordSkeleton({ type, icon }: { type: EntityType; icon: L
         )
       }
     >
-      <div aria-busy="true" className="contents">
-        <RecordLayout
-          icon={icon}
-          name={<Skeleton className="h-record-name w-loading-name max-w-full" />}
-          facts={
-            facts.length > 0
-              ? facts.map((field) => (
-                  <RecordFact key={field.key} label={field.label}>
-                    <Skeleton className="h-choice w-loading-value" />
-                  </RecordFact>
-                ))
-              : undefined
-          }
-          notes={notes && <Skeleton className="h-rich-text w-full rounded-frame" />}
-        />
-      </div>
+      <p role="status" className="sr-only">
+        Loading…
+      </p>
+      <RecordLayout
+        icon={icon}
+        name={<Skeleton className="h-record-name w-loading-name max-w-full" />}
+        facts={
+          facts.length > 0
+            ? facts.map((field) => (
+                <RecordFact key={field.key} label={field.label}>
+                  <Skeleton className="h-choice w-loading-value" />
+                </RecordFact>
+              ))
+            : undefined
+        }
+        notes={notes && <Skeleton className="h-rich-text w-full rounded-frame" />}
+      />
     </Page>
   );
 }
@@ -144,14 +145,14 @@ export function EntityRecordView({
       }
     >
       <RecordLayout
-        icon={icon}
-        name={fact(name, namePlaceholder)}
-        facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
-        actions={actions}
-        notes={notes && inline(notes, notes.placeholder ?? notes.label)}
-      />
-      {children}
-    </Page>
-  );
-  return draftDirty === undefined ? page : <UnsavedChangesGuard when={draftDirty}>{page}</UnsavedChangesGuard>;
+      icon={icon}
+      name={fact(name, namePlaceholder)}
+      facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
+      actions={actions}
+      notes={notes && inline(notes, notes.placeholder ?? notes.label)}
+    />
+    {children}
+  </Page>
+);
+return draftDirty === undefined ? page : <UnsavedChangesGuard when={draftDirty}>{page}</UnsavedChangesGuard>;
 }

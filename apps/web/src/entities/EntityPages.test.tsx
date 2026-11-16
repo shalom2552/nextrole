@@ -738,7 +738,7 @@ test("Retry on a record that failed to load shows it loading, then the record", 
   fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
 
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
-  expect(document.querySelector("[aria-busy='true']")).not.toBeNull();
+  expect(screen.getAllByRole("status").some((status) => status.textContent === "Loading…")).toBe(true);
   release();
   expect(await screen.findByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
 });
