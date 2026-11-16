@@ -2,7 +2,6 @@ import { type FieldErrors, somethingWentWrong } from "@jobtracker/shared";
 import type { FastifyInstance } from "fastify";
 import { busyErrors, pgErrorCode, pgErrorConstraint } from "./db/errors.js";
 
-export const serverError = somethingWentWrong;
 const busy = "The app is busy. Try again in a moment.";
 
 // A request that cannot be done as asked: the store or route that knows why throws one, and the error handler answers
@@ -52,11 +51,11 @@ export function answerErrors(app: FastifyInstance) {
     const status = statusOf(error);
     if (status < 500) {
       request.log.info({ err: error }, "request refused");
-      return reply.code(status).send({ message: status === 413 ? tooLarge : serverError });
+      return reply.code(status).send({ message: status === 413 ? tooLarge : somethingWentWrong });
     }
     request.log.error({ err: error }, "request failed");
     if (busyErrors.has(pgErrorCode(error) ?? "")) return reply.code(503).send({ message: busy });
-    return reply.code(500).send({ message: serverError });
+    return reply.code(500).send({ message: somethingWentWrong });
   });
   app.setNotFoundHandler((_request, reply) => reply.code(404).send({ message: "Not found." }));
 }
