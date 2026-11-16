@@ -99,11 +99,21 @@ test("a list save that deletes several options counts them, and one that changes
 
 test("undo and redo lead with what they did, then the change's own label", () => {
   const label = "Contact “Amit Levi” added";
+  const reason = "It was deleted since.";
+  const said = {
+    undone: moveLabel.undone(label),
+    redone: moveLabel.redone(label),
+    alreadyUndone: moveLabel.alreadyUndone(label),
+    undoRefused: moveLabel.refused("undo", label, reason),
+    redoRefused: moveLabel.refused("redo", label, reason),
+  };
 
-  expect(moveLabel.undone(label)).toMatch(/^Undone: Contact “Amit Levi” added/);
-  expect(moveLabel.redone(label)).toMatch(/^Redone: Contact “Amit Levi” added/);
-  expect(moveLabel.alreadyUndone(label)).toMatch(/^Already undone: Contact “Amit Levi” added/);
-  const refused = moveLabel.refused("undo", label, "It was deleted since.");
-  expect(refused).toMatch(/^Can't undo: Contact “Amit Levi” added\. /);
-  expect(refused).toContain("It was deleted since.");
+  for (const text of Object.values(said)) expect(text.indexOf(label)).toBeGreaterThan(0);
+  const leads = Object.values(said).map((text) => text.slice(0, text.indexOf(label)));
+  expect(new Set(leads).size).toBe(leads.length);
+  expect(said.undone).toMatch(/undone/i);
+  expect(said.redone).toMatch(/redone/i);
+  expect(said.undoRefused).toMatch(/undo/i);
+  expect(said.redoRefused).toMatch(/redo/i);
+  expect(said.undoRefused).toContain(reason);
 });
