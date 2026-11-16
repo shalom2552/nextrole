@@ -205,9 +205,9 @@ Date: 2026-11-16 · Status: fixed
 ## B41 Closing a dialog or a confirm dropped keyboard focus to the page
 Date: 2026-11-16 · Status: fixed
 - Cause: Radix dialogs return focus only to their own `Trigger`; ours open from state (a menu item, a row, a page action), so there was none. A menu item that opened one was gone by then too.
-- Fix: `useReturnFocus` (`apps/web/src/components/return-focus.ts`) keeps the opener (a menu item's menu button) and returns to it; `ConfirmDialog`, `ResponsiveDialog` (docked too) and the More sheet use it.
+- Fix: `useReturnFocus` (`apps/web/src/components/return-focus.ts`) keeps the recently focused elements as a dialog opens and returns to the newest still on the page (the menu or picker's button when the item that opened it is gone); `ConfirmDialog`, `ResponsiveDialog` (docked too) and the More sheet use it.
 
-## B42 Undoing an option edit while that list was saved could answer "busy" (deadlock)
+## B42 Undoing a record's option change while that list was saved could answer "busy" (deadlock)
 Date: 2026-11-16 · Status: fixed
 - Cause: undo locked the change's own rows, then its write took a key share on the option it named again; an option save holds its options, then moves the records off the ones it deletes.
 - Fix: `holdTargets` in `apps/api/src/journal/journal.ts` takes what the rows will point at first, then the rows, parents first; test in `apps/api/src/entities/routes.test.ts`.
