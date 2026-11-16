@@ -2,8 +2,8 @@ import { entityTypes, isBuiltInList, type OptionListRef } from "@jobtracker/shar
 import { LockIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAllCustomFields } from "../custom-fields/api";
+import { IconMark } from "../components/IconMark";
 import { LinkRowList } from "../components/LinkRows";
 import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
@@ -36,23 +36,10 @@ export function ListSheet({ listRef, onClose }: ListSheetProps) {
       title={definition.title || "List"}
       heading={current && !builtIn ? <ListTitleField listRef={current} /> : undefined}
       autoFocus={false}
-      titleIcon={builtIn ? <BuiltInMark /> : undefined}
+      titleIcon={builtIn ? <IconMark label="Built-in list" icon={LockIcon} /> : undefined}
     >
       {current && <ListSheetView listRef={current} onClose={onClose} />}
     </ResponsiveDialog>
-  );
-}
-
-function BuiltInMark() {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span role="img" aria-label="Built-in list" className="inline-flex shrink-0">
-          <LockIcon aria-hidden className="size-icon text-faint" />
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>Built-in list</TooltipContent>
-    </Tooltip>
   );
 }
 

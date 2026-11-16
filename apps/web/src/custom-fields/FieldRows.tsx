@@ -1,11 +1,11 @@
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import type { EntityType, FieldDefinition } from "@jobtracker/shared";
-import { ChevronRightIcon, Columns3Icon, LockIcon, type LucideIcon } from "lucide-react";
+import { ChevronRightIcon, Columns3Icon, LockIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
+import { IconMark } from "../components/IconMark";
 import { AddRow, RowsCard } from "../components/RowsCard";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ruledRow, SortableRows, useSortableRow } from "../components/SortableRows";
 import { type CustomFieldListing, useCustomFields, useReorderCustomFields } from "./api";
@@ -67,7 +67,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
         <ul className="col-span-full grid grid-cols-subgrid">
           {type.fields.map((field) => (
             <li key={field.key} aria-current={field.key === selected || undefined} className={row}>
-              <OpenButton label={field.label} mark={<Mark label="Built-in" tip="Built-in field" icon={LockIcon} />} onClick={() => onOpen(field)}>
+              <OpenButton label={field.label} mark={<IconMark label="Built-in" tip="Built-in field" icon={LockIcon} className="relative z-10 size-option-handle" />} onClick={() => onOpen(field)}>
                 <span className={kindText}>{builtInKindText(field)}</span>
                 <span aria-hidden className="max-md:hidden" />
                 {listPart(field) ? shownInTable : <span aria-hidden className="max-md:hidden" />}
@@ -124,20 +124,7 @@ function OpenButton({ label, mark, onClick, children }: { label: string; mark?: 
   );
 }
 
-function Mark({ label, tip, icon: Icon, className }: { label: string; tip: string; icon: LucideIcon; className?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span role="img" aria-label={label} className={cn("relative z-10 grid size-option-handle place-items-center text-faint", className)}>
-          <Icon className="size-icon" />
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>{tip}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-const shownInTable = <Mark label="Shown in table" tip="Shown in table" icon={Columns3Icon} className="max-md:hidden" />;
+const shownInTable = <IconMark label="Shown in table" icon={Columns3Icon} className="relative z-10 size-option-handle max-md:hidden" />;
 
 function CustomRow({ field, selected, onOpen }: { field: CustomFieldListing; selected: boolean; onOpen: (field: OpenedField) => void }) {
   const { rowProps, isDragging, handle } = useSortableRow(field.id, field.label);
