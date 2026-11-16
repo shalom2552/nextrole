@@ -65,4 +65,6 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - gotchas: TanStack reconnect defaults, test notification timing, Vite proxy Host.
 
 ## [2026-11-16] work | hardening pass: UI polish
-- bugs B41 onward: fixes from the live UI audit.
+- bugs B41 (focus after a dialog), B42 (undo deadlock with an option save); gotchas: Radix dialogs with no Trigger.
+- ui: toast wording, values saved in place toast nothing, "Saving…" while leaving waits, "+N" in a row is no control.
+- ui-catalog: EmptyState sentence required, `DialogViewBody` `note`, `EntityRecordSkeleton`, skip button.
