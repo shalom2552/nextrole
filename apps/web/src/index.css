@@ -1074,32 +1074,16 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):has([aria-expanded="t
         min-height: var(--spacing-button-touch);
     }
 }
-/* On a phone a section tab's tap area is a finger tall, within its bar, without growing the tab. */
-[data-slot="page-nav-link"] {
-    @variant max-md {
-        position: relative;
-    }
-}
-[data-slot="page-nav-link"]::after {
-    @variant max-md {
-        content: "";
-        position: absolute;
-        inset-inline: 0;
-        top: 50%;
-        translate: 0 -50%;
-        height: var(--spacing-button-hit);
-    }
-}
-/* On a phone a button's tap area grows to `--spacing-button-hit` without growing the button. Layered so a button that
-   sets its own position (the dialog Close is `absolute`) keeps it. */
+/* On a phone a button's or section tab's tap area grows to `--spacing-button-hit` without growing it. Layered so a
+   button that sets its own position (the dialog Close is `absolute`) keeps it. */
 @layer components {
-    :is(button, a)[data-variant]:not([data-slot="input-group"] *) {
+    :is(:is(button, a)[data-variant]:not([data-slot="input-group"] *), [data-slot="page-nav-link"]) {
         @variant max-md {
             position: relative;
         }
     }
 }
-:is(button, a)[data-variant]:not([data-slot="input-group"] *, [data-slot="contact-input"] > *)::after {
+:is(:is(button, a)[data-variant]:not([data-slot="input-group"] *, [data-slot="contact-input"] > *), [data-slot="page-nav-link"])::after {
     @variant max-md {
         content: "";
         position: absolute;
