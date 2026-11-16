@@ -78,7 +78,6 @@ export function ListsIndex() {
           onRetry={() => {
             for (const { retry } of failed) void retry();
           }}
-          inline
         />
       )}
       {rows.length === 0 ? (
