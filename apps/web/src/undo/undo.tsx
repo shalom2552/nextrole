@@ -59,7 +59,8 @@ interface UndoableMutationOptions<Data, Variables> {
   // the cache would send that back.
   cache: (queryClient: QueryClient, data: Data, variables: Variables) => void;
   // What the write may have changed beyond its answer (prefixes of query keys), refetched once the answer is in. The
-  // refetch also replaces an answer that arrived after an undo of it.
+  // refetch also replaces an answer that arrived after an undo of it. Covers every key `cache` writes, as reads under
+  // it are cancelled before the answer goes in.
   refetch: readonly QueryKey[] | "all";
   // Runs between the two.
   onSuccess?: (data: Data) => unknown;
@@ -86,6 +87,10 @@ export function useUndoableMutation<Data, Variables>({
   return useMutation({
     mutationFn,
     onSuccess: async ({ data, change }, variables) => {
+      // A read sent before the write and answered after it would put back what the answer replaced.
+      await (refetch === "all"
+        ? queryClient.cancelQueries()
+        : Promise.all(refetch.map((queryKey) => queryClient.cancelQueries({ queryKey }))));
       cache(queryClient, data, variables);
       const named = toastLabel?.(variables);
       if (change && named !== null) {

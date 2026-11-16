@@ -291,3 +291,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: each edit's answer replaced the cached record whole, so the older answer arriving last undid the newer one until a refetch worked.
 - Fix: an edit's answer gives only the values it sent (`cacheRecord`, `apps/web/src/entities/api.ts`).
+
+## B59 A read sent just before a delete could put the deleted row back in its list
+Date: 2026-11-16 · Status: fixed
+- Cause: the delete waits for its page to leave between putting its answer in the cache and refetching, and a read in flight that answered then overwrote the answer; a failed refetch kept it.
+- Fix: `useUndoableMutation` cancels reads under `refetch` before `cache` (`apps/web/src/undo/undo.tsx`).

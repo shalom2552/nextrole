@@ -1,14 +1,15 @@
+import type { Written } from "@jobtracker/shared";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
 import { apiRequest } from "../api/client";
 import { createQueryClient } from "../api/query-client";
 import { Loaded } from "../components/LoadError";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
-import { UndoProvider } from "./undo";
+import { UndoProvider, useUndoableMutation } from "./undo";
 
 const desktopWidth = window.innerWidth;
 afterEach(() => {
@@ -98,4 +99,70 @@ test("after an undo whose refetch fails, a screen shows that it could not load, 
 
   expect(await screen.findByRole("alert")).toBeDefined();
   expect(screen.queryByText("After")).toBeNull();
+});
+
+function SavedTitle({ onSaved }: { onSaved: (reload: Promise<unknown> | undefined) => Promise<unknown> }) {
+  const query = useQuery({ queryKey: ["title"], queryFn: () => apiRequest<string>("/api/title") });
+  const reload = useRef<Promise<unknown>>(undefined);
+  const save = useUndoableMutation({
+    mutationFn: () => apiRequest<Written<string>>("/api/title", { method: "PUT" }),
+    cache: (queryClient, title) => queryClient.setQueryData(["title"], title),
+    onSuccess: () => onSaved(reload.current),
+    refetch: [["title"]],
+  });
+  return (
+    <>
+      <p>{query.data}</p>
+      <button type="button" onClick={() => (reload.current = query.refetch())}>
+        Reload
+      </button>
+      <button type="button" onClick={() => save.mutate()}>
+        Save
+      </button>
+    </>
+  );
+}
+
+test("a read that started before a write and answers after it cannot put back what the write replaced", async () => {
+  let saved = false;
+  let refetched = false;
+  let gets = 0;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        saved = true;
+        return Response.json({ data: "After", change: null });
+      }
+      if (saved) {
+        refetched = true;
+        return Response.json({ message: "The server is busy." }, { status: 500 });
+      }
+      if (++gets === 2) await held;
+      return Response.json("Before");
+    }),
+  );
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>
+        <SavedTitle
+          onSaved={async (reload) => {
+            release();
+            await reload;
+          }}
+        />
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByText("Before");
+
+  fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await waitFor(() => expect(refetched).toBe(true));
+  expect(screen.getByText("After")).toBeDefined();
 });
