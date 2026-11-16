@@ -1,3 +1,4 @@
+import type { ListGroup } from "@jobtracker/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { UsersIcon } from "lucide-react";
@@ -35,16 +36,18 @@ afterEach(() => {
 
 const onRetry = vi.fn();
 
-function loaded(rows: Person[]) {
-  return { data: rows, error: null, isFetching: false, refetch: onRetry };
+function loaded<T>(data: T) {
+  return { data, error: null, isFetching: false, refetch: onRetry };
 }
+
+const oneGroup: ListGroup<Person>[] = [{ key: null, label: null, rows: people }];
 
 function renderTable(props: Partial<DataTableProps<Person>> = {}) {
   const root = createRootRoute({
     notFoundComponent: () => null,
     component: () => (
       <DataTable
-        query={loaded(people)}
+        groups={loaded(oneGroup)}
         columns={columns}
         rowId={(person) => person.id}
         rowLink={(person) => `/people/${person.id}`}
@@ -55,8 +58,8 @@ function renderTable(props: Partial<DataTableProps<Person>> = {}) {
     ),
   });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
-  render(<RouterProvider router={router} />);
-  return router;
+  const { container } = render(<RouterProvider router={router} />);
+  return Object.assign(router, { container });
 }
 
 test("a row per record, a column per column, the primary cell links to the record", async () => {
@@ -147,26 +150,70 @@ test("below md a click anywhere on a row opens it", async () => {
   await waitFor(() => expect(router.state.location.pathname).toBe("/people/p2"));
 });
 
-test("no rows shows the empty message", async () => {
-  renderTable({ query: loaded([]) });
-
-  expect(await screen.findByText("No people yet")).toBeDefined();
-  expect(screen.queryByRole("table")).toBeNull();
-});
-
 test("loading shows a placeholder and no rows", async () => {
-  renderTable({ query: { data: undefined, error: null, isFetching: true, refetch: onRetry } });
+  renderTable({ groups: { data: undefined, error: null, isFetching: true, refetch: onRetry } });
 
   expect(await screen.findByRole("status", { name: "Loading" })).toBeDefined();
   expect(screen.queryByText("No people yet")).toBeNull();
 });
 
 test("an error names what failed, keeps the server text as detail and retries", async () => {
-  renderTable({ query: { data: undefined, error: new ApiError("The server is down.", 503), isFetching: false, refetch: onRetry } });
+  renderTable({ groups: { data: undefined, error: new ApiError("The server is down.", 503), isFetching: false, refetch: onRetry } });
 
   expect(await screen.findByText("Couldn't load people")).toBeDefined();
   expect(screen.getByText("The server is down.")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(onRetry).toHaveBeenCalledTimes(1);
   expect(screen.queryByText("No people yet")).toBeNull();
+});
+
+test("groups draw in the order given, a body per group on a wide screen", async () => {
+  const groups: ListGroup<Person>[] = [
+    { key: "navy", label: "Navy", rows: [people[1] as Person] },
+    { key: null, label: "No team", rows: [people[0] as Person] },
+  ];
+  renderTable({ groups: loaded(groups) });
+
+  const table = await screen.findByRole("table");
+  expect([...table.querySelectorAll("tbody")].map((body) => body.textContent)).toEqual(["GraceNew YorkAdmiralNavy", "AdaLondonEngineerCore"]);
+});
+
+test("no rows on a desktop keeps the header row above the empty message", async () => {
+  renderTable({ groups: loaded([{ key: null, label: null, rows: [] }]) });
+
+  expect(await screen.findByText("No people yet")).toBeDefined();
+  expect(screen.getAllByRole("row")).toHaveLength(1);
+  expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Name", "City", "Role", "Team"]);
+});
+
+test("no rows on a phone shows only the empty message", async () => {
+  window.innerWidth = 400;
+  renderTable({ groups: loaded([{ key: null, label: null, rows: [] }]) });
+
+  expect(await screen.findByText("No people yet")).toBeDefined();
+  expect(screen.queryByRole("list")).toBeNull();
+});
+
+test("a sortable header is a button that sorts by it and says how the list is sorted; other headers stay plain", async () => {
+  const onSort = vi.fn();
+  const sortable = columns.map((column) => (column.id === "role" ? column : { ...column, sortable: true }));
+  renderTable({ columns: sortable, sort: { field: "name", direction: "desc" }, onSort });
+
+  const name = await screen.findByRole("columnheader", { name: "Name" });
+  expect(name.getAttribute("aria-sort")).toBe("descending");
+  expect(screen.getByRole("columnheader", { name: "City" }).getAttribute("aria-sort")).toBeNull();
+  const role = screen.getByRole("columnheader", { name: "Role" });
+  expect(within(role).queryByRole("button")).toBeNull();
+  expect(role.getAttribute("aria-sort")).toBeNull();
+
+  fireEvent.click(within(name).getByRole("button", { name: "Name" }));
+  fireEvent.click(screen.getByRole("button", { name: "City" }));
+  expect(onSort.mock.calls).toEqual([["name"], ["city"]]);
+});
+
+test("headers stay plain without onSort", async () => {
+  renderTable({ columns: columns.map((column) => ({ ...column, sortable: true })), sort: { field: "name", direction: "asc" } });
+
+  await screen.findByRole("table");
+  expect(screen.queryAllByRole("button")).toEqual([]);
 });

@@ -1,0 +1,157 @@
+import { expect, test } from "vitest";
+import { organizationType } from "../entities/organizations.js";
+import { type CustomFieldDefinition, resolveEntityType } from "../fields/custom-fields.js";
+import type { EntityRecord } from "../fields/entity-values.js";
+import type { Option } from "../option-lists/definition.js";
+import { applyListState, resolveListState } from "./apply.js";
+import { listFieldsOf } from "./fields.js";
+import type { ListContext } from "./kinds.js";
+import { defaultListState, type ListState, type SortDirection } from "./state.js";
+
+const base = { entityType: "organizations", position: 0, showInTable: false } as const;
+const definitions: CustomFieldDefinition[] = [
+  { ...base, id: "score", label: "Score", kind: "number", min: null, max: null },
+  { ...base, id: "founded", label: "Founded", kind: "date", time: false },
+  { ...base, id: "met", label: "Met", kind: "date", time: true },
+  { ...base, id: "sectors", label: "Sectors", kind: "list", list: "sectors", several: true },
+  { ...base, id: "nickname", label: "Nickname", kind: "text" },
+];
+const type = resolveEntityType(organizationType, definitions);
+const fields = listFieldsOf(type);
+
+const option = (id: string, name: string, position: number): Option => ({ id, name, position, color: "gray", extras: {} });
+const lists: Record<string, Option[]> = {
+  "organization-kinds": [option("k-agency", "Agency", 1), option("k-employer", "Employer", 0)],
+  locations: [option("l-zurich", "Zürich", 0)],
+  sectors: [option("s-health", "Healthcare", 0), option("s-fin", "Fintech", 1)],
+};
+const context: ListContext = { options: (list) => lists[list] ?? [] };
+
+let next = 0;
+function record(name: string, values: Record<string, unknown> = {}): EntityRecord {
+  next += 1;
+  return { id: `id-${String(next).padStart(3, "0")}`, createdAt: "", updatedAt: "", values: { name, ...values } };
+}
+
+const state = (patch: Partial<ListState>): ListState => ({ ...defaultListState(type), ...patch });
+const names = (records: readonly EntityRecord[], patch: Partial<ListState>) =>
+  applyListState(records, state(patch), fields, context).records.map((found) => found.values.name);
+
+const paragraph = (...content: unknown[]) => ({ type: "paragraph", content });
+const doc = (...content: unknown[]) => ({ type: "doc", content });
+
+test("search matches option names, ignoring case and accents", () => {
+  const records = [record("Acme", { location: "l-zurich" }), record("Globex")];
+  expect(names(records, { search: "ZURICH" })).toEqual(["Acme"]);
+  expect(names(records, { search: "zür" })).toEqual(["Acme"]);
+});
+
+test.each([
+  ["soren", "Søren Berg"],
+  ["lodz", "Łódź Works"],
+  ["strasse", "Straße Labs"],
+  ["aeon", "Æon"],
+  ["SØREN", "Søren Berg"],
+])("search for %s finds %s, a letter decomposition leaves whole", (search, name) => {
+  const records = [record(name), record("Globex")];
+  expect(names(records, { search })).toEqual([name]);
+});
+
+test("search matches rich text and mention labels, and not across paragraphs", () => {
+  const notes = doc(
+    paragraph({ type: "text", text: "Met " }, { type: "mention", attrs: { id: "x", label: "Dana Levi", type: "contacts" } }),
+    paragraph({ type: "text", text: "rem" }, { type: "text", text: "ote", marks: [{ type: "bold" }] }),
+    paragraph({ type: "text", text: "first" }),
+  );
+  const records = [record("Acme", { notes }), record("Globex")];
+  expect(names(records, { search: "dana" })).toEqual(["Acme"]);
+  expect(names(records, { search: "remote" })).toEqual(["Acme"]);
+  expect(names(records, { search: "remotefirst" })).toEqual([]);
+});
+
+test("search needs every word, each in any searchable field", () => {
+  const records = [record("Acme", { sectors: ["s-health", "s-fin"] }), record("Acme Health"), record("Fintech Labs")];
+  expect(names(records, { search: "acme  fintech" })).toEqual(["Acme"]);
+  expect(names(records, { search: "acme health" })).toEqual(["Acme", "Acme Health"]);
+});
+
+test("search skips fields that are not searchable", () => {
+  const records = [record("Acme", { kind: "k-agency", score: 42 })];
+  expect(names(records, { search: "agency" })).toEqual([]);
+  expect(names(records, { search: "42" })).toEqual([]);
+});
+
+test("an ungrouped list is one group of the shown records, with no key or label", () => {
+  const records = [record("B"), record("A"), record("Bee")];
+  const result = applyListState(records, state({ search: "b" }), fields, context);
+  expect(result.groups).toEqual([{ key: null, label: null, rows: result.records }]);
+  expect(result.records.map((found) => found.values.name)).toEqual(["B", "Bee"]);
+});
+
+test("a blank search keeps every record and total counts all of them", () => {
+  const records = [record("B"), record("A")];
+  const result = applyListState(records, state({ search: "  " }), fields, context);
+  expect(result.records.map((found) => found.values.name)).toEqual(["A", "B"]);
+  expect(applyListState(records, state({ search: "zzz" }), fields, context)).toEqual({ total: 2, records: [], groups: [{ key: null, label: null, rows: [] }] });
+});
+
+function sortsWithEmptiesLast(field: string, values: [low: unknown, high: unknown]) {
+  const records = [record("Empty B"), record("High", { [field]: values[1] }), record("Empty A"), record("Low", { [field]: values[0] })];
+  const by = (direction: SortDirection) => names(records, { sort: { field, direction } });
+  expect(by("asc")).toEqual(["Low", "High", "Empty A", "Empty B"]);
+  expect(by("desc")).toEqual(["High", "Low", "Empty A", "Empty B"]);
+}
+
+test("a number sort puts empties last both ways", () => sortsWithEmptiesLast("score", [-3, 20]));
+test("a date sort puts empties last both ways", () => sortsWithEmptiesLast("founded", ["2024-02-01", "2024-10-01"]));
+test("a date-and-time sort puts empties last both ways", () =>
+  sortsWithEmptiesLast("met", ["2024-02-01T09:00:00.000Z", "2024-02-01T17:30:00.000Z"]));
+test("an option sort follows list position, empties last both ways", () =>
+  sortsWithEmptiesLast("kind", ["k-employer", "k-agency"]));
+
+test("an option missing from its list sorts as empty", () => {
+  const records = [record("Gone", { kind: "k-deleted" }), record("Kept", { kind: "k-agency" })];
+  expect(names(records, { sort: { field: "kind", direction: "desc" } })).toEqual(["Kept", "Gone"]);
+});
+
+test("ties break by title, then id, whatever the direction", () => {
+  const records = [record("beta", { score: 1 }), record("Alpha", { score: 1 }), record("alpha", { score: 1 }), record("Zed", { score: 2 })];
+  expect(names(records, { sort: { field: "score", direction: "asc" } })).toEqual(["Alpha", "alpha", "beta", "Zed"]);
+  expect(names(records, { sort: { field: "score", direction: "desc" } })).toEqual(["Zed", "Alpha", "alpha", "beta"]);
+});
+
+test("text sorts collate numbers and ignore case and accents", () => {
+  const records = [record("Item 10"), record("item 9"), record("Émile"), record("Eva")];
+  expect(names(records, {})).toEqual(["Émile", "Eva", "item 9", "Item 10"]);
+  expect(names(records, { sort: { field: "name", direction: "desc" } })).toEqual(["Item 10", "item 9", "Eva", "Émile"]);
+});
+
+test("a text sort puts an empty value last", () => {
+  const records = [record("B", { nickname: "" }), record("A", { nickname: "zed" }), record("C", { nickname: "amy" })];
+  expect(names(records, { sort: { field: "nickname", direction: "desc" } })).toEqual(["A", "C", "B"]);
+});
+
+test("resolve falls back to the title sort when the sort field is gone or unsortable", () => {
+  expect(resolveListState(state({ sort: { field: "gone", direction: "desc" } }), fields, context).sort).toEqual({
+    field: "name",
+    direction: "asc",
+  });
+  expect(resolveListState(state({ sort: { field: "sectors", direction: "desc" } }), fields, context).sort.field).toBe("name");
+});
+
+test("a sort by a field that is gone or unsortable lists by title, A to Z", () => {
+  const records = [record("B", { score: 1 }), record("C", { score: 3 }), record("A", { score: 2 })];
+  expect(names(records, { sort: { field: "gone", direction: "desc" } })).toEqual(["A", "B", "C"]);
+  expect(names(records, { sort: { field: "notes", direction: "desc" } })).toEqual(["A", "B", "C"]);
+});
+
+test("resolve drops an ungroupable group and unknown or columnless columns", () => {
+  const resolved = resolveListState(state({ group: "gone", columns: ["kind", "gone", "notes"] }), fields, context);
+  expect(resolved.group).toBeNull();
+  expect(resolved.columns).toEqual(["kind"]);
+});
+
+test("resolve returns the same state when nothing is dropped", () => {
+  const clean = state({ sort: { field: "score", direction: "desc" }, columns: ["kind"] });
+  expect(resolveListState(clean, fields, context)).toBe(clean);
+});

@@ -167,7 +167,7 @@ function PickerMenu(props: PickerMenuProps) {
         touch={touch}
       />
       {failure && <PickerError error={failure} fallback={`Couldn't load ${definition.labels.plural.toLowerCase()}.`} />}
-      <PickerList touch={touch}>
+      <PickerList label={label} touch={touch}>
         {known && !canCreate && <PickerEmpty />}
         {!known && !failure && <PickerLoading label="Loading…" />}
         {failure && <PickerRetry touch={touch} onRetry={() => void list.refetch()} />}

@@ -23,7 +23,17 @@ _Kind: current. Cap: 60 lines._
 - Radix Tooltip opens on any focus, including focus the app returns after a tap, and the tip then stays over the page on a phone (bugs B75). Way around: `TooltipTrigger` opens on focus only when `:focus-visible` (`apps/web/src/components/ui/tooltip.tsx`).
 - Radix RadioGroup moves focus on an arrow key in a timeout and checks the item only if the key is still down, so a scripted `keyboard.press` (keydown and keyup at once) right after Tab focuses the next choice without choosing it. Real key presses work. Way around in browser checks: `keyboard.down`, a short wait, then `keyboard.up` (as of 2026-11-16).
 - cmdk's root and list are not tabbable, so a Radix popover holding a cmdk list with no search focuses its own box, which hears no arrows (bugs B76). Way around: `PickerSurface` focuses the search or the list on open.
+- shadcn `CommandList` carries its own `max-h-72`, so a picker sheet's list stopped at 288px and hid sort fields. Way around: `sheetLists` (`apps/web/src/components/picker/PickerMenu.tsx`).
+- A picker popover is portaled to the end of `body`, so Tab left it for the page's last link. A radio group's container also counts as a tab stop until Radix steps it aside. Way around: the edge handling in `PickerSurface`.
+- In Playwright MCP a background tab never finishes popover exit animations, so popovers look stuck open. Close stray tabs first (as of 2026-11-16).
 - Vite's string proxy shorthand (`"/api": target`) rewrites `Host` to the target's, so the api's Origin check refused every write from a browser without fetch metadata (bugs B36). Way around: the object form (`apiProxy`, `apps/web/vite.config.ts`).
+
+## Lists
+
+- The router's default search parser reads every param as JSON: a hand-typed `?q=42` arrives as a number, `?q=true` as a boolean, `?q=null` as null. Strings the app writes are quoted and round-trip. Way around: `searchParam` in `apps/web/src/lists/use-list-state.ts`.
+- `DataTable` rebuilds its cells when `columns` or `rowLink` change identity; rebuilt option cells refetch, and a list subscribed to those lists re-rendered about 120 times a second. Way around: stable `rowLink`, `rowId`, `columns`; the "a loaded list settles" test in `EntityPages.test.tsx` guards it.
+- `useQueries` returns a new array every render, so `useMemo` cannot key on it; `useListData` keeps the last result in state and rebuilds only when a list's data changes (`apps/web/src/lists/use-list-data.ts`).
+- Unicode NFD leaves ø, ł, æ, ß and a few more whole, so "soren" missed "Søren". Way around: the small table in `packages/shared/src/lists/apply.ts`.
 
 ## Dependencies
 

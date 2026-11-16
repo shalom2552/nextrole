@@ -96,7 +96,6 @@ Date: 2026-11-11 · Status: accepted
 
 ## D28 Option lists are declared once in `packages/shared`; each gets its table from one helper and one generic api
 Date: 2026-11-11 · Status: accepted
-- A list joins with its entity's ticket. A save names the options it deletes, so a save from a stale list cannot drop an option added since.
 - Rejected: up/down buttons for reorder, because Kanban and the Dashboard need drag anyway. (user)
 
 ## D31 The rich-text schema lives in `packages/shared`; the api validates documents and derives their plain text
@@ -113,6 +112,8 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-12 · Status: accepted
 - Why: the list toolkit adds sort, filter and grouping as table features. (user)
 - Rejected: line clamping or wrapping per cell (rows change height) (user); hiding columns by priority as the width shrinks (data disappears without notice).
+- Changed 2026-11-16 by the #13 run; the user was told the same day and had not answered: search and sort are not table features but one pure function in `packages/shared/src/lists/` over the full list the api returns, because phone rows, Kanban, Calendar and the dashboard widget do not use the table. `DataTable` only draws; the Why line's "table features" no longer holds.
+- List state lives in the URL, so reload and Back return the list; what search and sort read comes from the field's kind in one table (`kinds.ts`), which a new kind must fill to compile.
 
 ## D51 The Planner is a Workspace page for planning the week; the Calendar stays the only place time is edited
 Date: 2026-11-12 · Status: accepted

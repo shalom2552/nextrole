@@ -108,3 +108,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - bugs B88 (confirm also ran cancel); gotchas: Radix `AlertDialogAction` closes too.
 - tech-debt: `Field` nudge scoped to direct children by hand.
 - bugs B89 (long setting name cut short).
+
+## [2026-11-16] work | #13 list toolkit: search and sort (on `feat/list-toolkit`)
+- decisions D35 changed in place (search and sort outside table features, list state in the URL), not yet answered by the user; ui-catalog: toolbar row, tokens, picker and `DataTable` changes, #13 left the planned line.
+- gotchas: new "Lists" section (router JSON params, unstable `columns`, `useQueries`, NFD) plus picker height cap, portaled Tab order, Playwright background tab; tech-debt: toolbar gaps until #14, loose hand-typed URLs.

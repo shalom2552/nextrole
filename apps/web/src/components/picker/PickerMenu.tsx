@@ -15,10 +15,26 @@ export function PickerCommand({ className, ...props }: ComponentProps<typeof Com
   return <Command className={cn("min-h-0 rounded-none! bg-transparent p-0", className)} {...props} />;
 }
 
-// A popover's list scrolls past a few rows unless it is short and fixed (`capped={false}`); a sheet's fills the sheet.
-export function PickerList({ touch, capped = true, children }: { touch: boolean; capped?: boolean; children: ReactNode }) {
-  return <CommandList className={cn("min-h-0 scroll-py-0", capped && !touch && "max-h-picker-list")}>{children}</CommandList>;
+interface PickerListProps {
+  // What a screen reader calls the list; cmdk's own is "Suggestions".
+  label: string;
+  touch: boolean;
+  capped?: boolean;
+  children: ReactNode;
 }
+
+// A popover's list scrolls past a few rows unless it is short and fixed (`capped={false}`); a sheet's fills the sheet.
+export function PickerList({ label, touch, capped = true, children }: PickerListProps) {
+  return (
+    <CommandList label={label} className={cn("min-h-0 scroll-py-0", capped && !touch && "max-h-picker-list")}>
+      {children}
+    </CommandList>
+  );
+}
+
+// Lifts the list's cap on a sheet that holds one, so the sheet shows every row. The list cannot tell itself: `touch` is
+// also true for a phone's picker inside a dialog, which stays a popover and keeps its cap.
+export const sheetLists = "**:data-[slot=command-list]:max-h-none";
 
 const note = "px-picker-item-x py-picker-x text-left text-menu-note text-faint";
 

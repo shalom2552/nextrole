@@ -1,9 +1,10 @@
 import { Popover as PopoverPrimitive, Slot } from "radix-ui";
-import type { ReactElement, ReactNode } from "react";
+import { type KeyboardEvent, type ReactElement, type ReactNode, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { useBelow } from "../../hooks/use-below";
 import { ResponsiveDialog, useDialogStack } from "../ResponsiveDialog";
+import { sheetLists } from "./PickerMenu";
 
 export function usePickerSheet() {
   const stack = useDialogStack();
@@ -24,13 +25,15 @@ interface PickerSurfaceProps {
 
 export function PickerSurface({ open, onOpenChange, title, trigger, slot, className, children }: PickerSurfaceProps) {
   const { sheet, touch } = usePickerSheet();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const tabbedOn = useRef(false);
 
   if (sheet) {
     return (
       <>
         <Slot.Root onClick={() => onOpenChange(true)}>{trigger}</Slot.Root>
         <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={title} autoFocus={false}>
-          <div className="flex min-h-0 flex-1 flex-col p-menu-pad">{children(true)}</div>
+          <div className={cn("flex min-h-0 flex-1 flex-col p-menu-pad", sheetLists)}>{children(true)}</div>
         </ResponsiveDialog>
       </>
     );
@@ -39,15 +42,34 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, classN
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       {/* The generated PopoverTrigger would replace the trigger's own slot, which `index.css` styles. */}
-      <PopoverPrimitive.Trigger asChild>{trigger}</PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Trigger ref={triggerRef} asChild>
+        {trigger}
+      </PopoverPrimitive.Trigger>
       <PopoverContent
         data-slot={slot}
+        aria-label={title}
         align="start"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           // On touch the keyboard stays down until the user taps the search. Else the search takes focus, or with none
           // the list, so arrows and Enter work: cmdk's parts are not tabbable, and Radix would focus the box itself.
           if (!touch && event.currentTarget instanceof HTMLElement) focusList(event.currentTarget);
+        }}
+        // The popover sits at the end of the page, so Tab past either of its ends would land far from the trigger.
+        // Leaving it closes it instead, and Shift+Tab goes back to the trigger as Escape does, Tab on past it.
+        onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+          if (event.key !== "Tab" || event.defaultPrevented || !leavesBy(event.currentTarget, event.shiftKey)) return;
+          event.preventDefault();
+          tabbedOn.current = !event.shiftKey;
+          onOpenChange(false);
+        }}
+        onCloseAutoFocus={(event) => {
+          if (!tabbedOn.current) return;
+          tabbedOn.current = false;
+          const next = triggerRef.current && tabStops(document.body).find((stop) => follows(triggerRef.current as Node, stop));
+          if (!next) return;
+          event.preventDefault();
+          next.focus();
         }}
         collisionPadding={pageGutter()}
         className={cn(
@@ -59,6 +81,22 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, classN
       </PopoverContent>
     </Popover>
   );
+}
+
+const tabStop = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]';
+
+function tabStops(within: Element): HTMLElement[] {
+  return [...within.querySelectorAll<HTMLElement>(tabStop)].filter((stop) => stop.tabIndex >= 0 && stop.checkVisibility?.() !== false);
+}
+
+const follows = (from: Node, node: Node) => (from.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+// True when the browser's next stop for this Tab lies outside the content: no stop of its own on that side of focus.
+// A stop holding focus is skipped: it is a roving group (the segmented control) that steps aside on Shift+Tab.
+function leavesBy(content: HTMLElement, back: boolean): boolean {
+  const from = document.activeElement;
+  if (!from) return false;
+  return !tabStops(content).some((stop) => !stop.contains(from) && (back ? follows(stop, from) : follows(from, stop)));
 }
 
 function focusList(content: HTMLElement) {

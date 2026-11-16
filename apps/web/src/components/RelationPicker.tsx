@@ -78,7 +78,7 @@ function RelationMenu({ types, label, exclude = [], touch, onPick, onCreate, clo
         touch={touch}
       />
       {failure && <PickerError error={failure} fallback="Couldn't search." />}
-      <PickerList touch={touch}>
+      <PickerList label={label} touch={touch}>
         {!canCreate && found.current && <PickerEmpty />}
         {hits.length === 0 && !found.current && !failure && <PickerLoading label="Searching…" />}
         {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}

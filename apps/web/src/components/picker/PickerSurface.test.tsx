@@ -1,5 +1,5 @@
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { Command, CommandItem, CommandList } from "@/components/ui/command";
 import { expect, test } from "vitest";
@@ -40,7 +40,7 @@ test(
 
     const content = await screen.findByText("In popover");
     expect(content.closest("[data-slot=test-picker]")).not.toBeNull();
-    expect(screen.queryByRole("dialog", { name: "City" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "City" }).getAttribute("data-slot")).toBe("test-picker");
   }),
 );
 
@@ -66,7 +66,7 @@ test(
     fireEvent.click(await screen.findByRole("button", { name: "Pick" }));
 
     expect(await screen.findByText("In popover")).toBeDefined();
-    expect(screen.queryByRole("dialog", { name: "City" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "City" }).getAttribute("data-slot")).toBe("test-picker");
   }),
 );
 
@@ -109,5 +109,58 @@ test(
     fireEvent.keyDown(list, { key: "Enter" });
 
     expect(await screen.findByRole("button", { name: "Tel Aviv" })).toBeDefined();
+  }),
+);
+
+function TabPicker() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <PickerSurface open={open} onOpenChange={setOpen} title="City" slot="test-picker" trigger={<button type="button">Pick</button>}>
+        {() => (
+          <>
+            <button type="button">First</button>
+            <button type="button">Last</button>
+          </>
+        )}
+      </PickerSurface>
+      <button type="button">After</button>
+    </>
+  );
+}
+
+test(
+  "Tab past the popover's ends closes it: Shift+Tab back to the trigger, Tab on to what follows it",
+  withWidth(1024, async () => {
+    renderIn(TabPicker);
+    const trigger = await screen.findByRole("button", { name: "Pick" });
+    fireEvent.click(trigger);
+    const first = await screen.findByRole("button", { name: "First" });
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "City" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+
+    fireEvent.click(trigger);
+    const last = await screen.findByRole("button", { name: "Last" });
+    act(() => last.focus());
+    fireEvent.keyDown(last, { key: "Tab" });
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "City" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "After" })));
+  }),
+);
+
+test(
+  "Tab between the popover's own stops leaves it open",
+  withWidth(1024, async () => {
+    renderIn(TabPicker);
+    fireEvent.click(await screen.findByRole("button", { name: "Pick" }));
+    const first = await screen.findByRole("button", { name: "First" });
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: "Tab" });
+
+    expect(screen.getByRole("dialog", { name: "City" })).toBeDefined();
   }),
 );

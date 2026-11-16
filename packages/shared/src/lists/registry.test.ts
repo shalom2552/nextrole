@@ -1,0 +1,109 @@
+import { describe, expect, test } from "vitest";
+import { type CustomFieldDefinition, customFieldKinds, type ResolvedField, resolveEntityType } from "../fields/custom-fields.js";
+import type { EntityRecord } from "../fields/entity-values.js";
+import { entityTypes } from "../registry.js";
+import { applyListState } from "./apply.js";
+import { listFieldsOf } from "./fields.js";
+import type { ListContext } from "./kinds.js";
+import { defaultListState, parseListState } from "./state.js";
+
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const list = uuid(900);
+const context: ListContext = {
+  options: () => [
+    { id: uuid(901), name: "First", position: 0, color: "gray", extras: {} },
+    { id: uuid(902), name: "Second", position: 1, color: "gray", extras: {} },
+  ],
+};
+
+// One custom field of every custom kind, and of every setting that changes the resolved kind.
+function customFields(entityType: (typeof entityTypes)[number]["slug"]): CustomFieldDefinition[] {
+  const base = { entityType, position: 0, showInTable: true };
+  return customFieldKinds.flatMap((kind, index): CustomFieldDefinition[] => {
+    const field = { ...base, id: uuid(index * 2 + 1), label: `Custom ${kind}` };
+    const other = { ...base, id: uuid(index * 2 + 2), label: `Custom ${kind} 2` };
+    switch (kind) {
+      case "number":
+        return [{ ...field, kind, min: null, max: null }];
+      case "date":
+        return [
+          { ...field, kind, time: false },
+          { ...other, kind, time: true },
+        ];
+      case "list":
+        return [
+          { ...field, kind, list, several: false },
+          { ...other, kind, list, several: true },
+        ];
+      case "relation":
+        return [
+          { ...field, kind, target: "contacts", several: false },
+          { ...other, kind, target: "contacts", several: true },
+        ];
+      default:
+        return [{ ...field, kind }];
+    }
+  });
+}
+
+const sampleValues: Record<string, [unknown, unknown]> = {
+  text: ["a", "b"],
+  longText: ["a", "b"],
+  url: ["https://a.example", "https://b.example"],
+  email: ["a@example.com", "b@example.com"],
+  phone: ["+1 555 000 0001", "+1 555 000 0002"],
+  richText: [{ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "a" }] }] }, null],
+  number: [1, 2],
+  date: ["2024-01-01", "2024-01-02"],
+  checkbox: [true, false],
+  singleOption: [uuid(901), uuid(902)],
+  multiOption: [[uuid(901)], [uuid(902), uuid(901)]],
+  relation: [uuid(801), uuid(802)],
+};
+
+function sampleOf(field: ResolvedField, n: 0 | 1): unknown {
+  const value = sampleValues[field.kind]?.[n];
+  return field.kind === "relation" && field.several ? [value] : value;
+}
+
+describe.each(entityTypes)("$slug", (entityType) => {
+  const type = resolveEntityType(entityType, customFields(entityType.slug));
+  const fields = listFieldsOf(type);
+  const records: EntityRecord[] = ([0, 1, 2] as const).map((n) => ({
+    id: uuid(700 + n),
+    createdAt: "",
+    updatedAt: "",
+    values: Object.fromEntries(type.fields.map((field) => [field.key, n === 2 ? null : sampleOf(field, n)])),
+    related: { [uuid(801)]: { id: uuid(801), title: "Dana" }, [uuid(802)]: { id: uuid(802), title: "Eli" } },
+  }));
+
+  test("covers every field kind", () => {
+    expect(new Set(type.fields.map((field) => field.kind)).size).toBe(Object.keys(sampleValues).length);
+  });
+
+  test("every searchable key has text", () => {
+    for (const key of type.searchable) expect(fields.find((field) => field.key === key)?.text, key).toBeTypeOf("function");
+  });
+
+  test("the title field is sortable", () => {
+    const title = fields.find((field) => field.key === type.titleField);
+    expect(title?.title).toBe(true);
+    expect(title?.sortKey).toBeTypeOf("function");
+  });
+
+  test("the default state parses", () => {
+    expect(parseListState(defaultListState(type), type)).toEqual({ ok: true, value: defaultListState(type) });
+  });
+
+  test("applyListState searches and sorts by every sortable field", () => {
+    const state = defaultListState(type);
+    expect(applyListState(records, { ...state, search: "a" }, fields, context).total).toBe(3);
+    for (const field of fields.filter((candidate) => candidate.sortKey)) {
+      for (const direction of ["asc", "desc"] as const) {
+        const result = applyListState(records, { ...state, sort: { field: field.key, direction } }, fields, context);
+        expect(result.records, field.key).toHaveLength(3);
+        expect(result.records.at(-1)?.id, `${field.key} ${direction}: empty last`).toBe(uuid(702));
+      }
+    }
+  });
+});

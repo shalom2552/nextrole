@@ -59,7 +59,7 @@ export function ChoiceField<V extends string>({ id, label, value, placeholder = 
             {() => (
               <PickerCommand>
                 {failure && <PickerError error={failure} fallback={more?.failed ?? ""} />}
-                <PickerList touch={touch} capped={false}>
+                <PickerList label={label} touch={touch} capped={false}>
                   {pending && <PickerLoading label="Loading…" />}
                   {failure && <PickerRetry touch={touch} onRetry={() => void more?.load.refetch()} />}
                   {choices.map((choice) => (

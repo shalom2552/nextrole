@@ -1,0 +1,36 @@
+import type { EntityRecord } from "../fields/entity-values.js";
+import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.js";
+import { type ListContext, type ListGrouping, listKindOf, type SortKey } from "./kinds.js";
+import type { FilterType } from "./state.js";
+
+export interface ListField {
+  key: string;
+  label: string;
+  // Null leaves room for a target that is not a field, such as tags.
+  field: ResolvedField | null;
+  title: boolean;
+  text: ((record: EntityRecord, context: ListContext) => string) | null;
+  sortKey: ((record: EntityRecord, context: ListContext) => SortKey | null) | null;
+  filter: FilterType | null;
+  grouping: ListGrouping | null;
+  column: boolean;
+}
+
+export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
+  return type.fields.map((field): ListField => {
+    const kind = listKindOf(field);
+    const { text, sortKey } = kind;
+    const sortable = sortKey !== null && (kind.sortable?.(field) ?? true);
+    return {
+      key: field.key,
+      label: field.label,
+      field,
+      title: field.key === type.titleField,
+      text: text && type.searchable.includes(field.key) ? (record, context) => text(record.values[field.key], field, record, context) : null,
+      sortKey: sortable ? (record, context) => sortKey(record.values[field.key], field, record, context) : null,
+      filter: kind.filter,
+      grouping: kind.grouping?.(field) ?? null,
+      column: kind.column,
+    };
+  });
+}

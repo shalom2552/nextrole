@@ -1,5 +1,7 @@
+import type { ListGroup, ListSort, SortDirection } from "@jobtracker/shared";
 import { type ColumnDef, type RowData, tableFeatures, useTable } from "@tanstack/react-table";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { ArrowDownIcon, ArrowUpIcon, type LucideIcon } from "lucide-react";
 import { type MouseEvent, type ReactNode, useMemo } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -14,17 +16,26 @@ export interface DataTableColumn<Row> {
   minWidth: number;
   primary?: boolean;
   fact?: boolean;
+  sortable?: boolean;
   cell: (row: Row, plain?: boolean) => ReactNode;
 }
 
+// The header's arrow and the Sort menu's direction share these, so the two never disagree.
+export const sortDirectionFaces: Record<SortDirection, { word: "ascending" | "descending"; label: string; icon: LucideIcon }> = {
+  asc: { word: "ascending", label: "Ascending", icon: ArrowUpIcon },
+  desc: { word: "descending", label: "Descending", icon: ArrowDownIcon },
+};
+
 export interface DataTableProps<Row> {
-  query: LoadingQuery<readonly Row[]>;
+  groups: LoadingQuery<readonly ListGroup<Row>[]>;
   columns: readonly DataTableColumn<Row>[];
   rowId: (row: Row) => string;
   rowLink: (row: Row) => string;
   errorTitle: string;
   empty: ReactNode;
   toolbar?: ReactNode;
+  sort?: ListSort;
+  onSort?: (column: string) => void;
 }
 
 const line = "h-line truncate leading-(--spacing-line)";
@@ -36,16 +47,16 @@ const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 // Registered once: the list toolkit adds sorting, filtering and grouping here.
 const features = tableFeatures({});
 
-export function DataTable<Row extends RowData>({ query, columns, rowId, rowLink, errorTitle, empty, toolbar }: DataTableProps<Row>) {
+export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, toolbar, sort, onSort }: DataTableProps<Row>) {
   const stacked = useBelow("md");
   const primary = columns.find((column) => column.primary) ?? columns[0];
 
   return (
     <div className="flex flex-col">
-      {toolbar && <div className="border-b px-page py-rows">{toolbar}</div>}
+      {toolbar && <div className="border-b px-page">{toolbar}</div>}
       <div>
         <Loaded
-          query={query}
+          query={groups}
           title={errorTitle}
           loading={
             <div role="status" aria-label="Loading" className="flex flex-col gap-rows px-page py-rows">
@@ -55,9 +66,17 @@ export function DataTable<Row extends RowData>({ query, columns, rowId, rowLink,
             </div>
           }
         >
-          {(rows) => {
-            const rowsProps = { rows, primary, columns, rowId, rowLink };
-            return rows.length === 0 ? empty : stacked ? <StackedRows {...rowsProps} /> : <TableRows {...rowsProps} />;
+          {(groups) => {
+            const rowsProps = { groups, primary, columns, rowId, rowLink };
+            const none = groups.every((group) => group.rows.length === 0);
+            if (stacked) return none ? empty : <StackedRows {...rowsProps} />;
+            // The header stays, as the design draws it, so a search that matches nothing leaves the columns in place.
+            return (
+              <>
+                <TableRows {...rowsProps} sort={sort} onSort={onSort} />
+                {none && empty}
+              </>
+            );
           }}
         </Loaded>
       </div>
@@ -88,7 +107,7 @@ function useOpenRow<Row>(rowLink: (row: Row) => string) {
 }
 
 interface RowsProps<Row> {
-  rows: readonly Row[];
+  groups: readonly ListGroup<Row>[];
   primary: DataTableColumn<Row> | undefined;
   columns: readonly DataTableColumn<Row>[];
   rowId: (row: Row) => string;
@@ -97,7 +116,12 @@ interface RowsProps<Row> {
 
 const cellPadding = "px-cell-x first:pl-page last:pr-page";
 
-function TableRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink }: RowsProps<Row>) {
+interface TableRowsProps<Row> extends RowsProps<Row> {
+  sort: ListSort | undefined;
+  onSort: ((column: string) => void) | undefined;
+}
+
+function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, sort, onSort }: TableRowsProps<Row>) {
   const definitions = useMemo<ColumnDef<typeof features, Row>[]>(
     () =>
       columns.map((column) => ({
@@ -114,8 +138,9 @@ function TableRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink
       })),
     [columns, primary, rowLink],
   );
-  const data = useMemo(() => [...rows], [rows]);
+  const data = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
   const table = useTable({ features, columns: definitions, data, getRowId: rowId });
+  const tableRows = new Map(table.getRowModel().rows.map((row) => [row.id, row]));
   const openRow = useOpenRow(rowLink);
   const minWidth = columns.reduce((sum, column) => sum + column.minWidth, 0);
 
@@ -130,32 +155,60 @@ function TableRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink
       <TableHeader>
         {table.getHeaderGroups().map((group) => (
           <TableRow key={group.id} className="hover:bg-transparent">
-            {group.headers.map((header) => (
-              <TableHead key={header.id} className={cn("h-table-head truncate text-field-label text-faint", cellPadding)}>
-                <table.FlexRender header={header} />
-              </TableHead>
-            ))}
+            {group.headers.map((header) => {
+              const column = columns.find(({ id }) => id === header.column.id);
+              const sorted = column?.sortable && onSort && sort?.field === column.id ? sortDirectionFaces[sort.direction] : undefined;
+              return (
+                <TableHead
+                  key={header.id}
+                  aria-sort={sorted?.word}
+                  className={cn("h-table-head truncate text-field-label text-faint", cellPadding)}
+                >
+                  {column?.sortable && onSort ? (
+                    <button
+                      type="button"
+                      onClick={() => onSort(column.id)}
+                      className="flex w-full min-w-0 cursor-pointer items-center gap-sort-gap text-left transition-colors hover:text-foreground"
+                    >
+                      <span className="truncate">
+                        <table.FlexRender header={header} />
+                      </span>
+                      {sorted && <sorted.icon aria-hidden className="size-sort-arrow shrink-0" />}
+                    </button>
+                  ) : (
+                    <table.FlexRender header={header} />
+                  )}
+                </TableHead>
+              );
+            })}
           </TableRow>
         ))}
       </TableHeader>
-      <TableBody>
-        {table.getRowModel().rows.map((row) => (
-          <TableRow key={row.id} data-row className="h-table-row cursor-pointer" {...openRow(row.original)}>
-            {row.getAllCells().map((cell) => (
-              <TableCell key={cell.id} className={cn("py-0 text-body", cellPadding)}>
-                <div className={line}>
-                  <table.FlexRender cell={cell} />
-                </div>
-              </TableCell>
-            ))}
-          </TableRow>
-        ))}
-      </TableBody>
+      {groups.map((group) => (
+        <TableBody key={group.key ?? ""}>
+          {group.rows.map((original) => {
+            const row = tableRows.get(rowId(original));
+            return (
+              row && (
+                <TableRow key={row.id} data-row className="h-table-row cursor-pointer" {...openRow(original)}>
+                  {row.getAllCells().map((cell) => (
+                    <TableCell key={cell.id} className={cn("py-0 text-body", cellPadding)}>
+                      <div className={line}>
+                        <table.FlexRender cell={cell} />
+                      </div>
+                    </TableCell>
+                  ))}
+                </TableRow>
+              )
+            );
+          })}
+        </TableBody>
+      ))}
     </Table>
   );
 }
 
-function StackedRows<Row extends RowData>({ rows, primary, columns, rowId, rowLink }: RowsProps<Row>) {
+function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink }: RowsProps<Row>) {
   const others = columns.filter((column) => column !== primary);
   const flagged = others.filter((column) => column.fact);
   const [subtitle, fact, fact2] = flagged.length
@@ -165,7 +218,7 @@ function StackedRows<Row extends RowData>({ rows, primary, columns, rowId, rowLi
 
   return (
     <ul className="divide-y border-b">
-      {rows.map((row) => (
+      {groups.flatMap((group) => group.rows).map((row) => (
         // Each side is as wide as its text; when they meet, both give way in proportion, so a short name leaves a long
         // email its room and neither is cut while the row has space.
         <li

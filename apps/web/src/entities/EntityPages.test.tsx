@@ -1,8 +1,8 @@
-import { type EntityRecord, type Option, optionLists } from "@jobtracker/shared";
+import { type EntityRecord, type EntityType, emptyEntityValues, entityTypes, type Option, optionLists } from "@jobtracker/shared";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/core";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { App } from "../App";
 import type { CustomFieldListing } from "../custom-fields/api";
 import { fakeCustomFieldsApi, testCustomField } from "../custom-fields/fake-api";
@@ -1443,4 +1443,167 @@ test("the list shows a relation's titles", async () => {
   const rows = await screen.findAllByRole("row");
   expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toContain("Partner");
   expect(within(rows[1] as HTMLElement).getAllByText("Bootcamp").length).toBeGreaterThan(0);
+});
+
+describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%s list search and sort", (plural, type: EntityType) => {
+  // A column past the title whose order differs from the titles', with one record left empty.
+  const sortColumns: Record<string, { key: string; header: string; low: unknown; high: unknown }> = {
+    organizations: { key: "kind", header: "Kind", low: employer.id, high: course.id },
+    contacts: { key: "email", header: "Email", low: "a@example.com", high: "b@example.com" },
+  };
+  const column = sortColumns[type.slug];
+  if (!column) throw new Error(`Give ${type.slug} a sort column here.`);
+  const named = (n: number, name: string, other: unknown = null) =>
+    testRecord(n, { ...emptyEntityValues(type), [type.titleField]: name, [column.key]: other });
+  const records = [named(41, "Beta Labs", column.high), named(42, "Alpha Works"), named(43, "Gamma Labs", column.low)];
+
+  beforeEach(() => {
+    const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "organization-kinds": structuredClone(kinds), locations: structuredClone(places) });
+    api = fakeEntitiesApi({ records: { [type.slug]: structuredClone(records) }, fallback: lists.fetch });
+    vi.stubGlobal("fetch", fakeCustomFieldsApi([], api.fetch).fetch);
+  });
+
+  async function openTypeList() {
+    render(<App />);
+    fireEvent.click(await screen.findByRole("link", { name: plural }));
+    await screen.findByRole("heading", { level: 1, name: plural });
+    await screen.findByRole("link", { name: "Alpha Works" });
+  }
+
+  const titles = () => screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[0]?.textContent);
+  const search = (text: string) => typeInto("Search", text);
+  const header = (name: string) => screen.getByRole("columnheader", { name });
+  const sortByHeader = (name: string) => fireEvent.click(within(header(name)).getByRole("button", { name }));
+  const sortParam = () => JSON.parse(new URLSearchParams(window.location.search).get("sort") ?? "null");
+
+  test("rows follow the title, A to Z, until a search hides the ones that do not match", async () => {
+    await openTypeList();
+    expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]);
+
+    search("labs");
+
+    await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Gamma Labs"]));
+    expect(screen.getByText(`2 ${plural.toLowerCase()}`)).toBeDefined();
+  });
+
+  test("a loaded list settles: its option lists are not read again and again", async () => {
+    await openTypeList();
+    const reads = () => api.fetch.mock.calls.filter(([url]) => url.startsWith("/api/option-lists")).length;
+    await waitFor(() => expect(screen.getByText(`3 ${plural.toLowerCase()}`)).toBeDefined());
+    const settled = reads();
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+
+    expect(reads()).toBe(settled);
+  });
+
+  test("a search that matches nothing says so, apart from an empty list, and Clear filters brings the rows back", async () => {
+    await openTypeList();
+
+    search("zzz");
+
+    expect(await screen.findByText("No matches")).toBeDefined();
+    expect(screen.queryByText(`No ${plural.toLowerCase()} yet`)).toBeNull();
+    const clear = screen.getByRole("button", { name: "Clear filters" });
+    act(() => clear.focus());
+    fireEvent.click(clear);
+    await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]));
+    expect(box("Search").value).toBe("");
+    expect(document.activeElement).toBe(box("Search"));
+  });
+
+  test("Clear filters empties the search box even while the box keeps focus", async () => {
+    await openTypeList();
+    search("zzz");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Clear filters" }));
+
+    await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]));
+    expect(box("Search").value).toBe("");
+    expect(document.activeElement).toBe(box("Search"));
+  });
+
+  test("a header sorts by its column, and a second press flips it", async () => {
+    await openTypeList();
+    const header = screen.getByRole("columnheader", { name: "Name" });
+    expect(header.getAttribute("aria-sort")).toBe("ascending");
+
+    fireEvent.click(within(header).getByRole("button", { name: "Name" }));
+
+    await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs", "Alpha Works"]));
+    expect(screen.getByRole("columnheader", { name: "Name" }).getAttribute("aria-sort")).toBe("descending");
+  });
+
+  test("Back from a record finds the list as it was left", async () => {
+    await openTypeList();
+    search("labs");
+    fireEvent.click(within(screen.getByRole("columnheader", { name: "Name" })).getByRole("button", { name: "Name" }));
+    await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs"]));
+
+    fireEvent.click(screen.getByRole("link", { name: "Beta Labs" }));
+    await screen.findByRole("heading", { level: 1, name: "Beta Labs" });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+    await screen.findByRole("heading", { level: 1, name: plural });
+    await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs"]));
+    expect((screen.getByRole("textbox", { name: "Search" }) as HTMLTextAreaElement).value).toBe("labs");
+  });
+
+  test("a header past the title sorts by its column, empties last both ways", async () => {
+    await openTypeList();
+
+    sortByHeader(column.header);
+
+    await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs", "Alpha Works"]));
+    expect(header(column.header).getAttribute("aria-sort")).toBe("ascending");
+    expect(header("Name").getAttribute("aria-sort")).toBeNull();
+
+    sortByHeader(column.header);
+
+    await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Gamma Labs", "Alpha Works"]));
+    expect(header(column.header).getAttribute("aria-sort")).toBe("descending");
+  });
+
+  test("the Sort menu sorts the rows and keeps its choice in the URL", async () => {
+    await openTypeList();
+    expect(sortParam()).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Sort by/ }));
+    const option = await screen.findByRole("option", { name: column.header });
+    fireEvent.click(option);
+    fireEvent.click(screen.getByRole("radio", { name: "Descending" }));
+
+    await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Gamma Labs", "Alpha Works"]));
+    expect(sortParam()).toEqual({ field: column.key, direction: "desc" });
+    expect(header(column.header).getAttribute("aria-sort")).toBe("descending");
+  });
+
+  test.each([
+    ["a field the type lacks", JSON.stringify({ field: "gone", direction: "desc" })],
+    ["a field that does not sort", JSON.stringify({ field: "notes", direction: "desc" })],
+    ["no sort at all", "sideways"],
+  ])("a sort param naming %s falls back to the title, A to Z", async (_case, param) => {
+    window.history.replaceState(null, "", `/${type.slug}?sort=${encodeURIComponent(param)}`);
+    render(<App />);
+
+    await screen.findByRole("link", { name: "Alpha Works" });
+    expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]);
+    expect(header("Name").getAttribute("aria-sort")).toBe("ascending");
+    expect(screen.getByRole("button", { name: /^Sort by Name/ }).getAttribute("aria-label")).toMatch(/ascending/);
+  });
+
+  test("a reload finds the list as it was left", async () => {
+    await openTypeList();
+    search("labs");
+    sortByHeader("Name");
+    await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs"]));
+
+    cleanup();
+    render(<App />);
+
+    await screen.findByRole("heading", { level: 1, name: plural });
+    await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs"]));
+    expect(header("Name").getAttribute("aria-sort")).toBe("descending");
+    expect((screen.getByRole("textbox", { name: "Search" }) as HTMLTextAreaElement).value).toBe("labs");
+  });
 });
