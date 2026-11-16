@@ -406,3 +406,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the panel's Escape listener sits above the field, and the field's own handler had already cleared the draft and its `data-editing` when the key reached it (React flushes a key's updates before the event bubbles on).
 - Fix: the panel reads `data-editing` on the way down, in the capture phase (`ResponsiveDialog`). jsdom batches the update, so the test cannot fail on the old code; checked live.
+
+## B82 A row's delete or edit button could not take focus in the moment its row did
+Date: 2026-11-16 · Status: fixed
+- Cause: the button's `transition-all` faded `visibility` too, so it stayed hidden, and unfocusable, for the transition's first frame; focus after a deleted row (bugs B74) fell on the row instead.
+- Fix: `transition` (no visibility) on `RowDeleteButton` and the linked row's Edit. jsdom has no transitions; checked live.

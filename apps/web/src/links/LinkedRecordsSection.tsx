@@ -98,7 +98,7 @@ function LinkedRow({ type, row, onEdit }: { type: EntityType; row: ContactOrgani
           tooltip="Edit"
           icon={PencilIcon}
           size="icon-sm"
-          className="row-idle:invisible row-rest:opacity-idle"
+          className="transition row-idle:invisible row-rest:opacity-idle"
           onClick={onEdit}
         />
       }
