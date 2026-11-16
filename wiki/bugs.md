@@ -306,3 +306,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: undo locked its own rows by foreign-key depth, so Contacts (which reference nothing) came before the field definitions and options that record writes and option saves lock first: a deadlock.
 - Fix: undo takes every lock in the app's one lock order (`lockOrder`, `apps/api/src/db/lock-order.ts`; `lockRows`, `apps/api/src/journal/journal.ts`).
+
+## B62 Deleting a record while a notes save on it was in flight answered "busy"
+Date: 2026-11-16 · Status: fixed
+- Cause: the delete removed the record's mention rows before its own row; a notes save locks the row, then rewrites those mention rows: a deadlock.
+- Fix: the row first, then its mention rows (`remove`, `apps/api/src/entities/store.ts`).

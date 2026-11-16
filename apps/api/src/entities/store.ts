@@ -352,8 +352,9 @@ export function createEntityStore(
       const pointing = await relations.pointingAt(tx, type.slug as EntitySlug);
       // Two deletes whose records point at each other would each wait for the other's row, so they queue here.
       if (pointing.length > 0) await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('relation_strip'))`);
-      await tx.delete(mentions).where(eq(mentions.fromId, id));
+      // The row before its mention rows, as a notes save takes them.
       await tx.delete(table).where(eq(table.id, id));
+      await tx.delete(mentions).where(eq(mentions.fromId, id));
       await relations.strip(tx, pointing, id);
     },
 

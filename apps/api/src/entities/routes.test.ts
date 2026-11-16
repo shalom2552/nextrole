@@ -427,6 +427,27 @@ test("undoing a kind edit racing an option save that moves records is not a serv
   expect(response.statusCode, response.body).toBe(409);
 });
 
+// A notes save locks its record's row, then rewrites the record's mention rows. A delete that removed those first
+// deadlocks with it.
+test("deleting a record while a notes save on it drops a mention waits for the save instead of deadlocking", async () => {
+  const dana = (await request("POST", "/api/entities/contacts", { name: "Dana" })).json().data.id as string;
+  const mention = { type: "doc", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { type: "contacts", id: dana, label: "Dana" } }] }] };
+  const acme = await create({ name: "Acme", notes: mention });
+
+  const response = await whileHeld(
+    testApp.database.db,
+    async (tx) => {
+      await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
+      await tx.execute(sql`UPDATE organizations SET name = 'Acme Ltd' WHERE id = ${acme.id}`);
+    },
+    () => request("DELETE", `/api/entities/organizations/${acme.id}`),
+    (tx) => tx.execute(sql`DELETE FROM mentions WHERE from_id = ${acme.id}`),
+  );
+
+  expect(response.statusCode, response.body).toBe(200);
+  expect((await get(acme.id)).statusCode).toBe(404);
+});
+
 test("a write waiting on a custom field that is deleted meanwhile is refused for a value and goes through for a clear", async () => {
   for (const [value, status] of [["Again", 409], ["", 200]] as const) {
     const motto = await addField({ label: "Motto", kind: "text" });
