@@ -54,7 +54,7 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
       >
         {parent && <BackButton parent={parent} />}
         {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
-        <div className="ml-auto flex shrink-0 items-center gap-buttons">
+        <div className="ml-auto flex shrink-0 items-center">
           <PageStatus />
           {actions.length > 0 && <Actions actions={actions} />}
         </div>
@@ -116,12 +116,14 @@ function ConfigPanel({ children }: { children: ReactNode }) {
 // The page's quiet status. Leaving waits for a value still being typed to save, which on a slow link takes a moment,
 // so the bar says why nothing has moved yet. Data a refetch failed to refresh stays on screen (`loadFailure`), so the
 // bar says it may be out of date, until a refetch succeeds: on reconnect, on returning to the app, or on the next visit.
+// The live region stays in the page while empty (no display: none), since a screen reader may miss one that appears
+// with its text; so its space before the actions comes only with its text.
 function PageStatus() {
   const saving = useSavingToLeave();
   const failed = useRefreshFailed();
   const online = useOnline();
   return (
-    <p role="status" className="flex items-center gap-inline text-caption text-faint empty:hidden">
+    <p role="status" className="flex items-center gap-inline text-caption text-faint not-empty:not-last:me-buttons">
       {saving ? (
         <>
           <LoaderCircleIcon aria-hidden className="size-icon animate-spin" />
