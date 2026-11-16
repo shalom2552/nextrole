@@ -94,3 +94,23 @@ test("Enter in an inline field saves it, as it does for an input", async () => {
   await waitFor(() => expect(onSave).toHaveBeenCalledWith("Globex"));
   expect(document.activeElement).not.toBe(box());
 });
+
+test("a value cut off at its end shows in full on hover, one that fits shows no tip", () => {
+  render(<LineInput aria-label="Name" value="A very long name" readOnly />);
+  const field = box();
+  Object.defineProperty(field, "clientWidth", { configurable: true, value: 100 });
+  Object.defineProperty(field, "scrollWidth", { configurable: true, value: 240 });
+  fireEvent.pointerEnter(field);
+  expect(field.title).toBe("A very long name");
+  Object.defineProperty(field, "scrollWidth", { configurable: true, value: 100 });
+  fireEvent.pointerEnter(field);
+  expect(field.title).toBe("");
+});
+
+test("a title the caller passes is kept on hover", () => {
+  render(<LineInput aria-label="Name" value="example.com" title="https://example.com" readOnly />);
+  const field = box();
+  Object.defineProperty(field, "scrollWidth", { configurable: true, value: 240 });
+  fireEvent.pointerEnter(field);
+  expect(field.title).toBe("https://example.com");
+});

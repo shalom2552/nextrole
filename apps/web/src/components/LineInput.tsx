@@ -1,4 +1,4 @@
-import type { ChangeEvent, ComponentProps, FocusEvent, KeyboardEvent } from "react";
+import type { ChangeEvent, ComponentProps, FocusEvent, KeyboardEvent, PointerEvent } from "react";
 import { cn } from "@/lib/utils";
 
 type LineInputProps = Omit<ComponentProps<"textarea">, "rows" | "wrap">;
@@ -9,7 +9,7 @@ const lineBreaks = /\r\n|\r|\n/g;
 // A one-line text box built on a textarea. Chrome on Android puts key, card and address buttons above the keyboard on
 // every plain <input> and gives the page no way to opt out; it skips textareas (docs/agents/research/chrome-autofill.md).
 // So this must act like an input: Enter submits, pasted line breaks become spaces, and the text stays on one line unless a stylesheet rule lets it wrap.
-export function LineInput({ className, onKeyDown, onChange, onBlur, ...props }: LineInputProps) {
+export function LineInput({ className, onKeyDown, onChange, onBlur, onPointerEnter, ...props }: LineInputProps) {
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     onKeyDown?.(event);
     // Safari ends composition before the confirming Enter's keydown, so isComposing is already false there; keyCode 229 marks it.
@@ -35,6 +35,13 @@ export function LineInput({ className, onKeyDown, onChange, onBlur, ...props }: 
     onBlur?.(event);
   }
 
+  // A value cut off at its end shows in full on hover. Set on the element, not as a prop, so a title the caller passes wins.
+  function pointerEnter(event: PointerEvent<HTMLTextAreaElement>) {
+    const box = event.currentTarget;
+    if (props.title === undefined) box.title = box.scrollWidth > box.clientWidth ? box.value : "";
+    onPointerEnter?.(event);
+  }
+
   return (
     <textarea
       data-slot="line-input"
@@ -42,12 +49,13 @@ export function LineInput({ className, onKeyDown, onChange, onBlur, ...props }: 
       wrap="off"
       aria-multiline="false"
       className={cn(
-        "block w-full min-w-0 resize-none overflow-x-auto overflow-y-hidden rounded-lg [scrollbar-width:none] border border-input bg-transparent px-2.5 py-0 text-base whitespace-nowrap transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        "block w-full min-w-0 resize-none overflow-x-auto overflow-y-hidden rounded-lg [scrollbar-width:none] border border-input bg-transparent px-2.5 py-0 text-base text-ellipsis whitespace-nowrap transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
         className,
       )}
       onKeyDown={keyDown}
       onChange={change}
       onBlur={blur}
+      onPointerEnter={pointerEnter}
       {...props}
     />
   );
