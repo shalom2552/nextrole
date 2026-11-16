@@ -7,5 +7,6 @@ export interface ControlProps<D extends SettingDefinition> {
   value: SettingValue<D>;
   invalid: boolean;
   describedBy?: string;
+  compact?: boolean;
   onChange: (value: SettingValue<D>) => void;
 }

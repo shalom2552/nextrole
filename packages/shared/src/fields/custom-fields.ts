@@ -1,6 +1,6 @@
 import type { EntityType, FieldDefinition, FieldKind } from "../entity-types.js";
 import { isUuid } from "../ids.js";
-import { isBuiltInList, type OptionListRef } from "../option-lists/registry.js";
+import { isBuiltInList, type OptionListRef, optionListDefinition } from "../option-lists/registry.js";
 import { parseListTitle } from "../option-lists/user-lists.js";
 import { cleanText, type FieldsResult, failFields, isRecord, tooLong } from "../parse.js";
 import { type EntitySlug, linkableTypeOf, pickRecordType } from "../registry.js";
@@ -103,7 +103,7 @@ function isCustomFieldKind(value: unknown): value is CustomFieldKind {
 
 // A user list id is only checked for shape here; the api checks the list exists.
 function readList(value: unknown): ListChoice | undefined {
-  if (isBuiltInList(value)) return value === "palette" ? undefined : value;
+  if (isBuiltInList(value)) return optionListDefinition(value).ownSection ? undefined : value;
   if (isUuid(value)) return value;
   if (isRecord(value) && Object.keys(value).length === 1 && typeof value.new === "string") return { new: value.new };
   return undefined;

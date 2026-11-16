@@ -246,6 +246,20 @@
       "when": 1794862508910,
       "tag": "0034_contact_kinds_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1794867245137,
+      "tag": "0035_stages",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1794867250240,
+      "tag": "0036_stages_seed",
+      "breakpoints": true
     }
   ]
 }

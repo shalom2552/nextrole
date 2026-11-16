@@ -13,6 +13,7 @@ Date: 2026-11-10 · Status: accepted
 Date: 2026-11-10 · Status: accepted
 - Why: columns can be added, renamed, reordered and colored from the UI, while stats and waiting logic read the fixed category and survive renames. (user)
 - Rejected: a hardcoded status enum, because every new column would need a code change.
+- A Stage's category is picked per row from the four; only the four categories are fixed, with no editor anywhere. The coordinator's reading of #16 on 2026-11-17, not yet confirmed by the user.
 
 ## D4 Stack: TypeScript end to end, React SPA, Fastify, PostgreSQL, one Docker stack on the tailnet
 Date: 2026-11-11 · Status: accepted
@@ -84,11 +85,6 @@ Date: 2026-11-11 · Status: accepted
 - Settings of one record (a Stage's color) live on that record. Setting kinds ship complete, so the Settings page is not rebuilt as each kind arrives. (user)
 - Rejected: key-value or JSON settings, because the database stops checking types and defaults.
 
-## D20 `updated_at` is set by Drizzle in `baseColumns()`, not by a database trigger
-Date: 2026-11-11 · Status: accepted
-- Why: defined once with no per-table SQL; every write goes through the api. Trap: raw SQL edits leave `updated_at` stale. (user)
-- Rejected: a trigger per table, because Drizzle does not generate triggers. (user)
-
 ## D24 The change journal is captured by one generic Postgres trigger; undo is a stack with linear redo
 Date: 2026-11-11 · Status: accepted
 - A trigger sees writes Postgres makes itself (cascades, SET NULL), which the api never sees. Undo is refused when an affected row changed since; a new change puts every undone change out of reach; writes outside a change fail, so a forgotten journal fails tests. (user)
@@ -97,6 +93,9 @@ Date: 2026-11-11 · Status: accepted
 ## D28 Option lists are declared once in `packages/shared`; each gets its table from one helper and one generic api
 Date: 2026-11-11 · Status: accepted
 - Rejected: up/down buttons for reorder, because Kanban and the Dashboard need drag anyway. (user)
+- Fixed lists (D13's meanings in code) are declared once in `packages/shared` too; the Built-in page and the Stage category choices are built from them, so a value exists once and a new list shows with no page change (2026-11-17). Rejected: values written out per screen and per column.
+- A list with its own page section (`ownSection`: the Palette, Stages) stays off the Lists index and custom fields: a custom Stage field would hold a stage stats never read (2026-11-17).
+- A flag-shaped fixed list (Organization kinds that can employ, from a yes/no extra) was built and cut on 2026-11-17, since nothing declared one; it waits on the user's word on `can_employ` (index Open).
 
 ## D31 The rich-text schema lives in `packages/shared`; the api validates documents and derives their plain text
 Date: 2026-11-11 · Status: accepted
@@ -142,8 +141,7 @@ Date: 2026-11-15 · Status: accepted
 
 ## D72 Relation fields keep record ids in the record's JSONB and strip them when a record is deleted
 Date: 2026-11-15 · Status: accepted
-- Why: one place for every custom value, so list, search and export read it alike. Rejected: a join table per field, because fields are made at runtime.
-- Integrity is code, not a foreign key: a write holds the target rows, a delete strips the id from every value in the same change.
+- Why: one place for every custom value, so list, search and export read it alike. Rejected: a join table per field, because fields are made at runtime. Integrity is code, not a foreign key: a write holds the target rows, a delete strips the id from every value in the same change.
 
 ## D73 Saved views are rows of their own, storing the whole list state as saved
 Date: 2026-11-16 · Status: accepted

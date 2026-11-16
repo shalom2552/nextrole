@@ -1,14 +1,16 @@
 import { type EntityType, entityTypes, paletteList } from "@nextrole/shared";
 import { useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
-import { ListIcon, type LucideIcon, PaletteIcon, SlidersHorizontalIcon } from "lucide-react";
+import { KanbanSquare, ListIcon, LockIcon, type LucideIcon, PaletteIcon, SlidersHorizontalIcon } from "lucide-react";
 import type { ReactElement } from "react";
 import { FieldRows, type OpenedField } from "../custom-fields/FieldRows";
 import { BuiltInFieldSheet, CustomFieldSheet } from "../custom-fields/FieldSheet";
 import { Page, PageSection } from "../components/Page";
 import { SegmentedNav } from "../components/SegmentedNav";
+import { FixedListsSection } from "../fixed-lists/FixedListsSection";
 import { OptionListEditor } from "./OptionListEditor";
 import { ListsIndex } from "./ListsIndex";
-import { colorsSlug, fieldPath, fieldsBasePath, fieldsPagePath, fieldsSectionPath, listsSlug } from "./paths";
+import { builtInSlug, colorsSlug, fieldPath, fieldsBasePath, fieldsPagePath, fieldsSectionPath, listsSlug, stagesSlug } from "./paths";
+import { StagesSection } from "./StagesSection";
 
 export interface FieldsSection {
   slug: string;
@@ -53,8 +55,10 @@ function TypeSection({ type }: { type: EntityType }) {
 const typeLinks = entityTypes.map((type) => ({ label: type.labels.plural, to: fieldsPagePath(type.slug) }));
 
 export const fieldsSections: readonly FieldsSection[] = [
+  { slug: stagesSlug, label: "Stages", icon: KanbanSquare, content: () => <StagesSection /> },
   { slug: listsSlug, label: "Lists", icon: ListIcon, content: () => <ListsIndex /> },
   { slug: colorsSlug, label: "Colors", icon: PaletteIcon, content: () => <ColorsSection /> },
+  { slug: builtInSlug, label: "Built-in", icon: LockIcon, content: () => <FixedListsSection /> },
 ];
 
 // Fields is one section whose record types are sub-routes, so it stays current on each of them.

@@ -6,7 +6,7 @@ import { fakeCustomFieldsApi, testCustomField } from "../custom-fields/fake-api"
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
 
 const option = (n: number, name: string, position: number) => ({ id: testId(n), name, position, color: testPalette[0]?.id as string, extras: {} });
-const stages = testId(700);
+const seniority = testId(700);
 
 let lists: ReturnType<typeof fakeOptionListsApi>;
 let custom: ReturnType<typeof fakeCustomFieldsApi>;
@@ -16,9 +16,9 @@ beforeEach(() => {
     palette: structuredClone(testPalette),
     "organization-kinds": [option(20, "Employer", 0), option(21, "Course", 1)],
     locations: [option(30, "Berlin, Germany", 0), option(31, "Remote", 1), option(32, "Online", 2)],
-    [stages]: [option(50, "Applied", 0)],
+    [seniority]: [option(50, "Junior", 0)],
   });
-  lists.userLists.push({ id: stages, title: "Stages" });
+  lists.userLists.push({ id: seniority, title: "Seniority" });
   custom = fakeCustomFieldsApi(
     [testCustomField(0, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false })],
     lists.fetch,
@@ -36,7 +36,7 @@ async function openLists(path = "/fields/lists") {
   render(<App />);
   // An open sheet hides the page from the accessibility tree.
   const section = await screen.findByRole("region", { name: "Lists", hidden: true }, { timeout: 3000 });
-  await within(section).findByRole("link", { name: /^Stages/, hidden: true }, { timeout: 3000 });
+  await within(section).findByRole("link", { name: /^Seniority/, hidden: true }, { timeout: 3000 });
   return section;
 }
 
@@ -48,7 +48,7 @@ const rowNames = (section: HTMLElement) =>
 test("the index has one row per list but the Palette, A to Z, user lists too, each with its options", async () => {
   const section = await openLists();
 
-  const expected = [...optionLists.filter((list) => list.slug !== "palette").map((list) => list.title), "Stages"].toSorted((a, b) => a.localeCompare(b));
+  const expected = [...optionLists.filter((list) => !list.ownSection).map((list) => list.title), "Seniority"].toSorted((a, b) => a.localeCompare(b));
   expect(rowNames(section)).toEqual(expected);
   const kinds = within(section).getByRole("link", { name: /^Organization kinds/ });
   expect(kinds.textContent).toBe("Organization kinds2");
@@ -137,8 +137,8 @@ test("Used by says when the fields failed to load, rather than that no field use
 });
 
 test("a user list renames by pressing its name and shows in the title", async () => {
-  await openLists(`/fields/lists/${stages}`);
-  const sheet = await screen.findByRole("dialog", { name: "Stages" });
+  await openLists(`/fields/lists/${seniority}`);
+  const sheet = await screen.findByRole("dialog", { name: "Seniority" });
   expect(within(sheet).queryByRole("img", { name: "Built-in list" })).toBeNull();
 
   const name = within(sheet).getByRole("textbox", { name: "List name" }) as HTMLTextAreaElement;
@@ -151,30 +151,30 @@ test("a user list renames by pressing its name and shows in the title", async ()
 });
 
 test("deleting an unused user list closes the sheet and removes the row", async () => {
-  const section = await openLists(`/fields/lists/${stages}`);
-  const sheet = await screen.findByRole("dialog", { name: "Stages" });
+  const section = await openLists(`/fields/lists/${seniority}`);
+  const sheet = await screen.findByRole("dialog", { name: "Seniority" });
   expect(within(within(sheet).getByRole("region", { name: /^Used by/ })).queryAllByRole("link")).toEqual([]);
-  const optionReads = () => lists.fetch.mock.calls.filter(([url, init]) => url === `/api/option-lists/${stages}` && init?.method === "GET").length;
+  const optionReads = () => lists.fetch.mock.calls.filter(([url, init]) => url === `/api/option-lists/${seniority}` && init?.method === "GET").length;
   const readsBefore = optionReads();
 
   fireEvent.click(within(sheet).getByRole("button", { name: "Delete list" }));
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  await waitFor(() => expect(within(section).queryByRole("link", { name: /^Stages/ })).toBeNull());
+  await waitFor(() => expect(within(section).queryByRole("link", { name: /^Seniority/ })).toBeNull());
   expect(window.location.pathname).toBe("/fields/lists");
   // A refetch of the deleted list 404s and retries, so the delete settled seconds later and closed whatever was open by then.
   expect(optionReads()).toBe(readsBefore);
 });
 
 test("a list a field uses refuses to delete and shows the api's message", async () => {
-  await openLists(`/fields/lists/${stages}`);
-  const sheet = await screen.findByRole("dialog", { name: "Stages" });
-  lists.refuseDelete = "Couldn’t delete “Stages”: used by Stage (Organizations).";
+  await openLists(`/fields/lists/${seniority}`);
+  const sheet = await screen.findByRole("dialog", { name: "Seniority" });
+  lists.refuseDelete = "Couldn’t delete “Seniority”: used by Level (Organizations).";
 
   fireEvent.click(within(sheet).getByRole("button", { name: "Delete list" }));
 
   expect((await within(sheet).findByRole("alert")).textContent).toBe(lists.refuseDelete);
-  expect(screen.getByRole("dialog", { name: "Stages" })).toBeDefined();
+  expect(screen.getByRole("dialog", { name: "Seniority" })).toBeDefined();
 });
 
 test("New list asks for a name only, then opens the new list's sheet", async () => {
@@ -311,16 +311,16 @@ test("when the user's lists fail to load, the index says so, and a user list's a
       ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 })
       : custom.fetch(url, init),
   );
-  window.history.replaceState(null, "", `/fields/lists/${stages}`);
+  window.history.replaceState(null, "", `/fields/lists/${seniority}`);
   render(<App />);
 
   const alert = await screen.findByRole("alert");
-  expect(window.location.pathname).toBe(`/fields/lists/${stages}`);
+  expect(window.location.pathname).toBe(`/fields/lists/${seniority}`);
 
   fail = false;
   fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
-  expect(await screen.findByRole("dialog", { name: "Stages" })).toBeDefined();
-  expect(window.location.pathname).toBe(`/fields/lists/${stages}`);
+  expect(await screen.findByRole("dialog", { name: "Seniority" })).toBeDefined();
+  expect(window.location.pathname).toBe(`/fields/lists/${seniority}`);
 });
 
 test("a list whose options fail to load shows no count and says so with Retry", async () => {
@@ -356,8 +356,8 @@ test("Back with an option name still being typed saves it, then closes the sheet
 
 test("Back with a list name still being typed saves the rename", async () => {
   const section = await openLists();
-  fireEvent.click(within(section).getByRole("link", { name: /^Stages/ }));
-  const sheet = await screen.findByRole("dialog", { name: "Stages" });
+  fireEvent.click(within(section).getByRole("link", { name: /^Seniority/ }));
+  const sheet = await screen.findByRole("dialog", { name: "Seniority" });
   const name = within(sheet).getByRole("textbox", { name: "List name" }) as HTMLTextAreaElement;
   name.focus();
   fireEvent.change(name, { target: { value: "Pipeline" } });

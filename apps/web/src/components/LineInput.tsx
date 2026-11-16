@@ -8,6 +8,18 @@ export function isComposing(event: KeyboardEvent): boolean {
   return event.nativeEvent.isComposing || event.keyCode === 229;
 }
 
+let measure: OffscreenCanvasRenderingContext2D | null = null;
+
+// A textarea's scrollWidth leaves out its right padding, so it misses text cut by a few pixels; the text is measured instead.
+function isCut(box: HTMLTextAreaElement): boolean {
+  if (!measure && typeof OffscreenCanvas !== "undefined") measure = new OffscreenCanvas(0, 0).getContext("2d");
+  if (!measure) return box.scrollWidth > box.clientWidth;
+  const style = getComputedStyle(box);
+  // Chrome serializes the `font` shorthand as "" when a longhand it cannot express is set.
+  measure.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  return measure.measureText(box.value).width > box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+}
+
 const hasLineBreak = /[\r\n]/;
 const lineBreaks = /\r\n|\r|\n/g;
 
@@ -42,7 +54,7 @@ export function LineInput({ className, onKeyDown, onChange, onBlur, onPointerEnt
   // A value cut off at its end shows in full on hover. Set on the element, not as a prop, so a title the caller passes wins.
   function pointerEnter(event: PointerEvent<HTMLTextAreaElement>) {
     const box = event.currentTarget;
-    if (props.title === undefined) box.title = box.scrollWidth > box.clientWidth ? box.value : "";
+    if (props.title === undefined) box.title = isCut(box) ? box.value : "";
     onPointerEnter?.(event);
   }
 

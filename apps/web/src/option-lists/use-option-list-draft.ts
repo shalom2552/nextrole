@@ -69,10 +69,19 @@ export function useOptionListDraft(definition: OptionListDefinition) {
       (failure: unknown) => setError(errorMessage(failure)),
     );
 
+  const editing = (id: string, edit: OptionEdit) => <O extends Option>(options: O[]) =>
+    options.map((option) => (option.id === id ? { ...option, ...edit } : option));
+
+  // Why the list as it stands would refuse the edit, or null.
+  function refusal(id: string, edit: OptionEdit): string | null {
+    const checked = parseOptionListSave(definition, toSave(editing(id, edit)(saved)));
+    return checked.ok ? null : checked.message;
+  }
+
   function update(id: string, edit: OptionEdit): Promise<string | null> {
-    const apply = <O extends Option>(options: O[]) => options.map((option) => (option.id === id ? { ...option, ...edit } : option));
-    const checked = parseOptionListSave(definition, toSave(apply(saved)));
-    if (!checked.ok) return Promise.resolve(checked.message);
+    const refused = refusal(id, edit);
+    if (refused) return Promise.resolve(refused);
+    const apply = editing(id, edit);
     return enqueue(apply, (options) => saveList.mutateAsync(toSave(apply(options)))).then(() => null);
   }
 
@@ -136,6 +145,7 @@ export function useOptionListDraft(definition: OptionListDefinition) {
     candidates,
     hexOf,
     colored,
+    refusal,
     update,
     setColor: (id: string, color: string) => void report(update(id, { color })),
     move,

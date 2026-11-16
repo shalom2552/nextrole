@@ -259,7 +259,6 @@ export const spacingTokens = [
   "grabber-top",
   "grabber-bottom",
   "option-name-min",
-  "option-name",
   "option-badge",
   "option-add-y",
   "option-add",

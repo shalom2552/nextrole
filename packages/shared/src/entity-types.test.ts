@@ -110,7 +110,7 @@ test("option fields name their Option list; other fields cannot", () => {
       // @ts-expect-error an option field without its list
       { key: "mode", label: "Work mode", kind: "singleOption" },
       // @ts-expect-error a list that does not exist
-      { key: "stage", label: "Stage", kind: "singleOption", list: "stages" },
+      { key: "team", label: "Team", kind: "singleOption", list: "teams" },
       // @ts-expect-error a list on a non-option field
       { key: "notes", label: "Notes", kind: "longText", list: "palette" },
     ],

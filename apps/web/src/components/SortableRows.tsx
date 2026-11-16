@@ -1,8 +1,8 @@
-import { closestCenter, DndContext, type DragEndEvent, KeyboardSensor, type Modifier, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { type Active, type Announcements, closestCenter, DndContext, type DragEndEvent, KeyboardSensor, type Modifier, type Over, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { Button } from "@/components/ui/button";
 
 export const ruledRow =
@@ -11,10 +11,38 @@ export const ruledRow =
 // Rows only reorder, so a drag never moves one sideways (which would scroll the list's frame and shift the other rows).
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
+// dnd-kit's own announcements read out the rows' ids. A drag is over its own row as it starts, which would replace
+// "Picked up" before it is read, so that first one says nothing.
+function announcements(ids: readonly string[], starting: { current: boolean }): Announcements {
+  const name = (row: Active) => String(row.data.current?.label ?? "");
+  const place = (row: Active | Over) => `position ${ids.indexOf(String(row.id)) + 1} of ${ids.length}`;
+  return {
+    onDragStart: ({ active }) => {
+      starting.current = true;
+      return `Picked up ${name(active)}, ${place(active)}.`;
+    },
+    onDragOver: ({ active, over }) => {
+      const first = starting.current;
+      starting.current = false;
+      if (!over || (first && over.id === active.id)) return undefined;
+      return `${name(active)} moved to ${place(over)}.`;
+    },
+    onDragEnd: ({ active, over }) => (over ? `${name(active)} dropped at ${place(over)}.` : `${name(active)} dropped.`),
+    onDragCancel: ({ active }) => `Move cancelled. ${name(active)} is back at ${place(active)}.`,
+  };
+}
+
 export function SortableRows({ ids, onMove, children }: { ids: readonly string[]; onMove: (event: DragEndEvent) => void; children: ReactNode }) {
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const starting = useRef(false);
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragEnd={onMove}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      modifiers={[verticalOnly]}
+      accessibility={{ announcements: announcements(ids, starting) }}
+      onDragEnd={onMove}
+    >
       <SortableContext items={[...ids]} strategy={verticalListSortingStrategy}>
         <ul className="col-span-full grid grid-cols-subgrid">{children}</ul>
       </SortableContext>
@@ -23,7 +51,7 @@ export function SortableRows({ ids, onMove, children }: { ids: readonly string[]
 }
 
 export function useSortableRow(id: string, label: string, disabled = false) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled, data: { label } });
   const handle = (
     <Button
       variant="ghost"

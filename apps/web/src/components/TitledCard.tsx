@@ -5,6 +5,7 @@ import { type Action, Actions } from "./Actions";
 
 interface TitledCardProps {
   title: string;
+  titleIcon?: ReactNode;
   level: 2 | 3;
   hint?: string;
   count?: number;
@@ -12,15 +13,24 @@ interface TitledCardProps {
   control?: ReactNode;
   footer?: ReactNode;
   flush?: boolean;
+  compact?: boolean;
   children: ReactNode;
 }
 
-export function TitledCard({ title, level, hint, count, actions = [], control, footer, flush = false, children }: TitledCardProps) {
+export function TitledCard({ title, titleIcon, level, hint, count, actions = [], control, footer, flush = false, compact = false, children }: TitledCardProps) {
   const headingId = useId();
-  const titleOnly = (
+  const titleText = (
     <CardTitle id={headingId} role="heading" aria-level={level} className="text-card-title">
       {title}
     </CardTitle>
+  );
+  const titleOnly = titleIcon ? (
+    <div className="flex items-center gap-icon-label">
+      {titleIcon}
+      {titleText}
+    </div>
+  ) : (
+    titleText
   );
   const heading =
     count === undefined ? (
@@ -32,12 +42,22 @@ export function TitledCard({ title, level, hint, count, actions = [], control, f
       </div>
     );
   return (
-    <Card role="region" aria-labelledby={headingId} className={cn("rounded-card pt-0", flush && "gap-0 pb-0")}>
+    <Card
+      role="region"
+      aria-labelledby={headingId}
+      className={cn(
+        "rounded-card",
+        // No header bar, and on a phone the title keeps its small step instead of the phone's title size, so it reads
+        // below the section heading as the design's small cards do.
+        compact ? "gap-label max-md:[--text-card-title:var(--text-step-phone-label)]" : "pt-0",
+        flush && "gap-0 pb-0",
+      )}
+    >
       <CardHeader
         className={cn(
-          "h-card-header content-center items-center border-b [.border-b]:pb-0",
+          !compact && "h-card-header content-center items-center border-b [.border-b]:pb-0",
           // A hint sits under the title on a phone, and wraps there on a narrow tablet header, so the header grows to fit.
-          hint && "h-auto py-card-header-y [.border-b]:pb-card-header-y",
+          !compact && hint && "h-auto py-card-header-y [.border-b]:pb-card-header-y",
         )}
       >
         {hint ? (

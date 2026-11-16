@@ -1,7 +1,7 @@
 import type { OptionListDefinition } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { integer, type PgColumn, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { baseColumns, foreignKeyIndexes } from "../db/columns.js";
+import { baseColumns, foreignKeyIndexes, oneOf } from "../db/columns.js";
 import { settingColumns } from "../settings/columns.js";
 
 export function optionTableName(definition: OptionListDefinition): string {
@@ -33,6 +33,19 @@ export function optionListTable(definition: OptionListDefinition, palette: { id:
         .notNull()
         .references(() => palette.id),
     },
-    (table) => [optionNameIndex(name, table.name), ...foreignKeyIndexes(name, [table.color])],
+    (table) => [
+      optionNameIndex(name, table.name),
+      ...foreignKeyIndexes(name, [table.color]),
+      ...selectChecks(name, definition, table),
+    ],
   );
+}
+
+// The api refuses an unknown select value already; the check keeps undo and hand-written SQL from storing one too.
+function selectChecks(tableName: string, definition: OptionListDefinition, columns: Record<string, PgColumn>) {
+  return Object.entries(definition.extras).flatMap(([key, extra]) => {
+    const column = columns[key];
+    if (extra.kind !== "select" || !column) return [];
+    return [oneOf(tableName, column, extra.options.map((option) => option.value))];
+  });
 }

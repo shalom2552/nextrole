@@ -91,6 +91,7 @@ test("a list field needs an option list other than the Palette", () => {
   expect(create({ label: "Mode", kind: "list", list: "locations", several: true })).toMatchObject({ ok: true, value: { several: true } });
   expect(create({ label: "Mode", kind: "list" })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
   expect(create({ label: "Mode", kind: "list", list: "palette" })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
+  expect(create({ label: "Mode", kind: "list", list: "stages" })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
   expect(create({ label: "Mode", kind: "list", list: "locations", several: "yes" })).toMatchObject({
     ok: false,
     errors: { several: expect.any(String) },

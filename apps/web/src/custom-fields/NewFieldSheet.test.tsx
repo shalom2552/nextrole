@@ -91,10 +91,10 @@ test("a Select field defaults to a new list named after the field, made on save"
 
   expect(within(sheet).getByRole("combobox", { name: "List" }).textContent).toBe("New list (Stage)");
   expect(posts()).toEqual([]);
-  fireEvent.change(within(sheet).getByLabelText("List name"), { target: { value: "Stages" } });
+  fireEvent.change(within(sheet).getByLabelText("List name"), { target: { value: "Pipeline steps" } });
   fireEvent.click(within(sheet).getByRole("button", { name: "Create field" }));
 
-  await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ label: "Stage", kind: "list", list: { new: "Stages" } })]));
+  await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ label: "Stage", kind: "list", list: { new: "Pipeline steps" } })]));
 });
 
 test("choosing an existing list instead makes no new list", async () => {

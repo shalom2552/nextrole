@@ -1,4 +1,4 @@
-import { locationsList, organizationKindsList, optionLists, paletteList } from "@nextrole/shared";
+import { locationsList, organizationKindsList, optionLists, paletteList, stagesList } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
@@ -45,12 +45,12 @@ const names = (card: HTMLElement) =>
     .getAllByRole("textbox", { name: "Name" })
     .map((input) => (input as HTMLTextAreaElement).value);
 
-test("Fields & lists has Fields, Lists and Colors, and opens Fields on the first record type", async () => {
+test("Fields & lists has Fields, Stages, Lists, Colors and Built-in, and opens Fields on the first record type", async () => {
   const tabs = await openFields();
 
   expect(screen.getByRole("heading", { level: 1, name: "Fields & lists" })).toBeDefined();
   expect(window.location.pathname).toBe("/fields/organizations");
-  expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Fields", "Lists", "Colors"]);
+  expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Fields", "Stages", "Lists", "Colors", "Built-in"]);
   expect(within(tabs).getByRole("link", { name: "Fields" }).getAttribute("aria-current")).toBe("page");
   const types = screen.getByRole("navigation", { name: "Record types" });
   expect(within(types).getByRole("link", { name: "Organizations" }).getAttribute("aria-current")).toBe("page");
@@ -91,12 +91,30 @@ test("the bare Fields & lists address opens the first record type", async () => 
   expect(window.location.pathname).toBe("/fields/organizations");
 });
 
-test("every option list is on the page: the Palette on Colors, the rest on Lists", () => {
-  const onLists = optionLists.filter((list) => list.slug !== paletteList.slug).map((list) => list.slug);
+test("every option list is on the page: the Palette on Colors, Stages on Stages, the rest on Lists", async () => {
+  const onLists = optionLists.filter((list) => !list.ownSection).map((list) => list.slug);
+  const ownSections = optionLists.filter((list) => list.ownSection).map((list) => list.slug);
 
-  expect([paletteList.slug, ...onLists].toSorted()).toEqual(optionLists.map((list) => list.slug).toSorted());
+  expect(ownSections.toSorted()).toEqual([paletteList.slug, stagesList.slug].toSorted());
   expect(onLists).toContain(organizationKindsList.slug);
   expect(onLists).toContain(locationsList.slug);
+
+  fireEvent.click(within(await openFields()).getByRole("link", { name: "Stages" }));
+  expect(await screen.findByRole("region", { name: "Stages" })).toBeDefined();
+  expect(window.location.pathname).toBe("/fields/stages");
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Fields & lists sections" })).getByRole("link", { name: "Lists" }));
+  const lists = await screen.findByRole("region", { name: "Lists" });
+  await within(lists).findByRole("link", { name: /^Locations/ });
+  expect(within(lists).queryByRole("link", { name: /^Stages/ })).toBeNull();
+  expect(within(lists).queryByRole("link", { name: /^Palette/ })).toBeNull();
+});
+
+test("the Built-in tab shows the fixed lists", async () => {
+  const tabs = await openFields();
+  fireEvent.click(within(tabs).getByRole("link", { name: "Built-in" }));
+
+  expect(await screen.findByRole("region", { name: "Built-in" })).toBeDefined();
+  expect(window.location.pathname).toBe("/fields/built-in");
 });
 
 const nameBox = (card: HTMLElement, index: number) => within(card).getAllByRole("textbox", { name: "Name" })[index] as HTMLTextAreaElement;

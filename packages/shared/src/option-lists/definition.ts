@@ -10,6 +10,7 @@ export interface OptionListLabels {
 
 // `owner` is the slug of the entity type the list belongs to; a list with none is shared by every type.
 // `colored` lists show each option in its Palette color; the rest show plain text and keep the stored color.
+// `ownSection` lists have their own settings section, so they stay off the Lists index and custom field list choices.
 export interface OptionListDefinition<Slug extends string = string, Color extends ColorSource = ColorSource> {
   slug: Slug;
   title: string;
@@ -19,6 +20,7 @@ export interface OptionListDefinition<Slug extends string = string, Color extend
   owner?: string;
   extras: SettingDefinitions;
   colored?: boolean;
+  ownSection?: true;
 }
 
 export function defineOptionList<const Slug extends string, const Color extends ColorSource>(

@@ -1,3 +1,5 @@
+import { stageCategories } from "../fixed-lists.js";
+import { defineSettings } from "../settings/settings.js";
 import { defineOptionList, type OptionListDefinition } from "./definition.js";
 
 export const paletteList = defineOptionList({
@@ -5,6 +7,7 @@ export const paletteList = defineOptionList({
   title: "Palette",
   labels: { singular: "Color", plural: "Colors" },
   color: "own",
+  ownSection: true,
   extras: {},
 });
 
@@ -46,6 +49,24 @@ export const rolesList = defineOptionList({
   extras: {},
 });
 
+export const stagesList = defineOptionList({
+  slug: "stages",
+  title: "Stages",
+  labels: { singular: "Stage", plural: "Stages" },
+  color: "palette",
+  colored: true,
+  ownSection: true,
+  extras: defineSettings({
+    category: {
+      kind: "select",
+      label: "Category",
+      description: "What the pipeline counts this stage as.",
+      options: stageCategories.values,
+      default: "active",
+    },
+  }),
+});
+
 // A list joins with the ticket that builds its entity.
 export const optionLists = [
   paletteList,
@@ -53,6 +74,7 @@ export const optionLists = [
   contactKindsList,
   locationsList,
   rolesList,
+  stagesList,
 ] as const satisfies readonly OptionListDefinition[];
 
 // Built-in users of a list that are not entity fields. `entityType` is the record type whose fields page covers it.

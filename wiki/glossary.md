@@ -44,6 +44,10 @@ _Kind: current. Cap: 80 lines._
 
 **Option list**: a user-editable list of values a field picks from (Stages, Source channels, Organization kinds, Contact kinds, Interaction mediums, ...): add, rename, reorder, color, quick-add from any picker. (user) _Avoid_: Enum (fixed in code), Lookup, Dropdown.
 
+**Fixed list**: a set of values the app's logic reads (Stage categories, Interaction kinds and directions), declared in code and shown read-only under Built-in on Fields & lists. _Avoid_: Option list (the user edits those), Enum.
+
+**Fields & lists**: the config page for record fields, Stages, Lists, Colors and Built-in. The design reference and old commits call it Customize. _Avoid_: Customize.
+
 **Palette**: the editable set of colors every colored thing in the app picks from. (user) _Avoid_: Theme.
 
 **Mention**: an @ reference to any record inside a rich-text field, shown with the record's current name and linking to it. The record it points at lists the mentioning records under "Mentioned in" (its backlinks). (user) _Avoid_: Tag, Link (a Link is a set relation between two records).

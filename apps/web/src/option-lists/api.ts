@@ -152,12 +152,12 @@ interface ListDefinitions {
   userLists: Pick<ReturnType<typeof useUserLists>, "data" | "isSuccess" | "error" | "isFetching" | "refetch">;
 }
 
-// Every list a field can hold, built-in and the user's, A to Z. The Palette is not one.
+// Every list a field can hold, built-in and the user's, A to Z. A list with its own section (the Palette, Stages) is not one.
 export function useListDefinitions(): ListDefinitions {
   const { data, isSuccess, error, isFetching, refetch } = useUserLists();
   return useMemo(
     () => ({
-      definitions: [...optionLists.filter((list) => list.slug !== paletteList.slug), ...(data ?? []).map(userListDefinition)].toSorted((a, b) =>
+      definitions: [...optionLists.filter((list) => !list.ownSection), ...(data ?? []).map(userListDefinition)].toSorted((a, b) =>
         a.title.localeCompare(b.title),
       ),
       userLists: { data, isSuccess, error, isFetching, refetch },

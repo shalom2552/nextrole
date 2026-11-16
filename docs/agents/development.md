@@ -60,7 +60,7 @@ To click through the app yourself, use the Playwright MCP servers in `.mcp.json`
 
 Working practice with those tools:
 
-- Load both sets in one `ToolSearch select:` call (navigate, evaluate, resize, take_screenshot, run_code_unsafe, console_messages, tabs of each). `playwright-phone` serves 360 and 412 wide (taps: `.tap()`), `playwright` serves 1440x900.
+- Load both sets in one `ToolSearch select:` call (navigate, evaluate, resize, take_screenshot, run_code_unsafe, console_messages, tabs of each). `playwright-phone` serves 360 and 412 wide (taps: `.tap()`), `playwright` serves 1440x900. Set the width in a script with `await page.setViewportSize({ width: 360, height: 915 })`, or with `browser_resize`.
 - One `browser_run_code_unsafe` per scenario, doing every step and returning one JSON object, not many single calls. Start with `page.setDefaultTimeout(5000)` so a missed selector fails in seconds, not 30. `location` and `document` exist only inside `page.evaluate`.
 
 ```js
@@ -72,7 +72,9 @@ async (page) => {
 }
 ```
 
-- Close stray tabs first (`browser_tabs`, action `close`): a record's website link opens one, and a background tab never finishes popover exit animations, so a dialog locator times out.
+- Close stray tabs first (`browser_tabs`, action `close`, then `select` index 0) and start the next script with `await page.bringToFront()`: a record's website link opens a tab, and a background tab never finishes popover exit animations, so a dialog locator waits out its timeout.
+- Focus order: after each `page.keyboard.press("Tab")` (or `"Shift+Tab"`) wait about 400 ms, then name `document.activeElement` (tag, plus `aria-label` or the start of its text) in a `page.evaluate`; `page.locator("[role=dialog]").count()` tells whether a popover closed.
+- jsdom applies no `index.css`, so behavior that lives only in CSS (phone sizes, tap areas, column widths) is checked here, not in a unit test.
 - Read the DOM and computed styles first (`getComputedStyle`, `getBoundingClientRect`); take a screenshot only when layout itself is the question. Leave out `filename`: other paths are refused.
 - Two buttons with one accessible name on a screen break locators; keep names unique.
 
@@ -139,17 +141,26 @@ One typed single-row `settings` table (decisions D19), shown on the Settings pag
 
 Every Option list and the Palette work the same way (decisions D13, D28, D68). Code: `packages/shared/src/option-lists/`, `apps/api/src/option-lists/`, `apps/web/src/option-lists/`.
 
-- Each list is declared once in `optionLists` (`packages/shared/src/option-lists/registry.ts`) with `defineOptionList`: slug, title, labels, color source and extras. A list has no description; an extra's description shows as its column header's tooltip (opens on tap too) and describes that column's controls. Extras are setting kinds (see "Settings"), so each gets its column, validation and control from there.
-- Add a list: its entry in `optionLists`; its table from `optionListTable(definition, palette)` (`apps/api/src/option-lists/table.ts`) in `apps/api/src/option-lists/parts.ts`, with its entry in `apiOptionListParts` there, re-exported from `schema.ts`; default options in a `--custom` seed migration (see "Migrations"; `0006_organization_types_seed.sql` picks Palette colors by name); a field that picks from it (the list then shows on the Lists index, `ListsIndex.tsx`); then `db:generate`. A missing part fails typecheck.
+- Each list is declared once in `optionLists` (`packages/shared/src/option-lists/registry.ts`) with `defineOptionList`: slug, title, labels, color source, `colored`, `ownSection` and extras. A list has no description; an extra's description describes that column's controls: every control reads it to screen readers, and its column header shows it as a tooltip where the device hovers (plain text on touch, where tips never open). Extras are setting kinds (see "Settings"), so each gets its column, validation and control from there. A `select` extra in a row is always a compact menu (`compact` on `ControlProps`), never a segmented control.
+- A `select` extra also gets a database CHECK on its values (`selectChecks`, `apps/api/src/option-lists/table.ts`, named `<table>_<column>_known`), so adding one or changing its options makes `db:generate` write a migration.
+- `ownSection: true` (the Palette, Stages) marks a list that has its own Fields & lists section: it stays off the Lists index and off custom field list choices (`useListDefinitions`, `apps/web/src/option-lists/api.ts`; `readList`, `packages/shared/src/fields/custom-fields.ts`).
+- Add a list: its entry in `optionLists`; its table from `optionListTable(definition, palette)` (`apps/api/src/option-lists/table.ts`) in `apps/api/src/option-lists/parts.ts`, with its entry in `apiOptionListParts` there, re-exported from `schema.ts`; default options in a `--custom` seed migration (see "Migrations"; `0006_organization_types_seed.sql` picks Palette colors by name); a field that picks from it (the list then shows on the Lists index, `ListsIndex.tsx`), or with `ownSection` its own section in `fieldsSections`; then `db:generate`. A missing part fails typecheck.
 - A field that picks from a list: `kind: "singleOption"` or `"multiOption"` with `list: <slug>` in the registry, stored as a foreign key to the list's table (multi: a link table, see "Fields and records").
 - Deleting an option in use moves its records to a replacement through every foreign key pointing at the list's table, found from the schema (`createReferences`, `apps/api/src/db/references.ts`), and through custom field values in `custom` (`moveCustom`). A record that already holds the replacement under a unique key loses the duplicate link. Where the list's fields are all optional (`clearable` in the usages answer), the option can instead be cleared: its ids go in `cleared` of the `PUT`, and the records lose the value (`references.clear`, `clearCustom`).
 - Names are unique per list ignoring case. Every option has a color; a new one takes the next Palette color in turn (`nextColor`).
-- Color: a list shows its options as plain text unless its definition says `colored` (none does yet; `isColored`, `apps/web/src/option-lists/colors.ts`); every option still stores a Palette color.
+- Color: a list shows its options as plain text unless its definition says `colored` (Stages does; `isColored`, `apps/web/src/option-lists/colors.ts`); every option still stores a Palette color.
 - User lists (decisions D68): rows in `user_lists`, options in the shared `user_list_options` (`apps/api/src/option-lists/user-tables.ts`); a user list's id is its slug in every route below. `GET /api/option-lists` lists them, `POST` `{ title }` makes one, `PATCH` and `DELETE` `/api/option-lists/:id` rename or delete (409 for built-in lists; delete is 409 naming the fields while any uses it). A custom field keeps its user list in `user_list_id` too, a foreign key, so no undo leaves a field without its list. Field create and PATCH take `list: { new: name }` to make the list in the same change; a type change into a new list fills it from the field's values (`seedOptionNames`). Locks follow "Lock order" under "Change journal (undo)".
 - Api: `GET /api/option-lists/:slug`; `POST` `{ name }` quick-adds; `PUT` `{ options, deleted, replacements }` saves the whole list in its new order as one change, and is refused when an option it neither keeps nor deletes was added since; `GET /api/option-lists/:slug/:id/usages` counts records. Refusals are 400 or 409 with `message`.
-- Web: `OptionPicker` (search or create on top, "Edit list" at the bottom), `OptionListEditor` (the Palette's card on the Fields & lists page) and `OptionListDialogView` (the same editor in a `ListSheet` or pushed in a `ResponsiveDialog`), `PalettePicker`, `OptionBadge`. The editor has no Save: `useOptionListDraft` sends each edit at once (a `PUT` of the whole list, or a `POST` for an add), one at a time, each built on the list the last one left, and shows it before the server answers. Fields & lists page sections: `fieldsSections` in `apps/web/src/option-lists/FieldsPage.tsx`, each a sub-route of `/fields`; Lists is an index (`ListsIndex.tsx`) whose rows open a `ListSheet`; a record type's fields open by address too (`/fields/<type>/<field key or id>`). Both sheets pass `side` to `ResponsiveDialog`, so from `xl` they dock in the config page's side panel.
+- Web: `OptionPicker` (search or create on top, "Edit list" at the bottom), `OptionListEditor` (a titled card, as Colors; `untitled` gives only the rows card, for a section whose title already names the list, as Stages) and `OptionListDialogView` (the same editor in a `ListSheet` or pushed in a `ResponsiveDialog`), `PalettePicker`, `OptionBadge`. The editor has no Save: `useOptionListDraft` sends each edit at once (a `PUT` of the whole list, or a `POST` for an add), one at a time, each built on the list the last one left, and shows it before the server answers. Fields & lists page sections: `fieldsSections` in `apps/web/src/option-lists/FieldsPage.tsx`, each a sub-route of `/fields`; Lists is an index (`ListsIndex.tsx`) whose rows open a `ListSheet`; a record type's fields open by address too (`/fields/<type>/<field key or id>`). Both sheets pass `side` to `ResponsiveDialog`, so from `xl` they dock in the config page's side panel.
 - Tests that need a list with records: `createTestApp({ schema, optionLists })` (`apps/api/src/test-app.ts`) adds fixture tables and lists on top of the app's own.
 - A test that empties the Palette must first empty every list using it (seeded lists hold Palette colors).
+
+## Fixed lists
+
+Values the app's logic depends on, which the user cannot edit (decisions D13, D28): Stage categories, Interaction kinds and directions. Code: `packages/shared/src/fixed-lists.ts`, `apps/web/src/fixed-lists/`.
+
+- Each is declared once in `fixedLists` with `defineFixedList`: slug, title, a why line and its values. Types such as `StageCategory` come from the declaration, and the Stages list's `category` extra takes its choices from `stageCategories`, so the values exist once.
+- The Built-in section of Fields & lists (`FixedListsSection`) draws one card per entry in `fixedLists`: a new entry shows with no page change.
 
 ## Rich text
 
@@ -249,6 +260,8 @@ A table or column rename makes `db:generate` ask "create or rename?" in an inter
 - The api refuses a write whose `Sec-Fetch-Site` names another site, or, from a browser that sends no fetch metadata, whose `Origin` is not the request's host (403). It takes JSON bodies only (415 otherwise; `apps/api/src/security.ts`). A script that calls it sends JSON and neither header, as the seed does.
 - Keep the dev proxy in object form (`apiProxy`, `apps/web/vite.config.ts`): Vite's string shorthand rewrites `Host`, and the api's Origin check needs the browser's.
 - `apps/web/vite.config.ts` skips dev server settings in Vitest's `test` mode, so tests run without the dev server env vars.
+- `apps/web/tsconfig.json` is solution style (`files: []`), so `tsc -p .` there checks nothing. Use `npm run typecheck` (`tsc -b`) or `tsc -p tsconfig.app.json --noEmit`.
+- Web tests have no jest-dom: `toBeInTheDocument` and friends do not exist. Use `toBeTruthy()` and `toBeNull()`.
 - PostgreSQL 18+ images keep data under `/var/lib/postgresql`, not `/var/lib/postgresql/data`; the volume mounts the former.
 - The empty root-owned `node_modules/` on the host is Docker's mount point for the volume. Leave it.
 - Backups must cover every schema, not only `public`: Drizzle's migration journal lives in the `drizzle` schema. Without it, `api` reruns all migrations on a restored database and fails.
@@ -268,6 +281,7 @@ A table or column rename makes `db:generate` ask "create or rename?" in an inter
 - Service workers need a secure context, and `http://web:5173` is not one. A browser check of the SW needs `chromium.launchPersistentContext(dir, { channel: "chromium", args: ["--unsafely-treat-insecure-origin-as-secure=http://web:5173"] })`; plain `launch` ignores the flag.
 - Postgres journals a cascade's parent row before the rows its foreign keys delete or null (the RI trigger's writes fire after the outer statement's triggers). Undo therefore orders by foreign key rank, not journal order (`revert` in `apps/api/src/journal/journal.ts`). A foreign key cycle between tables throws at startup; a self-referencing table restores in journal order.
 - A journaled row edited outside a change (psql with the unjournaled flag) can no longer be undone (409): its state no longer matches the journal.
+- `updated_at` is set by Drizzle (`baseColumns()`), not by a trigger, so a raw SQL edit leaves it stale.
 - Sonner keeps toasts in a module-level store and replays active ones to a new `Toaster`; `apps/web/src/test-setup.ts` dismisses them after each test.
 - Sonner injects its CSS unlayered, so Tailwind classes lose to its styled toast rules. Toasts are `unstyled` and take token classes from `UndoProvider`; layout overrides sit unlayered in `apps/web/src/index.css`.
 - Sonner's `visibleToasts` only hides older toasts: their timers keep running, and a hidden one shows again when the front one closes. `showToast` in `apps/web/src/undo/undo.tsx` dismisses the last toast first.

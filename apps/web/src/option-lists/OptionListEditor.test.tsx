@@ -36,6 +36,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function renderEditor(client: QueryClient = createQueryClient()) {
@@ -122,4 +123,115 @@ test("a name being typed stays, with the rows, when a refetch of the list fails"
   expect(within(card).queryByRole("alert")).toBeNull();
   expect(within(card).getAllByRole("textbox", { name: "Name" })[0]).toBe(name);
   expect(name.value).toBe("Remote first");
+});
+
+test("a list with no options shows its empty state, with no column headers over nothing", async () => {
+  api.lists["work-modes"] = [];
+  const card = await renderEditor();
+
+  await within(card).findByText("No work modes yet");
+  expect(within(card).queryByText("On site")).toBeNull();
+});
+
+test("deleting the last option puts focus in the add box", async () => {
+  api.lists["work-modes"] = [structuredClone(modes[0]) as Option];
+  const card = await renderEditor();
+
+  fireEvent.click(await within(card).findByRole("button", { name: "Delete Remote" }));
+
+  await within(card).findByText("No work modes yet");
+  await waitFor(() => expect(document.activeElement).toBe(within(card).getByRole("textbox", { name: "New work mode" })));
+});
+
+test("deleting the last option on a touch device keeps focus off the add box", async () => {
+  const matchMedia = window.matchMedia;
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => {
+    const list = matchMedia(query);
+    return query === "(any-hover: hover)" ? { ...list, matches: false } : list;
+  });
+  api.lists["work-modes"] = [structuredClone(modes[0]) as Option];
+  const card = await renderEditor();
+
+  fireEvent.click(await within(card).findByRole("button", { name: "Delete Remote" }));
+
+  await within(card).findByText("No work modes yet");
+  await waitFor(() => expect(card.contains(document.activeElement)).toBe(true));
+  expect(document.activeElement).not.toBe(within(card).getByRole("textbox", { name: "New work mode" }));
+  expect((document.activeElement as HTMLElement).tagName).not.toBe("TEXTAREA");
+});
+
+test("Enter on a name the list refuses keeps focus in the box, with why", async () => {
+  const card = await renderEditor();
+  const name = (await within(card).findAllByRole("textbox", { name: "Name" }))[1] as HTMLTextAreaElement;
+
+  for (const refused of ["remote", " "]) {
+    name.focus();
+    fireEvent.change(name, { target: { value: refused } });
+    fireEvent.keyDown(name, { key: "Enter" });
+
+    expect(document.activeElement).toBe(name);
+    expect(within(card).getByRole("alert").textContent).not.toBe("");
+  }
+  expect(api.saves).toEqual([]);
+});
+
+test("Enter on a new option the list refuses keeps focus in the add box", async () => {
+  const card = await renderEditor();
+  await within(card).findAllByRole("textbox", { name: "Name" });
+  const add = within(card).getByRole("textbox", { name: "New work mode" });
+
+  add.focus();
+  fireEvent.change(add, { target: { value: "Remote" } });
+  fireEvent.keyDown(add, { key: "Enter" });
+
+  await within(card).findByRole("alert");
+  expect(document.activeElement).toBe(add);
+});
+
+test("moving a row by keyboard announces its name and place, never its id", async () => {
+  const card = await renderEditor();
+  await within(card).findAllByRole("textbox", { name: "Name" });
+  // jsdom has no layout: each row gets a 40px slot so the keyboard drag has somewhere to move.
+  const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const index = this.tagName === "LI" ? [...(this.parentElement?.children ?? [])].indexOf(this) : 0;
+    return { x: 0, y: index * 40, top: index * 40, bottom: index * 40 + 40, left: 0, right: 200, width: 200, height: 40, toJSON: () => ({}) };
+  });
+  const handle = within(card).getByRole("button", { name: "Move Remote" });
+  handle.focus();
+  const said: string[] = [];
+  const press = async (code: string) => {
+    fireEvent.keyDown(handle, { code });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    said.push(document.querySelector("[id^='DndLiveRegion']")?.textContent ?? "");
+  };
+  await press("Space");
+  await press("ArrowDown");
+  await press("Space");
+  rect.mockRestore();
+
+  expect(said[0]).toContain("Remote");
+  expect(said[0]).toContain("1 of 2");
+  expect(said[1]).toContain("2 of 2");
+  expect(said[2]).toContain("2 of 2");
+  expect(said.join(" ")).not.toContain(testId(10));
+});
+
+test("where the device cannot hover, a column header is plain text, not a button that opens a tip", async () => {
+  const matchMedia = window.matchMedia;
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => {
+    const list = matchMedia(query);
+    return query === "(any-hover: hover)" ? { ...list, matches: false } : list;
+  });
+  const card = await renderEditor();
+  await within(card).findAllByRole("textbox", { name: "Name" });
+
+  expect(within(card).queryByRole("button", { name: "On site" })).toBeNull();
+  expect(within(card).getByText("On site")).toBeTruthy();
+  expect(within(card).getByRole("switch", { name: "On site: Remote" }).getAttribute("aria-describedby")).toBeTruthy();
+});
+
+test("where the device hovers, a column header with a description is a button for its tip", async () => {
+  const card = await renderEditor();
+
+  expect(await within(card).findByRole("button", { name: "On site" })).toBeTruthy();
 });

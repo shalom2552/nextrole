@@ -139,3 +139,8 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-16] work | renamed the app JobTracker to NextRole
 - Code, packages (`@nextrole/*`), compose project, volumes, Tailscale host and GitHub repo (`shalom2552/nextrole`) renamed; journal error codes now `NR001`/`NR002`. `docs/design/` left as is: it is the design, not the app. (user)
 - Old test data, volumes and backups deleted, not moved: the data was test data. (user)
+
+## [2026-11-17] work | #16 Stages settings (on `feat/stages-settings`)
+- decisions D3 (category per row, coordinator's reading), D28 (fixed lists, `ownSection`, flag list cut); D20 dropped to stay at cap, its trap moved to `docs/agents/development.md` "Traps"; bugs B93, B94.
+- ui-catalog: TitledCard, OptionListEditor, FixedListsSection, SortableRows, Select, Tooltip; glossary: Fixed list, Fields & lists; gotchas: portal event bubbling, textarea `scrollWidth` (Playwright tab line dropped, development.md holds it).
+- index Open: can-employ flag, last Stage and the #17 seam, #16 not-checked list; two pairs of older items merged to stay at 10.

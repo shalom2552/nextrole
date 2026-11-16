@@ -1,10 +1,11 @@
 import type { OptionListDefinition, SettingDefinition } from "@nextrole/shared";
-import { PaletteIcon, Trash2Icon } from "lucide-react";
-import { type CSSProperties, type KeyboardEvent, type ReactElement, type Ref, useEffect, useId, useRef, useState } from "react";
+import { ListIcon, PaletteIcon, Trash2Icon } from "lucide-react";
+import { type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type Ref, useEffect, useId, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { EmptyState } from "../components/EmptyState";
 import { InlineField } from "../components/InlineField";
 import { LineInput } from "../components/LineInput";
 import { RowDeleteButton } from "../components/RowDeleteButton";
@@ -38,9 +39,10 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   const extras = Object.entries(definition.extras);
   const helpIdBase = useId();
   const helpId = (key: string) => `${helpIdBase}-${key}-help`;
-  const grid = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   // The row the user is deleting, and where it stood: once it is gone, focus goes to the row now in its place (else the
-  // one before), so a keyboard user keeps their place instead of landing on the page.
+  // one before), so a keyboard user keeps their place instead of landing on the page. With none left, adding one is
+  // all there is to do.
   const deleting = useRef<{ id: string; index: number } | null>(null);
   const remove = (option: OptionRowData) => {
     deleting.current = { id: option.id, index: rows.findIndex((row) => row.id === option.id) };
@@ -50,11 +52,17 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
     const gone = deleting.current;
     if (!gone || rows.some((row) => row.id === gone.id)) return;
     deleting.current = null;
-    const left = grid.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [];
+    const left = root.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [];
     const next = left[Math.min(gone.index, left.length - 1)];
+    if (!next) {
+      // The add box would raise a phone's keyboard over the Undo toast, so a touch device gets the empty list itself.
+      if (window.matchMedia("(any-hover: hover)").matches) root.current?.querySelector<HTMLElement>("[data-slot='option-add'] textarea")?.focus({ preventScroll: true });
+      else focusFirst([root.current]);
+      return;
+    }
     // A row's delete shows only while the row is pointed at or holds focus, and a hidden button takes none.
-    next?.focus({ preventScroll: true });
-    focusFirst([next?.querySelector("[data-row-delete]"), next, grid.current?.closest("[role='dialog']"), document.querySelector("main")]);
+    next.focus({ preventScroll: true });
+    focusFirst([next.querySelector("[data-row-delete]"), next]);
   }, [rows]);
   // A delete that failed or was cancelled leaves the row, and focus with it.
   useEffect(() => {
@@ -64,33 +72,36 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   return (
     <Loaded query={list} title={`Couldn't load ${definition.labels.plural.toLowerCase()}`} loading={<Skeleton className="h-loading-list" />}>
       {() => (
-        <div className="flex flex-col">
-          <div className="-my-focus-ring overflow-x-auto py-focus-ring">
-            <div
-              ref={grid}
-              className="grid min-w-min grid-cols-(--option-grid) gap-x-option-columns max-sm:grid-cols-(--option-grid-phone)"
-              style={
-                {
-                  "--option-grid": gridColumns(definition, draft.colored, draft.colored),
-                  // A phone has no badge preview, and an empty track would still cost a gap.
-                  "--option-grid-phone": gridColumns(definition, draft.colored, false),
-                } as CSSProperties
-              }
-            >
-              {extras.length > 0 && (
-                <div className={cn(row, "text-field-label text-faint")}>
-                  {extras.map(([key, extra], index) => (
-                    <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={index - extras.length - 2} />
+        <div ref={root} data-slot="option-rows" tabIndex={-1} className="flex flex-col outline-none">
+          {rows.length === 0 ? (
+            <EmptyState icon={ListIcon} title={`No ${definition.labels.plural.toLowerCase()} yet`} description={`${definition.labels.plural} you add show up here.`} />
+          ) : (
+            <div className="-my-focus-ring overflow-x-auto py-focus-ring">
+              <div
+                className="grid min-w-min grid-cols-(--option-grid) gap-x-option-columns max-sm:grid-cols-(--option-grid-phone)"
+                style={
+                  {
+                    "--option-grid": gridColumns(definition, draft.colored, draft.colored),
+                    // A phone has no badge preview, and an empty track would still cost a gap.
+                    "--option-grid-phone": gridColumns(definition, draft.colored, false),
+                  } as CSSProperties
+                }
+              >
+                {extras.length > 0 && (
+                  <div className={cn(row, "text-field-label text-faint")}>
+                    {extras.map(([key, extra], index) => (
+                      <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={index - extras.length - 2} />
+                    ))}
+                  </div>
+                )}
+                <SortableRows ids={rows.map((option) => option.id)} onMove={draft.move}>
+                  {rows.map((option) => (
+                    <OptionRow key={option.id} draft={draft} option={option} helpId={helpId} onDelete={remove} />
                   ))}
-                </div>
-              )}
-              <SortableRows ids={rows.map((option) => option.id)} onMove={draft.move}>
-                {rows.map((option) => (
-                  <OptionRow key={option.id} draft={draft} option={option} helpId={helpId} onDelete={remove} />
-                ))}
-              </SortableRows>
+                </SortableRows>
+              </div>
             </div>
-          </div>
+          )}
           <AddOption draft={draft} />
           {draft.error && (
             <ErrorText className="px-option-row-x pb-option-add-y">{draft.error}</ErrorText>
@@ -115,41 +126,48 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   );
 }
 
-// Counted from the end, so the header lines up whether or not the badge column is there.
+// A menu's value starts at its column's edge, under its header; a switch sits in its column's middle.
+const startsAtEdge = (extra: SettingDefinition) => extra.kind === "select";
+
+// Counted from the end, so the header lines up whether or not the badge column is there. A tip never opens where the
+// device cannot hover (`TooltipTrigger`), so there the header is plain text; each control still names the description.
 function ExtraHeader({ extra, helpId, column }: { extra: SettingDefinition; helpId: string; column: number }) {
-  const [open, setOpen] = useState(false);
   const place = { gridColumnStart: column };
-  if (!extra.description) {
+  const align = startsAtEdge(extra) ? "justify-self-start" : "justify-self-center";
+  const help = extra.description ? (
+    <span id={helpId} className="sr-only">
+      {extra.description}
+    </span>
+  ) : null;
+  if (!extra.description || !window.matchMedia("(any-hover: hover)").matches) {
     return (
-      <span className="justify-self-center whitespace-nowrap" style={place}>
-        {extra.label}
-      </span>
+      <>
+        <span className={cn(align, "whitespace-nowrap")} style={place}>
+          {extra.label}
+        </span>
+        {help}
+      </>
     );
   }
   return (
     <>
-      <Tooltip open={open} onOpenChange={setOpen}>
+      <Tooltip>
         <TooltipTrigger asChild>
-          <button
-            type="button"
-            className="cursor-help justify-self-center whitespace-nowrap"
-            style={place}
-            onClick={(event) => {
-              // Keeps Radix from closing it on click, so a tap opens it.
-              event.preventDefault();
-              setOpen(true);
-            }}
-          >
+          <button type="button" className={cn(align, "cursor-help whitespace-nowrap")} style={place}>
             {extra.label}
           </button>
         </TooltipTrigger>
         <TooltipContent>{extra.description}</TooltipContent>
       </Tooltip>
-      <span id={helpId} className="sr-only">
-        {extra.description}
-      </span>
+      {help}
     </>
   );
+}
+
+// A menu a row's control opens (a Stage's category) sits in a portal, but React still bubbles its events to the row:
+// a tap on its choice would start the row's long press, whose menu then opens once the choice's menu has closed.
+function outsideRowOnly(event: PointerEvent | MouseEvent) {
+  if (!event.currentTarget.contains(event.target as Node)) event.preventDefault();
 }
 
 interface OptionRowProps {
@@ -172,16 +190,19 @@ function OptionRow({ draft, option, helpId, onDelete }: OptionRowProps) {
   return (
     <ContextMenu>
       {/* While its name is being typed, the row leaves long press and right click to the text. */}
-      <ContextMenuTrigger asChild disabled={editingName || adding}>
+      <ContextMenuTrigger asChild disabled={editingName || adding} onPointerDown={outsideRowOnly} onContextMenu={outsideRowOnly}>
         <li
           {...rowProps}
           data-row
+          data-slot="option-row"
           // A tap focuses the row, which shows its delete on a touch screen.
           tabIndex={-1}
           className={cn(row, "bg-card outline-none", isDragging && "relative z-10 rounded-control shadow-md")}
         >
           {handle}
-          {!draft.colored ? null : definition.color === "own" ? (
+          {!draft.colored ? null : (
+            <span className="flex max-md:ml-option-columns">
+              {definition.color === "own" ? (
             <ColorInput
               ref={colorControl as Ref<HTMLInputElement>}
               value={option.color}
@@ -197,8 +218,10 @@ function OptionRow({ draft, option, helpId, onDelete }: OptionRowProps) {
               disabled={adding}
               onChange={(color) => draft.setColor(option.id, color)}
             />
+              )}
+            </span>
           )}
-          <InlineField value={option.name} onSave={(name) => draft.update(option.id, { name })}>
+          <InlineField value={option.name} check={(name) => draft.refusal(option.id, { name })} onSave={(name) => draft.update(option.id, { name })}>
             {(field) => (
               <LineInput
                 id={field.id}
@@ -209,7 +232,6 @@ function OptionRow({ draft, option, helpId, onDelete }: OptionRowProps) {
                 disabled={adding}
                 aria-invalid={field.invalid || undefined}
                 aria-describedby={field.describedBy}
-                className="max-w-option-name"
                 onChange={(event) => field.onChange(event.target.value)}
                 onFocus={() => setEditingName(true)}
                 onBlur={() => setEditingName(false)}
@@ -271,7 +293,7 @@ function ExtraCell({ draft, option, extraKey, extra, helpId }: ExtraCellProps) {
       id={id}
       value={option.extras[extraKey]}
       saveOn={saveOnByKind[extra.kind]}
-      className="flex justify-center"
+      className={cn("flex", startsAtEdge(extra) ? "justify-start" : "justify-center")}
       onSave={(value) => draft.update(option.id, { extras: { ...option.extras, [extraKey]: value } })}
     >
       {(field) => (
@@ -286,6 +308,7 @@ function ExtraCell({ draft, option, extraKey, extra, helpId }: ExtraCellProps) {
             value={field.value as never}
             invalid={field.invalid}
             describedBy={[extra.description ? helpId : undefined, field.describedBy].filter(Boolean).join(" ") || undefined}
+            compact
             onChange={field.onChange}
           />
         </>

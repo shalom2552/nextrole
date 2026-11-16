@@ -461,3 +461,13 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the rule that pulls a typed value back to the shared edge matched the input itself, but a date input sits in a `date-input` wrapper.
 - Fix: the rule matches `date-input` too (`index.css`, "In a record's Details a typed value starts where a choice's value does").
+
+## B93 On a phone the Fields & lists tabs never scrolled the current tab into view (`/fields/built-in` off screen)
+Date: 2026-11-17 · Status: fixed
+- Cause: `scrollIntoView` ran on a `display: contents` wrapper, which has no box, so it did nothing. Once fixed, the scroll still ran while the web font loaded; the wider font then pushed the tab 20px back past the edge.
+- Fix: the link scrolls itself, and again once `document.fonts.ready` resolves (`PageNavLink`, `components/PageNav.tsx`). A resize does not scroll it again.
+
+## B94 On touch, picking a Stage's category opened the row's long-press menu and left the page dead to taps
+Date: 2026-11-17 · Status: fixed
+- Cause: React bubbles events from a portaled menu to its React parents, so the choice's pointerdown reached the row's `ContextMenuTrigger` and started its long press; Radix then left `body` at `pointer-events: none`.
+- Fix: the row's trigger skips pointer and context menu events whose target is outside the row's DOM (`outsideRowOnly`, `option-lists/OptionListRows.tsx`).

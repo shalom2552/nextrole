@@ -1,6 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -33,12 +33,7 @@ export function PageNav({ label, items, className }: PageNavProps) {
           );
           return (
             <li key={item.to}>
-              <ScrollIntoViewWhen current={current}>
-                <Link to={item.to} data-slot="page-nav-link" aria-current={current ? "page" : undefined} className={classes}>
-                  {item.icon && <item.icon />}
-                  {item.label}
-                </Link>
-              </ScrollIntoViewWhen>
+              <PageNavLink item={item} current={current} className={classes} />
             </li>
           );
         })}
@@ -47,14 +42,25 @@ export function PageNav({ label, items, className }: PageNavProps) {
   );
 }
 
-function ScrollIntoViewWhen({ current, children }: { current: boolean; children: ReactNode }) {
-  const ref = useRef<HTMLSpanElement>(null);
+function PageNavLink({ item, current, className }: { item: PageNavItem; current: boolean; className: string }) {
+  const ref = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
-    if (current) ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (!current) return;
+    const scroll = () => ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    scroll();
+    // The web font widens the tabs once it loads, which can push the current one back past the edge. jsdom has no fonts.
+    let mounted = true;
+    void document.fonts?.ready.then(() => {
+      if (mounted) scroll();
+    });
+    return () => {
+      mounted = false;
+    };
   }, [current]);
   return (
-    <span ref={ref} className="contents">
-      {children}
-    </span>
+    <Link ref={ref} to={item.to} data-slot="page-nav-link" aria-current={current ? "page" : undefined} className={className}>
+      {item.icon && <item.icon />}
+      {item.label}
+    </Link>
   );
 }

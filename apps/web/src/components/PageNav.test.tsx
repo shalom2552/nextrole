@@ -42,3 +42,39 @@ test("route items link to their sub-routes and the current one is marked", async
 
   await vi.waitFor(() => expect(current(nav)).toEqual(["One"]));
 });
+
+test("the current item scrolls into view, so a tab past the phone's edge shows on open", async () => {
+  const scrolled: Element[] = [];
+  vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+    scrolled.push(this);
+  });
+
+  renderAt("/things/two", [
+    { label: "One", to: "/things/one" },
+    { label: "Two", to: "/things/two" },
+  ]);
+
+  const nav = await screen.findByRole("navigation", { name: "Tabs" });
+  await vi.waitFor(() => expect(scrolled).toEqual([within(nav).getByRole("link", { name: "Two" })]));
+});
+
+test("the current item scrolls into view again once the web font has loaded and widened the tabs", async () => {
+  let fontsLoaded = () => {};
+  const ready = new Promise<void>((resolve) => {
+    fontsLoaded = resolve;
+  });
+  Object.defineProperty(document, "fonts", { configurable: true, value: { ready } });
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+
+  try {
+    renderAt("/things/two", [
+      { label: "One", to: "/things/one" },
+      { label: "Two", to: "/things/two" },
+    ]);
+    await vi.waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+    fontsLoaded();
+    await vi.waitFor(() => expect(scroll).toHaveBeenCalledTimes(2));
+  } finally {
+    Reflect.deleteProperty(document, "fonts");
+  }
+});

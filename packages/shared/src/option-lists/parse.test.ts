@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { defineSettings } from "../settings/settings.js";
 import { defineOptionList } from "./definition.js";
 import { extrasDefaults, nextColor, optionNameTaken, parseOptionListSave, parseOptionName, usageText } from "./parse.js";
+import { stagesList } from "./registry.js";
 
 const stages = defineOptionList({
   slug: "stages",
@@ -171,4 +172,23 @@ test("usage is told in records", () => {
 
 test("a NUL in an option name is dropped", () => {
   expect(parseOptionName(stages, { name: `Ap${String.fromCharCode(0)}plied` })).toEqual({ ok: true, value: "Applied" });
+});
+
+test("the Stages list takes its category choices from the fixed Stage categories", () => {
+  const { category } = stagesList.extras;
+  expect(category).toMatchObject({ kind: "select", options: [
+      { value: "open", label: "Open" },
+      { value: "active", label: "Active" },
+      { value: "won", label: "Won" },
+      { value: "lost", label: "Lost" },
+    ], default: "active" });
+  expect(extrasDefaults(stagesList)).toEqual({ category: "active" });
+});
+
+test("a Stage save needs one of the four categories", () => {
+  const save = (extras: unknown) =>
+    parseOptionListSave(stagesList, { options: [{ name: "Offer", color: blue, extras }], deleted: [], replacements: {} });
+  expect(save({ category: "won" })).toMatchObject({ ok: true });
+  expect(save({ category: "closed" })).toMatchObject({ ok: false });
+  expect(save({})).toMatchObject({ ok: false });
 });

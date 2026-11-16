@@ -511,10 +511,9 @@
     /* An icon leading a menu row, a little quieter than its label. */
     --opacity-menu-icon: 75%;
     /* An Option list row: the name's least width and its badge preview's column, the same in every list so names end
-       in one place (a colored list on `sm` and up only), and the name's greatest width. Under the rows, the add input's
-       padding above and below, its greatest width and its height. */
+       in one place (a colored list on `sm` and up only). Under the rows, the add input's padding above and below and its
+       greatest width. */
     --spacing-option-name-min: 6rem;
-    --spacing-option-name: 17.5rem;
     --spacing-option-badge: 9rem;
     --spacing-option-add-y: 0.5rem;
     --spacing-option-add: 15rem;
@@ -582,10 +581,30 @@
         --spacing-input: 2.5rem;
         --spacing-property-label: 6.25rem;
         --spacing-option-handle: var(--spacing-button-touch);
+        /* A name gives way first on a narrow phone, so a row with a color and a menu (a Stage) still fits one line. */
+        --spacing-option-name-min: 4.5rem;
         --spacing-setting-row: var(--spacing-picker-item-phone);
         --spacing-segment-choice: var(--spacing-button-touch);
         --spacing-option-row: var(--spacing-picker-item-phone);
         --spacing-toast-offset: calc(var(--spacing-tab-bar-clear) + 0.75rem);
+    }
+}
+
+/* On a phone an option list's rows give their name the room: gaps and ends shrink to the 5px a 34px button's 44px tap
+   area reaches past it, so tap areas touch but never overlap; the color sits twice that from the handle, both buttons.
+   A menu's fill reaches past its value by the same 5px on both sides, into the gaps, so it meets its neighbors' boxes.
+   Text sits closer inside a name's box and before a menu's chevron. Together these fit a 12-letter name at 360 wide.
+   The add input's indents are restated here, as the ones on :root were worked out from :root's values. */
+[data-slot="option-rows"] {
+    @variant max-md {
+        --spacing-input-x: 0.25rem;
+        --spacing-choice-gap: 0.25rem;
+        --spacing-choice-x: 0.3125rem;
+        --spacing-option-columns: 0.3125rem;
+        --spacing-option-row-x: 0.3125rem;
+        --spacing-option-row-end: 0.3125rem;
+        --spacing-option-add-x: calc(var(--spacing-option-row-x) + var(--spacing-option-handle) + var(--spacing-option-columns));
+        --spacing-option-add-colored-x: calc(var(--spacing-option-add-x) + var(--spacing-option-handle) + 2 * var(--spacing-option-columns));
     }
 }
 
@@ -793,15 +812,15 @@
 }
 
 /* On a phone a Details row and a fact (`RecordFact`) are a finger tall, and a value's picker or open button takes taps
-   across that height. */
+   across that height; so does an option row's menu (a Stage's category). */
 @variant max-md {
     [data-slot="record-properties"] {
         --spacing-property: var(--spacing-button-hit);
     }
-    :is([data-slot="record-properties"], [data-slot="record-facts"]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a) {
+    :is([data-slot="record-properties"], [data-slot="record-facts"], [data-slot="option-row"]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a) {
         position: relative;
     }
-    :is([data-slot="record-properties"], [data-slot="record-facts"]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a)::after {
+    :is([data-slot="record-properties"], [data-slot="record-facts"], [data-slot="option-row"]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a)::after {
         content: "";
         position: absolute;
         top: 50%;
@@ -891,6 +910,10 @@
     padding: var(--spacing-picker-item-y) calc(2 * var(--spacing-picker-item-x) + var(--spacing-icon)) var(--spacing-picker-item-y)
         var(--spacing-picker-item-x);
     border-radius: var(--radius-item);
+    /* A finger's height on a phone, as the option picker's rows (`pickerItem`). */
+    @variant max-md {
+        min-height: var(--spacing-picker-item-phone);
+    }
 }
 [data-slot="select-item"] > span:first-child {
     right: var(--spacing-picker-item-x);
@@ -902,6 +925,17 @@
     height: var(--spacing-icon);
     color: var(--primary-ink);
     stroke-width: var(--stroke-icon);
+}
+
+/* An option row's menu fills its column, so a column's chevrons line up whatever each value's length. On a phone its
+   fill reaches past its value into the gap on both sides (see option-rows above). */
+[data-slot="option-rows"] [data-slot="inline-field"] [data-slot="select-trigger"] {
+    width: calc(100% + var(--spacing-choice-x));
+    @variant max-md {
+        width: calc(100% + 2 * var(--spacing-choice-x));
+        max-width: calc(100% + 2 * var(--spacing-choice-x));
+        margin-right: calc(-1 * var(--spacing-choice-x));
+    }
 }
 
 /* A menu of actions draws as the option picker's menu: the same surface, corner and padding, rows with the same height,

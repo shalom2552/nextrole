@@ -116,3 +116,23 @@ test("a title the caller passes is kept on hover", () => {
   fireEvent.pointerEnter(field);
   expect(field.title).toBe("https://example.com");
 });
+
+// A textarea's scrollWidth leaves out its right padding, so text cut by less than that reads as fitting there.
+test("a value cut by less than the box's end padding still shows in full on hover", () => {
+  vi.stubGlobal(
+    "OffscreenCanvas",
+    class {
+      getContext() {
+        return { font: "", measureText: () => ({ width: 95 }) };
+      }
+    },
+  );
+  render(<LineInput aria-label="Name" value="A long name" readOnly style={{ paddingLeft: "10px", paddingRight: "10px" }} />);
+  const field = box();
+  Object.defineProperty(field, "clientWidth", { configurable: true, value: 100 });
+  Object.defineProperty(field, "scrollWidth", { configurable: true, value: 100 });
+  fireEvent.pointerEnter(field);
+  vi.unstubAllGlobals();
+
+  expect(field.title).toBe("A long name");
+});
