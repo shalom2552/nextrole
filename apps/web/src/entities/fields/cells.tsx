@@ -1,7 +1,9 @@
 import type { DeclaredFieldKind, FieldOfKind, RelatedRecord } from "@jobtracker/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useListDefinition, useOptionList } from "../../option-lists/api";
+import { Skeleton } from "@/components/ui/skeleton";
+import { loadFailure } from "../../api/query-client";
+import { optionsNotLoaded, useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
 import { BadgeLine } from "../../option-lists/OptionBadge";
 import { idsOf } from "./equals";
@@ -65,33 +67,21 @@ export function ContactCell({ field, value, plain }: FieldCellProps<"email" | "p
   );
 }
 
-type OptionField = FieldOfKind<"singleOption" | "multiOption">;
-
-function useChosenOptions(field: OptionField, ids: readonly string[]) {
+// A badge exists to carry a color, so a list with its color off is plain text. A set value whose list is not in shows
+// that it is loading or failed, never an empty cell, as the record page's picker does.
+export function OptionCell({ field, value, plain }: FieldCellProps<"singleOption" | "multiOption">) {
   const definition = useListDefinition(field.list);
   const options = useOptionList(definition);
   const hexOf = useOptionHex(definition);
-  return { chosen: (options.data ?? []).filter((option) => ids.includes(option.id)), hexOf };
-}
-
-function OptionBadgeLine({ field, ids }: { field: OptionField; ids: readonly string[] }) {
-  const { chosen, hexOf } = useChosenOptions(field, ids);
-  return <BadgeLine items={chosen.map((option) => ({ id: option.id, name: option.name, hex: hexOf(option.color) }))} />;
-}
-
-
-function OptionText({ field, ids }: { field: OptionField; ids: readonly string[] }) {
-  const { chosen } = useChosenOptions(field, ids);
-  return chosen.map((option) => option.name).join(", ");
-}
-
-// A badge exists to carry a color, so a list with its color off is plain text.
-export function OptionCell({ field, value, plain }: FieldCellProps<"singleOption" | "multiOption">) {
-  const definition = useListDefinition(field.list);
-  const colored = isColored(definition);
   const ids = idsOf(value);
   if (ids.length === 0) return null;
-  return plain || !colored ? <OptionText field={field} ids={ids} /> : <OptionBadgeLine field={field} ids={ids} />;
+  if (options.data === undefined) {
+    if (loadFailure(options)) return <span className="text-faint">{optionsNotLoaded}</span>;
+    return <Skeleton aria-busy="true" className="h-loading-line w-loading-value max-w-full" />;
+  }
+  const chosen = options.data.filter((option) => ids.includes(option.id));
+  if (plain || !isColored(definition)) return chosen.map((option) => option.name).join(", ");
+  return <BadgeLine items={chosen.map((option) => ({ id: option.id, name: option.name, hex: hexOf(option.color) }))} />;
 }
 
 export function RelationCell({ value, related, plain }: FieldCellProps<"relation">) {

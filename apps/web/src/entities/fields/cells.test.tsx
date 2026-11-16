@@ -1,5 +1,6 @@
 import { type Option, organizationKindsList, paletteList } from "@jobtracker/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createQueryClient } from "../../api/query-client";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -53,4 +54,25 @@ test("a checked checkbox reads as its field's name to a screen reader", () => {
   render(<CheckboxCell field={{ key: "remote", label: "Remote", kind: "checkbox" }} value />);
 
   expect(screen.getByRole("img", { name: "Remote" })).toBeDefined();
+});
+
+function renderCellWith(fetch: (url: string, init?: RequestInit) => Promise<Response>) {
+  listSpy.colored = false;
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <OptionCell field={field} value={kind.id} />
+    </QueryClientProvider>,
+  );
+}
+
+test("a set option whose list is still loading shows as loading, not as an empty cell", () => {
+  renderCellWith(() => new Promise(() => {}));
+  expect(document.querySelector("[aria-busy=true]")).not.toBeNull();
+});
+
+test("a set option whose list failed to load says so, not an empty cell", async () => {
+  renderCellWith(async () => Response.json({ message: "Down." }, { status: 500 }));
+  await waitFor(() => expect(document.querySelector("[aria-busy=true]")).toBeNull());
+  expect(document.body.textContent).not.toBe("");
 });

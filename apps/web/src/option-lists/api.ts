@@ -29,6 +29,10 @@ export function optionListKey(definition: OptionListDefinition) {
   return [...optionListsKey, definition.slug];
 }
 
+// What a set option shows when its list failed to load. Short, since it sits beside its field's label or under its
+// column's header, and a user list that failed has no name to give.
+export const optionsNotLoaded = "Couldn't load";
+
 export function useOptionList(definition: OptionListDefinition) {
   return useQuery({
     queryKey: optionListKey(definition),

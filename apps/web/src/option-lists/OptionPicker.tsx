@@ -20,7 +20,7 @@ import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurfac
 import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { loadFailure } from "../api/query-client";
-import { useAddOption, useOptionList } from "./api";
+import { optionsNotLoaded, useAddOption, useOptionList } from "./api";
 import { OptionListDialogView } from "./OptionListEditor";
 
 interface PickerBase {
@@ -89,7 +89,7 @@ export function OptionPicker(props: OptionPickerProps) {
       aria-describedby={describedBy}
       aria-expanded={open}
       text={names}
-      placeholder={unnamed && failure ? `Couldn't load ${definition.labels.plural.toLowerCase()}` : placeholder}
+      placeholder={unnamed && failure ? optionsNotLoaded : placeholder}
       loading={unnamed && !failure}
       className={className}
     />
