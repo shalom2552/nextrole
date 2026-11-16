@@ -371,3 +371,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: going back hid the focused button without moving focus; a deleted row took its focused delete button with it.
 - Fix: going back focuses what pushed the view (`ResponsiveDialog`); `OptionListRows` focuses the row now in the deleted one's place, and a dialog's restore leaves focus the app placed outside it.
+
+## B75 On a phone, "Keep editing" left a "Back" tip stuck over the record header
+Date: 2026-11-16 · Status: fixed
+- Cause: Radix opens a tip on any focus, and focus returned to the Back button after the tap.
+- Fix: a tip opens on focus only when the browser shows that focus (`TooltipTrigger`, `apps/web/src/components/ui/tooltip.tsx`), for every icon button and tip.
