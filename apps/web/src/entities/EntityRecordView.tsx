@@ -1,0 +1,113 @@
+import type { EntityRecord, EntityType, EntityValues, FieldDefinition } from "@jobtracker/shared";
+import type { LucideIcon } from "lucide-react";
+import { type ReactNode, useId } from "react";
+import type { Action } from "../components/Actions";
+import { Page } from "../components/Page";
+import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../components/RecordLayout";
+import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
+import { EntityInlineField, type SaveField } from "./EntityInlineField";
+import { webKindPart } from "./fields/kinds";
+import { listParent } from "./paths";
+import { recordPageFields } from "./record-page";
+
+interface EntityRecordViewProps {
+  type: EntityType;
+  icon: LucideIcon;
+  title: string;
+  values: EntityValues;
+  actions: readonly Action[];
+  fieldsPath?: string;
+  onSave: SaveField;
+  errors?: Partial<Record<string, string>>;
+  namePlaceholder?: string;
+  related?: ReactNode;
+  recordId?: string;
+  relatedRecords?: EntityRecord["related"];
+  idPrefix?: string;
+  // A draft record's own unsaved state; without it the record is saved, and leaving saves any value still being typed.
+  draftDirty?: boolean;
+  children?: ReactNode;
+}
+
+export const fieldControlId = (idPrefix: string, field: FieldDefinition) => `${idPrefix}-${field.key}`;
+
+export function EntityRecordView({
+  type,
+  icon,
+  title,
+  values,
+  actions,
+  fieldsPath,
+  onSave,
+  errors = {},
+  namePlaceholder,
+  related,
+  recordId,
+  relatedRecords,
+  idPrefix: givenPrefix,
+  draftDirty,
+  children,
+}: EntityRecordViewProps) {
+  const ownPrefix = useId();
+  const idPrefix = givenPrefix ?? ownPrefix;
+  const { name, facts, notes, card } = recordPageFields(type);
+
+  const inline = (field: FieldDefinition, placeholder?: string) => (
+    <EntityInlineField
+      type={type}
+      id={fieldControlId(idPrefix, field)}
+      recordId={recordId}
+      related={relatedRecords}
+      field={field}
+      value={values[field.key]}
+      placeholder={placeholder}
+      error={errors[field.key]}
+      onSave={onSave}
+    />
+  );
+  const fact = (field: FieldDefinition, placeholder = webKindPart(field).placeholder ?? field.label) => (
+    <RecordFact key={field.key} label={field.label} htmlFor={fieldControlId(idPrefix, field)} typed={webKindPart(field).saveOn === "commit"}>
+      {inline(field, placeholder)}
+    </RecordFact>
+  );
+
+  const details = (card.length > 0 || fieldsPath !== undefined) && (
+    <RecordProperties title="Details" fieldsPath={fieldsPath}>
+      {card.map((field) => {
+        const { placeholder = "Empty", wide } = webKindPart(field);
+        return (
+          <RecordProperty key={field.key} label={field.label} htmlFor={fieldControlId(idPrefix, field)} wide={wide}>
+            {inline(field, placeholder)}
+          </RecordProperty>
+        );
+      })}
+    </RecordProperties>
+  );
+
+  return (
+    <UnsavedChangesGuard when={draftDirty} saveOnLeave={draftDirty === undefined}>
+      <Page
+        title={title}
+        layout="record"
+        parent={listParent(type)}
+        panel={
+          (details || related) && (
+            <>
+              {details}
+              {related}
+            </>
+          )
+        }
+      >
+        <RecordLayout
+          icon={icon}
+          name={fact(name, namePlaceholder)}
+          facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
+          actions={actions}
+          notes={notes && inline(notes, notes.placeholder ?? notes.label)}
+        />
+        {children}
+      </Page>
+    </UnsavedChangesGuard>
+  );
+}

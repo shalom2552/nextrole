@@ -4,7 +4,7 @@ import { Check, type LucideIcon, X } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { useResolvedType } from "../custom-fields/api";
 import { useCreateEntity } from "./api";
-import { EntityRecordView, fieldControlId } from "./EntityDetailPage";
+import { EntityRecordView, fieldControlId } from "./EntityRecordView";
 import { checkEntityField, type SaveField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
 import { listPath, newLabel, recordPath } from "./paths";
