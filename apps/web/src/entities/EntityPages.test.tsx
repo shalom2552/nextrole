@@ -501,6 +501,23 @@ test("leaving with a value that cannot be saved asks first, and Keep editing kee
   expect(api.writes).toEqual([]);
 });
 
+test("leaving with two typed values where one fails to save saves the other and asks once", async () => {
+  await openAcme();
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    init?.method === "PATCH" && String(init.body).includes(website.id) ? Promise.reject(new TypeError("Failed to fetch")) : api.fetch(url, init),
+  );
+  fireEvent.change(box("Name"), { target: { value: "Acme Labs" } });
+  fireEvent.change(box("Website"), { target: { value: "https://acme.io" } });
+
+  fireEvent.click(listLink());
+  const prompt = await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" });
+  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]);
+  fireEvent.click(within(prompt).getByRole("button", { name: "Discard" }));
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
 test("leaving while offline asks first instead of dropping the typed value", async () => {
   await openAcme();
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>

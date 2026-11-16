@@ -320,7 +320,14 @@ test("leaving with a name typed in the New field sheet asks once", async () => {
   const sheet = await screen.findByRole("dialog", { name: "New field" });
   fireEvent.change(within(sheet).getByLabelText("Name"), { target: { value: "Salary" } });
 
-  window.history.back();
+  const before = window.location.pathname;
 
-  expect(await screen.findAllByRole("alertdialog", { name: "Discard unsaved changes?" })).toHaveLength(1);
+  act(() => window.history.back());
+  // Blockers ask one after another, so a second prompt could only come once the first is answered, and would hold the
+  // page until it was answered too.
+  const prompt = await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" });
+  fireEvent.click(within(prompt).getByRole("button", { name: "Discard" }));
+
+  await waitFor(() => expect(window.location.pathname).not.toBe(before));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
 });
