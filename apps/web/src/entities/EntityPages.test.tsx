@@ -678,6 +678,27 @@ test("the new page has a custom field in its form and sends its value", async ()
   expect(api.writes[0]?.body).toMatchObject({ name: "Globex", [industry.id]: "Retail" });
 });
 
+test("while a record loads its page already has the record's shape: its Details labels, no value yet", async () => {
+  const fetchRest = globalThis.fetch;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).endsWith(`/api/entities/organizations/${acme.id}`) && (init?.method ?? "GET") === "GET") await held;
+    return fetchRest(input, init);
+  });
+  await openList();
+  fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
+
+  const details = await screen.findByRole("region", { name: "Details" });
+  expect(within(details).getByText("Website")).toBeDefined();
+  expect(within(details).queryByRole("textbox")).toBeNull();
+
+  release();
+  await screen.findByRole("heading", { level: 1, name: "Acme" });
+});
+
 test("the new page puts focus in the name, ready to type", async () => {
   setup([]);
   await openList();

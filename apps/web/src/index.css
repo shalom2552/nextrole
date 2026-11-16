@@ -255,9 +255,10 @@
     --spacing-property-label: 6.5rem;
     --spacing-property-gap: 0.5rem;
     --spacing-property: 2rem;
-    /* The type icon beside a record's name, as tall as the name (its box's two borders included) and the facts line
-       under it. */
-    --spacing-tile: calc(var(--text-record-title) * var(--text-record-title--line-height) + 2 * var(--spacing-hairline) + var(--spacing-record-facts) + var(--spacing-choice));
+    /* A record's name line (its box's two borders included), and the type icon beside it, as tall as the name and the
+       facts line under it. */
+    --spacing-record-name: calc(var(--text-record-title) * var(--text-record-title--line-height) + 2 * var(--spacing-hairline));
+    --spacing-tile: calc(var(--spacing-record-name) + var(--spacing-record-facts) + var(--spacing-choice));
     --spacing-tile-icon: 1.375rem;
     --radius-tile: 0.625rem;
     /* A linked record's row in a record's panel (`LinkedRecordRow`): its initials or icon disc, the gap between its
@@ -342,7 +343,9 @@
     --spacing-loading-row: 2rem;
     --spacing-loading-card: 10rem;
     --spacing-loading-list: 6rem;
-    --spacing-loading-record: 20rem;
+    --spacing-loading-line: var(--text-body--line-height);
+    --spacing-loading-name: 14rem;
+    --spacing-loading-value: 8rem;
     /* Dialogs: width from `md`, and the most height, as a modal and as a phone's bottom drawer. */
     --spacing-dialog: 35rem;
     --spacing-dialog-height: 76dvh;

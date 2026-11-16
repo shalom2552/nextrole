@@ -3,7 +3,6 @@ import { Link, useParams } from "@tanstack/react-router";
 import { FileQuestionIcon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ReactNode } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
 import { ApiError } from "../api/client";
@@ -12,7 +11,7 @@ import { fieldsPagePath } from "../option-lists/paths";
 import { useResolvedType } from "../custom-fields/api";
 import { useEntity } from "./api";
 import { useSaveEntityField } from "./EntityInlineField";
-import { EntityRecordView } from "./EntityRecordView";
+import { EntityRecordSkeleton, EntityRecordView } from "./EntityRecordView";
 import { listParent } from "./paths";
 import { useDeleteEntityAction } from "./use-delete-entity-action";
 import { LoadError } from "../components/LoadError";
@@ -26,10 +25,10 @@ export function EntityDetailPage({ type: builtIn, icon, related }: { type: Entit
   const record = entity.data;
 
   if (!record) {
-    const documentTitle = entity.isError ? missingTitle(type, entity.error) : type.labels.plural;
+    if (!entity.isError) return <EntityRecordSkeleton type={type} icon={icon} />;
     return (
-      <Page title={type.labels.singular} documentTitle={documentTitle} layout="record" parent={listParent(type)}>
-        {entity.isError ? <RecordMissing type={type} error={entity.error} retry={() => void entity.refetch()} /> : <Skeleton className="h-loading-record w-full" />}
+      <Page title={type.labels.singular} documentTitle={missingTitle(type, entity.error)} layout="record" parent={listParent(type)}>
+        <RecordMissing type={type} error={entity.error} retry={() => void entity.refetch()} />
       </Page>
     );
   }

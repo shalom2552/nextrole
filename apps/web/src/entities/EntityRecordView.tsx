@@ -1,6 +1,7 @@
 import type { EntityRecord, EntityType, EntityValues, FieldDefinition } from "@jobtracker/shared";
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { Action } from "../components/Actions";
 import { Page } from "../components/Page";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../components/RecordLayout";
@@ -31,6 +32,48 @@ interface EntityRecordViewProps {
 }
 
 export const fieldControlId = (idPrefix: string, field: FieldDefinition) => `${idPrefix}-${field.key}`;
+
+// The record page's own shape while its record loads: the type's icon, its Details labels and bars where values go, so
+// nothing moves when the record lands.
+export function EntityRecordSkeleton({ type, icon }: { type: EntityType; icon: LucideIcon }) {
+  const { facts, notes, card } = recordPageFields(type);
+  return (
+    <Page
+      title={type.labels.singular}
+      documentTitle={type.labels.plural}
+      layout="record"
+      parent={listParent(type)}
+      panel={
+        card.length > 0 && (
+          <RecordProperties title="Details">
+            {card.map((field) => (
+              <RecordProperty key={field.key} label={field.label} wide={webKindPart(field).wide}>
+                <Skeleton className="h-loading-line w-loading-value" />
+              </RecordProperty>
+            ))}
+          </RecordProperties>
+        )
+      }
+    >
+      <div aria-busy="true" className="contents">
+        <RecordLayout
+          icon={icon}
+          name={<Skeleton className="h-record-name w-loading-name max-w-full" />}
+          facts={
+            facts.length > 0
+              ? facts.map((field) => (
+                  <RecordFact key={field.key} label={field.label}>
+                    <Skeleton className="h-choice w-loading-value" />
+                  </RecordFact>
+                ))
+              : undefined
+          }
+          notes={notes && <Skeleton className="h-rich-text w-full rounded-frame" />}
+        />
+      </div>
+    </Page>
+  );
+}
 
 export function EntityRecordView({
   type,

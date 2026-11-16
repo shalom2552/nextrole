@@ -39,7 +39,8 @@ export function RecordLayout({ icon: Icon, name, facts, actions = [], notes, chi
 
 interface RecordFactProps {
   label: string;
-  htmlFor: string;
+  // None while the value is still loading.
+  htmlFor?: string;
   typed?: boolean;
   children: ReactNode;
 }
@@ -114,7 +115,8 @@ export function RecordProperties({ title, fieldsPath, children }: RecordProperti
 
 interface RecordPropertyProps {
   label: string;
-  htmlFor: string;
+  // None while the value is still loading.
+  htmlFor?: string;
   wide?: boolean;
   children: ReactNode;
 }

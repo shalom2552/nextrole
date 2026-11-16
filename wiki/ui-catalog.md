@@ -39,12 +39,12 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 
 | Piece | Where | Use for |
 | --- | --- | --- |
-| AppShell, PhoneNav | `apps/web/src/shell/` | the app frame and nav, from one `Nav` (`nav.ts`) at the level `useShellLevel` gives ([ui](ui.md) "Nav by window width"); the content panel is the `main` container (`@container/main`) pages lay out by, and the target of the shell's "Skip to content" link |
+| AppShell, PhoneNav | `apps/web/src/shell/` | the app frame and nav, from one `Nav` (`nav.ts`) at the level `useShellLevel` gives ([ui](ui.md) "Nav by window width"); the content panel is the `main` container (`@container/main`) pages lay out by, and the target of the shell's "Skip to content" button |
 | Actions | `apps/web/src/components/Actions.tsx` | every row of buttons (page bar, card header, record header): typed list, overflow menu |
 | InlineField | `apps/web/src/components/InlineField.tsx` | every value edited in place: reads as plain text until pointed at or focused, saves on Enter or blur (`saveOn="change"`: at once), Escape reverts; a refused or failed value stays as typed, in its box, with the reason at the field (linked for screen readers) until fixed (`check` re-runs as the user edits) or reverted |
 | DataTable | `apps/web/src/components/DataTable.tsx` | every list of records: table from `md` (decisions D35), stacked rows below, a row click opens it, empty and error states, toolbar slot for the list toolkit (decisions D35) |
 | EmptyState | `apps/web/src/components/EmptyState.tsx` | every empty, error and not-found message: icon, title, a sentence (required), action |
-| Entity pages | `apps/web/src/entities/` | every entity type's list, new and record pages and Delete; generic, never per type (decisions D32) |
+| Entity pages | `apps/web/src/entities/` | every entity type's list, new and record pages and Delete; generic, never per type (decisions D32); a record page loads in its own shape (`EntityRecordSkeleton`) |
 | Field kind parts | `apps/web/src/entities/fields/kinds.ts`, `list-parts.ts` | each field kind's control, save timing and width; its list cell and column width in `list-parts.ts`; add a kind in both |
 | OptionBadge, BadgeLine, ColorDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option, any neutral chip, badges on one line with "+N", or a Palette color |
 | OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette, on `useOptionListDraft` and `OptionListRows` (each edit saves at once) |
