@@ -361,3 +361,23 @@ test("options that failed to load say why and offer Retry, never Create", async 
   fireEvent.click(within(list).getByRole("option", { name: "Retry" }));
   expect(await within(list).findByRole("option", { name: "Remote" })).toBeDefined();
 });
+
+function SetPicker() {
+  const [value, setValue] = useState<string | null>(modes[0]?.id ?? null);
+  return <OptionPicker definition={workModes} label="Work mode" value={value} onChange={setValue} />;
+}
+
+test("a set value never reads as empty while its list loads or after it failed", async () => {
+  let answer: (response: Response) => void = () => {};
+  listAnswers(() => new Promise((resolve) => (answer = resolve)));
+  renderInApp(SetPicker);
+  const trigger = await screen.findByRole("combobox", { name: "Work mode" });
+
+  expect(trigger.getAttribute("aria-busy")).toBe("true");
+  expect(trigger.textContent).toBe("");
+
+  act(() => answer(Response.json({ message: "Something went wrong. Try again." }, { status: 500 })));
+  await waitFor(() => expect(trigger.getAttribute("aria-busy")).toBeNull());
+  expect(trigger.textContent).not.toBe("");
+  expect(trigger.textContent).not.toContain("Set");
+});

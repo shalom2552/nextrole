@@ -61,6 +61,9 @@ export function OptionPicker(props: OptionPickerProps) {
 
   const options = list.data ?? [];
   const selected = props.multiple ? props.value : props.value ? [props.value] : [];
+  // A set value whose list has not loaded shows that, not the empty placeholder, so it never reads as missing.
+  const unnamed = selected.length > 0 && list.data === undefined;
+  const failure = loadFailure(list);
   const names = options
     .filter((option) => selected.includes(option.id))
     .map((option) => option.name)
@@ -85,7 +88,8 @@ export function OptionPicker(props: OptionPickerProps) {
       aria-describedby={describedBy}
       aria-expanded={open}
       text={names}
-      placeholder={placeholder}
+      placeholder={unnamed && failure ? `Couldn't load ${definition.labels.plural.toLowerCase()}` : placeholder}
+      loading={unnamed && !failure}
       className={className}
     />
   );
