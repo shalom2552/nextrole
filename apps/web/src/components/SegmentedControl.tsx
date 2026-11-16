@@ -13,6 +13,12 @@ interface SegmentedControlProps<V extends string> {
   className?: string;
 }
 
+// The design's segmented look, shared with `SegmentedNav`: a tinted track, and choices as wide as their text whose
+// chosen one is raised (here by the thumb, there by the current link's own fill).
+export const segmentedTrack = "inline-flex max-w-full gap-segment rounded-control border bg-panel-tint p-segment";
+export const segmentedChoice =
+  "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground max-md:min-w-button-hit";
+
 // The thumb sits in the chosen choice, so CSS keeps it on that choice whatever the layout does (a font loading, a
 // narrower row, a step across a size edge) with nothing to measure. Only a new value slides it: it starts over the last
 // choice and the CSS transition carries it home.
@@ -51,14 +57,14 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
       aria-describedby={describedBy}
       orientation="horizontal"
       data-slot="segmented-control"
-      className={cn("relative isolate inline-flex max-w-full gap-segment align-top rounded-control border bg-panel-tint p-segment", className)}
+      className={cn(segmentedTrack, "relative isolate align-top", className)}
     >
       {options.map((option, index) => (
         <RadioGroup.Item
           key={option.value}
           value={option.value}
           data-slot="segmented-choice"
-          className="relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground data-[state=checked]:text-foreground max-md:min-w-button-hit"
+          className={cn(segmentedChoice, "data-[state=checked]:text-foreground")}
         >
           {index === chosen && (
             // Behind every label, the one it slides past too. A transparent border, so the chosen one still shows where
