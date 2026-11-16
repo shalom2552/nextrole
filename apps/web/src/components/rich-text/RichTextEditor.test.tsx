@@ -248,3 +248,14 @@ test("deleting back from a query with no matches lists matches again", async () 
 
   expect(await screen.findByRole("option", { name: /Acme/ })).toBeTruthy();
 });
+
+test("the text area is marked invalid, and points at its error, as soon as the field says so", () => {
+  const { rerender } = render(<RichTextEditor label="Notes" value={notes("Met Dana")} onChange={() => {}} />);
+  const textbox = screen.getByRole("textbox", { name: "Notes" });
+  expect(textbox.getAttribute("aria-invalid")).toBeNull();
+
+  rerender(<RichTextEditor label="Notes" value={notes("Met Dana")} onChange={() => {}} invalid describedBy="notes-error" />);
+
+  expect(textbox.getAttribute("aria-invalid")).toBe("true");
+  expect(textbox.getAttribute("aria-describedby")).toBe("notes-error");
+});
