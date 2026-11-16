@@ -19,6 +19,12 @@ interface ApiRequest {
 // The api cancels its own statements after 5 seconds, so a request still open long after that is lost on the way.
 const requestTimeoutMs = 15_000;
 
+// A write sent as the page goes away (Back, the app sent to the background) must outlive it, and only a keepalive
+// request does. Browsers allow 64 KiB of keepalive bodies in flight per page and reject a request past that, so a
+// bigger write goes as a plain request: it still saves whenever the page stays alive long enough.
+const keepaliveBudget = 60 * 1024;
+let keepaliveInFlight = 0;
+
 const offline = "You're offline. Check your connection and try again.";
 const unreachable = "Couldn't reach the server. Check your connection and try again.";
 const timedOut = "The server took too long to answer. Try again.";
@@ -40,16 +46,23 @@ function apiMessage(payload: unknown): { message: string; errors?: FieldErrors }
 }
 
 export async function apiRequest<T>(path: string, { method = "GET", body }: ApiRequest = {}): Promise<T> {
+  const json = body === undefined ? undefined : JSON.stringify(body);
+  const size = json === undefined ? 0 : new Blob([json]).size;
+  const keepalive = method !== "GET" && keepaliveInFlight + size <= keepaliveBudget;
+  if (keepalive) keepaliveInFlight += size;
   let response: Response;
   try {
     response = await fetch(path, {
       method,
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: json === undefined ? undefined : { "content-type": "application/json" },
+      body: json,
+      keepalive,
       signal: AbortSignal.timeout(requestTimeoutMs),
     });
   } catch (cause) {
     throw noAnswer(0, cause);
+  } finally {
+    if (keepalive) keepaliveInFlight -= size;
   }
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {

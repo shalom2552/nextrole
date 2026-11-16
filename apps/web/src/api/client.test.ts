@@ -82,3 +82,30 @@ test("errorMessage shows only the api's words; any other error gets the fallback
   expect(errorMessage(new TypeError("Cannot read properties of undefined"), "Couldn't save.")).toBe("Couldn't save.");
   expect(errorMessage("nope", "Couldn't save.")).toBe("Couldn't save.");
 });
+
+test("a write outlives the page that sent it, as long as its body fits the browser's keepalive budget", async () => {
+  const sent: RequestInit[] = [];
+  const answers: ((response: Response) => void)[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((_path: string, init: RequestInit) => {
+      sent.push(init);
+      return new Promise<Response>((resolve) => answers.push(resolve));
+    }),
+  );
+  const big = { notes: "x".repeat(40 * 1024) };
+
+  const read = apiRequest("/api/settings");
+  const first = apiRequest("/api/entities/organizations/1", { method: "PATCH", body: big });
+  const second = apiRequest("/api/entities/organizations/2", { method: "PATCH", body: big });
+  const huge = apiRequest("/api/entities/organizations/3", { method: "PATCH", body: { notes: "x".repeat(70 * 1024) } });
+  for (const answer of answers) answer(Response.json({}));
+  await Promise.all([read, first, second, huge]);
+
+  expect(sent.map((init) => init.keepalive)).toEqual([false, true, false, false]);
+
+  const after = apiRequest("/api/entities/organizations/1", { method: "PATCH", body: big });
+  answers.at(-1)?.(Response.json({}));
+  await after;
+  expect(sent.at(-1)?.keepalive).toBe(true);
+});
