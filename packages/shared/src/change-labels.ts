@@ -1,5 +1,5 @@
 import { type CustomFieldDefinition, customFieldKindLabels, customFieldSettingLabels, type ListChoice } from "./fields/custom-fields.js";
-import type { OptionListDefinition } from "./option-lists/definition.js";
+import type { Option, OptionListDefinition, OptionListSave } from "./option-lists/definition.js";
 import { isBuiltInList, optionLists } from "./option-lists/registry.js";
 import { isRecord } from "./parse.js";
 import { entityTypeOf } from "./registry.js";
@@ -39,6 +39,7 @@ export const changeLabel = {
   unlinked: (from: string, to: string) => `${quote(from)} unlinked from ${quote(to)}`,
   linkChanged: (what: string, from: string, to: string) => `${capital(what)} of ${quote(from)} at ${quote(to)} changed`,
   fieldPatched,
+  optionsSaved,
 };
 
 // Names what a field's patch changed: its type or name, else the setting and its new value (a patch's other keys keep
@@ -65,6 +66,32 @@ function settingValue(value: unknown, userListTitle: (id: string) => string | un
   const type = entityTypeOf(value);
   if (type) return type.labels.plural;
   return quote(userListTitle(value) ?? value);
+}
+
+// Names what a whole-list save did: what it deleted, or the one rename, color, extra, addition or reorder it made.
+function optionsSaved(definition: OptionListDefinition, before: readonly Option[], save: OptionListSave): string {
+  const singular = definition.labels.singular.toLowerCase();
+  if (save.deleted.length > 1) return changeLabel.deletedCount(save.deleted.length, definition.labels.plural.toLowerCase());
+  const gone = save.deleted[0] && before.find((option) => option.id === save.deleted[0]);
+  if (gone) return changeLabel.deleted(singular, gone.name);
+  const edits: string[] = [];
+  for (const draft of save.options) {
+    const was = before.find((option) => option.id === draft.id);
+    if (!was) {
+      edits.push(changeLabel.addedTo(draft.name, listName(definition)));
+      continue;
+    }
+    if (was.name !== draft.name) edits.push(changeLabel.renamed(was.name, draft.name));
+    if (was.color !== draft.color) edits.push(changeLabel.changed({ text: "color", user: false }, draft.name));
+    for (const [key, extra] of Object.entries(definition.extras)) {
+      if (JSON.stringify(was.extras[key]) !== JSON.stringify(draft.extras[key])) edits.push(changeLabel.changed({ text: extra.label, user: false }, draft.name));
+    }
+  }
+  const kept = save.options.filter((draft) => draft.id !== undefined).map((draft) => draft.id);
+  if (kept.join() !== before.filter((option) => kept.includes(option.id)).map((option) => option.id).join()) {
+    edits.push(changeLabel.changedWhole(listName(definition), "reordered"));
+  }
+  return edits.length === 1 && edits[0] ? edits[0] : changeLabel.changedWhole(listName(definition), "edited");
 }
 
 // What Undo and Redo show about a change: done, or refused and why. The label leads, so its quotes never nest.

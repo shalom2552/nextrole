@@ -92,7 +92,7 @@ export function fakeOptionListsApi(
     if (method === "PUT") {
       const body = JSON.parse(String(init?.body)) as OptionListSave;
       saves.push({ slug, body });
-      const deleted = current.find((option) => body.deleted.length === 1 && option.id === body.deleted[0]);
+      const label = changeLabel.optionsSaved(definition, current, body);
       lists[slug] = body.options.map((draft, position) => ({
         id: draft.id ?? testId(nextId++),
         name: draft.name,
@@ -100,7 +100,7 @@ export function fakeOptionListsApi(
         color: draft.color,
         extras: draft.extras,
       }));
-      const label = deleted ? changeLabel.deleted(definition.labels.singular.toLowerCase(), deleted.name) : changeLabel.changedWhole(listName(definition), "edited");
+
       return Response.json({ data: lists[slug], change: change(label) });
     }
     return Response.json({ message: "not found" }, { status: 404 });

@@ -23,3 +23,22 @@ test("a field's patch is named by what it changed, with the new value", () => {
   expect(changeLabel.fieldPatched(tags, { ...tags, several: true }, noList)).toMatch(/^“Tags”: Allow multiple on/);
   expect(changeLabel.fieldPatched(tags, { ...tags, list: "0190a1b2-0000-7000-8000-000000000001" }, () => "Modes")).toMatch(/^“Tags”: List .*“Modes”/);
 });
+
+test("a list save is named by the one thing it changed", () => {
+  const definition = { slug: "locations", title: "Locations", labels: { singular: "Location", plural: "Locations" }, color: "palette", extras: {} } as const;
+  const before = [
+    { id: "a", name: "Haifa", position: 0, color: "red", extras: {} },
+    { id: "b", name: "Tel Aviv", position: 1, color: "blue", extras: {} },
+  ];
+  const save = (options: { id?: string; name: string; color: string }[], deleted: string[] = []) =>
+    changeLabel.optionsSaved(definition, before, { options: options.map((option) => ({ extras: {}, ...option })), deleted, replacements: {} });
+  const [haifa, telAviv] = before.map(({ id, name, color }) => ({ id, name, color }));
+  if (!haifa || !telAviv) throw new Error("no options");
+
+  expect(save([{ ...haifa, name: "Akko" }, telAviv])).toMatch(/^“Haifa” renamed .*“Akko”/);
+  expect(save([{ ...haifa, color: "green" }, telAviv])).toMatch(/^Color of “Haifa”/);
+  expect(save([telAviv, haifa])).toMatch(/^Locations reordered/);
+  expect(save([haifa, telAviv, { name: "Eilat", color: "red" }])).toMatch(/^“Eilat” added/);
+  expect(save([telAviv], ["a"])).toMatch(/^Location “Haifa”.* deleted/);
+  expect(save([{ ...telAviv, name: "Jaffa" }, { ...haifa, name: "Akko" }])).toMatch(/^Locations edited/);
+});

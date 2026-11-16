@@ -123,15 +123,21 @@ test("a save reorders, renames, recolors, adds and deletes in one undoable chang
   expect(await list("palette")).toEqual(seededPalette);
 });
 
-test("a save is named by what it deletes, else as an edit of the list", async () => {
+test("a save is named by what it deletes, else by the one thing it changed, else as an edit of the list", async () => {
   const remote = await addMode("Remote");
   const office = await addMode("Office");
   const hybrid = await addMode("Hybrid");
 
   const renamed = await save("work-modes", [{ ...remote, name: "Away" }, office, hybrid]);
-  expect(renamed.json().change.label).toMatch(/Work modes.* edited/);
+  expect(renamed.json().change.label).toMatch(/^“Remote” renamed .*“Away”/);
+  const onSite = await save("work-modes", [{ ...remote, name: "Away" }, { ...office, extras: { onSite: true } }, hybrid]);
+  expect(onSite.json().change.label).toMatch(/^On site of “Office”/);
+  const reordered = await save("work-modes", [hybrid, { ...remote, name: "Away" }, { ...office, extras: { onSite: true } }]);
+  expect(reordered.json().change.label).toMatch(/Work modes.* reordered/);
+  const both = await save("work-modes", [hybrid, { ...remote, name: "Gone" }, { ...office, extras: { onSite: false } }]);
+  expect(both.json().change.label).toMatch(/Work modes.* edited/);
 
-  const one = await save("work-modes", [{ ...remote, name: "Away" }, office], { deleted: [hybrid.id] });
+  const one = await save("work-modes", [{ ...remote, name: "Gone" }, { ...office, extras: { onSite: false } }], { deleted: [hybrid.id] });
   expect(one.json().change.label).toMatch(/^Work mode “Hybrid”.* deleted/);
 
   const two = await save("work-modes", [], { deleted: [remote.id, office.id] });
