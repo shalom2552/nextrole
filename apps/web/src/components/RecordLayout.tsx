@@ -18,10 +18,10 @@ export function RecordLayout({ icon: Icon, name, facts, actions = [], notes, chi
   return (
     <div className="flex min-w-0 flex-col gap-cards">
       <div className="flex min-w-0 items-start gap-cards">
-        <span aria-hidden className="flex size-tile shrink-0 items-center self-center justify-center rounded-tile border bg-surface-2 text-muted-foreground">
+        <span aria-hidden className="flex size-tile shrink-0 items-center justify-center rounded-tile border bg-surface-2 text-muted-foreground">
           <Icon className="size-tile-icon" />
         </span>
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-record-facts self-stretch">
+        <div className="flex min-w-0 flex-1 flex-col gap-record-facts">
           <div data-slot="record-name">{name}</div>
           {facts && (
             <div data-slot="record-facts" className="flex flex-wrap items-start gap-x-fact-gap max-md:flex-col">
