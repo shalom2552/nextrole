@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { settingDefinitions } from "@jobtracker/shared";
 import { App } from "../App";
@@ -114,7 +114,7 @@ test("a saved setting shows itself, with no toast", async () => {
   await save("Blue");
   expect(accent()).toBe("Blue");
 
-  await act(() => new Promise((settle) => setTimeout(settle, 50)));
+  await waitFor(() => expect(api.requests.lastIndexOf("GET /api/settings")).toBeGreaterThan(api.requests.indexOf("PATCH /api/settings")));
   expect(document.querySelector("[data-sonner-toast]")).toBeNull();
 });
 

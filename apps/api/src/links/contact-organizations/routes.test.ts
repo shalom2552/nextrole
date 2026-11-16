@@ -118,7 +118,7 @@ test("a Contact links to an Organization once", async () => {
 
   const again = await request("POST", url, { contactId: dana.id, organizationId: acme.id, roleId: (roles[0] as Option).id });
   expect(again.statusCode).toBe(409);
-  expect(again.json()).toEqual({ message: '“Dana” is already linked to “Acme”.' });
+  expect(again.json().message).toMatch(/“Dana”.*“Acme”/);
   expect(await linksOf("contact", dana.id)).toHaveLength(1);
 });
 

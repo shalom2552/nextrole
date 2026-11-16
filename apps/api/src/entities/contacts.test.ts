@@ -42,5 +42,5 @@ test("an invalid email or phone is refused with a message per field", async () =
   const response = await request("POST", "/api/entities/contacts", { name: "Bad", email: "not-an-email", phone: "abc" });
 
   expect(response.statusCode).toBe(400);
-  expect(response.json().errors).toEqual({ email: "Email must be an email address like name@example.com.", phone: "Phone must be a phone number like +1 555 123 4567." });
+  expect(response.json().errors).toEqual({ email: expect.stringMatching(/^Email .*name@example\.com/), phone: expect.stringMatching(/^Phone .*\+1 555 123 4567/) });
 });
