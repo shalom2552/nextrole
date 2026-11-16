@@ -12,6 +12,7 @@ export * from "./settings/kinds.js";
 export * from "./settings/settings.js";
 export * from "./changes.js";
 export * from "./ids.js";
+export * from "./messages.js";
 export * from "./parse.js";
 export * from "./option-lists/definition.js";
 export * from "./option-lists/parse.js";

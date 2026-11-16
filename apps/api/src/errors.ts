@@ -1,8 +1,8 @@
-import type { FieldErrors } from "@jobtracker/shared";
+import { type FieldErrors, somethingWentWrong } from "@jobtracker/shared";
 import type { FastifyInstance, FastifyServerOptions } from "fastify";
 import { busyErrors, pgErrorCode, pgErrorConstraint } from "./db/errors.js";
 
-export const serverError = "Something went wrong. Try again.";
+export const serverError = somethingWentWrong;
 const busy = "The app is busy. Try again in a moment.";
 
 // A request that cannot be done as asked: the store or route that knows why throws one, and the error handler answers

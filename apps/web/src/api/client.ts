@@ -1,4 +1,4 @@
-import type { FieldErrors } from "@jobtracker/shared";
+import { type FieldErrors, somethingWentWrong } from "@jobtracker/shared";
 
 // Status 0: the request got no answer from the api (offline, unreachable, timed out).
 export class ApiError extends Error {
@@ -29,13 +29,12 @@ const offline = "You're offline. Check your connection and try again.";
 const unreachable = "Couldn't reach the server. Check your connection and try again.";
 const timedOut = "The server took too long to answer. Try again.";
 const serverDown = "The server isn't answering right now. Try again in a moment.";
-const unexpected = "Something went wrong. Try again.";
 
 // A transport failure (fetch rejects) or a gateway answer with no api body (the proxy's 502 or 504 while the api restarts).
 function noAnswer(status: number, cause?: unknown): ApiError {
   if (cause instanceof DOMException && cause.name === "TimeoutError") return new ApiError(timedOut, 0);
   if (status === 0) return new ApiError(typeof navigator !== "undefined" && !navigator.onLine ? offline : unreachable, 0);
-  return new ApiError(status >= 502 && status <= 504 ? serverDown : unexpected, status);
+  return new ApiError(status >= 502 && status <= 504 ? serverDown : somethingWentWrong, status);
 }
 
 function apiMessage(payload: unknown): { message: string; errors?: FieldErrors } | null {

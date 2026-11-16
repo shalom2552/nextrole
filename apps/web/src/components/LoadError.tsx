@@ -1,3 +1,4 @@
+import { somethingWentWrong } from "@jobtracker/shared";
 import { TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -30,11 +31,13 @@ interface LoadErrorProps {
   onRetry: () => void;
   // One line, for a small part of a page (a panel section, a popover) where a full message would crowd it.
   inline?: boolean;
+  // Shown for a failure that is not the api's own answer (a page that threw while rendering).
+  fallback?: string;
   className?: string;
 }
 
 // What a list, card or page shows when its data failed to load.
-export function LoadError({ title, error, onRetry, inline = false, className }: LoadErrorProps) {
+export function LoadError({ title, error, onRetry, inline = false, fallback = somethingWentWrong, className }: LoadErrorProps) {
   if (inline) {
     return (
       <div role="alert" className={cn("flex min-w-0 items-center gap-buttons", className)}>
@@ -47,7 +50,7 @@ export function LoadError({ title, error, onRetry, inline = false, className }: 
   }
   return (
     <div role="alert" className={className}>
-      <EmptyState icon={TriangleAlertIcon} title={title} description={errorMessage(error, "Something went wrong. Try again.")}>
+      <EmptyState icon={TriangleAlertIcon} title={title} description={errorMessage(error, fallback)}>
         <Button variant="outline" size="sm" onClick={onRetry}>
           Retry
         </Button>
