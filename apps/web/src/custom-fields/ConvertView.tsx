@@ -8,6 +8,7 @@ import { inputName, nativeInput } from "../components/native-input";
 import { type CustomFieldPatch, previewCustomField, useCustomFields, usePatchCustomField } from "./api";
 import { SettingRow } from "../components/SettingRow";
 import { defaultTarget, LinksToRow } from "./KindFields";
+import { FieldGoneView } from "./FieldGoneView";
 import { ListPicker } from "./ListPicker";
 import { customFieldKindLabels } from "./kind-labels";
 import { errorMessage } from "../api/client";
@@ -53,11 +54,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
   });
 
   if (!field) {
-    return (
-      <DialogViewBody footer={<Button variant="outline" onClick={view.close}>Close</Button>}>
-        <p className="text-body text-muted-foreground">This field was deleted.</p>
-      </DialogViewBody>
-    );
+    return <FieldGoneView onClose={view.close} />;
   }
 
   const lost = preview.data ?? [];

@@ -12,11 +12,13 @@ import { SettingRow } from "../components/SettingRow";
 import { type CustomFieldListing, previewCustomField, useCustomFields, useDeleteCustomField, usePatchCustomField } from "./api";
 import { ChoiceField } from "./ChoiceField";
 import { ConvertView } from "./ConvertView";
+import { FieldGoneView } from "./FieldGoneView";
 import { SwitchRow } from "../components/SwitchRow";
 import { FieldSettings } from "./FieldSettings";
 import { kindChoices } from "./KindFields";
 import { builtInTypeLabel, customFieldKindLabels, listTitles } from "./kind-labels";
 import { errorMessage } from "../api/client";
+import { listPagePath } from "../option-lists/paths";
 
 
 const dropsValues = (setting: Record<string, unknown>) => "list" in setting || "target" in setting || setting.several === false || setting.time === false || "min" in setting || "max" in setting;
@@ -135,9 +137,7 @@ export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType;
         {field && !gone ? (
           <FieldSheetBody type={type} field={field} onDelete={() => (field.filled > 0 ? setConfirming(true) : erase())} />
         ) : (
-          <DialogViewBody footer={<Button variant="outline" onClick={onClose}>Close</Button>}>
-            <p className="text-body text-muted-foreground">This field was deleted.</p>
-          </DialogViewBody>
+          <FieldGoneView onClose={onClose} />
         )}
       </ResponsiveDialog>
       <ConfirmDialog
@@ -173,7 +173,7 @@ export function BuiltInFieldSheet({ field, onClose }: { field: FieldDefinition |
             {listSlug && (
               <SettingRow label="List">
                 <Link
-                  to={`/fields/lists/${listSlug}`}
+                  to={listPagePath(listSlug)}
                   className="inline-flex h-choice items-center gap-icon-label rounded-item text-body outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   <span className="min-w-0 truncate">{listTitles[listSlug] ?? listSlug}</span>

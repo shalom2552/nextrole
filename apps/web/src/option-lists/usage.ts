@@ -1,5 +1,6 @@
 import { type EntityType, listUsersOutsideFields } from "@jobtracker/shared";
 import type { CustomFieldListing } from "../custom-fields/api";
+import { fieldPath } from "./paths";
 
 export interface ListUser {
   label: string;
@@ -7,10 +8,6 @@ export interface ListUser {
   // The field's page; users outside fields have none.
   to?: string;
 }
-
-export const fieldsPagePath = (entityType: string) => `/fields/${entityType}`;
-// A built-in field by its key, a custom one by its id.
-export const fieldPath = (entityType: string, field: string) => `${fieldsPagePath(entityType)}/${field}`;
 
 // Built-in fields first, then outside users (links), then custom fields in their order. A user list is keyed by its id.
 export function listUsage(types: readonly EntityType[], custom: readonly CustomFieldListing[]): Map<string, ListUser[]> {

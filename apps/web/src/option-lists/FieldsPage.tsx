@@ -8,7 +8,7 @@ import { Page, PageSection } from "../components/Page";
 import { SegmentedNav } from "../components/SegmentedNav";
 import { OptionListEditor } from "./OptionListEditor";
 import { ListsIndex } from "./ListsIndex";
-import { fieldPath, fieldsPagePath } from "./usage";
+import { fieldPath, fieldsBasePath, fieldsPagePath, listsSlug } from "./paths";
 
 export interface FieldsSection {
   slug: string;
@@ -16,8 +16,6 @@ export interface FieldsSection {
   icon: LucideIcon;
   content: () => ReactElement;
 }
-
-export const fieldsBasePath = "/fields";
 
 declare module "@tanstack/history" {
   interface HistoryState {
@@ -55,7 +53,7 @@ function TypeSection({ type }: { type: EntityType }) {
 const typeLinks = entityTypes.map((type) => ({ label: type.labels.plural, to: fieldsPagePath(type.slug) }));
 
 export const fieldsSections: readonly FieldsSection[] = [
-  { slug: "lists", label: "Lists", icon: ListIcon, content: () => <ListsIndex /> },
+  { slug: listsSlug, label: "Lists", icon: ListIcon, content: () => <ListsIndex /> },
   { slug: "colors", label: "Colors", icon: PaletteIcon, content: () => <ColorsSection /> },
 ];
 

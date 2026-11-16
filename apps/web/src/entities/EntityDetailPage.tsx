@@ -10,7 +10,7 @@ import { Page } from "../components/Page";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../components/RecordLayout";
 import { ApiError } from "../api/client";
 import { MentionedInSection } from "../mentions/MentionedInSection";
-import { fieldsPagePath } from "../option-lists/usage";
+import { fieldsPagePath } from "../option-lists/paths";
 import { useResolvedType } from "../custom-fields/api";
 import { useEntity } from "./api";
 import { EntityInlineField, type SaveField, useSaveEntityField } from "./EntityInlineField";

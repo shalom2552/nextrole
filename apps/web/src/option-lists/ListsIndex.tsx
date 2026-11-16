@@ -1,4 +1,4 @@
-import type { Option, OptionListDefinition } from "@jobtracker/shared";
+import type { Option } from "@jobtracker/shared";
 import { useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { ListIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
@@ -13,6 +13,7 @@ import { inputName, nativeInput } from "../components/native-input";
 import { useListDefinitions, useOptionLists } from "./api";
 import { ListSheet } from "./ListSheet";
 import { NewListDialog } from "./NewListDialog";
+import { listPagePath, listsPath } from "./paths";
 
 declare module "@tanstack/history" {
   interface HistoryState {
@@ -20,8 +21,6 @@ declare module "@tanstack/history" {
   }
 }
 
-const listsPath = "/fields/lists";
-const listPath = (definition: OptionListDefinition) => `${listsPath}/${definition.slug}`;
 
 export function ListsIndex() {
   const [creating, setCreating] = useState(false);
@@ -45,7 +44,7 @@ export function ListsIndex() {
   const openedHere = useLocation({ select: (location) => location.state.listSheet === true });
   // Closing steps back over the entry the sheet pushed, so Back never reopens it.
   const close = () => (openedHere ? router.history.back() : navigate({ to: listsPath, replace: true, resetScroll: false }));
-  const open = (id: string) => navigate({ to: `${listsPath}/${id}`, state: { listSheet: true }, resetScroll: false });
+  const open = (id: string) => navigate({ to: listPagePath(id), state: { listSheet: true }, resetScroll: false });
 
   const known = slug !== undefined && definitions.some((definition) => definition.slug === slug);
   // Only once the user's lists are in: before that, or when they failed, a user list's address is not yet known.
@@ -81,7 +80,7 @@ export function ListsIndex() {
         <LinkRows
           rows={rows.map(({ definition, options }) => ({
             key: definition.slug,
-            to: listPath(definition),
+            to: listPagePath(definition.slug),
             label: definition.title,
             note: String(options.length),
             // Switching to another list replaces the open one's history entry, so closing still steps back over a single entry.
