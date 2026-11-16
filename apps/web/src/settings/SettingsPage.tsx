@@ -12,7 +12,7 @@ export function settingsSectionPath(section: SettingsSectionLayout): string {
   return `${settingsBasePath}/${section.id}`;
 }
 
-export const settingsNav = {
+const settingsNav = {
   label: "Settings sections",
   items: settingsLayout.map((section) => ({ label: section.title, icon: section.icon, to: settingsSectionPath(section) })),
 };

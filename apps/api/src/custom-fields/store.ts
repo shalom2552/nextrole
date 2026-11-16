@@ -31,7 +31,7 @@ export class CustomFieldGone extends Refusal {
   }
 }
 
-export class OrderStale extends Refusal {
+class OrderStale extends Refusal {
   constructor() {
     super(409, "Fields changed elsewhere. Reload the page.");
   }
@@ -40,7 +40,7 @@ export class OrderStale extends Refusal {
 const plural = (count: number) => (count === 1 ? "1 value" : `${count} values`);
 
 // What a change would clear differs from what the client was shown.
-export class LossesChanged extends Refusal {
+class LossesChanged extends Refusal {
   constructor(lost: number) {
     super(409, `Values changed. This change would now clear ${plural(lost)}. Review and try again.`);
   }

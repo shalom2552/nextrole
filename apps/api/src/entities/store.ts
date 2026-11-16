@@ -46,7 +46,7 @@ export class FieldGone extends Refusal {
   }
 }
 
-export class RelationGone extends Refusal {
+class RelationGone extends Refusal {
   constructor() {
     super(409, "A linked record was deleted since this page was loaded, or is not of the right type. Reload and try again.");
   }

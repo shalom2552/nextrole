@@ -17,7 +17,7 @@ interface ApiRequest {
 }
 
 // The api cancels its own statements after 5 seconds, so a request still open long after that is lost on the way.
-export const requestTimeoutMs = 15_000;
+const requestTimeoutMs = 15_000;
 
 const offline = "You're offline. Check your connection and try again.";
 const unreachable = "Couldn't reach the server. Check your connection and try again.";
