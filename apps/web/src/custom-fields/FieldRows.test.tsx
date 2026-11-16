@@ -85,9 +85,8 @@ test("clicking a row opens its field", async () => {
   expect(onOpen.mock.calls.map(([field]) => field.label)).toEqual(["Excitement", "Name"]);
 });
 
-test("dragging a custom row's handle reorders the type's custom fields", async () => {
-  await renderRows();
-  // jsdom has no layout: give each row a 40px slot so the keyboard drag has somewhere to move.
+// jsdom has no layout: each row gets a 40px slot so the keyboard drag has somewhere to move.
+async function dragSalaryDown() {
   const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const index = this.tagName === "LI" ? [...(this.parentElement?.children ?? [])].indexOf(this) : 0;
     return { x: 0, y: index * 40, top: index * 40, bottom: index * 40 + 40, left: 0, right: 200, width: 200, height: 40, toJSON: () => ({}) };
@@ -101,12 +100,30 @@ test("dragging a custom row's handle reorders the type's custom fields", async (
   await press("Space");
   await press("ArrowDown");
   await press("Space");
-
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/custom-fields/order", expect.objectContaining({ method: "PUT" })));
   rect.mockRestore();
+}
+
+test("dragging a custom row's handle reorders the type's custom fields", async () => {
+  await renderRows();
+  await dragSalaryDown();
+
   const sent = api.fetch.mock.calls.find(([url]) => url === "/api/custom-fields/order")?.[1];
   expect(JSON.parse(String(sent?.body)).ids).toEqual([testId(901), testId(900), testId(903)]);
   await waitFor(() => expect(names().slice(-3)).toEqual(["Excitement", "Salary range", "Work mode"]));
+});
+
+test("a reorder the api refuses snaps back to the saved order and says why", async () => {
+  await renderRows();
+  const fetch = api.fetch.getMockImplementation();
+  api.fetch.mockImplementation(async (url: string, init?: RequestInit) =>
+    url === "/api/custom-fields/order" ? Response.json({ message: "Fields changed elsewhere. Reload the page." }, { status: 409 }) : (fetch?.(url, init) as Promise<Response>),
+  );
+
+  await dragSalaryDown();
+
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(names().slice(-3)).toEqual(["Salary range", "Excitement", "Work mode"]);
 });
 
 test("a failed load shows the message with Retry and keeps the built-in rows", async () => {
