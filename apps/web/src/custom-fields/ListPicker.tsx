@@ -15,7 +15,7 @@ interface ListPickerProps {
 }
 
 export function ListPicker({ id, value, fieldName, onSave, error, footer }: ListPickerProps) {
-  const listChoices = useListChoices();
+  const { choices: listChoices, userLists } = useListChoices();
   const choices = useMemo(() => [{ value: newListValue, label: "New list" }, ...listChoices], [listChoices]);
   const fresh = value !== null && isNewList(value);
 
@@ -29,6 +29,7 @@ export function ListPicker({ id, value, fieldName, onSave, error, footer }: List
       choices={choices}
       error={error}
       footer={footer}
+      more={{ load: userLists, failed: "Couldn't load your lists." }}
       onSave={(next) => onSave(next === newListValue ? { new: fresh ? value.new : fieldName } : next)}
     />
   );

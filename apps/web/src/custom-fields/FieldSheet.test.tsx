@@ -1,10 +1,11 @@
 import { entityTypes, type FieldDefinition, optionLists } from "@jobtracker/shared";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { createQueryClient } from "../api/query-client";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { UndoProvider } from "../undo/undo";
 import { fakeCustomFieldsApi, testCustomField } from "./fake-api";
@@ -45,7 +46,7 @@ function Harness() {
 function renderHarness() {
   const router = createRouter({ routeTree: createRootRoute({ component: Harness }), history: createMemoryHistory() });
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={createQueryClient()}>
       <UndoProvider>
         <TooltipProvider>
           <RouterProvider router={router} />
@@ -309,6 +310,27 @@ test("a user list shows its name, not its id, in the type text and the undo toas
 
   await screen.findByText("List set to Sources");
   expect((await screen.findAllByText("Select: Sources")).length).toBeGreaterThan(0);
+});
+
+test("when the user's lists fail to load, a field on one says so in its row and List, which offers Retry", async () => {
+  const sources = { id: testId(500), title: "Sources" };
+  options.userLists.push(sources);
+  api.definitions = [...api.definitions, { ...workMode(), list: sources.id, filled: 2 } as typeof api.definitions[number]];
+  let fail = true;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    fail && url === "/api/option-lists" ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 }) : api.fetch(url, init),
+  );
+  const sheet = await openSheet("Work mode");
+
+  expect(await screen.findAllByText("Select: Couldn't load")).not.toHaveLength(0);
+  const list = within(sheet).getByRole("combobox", { name: "List" });
+  expect(list.textContent).toBe("Couldn't load");
+  fireEvent.click(list);
+  expect(await screen.findByRole("alert")).toBeDefined();
+
+  fail = false;
+  fireEvent.click(await screen.findByRole("option", { name: "Retry" }));
+  expect(await screen.findByRole("option", { name: "Sources" })).toBeDefined();
 });
 
 test("a refused type change that clears nothing shows the server's message at Type", async () => {

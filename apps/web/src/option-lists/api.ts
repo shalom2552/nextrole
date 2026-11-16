@@ -17,6 +17,7 @@ import { type QueryClient, useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
+import { loadFailure } from "../api/query-client";
 import { userListsKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
 
@@ -157,13 +158,19 @@ export function useListDefinitions(): ListDefinitions {
   );
 }
 
+// Every list as a choice, and the load of the user's lists, which the choices lack until it is in.
 export function useListChoices() {
-  const { definitions } = useListDefinitions();
-  return useMemo(() => definitions.map((definition) => ({ value: definition.slug, label: definition.title })), [definitions]);
+  const { definitions, userLists } = useListDefinitions();
+  const choices = useMemo(() => definitions.map((definition) => ({ value: definition.slug, label: definition.title })), [definitions]);
+  return { choices, userLists };
 }
 
-// A user list reads as empty until the user lists load.
+// A user list reads as empty until the user lists load, and as not loaded when they failed.
 export function useListTitle(): (ref: OptionListRef) => string {
-  const { data } = useUserLists();
-  return (ref) => (isBuiltInList(ref) ? optionListDefinition(ref).title : (data?.find((list) => list.id === ref)?.title ?? ""));
+  const userLists = useUserLists();
+  const failed = loadFailure(userLists) !== null;
+  return (ref) => {
+    if (isBuiltInList(ref)) return optionListDefinition(ref).title;
+    return userLists.data?.find((list) => list.id === ref)?.title ?? (failed ? optionsNotLoaded : "");
+  };
 }
