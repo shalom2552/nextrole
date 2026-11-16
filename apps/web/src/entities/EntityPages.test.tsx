@@ -646,6 +646,51 @@ test("a record that no longer exists says so and links back to the list", async 
   expect(screen.getByRole("link", { name: "Back to organizations" }).getAttribute("href")).toBe("/organizations");
 });
 
+async function openAddress(path: string) {
+  render(<App />);
+  window.history.pushState(null, "", path);
+  fireEvent.popState(window);
+}
+
+test("Retry on a record that failed to load shows it loading, then the record", async () => {
+  const fetchRest = globalThis.fetch;
+  let fail = true;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === `/api/entities/organizations/${acme.id}`) {
+      if (fail) return Response.json({ message: "Something went wrong. Try again." }, { status: 500 });
+      await held;
+    }
+    return fetchRest(url, init);
+  });
+  await openAddress(`/organizations/${acme.id}`);
+
+  const alert = await screen.findByRole("alert");
+  fail = false;
+  fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(document.querySelector("[aria-busy='true']")).not.toBeNull();
+  release();
+  expect(await screen.findByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
+});
+
+test("a record deleted elsewhere shows as not found once a refetch finds it gone, not as stale", async () => {
+  await openAcme();
+  api.records.organizations?.splice(0, 1);
+
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+
+  expect(await screen.findByText("Organization not found")).toBeDefined();
+  const status = within(screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement).getByRole("status");
+  expect(status.textContent).toBe("");
+});
+
 const jane = testRecord(3, { name: "Jane Doe", email: "jane@example.com", phone: "+1 555 123 4567", notes: null });
 
 function setupContacts() {

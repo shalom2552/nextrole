@@ -1,6 +1,6 @@
 import { onlineManager, QueryClient, type UseQueryResult, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
-import { isTransient } from "./client";
+import { ApiError, isTransient } from "./client";
 
 const maxRetries = 2;
 
@@ -27,10 +27,15 @@ export function createQueryClient(): QueryClient {
 
 export type LoadingQuery<T = unknown> = Pick<UseQueryResult<T>, "data" | "error" | "isFetching" | "refetch">;
 
+// A 404: what the query reads was deleted (elsewhere, or by an undo), so data cached for it is no longer worth showing.
+export const isGone = (error: unknown): boolean => error instanceof ApiError && error.status === 404;
+
 // The failure a screen shows in place of its data, or null. Data once loaded stays on screen when a refetch fails
-// (`useRefreshFailed` says so, once, for every screen), and a retry under way shows as loading.
+// (`useRefreshFailed` says so, once, for every screen), unless the refetch found it gone, and a retry under way shows
+// as loading.
 export function loadFailure(query: Omit<LoadingQuery, "refetch">): Error | null {
-  return query.data === undefined && !query.isFetching ? query.error : null;
+  if (query.isFetching) return null;
+  return query.data === undefined || isGone(query.error) ? query.error : null;
 }
 
 // True while a query on screen shows data that its last refetch failed to bring up to date.
@@ -38,7 +43,7 @@ export function useRefreshFailed(): boolean {
   const cache = useQueryClient().getQueryCache();
   return useSyncExternalStore(
     (notify) => cache.subscribe(notify),
-    () => cache.findAll({ type: "active" }).some(({ state }) => state.status === "error" && state.data !== undefined),
+    () => cache.findAll({ type: "active" }).some(({ state }) => state.status === "error" && state.data !== undefined && !isGone(state.error)),
   );
 }
 

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { ReactNode } from "react";
 import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
-import { ApiError } from "../api/client";
+import { isGone, loadFailure } from "../api/query-client";
 import { MentionedInSection } from "../mentions/MentionedInSection";
 import { fieldsPagePath } from "../option-lists/paths";
 import { useResolvedType } from "../custom-fields/api";
@@ -22,28 +22,27 @@ export function EntityDetailPage({ type: builtIn, icon, related }: { type: Entit
   const type = useResolvedType(builtIn);
   const { id } = useParams({ strict: false }) as { id: string };
   const entity = useEntity(type, id);
+  const failure = loadFailure(entity);
   const record = entity.data;
 
-  if (!record) {
-    if (!entity.isError) return <EntityRecordSkeleton type={type} icon={icon} />;
+  if (failure) {
     return (
-      <Page title={type.labels.singular} documentTitle={missingTitle(type, entity.error)} layout="record" parent={listParent(type)}>
-        <RecordMissing type={type} error={entity.error} retry={() => void entity.refetch()} />
+      <Page title={type.labels.singular} documentTitle={missingTitle(type, failure)} layout="record" parent={listParent(type)}>
+        <RecordMissing type={type} error={failure} retry={() => void entity.refetch()} />
       </Page>
     );
   }
+  if (!record) return <EntityRecordSkeleton type={type} icon={icon} />;
 
   return <RecordPage key={record.id} type={type} icon={icon} record={record} related={related} />;
 }
 
-const isNotFound = (error: Error) => error instanceof ApiError && error.status === 404;
-
 function missingTitle(type: EntityType, error: Error) {
-  return isNotFound(error) ? `${type.labels.singular} not found` : `Couldn't load ${type.labels.singular.toLowerCase()}`;
+  return isGone(error) ? `${type.labels.singular} not found` : `Couldn't load ${type.labels.singular.toLowerCase()}`;
 }
 
 function RecordMissing({ type, error, retry }: { type: EntityType; error: Error; retry: () => void }) {
-  if (isNotFound(error)) {
+  if (isGone(error)) {
     return (
       <EmptyState icon={FileQuestionIcon} title={`${type.labels.singular} not found`} description="It may have been deleted, or the link is wrong.">
         <Button variant="outline" size="sm" asChild>

@@ -17,12 +17,12 @@ interface LoadedProps<T> {
   children: (data: T) => ReactNode;
 }
 
-// A query's data once it has any, else its failure with Retry, else `loading`: every screen that loads decides the same way.
+// A query's data once it has any (until a refetch finds it gone), else its failure with Retry, else `loading`: every
+// screen that loads decides the same way (`loadFailure`).
 export function Loaded<T>({ query, title, loading, inline, className, children }: LoadedProps<T>) {
-  if (query.data !== undefined) return children(query.data);
   const failure = loadFailure(query);
-  if (!failure) return loading;
-  return <LoadError title={title} error={failure} onRetry={() => void query.refetch()} inline={inline} className={className} />;
+  if (failure) return <LoadError title={title} error={failure} onRetry={() => void query.refetch()} inline={inline} className={className} />;
+  return query.data === undefined ? loading : children(query.data);
 }
 
 interface LoadErrorProps {
