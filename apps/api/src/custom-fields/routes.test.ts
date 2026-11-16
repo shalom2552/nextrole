@@ -339,6 +339,26 @@ test("a field create waiting on another create of its type holds nothing yet, so
   }
 });
 
+// A record write locks the fields in id order. A reorder that locked them in the order the table stores them could take
+// a later one first and deadlock with it.
+test("reordering fields while a record write holds them waits its turn instead of deadlocking", async () => {
+  const [first, second] = [await create("organizations", "A"), await create("organizations", "B")].sort((a, b) => (a.id < b.id ? -1 : 1));
+  // Rewriting the first field stores its row after the second.
+  expect((await inject("PATCH", `/api/custom-fields/${first.id}`, { label: "A2" })).statusCode).toBe(200);
+
+  const response = await whileHeld(
+    testApp.database.db,
+    async (tx) => {
+      await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
+      await tx.select().from(customFieldDefinitions).where(eq(customFieldDefinitions.id, first.id)).for("share");
+    },
+    () => inject("PUT", "/api/custom-fields/order", { entityType: "organizations", ids: [second.id, first.id] }),
+    (tx) => tx.select().from(customFieldDefinitions).where(eq(customFieldDefinitions.id, second.id)).for("share"),
+  );
+
+  expect(response.statusCode, response.body).toBe(200);
+});
+
 test("preview, delete and patch of a field that is not there are not found", async () => {
   const missing = "0190a1b2-0000-7000-8000-000000000001";
 

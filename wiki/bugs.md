@@ -316,3 +316,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the route held or made the field's list before `create` took the type's create lock, against the lock order.
 - Fix: `create` takes the create lock, then calls back for the list (`apps/api/src/custom-fields/store.ts`).
+
+## B64 Reordering fields, or saving the Palette, while a record or list write ran could answer "busy"
+Date: 2026-11-16 · Status: fixed
+- Cause: writes locked several rows of one table in different orders (field position, Palette position, storage order), so two could each hold a row the other wanted next.
+- Fix: every locking read of several rows orders by id (`readDefinitions`, `reorder`, `save`, `paletteIds`, `holdOptions`, `Relations.hold`).

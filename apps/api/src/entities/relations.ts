@@ -1,5 +1,5 @@
 import { type CustomFieldDefinition, type EntitySlug, isRecord } from "@jobtracker/shared";
-import { inArray, sql } from "drizzle-orm";
+import { asc, inArray, sql } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
 import { customFieldDefinitions } from "../custom-fields/table.js";
@@ -47,6 +47,7 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
         .select({ id: table.id })
         .from(table)
         .where(inArray(table.id, [...ids]))
+        .orderBy(asc(table.id))
         .for("key share");
       return found.length === new Set(ids).size;
     },

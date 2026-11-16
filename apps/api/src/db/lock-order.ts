@@ -5,6 +5,9 @@ import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 // values name come before the records' own rows. Within one rank, locks go by table name, then id.
 export type LockRank = (tableName: string, held: boolean) => number;
 
+// Code unit order, which is Postgres's order for uuids and ASCII slugs, so rows sorted here lock as `ORDER BY` would.
+export const compareKeys = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 export interface LockTiers {
   definitions: PgTable;
   userLists: PgTable;

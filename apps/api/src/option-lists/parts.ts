@@ -1,5 +1,5 @@
 import { locationsList, type OptionListParts, optionLists, organizationKindsList, rolesList } from "@jobtracker/shared";
-import { and, eq, inArray, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, type SQL } from "drizzle-orm";
 import type { JournalTx } from "../journal/journal.js";
 import type { OptionListRegistration, OptionTable } from "./store.js";
 import { userListOptions } from "./user-tables.js";
@@ -50,6 +50,11 @@ export function optionSource(lists: Lists, ref: string): { table: OptionTable; s
 export async function holdOptions(tx: JournalTx, lists: Lists, ref: string, ids: readonly string[]): Promise<boolean> {
   if (ids.length === 0) return true;
   const { table, scope } = optionSource(lists, ref);
-  const found = await tx.select({ id: table.id }).from(table).where(and(inArray(table.id, [...ids]), scope)).for("key share");
+  const found = await tx
+    .select({ id: table.id })
+    .from(table)
+    .where(and(inArray(table.id, [...ids]), scope))
+    .orderBy(asc(table.id))
+    .for("key share");
   return found.length === new Set(ids).size;
 }

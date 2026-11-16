@@ -1,5 +1,5 @@
 import { defineOptionList, defineSettings, type Option } from "@jobtracker/shared";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { baseColumns } from "../db/columns.js";
@@ -433,6 +433,25 @@ test("a list save waits for a Palette save that recolors its options instead of 
     (tx) => tx.select().from(palette).for("update"),
     () => save("work-modes", [{ ...remote, name: "Hybrid", color: second.id }]),
     (tx) => tx.update(modes).set({ color: first.id }).where(eq(modes.id, remote.id)),
+  );
+
+  expect(response.statusCode, response.body).toBe(200);
+});
+
+// Every write locks several rows of one table in id order. A quick-add that held the Palette in its own order could take
+// a later color first and deadlock with a Palette save.
+test("a quick-add while a Palette save holds a color waits its turn instead of deadlocking", async () => {
+  expect((await save("palette", seededPalette.toReversed())).statusCode).toBe(200);
+  const ids = seededPalette.map((color) => color.id).sort();
+
+  const response = await whileHeld(
+    testApp.database.db,
+    async (tx) => {
+      await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
+      await tx.select().from(palette).where(eq(palette.id, ids[0] as string)).for("update");
+    },
+    () => add("work-modes", "Remote"),
+    (tx) => tx.select().from(palette).where(eq(palette.id, ids.at(-1) as string)).for("update"),
   );
 
   expect(response.statusCode, response.body).toBe(200);

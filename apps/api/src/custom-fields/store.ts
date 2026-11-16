@@ -14,6 +14,7 @@ import {
   seedOptionNames,
 } from "@jobtracker/shared";
 import { and, asc, eq, max, type SQL, sql } from "drizzle-orm";
+import { compareKeys } from "../db/lock-order.js";
 import { updateChanged } from "../db/update.js";
 import { Refusal } from "../errors.js";
 import { type EntityRegistration, recordsTable, registrationOf, titleColumn } from "../entities/registration.js";
@@ -112,9 +113,11 @@ export async function readDefinitions(
   const query = db
     .select()
     .from(table)
-    .where(entityType ? eq(table.entityType, entityType) : undefined)
-    .orderBy(asc(table.entityType), asc(table.position), asc(table.id));
-  return (await (lock ? query.for("share") : query)).map(toDefinition);
+    .where(entityType ? eq(table.entityType, entityType) : undefined);
+  if (!lock) return (await query.orderBy(asc(table.entityType), asc(table.position), asc(table.id))).map(toDefinition);
+  // Locked in id order, as every write locks several rows of one table, then put in the fields' order.
+  const rows = await query.orderBy(asc(table.id)).for("share");
+  return rows.toSorted((a, b) => compareKeys(a.entityType, b.entityType) || a.position - b.position || compareKeys(a.id, b.id)).map(toDefinition);
 }
 
 // Key by key: settings read back from jsonb come in a different key order than parsed ones.
@@ -273,7 +276,7 @@ export function createCustomFieldStore(
     },
 
     async reorder(tx, entityType, ids) {
-      const current = await tx.select().from(table).where(eq(table.entityType, entityType)).for("update");
+      const current = await tx.select().from(table).where(eq(table.entityType, entityType)).orderBy(asc(table.id)).for("update");
       const known = new Set(current.map((row) => row.id));
       if (ids.length !== known.size || ids.some((id) => !known.has(id)) || new Set(ids).size !== ids.length) {
         throw new OrderStale();

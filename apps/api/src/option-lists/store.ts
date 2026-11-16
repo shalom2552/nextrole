@@ -111,7 +111,9 @@ export function createOptionListStore(
 
   // Held until the write ends, so no color it picks is deleted under it.
   async function paletteIds(tx: JournalTx): Promise<string[]> {
-    const colors = await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.position), asc(palette.name)).for("key share");
+    // Locked in id order, as every write locks several rows of one table, then read in the Palette's order.
+    await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.id)).for("key share");
+    const colors = await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.position), asc(palette.name));
     return colors.map((row) => row.id as string);
   }
 
@@ -231,7 +233,7 @@ export function createOptionListStore(
       // The Palette before this list's options: a Palette save holds its colors, then recolors the options that used
       // the ones it deletes.
       await checkColors(tx, options);
-      const current = (await tx.select().from(table).where(inList).for("update")) as Row[];
+      const current = (await tx.select().from(table).where(inList).orderBy(asc(table.id)).for("update")) as Row[];
       const byId = new Map(current.map((row) => [row.id, row]));
       const kept = new Set(options.flatMap((option) => (option.id ? [option.id] : [])));
       if ([...kept, ...deleted].some((id) => !byId.has(id))) {

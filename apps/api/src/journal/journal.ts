@@ -4,7 +4,7 @@ import type { SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import { pgErrorCode, pgErrors } from "../db/errors.js";
-import type { LockRank } from "../db/lock-order.js";
+import { compareKeys, type LockRank } from "../db/lock-order.js";
 import { changeIdSetting, errorCodes, undoChangeIdSetting, unjournaledSetting } from "./install.js";
 import { changeRows, changes } from "./tables.js";
 
@@ -99,8 +99,6 @@ function foreignKeyRanks(tables: readonly PgTable[]): Map<string, number> {
   return ranks;
 }
 
-const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
 function netChanges(rows: readonly ChangeRow[]): RowChange[] {
   const byRow = new Map<string, RowChange>();
   for (const row of rows) {
@@ -178,7 +176,7 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     const locks = [
       ...[...held.values()].map((target) => ({ ...target, rank: lockRank(target.tableName, true), row: undefined })),
       ...net.map((row) => ({ tableName: row.tableName, column: "id", id: row.rowId, rank: lockRank(row.tableName, false), row })),
-    ].toSorted((a, b) => a.rank - b.rank || compare(a.tableName, b.tableName) || compare(a.id, b.id));
+    ].toSorted((a, b) => a.rank - b.rank || compareKeys(a.tableName, b.tableName) || compareKeys(a.id, b.id));
     for (const { tableName, column, id, row } of locks) {
       if (row) {
         if (!(await isStill(tx, row, opposite[to]))) throw new UndoConflict("Something it changed was changed again since.");
