@@ -1,13 +1,14 @@
 import { type EntityType, type EntityValues, emptyEntityValues, type FieldErrors, parseEntityValues } from "@jobtracker/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, type LucideIcon, X } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useResolvedType } from "../custom-fields/api";
 import { useCreateEntity } from "./api";
 import { EntityRecordView, fieldControlId } from "./EntityRecordView";
 import { checkEntityField, type SaveField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
 import { listPath, newLabel, recordPath } from "./paths";
+import { recordPageFields } from "./record-page";
 import { ApiError } from "../api/client";
 import { showErrorToast } from "../undo/undo";
 
@@ -18,6 +19,10 @@ export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon:
   const create = useCreateEntity(type);
   const navigate = useNavigate();
   const idPrefix = useId();
+  const nameId = fieldControlId(idPrefix, recordPageFields(type).name);
+
+  // Naming the record is the task here, so the name takes focus (and a phone's keyboard) as the page opens.
+  useEffect(() => document.getElementById(nameId)?.focus(), [nameId]);
 
   // Focus goes to the first field Save refused, so the keyboard and a screen reader land on the reason.
   function refuse(errors: FieldErrors) {

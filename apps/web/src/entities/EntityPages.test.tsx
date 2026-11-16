@@ -680,6 +680,15 @@ test("the new page has a custom field in its form and sends its value", async ()
   expect(api.writes[0]?.body).toMatchObject({ name: "Globex", [industry.id]: "Retail" });
 });
 
+test("the new page puts focus in the name, ready to type", async () => {
+  setup([]);
+  await openList();
+  fireEvent.click(screen.getAllByRole("link", { name: "New organization" })[0] as HTMLElement);
+
+  await screen.findByRole("heading", { level: 1, name: "New organization" });
+  await waitFor(() => expect(document.activeElement).toBe(box("Name")));
+});
+
 test("the list shows a custom field as a column only when it is set to show in the table", async () => {
   setup([withIndustry], {}, [industry, size]);
   await openList();
