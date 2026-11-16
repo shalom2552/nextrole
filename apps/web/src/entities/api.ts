@@ -2,6 +2,7 @@ import { type EntityRecord, type EntityType, type EntityValues, entityTitle, typ
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
+import { dropDraftCopies } from "../components/draft-copy";
 import { customFieldsKey, entitiesKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
 
@@ -17,6 +18,9 @@ function recordApiPath(type: EntityType, id: string): string {
 const listKey = (type: EntityType) => [...entitiesKey, type.slug, "list"];
 
 const recordKey = (type: EntityType, id: string) => [...entitiesKey, type.slug, id];
+
+// What the copies kept of a record's values typed while the page was hidden start with (`InlineField` `copy`).
+export const recordCopyPrefix = (type: EntityType, id: string) => `${type.slug}/${id}/`;
 
 export function useEntityList(type: EntityType) {
   return useQuery({
@@ -66,7 +70,10 @@ export function useDeleteEntity(type: EntityType, onDeleted: () => Promise<unkno
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "DELETE" }),
     undoable: true,
     errorToast: "Couldn't delete it.",
-    cache: (queryClient, record) => dropRow(queryClient, listKey(type), record.id),
+    cache: (queryClient, record) => {
+      dropRow(queryClient, listKey(type), record.id);
+      dropDraftCopies(recordCopyPrefix(type, record.id));
+    },
     onSuccess: onDeleted,
     refetch: entityWrites,
   });

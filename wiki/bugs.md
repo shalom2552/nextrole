@@ -276,3 +276,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: every field dropped its key's copy on unmount and on save, whichever page kept it, and a page shown again kept its copy too.
 - Fix: a page drops only the copy it kept, once shown again or once the value settles; a field that shows takes the copy it finds (`apps/web/src/components/draft-copy.ts`).
+
+## B56 A value kept for a closed page stayed in the browser for good when its record was deleted or never opened again
+Date: 2026-11-16 · Status: fixed
+- Cause: a copy went only when its field showed again.
+- Fix: deleting a record drops its copies (`useDeleteEntity`), and the app drops copies over 30 days old as it starts (`sweepDraftCopies`, `apps/web/src/main.tsx`).

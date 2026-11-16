@@ -1,7 +1,7 @@
 import { type EntityRecord, type EntityType, type FieldDefinition, parseEntityValues } from "@jobtracker/shared";
 import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
-import { useUpdateEntity } from "./api";
+import { recordCopyPrefix, useUpdateEntity } from "./api";
 import { webKindPart } from "./fields/kinds";
 
 export type SaveField = (field: FieldDefinition, value: unknown) => Promise<string | null>;
@@ -46,7 +46,7 @@ export function EntityInlineField({ type, id, recordId, current = false, related
       equals={equals}
       check={(next) => checkEntityField(type, field, next)}
       error={error}
-      copy={recordId ? { key: `${type.slug}/${recordId}/${field.key}`, current } : undefined}
+      copy={recordId ? { key: recordCopyPrefix(type, recordId) + field.key, current } : undefined}
       onSave={(next) => onSave(field, next)}
     >
       {(control) => (

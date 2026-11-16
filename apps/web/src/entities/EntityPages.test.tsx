@@ -767,6 +767,16 @@ test("Delete goes at once when nothing points at the Organization, then a toast'
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/changes/change-1/undo", expect.objectContaining({ method: "POST" })));
 });
 
+test("deleting a record drops the values kept for it", async () => {
+  await openAcme();
+  keptByAnotherPage(testId(98), "a field deleted since", null);
+
+  await deleteFromMenu();
+  await screen.findByRole("heading", { level: 1, name: "Organizations" });
+
+  expect(localStorage.length).toBe(0);
+});
+
 test("a new toast replaces the last one", async () => {
   await openAcme();
   typeInto("LinkedIn page", "https://linkedin.com/company/acme");
