@@ -54,18 +54,33 @@ test("arrow keys move to the next choice and choose it", async () => {
   expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Off" }));
 });
 
-test("the thumb sits under the chosen choice and follows a new value", () => {
+test("the thumb sits in the chosen choice, placed by CSS with nothing measured, and follows a new value", () => {
+  const { rerender } = render(<SegmentedControl label="Reduce motion" options={options} value="on" onChange={vi.fn()} />);
+
+  expect(thumb()?.closest('[role="radio"]')).toBe(screen.getByRole("radio", { name: "On" }));
+  expect(thumb()?.getAttribute("style") ?? "").toBe("");
+
+  rerender(<SegmentedControl label="Reduce motion" options={options} value="off" onChange={vi.fn()} />);
+  expect(thumb()?.closest('[role="radio"]')).toBe(screen.getByRole("radio", { name: "Off" }));
+  expect(thumb()?.style.left).toBe("");
+});
+
+test("a new value slides the thumb from the choice it left", () => {
   vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
     return 40 * options.findIndex((option) => option.value === this.getAttribute("value"));
   });
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(36);
-  const { rerender } = render(<SegmentedControl label="Reduce motion" options={options} value="on" onChange={vi.fn()} />);
-
-  expect(thumb()?.style.translate).toBe("40px");
-  expect(thumb()?.style.width).toBe("36px");
+  const { container, rerender } = render(<SegmentedControl label="Reduce motion" options={options} value="on" onChange={vi.fn()} />);
+  const watch = new MutationObserver(() => undefined);
+  watch.observe(container, { subtree: true, attributeFilter: ["style"], attributeOldValue: true });
 
   rerender(<SegmentedControl label="Reduce motion" options={options} value="off" onChange={vi.fn()} />);
-  expect(thumb()?.style.translate).toBe("80px");
+
+  // Each record keeps the style before its change, so the start the thumb was given shows among them.
+  const before = watch.takeRecords().map((record) => record.oldValue ?? "");
+  watch.disconnect();
+  expect(before.some((style) => style.includes("left: -40px") && style.includes("right: 40px"))).toBe(true);
+  expect(thumb()?.getAttribute("style") ?? "").toBe("");
 });
 
 test("the thumb is hidden from screen readers", () => {

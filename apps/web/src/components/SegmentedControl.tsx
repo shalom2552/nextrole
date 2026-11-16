@@ -1,5 +1,5 @@
 import { RadioGroup } from "radix-ui";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 interface SegmentedControlProps<V extends string> {
@@ -13,24 +13,31 @@ interface SegmentedControlProps<V extends string> {
   className?: string;
 }
 
-// The thumb is its own element under the choices, placed from the chosen one's box, so it can slide between choices of
-// different widths; the box is read again whenever the control resizes (a font loading, a narrower row).
+// The thumb sits in the chosen choice, so CSS keeps it on that choice whatever the layout does (a font loading, a
+// narrower row, a step across a size edge) with nothing to measure. Only a new value slides it: it starts over the last
+// choice and the CSS transition carries it home.
 export function SegmentedControl<V extends string>({ id, label, options, value, onChange, invalid, describedBy, className }: SegmentedControlProps<V>) {
   const root = useRef<HTMLDivElement>(null);
-  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
+  const thumb = useRef<HTMLSpanElement>(null);
   const chosen = options.findIndex((option) => option.value === value);
+  const shown = useRef(chosen);
 
   useLayoutEffect(() => {
-    const box = root.current;
-    if (!box) return;
-    function place() {
-      const choice = box?.querySelectorAll<HTMLElement>('[data-slot="segmented-choice"]')[chosen];
-      setThumb(choice ? { left: choice.offsetLeft, width: choice.offsetWidth } : null);
-    }
-    place();
-    const observer = new ResizeObserver(place);
-    observer.observe(box);
-    return () => observer.disconnect();
+    const from = shown.current;
+    shown.current = chosen;
+    const moving = thumb.current;
+    const choices = root.current?.querySelectorAll<HTMLElement>('[data-slot="segmented-choice"]');
+    const was = choices?.[from];
+    const now = choices?.[chosen];
+    if (from === chosen || !moving || !was || !now) return;
+    moving.style.transition = "none";
+    moving.style.left = `${was.offsetLeft - now.offsetLeft}px`;
+    moving.style.right = `${now.offsetLeft + now.offsetWidth - was.offsetLeft - was.offsetWidth}px`;
+    // Reading layout here makes the browser take that start before the transition is let back on.
+    moving.getBoundingClientRect();
+    moving.style.transition = "";
+    moving.style.left = "";
+    moving.style.right = "";
   }, [chosen]);
 
   return (
@@ -44,24 +51,25 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
       aria-describedby={describedBy}
       orientation="horizontal"
       data-slot="segmented-control"
-      className={cn("relative inline-flex max-w-full gap-segment align-top rounded-control border bg-panel-tint p-segment", className)}
+      className={cn("relative isolate inline-flex max-w-full gap-segment align-top rounded-control border bg-panel-tint p-segment", className)}
     >
-      {thumb && (
-        // A transparent border, so the chosen one still shows where forced colors drop the fill.
-        <span
-          aria-hidden
-          data-slot="segmented-thumb"
-          className="absolute inset-y-segment left-0 rounded-item border border-transparent bg-segment-thumb transition-[translate,width]"
-          style={{ translate: `${thumb.left}px`, width: thumb.width }}
-        />
-      )}
-      {options.map((option) => (
+      {options.map((option, index) => (
         <RadioGroup.Item
           key={option.value}
           value={option.value}
           data-slot="segmented-choice"
           className="relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground data-[state=checked]:text-foreground max-md:min-w-button-hit"
         >
+          {index === chosen && (
+            // Behind every label, the one it slides past too. A transparent border, so the chosen one still shows where
+            // forced colors drop the fill.
+            <span
+              ref={thumb}
+              aria-hidden
+              data-slot="segmented-thumb"
+              className="absolute inset-0 -z-1 rounded-item border border-transparent bg-segment-thumb transition-[left,right]"
+            />
+          )}
           <span className="truncate">{option.label}</span>
         </RadioGroup.Item>
       ))}
