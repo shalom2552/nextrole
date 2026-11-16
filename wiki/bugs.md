@@ -421,3 +421,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: `InlineField` skipped the kept copy only while a draft was open; once the save cleared it, the read brought the copy back over the saved value, shown as "changed since".
 - Fix: the field's first edit or commit before the read drops the copy unseen (`adopt`, `apps/web/src/components/InlineField.tsx`).
+
+## B85 Notes saved as the app hid came back as "Not saved: this changed since you typed it"
+Date: 2026-11-16 · Status: fixed
+- Cause: an in-place value was compared as `JSON.stringify` text, and Postgres's jsonb reorders object keys, so a document never equaled itself read back from the api.
+- Fix: `sameJson` (`apps/web/src/entities/fields/equals.ts`) ignores key order.

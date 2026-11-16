@@ -973,6 +973,21 @@ test("a value typed and saved before the record's read lands is the user's word:
   expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Two" } }]);
 });
 
+test("notes kept from a closed page that the server saved, read back with their keys in its order, are no change", async () => {
+  const typed = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Met Dana", marks: [{ type: "bold" }] }] }] };
+  const stored = { content: [{ content: [{ text: "Met Dana", type: "text", marks: [{ type: "bold" }] }], type: "paragraph" }], type: "doc" };
+  setup([testRecord(1, { ...acme.values, notes: stored }), bootcamp]);
+  keptByAnotherPage("notes", typed, null, "richText");
+
+  await openAcme();
+  await waitFor(() => expect(localStorage.length).toBe(0));
+
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(listLink());
+  expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
+  expect(api.writes).toEqual([]);
+});
+
 test("a value kept while its field was of another type is not brought back into the new control", async () => {
   await openAcme();
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));
