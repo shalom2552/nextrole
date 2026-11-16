@@ -48,11 +48,17 @@ export function useDialogDraft(dirty: boolean) {
   useEffect(() => view.markDirty("draft", dirty), [view, dirty]);
 }
 
-export function DialogViewBody({ footer, children }: { footer?: ReactNode; children: ReactNode }) {
+// `note` is footer text before the buttons (a count, a refusal); it lines up with the body's text, not the buttons' edge.
+export function DialogViewBody({ footer, note, children }: { footer?: ReactNode; note?: ReactNode; children: ReactNode }) {
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto px-dialog-x py-dialog-y">{children}</div>
-      {footer && <div className="flex shrink-0 justify-end gap-dialog-buttons border-t px-dialog-foot-x py-dialog-foot-y">{footer}</div>}
+      {(footer || note) && (
+        <div className="flex shrink-0 justify-end gap-dialog-buttons border-t px-dialog-foot-x py-dialog-foot-y">
+          {note && <div className="mr-auto min-w-0 self-center pl-dialog-foot-note">{note}</div>}
+          {footer}
+        </div>
+      )}
     </>
   );
 }

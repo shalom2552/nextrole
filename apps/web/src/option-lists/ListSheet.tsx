@@ -63,17 +63,14 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
   }
 
   const footer = !builtIn && (
-    <>
-      {refusal && <ErrorText className="mr-auto self-center">{refusal}</ErrorText>}
-      <Button variant="destructive" disabled={remove.isPending} onClick={() => void erase()}>
-        <Trash2Icon data-icon="inline-start" />
-        Delete list
-      </Button>
-    </>
+    <Button variant="destructive" disabled={remove.isPending} onClick={() => void erase()}>
+      <Trash2Icon data-icon="inline-start" />
+      Delete list
+    </Button>
   );
 
   return (
-    <DialogViewBody footer={footer}>
+    <DialogViewBody footer={footer} note={refusal && <ErrorText>{refusal}</ErrorText>}>
       <div className="flex flex-col gap-cards">
         <TitledCard title="Options" level={3} count={draft.rows.length} flush>
           <OptionListRows draft={draft} />

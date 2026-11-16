@@ -188,6 +188,7 @@ export const spacingTokens = [
   "dialog-y",
   "dialog-foot-x",
   "dialog-foot-y",
+  "dialog-foot-note",
   "dialog-buttons",
   "confirm",
   "confirm-top-pad",

@@ -359,9 +359,11 @@
     --spacing-dialog-x: 1.125rem;
     --spacing-dialog-close: 2.875rem;
     --spacing-dialog-close-inset: 0.625rem;
-    /* A dialog's body padding, its footer's padding, and the gap between footer buttons. */
+    /* A dialog's body padding, its footer's padding, the indent that puts footer text under the body's edge, and the gap
+       between footer buttons. */
     --spacing-dialog-y: 1rem;
     --spacing-dialog-foot-x: 0.875rem;
+    --spacing-dialog-foot-note: calc(var(--spacing-dialog-x) - var(--spacing-dialog-foot-x));
     --spacing-dialog-foot-y: 0.625rem;
     --spacing-dialog-buttons: 0.5rem;
     /* A confirmation: width, text padding (top, sides, bottom), the icon's size and gap, the gap under the title,

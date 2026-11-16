@@ -66,14 +66,12 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
 
   return (
     <DialogViewBody
+      note={<span className="text-field-label text-muted-foreground">{field.filled} filled</span>}
       footer={
-        <>
-          <span className="mr-auto self-center text-field-label text-muted-foreground">{field.filled} filled</span>
-          <Button variant="destructive" onClick={onDelete}>
-            <Trash2Icon data-icon="inline-start" />
-            Delete field
-          </Button>
-        </>
+        <Button variant="destructive" onClick={onDelete}>
+          <Trash2Icon data-icon="inline-start" />
+          Delete field
+        </Button>
       }
     >
       <div className="flex flex-col">
