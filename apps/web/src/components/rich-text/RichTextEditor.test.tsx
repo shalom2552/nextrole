@@ -122,6 +122,13 @@ test("a mention shows the record's live name and opens the record", async () => 
   await waitFor(() => expect(router.state.location.pathname).toBe(`/organizations/${acme.id}`));
 });
 
+test("a mention in notes being edited is no Tab stop, so Tab leaves the editor", async () => {
+  const acme = testRecord(1, { name: "Acme" });
+  renderMention([acme], acme.id);
+
+  expect((await screen.findByRole("link", { name: "@Acme" })).tabIndex).toBe(-1);
+});
+
 test("a mention of a deleted record is greyed and not a link", async () => {
   renderMention([testRecord(2, { name: "Other" })], testId(1));
 

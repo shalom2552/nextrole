@@ -4,14 +4,16 @@ import { type NodeViewProps, NodeViewWrapper } from "@tiptap/react";
 import { useEntityList } from "../../entities/api";
 import { recordPath } from "../../entities/paths";
 
-export function MentionView({ node }: NodeViewProps) {
+export function MentionView({ node, editor }: NodeViewProps) {
   const { id, type: slug, label } = node.attrs as { id: string; type: string; label: string };
   const type = linkableTypeOf(slug);
   if (!type) return <NodeViewWrapper as="span">@{label}</NodeViewWrapper>;
-  return <LiveMention type={type} id={id} label={label} />;
+  return <LiveMention type={type} id={id} label={label} editable={editor.isEditable} />;
 }
 
-function LiveMention({ type, id, label }: { type: EntityType; id: string; label: string }) {
+// In text being edited a mention is no Tab stop: Enter there edits the text, so a stop would only hold Tab back from
+// leaving the editor, once per mention. A click still opens it.
+function LiveMention({ type, id, label, editable }: { type: EntityType; id: string; label: string; editable: boolean }) {
   const { data } = useEntityList(type);
   const record = data?.find((candidate) => candidate.id === id);
   if (data && !record) {
@@ -23,7 +25,7 @@ function LiveMention({ type, id, label }: { type: EntityType; id: string; label:
   }
   return (
     <NodeViewWrapper as="span">
-      <Link to={recordPath(type, id)} className="text-primary-ink underline underline-offset-2">
+      <Link to={recordPath(type, id)} tabIndex={editable ? -1 : undefined} className="text-primary-ink underline underline-offset-2">
         @{record ? entityTitle(type, record.values) : label}
       </Link>
     </NodeViewWrapper>
