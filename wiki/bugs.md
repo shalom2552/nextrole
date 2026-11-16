@@ -183,7 +183,7 @@ Date: 2026-11-16 · Status: fixed
 - Fix: the object form keeps `Host` (`apiProxy`, `apps/web/vite.config.ts`; commit `f404418`).
 
 ## B37 A save made as the app went to the background could die with the page
-Date: 2026-11-16 · Status: fixed
+Date: 2026-11-16 · Status: reopened (fixed only for bodies under the keepalive budget; the rest in B43)
 - Cause: a plain fetch is cancelled when the page is frozen or closed right after `visibilitychange`.
 - Fix: `apiRequest` sends writes with `keepalive` while the page's keepalive bodies stay under 60 KiB; a bigger write goes as a plain request (commit `235216a`).
 
@@ -211,3 +211,38 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: undo locked the change's own rows, then its write took a key share on the option it named again; an option save holds its options, then moves the records off the ones it deletes.
 - Fix: `holdTargets` in `apps/api/src/journal/journal.ts` takes what the rows will point at first, then the rows, parents first; test in `apps/api/src/entities/routes.test.ts`.
+
+## B43 A value typed as the app went to the background was lost when the phone closed the page before its save landed
+Date: 2026-11-16 · Status: fixed
+- Cause: a save that cannot go as keepalive (notes past the 64 KiB budget, in UTF-8 bytes with TipTap markup) or that fails offline lived only in the page's memory.
+- Fix: a record field keeps its typed value in `localStorage` while the page is hidden and saves it when the field shows again, or shows it unsaved if the value changed since (`apps/web/src/components/draft-copy.ts`, `copyKey` on `InlineField`). Completes B37.
+
+## B44 After a save whose refetch failed, the old value came back on screen and the next save sent it back
+Date: 2026-11-16 · Status: fixed
+- Cause: writes only invalidated their queries, and a refetch that fails keeps the old data (`invalidateQueries` swallows the failure), so the option list editor built its next whole-list save on the list from before, and notes reset to the old document.
+- Fix: `useUndoableMutation` requires `cache` (the write's answer into the cache) and `refetch`; a new link answers with both its records (`apps/web/src/api/cache.ts`).
+
+## B45 After an undo whose refetch failed, screens kept showing what the undo took back
+Date: 2026-11-16 · Status: fixed
+- Cause: an undo answers no data, and the failed refetch kept the data from before it, which a later whole-list save could write back.
+- Fix: after an undo, a query on screen whose refetch failed loads afresh and one off screen is dropped (`refetchAfterMove`, `apps/web/src/undo/undo.tsx`).
+
+## B46 A record deleted elsewhere stayed on screen with "Couldn't refresh", and every edit failed at its field
+Date: 2026-11-16 · Status: fixed
+- Cause: the record page judged its own error and kept cached data whatever the failure.
+- Fix: `loadFailure` counts a 404 as a failure whatever is cached (`isGone`, `apps/web/src/api/query-client.ts`), and the record page goes through it.
+
+## B47 Failed loads read as empty: list counts "0", no "Mentioned in", only built-in fields, "Not used by any field", user lists missing from List, a silent mention search
+Date: 2026-11-16 · Status: fixed
+- Cause: each read `data ?? []` (or the type resolved with no custom fields) and ignored the error.
+- Fix: each shows its failure with Retry through `Loaded` or `loadFailure`; a type's pages wait for its custom fields (`bothLoaded`, `useResolvedType`); `ChoiceField` `more` for choices still to come.
+
+## B48 The page bar's "Offline" note might not be announced by screen readers
+Date: 2026-11-16 · Status: fixed
+- Cause: its `role="status"` region was `display: none` until its text came, and a live region that appears with its text is often skipped.
+- Fix: the region stays in the page while empty; only its margin comes with the text (`PageStatus`, `apps/web/src/components/Page.tsx`).
+
+## B49 Two large saves at once could fail as "Couldn't reach the server"
+Date: 2026-11-16 · Status: fixed
+- Cause: the keepalive budget was released once headers arrived, but the browser counts a keepalive body until the answer is read, so a second write could pass 64 KiB.
+- Fix: `apiRequest` releases it after reading the body (`apps/web/src/api/client.ts`).

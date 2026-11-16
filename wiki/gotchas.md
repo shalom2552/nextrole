@@ -15,7 +15,9 @@ _Kind: current. Cap: 60 lines._
 - `.extend` on an item of `richTextExtensions` fails to type-check: the array's union type is not callable. Cast to the concrete extension type first.
 - TanStack Query runs `mutate(variables, { onError })` callbacks only while the calling component is mounted; a write sent from a dialog that then closes failed silently (bugs B23). Way around: put the reaction on the hook (`errorToast` on `useUndoableMutation`, `apps/web/src/undo/undo.tsx`) or await `mutateAsync`.
 - TanStack Query under `networkMode: "always"` defaults `refetchOnReconnect` to false, and its `onlineManager` starts online whatever the browser says, so an app opened offline never refetched (bugs B35). Way around: both set in `createQueryClient` (`apps/web/src/api/query-client.ts`).
-- TanStack Query tells observers on a zero timeout after a fetch settles, so a test that awaits `refetchQueries` sees the old render. Way around: also await a zero `setTimeout` inside `act` (`LoadError.test.tsx`).
+- TanStack Query tells observers on a zero timeout after a fetch settles, so a test that awaits `refetchQueries` sees the old render. Way around: wait for what the screen shows next, such as the page bar's status (`LoadError.test.tsx`).
+- TanStack Query's `invalidateQueries` swallows a refetch's failure, so a write's `mutateAsync` resolves while the cache still holds the data from before it (bugs B44). Way around: put the write's answer in the cache first (`cache` on `useUndoableMutation`).
+- Testing Library's `cleanup()` can return before React runs the unmounted components' effect cleanups, so a test that edits `localStorage` right after sees them undo it. Way around: `await act(async () => {})` after `cleanup()` (`closePage`, `EntityPages.test.tsx`).
 - Vite's string proxy shorthand (`"/api": target`) rewrites `Host` to the target's, so the api's Origin check refused every write from a browser without fetch metadata (bugs B36). Way around: the object form (`apiProxy`, `apps/web/vite.config.ts`).
 
 ## Dependencies
