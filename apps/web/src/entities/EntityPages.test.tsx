@@ -1,4 +1,5 @@
 import { type EntityRecord, type Option, optionLists } from "@jobtracker/shared";
+import { focusManager, onlineManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/core";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -49,6 +50,8 @@ function setup(organizations: EntityRecord[] = [acme, bootcamp], references: Rec
 beforeEach(() => setup());
 
 afterEach(() => {
+  onlineManager.setOnline(true);
+  focusManager.setFocused(undefined);
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
   localStorage.clear();
@@ -483,11 +486,14 @@ test("Escape on an invalid value puts the saved one back", async () => {
   typeInto("Website", "ftp://acme");
   fireEvent.keyDown(box("Website"), { key: "Enter" });
   await screen.findByRole("alert");
+  expect(document.activeElement).toBe(box("Website"));
 
   fireEvent.keyDown(box("Website"), { key: "Escape" });
+  act(() => box("Website").blur());
 
   expect(box("Website").value).toBe(saved);
   expect(screen.queryByRole("alert")).toBeNull();
+  expect(api.writes).toEqual([]);
 });
 
 const listLink = () => screen.getAllByRole("link", { name: "Organizations" })[0] as HTMLElement;
@@ -671,9 +677,10 @@ test("a value kept from a closed page whose value changed elsewhere since shows 
   expect(api.writes).toEqual([]);
 });
 
-// A copy kept by another page (another tab, or one the phone closed) of a value typed over `base`.
-function keptByAnotherPage(field: string, value: unknown, base: unknown, keptAt = Date.now()) {
-  localStorage.setItem(`draft:organizations/${acme.id}/${field}`, JSON.stringify({ value, base, keptAt, page: "another" }));
+// A copy kept by another page (another tab, or one the phone closed) of a value typed over `base`, into a field of `kind`.
+const copyKey = (field: string, kind = "text") => `draft:organizations/${acme.id}/${field}/${kind}`;
+function keptByAnotherPage(field: string, value: unknown, base: unknown, kind = "text") {
+  localStorage.setItem(copyKey(field, kind), JSON.stringify({ value, base, keptAt: Date.now(), page: "another" }));
 }
 
 test("a kept value is compared with the record as read again, not as cached, so it is not saved over a newer value", async () => {
@@ -716,7 +723,7 @@ test("leaving a record, or saving its value, leaves alone a copy another page ke
   fireEvent.click(listLink());
   await screen.findByRole("heading", { level: 1, name: "Organizations" });
 
-  expect(localStorage.getItem(`draft:organizations/${acme.id}/name`)).not.toBeNull();
+  expect(localStorage.getItem(copyKey("name"))).not.toBeNull();
 });
 
 async function reopenOverChangedName() {
@@ -764,6 +771,164 @@ test("a kept value whose value changed since saves on Enter, and leaving then as
   fireEvent.click(listLink());
   expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
   expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("a kept value whose value changed since is not saved by blur: focused, then left, it asks and sends nothing", async () => {
+  await reopenOverChangedName();
+
+  act(() => box("Name").focus());
+  act(() => box("Name").blur());
+  fireEvent.click(listLink());
+
+  const prompt = await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" });
+  expect(api.writes).toEqual([]);
+  fireEvent.click(within(prompt).getByRole("button", { name: "Keep editing" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(box("Name").value).toBe("Acme Labs");
+  expect(screen.getByRole("alert")).toBeDefined();
+});
+
+test("a kept value whose value changed since is not saved by Back: it asks", async () => {
+  await reopenOverChangedName();
+  act(() => box("Name").focus());
+
+  act(() => window.history.back());
+
+  expect(await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" })).toBeDefined();
+  expect(api.writes).toEqual([]);
+});
+
+test("editing a kept value whose value changed since is the user's word: blur then saves it", async () => {
+  await reopenOverChangedName();
+
+  typeInto("Name", "Acme Labs Ltd");
+  expect(screen.queryByRole("alert")).toBeNull();
+  act(() => box("Name").blur());
+
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs Ltd" } }]));
+});
+
+test("Escape on a kept value whose value changed since shows the newer value, and leaving then asks nothing", async () => {
+  await reopenOverChangedName();
+  act(() => box("Name").focus());
+
+  fireEvent.keyDown(box("Name"), { key: "Escape" });
+  act(() => box("Name").blur());
+
+  expect(box("Name").value).toBe("Acme Inc");
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(listLink());
+  expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
+  expect(api.writes).toEqual([]);
+  expect(localStorage.length).toBe(0);
+});
+
+test("a value whose save failed is not saved by blur over a change a refetch brings in since; Enter saves it", async () => {
+  await openAcme();
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    init?.method === "PATCH" ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 }) : api.fetch(url, init),
+  );
+  typeInto("Name", "Acme Labs");
+  fireEvent.keyDown(box("Name"), { key: "Enter" });
+  await screen.findByRole("alert");
+  const failed = screen.getByRole("alert").textContent;
+  const record = api.records.organizations?.[0] as EntityRecord;
+  record.values = { ...record.values, name: "Acme Inc" };
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([website, linkedinPage], api.fetch).fetch);
+
+  focusManager.setFocused(false);
+  act(() => focusManager.setFocused(true));
+  await waitFor(() => expect(screen.getByRole("alert").textContent).not.toBe(failed));
+  act(() => box("Name").focus());
+  act(() => box("Name").blur());
+  expect(api.writes).toEqual([]);
+
+  act(() => box("Name").focus());
+  fireEvent.keyDown(box("Name"), { key: "Enter" });
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]));
+});
+
+function goOffline() {
+  const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  act(() => onlineManager.setOnline(false));
+  vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
+  return () => {
+    onLine.mockRestore();
+    vi.stubGlobal("fetch", fakeCustomFieldsApi([website, linkedinPage], api.fetch).fetch);
+    act(() => onlineManager.setOnline(true));
+  };
+}
+
+test("a value that failed to save offline saves by itself once the app is back online and the record read again", async () => {
+  await openAcme();
+  const goOnline = goOffline();
+  typeInto("Website", "https://acme.io");
+  fireEvent.keyDown(box("Website"), { key: "Enter" });
+  await screen.findByRole("alert");
+
+  goOnline();
+
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [website.id]: "https://acme.io" } }]));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+});
+
+test("a value that failed to save offline is not sent on reconnect over a change made meanwhile", async () => {
+  await openAcme();
+  const goOnline = goOffline();
+  typeInto("Website", "https://acme.io");
+  fireEvent.keyDown(box("Website"), { key: "Enter" });
+  await screen.findByRole("alert");
+  const offline = screen.getByRole("alert").textContent;
+  const record = api.records.organizations?.[0] as EntityRecord;
+  record.values = { ...record.values, [website.id]: "https://acme.org" };
+
+  goOnline();
+
+  await waitFor(() => expect(screen.getByRole("alert").textContent).not.toBe(offline));
+  expect(api.writes).toEqual([]);
+  act(() => box("Website").focus());
+  expect(box("Website").value).toBe("https://acme.io");
+});
+
+test("a kept value waits for the record read afresh, not for a save's answer put in the cache before it", async () => {
+  await openAcme();
+  const record = api.records.organizations?.[0] as EntityRecord;
+  record.values = { ...record.values, name: "Acme Inc" };
+  fireEvent.click(listLink());
+  await screen.findByRole("link", { name: "Acme Inc" });
+  keptByAnotherPage("name", "Acme Labs", "Acme");
+  const all = fakeCustomFieldsApi([website, linkedinPage], api.fetch).fetch;
+  let release = () => {};
+  const reads = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === `/api/entities/organizations/${acme.id}` && !init?.method) await reads;
+    return all(url, init);
+  });
+
+  fireEvent.click(screen.getByRole("link", { name: "Acme Inc" }));
+  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  typeInto("Website", "https://acme.io");
+  fireEvent.keyDown(box("Website"), { key: "Enter" });
+  await waitFor(() => expect(api.writes).toHaveLength(1));
+  await act(async () => {});
+  expect(api.writes).toHaveLength(1);
+
+  release();
+  await waitFor(() => expect(box("Name").value).toBe("Acme Labs"));
+  expect(screen.getByRole("alert")).toBeDefined();
+  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [website.id]: "https://acme.io" } }]);
+});
+
+test("a value kept while its field was of another type is not brought back into the new control", async () => {
+  keptByAnotherPage(website.id, "not a url", "https://acme.com", "text");
+
+  await openAcme();
+  await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(`/api/entities/organizations/${acme.id}`, expect.anything()));
+
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(api.writes).toEqual([]);
 });
 
 test("a save that fails keeps the typed value and says why in plain words", async () => {

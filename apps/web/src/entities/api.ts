@@ -2,6 +2,7 @@ import { type EntityRecord, type EntityType, type EntityValues, entityTitle, typ
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
+import { useReadSinceMount } from "../api/query-client";
 import { dropDraftCopies } from "../components/draft-copy";
 import { customFieldsKey, entitiesKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
@@ -35,6 +36,9 @@ export function useEntity(type: EntityType, id: string) {
     queryFn: () => apiRequest<EntityRecord>(recordApiPath(type, id)),
   });
 }
+
+// True once the server answered the record since its page opened, so what shows is no older than that.
+export const useEntityReadSincePageOpened = (type: EntityType, id: string) => useReadSinceMount(recordKey(type, id));
 
 // A write can reach records of other types (a delete cascades), so every entity query refetches. Field definitions carry
 // each field's filled count, so they refetch too.

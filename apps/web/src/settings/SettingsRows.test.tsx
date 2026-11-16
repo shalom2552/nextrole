@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { SettingsRows } from "./SettingsRows";
+import { WithQueries } from "../test-queries";
 
 const definitions = defineSettings({
   quietDays: {
@@ -35,6 +36,7 @@ function renderRows(onSave = vi.fn(async (_patch: object) => {})) {
       values={values}
       onSave={onSave}
     />,
+    { wrapper: WithQueries },
   );
   return onSave;
 }
@@ -57,7 +59,7 @@ test("shows each setting with its label, description and unit", () => {
 });
 
 test("the unit is singular for one", () => {
-  render(<SettingsRows definitions={definitions} keys={["quietDays"]} values={{ ...values, quietDays: 1 }} onSave={vi.fn(async () => {})} />);
+  render(<SettingsRows definitions={definitions} keys={["quietDays"]} values={{ ...values, quietDays: 1 }} onSave={vi.fn(async () => {})} />, { wrapper: WithQueries });
 
   expect(screen.getByText("day")).toBeDefined();
 });
@@ -179,7 +181,7 @@ const swatchDefinitions = defineSettings({
 });
 
 function renderSwatches(onSave = vi.fn(async (_patch: object) => {})) {
-  render(<SettingsRows definitions={swatchDefinitions} keys={["tint"]} values={{ tint: "blue" }} onSave={onSave} />);
+  render(<SettingsRows definitions={swatchDefinitions} keys={["tint"]} values={{ tint: "blue" }} onSave={onSave} />, { wrapper: WithQueries });
   return onSave;
 }
 

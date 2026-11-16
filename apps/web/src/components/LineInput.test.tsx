@@ -3,6 +3,7 @@ import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { InlineField } from "./InlineField";
 import { LineInput } from "./LineInput";
+import { WithQueries } from "../test-queries";
 
 function Box({ onSubmit = vi.fn(), onChange = vi.fn() }: { onSubmit?: () => void; onChange?: (value: string) => void }) {
   const [value, setValue] = useState("");
@@ -87,6 +88,7 @@ test("Enter in an inline field saves it, as it does for an input", async () => {
     <InlineField value="Acme" onSave={onSave}>
       {(field) => <LineInput id={field.id} aria-label="Name" value={field.value} onChange={(event) => field.onChange(event.target.value)} />}
     </InlineField>,
+    { wrapper: WithQueries },
   );
   box().focus();
   fireEvent.change(box(), { target: { value: "Globex" } });

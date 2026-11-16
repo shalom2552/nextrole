@@ -1,6 +1,7 @@
 import { type FocusEvent, type KeyboardEvent, type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { errorMessage } from "../api/client";
+import { errorMessage, isTransient } from "../api/client";
+import { useReadAfterReconnect } from "../api/query-client";
 import { ErrorText } from "./ErrorText";
 import { keepDraftCopy, releaseDraftCopy, takeDraftCopy } from "./draft-copy";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
@@ -15,6 +16,7 @@ interface InlineFieldControl<T> {
   invalid: boolean;
   describedBy: string | undefined;
   onChange: (value: T) => void;
+  // With a value, the control's own explicit save of it (a date's Clear); without, the save blur makes.
   commit: (...value: [T] | []) => Promise<boolean>;
 }
 
@@ -24,7 +26,8 @@ interface InlineFieldProps<T> {
   saveOn?: InlineSaveOn;
   equals?: (a: T, b: T) => boolean;
   // The client's own check of a value, run as the user edits one that shows an error, so the error goes as soon as
-  // the value is fixed (or changes to the new reason). Without it, any edit clears the error.
+  // the value is fixed (or changes to the new reason), and on Enter, which then keeps the field. Without it, any edit
+  // clears the error.
   check?: (value: T) => string | null;
   error?: string;
   id?: string;
@@ -39,6 +42,22 @@ interface InlineFieldProps<T> {
   children: (control: InlineFieldControl<T>) => ReactNode;
 }
 
+// The value as typed, and the saved value it was typed over.
+interface Draft<T> {
+  value: T;
+  base: T;
+}
+
+// One value edited in place. What each state does on each event, so a newer saved value is never written over and
+// typed text never dropped without the user's own word (Enter, an edit, Escape, Discard):
+// - Typing: Enter, blur, leaving and hiding the app save it; Escape reverts; closing the tab asks.
+// - Invalid, or its save failed: it stays as typed with the reason. Enter and blur try again, Enter keeps the field when
+//   the client's check refuses it; leaving tries, then asks. A save that got no answer (offline) goes again once the
+//   app is back online and the value has been read afresh.
+// - Typed over a value that has changed since (a copy kept from a closed page, or a refetch bringing another device's
+//   or an undo's change under a draft): it shows unsaved with why. Blur, leaving and hiding send nothing (leaving asks,
+//   Discard drops it); Enter, or editing it, saves it over the change; Escape takes the newer value.
+// - A refetch that brings the very value typed settles it.
 export function InlineField<T>({
   value,
   onSave,
@@ -56,7 +75,7 @@ export function InlineField<T>({
   const ownId = useId();
   const controlId = id ?? ownId;
   const errorId = `${controlId}-error`;
-  const [draft, setDraftState] = useState<{ value: T } | null>(null);
+  const [draft, setDraftState] = useState<Draft<T> | null>(null);
   // The field's own verdict on the shown value; null leaves it to the `error` from outside (a page's check on Save),
   // until the user edits the value or a new outside error arrives.
   const [own, setOwn] = useState<{ error: string | null } | null>(null);
@@ -65,25 +84,34 @@ export function InlineField<T>({
     setSeenOutside(outsideError);
     setOwn(null);
   }
-  const error = own ? own.error : (outsideError ?? null);
   const setError = (next: string | null) => setOwn({ error: next });
   // The draft as last typed, the value being saved and the one newer value waiting behind it. Handlers read them before a render catches up.
-  const latest = useRef<{ value: T } | null>(null);
+  const latest = useRef<Draft<T> | null>(null);
   const saving = useRef<{ value: T } | null>(null);
   const queued = useRef<{ value: T } | null>(null);
   const sent = useRef<Promise<boolean>>(Promise.resolve(true));
   const savedValue = useRef(value);
   savedValue.current = value;
-  // Set while the draft is a kept copy typed over a value that changed since: only the user may save it over that
-  // change (Enter or blur), so leaving asks and hiding sends nothing. Holds the value it was typed over.
-  const conflict = useRef<{ base: T } | null>(null);
+  // Set while the last save of the draft got no answer, so it goes again once the app is back online.
+  const unanswered = useRef(false);
 
-  function setDraft(next: { value: T } | null) {
+  // The saved value moved under the draft while no save of it was out: the change is someone else's, not this save's
+  // answer. Every change of `saving` comes with a state update, so a render reads it as current.
+  const overNewer = () => latest.current !== null && saving.current === null && !equals(latest.current.base, savedValue.current);
+  const conflicted = draft !== null && saving.current === null && !equals(draft.base, value);
+  const error = conflicted ? changedSince : own ? own.error : (outsideError ?? null);
+
+  function setDraft(next: Draft<T> | null) {
     latest.current = next;
     setDraftState(next);
     if (next) return;
-    conflict.current = null;
+    unanswered.current = false;
     if (copyKey) releaseDraftCopy(copyKey);
+  }
+
+  // The user's own word on the draft: it is typed over the value saved now, whatever changed since.
+  function adopt(next: T) {
+    setDraft({ value: next, base: savedValue.current });
   }
 
   // One save at a time: a change made while one is out waits and goes after it, so the last thing the user chose is what ends up saved.
@@ -105,12 +133,15 @@ export function InlineField<T>({
   async function send(next: T): Promise<boolean> {
     saving.current = { value: next };
     let failure: string | null;
+    let transient = false;
     try {
       failure = await onSave(next);
     } catch (thrown) {
       failure = errorMessage(thrown);
+      transient = isTransient(thrown);
     }
     saving.current = null;
+    unanswered.current = transient;
     const following = queued.current;
     queued.current = null;
     if (following) {
@@ -123,7 +154,11 @@ export function InlineField<T>({
       return true;
     }
     setError(failure);
-    if (!failure && latest.current && equals(latest.current.value, next)) setDraft(null);
+    if (!failure && latest.current) {
+      // Typed on while it saved: what is left is typed over the value just saved.
+      if (equals(latest.current.value, next)) setDraft(null);
+      else setDraft({ value: latest.current.value, base: next });
+    }
     return failure === null;
   }
 
@@ -138,36 +173,33 @@ export function InlineField<T>({
   useEffect(() => settle(value), [value]);
 
   function commit(...given: [T] | []): Promise<boolean> {
-    conflict.current = null;
-    if (given.length === 1) setDraft({ value: given[0] });
+    if (given.length === 1) adopt(given[0]);
+    else if (overNewer()) return Promise.resolve(false);
     return latest.current ? save(latest.current.value) : Promise.resolve(true);
   }
 
   function onChange(next: T) {
-    setDraft({ value: next });
+    adopt(next);
+    unanswered.current = false;
     if (error !== null) setError(check ? check(next) : null);
     if (saveOn === "change") void save(next);
   }
 
   // A choice saves as it is made; a typed value waits for Enter or blur, so it is what a page left too soon would lose.
   const unsaved = () => saveOn === "commit" && latest.current !== null && !equals(latest.current.value, savedValue.current);
-  useUnsavedDraft({ unsaved, save: () => (conflict.current ? Promise.resolve(false) : commit()) });
+  useUnsavedDraft({ unsaved, save: () => commit() });
 
   // The guard saves the value as the page hides; the copy covers a page closed before that save lands.
   const keepCopy = useEffectEvent(() => {
-    if (copyKey && latest.current && unsaved()) {
-      keepDraftCopy(copyKey, { value: latest.current.value, base: conflict.current ? conflict.current.base : savedValue.current });
-    }
+    if (copyKey && latest.current && unsaved()) keepDraftCopy(copyKey, latest.current);
   });
   // A copy left by a closed page: saved meanwhile, it goes; typed over the value still saved, its save goes again;
   // typed over a value changed since, it shows unsaved with why, for the user to save or Escape.
   const restoreCopy = useEffectEvent(() => {
     const kept = copyKey ? takeDraftCopy<T>(copyKey) : null;
     if (!kept || equals(kept.value, value)) return;
-    setDraft({ value: kept.value });
-    if (equals(kept.base, value)) return void save(kept.value);
-    conflict.current = { base: kept.base };
-    setError(changedSince);
+    setDraft(kept);
+    if (equals(kept.base, value)) void save(kept.value);
   });
   const restored = useRef(false);
   const current = copy?.current ?? false;
@@ -188,6 +220,16 @@ export function InlineField<T>({
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [copyKey]);
 
+  // The read after a reconnect has brought the value as the server holds it, so a draft that changed nowhere since is
+  // safe to send again; one typed over a change shows that instead.
+  const reconnects = useReadAfterReconnect();
+  const resend = useEffectEvent(() => {
+    if (unanswered.current && latest.current && !overNewer()) void save(latest.current.value);
+  });
+  useEffect(() => {
+    if (reconnects > 0) resend();
+  }, [reconnects]);
+
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     // Safari ends a composition's keydown with keyCode 229 and isComposing already false.
     if (saveOn === "change" || event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -201,6 +243,12 @@ export function InlineField<T>({
     const multiline = (event.target instanceof HTMLTextAreaElement && !event.defaultPrevented) || event.target.isContentEditable;
     if (multiline && !(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
+    if (latest.current) {
+      adopt(latest.current.value);
+      // A value the client refuses keeps the field, with why, so it can be fixed at once.
+      const refusal = check?.(latest.current.value) ?? null;
+      if (refusal) return setError(refusal);
+    }
     event.target.blur();
   }
 

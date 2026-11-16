@@ -44,8 +44,9 @@ export function useOptionListDraft(definition: OptionListDefinition) {
   const rows = pending.reduce<OptionRow[]>((current, edit) => edit.preview(current), list.data ?? []);
   const saved = rows.filter((row) => !row.adding);
 
-  // A save resolves with its answer in the cache, so the next save builds on the list as the server holds it.
-  function enqueue(preview: Pending["preview"], send: (options: Option[]) => Promise<unknown>): Promise<string | null> {
+  // A save resolves with its answer in the cache, so the next save builds on the list as the server holds it. It
+  // rejects with its failure, for the caller to show: an edit made in place shows it at its control.
+  function enqueue(preview: Pending["preview"], send: (options: Option[]) => Promise<unknown>): Promise<void> {
     nextKey.current += 1;
     const key = nextKey.current;
     setPending((current) => [...current, { key, preview }]);
@@ -53,24 +54,26 @@ export function useOptionListDraft(definition: OptionListDefinition) {
     const done = queue.current.then(async () => {
       try {
         await send(queryClient.getQueryData<Option[]>(optionListKey(definition)) ?? []);
-        return null;
-      } catch (failure) {
-        return errorMessage(failure);
       } finally {
         setPending((current) => current.filter((edit) => edit.key !== key));
       }
     });
-    queue.current = done;
+    queue.current = done.catch(() => {});
     return done;
   }
 
-  const report = (done: Promise<string | null>) => done.then((message) => message && setError(message));
+  // For an edit with no control of its own to show why it failed: the line under the list does.
+  const report = (done: Promise<string | null | void>) =>
+    done.then(
+      (message) => message && setError(message),
+      (failure: unknown) => setError(errorMessage(failure)),
+    );
 
   function update(id: string, edit: OptionEdit): Promise<string | null> {
     const apply = <O extends Option>(options: O[]) => options.map((option) => (option.id === id ? { ...option, ...edit } : option));
     const checked = parseOptionListSave(definition, toSave(apply(saved)));
     if (!checked.ok) return Promise.resolve(checked.message);
-    return enqueue(apply, (options) => saveList.mutateAsync(toSave(apply(options))));
+    return enqueue(apply, (options) => saveList.mutateAsync(toSave(apply(options)))).then(() => null);
   }
 
   function move({ active, over }: DragEndEvent) {
@@ -112,6 +115,9 @@ export function useOptionListDraft(definition: OptionListDefinition) {
     return enqueue(
       (current) => [...current, row],
       () => addOption.mutateAsync(name.value),
+    ).then(
+      () => null,
+      (failure: unknown) => errorMessage(failure),
     );
   }
 

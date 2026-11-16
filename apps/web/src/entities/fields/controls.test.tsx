@@ -5,6 +5,7 @@ import { expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { EntityInlineField } from "../EntityInlineField";
 import { DateControl, EmailControl, PhoneControl, TextControl, UrlControl } from "./controls";
+import { WithQueries } from "../../test-queries";
 
 const noop = () => {};
 
@@ -90,6 +91,7 @@ test("clearing a date in place saves at once", async () => {
     <TooltipProvider>
       <EntityInlineField type={{ slug: "jobs" } as EntityType} id="applied" field={{ ...applied, time: true }} value="2026-11-01T09:00:00.000Z" onSave={onSave} />
     </TooltipProvider>,
+    { wrapper: WithQueries },
   );
 
   fireEvent.click(screen.getByRole("button", { name: "Clear Applied" }));

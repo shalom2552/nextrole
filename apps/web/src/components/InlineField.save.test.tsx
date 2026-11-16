@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { InlineField } from "./InlineField";
+import { WithQueries } from "../test-queries";
 
 function deferred() {
   let resolve!: () => void;
@@ -37,7 +38,7 @@ test("a second change made while the first saves goes after it, so the last choi
     saved.push(next);
     return saved.length === 1 ? first.promise : Promise.resolve();
   });
-  render(<Harness initial={false} onSave={onSave} />);
+  render(<Harness initial={false} onSave={onSave} />, { wrapper: WithQueries });
 
   fireEvent.click(box());
   fireEvent.click(box());
@@ -69,7 +70,7 @@ function TextHarness({ saved, gate }: { saved: string[]; gate: Promise<void> }) 
 test("changes made while one saves send only the newest after it", async () => {
   const first = deferred();
   const saved: string[] = [];
-  render(<TextHarness saved={saved} gate={first.promise} />);
+  render(<TextHarness saved={saved} gate={first.promise} />, { wrapper: WithQueries });
   const input = screen.getByRole("textbox", { name: "Name" });
 
   fireEvent.change(input, { target: { value: "b" } });
@@ -90,7 +91,7 @@ function Settled({ refetched }: { refetched: string }) {
 }
 
 test("a save that failed but went through settles once a refetch brings the same value: its error goes", async () => {
-  const { rerender } = render(<Settled refetched="Acme" />);
+  const { rerender } = render(<Settled refetched="Acme" />, { wrapper: WithQueries });
   const input = screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement;
   fireEvent.change(input, { target: { value: "Acme Inc" } });
   fireEvent.blur(input);

@@ -37,16 +37,16 @@ test("a save refused in the middle of the queue drops only its own edit, and the
   const { result } = renderHook(() => useOptionListDraft(paletteList), { wrapper });
   await waitFor(() => expect(result.current.rows).toHaveLength(3));
 
-  let outcomes: (string | null)[] = [];
+  let outcomes: PromiseSettledResult<string | null>[] = [];
   await act(async () => {
-    outcomes = await Promise.all([
+    outcomes = await Promise.allSettled([
       result.current.update(idOf(0), { name: "Ash" }),
       result.current.update(idOf(1), { name: "Rose" }),
       result.current.update(idOf(2), { name: "Navy" }),
     ]);
   });
 
-  expect(outcomes).toEqual([null, expect.any(String), null]);
+  expect(outcomes.map((outcome) => outcome.status)).toEqual(["fulfilled", "rejected", "fulfilled"]);
   expect(result.current.rows.map((row) => row.name)).toEqual(["Ash", "Red", "Navy"]);
   expect(api.saves.map((save) => save.body.options.map((option) => option.name))).toEqual([
     ["Ash", "Red", "Blue"],

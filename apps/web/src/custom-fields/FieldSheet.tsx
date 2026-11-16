@@ -17,7 +17,6 @@ import { SwitchRow } from "../components/SwitchRow";
 import { FieldSettings } from "./FieldSettings";
 import { kindChoices } from "./KindFields";
 import { builtInTypeLabel, listTitles } from "./kind-labels";
-import { errorMessage } from "../api/client";
 import { listPagePath } from "../option-lists/paths";
 
 
@@ -30,20 +29,17 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
   const typeId = useId();
 
   // A setting that can drop values is always checked first, whatever the cached count says; when it would, the sheet pushes the outcomes view and saves nothing yet.
+  // Each control saves in place (`InlineField`), which shows a failure at the control.
   async function save(setting: Record<string, unknown>): Promise<string | null> {
-    try {
-      if (dropsValues(setting) && stack) {
-        const lost = await previewCustomField(field.id, setting);
-        if (lost.length > 0) {
-          stack.push({ title: `Change ${field.label}`, content: <ConvertView type={type} fieldId={field.id} fixed={setting} /> });
-          return null;
-        }
+    if (dropsValues(setting) && stack) {
+      const lost = await previewCustomField(field.id, setting);
+      if (lost.length > 0) {
+        stack.push({ title: `Change ${field.label}`, content: <ConvertView type={type} fieldId={field.id} fixed={setting} /> });
+        return null;
       }
-      await patch.mutateAsync({ id: field.id, patch: setting });
-      return null;
-    } catch (failure) {
-      return errorMessage(failure);
     }
+    await patch.mutateAsync({ id: field.id, patch: setting });
+    return null;
   }
 
   // Select needs a list and Relation a target first. Any other type saves at once unless values would clear (or the check fails), then the view shows.
@@ -52,12 +48,8 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
       // A failed check opens the view anyway: it checks again and shows why it failed.
       const lost = await previewCustomField(field.id, { kind }).catch(() => null);
       if (lost?.length === 0) {
-        try {
-          await patch.mutateAsync({ id: field.id, patch: { kind } });
-          return null;
-        } catch (failure) {
-          return errorMessage(failure);
-        }
+        await patch.mutateAsync({ id: field.id, patch: { kind } });
+        return null;
       }
     }
     stack?.push({ title: "Change type", content: <ConvertView type={type} fieldId={field.id} kind={kind} /> });

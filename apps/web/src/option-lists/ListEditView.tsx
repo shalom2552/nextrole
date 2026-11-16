@@ -4,19 +4,14 @@ import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { useListDefinition, useUpdateList } from "./api";
 import { OptionListDialogView } from "./OptionListEditor";
-import { errorMessage } from "../api/client";
 
 export function ListTitleField({ listRef }: { listRef: OptionListRef }) {
   const definition = useListDefinition(listRef);
   const update = useUpdateList();
 
   async function rename(next: string): Promise<string | null> {
-    try {
-      await update.mutateAsync({ id: listRef, patch: { title: next } });
-      return null;
-    } catch (failure) {
-      return errorMessage(failure);
-    }
+    await update.mutateAsync({ id: listRef, patch: { title: next } });
+    return null;
   }
 
   return (

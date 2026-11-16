@@ -38,15 +38,20 @@ interface EntityInlineFieldProps {
 
 export function EntityInlineField({ type, id, recordId, current = false, related, field, value, placeholder, error, onSave }: EntityInlineFieldProps) {
   const { Control, saveOn, equals } = webKindPart(field);
+  // What a value of this field looks like. A field whose type, list or target changed since holds values of another
+  // shape: a draft or a kept copy of the old one is no value for the new control, and the change itself rewrote the
+  // values it holds (after showing what it would clear), so the old draft goes with it.
+  const shape = [field.kind, field.list, field.target, field.several && "several"].filter(Boolean).join(":");
   return (
     <InlineField
+      key={shape}
       id={id}
       value={value}
       saveOn={saveOn}
       equals={equals}
       check={(next) => checkEntityField(type, field, next)}
       error={error}
-      copy={recordId ? { key: recordCopyPrefix(type, recordId) + field.key, current } : undefined}
+      copy={recordId ? { key: `${recordCopyPrefix(type, recordId)}${field.key}/${shape}`, current } : undefined}
       onSave={(next) => onSave(field, next)}
     >
       {(control) => (

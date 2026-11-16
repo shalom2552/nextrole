@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { InlineField, type InlineSaveOn } from "./InlineField";
+import { WithQueries } from "../test-queries";
 
 function Harness({
   initial = "Acme",
@@ -62,7 +63,7 @@ function type(text: string) {
 
 test("Enter saves the typed value and leaves the field", async () => {
   const onSave = vi.fn();
-  render(<Harness onSave={onSave} />);
+  render(<Harness onSave={onSave} />, { wrapper: WithQueries });
 
   type("Globex");
   expect(onSave).not.toHaveBeenCalled();
@@ -76,7 +77,7 @@ test("Enter saves the typed value and leaves the field", async () => {
 
 test("leaving the field saves it", async () => {
   const onSave = vi.fn();
-  render(<Harness onSave={onSave} />);
+  render(<Harness onSave={onSave} />, { wrapper: WithQueries });
 
   type("Globex");
   fireEvent.blur(nameBox(), { relatedTarget: screen.getByRole("button", { name: "Elsewhere" }) });
@@ -86,7 +87,7 @@ test("leaving the field saves it", async () => {
 
 test("Escape puts the saved value back and saves nothing", async () => {
   const onSave = vi.fn();
-  render(<Harness onSave={onSave} />);
+  render(<Harness onSave={onSave} />, { wrapper: WithQueries });
 
   type("Globex");
   fireEvent.keyDown(nameBox(), { key: "Escape" });
@@ -99,7 +100,7 @@ test("Escape puts the saved value back and saves nothing", async () => {
 
 test("leaving it unchanged saves nothing", async () => {
   const onSave = vi.fn();
-  render(<Harness onSave={onSave} />);
+  render(<Harness onSave={onSave} />, { wrapper: WithQueries });
 
   type("Acme");
   fireEvent.keyDown(nameBox(), { key: "Enter" });
@@ -110,7 +111,7 @@ test("leaving it unchanged saves nothing", async () => {
 
 test("an invalid value shows why at the field, keeps the draft and saves nothing", async () => {
   const onSave = vi.fn();
-  render(<Harness onSave={onSave} reject={(value) => (value === "" ? "Name is required." : null)} />);
+  render(<Harness onSave={onSave} reject={(value) => (value === "" ? "Name is required." : null)} />, { wrapper: WithQueries });
 
   type("");
   fireEvent.keyDown(nameBox(), { key: "Enter" });
@@ -128,7 +129,7 @@ test("an invalid value shows why at the field, keeps the draft and saves nothing
 
 test("with a check, the error follows the edits: it stays while the value is still wrong and goes once fixed", async () => {
   const rule = (value: string) => (value.includes("@") ? null : "Must have an @.");
-  render(<Harness reject={rule} check={rule} />);
+  render(<Harness reject={rule} check={rule} />, { wrapper: WithQueries });
 
   type("ada");
   fireEvent.keyDown(nameBox(), { key: "Enter" });
@@ -144,7 +145,7 @@ test("with a check, the error follows the edits: it stays while the value is sti
 });
 
 test("leaving an invalid value keeps it as typed, with its reason", async () => {
-  render(<Harness reject={() => "Not that one."} />);
+  render(<Harness reject={() => "Not that one."} />, { wrapper: WithQueries });
 
   type("Globex");
   fireEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
@@ -155,7 +156,7 @@ test("leaving an invalid value keeps it as typed, with its reason", async () => 
 });
 
 test("Escape after an invalid value clears the error with the draft", async () => {
-  render(<Harness reject={() => "Not that one."} />);
+  render(<Harness reject={() => "Not that one."} />, { wrapper: WithQueries });
 
   type("Globex");
   fireEvent.keyDown(nameBox(), { key: "Enter" });
@@ -168,7 +169,7 @@ test("Escape after an invalid value clears the error with the draft", async () =
 
 test("in multi-line text Enter is a new line and Ctrl+Enter saves", async () => {
   const onSave = vi.fn();
-  render(<Harness multiline onSave={onSave} />);
+  render(<Harness multiline onSave={onSave} />, { wrapper: WithQueries });
 
   type("Line one");
   fireEvent.keyDown(nameBox(), { key: "Enter" });
@@ -181,7 +182,7 @@ test("in multi-line text Enter is a new line and Ctrl+Enter saves", async () => 
 
 test("a field that saves on change saves every change at once", async () => {
   const onSave = vi.fn();
-  render(<Harness saveOn="change" onSave={onSave} />);
+  render(<Harness saveOn="change" onSave={onSave} />, { wrapper: WithQueries });
 
   type("Globex");
 
@@ -189,10 +190,76 @@ test("a field that saves on change saves every change at once", async () => {
 });
 
 test("while it holds a draft the field is marked as editing, so a dialog leaves Escape to it", () => {
-  render(<Harness />);
+  render(<Harness />, { wrapper: WithQueries });
   const field = nameBox().closest("[data-slot='inline-field']") as HTMLElement;
 
   expect(field.hasAttribute("data-editing")).toBe(false);
   type("Globex");
   expect(field.hasAttribute("data-editing")).toBe(true);
+});
+
+test("Enter on a value the check refuses keeps the field, with why, and saves nothing", async () => {
+  const onSave = vi.fn();
+  const rule = (value: string) => (value.includes("@") ? null : "Must have an @.");
+  render(<Harness onSave={onSave} reject={rule} check={rule} />, { wrapper: WithQueries });
+
+  type("ada");
+  fireEvent.keyDown(nameBox(), { key: "Enter" });
+
+  expect((await screen.findByRole("alert")).textContent).toBe("Must have an @.");
+  expect(document.activeElement).toBe(nameBox());
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+// The saved value comes from outside, as a refetch brings it.
+function Saved({ value, onSave }: { value: string; onSave: (value: string) => string | null }) {
+  return (
+    <>
+      <InlineField value={value} onSave={onSave}>
+        {(field) => (
+          <input aria-label="Name" aria-describedby={field.describedBy} value={field.value} onChange={(event) => field.onChange(event.target.value)} />
+        )}
+      </InlineField>
+      <button type="button">Elsewhere</button>
+    </>
+  );
+}
+
+test("a draft whose saved value changes under it is not saved over that change by blur; Enter saves it", async () => {
+  const onSave = vi.fn((_value: string): string | null => "Not saved.");
+  const { rerender } = render(<Saved value="Acme" onSave={onSave} />, { wrapper: WithQueries });
+  type("Acme Labs");
+  fireEvent.keyDown(nameBox(), { key: "Enter" });
+  const failed = (await screen.findByRole("alert")).textContent;
+  onSave.mockClear();
+  onSave.mockReturnValue(null);
+
+  rerender(<Saved value="Acme Inc" onSave={onSave} />);
+  expect(screen.getByRole("alert").textContent).not.toBe(failed);
+  nameBox().focus();
+  fireEvent.blur(nameBox(), { relatedTarget: screen.getByRole("button", { name: "Elsewhere" }) });
+  await Promise.resolve();
+  expect(onSave).not.toHaveBeenCalled();
+  expect(nameBox().value).toBe("Acme Labs");
+
+  nameBox().focus();
+  fireEvent.keyDown(nameBox(), { key: "Enter" });
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith("Acme Labs"));
+});
+
+test("a refetch that brings back the value a draft was typed over takes the change away again: blur saves it", async () => {
+  const onSave = vi.fn((_value: string): string | null => "Not saved.");
+  const { rerender } = render(<Saved value="Acme" onSave={onSave} />, { wrapper: WithQueries });
+  type("Acme Labs");
+  fireEvent.keyDown(nameBox(), { key: "Enter" });
+  await screen.findByRole("alert");
+  rerender(<Saved value="Acme Inc" onSave={onSave} />);
+  onSave.mockClear();
+  onSave.mockReturnValue(null);
+
+  rerender(<Saved value="Acme" onSave={onSave} />);
+  nameBox().focus();
+  fireEvent.blur(nameBox());
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith("Acme Labs"));
 });

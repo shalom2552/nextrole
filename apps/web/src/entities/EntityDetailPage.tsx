@@ -9,7 +9,7 @@ import { bothLoaded, isGone, loadFailure } from "../api/query-client";
 import { MentionedInSection } from "../mentions/MentionedInSection";
 import { fieldsPagePath } from "../option-lists/paths";
 import { useResolvedType } from "../custom-fields/api";
-import { useEntity } from "./api";
+import { useEntity, useEntityReadSincePageOpened } from "./api";
 import { useSaveEntityField } from "./EntityInlineField";
 import { EntityRecordSkeleton, EntityRecordView } from "./EntityRecordView";
 import { listParent } from "./paths";
@@ -22,6 +22,7 @@ export function EntityDetailPage({ type: builtIn, icon, related }: { type: Entit
   const { type, fields } = useResolvedType(builtIn);
   const { id } = useParams({ strict: false }) as { id: string };
   const query = useEntity(type, id);
+  const current = useEntityReadSincePageOpened(type, id);
   const entity = bothLoaded(query, fields);
   const failure = loadFailure(entity);
   const record = entity.data;
@@ -35,7 +36,7 @@ export function EntityDetailPage({ type: builtIn, icon, related }: { type: Entit
   }
   if (!record) return <EntityRecordSkeleton type={type} icon={icon} />;
 
-  return <RecordPage key={record.id} type={type} icon={icon} record={record} current={query.isFetchedAfterMount && query.isSuccess} related={related} />;
+  return <RecordPage key={record.id} type={type} icon={icon} record={record} current={current} related={related} />;
 }
 
 function missingTitle(type: EntityType, error: Error) {

@@ -263,12 +263,12 @@ Date: 2026-11-16 · Status: fixed
 - Fix: `holdTargets` counts the targets it holds and refuses with "Something it points at was deleted since." before writing.
 
 ## B53 A value brought back from a closed page over a newer value was saved over it by leaving or hiding the app
-Date: 2026-11-16 · Status: fixed
+Date: 2026-11-16 · Status: reopened
 - Cause: the restored copy showed "changed since" but was an ordinary draft, so the shell guard saved it on leaving and on hide.
 - Fix: such a draft cannot save itself until Enter or blur, and the copy it keeps on hide holds the value it was typed over (`conflict` in `apps/web/src/components/InlineField.tsx`).
 
 ## B54 A value kept by a closed page could be saved over a newer value when its record showed from the cache first
-Date: 2026-11-16 · Status: fixed
+Date: 2026-11-16 · Status: reopened
 - Cause: the field compared the copy with the value it mounted with, which a cached record shows before its refetch.
 - Fix: a copy is compared only once the record was read since the page opened (`isFetchedAfterMount`, `copy.current` on `InlineField`).
 
@@ -336,3 +336,23 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: jsonb refuses a lone UTF-16 surrogate (22P02), and only NUL was cleaned (bugs B10).
 - Fix: `storableText` (`packages/shared/src/parse.ts`, formerly `withoutNul`) also turns a lone half into U+FFFD, for every text input and every string in a rich text document.
+
+## B68 A value brought back over a newer one was saved over it once the user focused it and then left, or switched apps
+Date: 2026-11-16 · Status: fixed
+- Cause: only the guard's save was held back; any blur saved, and a browser blurs the focused field as the tab or app loses focus. A draft whose saved value a refetch changed under it (an edit elsewhere, an undo) was not held back at all. Third fix of this path (bugs B53).
+- Fix: one state table in `InlineField`: a draft keeps the value it was typed over, and while that differs from the saved one only Enter or an edit saves it; blur, leaving and hiding send nothing, leaving asks.
+
+## B69 A value kept by a closed page could still be compared with a save's answer instead of the record read afresh
+Date: 2026-11-16 · Status: fixed
+- Cause: `isFetchedAfterMount` counts any cache write, so saving another field before the record's read landed let the copy be compared with cached values (bugs B54).
+- Fix: `useReadSinceMount` (`apps/web/src/api/query-client.ts`) waits for a read the server answered; a cache write is no read.
+
+## B70 After reconnecting, fields whose save failed offline still said "You're offline" and nothing saved them
+Date: 2026-11-16 · Status: fixed
+- Cause: a failed save stayed failed until the user pressed Enter again; some screens turned the failure into words before `InlineField` saw it, so it could not tell offline from a refusal.
+- Fix: a save that got no answer goes again once the browser is online and every query on screen was read again (`useReadAfterReconnect`), unless the value changed meanwhile; `onSave` lets failures throw (`FieldSheet`, `ListEditView`, `useOptionListDraft`).
+
+## B71 A value kept while its field had another type could come back into the new control
+Date: 2026-11-16 · Status: fixed
+- Cause: a copy's key named only the record and field, and a live draft outlived a type change.
+- Fix: the key and the field's React key name its type, list, target and several (`EntityInlineField`).
