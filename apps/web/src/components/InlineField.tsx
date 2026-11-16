@@ -94,6 +94,8 @@ export function InlineField<T>({
   savedValue.current = value;
   // Set while the last save of the draft got no answer, so it goes again once the app is back online.
   const unanswered = useRef(false);
+  // Set once a copy kept by a closed page is dealt with: weighed when the record was read, or dropped by an edit before.
+  const restored = useRef(false);
 
   // The saved value moved under the draft while no save of it was out: the change is someone else's, not this save's
   // answer. Every change of `saving` comes with a state update, so a render reads it as current.
@@ -109,8 +111,13 @@ export function InlineField<T>({
     if (copyKey) releaseDraftCopy(copyKey);
   }
 
-  // The user's own word on the draft: it is typed over the value saved now, whatever changed since.
+  // The user's own word on the draft: it is typed over the value saved now, whatever changed since. Given before the
+  // record came back, it is their latest word over a copy kept by a closed page too, which goes unseen.
   function adopt(next: T) {
+    if (!restored.current) {
+      restored.current = true;
+      if (copyKey) takeDraftCopy(copyKey);
+    }
     setDraft({ value: next, base: savedValue.current });
   }
 
@@ -201,13 +208,11 @@ export function InlineField<T>({
     setDraft(kept);
     if (equals(kept.base, value)) void save(kept.value);
   });
-  const restored = useRef(false);
   const current = copy?.current ?? false;
   useEffect(() => {
     if (!current || restored.current) return;
     restored.current = true;
-    // A value typed before the record came back is the user's latest word.
-    if (!latest.current) restoreCopy();
+    restoreCopy();
   }, [current]);
   useEffect(() => {
     if (!copyKey) return;

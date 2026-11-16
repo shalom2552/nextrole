@@ -416,3 +416,8 @@ Date: 2026-11-16 · Status: reopened
 Date: 2026-11-16 · Status: fixed
 - Cause: idle row actions were `visibility: hidden` until their row was hovered or focused, and a hidden button takes no focus, so focus could not go back to it (nor to a row's delete after a deleted row, bugs B82). Screen readers could not find them either.
 - Fix: idle row actions are `opacity: 0` (`row-idle:opacity-0`), focusable and named at rest; `row-idle` is declared after `row-rest` in `index.css` so it wins on an element with both.
+
+## B84 A value typed and saved before a record's read landed was replaced by an older copy kept from a closed page
+Date: 2026-11-16 · Status: fixed
+- Cause: `InlineField` skipped the kept copy only while a draft was open; once the save cleared it, the read brought the copy back over the saved value, shown as "changed since".
+- Fix: the field's first edit or commit before the read drops the copy unseen (`adopt`, `apps/web/src/components/InlineField.tsx`).

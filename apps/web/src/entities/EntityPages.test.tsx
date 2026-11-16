@@ -934,6 +934,45 @@ test("a kept value waits for the record read afresh, not for a save's answer put
   expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [website.id]: "https://acme.io" } }]);
 });
 
+test("a value typed and saved before the record's read lands is the user's word: a copy kept from a closed page does not come back over it", async () => {
+  await openAcme();
+  const record = api.records.organizations?.[0] as EntityRecord;
+  record.values = { ...record.values, name: "Acme Inc" };
+  fireEvent.click(listLink());
+  await screen.findByRole("link", { name: "Acme Inc" });
+  keptByAnotherPage("name", "Acme Labs", "Acme");
+  const all = fakeCustomFieldsApi([website, linkedinPage], api.fetch).fetch;
+  let release = () => {};
+  const reads = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let read = false;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url !== `/api/entities/organizations/${acme.id}` || init?.method !== "GET") return all(url, init);
+    await reads;
+    const response = await all(url, init);
+    read = true;
+    return response;
+  });
+
+  fireEvent.click(screen.getByRole("link", { name: "Acme Inc" }));
+  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  typeInto("Name", "Acme Two");
+  fireEvent.keyDown(box("Name"), { key: "Enter" });
+  await waitFor(() => expect(api.writes).toHaveLength(1));
+
+  release();
+  await waitFor(() => expect(read).toBe(true));
+  // TanStack tells the page of the read after a macrotask.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(box("Name").value).toBe("Acme Two");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(localStorage.length).toBe(0);
+  fireEvent.click(listLink());
+  expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
+  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Two" } }]);
+});
+
 test("a value kept while its field was of another type is not brought back into the new control", async () => {
   await openAcme();
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));
