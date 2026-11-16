@@ -15,7 +15,7 @@ import { useMemo } from "react";
 import { customFieldKindLabels } from "./kind-labels";
 import { dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
-import type { LoadingQuery } from "../api/query-client";
+import { allLoaded, type LoadingQuery } from "../api/query-client";
 import { customFieldsKey, entitiesKey, userListsKey } from "../api/keys";
 import { useListTitle } from "../option-lists/api";
 import { useUndoableMutation } from "../undo/undo";
@@ -48,9 +48,10 @@ export function useCustomFields(type: EntityType) {
   return useQuery(customFieldsOptions(type));
 }
 
-// Every custom field of every type; shares each type's cache with useCustomFields.
-export function useAllCustomFields(types: readonly EntityType[]): CustomFieldListing[] {
-  return useQueries({ queries: types.map(customFieldsOptions), combine: (results) => results.flatMap((result) => result.data ?? []) });
+// Every custom field of every type, as one load; shares each type's cache with useCustomFields.
+export function useAllCustomFields(types: readonly EntityType[]): LoadingQuery<CustomFieldListing[]> {
+  const all = useQueries({ queries: types.map(customFieldsOptions), combine: allLoaded });
+  return { ...all, data: all.data?.flat() };
 }
 
 // The type with its custom fields, and the load of those. Until they are in (or when they failed) the type has only its

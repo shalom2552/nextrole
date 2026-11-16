@@ -14,6 +14,8 @@ import { listUsage } from "./usage";
 import { useOptionListDraft } from "./use-option-list-draft";
 import { errorMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
+import { Loaded } from "../components/LoadError";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface ListSheetProps {
   listRef: OptionListRef | null;
@@ -50,7 +52,7 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
   const remove = useDeleteList();
   const custom = useAllCustomFields(entityTypes);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const users = listUsage(entityTypes, custom).get(listRef) ?? [];
+  const users = custom.data && (listUsage(entityTypes, custom.data).get(listRef) ?? []);
 
   async function erase() {
     setRefusal(null);
@@ -73,12 +75,22 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
     <DialogViewBody footer={footer} note={refusal && <ErrorText>{refusal}</ErrorText>}>
       <div className="flex flex-col gap-cards">
         <OptionsCard draft={draft} />
-        <TitledCard title="Used by" level={3} count={users.length} flush>
-          {users.length > 0 ? (
-            <LinkRowList rows={users.map((user) => ({ key: `${user.group}/${user.label}`, to: user.to, label: user.label, note: user.group }))} />
-          ) : (
-            <p className="px-card py-option-row-y text-body text-muted-foreground">Not used by any field.</p>
-          )}
+        <TitledCard title="Used by" level={3} count={users?.length} flush>
+          <Loaded
+            query={custom}
+            title="Couldn't load fields"
+            inline
+            className="px-card py-option-row-y"
+            loading={<Skeleton role="status" aria-label="Loading" className="mx-card my-option-row-y h-loading-row" />}
+          >
+            {() =>
+              users && users.length > 0 ? (
+                <LinkRowList rows={users.map((user) => ({ key: `${user.group}/${user.label}`, to: user.to, label: user.label, note: user.group }))} />
+              ) : (
+                <p className="px-card py-option-row-y text-body text-muted-foreground">Not used by any field.</p>
+              )
+            }
+          </Loaded>
         </TitledCard>
       </div>
     </DialogViewBody>

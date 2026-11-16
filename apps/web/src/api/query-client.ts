@@ -25,7 +25,7 @@ export function createQueryClient(): QueryClient {
   });
 }
 
-export type LoadingQuery<T = unknown> = Pick<UseQueryResult<T>, "data" | "error" | "isFetching" | "refetch">;
+export type LoadingQuery<T = unknown> = Pick<UseQueryResult<T>, "data" | "error" | "isFetching"> & { refetch: () => Promise<unknown> };
 
 // A 404: what the query reads was deleted (elsewhere, or by an undo), so data cached for it is no longer worth showing.
 export const isGone = (error: unknown): boolean => error instanceof ApiError && error.status === 404;
@@ -40,14 +40,16 @@ export function loadFailure(query: Omit<LoadingQuery, "refetch">): Error | null 
 
 // Two loads a screen needs both of, as one: its data once both are in, either's failure, and Retry for both.
 export function bothLoaded<A, B>(main: LoadingQuery<A>, also: LoadingQuery<B>): LoadingQuery<A> {
+  return { ...allLoaded<unknown>([main, also]), data: also.data === undefined ? undefined : main.data };
+}
+
+// Several loads of one kind as one: every one's data once all are in.
+export function allLoaded<T>(queries: readonly LoadingQuery<T>[]): LoadingQuery<T[]> {
   return {
-    data: also.data === undefined ? undefined : main.data,
-    error: main.error ?? also.error,
-    isFetching: main.isFetching || also.isFetching,
-    refetch: async (options) => {
-      await also.refetch(options);
-      return main.refetch(options);
-    },
+    data: queries.every((query) => query.data !== undefined) ? queries.map((query) => query.data as T) : undefined,
+    error: queries.find((query) => query.error)?.error ?? null,
+    isFetching: queries.some((query) => query.isFetching),
+    refetch: () => Promise.all(queries.map((query) => query.refetch())),
   };
 }
 

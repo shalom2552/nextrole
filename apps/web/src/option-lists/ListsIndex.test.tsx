@@ -124,6 +124,18 @@ test("Used by lists each field as a row that opens it", async () => {
   expect(within(usedBy).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/fields/organizations/location", `/fields/organizations/${testId(900)}`]);
 });
 
+test("Used by says when the fields failed to load, rather than that no field uses the list", async () => {
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    url.startsWith("/api/custom-fields") ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 }) : custom.fetch(url, init),
+  );
+  await openLists("/fields/lists/locations");
+  const sheet = await screen.findByRole("dialog", { name: "Locations" });
+  const usedBy = within(sheet).getByRole("region", { name: /^Used by/ });
+
+  expect(await within(usedBy).findByRole("alert")).toBeDefined();
+  expect(within(usedBy).queryByText("Not used by any field.")).toBeNull();
+});
+
 test("a user list renames by pressing its name and shows in the title", async () => {
   await openLists(`/fields/lists/${stages}`);
   const sheet = await screen.findByRole("dialog", { name: "Stages" });
