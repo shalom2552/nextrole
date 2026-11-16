@@ -54,7 +54,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - ui and ui-catalog: in-place values keep an invalid draft at the field; leaving a record page saves what is being typed; `LoadError` `inline`.
 - gotchas: `mutate` callbacks skipped after unmount.
 
-## [2026-11-16] work | hardening pass: api review fix-ups
+## [2026-11-16] work | hardening pass: api review fix-ups and cleanup
 - bugs B29 to B32: Origin check without fetch metadata, value shapes, fill counts, constraint mapping by name.
-- engineering "Consistency": the `Refusal` and `updateChanged` lines say what the code does.
-- gotchas: value shapes after an undo; pg `query_timeout`.
+- engineering "Consistency": the `Refusal` and `updateChanged` lines say what the code does; `check` now also fails on import cycles, undeclared dependencies and floating promises.
+- gotchas: value shapes after an undo; pg `query_timeout`. ui-catalog: `HitRow`, `IconMark`, `FieldGoneView`, list parts.

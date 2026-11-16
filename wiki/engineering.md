@@ -41,7 +41,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 - Follow existing conventions before inventing new ones. (user)
 - Before writing a helper, component or class string, search for one that does it (ui-catalog, `packages/shared/src/parse.ts`, `apps/web/src/api/`); a second copy means extract, in the same change. Drift came from copies of the picker trigger, error lines and slug lookups (2026-11-15).
-- `check` guards this: Biome fails on unused imports, variables and parameters; `tokens.test.ts` on literal style values.
+- `check` guards this: Biome fails on unused imports, variables and parameters, import cycles, undeclared dependencies and floating promises; `tokens.test.ts` on literal style values.
 - A new code convention no tool enforces goes on this page when introduced; a UI one goes in [ui](ui.md). (user)
 - Code never cites the wiki: no decision IDs (D<n>) or wiki page names in comments. (user)
 - Tests sit next to the code they test, as `*.test.ts` or `*.test.tsx`.
