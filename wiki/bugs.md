@@ -286,3 +286,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: `loadFailure` answered "loading" while a refetch ran before it checked for a 404, and TanStack keeps the cached data with the error; a delete left the record's own query cached.
 - Fix: `loadFailure` decides gone first (`apps/web/src/api/query-client.ts`); `useDeleteEntity` drops the record's query once its page has left.
+
+## B58 Two saves of one record answered out of order could put the first field's old value back
+Date: 2026-11-16 · Status: fixed
+- Cause: each edit's answer replaced the cached record whole, so the older answer arriving last undid the newer one until a refetch worked.
+- Fix: an edit's answer gives only the values it sent (`cacheRecord`, `apps/web/src/entities/api.ts`).

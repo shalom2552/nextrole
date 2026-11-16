@@ -367,6 +367,39 @@ test("a value whose save went through stays shown as saved when the refetch afte
   expect(box("Name").value).toBe("Acme Labs");
 });
 
+test("two saves of one record answered out of order each keep their own value when the refetch after them fails", async () => {
+  await openAcme();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let saved = false;
+  let refetches = 0;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method !== "PATCH") {
+      if (!saved) return api.fetch(url, init);
+      refetches++;
+      return Response.json({ message: "The server is busy." }, { status: 500 });
+    }
+    saved = true;
+    const answer = await api.fetch(url, init);
+    if (String(init.body).includes("name")) await held;
+    return answer;
+  });
+
+  typeInto("Name", "Acme Labs");
+  fireEvent.keyDown(box("Name"), { key: "Enter" });
+  typeInto("Website", "https://acme.io");
+  fireEvent.keyDown(box("Website"), { key: "Enter" });
+  await waitFor(() => expect(refetches).toBeGreaterThan(0));
+  const beforeOlderAnswer = refetches;
+  release();
+  await waitFor(() => expect(refetches).toBeGreaterThan(beforeOlderAnswer));
+
+  expect(screen.getByRole("heading", { level: 1, name: "Acme Labs" })).toBeDefined();
+  expect(box("Website").value).toBe("acme.io");
+});
+
 test("a typed value saves on leaving the field", async () => {
   await openAcme();
 

@@ -40,10 +40,19 @@ export function useEntity(type: EntityType, id: string) {
 // each field's filled count, so they refetch too.
 export const entityWrites = [entitiesKey, customFieldsKey];
 
-// A record as written: the api answers a create or edit with the record as its GET reads it.
-function cacheRecord(queryClient: QueryClient, type: EntityType, record: EntityRecord) {
-  queryClient.setQueryData(recordKey(type, record.id), record);
-  putRow(queryClient, listKey(type), record, (a, b) => byTitle(entityTitle(type, a.values), entityTitle(type, b.values)) || (a.id < b.id ? -1 : 1));
+// A record as written: the api answers a create or edit with the record as its GET reads it. Two edits of one record
+// may answer out of order, so an edit's answer gives only the values it `sent`; the rest stay as cached, where a
+// later edit's answer may already be.
+function cacheRecord(queryClient: QueryClient, type: EntityType, record: EntityRecord, sent?: EntityValues) {
+  const onto = (cached: EntityRecord | undefined): EntityRecord => {
+    if (!cached || !sent) return record;
+    const values = { ...cached.values };
+    for (const key of Object.keys(sent)) values[key] = record.values[key];
+    return { ...record, values, related: { ...cached.related, ...record.related } };
+  };
+  queryClient.setQueryData<EntityRecord>(recordKey(type, record.id), onto);
+  const row = queryClient.getQueryData<EntityRecord[]>(listKey(type))?.find((cached) => cached.id === record.id);
+  putRow(queryClient, listKey(type), onto(row), (a, b) => byTitle(entityTitle(type, a.values), entityTitle(type, b.values)) || (a.id < b.id ? -1 : 1));
 }
 
 export function useCreateEntity(type: EntityType) {
@@ -59,7 +68,7 @@ export function useUpdateEntity(type: EntityType) {
     mutationFn: ({ id, values }: { id: string; values: EntityValues }) =>
       apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "PATCH", body: values }),
     toastLabel: () => null,
-    cache: (queryClient, record) => cacheRecord(queryClient, type, record),
+    cache: (queryClient, record, { values }) => cacheRecord(queryClient, type, record, values),
     refetch: entityWrites,
   });
 }
