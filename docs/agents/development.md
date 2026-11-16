@@ -58,6 +58,35 @@ Browser checks act on the live app and its real data. Undo only changes the scri
 
 To click through the app yourself, use the Playwright MCP servers in `.mcp.json`: `playwright-phone` (Pixel 7, touch) for phone checks, `playwright` for desktop (resize to 1440x900). Open `http://web:5173`; `127.0.0.1` and `localhost` reach the browser's own container, not the app. They need `web` running (`./start`) and join the `jobtracker_default` network. Same real-data and Undo rules as above.
 
+Working practice with those tools:
+
+- Load both sets in one `ToolSearch select:` call (navigate, evaluate, resize, take_screenshot, run_code_unsafe, console_messages, tabs of each). `playwright-phone` serves 360 and 412 wide (taps: `.tap()`), `playwright` serves 1440x900.
+- One `browser_run_code_unsafe` per scenario, doing every step and returning one JSON object, not many single calls. Start with `page.setDefaultTimeout(5000)` so a missed selector fails in seconds, not 30. `location` and `document` exist only inside `page.evaluate`.
+
+```js
+async (page) => {
+  page.setDefaultTimeout(5000);
+  await page.goto("http://web:5173/contacts");
+  await page.locator("main ul > li").first().waitFor();
+  return page.evaluate(() => ({ query: location.search, rows: document.querySelectorAll("main ul > li").length }));
+}
+```
+
+- Close stray tabs first (`browser_tabs`, action `close`): a record's website link opens one, and a background tab never finishes popover exit animations, so a dialog locator times out.
+- Read the DOM and computed styles first (`getComputedStyle`, `getBoundingClientRect`); take a screenshot only when layout itself is the question. Leave out `filename`: other paths are refused.
+- Two buttons with one accessible name on a screen break locators; keep names unique.
+
+Changing data for a live check goes through the api, which `web` does not publish. Run these from the repo root (undo each change with the last line; `{}` is needed there, since the api refuses an empty JSON body):
+
+```sh
+api() { docker compose exec -T api node -e 'fetch("http://127.0.0.1:3000"+process.argv[2],{method:process.argv[1],headers:{"content-type":"application/json"},body:process.argv[3]}).then(async r=>console.log(r.status,await r.text()))' "$@"; }
+api POST /api/custom-fields '{"entityType":"contacts","label":"Tmp","kind":"list","list":{"new":"Tmp list"},"several":false}'   # data.id is the field id, data.list its list id
+api POST /api/option-lists/<list id> '{"name":"Alpha"}'   # data.id is the option id
+api PATCH /api/entities/contacts/<record id> '{"<field id>":"<option id>"}'   # custom values sit at the top level, keyed by field id
+api POST /api/views '{"entityType":"contacts","name":"Tmp view","state":{"search":"tmp"}}'   # state keys left out take their defaults
+api POST /api/changes/undo-latest '{}'
+```
+
 ## Entity types
 
 - One registry describes every entity type (decisions D11): `entityTypes` in `packages/shared/src/registry.ts`, each entry made with `defineEntityType`. `@jobtracker/shared` is TypeScript source, no build step; api and web import it directly.
