@@ -113,6 +113,10 @@ test("a write outlives the page that sent it, as long as its body fits the brows
 test("a keepalive body counts against the budget until its answer has been read", async () => {
   const sent: RequestInit[] = [];
   let finish = () => {};
+  let reading = () => {};
+  const read = new Promise<void>((resolve) => {
+    reading = resolve;
+  });
   const slowBody = new ReadableStream<Uint8Array>({
     start(controller) {
       finish = () => {
@@ -120,7 +124,10 @@ test("a keepalive body counts against the budget until its answer has been read"
         controller.close();
       };
     },
-  });
+    pull() {
+      reading();
+    },
+  }, { highWaterMark: 0 });
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_path: string, init: RequestInit) => {
@@ -132,7 +139,7 @@ test("a keepalive body counts against the budget until its answer has been read"
 
   const first = apiRequest("/api/entities/organizations/1", { method: "PATCH", body: big });
   // Its answer's headers are in; its body is still coming.
-  await new Promise((resolve) => setTimeout(resolve));
+  await read;
   await apiRequest("/api/entities/organizations/2", { method: "PATCH", body: big });
   finish();
   await first;
