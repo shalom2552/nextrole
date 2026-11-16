@@ -189,7 +189,9 @@ test("a failed search says why and offers Retry, never Create; Retry searches ag
   const list = await open();
   search("Acme");
 
-  expect(await within(list).findByRole("alert")).toBeDefined();
+  // A listbox holds only options, so the reason sits above it.
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(within(list).queryByRole("alert")).toBeNull();
   expect(within(list).queryByRole("option", { name: /Create/ })).toBeNull();
   expect(within(list).queryByText("No matches")).toBeNull();
 

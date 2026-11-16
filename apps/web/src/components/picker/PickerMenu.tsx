@@ -36,18 +36,22 @@ export function PickerLoading({ label }: { label: string }) {
   );
 }
 
-// Choices that failed to load: why, and a Retry row Enter reaches from the search.
-export function PickerError({ error, fallback, touch, onRetry }: { error: unknown; fallback: string; touch: boolean; onRetry: () => void }) {
+// Choices that failed to load: why, above the list (a listbox holds only options), then a Retry row in the list, which
+// Enter reaches from the search.
+export function PickerError({ error, fallback }: { error: unknown; fallback: string }) {
   return (
-    <>
-      <p role="alert" className={cn(note, "text-destructive")}>
-        {errorMessage(error, fallback)}
-      </p>
-      <CommandItem forceMount value="retry" onSelect={onRetry} className={pickerItem(touch)}>
-        <RotateCwIcon className="size-icon opacity-menu-icon" />
-        <span className="min-w-0 truncate">Retry</span>
-      </CommandItem>
-    </>
+    <p role="alert" className={cn(note, "text-destructive")}>
+      {errorMessage(error, fallback)}
+    </p>
+  );
+}
+
+export function PickerRetry({ touch, onRetry }: { touch: boolean; onRetry: () => void }) {
+  return (
+    <CommandItem forceMount value="retry" onSelect={onRetry} className={pickerItem(touch)}>
+      <RotateCwIcon className="size-icon opacity-menu-icon" />
+      <span className="min-w-0 truncate">Retry</span>
+    </CommandItem>
   );
 }
 

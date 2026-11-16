@@ -10,6 +10,7 @@ import {
   PickerCreateItem,
   PickerEmpty,
   PickerError,
+  PickerRetry,
   PickerFooterAction,
   PickerList,
   PickerLoading,
@@ -165,10 +166,11 @@ function PickerMenu(props: PickerMenuProps) {
         placeholder="Search or create"
         touch={touch}
       />
+      {failure && <PickerError error={failure} fallback={`Couldn't load ${definition.labels.plural.toLowerCase()}.`} />}
       <PickerList touch={touch}>
         {known && !canCreate && <PickerEmpty />}
         {!known && !failure && <PickerLoading label="Loading…" />}
-        {failure && <PickerError error={failure} fallback={`Couldn't load ${definition.labels.plural.toLowerCase()}.`} touch={touch} onRetry={() => void list.refetch()} />}
+        {failure && <PickerRetry touch={touch} onRetry={() => void list.refetch()} />}
         {!props.multiple && search === "" && (
           <CommandItem value="none" data-checked={props.value === null} onSelect={() => choose(null)} className={item}>
             <span className="min-w-0 truncate text-faint">None</span>

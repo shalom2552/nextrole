@@ -354,7 +354,9 @@ test("options that failed to load say why and offer Retry, never Create", async 
   const list = await open("Work mode");
   fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "Remote" } });
 
-  expect(await within(list).findByRole("alert")).toBeDefined();
+  // A listbox holds only options, so the reason sits above it.
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(within(list).queryByRole("alert")).toBeNull();
   expect(within(list).queryByRole("option", { name: /^Create/ })).toBeNull();
 
   fail = false;
