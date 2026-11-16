@@ -37,6 +37,8 @@ docker compose run --rm deps npm install -D <pkg> -w @jobtracker/web
 
 `check` runs lint (Biome), typecheck and all tests (Vitest), and exits non-zero on any failure. `lint`, `typecheck` and `test` also run alone. One test file: `docker compose run --rm deps npm test -w @jobtracker/web -- src/App.test.tsx`.
 
+One test file running for minutes usually means a render loop, not a slow test. Stop the stuck container with `docker ps -q --filter name=deps-run | xargs -r docker stop`, then check the page in the live app.
+
 Coverage per workspace: `docker compose run --rm deps npm run coverage`. It prints a table per workspace and writes `coverage/coverage-summary.json` in each (gitignored). Not part of `check`.
 
 Database tests create a throwaway database per run with `createTestDatabase` (`apps/api/src/db/test-database.ts`) and drop it after, so they never touch app data.
@@ -54,7 +56,7 @@ docker compose run --rm browser node .browser/<script>.mjs
 
 Browser checks act on the live app and its real data. Undo only changes the script itself made (one Ctrl+Z per save it made, or the toast's Undo); Ctrl+Z beyond that undoes the user's own changes. The app is at `http://web:5173` from inside `browser`. Put scripts and screenshots in `.browser/` (gitignored); scripts there can `import { chromium, devices } from "playwright"`. Starts `web` if it is not running. The first run pulls a large image.
 
-To click through the app yourself, use the Playwright MCP servers in `.mcp.json`: `playwright-phone` (Pixel 7, touch) for phone checks, `playwright` for desktop (resize to 1440x900). Open `http://web:5173`. They need `web` running (`./start`) and join the `jobtracker_default` network. Same real-data and Undo rules as above.
+To click through the app yourself, use the Playwright MCP servers in `.mcp.json`: `playwright-phone` (Pixel 7, touch) for phone checks, `playwright` for desktop (resize to 1440x900). Open `http://web:5173`; `127.0.0.1` and `localhost` reach the browser's own container, not the app. They need `web` running (`./start`) and join the `jobtracker_default` network. Same real-data and Undo rules as above.
 
 ## Entity types
 
