@@ -129,6 +129,39 @@ export function createJournal(db: JournalDb, { tables }: JournalOptions): Journa
     return result.rows[0]?.same === true;
   }
 
+  // Takes the rows the change's rows will point at, before the change's own rows: the lock order every write follows
+  // (a row before the rows that name it). Writing a row takes a key share on what it names; taken after the row's own
+  // lock, that waits on an option save holding its options, which in turn waits on the row to move it: a deadlock.
+  async function holdTargets(tx: JournalTx, net: readonly RowChange[], to: Side) {
+    const own = new Set(net.map((row) => `${row.tableName}:${row.rowId}`));
+    const wanted = new Map<string, { table: PgTable; column: string; ids: Set<string> }>();
+    for (const row of net) {
+      const state = row[to];
+      const table = tablesByName.get(row.tableName);
+      if (state === null || typeof state !== "object" || !table) continue;
+      for (const foreignKey of getTableConfig(table).foreignKeys) {
+        const { columns, foreignTable, foreignColumns } = foreignKey.reference();
+        const [column] = columns;
+        const [target] = foreignColumns;
+        const id = column && (state as Record<string, unknown>)[column.name];
+        const parent = getTableConfig(foreignTable).name;
+        if (columns.length !== 1 || !target || typeof id !== "string" || own.has(`${parent}:${id}`)) continue;
+        const key = `${parent}.${target.name}`;
+        const entry = wanted.get(key) ?? { table: foreignTable, column: target.name, ids: new Set<string>() };
+        entry.ids.add(id);
+        wanted.set(key, entry);
+      }
+    }
+    const byRank = [...wanted.values()].toSorted(
+      (a, b) => (ranks.get(getTableConfig(a.table).name) ?? 0) - (ranks.get(getTableConfig(b.table).name) ?? 0),
+    );
+    for (const { table, column, ids } of byRank) {
+      const name = sql.identifier(getTableConfig(table).name);
+      const key = sql.identifier(column);
+      await tx.execute(sql`SELECT 1 FROM ${name} WHERE ${key} IN (${sql.join([...ids].sort().map((id) => sql`${id}`), sql`, `)}) ORDER BY ${key} FOR KEY SHARE`);
+    }
+  }
+
   // Writes each row to its `to` state. Inserts parents before children and deletes children before parents, so every
   // foreign key holds after each statement whatever order Postgres journaled a cascade in.
   async function writeRows(tx: JournalTx, net: readonly RowChange[], to: Side) {
@@ -164,7 +197,8 @@ export function createJournal(db: JournalDb, { tables }: JournalOptions): Journa
 
     const rows = await tx.select().from(changeRows).where(eq(changeRows.changeId, change.id)).orderBy(asc(changeRows.seq));
     const net = netChanges(rows);
-    for (const row of net) {
+    await holdTargets(tx, net, to);
+    for (const row of net.toSorted((a, b) => rankOf(a) - rankOf(b))) {
       if (!(await isStill(tx, row, opposite[to]))) {
         throw new UndoConflict(`Can't ${verb} “${change.label}”: something it changed was changed again since.`);
       }

@@ -393,6 +393,25 @@ test("a kind edit racing an option save that moves records is not a server error
   expect(response.statusCode, response.body).toBe(200);
 });
 
+// Undo writes a row back, which takes a key share on the option it names again. Taken after the row's own lock, it
+// deadlocks with an option save that holds the options, then moves records off the one it deletes.
+test("undoing a kind edit racing an option save that moves records is not a server error", async () => {
+  const acme = await create({ name: "Acme", kind: kindId("Employer") });
+  const edit = (await request("PATCH", `/api/entities/organizations/${acme.id}`, { kind: kindId("Course") })).json().change;
+
+  const response = await whileHeld(
+    testApp.database.db,
+    async (tx) => {
+      await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
+      await tx.execute(sql`SELECT id FROM organization_kinds FOR UPDATE`);
+    },
+    () => request("POST", `/api/changes/${edit.id}/undo`),
+    (tx) => tx.execute(sql`UPDATE organizations SET kind_id = ${kindId("Employer")} WHERE kind_id = ${kindId("Course")}`),
+  );
+
+  expect(response.statusCode, response.body).toBe(409);
+});
+
 test("a write waiting on a custom field that is deleted meanwhile is refused for a value and goes through for a clear", async () => {
   for (const [value, status] of [["Again", 409], ["", 200]] as const) {
     const motto = await addField({ label: "Motto", kind: "text" });
