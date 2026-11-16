@@ -1,5 +1,5 @@
 import { type EntityRecord, type EntityType, type EntityValues, entityTitle, type Written } from "@jobtracker/shared";
-import { type QueryClient, useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { dropDraftCopies } from "../components/draft-copy";
@@ -64,8 +64,11 @@ export function useUpdateEntity(type: EntityType) {
   });
 }
 
-// The refetch waits for `onDeleted`, so a page showing the record has left before it could read as missing.
+// The refetch waits for `onDeleted`, so a page showing the record has left before it could read as missing. The
+// record's own query goes then too, so coming back to it loads it and finds it gone instead of showing it from cache;
+// dropped while its page still shows, it would load again there.
 export function useDeleteEntity(type: EntityType, onDeleted: () => Promise<unknown>) {
+  const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "DELETE" }),
     undoable: true,
@@ -74,7 +77,10 @@ export function useDeleteEntity(type: EntityType, onDeleted: () => Promise<unkno
       dropRow(queryClient, listKey(type), record.id);
       dropDraftCopies(recordCopyPrefix(type, record.id));
     },
-    onSuccess: onDeleted,
+    onSuccess: async (record) => {
+      await onDeleted();
+      queryClient.removeQueries({ queryKey: recordKey(type, record.id), exact: true });
+    },
     refetch: entityWrites,
   });
 }

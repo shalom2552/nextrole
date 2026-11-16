@@ -281,3 +281,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: a copy went only when its field showed again.
 - Fix: deleting a record drops its copies (`useDeleteEntity`), and the app drops copies over 30 days old as it starts (`sweepDraftCopies`, `apps/web/src/main.tsx`).
+
+## B57 A record deleted elsewhere flashed back on every return to the app, and one deleted from its page showed again on Back
+Date: 2026-11-16 · Status: fixed
+- Cause: `loadFailure` answered "loading" while a refetch ran before it checked for a 404, and TanStack keeps the cached data with the error; a delete left the record's own query cached.
+- Fix: `loadFailure` decides gone first (`apps/web/src/api/query-client.ts`); `useDeleteEntity` drops the record's query once its page has left.

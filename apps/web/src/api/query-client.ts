@@ -32,10 +32,12 @@ export const isGone = (error: unknown): boolean => error instanceof ApiError && 
 
 // The failure a screen shows in place of its data, or null. Data once loaded stays on screen when a refetch fails
 // (`useRefreshFailed` says so, once, for every screen), unless the refetch found it gone, and a retry under way shows
-// as loading.
+// as loading. Gone is decided first: TanStack keeps the error through a refetch while data is cached, so a later
+// refetch (on focus or reconnect) keeps the deleted thing off screen, and one that finds it back clears the error.
 export function loadFailure(query: Omit<LoadingQuery, "refetch">): Error | null {
+  if (isGone(query.error)) return query.error;
   if (query.isFetching) return null;
-  return query.data === undefined || isGone(query.error) ? query.error : null;
+  return query.data === undefined ? query.error : null;
 }
 
 // Two loads a screen needs both of, as one: its data once both are in, either's failure, and Retry for both.

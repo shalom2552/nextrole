@@ -881,6 +881,59 @@ test("a record deleted elsewhere shows as not found once a refetch finds it gone
   expect(status.textContent).toBe("");
 });
 
+// Holds the record's GETs until `release`.
+function holdRecordGet() {
+  const fetchRest = globalThis.fetch;
+  const hold = { asked: false, release: () => {} };
+  const held = new Promise<void>((resolve) => {
+    hold.release = resolve;
+  });
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === `/api/entities/organizations/${acme.id}` && (init?.method ?? "GET") === "GET") {
+      hold.asked = true;
+      await held;
+    }
+    return fetchRest(url, init);
+  });
+  return hold;
+}
+
+test("a record found gone does not come back on screen while a later refetch runs", async () => {
+  await openAcme();
+  api.records.organizations?.splice(0, 1);
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+  await screen.findByText("Organization not found");
+
+  const hold = holdRecordGet();
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+
+  await waitFor(() => expect(hold.asked).toBe(true));
+  expect(screen.queryByRole("heading", { level: 1, name: "Acme" })).toBeNull();
+  expect(screen.getByText("Organization not found")).toBeDefined();
+  hold.release();
+});
+
+test("going back to a record deleted from its own page does not show it while it loads", async () => {
+  await openAcme();
+  await deleteFromMenu();
+  await screen.findByRole("heading", { level: 1, name: "Organizations" });
+
+  const hold = holdRecordGet();
+  act(() => {
+    window.history.pushState(null, "", `/organizations/${acme.id}`);
+    fireEvent.popState(window);
+  });
+
+  await waitFor(() => expect(hold.asked).toBe(true));
+  expect(screen.queryByRole("heading", { level: 1, name: "Acme" })).toBeNull();
+  hold.release();
+  expect(await screen.findByText("Organization not found")).toBeDefined();
+});
+
 test("when the type's custom fields fail to load, its pages say so instead of showing only the built-in fields", async () => {
   const fetchRest = globalThis.fetch;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
