@@ -446,3 +446,18 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: `SettingRow` truncated the name, and its `wrap` layout broke the line by the name's 8rem basis, not its real width.
 - Fix: the name wraps beside the control, as the design's phone rows do (`components/SettingRow.tsx`).
+
+## B90 On a phone the Fields record-type tabs scrolled a few pixels up and down
+Date: 2026-11-16 · Status: fixed
+- Cause: each segment's 44px `::after` tap area stood past the 34px tab, and the track's `overflow-x-auto` made `overflow-y` auto too, so the overhang scrolled. The view tabs had already solved it on their own.
+- Fix: the view tabs' scrolling part is now `SegmentedScroller`, used by both `ViewTabs` and `SegmentedNav` (`components/SegmentedScroller.tsx`).
+
+## B91 A built-in field's lock icon drew over the Fields & lists section tabs while scrolling
+Date: 2026-11-16 · Status: fixed
+- Cause: row marks and handles use `relative z-10`, the same as the sticky section nav (`Page.tsx`), and the later one in the page draws on top.
+- Fix: `RowsCard` is `isolate`, so its rows' z-index stays inside the card (`components/RowsCard.tsx`).
+
+## B92 In a record's Details a date value started about 8px right of the other values
+Date: 2026-11-16 · Status: fixed
+- Cause: the rule that pulls a typed value back to the shared edge matched the input itself, but a date input sits in a `date-input` wrapper.
+- Fix: the rule matches `date-input` too (`index.css`, "In a record's Details a typed value starts where a choice's value does").

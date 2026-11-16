@@ -130,3 +130,8 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-16] work | Contact Kind built-in, under the name (on `feat/list-toolkit`)
 - decisions D68 (Contact Kind built-in, one value); glossary: Contact; ui: Facts line (Email and Phone moved to Details).
+
+## [2026-11-16] work | phone UI bugs: tab scroll, lock over nav, date edge
+- bugs B90 to B92; gotchas: phone tap areas in an `overflow-x-auto` box, `z-10` ties with sticky bars (two older bullets merged to stay at cap).
+- ui-catalog: `SegmentedScroller`, `--spacing-segment-touch` (was `--spacing-view-tab-touch`).
+- Checked by script and screenshots at 360, 412 and 1440 wide; not on a device.

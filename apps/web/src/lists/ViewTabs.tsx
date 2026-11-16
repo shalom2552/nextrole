@@ -8,8 +8,8 @@ import { ApiError } from "../api/client";
 import { loadFailure } from "../api/query-client";
 import { IconButton } from "../components/IconButton";
 import { LoadError } from "../components/LoadError";
-import { useScrollEdges, useSidewaysWheel } from "../components/scroll-edges";
 import { segmentedChoice, segmentedCurrent, segmentedTrack } from "../components/SegmentedControl";
+import { SegmentedScroller, segmentedScrollChoice } from "../components/SegmentedScroller";
 import type { ViewsHandle } from "./use-views";
 import { ViewMenu } from "./ViewMenu";
 
@@ -56,9 +56,6 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
   const [busy, setBusy] = useState(false);
   const trackBox = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  // A wheel over the track's padding or `+` scrolls the tabs too.
-  const { more, measure } = useScrollEdges(scroller);
-  useSidewaysWheel(scroller, trackBox);
   const actionsBox = useRef<HTMLDivElement>(null);
   const changedId = useId();
   const optionsId = useId();
@@ -184,14 +181,8 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
   const track = (
     // `+` sits outside the part that scrolls, so it is always in reach.
     <div ref={trackBox} data-slot="view-tabs" className={cn(segmentedTrack, "min-w-0 items-center")}>
-      {/* Only the tabs scroll. Their tap areas reach over the track's padding, on a phone over its border too, so they are
-          a finger tall; the scroller clips, so it spans that far. It also clips a tab's focus outline, drawn inside. */}
-      <div
-        ref={scroller}
-        data-more={more}
-        onScroll={measure}
-        className="scroll-fade -my-segment flex min-w-0 scroll-px-scroll-fade items-center overflow-x-auto overflow-y-hidden py-segment [scrollbar-width:none] max-md:-my-[calc(var(--spacing-segment)+var(--spacing-hairline))] max-md:py-[calc(var(--spacing-segment)+var(--spacing-hairline))]"
-      >
+      {/* Only the tabs scroll; a wheel over the track's padding or `+` scrolls them too. */}
+      <SegmentedScroller ref={scroller} over={trackBox}>
         <div role="tablist" aria-label="Views" onKeyDown={onKeyDown} className="flex items-center gap-segment">
           {tabs.map((tab) => {
             const key = keyOf(tab.id);
@@ -216,7 +207,8 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
                 onPointerEnter={showCutName}
                 className={cn(
                   segmentedChoice,
-                  "max-w-view-tab shrink-0 gap-inline text-view-tab focus-visible:-outline-offset-(--spacing-focus-outline)! max-md:h-view-tab-touch",
+                  segmentedScrollChoice,
+                  "max-w-view-tab gap-inline text-view-tab focus-visible:-outline-offset-(--spacing-focus-outline)!",
                   on && segmentedCurrent,
                 )}
               >
@@ -255,13 +247,13 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
           })}
         </div>
         {saved === undefined && !failure && <Skeleton className="mx-segment-x h-line w-loading-value shrink-0" />}
-      </div>
+      </SegmentedScroller>
       {saved !== undefined && (
         <IconButton
           label="New view"
           icon={PlusIcon}
           aria-disabled={busy || undefined}
-          className="size-segment-choice max-md:size-view-tab-touch"
+          className="size-segment-choice max-md:size-segment-touch"
           onClick={() => void create()}
         />
       )}

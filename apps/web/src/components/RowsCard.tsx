@@ -5,7 +5,9 @@ import { cn } from "@/lib/utils";
 
 // A card whose rows run edge to edge, ruled apart: settings, fields, links.
 export function RowsCard({ children }: { children: ReactNode }) {
-  return <Card className="gap-0 rounded-card py-0">{children}</Card>;
+  // `isolate`: rows raise their marks and a dragged row with z-index, which would otherwise draw over the page's sticky
+  // bars as the page scrolls.
+  return <Card className="isolate gap-0 rounded-card py-0">{children}</Card>;
 }
 
 interface AddRowProps {

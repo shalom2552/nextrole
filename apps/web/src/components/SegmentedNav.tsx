@@ -1,8 +1,8 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
-import { useSidewaysWheel } from "./scroll-edges";
 import { segmentedChoice, segmentedCurrent, segmentedTrack } from "./SegmentedControl";
+import { SegmentedScroller, segmentedScrollChoice } from "./SegmentedScroller";
 
 interface SegmentedNavProps {
   label: string;
@@ -13,23 +13,27 @@ interface SegmentedNavProps {
 export function SegmentedNav({ label, items }: SegmentedNavProps) {
   const { pathname } = useLocation();
   const nav = useRef<HTMLElement>(null);
-  useSidewaysWheel(nav);
+  const scroller = useRef<HTMLDivElement>(null);
   return (
-    <nav ref={nav} aria-label={label} className={cn(segmentedTrack, "flex w-fit overflow-x-auto [scrollbar-width:none]")}>
-      {items.map((item) => {
-        const current = pathname === item.to || pathname.startsWith(`${item.to}/`);
-        return (
-          <Link
-            key={item.to}
-            to={item.to}
-            aria-current={current ? "page" : undefined}
-            data-slot="segmented-choice"
-            className={cn(segmentedChoice, "shrink-0", current && segmentedCurrent)}
-          >
-            {item.label}
-          </Link>
-        );
-      })}
+    <nav ref={nav} aria-label={label} className={cn(segmentedTrack, "flex w-fit items-center")}>
+      <SegmentedScroller ref={scroller} over={nav}>
+        <div className="flex items-center gap-segment">
+          {items.map((item) => {
+            const current = pathname === item.to || pathname.startsWith(`${item.to}/`);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={current ? "page" : undefined}
+                data-slot="segmented-choice"
+                className={cn(segmentedChoice, segmentedScrollChoice, current && segmentedCurrent)}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </SegmentedScroller>
     </nav>
   );
 }
