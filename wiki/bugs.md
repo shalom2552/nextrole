@@ -271,3 +271,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the field compared the copy with the value it mounted with, which a cached record shows before its refetch.
 - Fix: a copy is compared only once the record was read since the page opened (`isFetchedAfterMount`, `copy.current` on `InlineField`).
+
+## B55 Opening or leaving a record in one tab dropped the value another tab kept for a closed page
+Date: 2026-11-16 · Status: fixed
+- Cause: every field dropped its key's copy on unmount and on save, whichever page kept it, and a page shown again kept its copy too.
+- Fix: a page drops only the copy it kept, once shown again or once the value settles; a field that shows takes the copy it finds (`apps/web/src/components/draft-copy.ts`).

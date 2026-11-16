@@ -624,6 +624,34 @@ test("a kept value is compared with the record as read again, not as cached, so 
   expect(api.writes).toEqual([]);
 });
 
+test("a page shown again drops the copy it kept while hidden, as its field still holds the value", async () => {
+  await openAcme();
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));
+  typeInto("Website", "https://acme.io");
+  hidePage();
+  expect(localStorage.length).toBe(1);
+
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+
+  expect(localStorage.length).toBe(0);
+  expect(box("Website").value).toBe("https://acme.io");
+});
+
+test("leaving a record, or saving its value, leaves alone a copy another page kept", async () => {
+  await openAcme();
+  keptByAnotherPage("name", "Acme Labs", "Acme");
+
+  typeInto("Name", "Acme Co");
+  fireEvent.keyDown(box("Name"), { key: "Enter" });
+  await waitFor(() => expect(api.writes).toHaveLength(1));
+  fireEvent.click(listLink());
+  await screen.findByRole("heading", { level: 1, name: "Organizations" });
+
+  expect(localStorage.getItem(`draft:organizations/${acme.id}/name`)).not.toBeNull();
+});
+
 async function reopenOverChangedName() {
   await openAcme();
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));

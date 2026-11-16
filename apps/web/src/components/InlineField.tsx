@@ -2,7 +2,7 @@ import { type FocusEvent, type KeyboardEvent, type ReactNode, useEffect, useEffe
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../api/client";
 import { ErrorText } from "./ErrorText";
-import { dropDraftCopy, keepDraftCopy, readDraftCopy } from "./draft-copy";
+import { keepDraftCopy, releaseDraftCopy, takeDraftCopy } from "./draft-copy";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
 
 const changedSince = "Not saved: this changed since you typed it.";
@@ -83,7 +83,7 @@ export function InlineField<T>({
     setDraftState(next);
     if (next) return;
     conflict.current = null;
-    if (copyKey) dropDraftCopy(copyKey);
+    if (copyKey) releaseDraftCopy(copyKey);
   }
 
   // One save at a time: a change made while one is out waits and goes after it, so the last thing the user chose is what ends up saved.
@@ -153,8 +153,7 @@ export function InlineField<T>({
   const unsaved = () => saveOn === "commit" && latest.current !== null && !equals(latest.current.value, savedValue.current);
   useUnsavedDraft({ unsaved, save: () => (conflict.current ? Promise.resolve(false) : commit()) });
 
-  // The guard saves the value as the page hides; the copy covers a page closed before that save lands. Leaving within
-  // the app has saved or discarded the value by the time the field goes, so its copy goes with it.
+  // The guard saves the value as the page hides; the copy covers a page closed before that save lands.
   const keepCopy = useEffectEvent(() => {
     if (copyKey && latest.current && unsaved()) {
       keepDraftCopy(copyKey, { value: latest.current.value, base: conflict.current ? conflict.current.base : savedValue.current });
@@ -163,9 +162,8 @@ export function InlineField<T>({
   // A copy left by a closed page: saved meanwhile, it goes; typed over the value still saved, its save goes again;
   // typed over a value changed since, it shows unsaved with why, for the user to save or Escape.
   const restoreCopy = useEffectEvent(() => {
-    const kept = copyKey ? readDraftCopy<T>(copyKey) : null;
-    if (!kept || !copyKey) return;
-    if (equals(kept.value, value)) return dropDraftCopy(copyKey);
+    const kept = copyKey ? takeDraftCopy<T>(copyKey) : null;
+    if (!kept || equals(kept.value, value)) return;
     setDraft({ value: kept.value });
     if (equals(kept.base, value)) return void save(kept.value);
     conflict.current = { base: kept.base };
@@ -181,14 +179,13 @@ export function InlineField<T>({
   }, [current]);
   useEffect(() => {
     if (!copyKey) return;
-    function onHide() {
+    const key = copyKey;
+    function onVisibility() {
       if (document.visibilityState === "hidden") keepCopy();
+      else releaseDraftCopy(key);
     }
-    document.addEventListener("visibilitychange", onHide);
-    return () => {
-      document.removeEventListener("visibilitychange", onHide);
-      dropDraftCopy(copyKey);
-    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [copyKey]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
