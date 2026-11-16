@@ -41,48 +41,48 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   return (
     <Loaded query={list} title={`Couldn't load ${definition.labels.plural.toLowerCase()}`} loading={<Skeleton className="h-loading-list" />}>
       {() => (
-    <div className="flex flex-col">
-      <div className="-my-focus-ring overflow-x-auto py-focus-ring">
-        <div
-          className="grid min-w-min grid-cols-(--option-grid) gap-x-option-columns max-sm:grid-cols-(--option-grid-phone)"
-          style={
-            {
-              "--option-grid": gridColumns(definition, draft.colored, draft.colored),
-              // A phone has no badge preview, and an empty track would still cost a gap.
-              "--option-grid-phone": gridColumns(definition, draft.colored, false),
-            } as CSSProperties
-          }
-        >
-          {extras.length > 0 && (
-            <div className={cn(row, "text-field-label text-faint")}>
-              {extras.map(([key, extra], index) => (
-                <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={index - extras.length - 2} />
-              ))}
+        <div className="flex flex-col">
+          <div className="-my-focus-ring overflow-x-auto py-focus-ring">
+            <div
+              className="grid min-w-min grid-cols-(--option-grid) gap-x-option-columns max-sm:grid-cols-(--option-grid-phone)"
+              style={
+                {
+                  "--option-grid": gridColumns(definition, draft.colored, draft.colored),
+                  // A phone has no badge preview, and an empty track would still cost a gap.
+                  "--option-grid-phone": gridColumns(definition, draft.colored, false),
+                } as CSSProperties
+              }
+            >
+              {extras.length > 0 && (
+                <div className={cn(row, "text-field-label text-faint")}>
+                  {extras.map(([key, extra], index) => (
+                    <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={index - extras.length - 2} />
+                  ))}
+                </div>
+              )}
+              <SortableRows ids={rows.map((option) => option.id)} onMove={draft.move}>
+                {rows.map((option) => (
+                  <OptionRow key={option.id} draft={draft} option={option} helpId={helpId} />
+                ))}
+              </SortableRows>
             </div>
+          </div>
+          <AddOption draft={draft} />
+          {draft.error && (
+            <ErrorText className="px-option-row-x pb-option-add-y">{draft.error}</ErrorText>
           )}
-          <SortableRows ids={rows.map((option) => option.id)} onMove={draft.move}>
-            {rows.map((option) => (
-              <OptionRow key={option.id} draft={draft} option={option} helpId={helpId} />
-            ))}
-          </SortableRows>
+          {draft.deleting && (
+            <DeleteOptionDialog
+              definition={definition}
+              name={draft.deleting.option.name}
+              usages={draft.deleting.usages}
+              clearable={draft.deleting.clearable}
+              candidates={draft.candidates}
+              onCancel={draft.cancelDelete}
+              onConfirm={draft.confirmDelete}
+            />
+          )}
         </div>
-      </div>
-      <AddOption draft={draft} />
-      {draft.error && (
-        <ErrorText className="px-option-row-x pb-option-add-y">{draft.error}</ErrorText>
-      )}
-      {draft.deleting && (
-        <DeleteOptionDialog
-          definition={definition}
-          name={draft.deleting.option.name}
-          usages={draft.deleting.usages}
-          clearable={draft.deleting.clearable}
-          candidates={draft.candidates}
-          onCancel={draft.cancelDelete}
-          onConfirm={draft.confirmDelete}
-        />
-      )}
-    </div>
       )}
     </Loaded>
   );
