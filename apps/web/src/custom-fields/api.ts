@@ -15,6 +15,7 @@ import { useMemo } from "react";
 import { customFieldKindLabels } from "./kind-labels";
 import { dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
+import type { LoadingQuery } from "../api/query-client";
 import { customFieldsKey, entitiesKey, userListsKey } from "../api/keys";
 import { useListTitle } from "../option-lists/api";
 import { useUndoableMutation } from "../undo/undo";
@@ -52,10 +53,13 @@ export function useAllCustomFields(types: readonly EntityType[]): CustomFieldLis
   return useQueries({ queries: types.map(customFieldsOptions), combine: (results) => results.flatMap((result) => result.data ?? []) });
 }
 
-// While the definitions load (or fail to), the type has only its built-in fields.
-export function useResolvedType(type: EntityType): ResolvedEntityType {
-  const { data = noDefinitions } = useCustomFields(type);
-  return useMemo(() => resolveEntityType(type, data), [type, data]);
+// The type with its custom fields, and the load of those. Until they are in (or when they failed) the type has only its
+// built-in fields, so a page waits on `fields` too (`bothLoaded`) rather than show a record or form missing some.
+export function useResolvedType(type: EntityType): { type: ResolvedEntityType; fields: LoadingQuery<CustomFieldListing[]> } {
+  const fields = useCustomFields(type);
+  const definitions = fields.data ?? noDefinitions;
+  const resolved = useMemo(() => resolveEntityType(type, definitions), [type, definitions]);
+  return { type: resolved, fields };
 }
 
 // A definition write changes what records of its type show, so that type's entity queries refetch too, and one

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { ReactNode } from "react";
 import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
-import { isGone, loadFailure } from "../api/query-client";
+import { bothLoaded, isGone, loadFailure } from "../api/query-client";
 import { MentionedInSection } from "../mentions/MentionedInSection";
 import { fieldsPagePath } from "../option-lists/paths";
 import { useResolvedType } from "../custom-fields/api";
@@ -19,9 +19,9 @@ import { LoadError } from "../components/LoadError";
 export type Related = (record: EntityRecord) => ReactNode;
 
 export function EntityDetailPage({ type: builtIn, icon, related }: { type: EntityType; icon: LucideIcon; related?: Related }) {
-  const type = useResolvedType(builtIn);
+  const { type, fields } = useResolvedType(builtIn);
   const { id } = useParams({ strict: false }) as { id: string };
-  const entity = useEntity(type, id);
+  const entity = bothLoaded(useEntity(type, id), fields);
   const failure = loadFailure(entity);
   const record = entity.data;
 

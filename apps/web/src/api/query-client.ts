@@ -38,6 +38,19 @@ export function loadFailure(query: Omit<LoadingQuery, "refetch">): Error | null 
   return query.data === undefined || isGone(query.error) ? query.error : null;
 }
 
+// Two loads a screen needs both of, as one: its data once both are in, either's failure, and Retry for both.
+export function bothLoaded<A, B>(main: LoadingQuery<A>, also: LoadingQuery<B>): LoadingQuery<A> {
+  return {
+    data: also.data === undefined ? undefined : main.data,
+    error: main.error ?? also.error,
+    isFetching: main.isFetching || also.isFetching,
+    refetch: async (options) => {
+      await also.refetch(options);
+      return main.refetch(options);
+    },
+  };
+}
+
 // True while a query on screen shows data that its last refetch failed to bring up to date.
 export function useRefreshFailed(): boolean {
   const cache = useQueryClient().getQueryCache();

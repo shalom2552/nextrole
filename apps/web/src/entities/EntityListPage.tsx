@@ -7,6 +7,7 @@ import { useMemo } from "react";
 import { type DataTableColumn, DataTable } from "../components/DataTable";
 import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
+import { bothLoaded } from "../api/query-client";
 import { useResolvedType } from "../custom-fields/api";
 import { useEntityList } from "./api";
 import { listedFields } from "./fields/list-parts";
@@ -27,7 +28,7 @@ function entityColumns(type: ResolvedEntityType): DataTableColumn<EntityRecord>[
 }
 
 export function EntityListPage({ type: builtIn }: { type: EntityType }) {
-  const type = useResolvedType(builtIn);
+  const { type, fields } = useResolvedType(builtIn);
   const list = useEntityList(type);
   const columns = useMemo(() => entityColumns(type), [type]);
   const create: Action = { label: newLabel(type), icon: PlusIcon, primary: true, to: newPath(type) };
@@ -36,7 +37,7 @@ export function EntityListPage({ type: builtIn }: { type: EntityType }) {
   return (
     <Page title={type.labels.plural} layout="collection" actions={[create]}>
       <DataTable
-        query={list}
+        query={bothLoaded(list, fields)}
         columns={columns}
         rowId={(record) => record.id}
         rowLink={(record) => recordPath(type, record.id)}

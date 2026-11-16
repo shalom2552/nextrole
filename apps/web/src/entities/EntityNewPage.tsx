@@ -1,19 +1,36 @@
-import { type EntityType, type EntityValues, emptyEntityValues, type FieldErrors, parseEntityValues } from "@jobtracker/shared";
+import { type EntityType, type EntityValues, emptyEntityValues, type FieldErrors, parseEntityValues, type ResolvedEntityType } from "@jobtracker/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, type LucideIcon, X } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useResolvedType } from "../custom-fields/api";
 import { useCreateEntity } from "./api";
-import { EntityRecordView, fieldControlId } from "./EntityRecordView";
+import { EntityRecordSkeleton, EntityRecordView, fieldControlId } from "./EntityRecordView";
 import { checkEntityField, type SaveField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
-import { listPath, newLabel, recordPath } from "./paths";
+import { listParent, listPath, newLabel, recordPath } from "./paths";
 import { recordPageFields } from "./record-page";
 import { ApiError } from "../api/client";
+import { loadFailure } from "../api/query-client";
+import { LoadError } from "../components/LoadError";
+import { Page } from "../components/Page";
 import { showErrorToast } from "../undo/undo";
 
+// The form waits for the type's custom fields, so none (a required one least of all) is missing from it.
 export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon: LucideIcon }) {
-  const type = useResolvedType(builtIn);
+  const { type, fields } = useResolvedType(builtIn);
+  const failure = loadFailure(fields);
+  if (failure) {
+    return (
+      <Page title={newLabel(type)} layout="record" parent={listParent(type)}>
+        <LoadError title={`Couldn't load ${type.labels.singular.toLowerCase()} fields`} error={failure} onRetry={() => void fields.refetch()} />
+      </Page>
+    );
+  }
+  if (!fields.data) return <EntityRecordSkeleton type={type} icon={icon} />;
+  return <NewRecordForm type={type} icon={icon} />;
+}
+
+function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideIcon }) {
   const empty = useMemo(() => emptyEntityValues(type), [type]);
   const draft = useEntityDraft(type, empty);
   const create = useCreateEntity(type);

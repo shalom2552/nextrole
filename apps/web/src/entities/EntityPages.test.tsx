@@ -691,6 +691,33 @@ test("a record deleted elsewhere shows as not found once a refetch finds it gone
   expect(status.textContent).toBe("");
 });
 
+test("when the type's custom fields fail to load, its pages say so instead of showing only the built-in fields", async () => {
+  const fetchRest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    url.startsWith("/api/custom-fields") ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 }) : fetchRest(url, init),
+  );
+
+  await openAddress(`/organizations/${acme.id}`);
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+
+  act(() => {
+    window.history.pushState(null, "", "/organizations/new");
+    fireEvent.popState(window);
+  });
+  await screen.findByRole("heading", { level: 1, name: "New organization" });
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+
+  act(() => {
+    window.history.pushState(null, "", "/organizations");
+    fireEvent.popState(window);
+  });
+  await screen.findByRole("heading", { level: 1, name: "Organizations" });
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(screen.queryByRole("link", { name: "Acme" })).toBeNull();
+});
+
 const jane = testRecord(3, { name: "Jane Doe", email: "jane@example.com", phone: "+1 555 123 4567", notes: null });
 
 function setupContacts() {
