@@ -26,6 +26,8 @@ import type { OptionLinkTable } from "./table.js";
 
 // Writes from a stale page: the record is gone, an option it picks was deleted, a record a relation value names is gone
 // or is not of the field's target type, or a custom field it names was deleted or changed.
+export const noSuchRecord = (type: EntityType) => `There is no such ${type.labels.singular}.`;
+
 export class RecordGone extends Refusal {
   constructor(message: string) {
     super(404, message);
@@ -338,7 +340,7 @@ export function createEntityStore(
       const written = await updateChanged(tx, table, id, { ...columnValues(values), ...(custom && { custom: merged(custom.set, custom.cleared) }) });
       if (!written) {
         const [found] = await tx.select({ id: table.id }).from(table).where(eq(table.id, id)).for("no key update");
-        if (!found) throw new RecordGone(`There is no such ${type.labels.singular}.`);
+        if (!found) throw new RecordGone(noSuchRecord(type));
       }
       if ((await writeLinks(tx, id, values)) && !written) await tx.update(table).set({ updatedAt: sql`now()` } as never).where(eq(table.id, id));
       const record = await mustGet(tx, id);

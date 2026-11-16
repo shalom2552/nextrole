@@ -2,7 +2,7 @@ import { type EntityRecord, entityTitle, isRecord, isUuid, parseEntityValues, ty
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
 import type { Journal } from "../journal/journal.js";
-import { type EntityStore, FieldGone } from "./store.js";
+import { type EntityStore, FieldGone, noSuchRecord } from "./store.js";
 
 interface TypeParams {
   slug: string;
@@ -32,7 +32,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     if (!store) return undefined;
     const record = isUuid(params.id) ? await store.get(db, params.id) : undefined;
     if (!record) {
-      reply.code(404).send({ message: `There is no such ${store.type.labels.singular}.` });
+      reply.code(404).send({ message: noSuchRecord(store.type) });
       return undefined;
     }
     return { store, record };

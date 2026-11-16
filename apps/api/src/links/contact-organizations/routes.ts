@@ -13,6 +13,7 @@ import { foreignKeyName } from "../../db/errors.js";
 import { refusingViolations } from "../../errors.js";
 import type { Journal, JournalTx } from "../../journal/journal.js";
 import { queryOf } from "../../query.js";
+import { noSuchRecord } from "../../entities/store.js";
 import { type ContactOrganizationLinkStore, linkGone } from "./store.js";
 import { contactOrganizationLinks, linkUnique } from "./table.js";
 
@@ -87,7 +88,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
       if (named.length !== 1 || !side) return reply.code(400).send({ message: "Name either a contact or an organization." });
       const id = request.query[side] as string;
       const record = isUuid(id) ? await sides[side].get(db, id) : undefined;
-      if (!record) return reply.code(404).send({ message: `There is no such ${sides[side].type.labels.singular}.` });
+      if (!record) return reply.code(404).send({ message: noSuchRecord(sides[side].type) });
       return store.list(db, side, record.id);
     });
 
