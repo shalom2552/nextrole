@@ -331,3 +331,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: a bare UPDATE or DELETE of several rows locks them in the order it scans the table, which earlier writes shuffle, not in id order; a field's convert went by record title.
 - Fix: those statements lock their rows through `inIdOrder` first (`apps/api/src/db/lock-order.ts`), and convert writes in id order.
+
+## B67 A lone half of an emoji in a custom value or notes made the save fail with a server error, on every retry
+Date: 2026-11-16 · Status: fixed
+- Cause: jsonb refuses a lone UTF-16 surrogate (22P02), and only NUL was cleaned (bugs B10).
+- Fix: `storableText` (`packages/shared/src/parse.ts`, formerly `withoutNul`) also turns a lone half into U+FFFD, for every text input and every string in a rich text document.

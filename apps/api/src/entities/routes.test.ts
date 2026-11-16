@@ -317,6 +317,16 @@ test("a NUL in a text or rich text value is dropped", async () => {
   expect(response.json().data.values).toMatchObject({ name: "Acme", notes: paragraph("Big on Rust") });
 });
 
+test("a lone surrogate half in a name, notes or custom value is stored as U+FFFD instead of failing", async () => {
+  const motto = await addField({ label: "Motto", kind: "text" });
+  const lone = String.fromCharCode(0xd83d);
+
+  const response = await request("POST", "/api/entities/organizations", { name: `Acme ${lone}`, notes: paragraph(`Big ${lone}`), [motto]: `Go ${lone}` });
+
+  expect(response.statusCode, response.body).toBe(200);
+  expect(response.json().data.values).toMatchObject({ name: "Acme \uFFFD", notes: paragraph("Big \uFFFD"), [motto]: "Go \uFFFD" });
+});
+
 async function deleteLocation(id: string) {
   const all: Option[] = (await request("GET", "/api/option-lists/locations")).json();
   const response = await request("PUT", "/api/option-lists/locations", {

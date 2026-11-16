@@ -3,7 +3,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { isAllowedUri } from "@tiptap/extension-link";
 import Mention from "@tiptap/extension-mention";
 import StarterKit from "@tiptap/starter-kit";
-import { fail, isRecord, ok, type ParseResult, withoutNul } from "../parse.js";
+import { fail, isRecord, ok, type ParseResult, storableText } from "../parse.js";
 import { linkableTypeOf } from "../registry.js";
 
 // The one TipTap extension list behind every rich-text field: the web editor and api validation both use it.
@@ -48,21 +48,21 @@ function hasUnsafeNode(doc: ProseMirrorNode): boolean {
 }
 
 const onlyNul = (node: unknown) =>
-  isRecord(node) && node.type === "text" && typeof node.text === "string" && node.text !== "" && withoutNul(node.text) === "";
+  isRecord(node) && node.type === "text" && typeof node.text === "string" && node.text !== "" && storableText(node.text) === "";
 
-// Every string in the document loses its NUL; a text node that held only NUL goes too, since the schema refuses an
-// empty one.
-function nulFree(input: unknown): unknown {
-  if (typeof input === "string") return withoutNul(input);
-  if (Array.isArray(input)) return input.flatMap((item) => (onlyNul(item) ? [] : [nulFree(item)]));
-  if (isRecord(input)) return Object.fromEntries(Object.entries(input).map(([key, value]) => [withoutNul(key), nulFree(value)]));
+// Every string in the document is made storable (`storableText`); a text node that held only NUL goes, since the
+// schema refuses an empty one.
+function storable(input: unknown): unknown {
+  if (typeof input === "string") return storableText(input);
+  if (Array.isArray(input)) return input.flatMap((item) => (onlyNul(item) ? [] : [storable(item)]));
+  if (isRecord(input)) return Object.fromEntries(Object.entries(input).map(([key, value]) => [storableText(key), storable(value)]));
   return input;
 }
 
 function documentNode(input: unknown): ProseMirrorNode | null {
   if (!isRecord(input)) return null;
   try {
-    const node = schema.nodeFromJSON(nulFree(input));
+    const node = schema.nodeFromJSON(storable(input));
     if (node.type !== schema.topNodeType) return null;
     node.check();
     return hasUnsafeNode(node) ? null : node;

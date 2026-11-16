@@ -16,14 +16,15 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-// Postgres refuses U+0000 in text and jsonb, and a paste from a PDF can carry it, so every text input drops it.
-export function withoutNul(text: string): string {
-  return text.replaceAll("\u0000", "");
+// Postgres refuses U+0000 in text and jsonb, and jsonb refuses half of a UTF-16 surrogate pair, so every text input
+// drops NUL (a paste from a PDF can carry it) and turns a lone half (an emoji cut in two) into U+FFFD, as UTF-8 does.
+export function storableText(text: string): string {
+  return text.replaceAll("\u0000", "").replace(/\p{Cs}/gu, "\uFFFD");
 }
 
-// Text as stored: no NUL, no outer spaces.
+// Text as stored: storable, no outer spaces.
 export function cleanText(text: string): string {
-  return withoutNul(text).trim();
+  return storableText(text).trim();
 }
 
 export function tooLong(label: string, max: number): string {

@@ -122,6 +122,15 @@ test("lists each mentioned record once, in document order", () => {
   ]);
 });
 
+test("a lone surrogate half in the document becomes U+FFFD, in its text too", () => {
+  const doc = { type: "doc", content: [paragraph(text(`Met Dana ${String.fromCharCode(0xd83d)}`))] };
+
+  expect(parseRichText("Notes", doc)).toEqual({
+    ok: true,
+    value: { doc: { type: "doc", content: [paragraph(text("Met Dana \uFFFD"))] }, text: "Met Dana \uFFFD" },
+  });
+});
+
 test("a NUL is dropped from the document and its text, and a text node of only NUL goes", () => {
   const nul = String.fromCharCode(0);
   const doc = { type: "doc", content: [paragraph(text(`Met${nul} Dana`)), paragraph(text(nul))] };

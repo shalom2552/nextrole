@@ -37,6 +37,12 @@ test("an empty number stays empty whatever its range", () => {
   expect(parseFieldValue(age, null)).toEqual({ ok: true, value: null });
 });
 
+test("a lone surrogate half in a text value is stored as U+FFFD", () => {
+  const name: FieldDefinition = { key: "name", label: "Name", kind: "text" };
+
+  expect(parseFieldValue(name, `Dana ${String.fromCharCode(0xd83d)}`)).toEqual({ ok: true, value: "Dana \uFFFD" });
+});
+
 test("a NUL in a text value is dropped, and a value of only NUL is empty", () => {
   const name: FieldDefinition = { key: "name", label: "Name", kind: "text" };
 
