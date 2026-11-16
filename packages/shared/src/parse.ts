@@ -27,5 +27,5 @@ export function cleanText(text: string): string {
 }
 
 export function tooLong(label: string, max: number): string {
-  return `${label} can be at most ${max} characters.`;
+  return `${label} can be at most ${max.toLocaleString("en-US")} characters.`;
 }

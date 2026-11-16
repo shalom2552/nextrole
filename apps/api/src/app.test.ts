@@ -67,13 +67,13 @@ test("a statement past the timeout is cancelled in the database, and the client 
   await scratch.drop();
 });
 
-// Fastify's words for a client error, not the sentence a server error gets.
-function expectOwnMessage(body: unknown) {
+// A plain sentence, never Fastify's technical words for the refusal.
+function expectPlainMessage(body: unknown) {
   expect(body).toEqual({ message: expect.any(String) });
-  expect(body).not.toEqual({ message: serverError });
+  expect((body as { message: string }).message).not.toMatch(/json|body|content-type|media type|FST_|querystring|must be (string|number|object|array)/i);
 }
 
-test("Fastify's own client errors keep their message", async () => {
+test("Fastify's own client errors answer in plain words", async () => {
   const response = await testApp.app.inject({
     method: "PATCH",
     url: "/api/settings",
@@ -82,7 +82,14 @@ test("Fastify's own client errors keep their message", async () => {
   });
 
   expect(response.statusCode).toBe(400);
-  expectOwnMessage(response.json());
+  expectPlainMessage(response.json());
+});
+
+test("a query its schema refuses answers in plain words", async () => {
+  const response = await testApp.app.inject({ method: "GET", url: "/api/mentions?to=a&to=b" });
+
+  expect(response.statusCode).toBe(400);
+  expectPlainMessage(response.json());
 });
 
 test("an unknown route answers 404 with a message, like every other refusal", async () => {
@@ -132,12 +139,13 @@ test("a body sent as plain text is refused, so a cross-site form cannot post one
   const response = await testApp.app.inject({ method: "POST", url: "/api/option-lists", headers: { "content-type": "text/plain" }, payload: "title" });
 
   expect(response.statusCode).toBe(415);
-  expectOwnMessage(response.json());
+  expectPlainMessage(response.json());
 });
 
-test("a body over Fastify's 1 MiB limit is refused with a message before any route reads it", async () => {
+test("a body over Fastify's 1 MiB limit is refused before any route reads it, saying it is too long", async () => {
   const response = await testApp.app.inject({ method: "POST", url: "/api/option-lists", payload: { title: "x".repeat(1024 * 1024) } });
 
   expect(response.statusCode).toBe(413);
-  expectOwnMessage(response.json());
+  expectPlainMessage(response.json());
+  expect(response.json()).not.toEqual({ message: serverError });
 });

@@ -11,7 +11,9 @@ export function isEmptyValue(value: unknown): boolean {
   return value === undefined || emptyValues.some((empty) => (Array.isArray(empty) ? Array.isArray(value) && value.length === 0 : value === empty));
 }
 
-export const fieldTextLimits = { text: 500, longText: 20000, url: 2000, email: 254, phone: 40 } as const;
+// Characters each kind keeps. Rich text counts its plain text; its limit keeps a document well under the api's 1 MiB
+// body limit, so a long paste is refused at the field in words, not by the server.
+export const fieldTextLimits = { text: 500, longText: 20000, richText: 50000, url: 2000, email: 254, phone: 40 } as const;
 
 function isBlank(input: unknown): boolean {
   return input === undefined || input === null || (typeof input === "string" && cleanText(input) === "");
@@ -74,7 +76,10 @@ type Parser<K extends DeclaredFieldKind> = (field: FieldOfKind<K>, input: unknow
 const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
   text: (field, input) => parseString(field.label, input, fieldTextLimits.text),
   longText: (field, input) => parseString(field.label, input, fieldTextLimits.longText),
-  richText: (field, input) => parseRichText(field.label, input ?? null),
+  richText: (field, input) => {
+    const parsed = parseRichText(field.label, input ?? null);
+    return parsed.ok && parsed.value && parsed.value.text.length > fieldTextLimits.richText ? fail(tooLong(field.label, fieldTextLimits.richText)) : parsed;
+  },
   number: (field, input) => {
     if (input === undefined || input === null) return ok(null);
     if (typeof input !== "number" || !Number.isFinite(input)) return fail(`${field.label} must be a number.`);

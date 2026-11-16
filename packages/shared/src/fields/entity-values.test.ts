@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import { defineEntityType } from "../entity-types.js";
+import { tooLong } from "../parse.js";
 import { parseEntityValues, recordSubtitle } from "./entity-values.js";
+import { fieldTextLimits } from "./values.js";
 
 const people = defineEntityType({
   slug: "people",
@@ -107,6 +109,12 @@ test("an update holds only the fields it names", () => {
   expect(parseEntityValues(people, { phone: "050-1234567" }, "update")).toEqual({ ok: true, value: { phone: "050-1234567" } });
 });
 
+const note = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+
+test("notes as long as the cap allows save", () => {
+  expect(parseEntityValues(people, { name: "Noa", notes: note("x".repeat(fieldTextLimits.richText)) }, "create").ok).toBe(true);
+});
+
 test.each([
   ["age", "31", "Age must be a number."],
   ["age", Number.POSITIVE_INFINITY, "Age must be a number."],
@@ -122,6 +130,7 @@ test.each([
   ["colors", red, "Colors must be a list of options."],
   ["notes", { type: "nope" }, "Notes must be a rich-text document."],
   ["name", "x".repeat(501), "Name can be at most 500 characters."],
+  ["notes", note("x".repeat(fieldTextLimits.richText + 1)), tooLong("Notes", fieldTextLimits.richText)],
   ["name", 5, "Name must be text."],
 ])("%s rejects %j", (key, value, message) => {
   expect(parseEntityValues(people, { name: "Noa", [key]: value }, "create")).toMatchObject({
