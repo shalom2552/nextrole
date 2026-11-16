@@ -15,7 +15,7 @@ import { builtInKindText, customKindText } from "./kind-labels";
 import { errorMessage } from "../api/client";
 import { listPart } from "../entities/fields/list-parts";
 import { ErrorText } from "../components/ErrorText";
-import { LoadError } from "../components/LoadError";
+import { Loaded } from "../components/LoadError";
 
 export type OpenedField = FieldDefinition | CustomFieldListing;
 
@@ -75,19 +75,15 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
             </li>
           ))}
         </ul>
-        {list.isPending ? (
-          <Skeleton className="col-span-full h-option-row" />
-        ) : list.isError ? (
-          <div className="col-span-full">
-            <LoadError title="Couldn't load fields" error={list.error} onRetry={() => void list.refetch()} />
-          </div>
-        ) : (
-          <SortableRows ids={custom.map((field) => field.id)} onMove={move}>
-            {custom.map((field) => (
-              <CustomRow key={field.id} field={field} selected={field.id === selected} onOpen={onOpen} />
-            ))}
-          </SortableRows>
-        )}
+        <Loaded query={list} title="Couldn't load fields" loading={<Skeleton className="col-span-full h-option-row" />} className="col-span-full">
+          {() => (
+            <SortableRows ids={custom.map((field) => field.id)} onMove={move}>
+              {custom.map((field) => (
+                <CustomRow key={field.id} field={field} selected={field.id === selected} onOpen={onOpen} />
+              ))}
+            </SortableRows>
+          )}
+        </Loaded>
       </div>
       <AddRow label="Add field" onClick={() => setAdding(true)} className="gap-option-columns pr-option-row-end pl-option-row-x" iconClassName="size-option-handle" />
       <NewFieldSheet

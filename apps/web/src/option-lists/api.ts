@@ -134,20 +134,20 @@ export function useDeleteList() {
 interface ListDefinitions {
   definitions: OptionListDefinition[];
   // The user's lists: until they load (or when they failed), `definitions` holds only the built-in ones.
-  userLists: Pick<ReturnType<typeof useUserLists>, "isSuccess" | "isError" | "error" | "refetch">;
+  userLists: Pick<ReturnType<typeof useUserLists>, "data" | "isSuccess" | "error" | "isFetching" | "refetch">;
 }
 
 // Every list a field can hold, built-in and the user's, A to Z. The Palette is not one.
 export function useListDefinitions(): ListDefinitions {
-  const { data, isSuccess, isError, error, refetch } = useUserLists();
+  const { data, isSuccess, error, isFetching, refetch } = useUserLists();
   return useMemo(
     () => ({
       definitions: [...optionLists.filter((list) => list.slug !== paletteList.slug), ...(data ?? []).map(userListDefinition)].toSorted((a, b) =>
         a.title.localeCompare(b.title),
       ),
-      userLists: { isSuccess, isError, error, refetch },
+      userLists: { data, isSuccess, error, isFetching, refetch },
     }),
-    [data, isSuccess, isError, error, refetch],
+    [data, isSuccess, error, isFetching, refetch],
   );
 }
 

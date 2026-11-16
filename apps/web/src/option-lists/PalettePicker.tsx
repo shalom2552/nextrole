@@ -4,7 +4,7 @@ import { type Ref, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LoadError } from "../components/LoadError";
+import { Loaded } from "../components/LoadError";
 import { usePalette } from "./api";
 import { ColorDot } from "./OptionBadge";
 
@@ -38,33 +38,37 @@ export function PalettePicker({ value, label, disabled, onChange, ref }: Palette
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-swatch-gap">
-        {palette.data ? (
-          // Arrow keys move between colors and Enter or a tap picks one: a radio group with roving focus.
-          <ToggleGroup.Root type="single" value={value} onValueChange={choose} aria-label="Palette" className="grid grid-cols-6 gap-swatch-gap">
-            {palette.data.map((color) => (
-              <ToggleGroup.Item
-                key={color.id}
-                value={color.id}
-                aria-label={color.name}
-                title={color.name}
-                className="relative flex size-swatch items-center justify-center rounded-control hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                <ColorDot hex={color.color} className="size-swatch-dot" />
-                {color.id === value && <CheckIcon className="absolute size-swatch-check text-background" />}
-              </ToggleGroup.Item>
-            ))}
-          </ToggleGroup.Root>
-        ) : palette.isError ? (
-          <div className="w-relation-picker">
-            <LoadError inline title="Couldn't load colors" error={palette.error} onRetry={() => void palette.refetch()} />
-          </div>
-        ) : (
-          <div role="status" aria-label="Loading" className="grid grid-cols-6 gap-swatch-gap">
-            {loadingSwatches.map((key) => (
-              <Skeleton key={key} className="size-swatch" />
-            ))}
-          </div>
-        )}
+        <Loaded
+          query={palette}
+          title="Couldn't load colors"
+          inline
+          className="w-relation-picker"
+          loading={
+            <div role="status" aria-label="Loading" className="grid grid-cols-6 gap-swatch-gap">
+              {loadingSwatches.map((key) => (
+                <Skeleton key={key} className="size-swatch" />
+              ))}
+            </div>
+          }
+        >
+          {(colors) => (
+            // Arrow keys move between colors and Enter or a tap picks one: a radio group with roving focus.
+            <ToggleGroup.Root type="single" value={value} onValueChange={choose} aria-label="Palette" className="grid grid-cols-6 gap-swatch-gap">
+              {colors.map((color) => (
+                <ToggleGroup.Item
+                  key={color.id}
+                  value={color.id}
+                  aria-label={color.name}
+                  title={color.name}
+                  className="relative flex size-swatch items-center justify-center rounded-control hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <ColorDot hex={color.color} className="size-swatch-dot" />
+                  {color.id === value && <CheckIcon className="absolute size-swatch-check text-background" />}
+                </ToggleGroup.Item>
+              ))}
+            </ToggleGroup.Root>
+          )}
+        </Loaded>
       </PopoverContent>
     </Popover>
   );

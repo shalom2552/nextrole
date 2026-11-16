@@ -18,7 +18,7 @@ import { OptionBadge } from "./OptionBadge";
 import { PalettePicker } from "./PalettePicker";
 import type { OptionListDraft, OptionRow as OptionRowData } from "./use-option-list-draft";
 import { ErrorText } from "../components/ErrorText";
-import { LoadError } from "../components/LoadError";
+import { Loaded } from "../components/LoadError";
 
 function gridColumns(definition: OptionListDefinition, colored: boolean, badge: boolean): string {
   const extras = Object.keys(definition.extras).length;
@@ -38,12 +38,9 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
   const helpIdBase = useId();
   const helpId = (key: string) => `${helpIdBase}-${key}-help`;
 
-  if (list.isPending) return <Skeleton className="h-loading-list" />;
-  if (list.isError) {
-    return <LoadError title={`Couldn't load ${definition.labels.plural.toLowerCase()}`} error={list.error} onRetry={() => void list.refetch()} />;
-  }
-
   return (
+    <Loaded query={list} title={`Couldn't load ${definition.labels.plural.toLowerCase()}`} loading={<Skeleton className="h-loading-list" />}>
+      {() => (
     <div className="flex flex-col">
       <div className="-my-focus-ring overflow-x-auto py-focus-ring">
         <div
@@ -86,6 +83,8 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
         />
       )}
     </div>
+      )}
+    </Loaded>
   );
 }
 

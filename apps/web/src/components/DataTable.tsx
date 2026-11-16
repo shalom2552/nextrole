@@ -5,7 +5,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
-import { LoadError } from "./LoadError";
+import type { LoadingQuery } from "../api/query-client";
+import { Loaded } from "./LoadError";
 
 export interface DataTableColumn<Row> {
   id: string;
@@ -17,15 +18,11 @@ export interface DataTableColumn<Row> {
 }
 
 export interface DataTableProps<Row> {
-  rows: readonly Row[];
+  query: LoadingQuery<readonly Row[]>;
   columns: readonly DataTableColumn<Row>[];
   rowId: (row: Row) => string;
   rowLink: (row: Row) => string;
-  loading: boolean;
-  // The failure to show, or null when the rows loaded.
-  error: unknown;
   errorTitle: string;
-  onRetry: () => void;
   empty: ReactNode;
   toolbar?: ReactNode;
 }
@@ -39,30 +36,30 @@ const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 // Registered once: the list toolkit adds sorting, filtering and grouping here.
 const features = tableFeatures({});
 
-export function DataTable<Row extends RowData>({ rows, columns, rowId, rowLink, loading, error, errorTitle, onRetry, empty, toolbar }: DataTableProps<Row>) {
+export function DataTable<Row extends RowData>({ query, columns, rowId, rowLink, errorTitle, empty, toolbar }: DataTableProps<Row>) {
   const stacked = useBelow("md");
   const primary = columns.find((column) => column.primary) ?? columns[0];
-  const rowsProps = { rows, primary, columns, rowId, rowLink };
 
   return (
     <div className="flex flex-col">
       {toolbar && <div className="border-b px-page py-rows">{toolbar}</div>}
       <div>
-        {loading ? (
-          <div role="status" aria-label="Loading" className="flex flex-col gap-rows px-page py-rows">
-            <Skeleton className="h-loading-row w-full" />
-            <Skeleton className="h-loading-row w-full" />
-            <Skeleton className="h-loading-row w-full" />
-          </div>
-        ) : error !== null ? (
-          <LoadError title={errorTitle} error={error} onRetry={onRetry} />
-        ) : rows.length === 0 ? (
-          empty
-        ) : stacked ? (
-          <StackedRows {...rowsProps} />
-        ) : (
-          <TableRows {...rowsProps} />
-        )}
+        <Loaded
+          query={query}
+          title={errorTitle}
+          loading={
+            <div role="status" aria-label="Loading" className="flex flex-col gap-rows px-page py-rows">
+              <Skeleton className="h-loading-row w-full" />
+              <Skeleton className="h-loading-row w-full" />
+              <Skeleton className="h-loading-row w-full" />
+            </div>
+          }
+        >
+          {(rows) => {
+            const rowsProps = { rows, primary, columns, rowId, rowLink };
+            return rows.length === 0 ? empty : stacked ? <StackedRows {...rowsProps} /> : <TableRows {...rowsProps} />;
+          }}
+        </Loaded>
       </div>
     </div>
   );

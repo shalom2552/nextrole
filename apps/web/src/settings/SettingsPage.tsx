@@ -4,7 +4,7 @@ import { Page, PageSection } from "../components/Page";
 import { useSettings, useUpdateSettings } from "./api";
 import { type SettingsSectionLayout, settingsLayout } from "./layout";
 import { SettingsRows } from "./SettingsRows";
-import { LoadError } from "../components/LoadError";
+import { Loaded } from "../components/LoadError";
 
 export const settingsBasePath = "/settings";
 
@@ -24,16 +24,9 @@ export function SettingsPage({ section }: { section: SettingsSectionLayout }) {
   return (
     <Page title="Settings" layout="config" nav={settingsNav}>
       <PageSection id={section.id} title={section.title}>
-        {settings.isPending && <Skeleton className="h-loading-card" />}
-        {settings.isError && <LoadError title="Couldn't load settings" error={settings.error} onRetry={() => void settings.refetch()} />}
-        {settings.data && (
-          <SettingsRows
-            definitions={settingDefinitions}
-            keys={section.keys}
-            values={settings.data}
-            onSave={(patch) => update.mutateAsync(patch)}
-          />
-        )}
+        <Loaded query={settings} title="Couldn't load settings" loading={<Skeleton className="h-loading-card" />}>
+          {(values) => <SettingsRows definitions={settingDefinitions} keys={section.keys} values={values} onSave={(patch) => update.mutateAsync(patch)} />}
+        </Loaded>
       </PageSection>
     </Page>
   );

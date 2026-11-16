@@ -25,8 +25,9 @@ export function useRecordSearch({ q, types }: RecordSearch) {
     placeholderData: keepPreviousData,
   });
   // True only once hits for this very q arrived: not while typing, loading, showing an earlier q's hits or after a
-  // failure, so nothing (no "No matches", no Create) is judged on hits that are not there.
-  const current = term === q.trim() && query.isSuccess && !query.isPlaceholderData;
+  // failure, so nothing (no "No matches", no Create) is judged on hits that are not there. Hits a later refetch failed
+  // to refresh still count.
+  const current = term === q.trim() && query.data !== undefined && !query.isPlaceholderData;
   return { ...query, current };
 }
 

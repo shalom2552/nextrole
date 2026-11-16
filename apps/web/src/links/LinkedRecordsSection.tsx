@@ -24,7 +24,7 @@ import {
 } from "./api";
 import { LinkedRecordRow } from "./LinkedRecordRow";
 import { IconButton } from "../components/IconButton";
-import { LoadError } from "../components/LoadError";
+import { Loaded } from "../components/LoadError";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const otherType = (of: LinksOf): EntityType => ("contact" in of ? organizationType : contactType);
@@ -60,18 +60,24 @@ export function LinkedRecordsSection({ of }: { of: LinksOf }) {
         />
       }
     >
-      {links.isPending && <Skeleton role="status" aria-label="Loading" className="h-loading-row w-full" />}
-      {links.isError && !links.data && (
-        <LoadError inline title={`Couldn't load ${title.toLowerCase()}`} error={links.error} onRetry={() => void links.refetch()} />
-      )}
-      {links.data && rows.length === 0 && <RecordSectionEmpty>No {title.toLowerCase()} yet.</RecordSectionEmpty>}
-      {rows.length > 0 && (
-        <ul className="flex flex-col">
-          {rows.map((row) => (
-            <LinkedRow key={row.id} type={type} row={row} onEdit={() => setEditingId(row.id)} />
-          ))}
-        </ul>
-      )}
+      <Loaded
+        query={links}
+        title={`Couldn't load ${title.toLowerCase()}`}
+        inline
+        loading={<Skeleton role="status" aria-label="Loading" className="h-loading-row w-full" />}
+      >
+        {() =>
+          rows.length === 0 ? (
+            <RecordSectionEmpty>No {title.toLowerCase()} yet.</RecordSectionEmpty>
+          ) : (
+            <ul className="flex flex-col">
+              {rows.map((row) => (
+                <LinkedRow key={row.id} type={type} row={row} onEdit={() => setEditingId(row.id)} />
+              ))}
+            </ul>
+          )
+        }
+      </Loaded>
       <ResponsiveDialog open={editing !== undefined} onOpenChange={(open) => !open && setEditingId(null)} title={editing?.other.title ?? ""}>
         {editing && <EditLinkView row={editing} />}
       </ResponsiveDialog>

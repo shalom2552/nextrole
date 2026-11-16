@@ -35,19 +35,20 @@ afterEach(() => {
 
 const onRetry = vi.fn();
 
+function loaded(rows: Person[]) {
+  return { data: rows, error: null, isFetching: false, refetch: onRetry };
+}
+
 function renderTable(props: Partial<DataTableProps<Person>> = {}) {
   const root = createRootRoute({
     notFoundComponent: () => null,
     component: () => (
       <DataTable
-        rows={people}
+        query={loaded(people)}
         columns={columns}
         rowId={(person) => person.id}
         rowLink={(person) => `/people/${person.id}`}
-        loading={false}
-        error={null}
         errorTitle="Couldn't load people"
-        onRetry={onRetry}
         empty={<EmptyState icon={UsersIcon} title="No people yet" />}
         {...props}
       />
@@ -147,21 +148,21 @@ test("below md a click anywhere on a row opens it", async () => {
 });
 
 test("no rows shows the empty message", async () => {
-  renderTable({ rows: [] });
+  renderTable({ query: loaded([]) });
 
   expect(await screen.findByText("No people yet")).toBeDefined();
   expect(screen.queryByRole("table")).toBeNull();
 });
 
 test("loading shows a placeholder and no rows", async () => {
-  renderTable({ rows: [], loading: true });
+  renderTable({ query: { data: undefined, error: null, isFetching: true, refetch: onRetry } });
 
   expect(await screen.findByRole("status", { name: "Loading" })).toBeDefined();
   expect(screen.queryByText("No people yet")).toBeNull();
 });
 
 test("an error names what failed, keeps the server text as detail and retries", async () => {
-  renderTable({ rows: [], error: new ApiError("The server is down.", 503) });
+  renderTable({ query: { data: undefined, error: new ApiError("The server is down.", 503), isFetching: false, refetch: onRetry } });
 
   expect(await screen.findByText("Couldn't load people")).toBeDefined();
   expect(screen.getByText("The server is down.")).toBeDefined();

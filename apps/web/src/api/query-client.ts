@@ -1,4 +1,5 @@
-import { onlineManager, QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClient, type UseQueryResult, useQueryClient } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
 import { isTransient } from "./client";
 
 const maxRetries = 2;
@@ -22,4 +23,28 @@ export function createQueryClient(): QueryClient {
       mutations: { networkMode: "always", retry: false },
     },
   });
+}
+
+export type LoadingQuery<T = unknown> = Pick<UseQueryResult<T>, "data" | "error" | "isFetching" | "refetch">;
+
+// The failure a screen shows in place of its data, or null. Data once loaded stays on screen when a refetch fails
+// (`useRefreshFailed` says so, once, for every screen), and a retry under way shows as loading.
+export function loadFailure(query: Omit<LoadingQuery, "refetch">): Error | null {
+  return query.data === undefined && !query.isFetching ? query.error : null;
+}
+
+// True while a query on screen shows data that its last refetch failed to bring up to date.
+export function useRefreshFailed(): boolean {
+  const cache = useQueryClient().getQueryCache();
+  return useSyncExternalStore(
+    (notify) => cache.subscribe(notify),
+    () => cache.findAll({ type: "active" }).some(({ state }) => state.status === "error" && state.data !== undefined),
+  );
+}
+
+export function useOnline(): boolean {
+  return useSyncExternalStore(
+    (notify) => onlineManager.subscribe(notify),
+    () => onlineManager.isOnline(),
+  );
 }

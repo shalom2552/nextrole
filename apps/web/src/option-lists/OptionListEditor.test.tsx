@@ -1,9 +1,10 @@
 import { defineOptionList, defineSettings, type Option, paletteList } from "@jobtracker/shared";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { createQueryClient } from "../api/query-client";
 import { UndoProvider } from "../undo/undo";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
 import { OptionListEditor } from "./OptionListEditor";
@@ -36,13 +37,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderEditor() {
+function renderEditor(client: QueryClient = createQueryClient()) {
   const router = createRouter({
     routeTree: createRootRoute({ component: () => <OptionListEditor definition={workModes} /> }),
     history: createMemoryHistory(),
   });
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <UndoProvider>
         <TooltipProvider>
           <RouterProvider router={router} />
@@ -98,4 +99,20 @@ test("a list shows no color controls and no Color switch", async () => {
   expect(within(card).queryByRole("switch", { name: "Color" })).toBeNull();
   expect(within(card).queryByRole("button", { name: "Color of Remote" })).toBeNull();
   expect(previews(card)).toBe(0);
+});
+
+test("a name being typed stays, with the rows, when a refetch of the list fails", async () => {
+  const client = createQueryClient();
+  const card = await renderEditor(client);
+  const name = (await within(card).findAllByRole("textbox", { name: "Name" }))[0] as HTMLInputElement;
+  fireEvent.change(name, { target: { value: "Remote first" } });
+
+  api.fetch.mockImplementation(async () => Response.json({ message: "Something went wrong. Try again." }, { status: 500 }));
+  await act(() => client.refetchQueries());
+  // TanStack tells its observers on a zero timeout, after the refetch's promise settles.
+  await act(() => new Promise((resolve) => setTimeout(resolve)));
+
+  expect(within(card).queryByRole("alert")).toBeNull();
+  expect(within(card).getAllByRole("textbox", { name: "Name" })[0]).toBe(name);
+  expect(name.value).toBe("Remote first");
 });

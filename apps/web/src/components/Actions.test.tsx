@@ -1,9 +1,11 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { PencilIcon, PlusIcon, ShareIcon, StarIcon, Trash2Icon } from "lucide-react";
 import { afterEach, expect, test, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Action } from "./Actions";
+import { createQueryClient } from "../api/query-client";
 import { Page } from "./Page";
 
 const desktopWidth = window.innerWidth;
@@ -14,13 +16,15 @@ afterEach(() => {
 
 function renderPage(actions: Action[]) {
   render(
-    <TooltipProvider>
-      <SidebarProvider>
-        <Page title="Things" layout="collection" actions={actions}>
-          <p>Body</p>
-        </Page>
-      </SidebarProvider>
-    </TooltipProvider>,
+    <QueryClientProvider client={createQueryClient()}>
+      <TooltipProvider>
+        <SidebarProvider>
+          <Page title="Things" layout="collection" actions={actions}>
+            <p>Body</p>
+          </Page>
+        </SidebarProvider>
+      </TooltipProvider>
+    </QueryClientProvider>,
   );
   const bar = screen.getByRole("heading", { level: 1, name: "Things" }).closest("header");
   if (!bar) throw new Error("no page bar");

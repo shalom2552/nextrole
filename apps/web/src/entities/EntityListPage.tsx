@@ -12,8 +12,6 @@ import { useEntityList } from "./api";
 import { listedFields } from "./fields/list-parts";
 import { newLabel, newPath, recordPath } from "./paths";
 
-const noRecords: readonly EntityRecord[] = [];
-
 function entityColumns(type: ResolvedEntityType): DataTableColumn<EntityRecord>[] {
   const listed = listedFields(type.fields.filter((field) => !field.custom || field.custom.showInTable));
   const isTitle = ({ field }: (typeof listed)[number]) => field.key === type.titleField;
@@ -38,15 +36,11 @@ export function EntityListPage({ type: builtIn }: { type: EntityType }) {
   return (
     <Page title={type.labels.plural} layout="collection" actions={[create]}>
       <DataTable
-        rows={list.data ?? noRecords}
+        query={list}
         columns={columns}
         rowId={(record) => record.id}
         rowLink={(record) => recordPath(type, record.id)}
-        loading={list.isPending}
-        // A failed refetch keeps the rows already loaded on screen.
-        error={list.isError && !list.data ? list.error : null}
         errorTitle={`Couldn't load ${plural}`}
-        onRetry={() => void list.refetch()}
         empty={
           <EmptyState icon={create.icon} title={`No ${plural} yet`}>
             <Button size="sm" asChild>

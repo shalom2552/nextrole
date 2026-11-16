@@ -18,6 +18,7 @@ import {
 import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
+import { loadFailure } from "../api/query-client";
 import { useAddOption, useOptionList } from "./api";
 import { OptionListDialogView } from "./OptionListEditor";
 
@@ -121,9 +122,8 @@ function PickerMenu(props: PickerMenuProps) {
 
   const selected = props.multiple ? props.value : props.value ? [props.value] : [];
   const typed = search.trim();
-  // Options already shown stay usable when a refetch fails.
   const known = list.data !== undefined;
-  const failed = !known && list.isError && !list.isFetching;
+  const failure = loadFailure(list);
   const canCreate = known && typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
 
   function choose(id: string | null) {
@@ -163,8 +163,8 @@ function PickerMenu(props: PickerMenuProps) {
       />
       <PickerList touch={touch}>
         {known && !canCreate && <PickerEmpty />}
-        {!known && !failed && <PickerLoading label="Loading…" />}
-        {failed && <PickerError error={list.error} fallback={`Couldn't load ${definition.labels.plural.toLowerCase()}.`} touch={touch} onRetry={() => void list.refetch()} />}
+        {!known && !failure && <PickerLoading label="Loading…" />}
+        {failure && <PickerError error={failure} fallback={`Couldn't load ${definition.labels.plural.toLowerCase()}.`} touch={touch} onRetry={() => void list.refetch()} />}
         {!props.multiple && search === "" && (
           <CommandItem value="none" data-checked={props.value === null} onSelect={() => choose(null)} className={item}>
             <span className="min-w-0 truncate text-faint">None</span>

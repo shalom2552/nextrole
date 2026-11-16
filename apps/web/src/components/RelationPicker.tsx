@@ -1,5 +1,6 @@
 import { type EntityType, entityTitle } from "@jobtracker/shared";
 import { type ReactElement, useState } from "react";
+import { loadFailure } from "../api/query-client";
 import { type RecordHit, useRecordSearch } from "../search/api";
 import { HitRow, hitValue } from "../search/HitRow";
 import { inputName } from "./native-input";
@@ -51,8 +52,8 @@ function RelationMenu({ types, label, exclude = [], touch, onPick, onCreate, clo
     // Excluded hits count too: their title is taken.
     !allHits.some((hit) => entityTitle(typeOf(hit), hit.record.values).toLowerCase() === typed.toLowerCase());
 
-  const failed = found.isError && !found.isFetching;
-  const values = [...hits.map(hitValue), ...(canCreate ? ["create"] : []), ...(failed ? ["retry"] : [])];
+  const failure = loadFailure(found);
+  const values = [...hits.map(hitValue), ...(canCreate ? ["create"] : []), ...(failure ? ["retry"] : [])];
   // Hits arrive after the search changes, so cmdk's own highlight can sit on a row that is gone and Enter does nothing.
   const highlighted = values.includes(active) ? active : (values[0] ?? "");
 
@@ -78,8 +79,8 @@ function RelationMenu({ types, label, exclude = [], touch, onPick, onCreate, clo
       />
       <PickerList touch={touch}>
         {!canCreate && found.current && <PickerEmpty />}
-        {hits.length === 0 && !found.current && !failed && <PickerLoading label="Searching…" />}
-        {failed && <PickerError error={found.error} fallback="Couldn't search." touch={touch} onRetry={() => void found.refetch()} />}
+        {hits.length === 0 && !found.current && !failure && <PickerLoading label="Searching…" />}
+        {failure && <PickerError error={failure} fallback="Couldn't search." touch={touch} onRetry={() => void found.refetch()} />}
         {hits.map((hit) => (
           <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} className={item} onSelect={() => pick(hit)} />
         ))}

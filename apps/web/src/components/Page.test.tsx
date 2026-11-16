@@ -1,6 +1,9 @@
+import { onlineManager, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { ApiError } from "../api/client";
+import { createQueryClient } from "../api/query-client";
 import { createAppRouter } from "../router";
 import { Page } from "./Page";
 
@@ -12,6 +15,7 @@ beforeEach(() => {
 
 afterEach(() => {
   window.innerWidth = desktopWidth;
+  onlineManager.setOnline(true);
 });
 
 function renderPages(path: string) {
@@ -27,7 +31,11 @@ function renderPages(path: string) {
     },
   ];
   const router = createAppRouter({ entityNav: [], entityPages, history: createMemoryHistory({ initialEntries: [path] }) });
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
   return router;
 }
 
@@ -80,4 +88,49 @@ test("the document title follows the page: title, then its parent, then the app"
   await router.navigate({ to: "/things/1" });
   await screen.findByRole("heading", { level: 1, name: "Thing one" });
   expect(document.title).toBe("Thing one - Things - JobTracker");
+});
+
+function Thing({ queryFn }: { queryFn: () => Promise<string> }) {
+  const query = useQuery({ queryKey: ["thing"], queryFn });
+  return (
+    <Page title="Thing" layout="collection">
+      {query.data}
+    </Page>
+  );
+}
+
+test("the bar says quietly when data on screen failed to refresh, and goes once a refetch brings it up to date", async () => {
+  const client = createQueryClient();
+  let fail = false;
+  const queryFn = async () => {
+    if (fail) throw new ApiError("Something went wrong. Try again.", 500);
+    return "Loaded thing";
+  };
+  render(
+    <QueryClientProvider client={client}>
+      <Thing queryFn={queryFn} />
+    </QueryClientProvider>,
+  );
+  await screen.findByText("Loaded thing");
+  const status = screen.getByRole("status");
+  expect(status.textContent).toBe("");
+
+  // TanStack tells its observers on a zero timeout, after the refetch's promise settles.
+  const refetch = async () => {
+    await act(() => client.refetchQueries());
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+  };
+  fail = true;
+  await refetch();
+  const failed = status.textContent;
+  expect(failed).not.toBe("");
+  expect(screen.getByText("Loaded thing")).toBeDefined();
+  act(() => onlineManager.setOnline(false));
+  expect(status.textContent).not.toBe("");
+  expect(status.textContent).not.toBe(failed);
+
+  fail = false;
+  act(() => onlineManager.setOnline(true));
+  await refetch();
+  expect(status.textContent).toBe("");
 });

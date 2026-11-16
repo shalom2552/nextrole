@@ -1,7 +1,9 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Building2 } from "lucide-react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { createQueryClient } from "../api/query-client";
 import { createAppRouter } from "../router";
 
 const desktopWidth = window.innerWidth;
@@ -20,7 +22,11 @@ const entityNav = [{ path: "/organizations", label: "Organizations", icon: Build
 
 function renderApp(path = "/") {
   const router = createAppRouter({ entityNav, history: createMemoryHistory({ initialEntries: [path] }) });
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
   return router;
 }
 

@@ -1,8 +1,9 @@
 import { Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronRightIcon, CloudOffIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { appName } from "@/lib/app-name";
+import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
 import { type Action, Actions } from "./Actions";
 import { IconButton } from "./IconButton";
@@ -52,7 +53,10 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
       >
         {parent && <BackButton parent={parent} />}
         {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
-        {actions.length > 0 && <Actions actions={actions} className="ml-auto" />}
+        <div className="ml-auto flex shrink-0 items-center gap-buttons">
+          <RefreshFailed />
+          {actions.length > 0 && <Actions actions={actions} />}
+        </div>
       </header>
       {layout.layout === "config" ? (
         // The page scrolls as a whole, like every other page; the nav sticks under the bar so it stays in reach. The
@@ -105,6 +109,23 @@ function ConfigPanel({ children }: { children: ReactNode }) {
       </div>
       <div ref={setSlot} className="w-side-panel shrink-0 border-l empty:hidden" />
     </div>
+  );
+}
+
+// Data a refetch failed to refresh stays on screen (`loadFailure`), so the bar says, quietly, that it may be out of
+// date. It goes once a refetch succeeds: on reconnect, on returning to the app, or on the next visit.
+function RefreshFailed() {
+  const failed = useRefreshFailed();
+  const online = useOnline();
+  return (
+    <p role="status" className="flex items-center gap-inline text-caption text-faint empty:hidden">
+      {failed && (
+        <>
+          <CloudOffIcon aria-hidden className="size-icon" />
+          {online ? "Couldn't refresh" : "Offline"}
+        </>
+      )}
+    </p>
   );
 }
 

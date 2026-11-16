@@ -1,6 +1,8 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { createQueryClient } from "../api/query-client";
 import { createAppRouter } from "../router";
 import { useShellLevel } from "./AppShell";
 
@@ -18,7 +20,11 @@ afterEach(() => {
 async function renderAppAt(width: number) {
   window.innerWidth = width;
   const router = createAppRouter({ entityNav: [], history: createMemoryHistory({ initialEntries: ["/"] }) });
-  render(<RouterProvider router={router} />);
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
   await screen.findByRole("heading", { level: 1, name: "Dashboard" });
 }
 

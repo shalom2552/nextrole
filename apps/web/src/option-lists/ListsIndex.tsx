@@ -8,6 +8,7 @@ import { EmptyState } from "../components/EmptyState";
 import { LineInput } from "../components/LineInput";
 import { LinkRows } from "../components/LinkRows";
 import { LoadError } from "../components/LoadError";
+import { loadFailure } from "../api/query-client";
 import { PageSection } from "../components/Page";
 import { inputName, nativeInput } from "../components/native-input";
 import { useListDefinitions, useOptionLists } from "./api";
@@ -21,7 +22,6 @@ declare module "@tanstack/history" {
   }
 }
 
-
 export function ListsIndex() {
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
@@ -31,6 +31,7 @@ export function ListsIndex() {
   const { definitions, userLists } = useListDefinitions();
   const lists = useOptionLists(definitions);
   const needle = query.trim().toLowerCase();
+  const userListsFailure = loadFailure(userLists);
 
   const rows = definitions.flatMap((definition, index) => {
     const options: Option[] = lists[index]?.data ?? [];
@@ -65,9 +66,9 @@ export function ListsIndex() {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
-      {userLists.isError && <LoadError title="Couldn't load your lists" error={userLists.error} onRetry={() => void userLists.refetch()} />}
+      {userListsFailure && <LoadError title="Couldn't load your lists" error={userListsFailure} onRetry={() => void userLists.refetch()} />}
       {rows.length === 0 ? (
-        lists.some((list) => list.isPending) || (!userLists.isSuccess && !userLists.isError) ? (
+        lists.some((list) => list.isPending) || (userLists.data === undefined && !userListsFailure) ? (
           <Skeleton className="h-loading-list" />
         ) : (
           <EmptyState icon={ListIcon} title={needle ? "No lists found" : "No lists yet"}>
