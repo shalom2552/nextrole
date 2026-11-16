@@ -82,3 +82,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - bugs B53 to B60 (kept value saved over a newer one, by leave, hide or stale cache; copies dropped by another tab or kept for good; deleted record flashing back; out-of-order saves; stale read after a write; leaving waited for the refetch); B37 back to fixed.
 - ui: "Leaving mid-typing" says a kept value over a newer one waits for Enter or blur; "Data stays on screen" names the after-undo exception. ui-catalog: `InlineField` `copy`.
 - gotchas: the `cleanup()` bullet replaced by the trap it hid: a mutation's `mutationFn` runs some microtasks after `mutate`.
+
+## [2026-11-16] work | hardening pass: final server review fix-ups
+- bugs B61 to B67 (undo, record delete, field create and multi-row writes out of lock order; expired change cleanup; lone surrogate halves); gotchas: the lock order trap, and undo leaves only list option ids dangling.
+- index Open: two-tab last-write-wins added.

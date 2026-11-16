@@ -38,5 +38,6 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 - Color dots: `ColorInput` and PalettePicker should share one dot-trigger. Their swatches and `OptionListRows` `icon-sm` buttons sit about 28px apart, so a later sibling's 44px `::after` tap area (`--spacing-button-hit`, `index.css`) may cover an earlier one; a phone check passed on 2026-11-14, no browser check yet.
 - Option list drag handle sits at the row's left (picked for convention, round 4k6b); the user's design-parity ask of 2026-11-12 was the right. Keep left or move?
 - Journal labels are built before the write takes its locks (`journal.record` takes a string), so a label can name a stale value; needs a label callback.
+- Two tabs: a save of a whole value (notes, an option list) overwrites what the other tab saved since; last write wins. Needs a version check in the api.
 - Android Chrome, not reproduced in emulation, skipped by the user (2026-11-14): pull-to-refresh lost after a dialog or menu closes (guess: `react-remove-scroll` leaves `overscroll-behavior`; needs a `chrome://inspect` look at `body` once it breaks); in the picker sheet with the keyboard up, the first swipe on the list does not scroll.
 - Light theme (#71) not checked: light `--faint` contrast, and dark `--faint` on hover overlays (about 3.4 to 4.1:1, `lib/contrast.test.ts` covers surfaces only).
