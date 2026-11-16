@@ -90,3 +90,8 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-16] work | hardening pass: final web review fix-ups
 - bugs B68 to B83 (in-place field state table, reconnect resend, read since mount, focus return, tooltips on touch, picker keyboard, double create, facts errors, docked Escape, idle row actions); B53, B54 and B82 reopened by later entries.
 - gotchas: three library traps (TanStack cache writes, Radix tooltip focus, cmdk focus); tech-debt: hand edit in `tooltip.tsx`.
+
+## [2026-11-16] work | hardening pass: closing
+- ui: Keep editing returns to the field being typed in. engineering: agents clean up before reporting. index Open: offline `gcTime` and crash Retry added.
+- The option-name refusal is one shared check (`optionNameTaken`, `parseOptionName` with `taken`), run by the web before sending again; B79's fix line predates this.
+- A lint is due (19 entries since the last one); the rules leave it to the user to accept.

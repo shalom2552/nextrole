@@ -40,4 +40,6 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 - Journal labels are built before the write takes its locks (`journal.record` takes a string), so a label can name a stale value; needs a label callback.
 - Two tabs: a save of a whole value (notes, an option list) overwrites what the other tab saved since; last write wins. Needs a version check in the api.
 - Android Chrome, not reproduced in emulation, skipped by the user (2026-11-14): pull-to-refresh lost after a dialog or menu closes (guess: `react-remove-scroll` leaves `overscroll-behavior`; needs a `chrome://inspect` look at `body` once it breaks); in the picker sheet with the keyboard up, the first swipe on the list does not scroll.
+- Offline on a phone, a record last viewed over 5 minutes ago does not open: TanStack's default `gcTime` dropped it (`api/query-client.ts`); a longer one would keep recent records readable.
+- A page's crash Retry only resets the error boundary (`PageError`, `shell/RouteError.tsx`); when cached data caused the crash it crashes again. Needs the page's queries reset too.
 - Light theme (#71) not checked: light `--faint` contrast, and dark `--faint` on hover overlays (about 3.4 to 4.1:1, `lib/contrast.test.ts` covers surfaces only).

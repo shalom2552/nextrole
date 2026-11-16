@@ -63,6 +63,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 ## Agents
 
 - Prompts for subagents include "finish the whole task". (user)
+- Agents clean up what they made before reporting (coverage output, throwaway databases, test records, `.browser/` scratch, stray containers) and list what they could not remove, so the user comes back to a clean tree and their own data. (user)
 - Each accepted study or decision item is copied into the issue's acceptance list when it is recorded (D68 items were lost from #66 otherwise, 2026-11-15). UI briefs and reviews point at `wiki/ui.md` and its self-check. (user)
 - Every UI step gets a separate reviewer on the live app at phone and desktop width, checked against `wiki/ui.md` and past complaints, before it is reported done; chained builders with no reviewer shipped a lists sheet the user rejected (2026-11-15).
 - Plans list each agent on one line: model, effort, task. Match the model and effort to the task, set explicitly on each agent: Opus for most work, more effort where the logic is hard, Sonnet or Haiku for mechanical work. Fable is usage-limited and Opus is not, so save Fable for where it is needed (as of 2026-11-15). (user)
