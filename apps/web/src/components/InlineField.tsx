@@ -71,11 +71,16 @@ export function InlineField<T>({
   const sent = useRef<Promise<boolean>>(Promise.resolve(true));
   const savedValue = useRef(value);
   savedValue.current = value;
+  // Set while the draft is a kept copy typed over a value that changed since: only the user may save it over that
+  // change (Enter or blur), so leaving asks and hiding sends nothing. Holds the value it was typed over.
+  const conflict = useRef<{ base: T } | null>(null);
 
   function setDraft(next: { value: T } | null) {
     latest.current = next;
     setDraftState(next);
-    if (!next && copyKey) dropDraftCopy(copyKey);
+    if (next) return;
+    conflict.current = null;
+    if (copyKey) dropDraftCopy(copyKey);
   }
 
   // One save at a time: a change made while one is out waits and goes after it, so the last thing the user chose is what ends up saved.
@@ -130,6 +135,7 @@ export function InlineField<T>({
   useEffect(() => settle(value), [value]);
 
   function commit(...given: [T] | []): Promise<boolean> {
+    conflict.current = null;
     if (given.length === 1) setDraft({ value: given[0] });
     return latest.current ? save(latest.current.value) : Promise.resolve(true);
   }
@@ -142,12 +148,14 @@ export function InlineField<T>({
 
   // A choice saves as it is made; a typed value waits for Enter or blur, so it is what a page left too soon would lose.
   const unsaved = () => saveOn === "commit" && latest.current !== null && !equals(latest.current.value, savedValue.current);
-  useUnsavedDraft({ unsaved, save: () => commit() });
+  useUnsavedDraft({ unsaved, save: () => (conflict.current ? Promise.resolve(false) : commit()) });
 
   // The guard saves the value as the page hides; the copy covers a page closed before that save lands. Leaving within
   // the app has saved or discarded the value by the time the field goes, so its copy goes with it.
   const keepCopy = useEffectEvent(() => {
-    if (copyKey && latest.current && unsaved()) keepDraftCopy(copyKey, { value: latest.current.value, base: savedValue.current });
+    if (copyKey && latest.current && unsaved()) {
+      keepDraftCopy(copyKey, { value: latest.current.value, base: conflict.current ? conflict.current.base : savedValue.current });
+    }
   });
   // A copy left by a closed page: saved meanwhile, it goes; typed over the value still saved, its save goes again;
   // typed over a value changed since, it shows unsaved with why, for the user to save or Escape.
@@ -156,8 +164,9 @@ export function InlineField<T>({
     if (!copy || !copyKey) return;
     if (equals(copy.value, value)) return dropDraftCopy(copyKey);
     setDraft({ value: copy.value });
-    if (equals(copy.base, value)) void save(copy.value);
-    else setError(changedSince);
+    if (equals(copy.base, value)) return void save(copy.value);
+    conflict.current = { base: copy.base };
+    setError(changedSince);
   });
   useEffect(() => {
     if (!copyKey) return;

@@ -604,6 +604,53 @@ test("a value kept from a closed page whose value changed elsewhere since shows 
   expect(api.writes).toEqual([]);
 });
 
+async function reopenOverChangedName() {
+  await openAcme();
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));
+  typeInto("Name", "Acme Labs");
+  hidePage();
+  await closePage();
+  const record = api.records.organizations?.[0] as EntityRecord;
+  record.values = { ...record.values, name: "Acme Inc" };
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([website, linkedinPage], api.fetch).fetch);
+  render(<App />);
+  await waitFor(() => expect(box("Name").value).toBe("Acme Labs"));
+}
+
+test("a kept value whose value changed since is not saved by hiding the app or leaving: leaving asks", async () => {
+  await reopenOverChangedName();
+
+  hidePage();
+  fireEvent.click(listLink());
+
+  expect(await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" })).toBeDefined();
+  expect(api.writes).toEqual([]);
+});
+
+test("a kept value whose value changed since stays unsaved when the phone closes the page again", async () => {
+  await reopenOverChangedName();
+  hidePage();
+  await closePage();
+
+  render(<App />);
+
+  await waitFor(() => expect(box("Name").value).toBe("Acme Labs"));
+  expect(screen.getByRole("alert")).toBeDefined();
+  expect(api.writes).toEqual([]);
+});
+
+test("a kept value whose value changed since saves on Enter, and leaving then asks nothing", async () => {
+  await reopenOverChangedName();
+
+  act(() => box("Name").focus());
+  fireEvent.keyDown(box("Name"), { key: "Enter" });
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]));
+
+  fireEvent.click(listLink());
+  expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
 test("a save that fails keeps the typed value and says why in plain words", async () => {
   await openAcme();
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>

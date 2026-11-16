@@ -261,3 +261,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the restore failed on the foreign key, and that error meant only the reverse case (a row still referenced).
 - Fix: `holdTargets` counts the targets it holds and refuses with "Something it points at was deleted since." before writing.
+
+## B53 A value brought back from a closed page over a newer value was saved over it by leaving or hiding the app
+Date: 2026-11-16 · Status: fixed
+- Cause: the restored copy showed "changed since" but was an ordinary draft, so the shell guard saved it on leaving and on hide.
+- Fix: such a draft cannot save itself until Enter or blur, and the copy it keeps on hide holds the value it was typed over (`conflict` in `apps/web/src/components/InlineField.tsx`).
