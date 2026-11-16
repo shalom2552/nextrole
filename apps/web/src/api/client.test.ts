@@ -110,6 +110,37 @@ test("a write outlives the page that sent it, as long as its body fits the brows
   expect(sent.at(-1)?.keepalive).toBe(true);
 });
 
+test("a keepalive body counts against the budget until its answer has been read", async () => {
+  const sent: RequestInit[] = [];
+  let finish = () => {};
+  const slowBody = new ReadableStream<Uint8Array>({
+    start(controller) {
+      finish = () => {
+        controller.enqueue(new TextEncoder().encode("{}"));
+        controller.close();
+      };
+    },
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_path: string, init: RequestInit) => {
+      sent.push(init);
+      return sent.length === 1 ? new Response(slowBody, { headers: { "content-type": "application/json" } }) : Response.json({});
+    }),
+  );
+  const big = { notes: "x".repeat(40 * 1024) };
+
+  const first = apiRequest("/api/entities/organizations/1", { method: "PATCH", body: big });
+  // Its answer's headers are in; its body is still coming.
+  await new Promise((resolve) => setTimeout(resolve));
+  await apiRequest("/api/entities/organizations/2", { method: "PATCH", body: big });
+  finish();
+  await first;
+  await apiRequest("/api/entities/organizations/3", { method: "PATCH", body: big });
+
+  expect(sent.map((init) => init.keepalive)).toEqual([true, false, true]);
+});
+
 test("a server answer that time will not fix is not tried again", () => {
   expect(isTransient(new ApiError("HTTP version not supported.", 505))).toBe(false);
   expect(isTransient(new ApiError("Insufficient storage.", 507))).toBe(false);

@@ -53,20 +53,24 @@ export async function apiRequest<T>(path: string, { method = "GET", body }: ApiR
   const keepalive = method !== "GET" && keepaliveInFlight + size <= keepaliveBudget;
   if (keepalive) keepaliveInFlight += size;
   let response: Response;
+  let payload: unknown;
   try {
-    response = await fetch(path, {
-      method,
-      headers: json === undefined ? undefined : { "content-type": "application/json" },
-      body: json,
-      keepalive,
-      signal: AbortSignal.timeout(requestTimeoutMs),
-    });
-  } catch (cause) {
-    throw noAnswer(0, cause);
+    try {
+      response = await fetch(path, {
+        method,
+        headers: json === undefined ? undefined : { "content-type": "application/json" },
+        body: json,
+        keepalive,
+        signal: AbortSignal.timeout(requestTimeoutMs),
+      });
+    } catch (cause) {
+      throw noAnswer(0, cause);
+    }
+    // The browser counts a keepalive body until its fetch is done, which is once the answer has been read.
+    payload = await response.json().catch(() => null);
   } finally {
     if (keepalive) keepaliveInFlight -= size;
   }
-  const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const answer = apiMessage(payload);
     if (!answer) throw noAnswer(response.status);
