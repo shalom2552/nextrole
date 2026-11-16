@@ -18,6 +18,9 @@ _Kind: current. Cap: 60 lines._
 - TanStack Query tells observers on a zero timeout after a fetch settles, so a test that awaits `refetchQueries` sees the old render. Way around: wait for what the screen shows next, such as the page bar's status (`LoadError.test.tsx`).
 - TanStack Query's `invalidateQueries` swallows a refetch's failure, so a write's `mutateAsync` resolves while the cache still holds the data from before it (bugs B44). Way around: put the write's answer in the cache first (`cache` on `useUndoableMutation`).
 - TanStack Query calls a mutation's `mutationFn` some microtasks after `mutate`, so a test that swaps its `fetch` stub right after a save starts sends that save to the new stub. Way around: `await act(async () => {})` before swapping (`closePage`, `EntityPages.test.tsx`).
+- TanStack Query's `isFetchedAfterMount` and `dataUpdatedAt` count a `setQueryData` (a write's answer) as an update, so they do not tell that the server was read (bugs B69). Way around: `useReadSinceMount` (`apps/web/src/api/query-client.ts`), which listens for a non-manual success.
+- Radix Tooltip opens on any focus, including focus the app returns after a tap, and the tip then stays over the page on a phone (bugs B75). Way around: `TooltipTrigger` opens on focus only when `:focus-visible` (`apps/web/src/components/ui/tooltip.tsx`).
+- cmdk's root and list are not tabbable, so a Radix popover holding a cmdk list with no search focuses its own box, which hears no arrows (bugs B76). Way around: `PickerSurface` focuses the search or the list on open.
 - Vite's string proxy shorthand (`"/api": target`) rewrites `Host` to the target's, so the api's Origin check refused every write from a browser without fetch metadata (bugs B36). Way around: the object form (`apiProxy`, `apps/web/vite.config.ts`).
 
 ## Dependencies

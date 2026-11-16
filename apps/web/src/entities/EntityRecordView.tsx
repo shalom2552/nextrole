@@ -149,14 +149,14 @@ export function EntityRecordView({
       }
     >
       <RecordLayout
-      icon={icon}
-      name={fact(name, namePlaceholder)}
-      facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
-      actions={actions}
-      notes={notes && inline(notes, notes.placeholder ?? notes.label)}
-    />
-    {children}
-  </Page>
-);
-return draftDirty === undefined ? page : <UnsavedChangesGuard when={draftDirty}>{page}</UnsavedChangesGuard>;
+        icon={icon}
+        name={fact(name, namePlaceholder)}
+        facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
+        actions={actions}
+        notes={notes && inline(notes, notes.placeholder ?? notes.label)}
+      />
+      {children}
+    </Page>
+  );
+  return draftDirty === undefined ? page : <UnsavedChangesGuard when={draftDirty}>{page}</UnsavedChangesGuard>;
 }
