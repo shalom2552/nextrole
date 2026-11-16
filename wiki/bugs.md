@@ -311,3 +311,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the delete removed the record's mention rows before its own row; a notes save locks the row, then rewrites those mention rows: a deadlock.
 - Fix: the row first, then its mention rows (`remove`, `apps/api/src/entities/store.ts`).
+
+## B63 A field create waiting behind another create of its type held its list, so renaming or deleting that list waited too
+Date: 2026-11-16 · Status: fixed
+- Cause: the route held or made the field's list before `create` took the type's create lock, against the lock order.
+- Fix: `create` takes the create lock, then calls back for the list (`apps/api/src/custom-fields/store.ts`).

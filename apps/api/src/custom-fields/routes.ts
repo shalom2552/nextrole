@@ -108,11 +108,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       return refusing(async () => {
         const draft = parsed.value;
         const written = await journal.record(changeLabel.added("field", draft.label), async (tx) =>
-          store.create(
-            tx,
-            type.slug,
-            draft.kind === "list" ? { ...draft, list: await listRef(tx, draft.list, async () => []) } : draft,
-          ),
+          store.create(tx, type.slug, draft, (list) => listRef(tx, list, async () => [])),
         );
         return { ...written, data: { ...written.data, filled: 0 } };
       });

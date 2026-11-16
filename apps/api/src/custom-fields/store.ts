@@ -10,6 +10,7 @@ import {
   isNewList,
   type ListChoice,
   type OptionListParts,
+  type OptionListRef,
   seedOptionNames,
 } from "@jobtracker/shared";
 import { and, asc, eq, max, type SQL, sql } from "drizzle-orm";
@@ -55,7 +56,13 @@ export interface CustomFieldStore {
   // Holds the row until the transaction ends so changes to one field run one after another.
   lock: (tx: JournalTx, id: string) => Promise<CustomFieldDefinition | undefined>;
   withFilled: (db: JournalReader, definitions: readonly CustomFieldDefinition[]) => Promise<FilledField[]>;
-  create: (tx: JournalTx, entityType: EntitySlug, draft: CustomFieldDraft) => Promise<CustomFieldDefinition>;
+  // `listRef` makes or holds a list field's list; it runs after the type's create lock, in the lock order.
+  create: (
+    tx: JournalTx,
+    entityType: EntitySlug,
+    draft: CustomFieldDraft<ListChoice>,
+    listRef: (list: ListChoice) => Promise<OptionListRef>,
+  ) => Promise<CustomFieldDefinition>;
   update: (tx: JournalTx, next: CustomFieldDefinition) => Promise<CustomFieldDefinition>;
   losses: (
     db: JournalReader,
@@ -228,14 +235,15 @@ export function createCustomFieldStore(
       return definitions.map((definition) => ({ ...definition, filled: filled.get(definition.id) ?? 0 }));
     },
 
-    async create(tx, entityType, draft) {
+    async create(tx, entityType, draft, listRef) {
       // A row lock cannot cover a type with no fields yet, so creates for one type queue on a lock named after it.
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`custom_field_definitions:${entityType}`}))`);
+      const resolved: CustomFieldDraft = draft.kind === "list" ? { ...draft, list: await listRef(draft.list) } : draft;
       const [last] = await tx.select({ position: max(table.position) }).from(table).where(eq(table.entityType, entityType));
       const position = (last?.position ?? -1) + 1;
       const [row] = await tx
         .insert(table)
-        .values(toRow({ ...draft, id: "", entityType, position }))
+        .values(toRow({ ...resolved, id: "", entityType, position }))
         .returning();
       return toDefinition(row as Row);
     },

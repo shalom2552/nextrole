@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { pgErrorCode, pgErrors } from "../db/errors.js";
 import { customFieldDefinitions, locations, organizations, userLists } from "../db/schema.js";
@@ -313,6 +313,29 @@ test("a field made with a new list whose title another save takes meanwhile is r
     expect(await testApp.database.db.select().from(customFieldDefinitions)).toEqual([]);
   } finally {
     await withoutJournal(testApp.database.db, (tx) => tx.delete(userLists));
+  }
+});
+
+test("a field create waiting on another create of its type holds nothing yet, so its list can be renamed meanwhile", async () => {
+  try {
+    const modes = (await inject("POST", "/api/option-lists", { title: "Modes" })).json().data.id as string;
+    let renamed: { statusCode: number } | undefined;
+    const created = await whileHeld(
+      testApp.database.db,
+      (tx) => tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('custom_field_definitions:organizations'))`),
+      () => inject("POST", "/api/custom-fields", { entityType: "organizations", label: "Mode", kind: "list", list: modes }),
+      async () => {
+        renamed = await inject("PATCH", `/api/option-lists/${modes}`, { title: "Work modes" });
+      },
+    );
+
+    expect(renamed?.statusCode).toBe(200);
+    expect(created.statusCode, created.body).toBe(200);
+  } finally {
+    await withoutJournal(testApp.database.db, async (tx) => {
+      await tx.delete(customFieldDefinitions);
+      await tx.delete(userLists);
+    });
   }
 });
 

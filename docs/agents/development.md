@@ -88,7 +88,7 @@ Fields the user adds to a type at runtime (decisions D14, D67, D68, D72). Code: 
 - Api: `GET /api/custom-fields?entityType=`, `POST` creates, `PATCH` and `DELETE` `/api/custom-fields/:id`, `POST /:id/preview`, `PUT /order`. Each write is one change.
 - Preview and `lost`: `preview` takes the patch and answers `{ lost }`, the values the change would clear, record by record, writing nothing. `PATCH` carries the `lost` the user was shown plus their `timeZone` (dates convert in their zone); the api converts again under the lock and answers 409 when the losses differ.
 - Conversion: `convertValue(value, from, to, context)` rewrites one value for a new kind or settings; `seedOptionNames` gives a new list the names the field's values hold. Both are shared, so the web preview and the api agree.
-- Locks follow "Lock order" under "Change journal (undo)": a field change holds its row (`store.lock`) first. Creates for one type queue on an advisory lock named after the type, since a row lock cannot cover a type with no fields yet.
+- Locks follow "Lock order" under "Change journal (undo)": a field change holds its row (`store.lock`) first. Creates for one type queue on an advisory lock named after the type, since a row lock cannot cover a type with no fields yet; `create` takes it before it holds or makes the field's list.
 - User lists and relations are described under "Option lists" (user lists) and "Fields and records" (relation values, `related`).
 
 ## Settings
