@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { SegmentedControl } from "./SegmentedControl";
+import { SettingRow } from "./SettingRow";
 
 const options = [
   { value: "system", label: "System" },
@@ -86,4 +87,17 @@ test("an invalid value marks the group and points at the reason", () => {
   const group = screen.getByRole("radiogroup", { name: "Reduce motion" });
   expect(group.getAttribute("aria-invalid")).toBe("true");
   expect(group.getAttribute("aria-describedby")).toBe("why");
+});
+
+test("in a setting row, the field's nudge for a direct checkbox or radio does not reach the choices", () => {
+  render(
+    <SettingRow label="Reduce motion" description="Fewer animations." layout="wrap">
+      <SegmentedControl label="Reduce motion" options={options} value="on" onChange={vi.fn()} />
+    </SettingRow>,
+  );
+
+  // A generated Field shipped `[&>[role=checkbox],[role=radio]]:mt-px`, whose second part is any radio inside it.
+  const field = screen.getByRole("radiogroup").closest('[data-slot="field"]');
+  expect(field?.className).toContain("[&>[role=radio]]:mt-px");
+  expect(field?.className).not.toMatch(/,\[role=radio\]/);
 });

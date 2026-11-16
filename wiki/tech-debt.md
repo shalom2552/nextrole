@@ -10,6 +10,7 @@ _Kind: current. Cap: 60 lines._
   - Sidebar inset variant: `AppShell` offsets `--sidebar-width-icon` and undoes the collapsed button size; `hooks/use-mobile.ts` is rewritten onto `useBelow` (a re-add brings back the `innerWidth` bug, gotchas).
   - Drawer grab handle: styled by position in `index.css`, no slot.
   - `ColorInput` (`option-lists/ColorInput.tsx`): copies Button's ghost, focus and disabled look onto a wrapper, since a native color input cannot sit in a button; keep equal to `button.tsx`.
+  - `Field` (`components/ui/field.tsx`): edited so its 1px nudge reaches only a direct checkbox or radio; the generated selector list reached every radio inside it, making the segmented control and swatches 1px low. A re-add brings it back (`SegmentedControl.test.tsx` fails).
   - `TooltipTrigger` (`components/ui/tooltip.tsx`): edited to open on focus only when it is `:focus-visible`, so focus returned after a tap opens no tip (bugs B75); a re-add drops it (`IconButton.test.tsx` fails).
 
 - **`LineInput` instead of `<input>`**: Chrome Android shows key, card and address buttons on every `<input>` with no native opt-out, so one-line fields and picker search are a one-row textarea; confirmed on Android that it hides them (user). Loses native url, email and number checks; decimal number and date inputs still show the buttons. Real fix: a native opt-out (`docs/agents/research/chrome-autofill.md`). (2026-11-13)
