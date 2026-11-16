@@ -2,14 +2,14 @@ import { type EntityType, type EntityValues, emptyEntityValues, type FieldErrors
 import { useNavigate } from "@tanstack/react-router";
 import { Check, type LucideIcon, X } from "lucide-react";
 import { useId, useMemo, useState } from "react";
-import { toast } from "sonner";
 import { useResolvedType } from "../custom-fields/api";
 import { useCreateEntity } from "./api";
 import { EntityRecordView, fieldControlId } from "./EntityDetailPage";
 import { checkEntityField, type SaveField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
 import { listPath, newLabel, recordPath } from "./paths";
-import { ApiError, errorMessage } from "../api/client";
+import { ApiError } from "../api/client";
+import { showErrorToast } from "../undo/undo";
 
 export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon: LucideIcon }) {
   const type = useResolvedType(builtIn);
@@ -43,7 +43,7 @@ export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon:
     } catch (error) {
       // Every typed value stays; the api's reasons go to their fields when it gives them.
       if (error instanceof ApiError && error.errors && Object.keys(error.errors).length > 0) refuse(error.errors);
-      else toast.error(errorMessage(error, "Couldn't create it."));
+      else showErrorToast(error, "Couldn't create it.");
       return;
     }
     // The draft is saved, so the unsaved-changes guard has nothing to protect.

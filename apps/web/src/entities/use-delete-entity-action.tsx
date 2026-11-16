@@ -2,12 +2,11 @@ import { type EntityRecord, type EntityType, entityTitle, usageText } from "@job
 import { useNavigate } from "@tanstack/react-router";
 import { Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { toast } from "sonner";
 import type { Action } from "../components/Actions";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { fetchEntityReferences, useDeleteEntity } from "./api";
 import { listPath } from "./paths";
-import { errorMessage } from "../api/client";
+import { showErrorToast } from "../undo/undo";
 
 export function useDeleteEntityAction(type: EntityType, record: EntityRecord): { action: Action; confirm: ReactNode } {
   const navigate = useNavigate();
@@ -28,7 +27,7 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
       setReferences(count);
       setAsking(true);
     } catch (error) {
-      toast.error(errorMessage(error, "Couldn't delete it."));
+      showErrorToast(error, "Couldn't delete it.");
     } finally {
       setChecking(false);
     }

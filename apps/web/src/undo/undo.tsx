@@ -24,6 +24,11 @@ function showToast(label: string, data?: ExternalToast) {
   toast.success(label, data);
 }
 
+// A failed write in the api's words, else `fallback`, for a failure with no field to show it at.
+export function showErrorToast(error: unknown, fallback: string) {
+  toast.error(errorMessage(error, fallback));
+}
+
 function useUndo() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -33,7 +38,7 @@ function useUndo() {
       showToast("undone" in moved ? `Undone: ${moved.undone.label}` : `Redone: ${moved.redone.label}`);
       return queryClient.invalidateQueries();
     },
-    onError: (error) => toast.error(errorMessage(error, "Couldn't undo.")),
+    onError: (error) => showErrorToast(error, "Couldn't undo."),
   });
 }
 
@@ -86,7 +91,7 @@ export function useUndoableMutation<Data, Variables>({
       }
       return onSuccess?.(data);
     },
-    onError: errorToast === undefined ? undefined : (error) => toast.error(errorMessage(error, errorToast)),
+    onError: errorToast === undefined ? undefined : (error) => showErrorToast(error, errorToast),
   });
 }
 

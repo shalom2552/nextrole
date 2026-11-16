@@ -1,9 +1,8 @@
 import type { Option, OptionListDefinition } from "@jobtracker/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { CommandItem } from "@/components/ui/command";
-import { errorMessage } from "../api/client";
+import { showErrorToast } from "../undo/undo";
 import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import {
@@ -143,7 +142,7 @@ function PickerMenu(props: PickerMenuProps) {
       setSearch("");
       choose(data.id);
     } catch (failure) {
-      toast.error(errorMessage(failure, "Couldn't add."));
+      showErrorToast(failure, "Couldn't add.");
     }
   }
 
