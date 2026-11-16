@@ -10,9 +10,10 @@ import {
   resolveEntityType,
   type Written,
 } from "@jobtracker/shared";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { customFieldKindLabels } from "./kind-labels";
+import { dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { customFieldsKey, entitiesKey, userListsKey } from "../api/keys";
 import { useListTitle } from "../option-lists/api";
@@ -24,8 +25,10 @@ export type CustomFieldPatch = Partial<Pick<CustomFieldDefinition, "label" | "sh
 
 const noDefinitions: readonly CustomFieldListing[] = [];
 
+const typeKey = (type: EntityType) => [...customFieldsKey, type.slug];
+
 const customFieldsOptions = (type: EntityType) => ({
-  queryKey: [...customFieldsKey, type.slug],
+  queryKey: typeKey(type),
   queryFn: () => apiRequest<CustomFieldListing[]>(`/api/custom-fields?entityType=${type.slug}`),
 });
 
@@ -57,23 +60,15 @@ export function useResolvedType(type: EntityType): ResolvedEntityType {
 
 // A definition write changes what records of its type show, so that type's entity queries refetch too, and one
 // that makes a list (`list: { new: name }`) adds to the user lists.
-function useInvalidateType(type: EntityType) {
-  const queryClient = useQueryClient();
-  return async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: [...customFieldsKey, type.slug] }),
-      queryClient.invalidateQueries({ queryKey: [...entitiesKey, type.slug] }),
-      queryClient.invalidateQueries({ queryKey: userListsKey }),
-    ]);
-  };
-}
+const typeWrites = (type: EntityType) => [typeKey(type), [...entitiesKey, type.slug], userListsKey];
 
+// A new field goes last.
 export function useCreateCustomField(type: EntityType) {
-  const invalidate = useInvalidateType(type);
   return useUndoableMutation({
     mutationFn: (draft: CustomFieldDraft<ListChoice>) =>
       apiRequest<Written<CustomFieldListing>>("/api/custom-fields", { method: "POST", body: { entityType: type.slug, ...draft } }),
-    onSuccess: invalidate,
+    cache: (queryClient, field) => putRow(queryClient, typeKey(type), field),
+    refetch: typeWrites(type),
   });
 }
 
@@ -99,7 +94,6 @@ function patchToast({ patch, lost, name = "Field" }: PatchVariables, listTitle: 
 }
 
 export function usePatchCustomField(type: EntityType) {
-  const invalidate = useInvalidateType(type);
   const listTitle = useListTitle();
   return useUndoableMutation({
     // `lost` is what the preview showed; the api refuses (409) when the change would clear anything else.
@@ -108,25 +102,27 @@ export function usePatchCustomField(type: EntityType) {
     // Every type change can be undone, since even a lossless one rewrites values (5 becomes "5").
     undoable: ({ patch, lost }) => typeof patch.kind === "string" || (lost?.length ?? 0) > 0,
     toastLabel: (variables) => patchToast(variables, listTitle),
-    onSuccess: invalidate,
+    cache: (queryClient, field) => putRow(queryClient, typeKey(type), field),
+    refetch: typeWrites(type),
   });
 }
 
+// The api answers with the type's fields in their new order.
 export function useReorderCustomFields(type: EntityType) {
-  const invalidate = useInvalidateType(type);
   return useUndoableMutation({
     mutationFn: (ids: string[]) =>
       apiRequest<Written<CustomFieldListing[]>>("/api/custom-fields/order", { method: "PUT", body: { entityType: type.slug, ids } }),
-    onSuccess: invalidate,
+    cache: (queryClient, fields) => queryClient.setQueryData(typeKey(type), fields),
+    refetch: typeWrites(type),
   });
 }
 
 export function useDeleteCustomField(type: EntityType) {
-  const invalidate = useInvalidateType(type);
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<CustomFieldDefinition>>(`/api/custom-fields/${id}`, { method: "DELETE" }),
     undoable: true,
     errorToast: "Couldn't delete field.",
-    onSuccess: invalidate,
+    cache: (queryClient, field) => dropRow(queryClient, typeKey(type), field.id),
+    refetch: typeWrites(type),
   });
 }

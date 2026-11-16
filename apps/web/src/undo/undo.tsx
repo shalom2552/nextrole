@@ -1,5 +1,5 @@
 import type { ChangeSummary, Written } from "@jobtracker/shared";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
 import { type ExternalToast, toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,14 @@ function useUndo() {
 
 interface UndoableMutationOptions<Data, Variables> {
   mutationFn: (variables: Variables) => Promise<Written<Data>>;
+  // Puts the write's answer in the queries that hold what it wrote, before `refetch` runs. A refetch that fails keeps
+  // what a query had, so without this the screen would show the value from before the save, and the next save built on
+  // the cache would send that back.
+  cache: (queryClient: QueryClient, data: Data, variables: Variables) => void;
+  // What the write may have changed beyond its answer (prefixes of query keys), refetched once the answer is in. The
+  // refetch also replaces an answer that arrived after an undo of it.
+  refetch: readonly QueryKey[] | "all";
+  // Runs between the two.
   onSuccess?: (data: Data) => unknown;
   undoable?: boolean | ((variables: Variables) => boolean);
   // Names the change in the toast; null shows no toast, undefined keeps the api's label. A value edited in place shows
@@ -56,15 +64,19 @@ interface UndoableMutationOptions<Data, Variables> {
 
 export function useUndoableMutation<Data, Variables>({
   mutationFn,
+  cache,
+  refetch,
   onSuccess,
   undoable = false,
   toastLabel,
   errorToast,
 }: UndoableMutationOptions<Data, Variables>) {
   const undo = useUndo();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: ({ data, change }, variables) => {
+    onSuccess: async ({ data, change }, variables) => {
+      cache(queryClient, data, variables);
       const named = toastLabel?.(variables);
       if (change && named !== null) {
         const offersUndo = typeof undoable === "function" ? undoable(variables) : undoable;
@@ -90,7 +102,10 @@ export function useUndoableMutation<Data, Variables>({
             : undefined,
         );
       }
-      return onSuccess?.(data);
+      await onSuccess?.(data);
+      await (refetch === "all"
+        ? queryClient.invalidateQueries()
+        : Promise.all(refetch.map((queryKey) => queryClient.invalidateQueries({ queryKey }))));
     },
     onError: errorToast === undefined ? undefined : (error) => showErrorToast(error, errorToast),
   });

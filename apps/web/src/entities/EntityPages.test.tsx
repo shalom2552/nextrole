@@ -347,6 +347,24 @@ test("a typed value saves alone on Enter and shows itself, with no toast", async
   expect(box("Name").value).toBe("Acme Labs");
 });
 
+test("a value whose save went through stays shown as saved when the refetch after it fails", async () => {
+  await openAcme();
+  const status = within(screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement).getByRole("status");
+  let saved = false;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") saved = true;
+    else if (saved) return Response.json({ message: "The server is busy." }, { status: 500 });
+    return api.fetch(url, init);
+  });
+
+  typeInto("Name", "Acme Labs");
+  fireEvent.keyDown(box("Name"), { key: "Enter" });
+
+  await waitFor(() => expect(status.textContent).not.toBe(""));
+  expect(screen.getByRole("heading", { level: 1, name: "Acme Labs" })).toBeDefined();
+  expect(box("Name").value).toBe("Acme Labs");
+});
+
 test("a typed value saves on leaving the field", async () => {
   await openAcme();
 

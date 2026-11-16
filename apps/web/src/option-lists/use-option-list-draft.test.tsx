@@ -53,3 +53,29 @@ test("a save refused in the middle of the queue drops only its own edit, and the
     ["Ash", "Red", "Navy"],
   ]);
 });
+
+test("a save whose refetch fails shows what it saved, and the next save builds on that", async () => {
+  let saved = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      if (method === "PUT") saved = true;
+      if (method === "GET" && saved) return Promise.resolve(Response.json({ message: "The server is busy." }, { status: 500 }));
+      return api.fetch(url, init);
+    }),
+  );
+  const { result } = renderHook(() => useOptionListDraft(paletteList), { wrapper });
+  await waitFor(() => expect(result.current.rows).toHaveLength(3));
+
+  await act(async () => {
+    await result.current.update(idOf(0), { name: "Ash" });
+  });
+  expect(result.current.rows.map((row) => row.name)).toEqual(["Ash", "Red", "Blue"]);
+
+  await act(async () => {
+    await result.current.update(idOf(1), { name: "Rose" });
+  });
+  expect(result.current.rows.map((row) => row.name)).toEqual(["Ash", "Rose", "Blue"]);
+  expect(api.lists.palette?.map((option) => option.name)).toEqual(["Ash", "Rose", "Blue"]);
+});

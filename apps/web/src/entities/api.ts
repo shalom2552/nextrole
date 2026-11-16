@@ -1,5 +1,6 @@
-import type { EntityRecord, EntityType, EntityValues, Written } from "@jobtracker/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type EntityRecord, type EntityType, type EntityValues, entityTitle, type Written } from "@jobtracker/shared";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
+import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { customFieldsKey, entitiesKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
@@ -13,56 +14,61 @@ function recordApiPath(type: EntityType, id: string): string {
   return `${typePath(type)}/${id}`;
 }
 
+const listKey = (type: EntityType) => [...entitiesKey, type.slug, "list"];
+
+const recordKey = (type: EntityType, id: string) => [...entitiesKey, type.slug, id];
+
 export function useEntityList(type: EntityType) {
   return useQuery({
-    queryKey: [...entitiesKey, type.slug, "list"],
+    queryKey: listKey(type),
     queryFn: () => apiRequest<EntityRecord[]>(typePath(type)),
   });
 }
 
 export function useEntity(type: EntityType, id: string) {
   return useQuery({
-    queryKey: [...entitiesKey, type.slug, id],
+    queryKey: recordKey(type, id),
     queryFn: () => apiRequest<EntityRecord>(recordApiPath(type, id)),
   });
 }
 
 // A write can reach records of other types (a delete cascades), so every entity query refetches. Field definitions carry
 // each field's filled count, so they refetch too.
-export function useInvalidateEntities() {
-  const queryClient = useQueryClient();
-  return () => Promise.all([queryClient.invalidateQueries({ queryKey: entitiesKey }), queryClient.invalidateQueries({ queryKey: customFieldsKey })]);
+export const entityWrites = [entitiesKey, customFieldsKey];
+
+// A record as written: the api answers a create or edit with the record as its GET reads it.
+function cacheRecord(queryClient: QueryClient, type: EntityType, record: EntityRecord) {
+  queryClient.setQueryData(recordKey(type, record.id), record);
+  putRow(queryClient, listKey(type), record, (a, b) => byTitle(entityTitle(type, a.values), entityTitle(type, b.values)) || (a.id < b.id ? -1 : 1));
 }
 
 export function useCreateEntity(type: EntityType) {
-  const invalidate = useInvalidateEntities();
   return useUndoableMutation({
     mutationFn: (values: EntityValues) => apiRequest<Written<EntityRecord>>(typePath(type), { method: "POST", body: values }),
-    onSuccess: invalidate,
+    cache: (queryClient, record) => cacheRecord(queryClient, type, record),
+    refetch: entityWrites,
   });
 }
 
 export function useUpdateEntity(type: EntityType) {
-  const invalidate = useInvalidateEntities();
   return useUndoableMutation({
     mutationFn: ({ id, values }: { id: string; values: EntityValues }) =>
       apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "PATCH", body: values }),
     toastLabel: () => null,
-    onSuccess: invalidate,
+    cache: (queryClient, record) => cacheRecord(queryClient, type, record),
+    refetch: entityWrites,
   });
 }
 
 // The refetch waits for `onDeleted`, so a page showing the record has left before it could read as missing.
 export function useDeleteEntity(type: EntityType, onDeleted: () => Promise<unknown>) {
-  const invalidate = useInvalidateEntities();
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "DELETE" }),
     undoable: true,
     errorToast: "Couldn't delete it.",
-    onSuccess: async () => {
-      await onDeleted();
-      return invalidate();
-    },
+    cache: (queryClient, record) => dropRow(queryClient, listKey(type), record.id),
+    onSuccess: onDeleted,
+    refetch: entityWrites,
   });
 }
 

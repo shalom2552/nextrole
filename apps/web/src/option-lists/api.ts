@@ -13,8 +13,9 @@ import {
   userListDefinition,
   type Written,
 } from "@jobtracker/shared";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { userListsKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
@@ -54,28 +55,25 @@ export function usePalette() {
   return useOptionList(paletteList);
 }
 
-// Any write can move records between lists (a deleted Palette color recolors options), so all lists refetch.
-function useInvalidateOptionLists() {
-  const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: optionListsKey });
-}
-
+// A new option goes last. Any write can move records between lists (a deleted Palette color recolors options), so all
+// lists refetch.
 export function useAddOption(definition: OptionListDefinition) {
-  const invalidate = useInvalidateOptionLists();
   return useUndoableMutation({
     mutationFn: (name: string) => apiRequest<Written<Option>>(listPath(definition), { method: "POST", body: { name } }),
-    onSuccess: invalidate,
+    cache: (queryClient, option) => putRow(queryClient, optionListKey(definition), option),
+    refetch: [optionListsKey],
   });
 }
 
-// A save that deletes an option in use moves records to its replacement, so every query refetches.
+// The api answers with the whole list as saved. A save that deletes an option in use moves records to its
+// replacement, so every query refetches.
 export function useSaveOptionList(definition: OptionListDefinition) {
-  const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: (save: OptionListSave) => apiRequest<Written<Option[]>>(listPath(definition), { method: "PUT", body: save }),
     undoable: (save) => save.deleted.length > 0,
     toastLabel: (save) => (save.deleted.length > 0 ? undefined : null),
-    onSuccess: () => queryClient.invalidateQueries(),
+    cache: (queryClient, options) => queryClient.setQueryData(optionListKey(definition), options),
+    refetch: "all",
   });
 }
 
@@ -105,34 +103,37 @@ export function useListDefinition(ref: OptionListRef): OptionListDefinition {
   );
 }
 
+// The user lists in the api's order.
+const putList = (queryClient: QueryClient, list: UserOptionList) => putRow(queryClient, userListsKey, list, (a, b) => byTitle(a.title, b.title));
+
 export function useCreateList() {
-  const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: (draft: Partial<UserOptionListDraft> & Pick<UserOptionListDraft, "title">) =>
       apiRequest<Written<UserOptionList>>("/api/option-lists", { method: "POST", body: draft }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: userListsKey }),
+    cache: putList,
+    refetch: [userListsKey],
   });
 }
 
 export function useUpdateList() {
-  const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: ({ id, patch }: { id: string; patch: UserOptionListPatch }) =>
       apiRequest<Written<UserOptionList>>(`/api/option-lists/${id}`, { method: "PATCH", body: patch }),
     toastLabel: () => null,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: userListsKey }),
+    cache: putList,
+    refetch: [userListsKey],
   });
 }
 
 // Refused (409, naming the fields) while a field uses the list.
 export function useDeleteList() {
-  const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<UserOptionList>>(`/api/option-lists/${id}`, { method: "DELETE" }),
     undoable: true,
-    // Not the deleted list's options: their refetch would 404 and retry for seconds, holding the delete (and the
-    // sheet's close) open. An undo refetches everything anyway.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: userListsKey }),
+    cache: (queryClient, list) => dropRow(queryClient, userListsKey, list.id),
+    // Not the deleted list's options: the sheet that shows them is closing, and their refetch could only 404 in it.
+    // An undo refetches everything anyway.
+    refetch: [userListsKey],
   });
 }
 

@@ -107,7 +107,7 @@ function linkRoute(api: FakeEntitiesApi, url: string, init: RequestInit | undefi
   };
   const roleOf = (id: string | null | undefined) => api.roles.find((role) => role.id === id) ?? null;
   const quoted = (side: LinkSideName, id: string) => `${sideType(side).labels.singular} “${titleOf(side, id)}”`;
-  const written = (verb: string, link: ContactOrganizationLink) => ({
+  const written = <T extends ContactOrganizationLink>(verb: string, link: T) => ({
     data: link,
     change: { id: changeId(), label: `${verb} ${quoted("contact", link.contactId)} ${verb === "Unlinked" ? "from" : "to"} ${quoted("organization", link.organizationId)}` },
   });
@@ -143,7 +143,8 @@ function linkRoute(api: FakeEntitiesApi, url: string, init: RequestInit | undefi
       return Response.json({ message: `${quoted("contact", link.contactId)} is already linked to ${quoted("organization", link.organizationId)}.` }, { status: 409 });
     }
     api.links.push(link);
-    return Response.json(written("Linked", link));
+    const end = (side: LinkSideName, endId: string) => ({ id: endId, title: titleOf(side, endId), subtitle: null });
+    return Response.json(written("Linked", { ...link, contact: end("contact", link.contactId), organization: end("organization", link.organizationId) }));
   }
 
   const id = url.slice(linksUrl.length + 1);

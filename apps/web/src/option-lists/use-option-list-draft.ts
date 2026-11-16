@@ -44,7 +44,7 @@ export function useOptionListDraft(definition: OptionListDefinition) {
   const rows = pending.reduce<OptionRow[]>((current, edit) => edit.preview(current), list.data ?? []);
   const saved = rows.filter((row) => !row.adding);
 
-  // A save resolves once its list has refetched, so the cache holds what the next save builds on.
+  // A save resolves with its answer in the cache, so the next save builds on the list as the server holds it.
   function enqueue(preview: Pending["preview"], send: (options: Option[]) => Promise<unknown>): Promise<string | null> {
     nextKey.current += 1;
     const key = nextKey.current;
