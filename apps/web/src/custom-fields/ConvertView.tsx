@@ -13,6 +13,7 @@ import { ListPicker } from "./ListPicker";
 import { customFieldKindLabels } from "./kind-labels";
 import { errorMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
+import { LoadError } from "../components/LoadError";
 
 type ConvertViewProps = {
   type: EntityType;
@@ -131,8 +132,8 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
           </SettingRow>
         )}
         {preview.isPending && patch && <p className="text-body text-muted-foreground">Checking…</p>}
-        {preview.isError && (
-          <ErrorText>{errorMessage(preview.error)}</ErrorText>
+        {preview.isError && !preview.isFetching && (
+          <LoadError title="Couldn't check what would be cleared" error={preview.error} onRetry={() => void preview.refetch()} inline />
         )}
         {preview.isSuccess && (
           <p className="text-body">

@@ -213,6 +213,22 @@ test("a type change previews the values it would clear, saves on confirm and off
   await waitFor(() => expect(within(screen.getByRole("dialog")).getByRole("combobox", { name: "Type" }).textContent).toContain("Number"));
 });
 
+test("a preview that fails offers Retry, and the change can go ahead once it works", async () => {
+  api.losses = () => [salary];
+  let fail = true;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    fail && url.endsWith("/preview") ? Response.json({ message: "The server is busy." }, { status: 500 }) : api.fetch(url, init),
+  );
+  const sheet = await openSheet("Salary range");
+  await pickType(sheet, "Number");
+
+  const alert = await screen.findByRole("alert");
+  fail = false;
+  fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+
+  expect(await screen.findByRole("button", { name: "Change and clear 1" })).toHaveProperty("disabled", false);
+});
+
 test("a type change that loses nothing saves at once, names the new type and offers Undo", async () => {
   const sheet = await openSheet("Salary range");
 
