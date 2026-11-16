@@ -35,3 +35,11 @@ test("app code styles with tokens, never a literal size, type step, radius or we
   });
   expect(found).toEqual([]);
 });
+
+test("a row action hidden at rest is hidden by the one rule that also takes away its pointer, so a tap on its spot does nothing", () => {
+  const hiddenOtherwise = sources(src).filter((path) => /\brow-(?:idle|rest):opacity-0\b/.test(readFileSync(path, "utf8")));
+  expect(hiddenOtherwise.map((path) => relative(src, path))).toEqual([]);
+  const unseen = readFileSync(join(src, "index.css"), "utf8").match(/@utility unseen \{([^}]*)\}/)?.[1] ?? "";
+  expect(unseen).toMatch(/opacity: 0;/);
+  expect(unseen).toMatch(/pointer-events: none;/);
+});

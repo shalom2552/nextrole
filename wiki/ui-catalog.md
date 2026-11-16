@@ -18,7 +18,7 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | What | Where |
 | --- | --- |
 | Colors, radius, fonts (CSS variables) | `apps/web/src/index.css` |
-| Type roles, spacing steps, sizes, opacities, the `row-idle` and `row-rest` variants (row actions faded or hidden until hover or focus), `--spacing-choice` (every value edited in place) and `--spacing-input` (form controls, the picker box too), `--spacing-nav-item`, the safe-area insets `--spacing-safe-*`; adding a token: docs/agents/development.md "UI"; tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css`: `@theme static` holds the app's tokens; the plain `@theme` re-tunes Tailwind's `text-xs`, `text-sm` and shadows |
+| Type roles, spacing steps, sizes, opacities, the `row-idle` and `row-rest` variants (row actions faded or hidden until hover or focus; hidden is `row-idle:unseen`, which takes no pointer), `--spacing-choice` (every value edited in place) and `--spacing-input` (form controls, the picker box too), `--spacing-nav-item`, the safe-area insets `--spacing-safe-*`; adding a token: docs/agents/development.md "UI"; tokens a generated piece must match: [tech-debt](tech-debt.md) | `apps/web/src/index.css`: `@theme static` holds the app's tokens; the plain `@theme` re-tunes Tailwind's `text-xs`, `text-sm` and shadows |
 
 ## Primitives (shadcn, generated)
 

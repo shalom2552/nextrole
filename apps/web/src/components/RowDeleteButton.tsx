@@ -15,7 +15,7 @@ export function RowDeleteButton({ label, disabled, onClick }: RowDeleteButtonPro
       icon={Trash2Icon}
       size="icon-sm"
       tone="default"
-      className="hover:text-destructive! row-idle:opacity-0 row-rest:opacity-idle"
+      className="hover:text-destructive! row-idle:unseen row-rest:opacity-idle"
       disabled={disabled}
       data-row-delete=""
       onClick={onClick}

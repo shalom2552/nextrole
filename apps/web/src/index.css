@@ -30,6 +30,14 @@
     }
 }
 
+/* A row action hidden until its row is pointed at or focused (`row-idle:unseen`). Unseen, it takes no pointer, so a
+   tap on its empty spot does nothing (a touchscreen laptop reports hover, and a tap there would otherwise act); it
+   stays focusable and named, and focus shows it. */
+@utility unseen {
+    opacity: 0;
+    pointer-events: none;
+}
+
 /* Type roles, spacing steps and look-defining sizes. Every type, spacing, radius and opacity name here is listed in
    `src/lib/utils.ts` too, so the class merger lets it replace a piece's own classes. */
 @theme static {

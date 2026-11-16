@@ -431,3 +431,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the field compared the value as typed with the value as stored, so a trimmed one never settled.
 - Fix: a record field compares values as the shared parser would store them (`sameFieldValue`, `apps/web/src/entities/fields/kinds.ts`); the New page's unsaved check uses it too.
+
+## B87 On a touchscreen laptop, a tap on the empty spot of an idle row's unseen delete deleted the option
+Date: 2026-11-16 · Status: fixed
+- Cause: idle row actions were only faded to `opacity: 0` (bugs B83), which still takes a pointer, and a touchscreen laptop reports hover, so they were faded there.
+- Fix: one rule hides them, `row-idle:unseen` (`@utility unseen`, `apps/web/src/index.css`): no opacity and no pointer while unseen, still focusable and named; `tokens.test.ts` refuses another way.
