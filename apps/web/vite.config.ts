@@ -14,13 +14,19 @@ function requireEnv(name: string): string {
   return value;
 }
 
+// The object form, unlike Vite's string shorthand, keeps the browser's Host: the api compares a write's Origin with it
+// when the browser sends no fetch metadata (an older Safari, a page not served over HTTPS).
+export function apiProxy(target: string) {
+  return { "/api": { target } };
+}
+
 function devServer() {
   return {
     host: requireEnv("HOST"),
     port: Number(requireEnv("PORT")),
     strictPort: true,
     allowedHosts: requireEnv("ALLOWED_HOSTS").split(","),
-    proxy: { "/api": requireEnv("API_PROXY_TARGET") },
+    proxy: apiProxy(requireEnv("API_PROXY_TARGET")),
     // No other site may frame the app (a click under a decoy) or learn its address from a link the user follows.
     headers: {
       "Content-Security-Policy": "frame-ancestors 'none'",

@@ -1,6 +1,9 @@
+import { createServer as createHttpServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { apiProxy } from "./vite.config";
 
 interface ManifestIcon {
   src: string;
@@ -81,5 +84,26 @@ test("every manifest icon is served as a PNG of its declared size", async () => 
     expect(response.ok, icon.src).toBe(true);
     expect(icon.type).toBe("image/png");
     expect(pngSize(new Uint8Array(await response.arrayBuffer())), icon.src).toBe(icon.sizes);
+  }
+});
+
+test("the api proxy passes the browser's Host through, so the api can match a write's Origin to it", async () => {
+  const api = createHttpServer((request, response) => response.end(request.headers.host));
+  await new Promise<void>((resolve) => api.listen(0, "127.0.0.1", resolve));
+  const proxied = await createServer({
+    configFile: false,
+    root: fileURLToPath(new URL(".", import.meta.url)),
+    logLevel: "silent",
+    server: { host: "127.0.0.1", port: 0, hmr: false, proxy: apiProxy(`http://127.0.0.1:${(api.address() as AddressInfo).port}`) },
+  });
+  await proxied.listen();
+  try {
+    const address = proxied.httpServer?.address();
+    if (!address || typeof address === "string") throw new Error("dev server has no port");
+    const host = `127.0.0.1:${address.port}`;
+    expect(await (await fetch(`http://${host}/api/health`)).text()).toBe(host);
+  } finally {
+    await proxied.close();
+    api.close();
   }
 });
