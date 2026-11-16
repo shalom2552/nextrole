@@ -28,3 +28,14 @@ _Kind: current. Cap: 60 lines._
 - **Number filter Equals is exact, table cells round to 3 decimals**: "equals 1.235" misses a stored 1.23456. Needs the user to say which should win; `matchesFilter` in `packages/shared/src/lists/filters.ts`. (2026-11-16)
 
 - **Hand-typed list URLs read loosely**: `?q=null` reads as empty and `?q=1.50` as "1.5". Left on purpose: values the app writes round-trip; the real fix is a typed search parser. `apps/web/src/lists/use-list-state.ts`. (2026-11-16)
+
+- **Error toasts stack and Undo drops focus**: `showErrorToast` does not dismiss the toast before it (unlike `showToast`), so two failures in a row show two, against ui.md "one at a time"; after Undo in a toast, focus lands on `body`, app-wide. Needs: dismiss first in `showErrorToast`; a focus return for the toast's button (`apps/web/src/undo/undo.tsx`). (2026-11-16)
+
+- **Picker popovers pass an outside click through**: every picker is a non-modal popover (`PickerSurface`, `PalettePicker`), so clicking a list row with a menu open also opens the record. Left as every picker behaves so; the real fix is a modal-like outside press for all of them at once. (2026-11-16)
+
+- **Phone rows show bare values**: after hiding columns a lone number can show without its label (`DataTable` stacked rows). Needs a decision on labeling values in a row; older than saved views. (2026-11-16)
+
+- **`saveAsNew` does not retry a taken "View N"**: another tab taking the same name in the same moment shows the user the name error. Needs a retry with the next free number (`useViews`, `apps/web/src/lists/use-views.ts`). (2026-11-16)
+
+- **View menu rows use `disabled` while a write is out**: focus drops inside the menu during Save as new or Delete; the Save button uses `aria-disabled` and keeps it. Needs `PickerAction` to take the same (`apps/web/src/components/picker/PickerMenu.tsx`). (2026-11-16)
+

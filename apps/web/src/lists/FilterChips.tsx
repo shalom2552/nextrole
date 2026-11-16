@@ -1,8 +1,9 @@
 import type { ListField, ListFilter } from "@jobtracker/shared";
 import { XIcon } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { follows, PickerSurface, tabStops } from "../components/picker/PickerSurface";
+import { useScrollEdges } from "../components/scroll-edges";
 import { focusFirst } from "../components/return-focus";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { dropFilter } from "./filter-editors/filter-change";
@@ -69,18 +70,7 @@ export function FilterChips(controls: ListControls) {
   }
 
   const strip = useRef<HTMLUListElement>(null);
-  const [more, setMore] = useState("");
-  const measure = useCallback(() => {
-    const row = strip.current;
-    if (!row) return;
-    const end = row.scrollWidth - row.clientWidth - row.scrollLeft;
-    setMore([row.scrollLeft > 1 && "start", end > 1 && "end"].filter(Boolean).join(" "));
-  }, []);
-  useLayoutEffect(measure);
-  useEffect(() => {
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [measure]);
+  const { more, measure } = useScrollEdges(strip);
 
   if (chips.length === 0) return null;
 
@@ -93,7 +83,7 @@ export function FilterChips(controls: ListControls) {
         data-slot="filter-chips"
         data-more={more}
         onScroll={measure}
-        className="flex min-w-0 items-center gap-chips max-md:min-h-button-hit max-md:overflow-x-auto md:flex-wrap"
+        className="flex min-w-0 items-center gap-chips max-md:min-h-button-hit max-md:scroll-fade max-md:overflow-x-auto md:flex-wrap"
       >
         {chips.map((chip, at) => {
           const text = chip.filter ? filterText(chip.filter, chip.field, context) : chip.field.label;
@@ -102,7 +92,7 @@ export function FilterChips(controls: ListControls) {
               key={chip.field.key}
               style={colorStyle(undefined)}
               // On a phone narrower than the row by its fade, so scrolling to a chip shows its × clear of the fade.
-              className="flex h-filter-chip-target max-w-filter-chip shrink-0 items-center rounded-chip bg-option-tint text-foreground max-md:h-button-touch max-md:max-w-[calc(100%-var(--spacing-chip-fade))]"
+              className="flex h-filter-chip-target max-w-filter-chip shrink-0 items-center rounded-chip bg-option-tint text-foreground max-md:h-button-touch max-md:max-w-[calc(100%-var(--spacing-scroll-fade))]"
             >
               <PickerSurface
                 open={editing?.field === chip.field.key}

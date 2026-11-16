@@ -137,6 +137,14 @@
     --text-group: var(--text-step-3);
     --text-group--line-height: 1rem;
     --text-group--font-weight: 600;
+    /* A list's view tab, the search's size as in the design, and the current one, heavier as the design marks it. Their
+       line leaves room for descenders, which a cut-off name would clip. */
+    --text-view-tab: var(--text-step-3);
+    --text-view-tab--line-height: 1.25rem;
+    --text-view-tab--font-weight: 500;
+    --text-view-tab-current: var(--text-step-3);
+    --text-view-tab-current--line-height: 1.25rem;
+    --text-view-tab-current--font-weight: 600;
     /* A key named as a hint ("/" in the list's search). */
     --text-key: var(--text-step-1);
     --text-key--line-height: 1rem;
@@ -254,11 +262,16 @@
     --spacing-filter-chip: 16rem;
     /* A filter chip's height where a pointer is used: its two buttons each get the 24px least target (WCAG 2.5.8). */
     --spacing-filter-chip-target: 1.5rem;
-    /* How far a phone's chip row fades out at an edge with more chips past it. */
-    --spacing-chip-fade: 1.5rem;
+    /* How far a sideways scrolling row (phone filter chips, view tabs) fades out at an edge with more past it. */
+    --spacing-scroll-fade: 1.5rem;
     /* The dot on the phone's Display button while a menu inside it is set: its size and its inset from the corner. */
     --spacing-cue: 0.375rem;
     --spacing-cue-inset: 0.375rem;
+    /* A list's view tabs (`ViewTabs`): a tab's widest, past which its name is cut, and the current one's underline; the
+       view menu's popover. */
+    --spacing-view-tab: 12rem;
+    --spacing-view-tab-line: 0.125rem;
+    --spacing-view-menu: 16.25rem;
     /* A stacked list row (below `md`): its padding and the gap between its lines and columns. */
     --spacing-stacked-y: 0.625rem;
     --spacing-stacked-gap: 0.75rem;
@@ -550,6 +563,8 @@
         --text-button: var(--text-step-phone-body);
         --text-count: var(--text-step-phone-label);
         --text-group: var(--text-step-phone-label);
+        --text-view-tab: var(--text-step-phone-body);
+        --text-view-tab-current: var(--text-step-phone-body);
         --text-toast: var(--text-step-phone-body);
         --text-caption: var(--text-step-3);
         --text-field-label: var(--text-step-phone-label);
@@ -794,18 +809,17 @@
     padding-inline: calc(var(--spacing-input-x) + var(--spacing-icon) + var(--spacing-icon-label)) var(--spacing-input);
 }
 
-/* A phone's filter chips scroll in one row; an edge with more chips past it fades out, so the row says there are more. */
-@variant max-md {
-    [data-slot="filter-chips"] {
-        --fade-start: 0px;
-        --fade-end: 0px;
-        mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+/* A row that scrolls sideways (`useScrollEdges`) fades out at an edge with more past it, so the row says there is more:
+   a phone's filter chips, and the view tabs at every width. */
+@utility scroll-fade {
+    --fade-start: 0px;
+    --fade-end: 0px;
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    &[data-more~="start"] {
+        --fade-start: var(--spacing-scroll-fade);
     }
-    [data-slot="filter-chips"][data-more~="start"] {
-        --fade-start: var(--spacing-chip-fade);
-    }
-    [data-slot="filter-chips"][data-more~="end"] {
-        --fade-end: var(--spacing-chip-fade);
+    &[data-more~="end"] {
+        --fade-end: var(--spacing-scroll-fade);
     }
 }
 

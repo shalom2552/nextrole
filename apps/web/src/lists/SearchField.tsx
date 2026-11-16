@@ -1,8 +1,9 @@
+import { listStateLimits } from "@jobtracker/shared";
 import { SearchIcon, XIcon } from "lucide-react";
 import { type KeyboardEvent, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useBelow } from "../hooks/use-below";
 import { IconButton } from "../components/IconButton";
-import { LineInput } from "../components/LineInput";
+import { isComposing, LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 
 interface SearchFieldProps {
@@ -63,7 +64,7 @@ export function SearchField({ value, onChange, ref }: SearchFieldProps) {
 
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     // The phone keyboard's Search key: the results are already showing, so it puts the keyboard away to reveal them.
-    if (event.key === "Enter" && touch && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+    if (event.key === "Enter" && touch && !isComposing(event)) {
       box.current?.blur();
       return;
     }
@@ -81,6 +82,7 @@ export function SearchField({ value, onChange, ref }: SearchFieldProps) {
         name={inputName("list", "search")}
         aria-label="Search"
         placeholder="Search"
+        maxLength={listStateLimits.search}
         value={text}
         onChange={(event) => change(event.target.value)}
         onFocus={() => setTyped((current) => current ?? value)}

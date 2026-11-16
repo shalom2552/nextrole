@@ -1,0 +1,76 @@
+import {
+  changeLabel,
+  defaultListState,
+  type EntityType,
+  entityTypeOf,
+  type FieldErrors,
+  parseViewDraft,
+  parseViewPatch,
+  type SavedView,
+  viewGone,
+  viewNameTaken,
+  viewNameTakenAtField,
+} from "@jobtracker/shared";
+import { type Mock, vi } from "vitest";
+import { testId } from "../option-lists/fake-api";
+
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+interface FakeViewsApi {
+  fetch: Mock<Fetch>;
+  views: SavedView[];
+}
+
+const stamp = "2026-01-01T00:00:00.000Z";
+
+export function testView(n: number, view: Partial<SavedView> & Pick<SavedView, "name">): SavedView {
+  const entityType = view.entityType ?? "contacts";
+  const type = entityTypeOf(entityType);
+  if (!type) throw new Error(`No record type ${entityType}.`);
+  return { id: testId(800 + n), entityType, state: defaultListState(type), createdAt: stamp, updatedAt: stamp, ...view };
+}
+
+export function fakeViewsApi(views: SavedView[], fallback: Fetch): FakeViewsApi {
+  const api: FakeViewsApi = { fetch: vi.fn(), views };
+  let nextId = 850;
+  let nextChange = 1;
+  const change = (label: string) => ({ id: `view-change-${nextChange++}`, label });
+  const taken = (entityType: string, name: string, except?: string) =>
+    api.views.some((view) => view.id !== except && view.entityType === entityType && view.name.toLowerCase() === name.toLowerCase());
+  const refuse = () => Response.json({ message: viewNameTaken, errors: { name: viewNameTakenAtField } }, { status: 409 });
+  const invalid = ({ message, errors }: { message: string; errors: FieldErrors }) => Response.json({ message, errors }, { status: 400 });
+
+  api.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const match = url.match(/^\/api\/views(?:\/([^/?]+))?(?:\?entityType=(.+))?$/);
+    if (!match) return fallback(url, init);
+    const [, id, entityType] = match;
+    const method = init?.method ?? "GET";
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+
+    if (method === "GET") return Response.json(api.views.filter((view) => view.entityType === entityType));
+    if (method === "POST") {
+      const parsed = parseViewDraft(body);
+      if (!parsed.ok) return invalid(parsed);
+      const draft = parsed.value;
+      if (taken(draft.entityType, draft.name)) return refuse();
+      const created = { id: testId(nextId++), createdAt: stamp, updatedAt: stamp, ...draft };
+      api.views = [...api.views, created];
+      return Response.json({ data: created, change: change(changeLabel.added("view", created.name)) });
+    }
+    const current = api.views.find((view) => view.id === id);
+    if (!current) return Response.json({ message: viewGone }, { status: 404 });
+    if (method === "PATCH") {
+      const parsed = parseViewPatch(body, entityTypeOf(current.entityType) as EntityType);
+      if (!parsed.ok) return invalid(parsed);
+      const patch = parsed.value;
+      if (patch.name !== undefined && taken(current.entityType, patch.name, current.id)) return refuse();
+      const updated = { ...current, ...patch };
+      api.views = api.views.map((view) => (view.id === id ? updated : view));
+      const label = updated.name !== current.name ? changeLabel.renamed(current.name, updated.name) : changeLabel.edited("view", current.name);
+      return Response.json({ data: updated, change: change(label) });
+    }
+    api.views = api.views.filter((view) => view.id !== id);
+    return Response.json({ data: current, change: change(changeLabel.deleted("view", current.name)) });
+  });
+  return api;
+}

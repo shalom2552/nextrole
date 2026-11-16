@@ -1,0 +1,238 @@
+import { contactType, defaultListState, listStateLimits, organizationType, viewNameLimit, viewNameTaken, viewNameTakenAtField } from "@jobtracker/shared";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { customFieldDefinitions } from "../custom-fields/table.js";
+import { journaledTables } from "../db/journaled-tables.js";
+import { withoutJournal } from "../journal/journal.js";
+import { createTestApp, type TestApp } from "../test-app.js";
+import { savedViews } from "./table.js";
+
+let testApp: TestApp;
+
+beforeAll(async () => {
+  testApp = await createTestApp();
+});
+
+afterAll(async () => {
+  await testApp.close();
+});
+
+beforeEach(async () => {
+  await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.delete(savedViews);
+    await tx.delete(customFieldDefinitions);
+  });
+});
+
+const inject = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) => testApp.app.inject({ method, url, payload });
+
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+const filtered = {
+  ...defaultListState(organizationType),
+  search: "acme",
+  filters: [
+    { field: "kind", type: "options", ids: [uuid(1)] },
+    { field: uuid(2), type: "number", op: "between", from: null, to: 5 },
+    { field: uuid(3), type: "date", op: "between", from: "2024-01-01", to: null },
+  ],
+  group: "location",
+  columns: ["kind"],
+};
+
+async function create(name: string, entityType: string = organizationType.slug, state: object = defaultListState(organizationType)) {
+  return inject("POST", "/api/views", { entityType, name, state });
+}
+
+const list = async (entityType: string = organizationType.slug) => (await inject("GET", `/api/views?entityType=${entityType}`)).json();
+
+test("a view is created, listed, renamed, saved into and deleted, each as one change", async () => {
+  const created = await create("Mine");
+  expect(created.statusCode).toBe(200);
+  const view = created.json().data;
+  expect(view).toMatchObject({ entityType: "organizations", name: "Mine", state: defaultListState(organizationType) });
+  expect(created.json().change.label).toBe("View “Mine” added");
+  await create("Second");
+  expect((await list()).map((one: { name: string }) => one.name)).toEqual(["Mine", "Second"]);
+  expect(await list(contactType.slug)).toEqual([]);
+
+  const renamed = await inject("PATCH", `/api/views/${view.id}`, { name: "Ours" });
+  expect(renamed.json().data.name).toBe("Ours");
+  expect(renamed.json().change.label).toBe("“Mine” renamed to “Ours”");
+
+  const saved = await inject("PATCH", `/api/views/${view.id}`, { state: filtered });
+  expect(saved.json().data.state).toEqual(filtered);
+  expect(saved.json().change.label).toBe("View “Ours” edited");
+
+  const deleted = await inject("DELETE", `/api/views/${view.id}`);
+  expect(deleted.json().data.name).toBe("Ours");
+  expect(deleted.json().change.label).toBe("View “Ours” deleted");
+  expect((await list()).map((one: { name: string }) => one.name)).toEqual(["Second"]);
+});
+
+test("a name is unique within its type whatever the case", async () => {
+  await create("Mine");
+  const again = await create("MINE");
+  expect(again.statusCode).toBe(409);
+  expect(again.json().errors).toEqual({ name: expect.any(String) });
+  expect((await create("mine", contactType.slug, defaultListState(contactType))).statusCode).toBe(200);
+
+  const other = (await create("Other")).json().data;
+  const renamed = await inject("PATCH", `/api/views/${other.id}`, { name: "mINE" });
+  expect(renamed.statusCode).toBe(409);
+  expect(renamed.json().errors).toEqual({ name: expect.any(String) });
+  expect((await inject("PATCH", `/api/views/${other.id}`, { name: "OTHER" })).json().data.name).toBe("OTHER");
+});
+
+test("a bad type, name or state answers 400", async () => {
+  expect((await create("Mine", "nope")).statusCode).toBe(400);
+  expect((await create(" ")).json().errors).toEqual({ name: expect.any(String) });
+  const bad = await create("Mine", organizationType.slug, { page: 2 });
+  expect(bad.statusCode).toBe(400);
+  expect(bad.json().errors).toEqual({ state: expect.any(String) });
+  expect((await create("Mine", organizationType.slug, { filters: [{ field: "kind", type: "options", ids: [] }] })).statusCode).toBe(400);
+
+  const view = (await create("Mine")).json().data;
+  expect((await inject("PATCH", `/api/views/${view.id}`, { state: { sort: { field: "name", direction: "up" } } })).statusCode).toBe(400);
+  expect((await inject("PATCH", `/api/views/${view.id}`, { entityType: "contacts" })).statusCode).toBe(400);
+  expect((await inject("GET", "/api/views")).statusCode).toBe(400);
+  expect((await inject("GET", "/api/views?entityType=nope")).statusCode).toBe(400);
+  expect((await inject("PATCH", `/api/views/${uuid(9)}`, { name: "x" })).statusCode).toBe(404);
+  expect((await inject("DELETE", "/api/views/nope")).statusCode).toBe(404);
+});
+
+test("a state with filters, one-ended ranges and fields that do not exist round-trips unchanged", async () => {
+  const view = (await create("Mine", organizationType.slug, filtered)).json().data;
+  expect(view.state).toEqual(filtered);
+  expect((await list())[0].state).toEqual(filtered);
+});
+
+test("a view naming a field keeps it through the field's delete and its undo", async () => {
+  const field = (await inject("POST", "/api/custom-fields", { entityType: "organizations", label: "Score", kind: "number" })).json().data;
+  const state = {
+    ...filtered,
+    filters: [{ field: field.id, type: "number", op: "gt", value: 3 }],
+    sort: { field: field.id, direction: "desc" },
+    columns: [field.id],
+  };
+  await create("Scored", organizationType.slug, state);
+
+  const deleted = await inject("DELETE", `/api/custom-fields/${field.id}`);
+  expect((await list())[0].state).toEqual(state);
+  expect((await inject("POST", `/api/changes/${deleted.json().change.id}/undo`)).statusCode).toBe(200);
+  expect((await list())[0].state).toEqual(state);
+});
+
+test("a patch that changes nothing records no change", async () => {
+  const view = (await create("Mine", organizationType.slug, filtered)).json().data;
+  const reordered = { columns: filtered.columns, group: filtered.group, viewType: "table", sort: filtered.sort, filters: filtered.filters, search: "acme" };
+  const response = await inject("PATCH", `/api/views/${view.id}`, { name: "Mine", state: reordered });
+  expect(response.statusCode).toBe(200);
+  expect(response.json().change).toBeNull();
+  expect(response.json().data.updatedAt).toBe(view.updatedAt);
+});
+
+test("undo takes back a create, a rename, a save and a delete", async () => {
+  const undo = async (response: { json: () => { change: { id: string } } }) =>
+    expect((await inject("POST", `/api/changes/${response.json().change.id}/undo`)).statusCode).toBe(200);
+
+  const created = await create("Mine");
+  const view = created.json().data;
+  const renamed = await inject("PATCH", `/api/views/${view.id}`, { name: "Ours" });
+  const saved = await inject("PATCH", `/api/views/${view.id}`, { state: filtered });
+  const deleted = await inject("DELETE", `/api/views/${view.id}`);
+
+  await undo(deleted);
+  expect(await list()).toEqual([{ ...view, name: "Ours", state: filtered, updatedAt: expect.any(String) }]);
+  await undo(saved);
+  expect((await list())[0].state).toEqual(defaultListState(organizationType));
+  await undo(renamed);
+  expect((await list())[0].name).toBe("Mine");
+  await undo(created);
+  expect(await list()).toEqual([]);
+});
+
+test("undoing a delete after another view took the name, in any case, is refused with why", async () => {
+  const view = (await create("Remote")).json().data;
+  const deleted = await inject("DELETE", `/api/views/${view.id}`);
+  await create("remote");
+
+  const undo = await inject("POST", `/api/changes/${deleted.json().change.id}/undo`);
+  expect(undo.statusCode).toBe(409);
+  expect(undo.json().message).toContain(viewNameTaken);
+  expect((await list()).map(({ name }: { name: string }) => name)).toEqual(["remote"]);
+});
+
+test("undoing a rename after another view took the old name is refused with why", async () => {
+  const view = (await create("Remote")).json().data;
+  const renamed = await inject("PATCH", `/api/views/${view.id}`, { name: "Away" });
+  await create("REMOTE");
+
+  const undo = await inject("POST", `/api/changes/${renamed.json().change.id}/undo`);
+  expect(undo.statusCode).toBe(409);
+  expect(undo.json().message).toContain(viewNameTaken);
+  expect((await list()).map(({ name }: { name: string }) => name)).toEqual(["Away", "REMOTE"]);
+});
+
+test("creates of one name at once make one view; the rest are refused at the name", async () => {
+  const answers = await Promise.all(Array.from({ length: 5 }, () => create("Same")));
+  expect(answers.map(({ statusCode }) => statusCode).toSorted()).toEqual([200, 409, 409, 409, 409]);
+  for (const answer of answers.filter(({ statusCode }) => statusCode === 409)) expect(answer.json().errors).toEqual({ name: viewNameTakenAtField });
+  expect(await list()).toHaveLength(1);
+});
+
+test("a name typed in either Unicode form is stored in one, and taken once", async () => {
+  const created = await create("Cafe\u0301");
+  expect(created.json().data.name).toBe("Caf\u00e9");
+  expect((await create("CAF\u00c9")).statusCode).toBe(409);
+  // A look-alike from another script is another name: only Unicode forms of the same text are folded.
+  expect((await create("\u0421af\u00e9")).statusCode).toBe(200);
+});
+
+test("what a view stores is bounded, and over-limit input answers 400 at the part", async () => {
+  expect((await create("x".repeat(viewNameLimit + 1))).json().errors).toEqual({ name: expect.any(String) });
+  const over = (state: object) => create("Mine", organizationType.slug, { ...defaultListState(organizationType), ...state });
+  const checkboxes = Array.from({ length: listStateLimits.filters + 1 }, (_, n) => ({ field: uuid(n), type: "checkbox", checked: true }));
+  for (const state of [
+    { search: "a".repeat(listStateLimits.search + 1) },
+    { filters: checkboxes },
+    { columns: Array.from({ length: listStateLimits.columns + 1 }, (_, n) => uuid(n)) },
+    { columns: ["kind", "kind"] },
+  ]) {
+    const answer = await over(state);
+    expect(answer.statusCode).toBe(400);
+    expect(answer.json().errors).toEqual({ state: expect.any(String) });
+  }
+  expect(await list()).toEqual([]);
+});
+
+test("a saved search keeps no spaces at its ends", async () => {
+  const view = (await create("Mine", organizationType.slug, { ...filtered, search: " acme corp  " })).json().data;
+  expect(view.state.search).toBe("acme corp");
+});
+
+test("a patch that renames and saves a state is labeled as an edit of the view by its new name", async () => {
+  const view = (await create("Mine")).json().data;
+  const both = await inject("PATCH", `/api/views/${view.id}`, { name: "Ours", state: filtered });
+  expect(both.json().change.label).toBe("View “Ours” edited");
+  const nameOnly = await inject("PATCH", `/api/views/${view.id}`, { name: "Theirs", state: filtered });
+  expect(nameOnly.json().change.label).toBe("“Ours” renamed to “Theirs”");
+});
+
+test("saved views are journaled", () => {
+  expect(journaledTables).toContain(savedViews);
+});
+
+test("a stored view from an older list state still reads, losing only what it cannot read", async () => {
+  const stored = {
+    ...filtered,
+    archived: "hide",
+    filters: [filtered.filters[0], { field: "founded", type: "date", op: "around", date: "2024-01-01" }],
+    viewType: "gallery",
+  };
+  await withoutJournal(testApp.database.db, (tx) => tx.insert(savedViews).values({ entityType: "organizations", name: "Old", state: stored }));
+
+  const [view] = await list();
+  expect(view.state).toEqual({ ...filtered, filters: [filtered.filters[0]], viewType: "table" });
+  const [row] = await testApp.database.db.select().from(savedViews);
+  expect(row?.state).toEqual(stored);
+});

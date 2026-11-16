@@ -225,6 +225,13 @@
       "when": 1794783285717,
       "tag": "0031_registry_name_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1794841741678,
+      "tag": "0032_saved_views",
+      "breakpoints": true
     }
   ]
 }

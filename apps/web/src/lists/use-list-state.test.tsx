@@ -1,36 +1,32 @@
-import { type ListFilter, listFieldsOf, organizationType, resolveEntityType } from "@jobtracker/shared";
-import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
-import type { ListData } from "./use-list-data";
-import { type ListStateHandle, useListState } from "./use-list-state";
+import { defaultListState, type ListFilter, organizationType } from "@jobtracker/shared";
+import { act, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ApiError } from "../api/client";
+import { fakeViewsApi, testView } from "../views/fake-api";
+import {
+  employer,
+  filtersParam,
+  json,
+  list,
+  listData,
+  live,
+  loaded,
+  near,
+  noRoute,
+  openView,
+  other,
+  renderList,
+  resetHarness,
+  serveViews,
+  sortParam,
+  stale,
+  stateOf,
+  viewsIn,
+} from "./list-state-fixtures";
 
-const handle: { current: ListStateHandle | null } = { current: null };
-const loaded: { current: ListData | undefined } = { current: undefined };
+beforeEach(() => serveViews([]));
 
-afterEach(() => {
-  vi.restoreAllMocks();
-  handle.current = null;
-  loaded.current = undefined;
-});
-
-function List() {
-  handle.current = useListState(organizationType, loaded.current);
-  return <p>list</p>;
-}
-
-const sortParam = (field: string, direction: string) => encodeURIComponent(JSON.stringify({ field, direction }));
-
-function renderList(url: string) {
-  const root = createRootRoute();
-  const list = createRoute({ getParentRoute: () => root, path: "/organizations", component: List });
-  const history = createMemoryHistory({ initialEntries: [url] });
-  const router = createRouter({ routeTree: root.addChildren([list]), history, scrollToTopSelectors: ["window"] });
-  render(<RouterProvider router={router} />);
-  return { router, history };
-}
-
-const stateOf = () => handle.current?.state;
+afterEach(resetHarness);
 
 test("q and sort in the URL override the default state", async () => {
   renderList(`/organizations?q=acme&sort=${sortParam("location", "desc")}`);
@@ -52,14 +48,14 @@ test("a bad param reads as the default, and the next change drops it from the UR
 
   expect(stateOf()).toMatchObject({ search: "acme", sort: { field: "name", direction: "asc" } });
 
-  await act(() => handle.current?.change({ search: "beta" }));
+  await act(() => list().change({ search: "beta" }));
   expect(router.state.location.search).toEqual({ q: "beta" });
 });
 
 test("changes sent before the URL catches up each build on the one before", async () => {
   const { router } = renderList("/organizations");
   await screen.findByText("list");
-  const change = handle.current?.change;
+  const change = list().change;
 
   await act(() => {
     change?.(({ sort }) => ({ sort: { ...sort, field: "location" } }));
@@ -74,30 +70,16 @@ test("change replaces the URL without scrolling, and a value equal to the defaul
   const scrollTo = vi.spyOn(window, "scrollTo");
   const entries = history.length;
 
-  await act(() => handle.current?.change({ sort: { field: "location", direction: "desc" } }));
+  await act(() => list().change({ sort: { field: "location", direction: "desc" } }));
   expect(router.state.location.pathname).toBe("/organizations");
   expect(router.state.location.search).toEqual({ q: "acme", sort: { field: "location", direction: "desc" } });
   expect(stateOf()?.sort).toEqual({ field: "location", direction: "desc" });
   expect(history.length).toBe(entries);
   expect(scrollTo).not.toHaveBeenCalled();
 
-  await act(() => handle.current?.change({ search: "", sort: { direction: "asc", field: "name" } }));
+  await act(() => list().change({ search: "", sort: { direction: "asc", field: "name" } }));
   expect(router.state.location.search).toEqual({});
 });
-
-const employer = "00000000-0000-4000-8000-000000000001";
-const resolved = resolveEntityType(organizationType, []);
-const listData: ListData = {
-  type: resolved,
-  fields: listFieldsOf(resolved),
-  records: [],
-  context: { options: () => [{ id: employer, name: "Employer", position: 0, color: "gray", extras: {} }] },
-};
-
-// A filter on a field since deleted: dropped as the state is read, kept in the URL so undoing the delete brings it back.
-const stale: ListFilter = { field: "deleted-field", type: "checkbox", checked: true };
-const live: ListFilter = { field: "kind", type: "options", ids: [employer] };
-const filtersParam = (filters: ListFilter[]) => encodeURIComponent(JSON.stringify(filters));
 
 test("changing one setting never rewrites another's param, stale parts included", async () => {
   loaded.current = listData;
@@ -105,7 +87,7 @@ test("changing one setting never rewrites another's param, stale parts included"
   await screen.findByText("list");
   expect(stateOf()).toMatchObject({ filters: [live], group: null });
 
-  await act(() => handle.current?.change(({ sort }) => ({ sort: { ...sort, direction: "desc" } })));
+  await act(() => list().change(({ sort }) => ({ sort: { ...sort, direction: "desc" } })));
   expect(router.state.location.search).toEqual({ filters: [stale, live], group: "deleted-field", sort: { field: "name", direction: "desc" } });
 });
 
@@ -115,6 +97,219 @@ test("editing the filters writes out only the live ones, and leaves a stale grou
   await screen.findByText("list");
   const added: ListFilter = { field: "location", type: "options", ids: [employer] };
 
-  await act(() => handle.current?.change(({ filters }) => ({ filters: [...filters, added] })));
+  await act(() => list().change(({ filters }) => ({ filters: [...filters, added] })));
   expect(router.state.location.search).toEqual({ filters: [live, added], group: "deleted-field" });
+});
+
+test("the URL drops an unreadable filter alone, and a second filter on one field", async () => {
+  const unreadable = { field: "size", type: "number", op: "gt", value: "big" };
+  const again: ListFilter = { field: "kind", type: "checkbox", checked: true };
+  renderList(`/organizations?filters=${filtersParam([unreadable, live, again])}&cols=${json(["kind", 3, "location"])}`);
+  await screen.findByText("list");
+
+  expect(stateOf()).toMatchObject({ filters: [live], columns: ["kind", "location"] });
+});
+
+test("the URL's view gives the state, a param overrides it, and the overridden list has unsaved changes", async () => {
+  loaded.current = listData;
+  await openView(near, "&q=beta");
+
+  expect(list().viewQuery.data?.id).toBe(near.id);
+  expect(list().viewQuery.data?.id).toBe(near.id);
+  expect(stateOf()).toEqual({ ...near.state, search: "beta" });
+  expect(list().dirty).toBe(true);
+});
+
+test("an override equal to the view's value is not an unsaved change", async () => {
+  loaded.current = listData;
+  await openView(near, `&q=acme&sort=${sortParam("location", "desc")}`);
+
+  expect(list().dirty).toBe(false);
+});
+
+test("change drops a param equal to the view's value, and writes one equal to the default", async () => {
+  loaded.current = listData;
+  const { router } = await openView(near);
+
+  await act(() => list().change({ sort: defaultListState(organizationType).sort }));
+  expect(router.state.location.search).toEqual({ view: near.id, sort: { field: "name", direction: "asc" } });
+  expect(list().dirty).toBe(true);
+
+  await act(() => list().change({ sort: { field: "location", direction: "desc" } }));
+  expect(router.state.location.search).toEqual({ view: near.id });
+  expect(list().dirty).toBe(false);
+});
+
+test("a stale filter, in the view or in the URL, is no unsaved change", async () => {
+  loaded.current = listData;
+  const staleView = testView(3, { name: "Stale", entityType: "organizations", state: { ...near.state, filters: [stale, live] } });
+  const { router } = await openView(staleView, "", [staleView]);
+  expect(stateOf()?.filters).toEqual([live]);
+  expect(list().dirty).toBe(false);
+
+  // Equal to the view as cleaned, so no param is written and the view's stale filter stays in force.
+  await act(() => list().change({ group: "kind" }));
+  await act(() => list().change({ group: null, filters: [live] }));
+  expect(router.state.location.search).toEqual({ view: staleView.id });
+  expect(list().dirty).toBe(false);
+});
+
+test("a stale filter in the URL over a view is no unsaved change", async () => {
+  loaded.current = listData;
+  await openView(near, `&filters=${filtersParam([stale, live])}`);
+
+  expect(list().dirty).toBe(false);
+});
+
+test("no unsaved changes are reported before the fields are in to judge them", async () => {
+  await openView(near, `&filters=${filtersParam([stale, live])}`);
+
+  expect(list().dirty).toBe(false);
+});
+
+test("on All, a change from the default is an unsaved change", async () => {
+  loaded.current = listData;
+  renderList("/organizations?q=acme");
+  await screen.findByText("list");
+
+  expect(list().viewQuery.data).toBeNull();
+  expect(list().dirty).toBe(true);
+});
+
+test("a change to sort on a view leaves a stale filters or group param as it was", async () => {
+  loaded.current = listData;
+  const { router } = await openView(near, `&filters=${filtersParam([stale, live])}&group=deleted-field`);
+
+  await act(() => list().change({ sort: defaultListState(organizationType).sort }));
+  expect(router.state.location.search).toEqual({
+    view: near.id,
+    filters: [stale, live],
+    group: "deleted-field",
+    sort: { field: "name", direction: "asc" },
+  });
+});
+
+test("switching shows exactly the view and drops every override, in a history entry of its own", async () => {
+  loaded.current = listData;
+  const { router, history } = await openView(near, `&q=beta&group=kind`);
+  const entries = history.length;
+
+  await act(() => list().show(other.id));
+  expect(router.state.location.search).toEqual({ view: other.id });
+  expect(stateOf()).toEqual(other.state);
+  expect(list().dirty).toBe(false);
+
+  await act(() => list().show(null));
+  expect(router.state.location.search).toEqual({});
+  expect(stateOf()).toEqual(defaultListState(organizationType));
+  expect(history.length).toBe(entries + 2);
+});
+
+test("Back after a switch returns to the view left with its unsaved changes, and forward goes on again", async () => {
+  loaded.current = listData;
+  const { router, history } = await openView(near, `&q=beta&group=kind`);
+  await act(() => list().show(other.id));
+
+  await act(async () => history.back());
+  await waitFor(() => expect(router.state.location.search).toEqual({ view: near.id, q: "beta", group: "kind" }));
+  expect(list().current).toBe(near.id);
+  expect(list().dirty).toBe(true);
+
+  await act(async () => history.forward());
+  await waitFor(() => expect(router.state.location.search).toEqual({ view: other.id }));
+  expect(list().dirty).toBe(false);
+});
+
+test("reset drops the overrides and keeps the view", async () => {
+  loaded.current = listData;
+  const { router } = await openView(near, `&q=beta&group=kind`);
+
+  await act(() => list().reset());
+  expect(router.state.location.search).toEqual({ view: near.id });
+  expect(stateOf()).toEqual(near.state);
+});
+
+test("an unknown view id reads as All, its overrides too, and the next change drops it", async () => {
+  loaded.current = listData;
+  serveViews([near]);
+  const { router } = renderList(`/organizations?view=${other.id}&q=acme`);
+  await screen.findByText("list");
+  await viewsIn();
+
+  expect(list().viewQuery).toMatchObject({ data: null, error: null });
+  expect(stateOf()).toEqual(defaultListState(organizationType));
+  expect(list().dirty).toBe(false);
+
+  await act(() => list().change({ group: "kind" }));
+  expect(router.state.location.search).toEqual({ group: "kind" });
+});
+
+test("while the views load, the list waits for the view the URL names and reports no unsaved changes", async () => {
+  loaded.current = listData;
+  let answer: () => void = () => {};
+  const served = fakeViewsApi([near], noRoute).fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => new Promise<Response>((done) => (answer = () => void served(url, init).then(done))));
+  renderList(`/organizations?view=${near.id}&q=beta`);
+  await screen.findByText("list");
+
+  expect(list().viewQuery.data).toBeUndefined();
+  expect(list().dirty).toBe(false);
+
+  await act(async () => answer());
+  await waitFor(() => expect(list().viewQuery.data?.id).toBe(near.id));
+  expect(stateOf()).toEqual({ ...near.state, search: "beta" });
+  expect(list().dirty).toBe(true);
+});
+
+test("with no view in the URL, the list does not wait for the views", async () => {
+  vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+  renderList("/organizations?q=acme");
+  await screen.findByText("list");
+
+  expect(list().viewQuery.data).toBeNull();
+  expect(stateOf()?.search).toBe("acme");
+});
+
+test("views that fail to load fail the list that names one", async () => {
+  vi.stubGlobal("fetch", async () => Response.json({ message: "Gone wrong." }, { status: 500 }));
+  renderList(`/organizations?view=${near.id}`);
+  await screen.findByText("list");
+
+  await waitFor(() => expect(list().viewQuery.error).toBeInstanceOf(ApiError));
+  expect(list().viewQuery.data).toBeUndefined();
+});
+
+test("a search that differs from the view only by spaces at its ends is no unsaved change, and the URL keeps what was typed", async () => {
+  loaded.current = listData;
+  const { router } = await openView(near);
+
+  await act(() => list().change({ search: "acme " }));
+  expect(router.state.location.search).toEqual({ view: near.id, q: "acme " });
+  expect(stateOf()?.search).toBe("acme ");
+  expect(list().dirty).toBe(false);
+
+  await act(() => list().change({ search: "acme corp" }));
+  expect(list().dirty).toBe(true);
+});
+
+test("on All, a search of only spaces is no unsaved change", async () => {
+  loaded.current = listData;
+  renderList("/organizations?q=%20%20");
+  await screen.findByText("list");
+
+  expect(stateOf()?.search).toBe("  ");
+  expect(list().dirty).toBe(false);
+});
+
+test("a view of another record type in the URL reads as All", async () => {
+  loaded.current = listData;
+  const people = testView(5, { name: "People" });
+  serveViews([near, people]);
+  renderList(`/organizations?view=${people.id}&q=acme`);
+  await screen.findByText("list");
+  await viewsIn();
+
+  expect(list().viewQuery).toMatchObject({ data: null, error: null });
+  expect(stateOf()).toEqual(defaultListState(organizationType));
+  expect(list().dirty).toBe(false);
 });

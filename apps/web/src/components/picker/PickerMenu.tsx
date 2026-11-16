@@ -102,11 +102,27 @@ export function PickerCreateItem({ label, touch, disabled, onSelect }: PickerCre
   );
 }
 
-interface PickerFooterActionProps {
+interface PickerActionProps {
   label: string;
   icon: LucideIcon;
   touch: boolean;
+  disabled?: boolean;
+  destructive?: boolean;
   onSelect: () => void;
+}
+
+export function PickerAction({ label, icon: Icon, touch, disabled = false, destructive = false, onSelect }: PickerActionProps) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onSelect}
+      className={cn(pickerRow(touch), "shrink-0 disabled:opacity-disabled", destructive && "text-destructive")}
+    >
+      <Icon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
+      <span className="min-w-0 truncate">{label}</span>
+    </button>
+  );
 }
 
 // Edge to edge, as a sheet's rules are too (`sheetRules`).
@@ -115,14 +131,11 @@ export function MenuRule() {
 }
 
 // A way on from the menu, ruled off below its choices ("Edit list").
-export function PickerFooterAction({ label, icon: Icon, touch, onSelect }: PickerFooterActionProps) {
+export function PickerFooterAction(props: PickerActionProps) {
   return (
     <>
       <MenuRule />
-      <button type="button" onClick={onSelect} className={pickerRow(touch)}>
-        <Icon className="size-icon opacity-menu-icon" />
-        <span className="min-w-0 truncate">{label}</span>
-      </button>
+      <PickerAction {...props} />
     </>
   );
 }

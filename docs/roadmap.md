@@ -37,7 +37,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #66 Custom fields
 - [x] #13 List toolkit: search and sort
 - [x] #14 List toolkit: filter and group
-- [ ] #15 List toolkit: saved views
+- [x] #15 List toolkit: saved views
 - [ ] #16 Stages settings
 - [ ] #17 Applications
 - [ ] #67 People on an Application

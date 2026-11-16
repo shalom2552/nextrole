@@ -1,4 +1,4 @@
-import { applyListState, type EntityRecord, type EntityType, entityTitle, type ListContext, type ListField, type ResolvedEntityType } from "@jobtracker/shared";
+import { applyListState, visibleFields, type EntityRecord, type EntityType, entityTitle, type ListContext, type ListField, type ResolvedEntityType } from "@jobtracker/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon, SearchXIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useRef } from "react";
@@ -9,15 +9,17 @@ import { listedFields } from "../entities/fields/list-parts";
 import { useBelow } from "../hooks/use-below";
 import { newLabel, newPath, recordPath } from "../entities/paths";
 import { useOptionColors } from "../option-lists/colors";
+import { useSavedViews } from "../views/api";
 import { ListToolbar } from "./ListToolbar";
 import { useListData } from "./use-list-data";
 import { useListState } from "./use-list-state";
+import { useViews } from "./use-views";
+import { ViewTabs } from "./ViewTabs";
 
-function entityColumns(type: ResolvedEntityType, fields: readonly ListField[]): DataTableColumn<EntityRecord>[] {
-  const listed = listedFields(type.fields.filter((field) => !field.custom || field.custom.showInTable));
-  const isTitle = ({ field }: (typeof listed)[number]) => field.key === type.titleField;
+function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], shown: readonly string[]): DataTableColumn<EntityRecord>[] {
+  const listed = listedFields(shown.flatMap((key) => type.fields.find((field) => field.key === key) ?? []));
   const sortable = new Set(fields.filter((field) => field.sortKey !== null).map((field) => field.key));
-  return [...listed.filter(isTitle), ...listed.filter((column) => !isTitle(column))].map(({ field, list: { Cell, minWidth } }) => ({
+  return listed.map(({ field, list: { Cell, minWidth } }) => ({
     id: field.key,
     header: field.label,
     minWidth,
@@ -38,10 +40,20 @@ const rowId = (record: EntityRecord) => record.id;
 export function EntityList({ type: builtIn }: { type: EntityType }) {
   const query = useListData(builtIn);
   const data = query.data;
-  const { state, change } = useListState(builtIn, data);
-  // Typing stays quick on a long list: the box and the URL follow each key, the rows a beat behind.
-  const deferredState = useDeferredValue(state);
-  const result = useMemo(() => data && applyListState(data.records, deferredState, data.fields, data.context), [data, deferredState]);
+  const savedViews = useSavedViews(builtIn);
+  const list = useListState(builtIn, data, savedViews);
+  const views = useViews(builtIn, savedViews, list);
+  const { state, change } = list;
+  // The list waits for the view the URL names, so it never shows All and then jumps to the view. A failed load of the
+  // views leaves it usable: the tabs show the failure, and the list the URL's settings.
+  const waiting = list.viewQuery.data === undefined && !list.viewQuery.error;
+  // Typing stays quick on a long list: the box and the URL follow each key, the rows a beat behind. While waiting there
+  // is no state to show, so as the view comes in the rows stay loading until its state lands, never All's for a beat.
+  const deferredState = useDeferredValue(waiting ? null : state);
+  const result = useMemo(
+    () => (data && deferredState ? applyListState(data.records, deferredState, data.fields, data.context) : undefined),
+    [data, deferredState],
+  );
   const colorOf = useOptionColors();
   const groups = useMemo(
     () => result?.groups.map(({ color, ...group }): TableGroup<EntityRecord> => ({ ...group, color: color && colorOf(color.list, color.color) })),
@@ -49,7 +61,9 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   );
   const type = data?.type;
   const fields = data?.fields;
-  const columns = useMemo(() => (type && fields ? entityColumns(type, fields) : []), [type, fields]);
+  // A new columns array rebuilds every cell, so it is keyed on the shown keys as text.
+  const shownKeys = fields ? visibleFields(state.columns, fields).map((field) => field.key).join("\n") : "";
+  const columns = useMemo(() => (type && fields ? entityColumns(type, fields, shownKeys.split("\n")) : []), [type, fields, shownKeys]);
   const labels = builtIn.labels;
   const plural = labels.plural.toLowerCase();
   // A new rowLink rebuilds the table's cells, which remounts them; their option list reads then refetch and render the
@@ -69,14 +83,14 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
     if (!phone) searchBox.current?.focus();
   }
 
-  const searched = deferredState.search.trim() !== "";
-  const filtered = deferredState.filters.length > 0;
+  const searched = !!deferredState && deferredState.search.trim() !== "";
+  const filtered = !!deferredState && deferredState.filters.length > 0;
   // The sentence and the button name what hides the rows, and the button clears just that.
   const hiding = searched && filtered ? "search and filters" : filtered ? "filters" : "search";
 
   return (
     <DataTable
-      groups={{ ...query, data: groups }}
+      groups={{ ...query, data: waiting ? undefined : groups }}
       columns={columns}
       rowId={rowId}
       rowLink={rowLink}
@@ -89,10 +103,11 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
           state={state}
           onChange={change}
           context={data?.context ?? noContext}
-          matched={result?.records.length}
+          matched={waiting ? undefined : result?.records.length}
           labels={labels}
-          loading={!data}
+          loading={!data || waiting}
           searchRef={searchBox}
+          views={<ViewTabs views={views} />}
         />
       }
       empty={

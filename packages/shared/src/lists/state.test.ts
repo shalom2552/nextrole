@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { organizationType } from "../entities/organizations.js";
-import { defaultListState, isSameSetting, listStateKeys, listStateReaders, parseListState } from "./state.js";
+import { defaultListState, isSameSetting, listStateKeys, listStateLimits, listStateReaders, parseListState, readListSetting } from "./state.js";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -115,6 +115,39 @@ test("filters must be a list with one filter per field", () => {
       { field: "a", type: "number", op: "lt", value: 5 },
     ]).ok,
   ).toBe(false);
+});
+
+test("the tolerant read drops an unreadable filter or column alone, and a second filter on one field", () => {
+  const kind = { field: "kind", type: "options", ids: [uuid(1)] };
+  const size = { field: "size", type: "number", op: "gt", value: 1 };
+  expect(readListSetting("filters", [kind, { field: "x", type: "text" }, { ...kind, ids: [uuid(2)] }, size])).toEqual({ ok: true, value: [kind, size] });
+  expect(readListSetting("columns", ["kind", 3, "", "location"])).toEqual({ ok: true, value: ["kind", "location"] });
+});
+
+test("a column is listed once", () => {
+  expect(listStateReaders.columns(["kind", "kind"]).ok).toBe(false);
+  expect(readListSetting("columns", ["kind", "location", "kind"])).toEqual({ ok: true, value: ["kind", "location"] });
+});
+
+test("a search, the filters and the columns are bounded, whether read strictly or tolerantly", () => {
+  const checkboxes = (count: number) => Array.from({ length: count }, (_, n) => ({ field: `f${n}`, type: "checkbox", checked: true }));
+  const keys = (count: number) => Array.from({ length: count }, (_, n) => `f${n}`);
+  const { search, filters, columns } = listStateLimits;
+  for (const read of [(key: "search" | "filters" | "columns", input: unknown) => listStateReaders[key](input), readListSetting]) {
+    expect(read("search", "a".repeat(search)).ok).toBe(true);
+    expect(read("search", "a".repeat(search + 1)).ok).toBe(false);
+    expect(read("filters", checkboxes(filters)).ok).toBe(true);
+    expect(read("filters", checkboxes(filters + 1)).ok).toBe(false);
+    expect(read("columns", keys(columns)).ok).toBe(true);
+    expect(read("columns", keys(columns + 1)).ok).toBe(false);
+  }
+});
+
+test("the tolerant read refuses what is no list at all, and reads other settings as the strict one does", () => {
+  expect(readListSetting("filters", "x").ok).toBe(false);
+  expect(readListSetting("columns", "kind").ok).toBe(false);
+  expect(readListSetting("columns", null)).toEqual({ ok: true, value: null });
+  expect(readListSetting("sort", { field: "name", direction: "up" }).ok).toBe(false);
 });
 
 test("a state that is not an object, or names an unknown key, is refused", () => {

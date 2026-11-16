@@ -20,7 +20,7 @@ _Kind: current. Cap: 60 lines._
 - TanStack Query's `invalidateQueries` swallows a refetch's failure, so a write's `mutateAsync` resolves while the cache still holds the data from before it (bugs B44). Way around: put the write's answer in the cache first (`cache` on `useUndoableMutation`).
 - TanStack Query calls a mutation's `mutationFn` some microtasks after `mutate`, so a test that swaps its `fetch` stub right after a save starts sends that save to the new stub. Way around: `await act(async () => {})` before swapping (`closePage`, `EntityPages.test.tsx`).
 - TanStack Query's `isFetchedAfterMount` and `dataUpdatedAt` count a `setQueryData` (a write's answer) as an update, so they do not tell that the server was read (bugs B69). Way around: `useReadSinceMount` (`apps/web/src/api/query-client.ts`), which listens for a non-manual success.
-- Radix Tooltip opens on any focus, including focus the app returns after a tap, and the tip then stays over the page on a phone (bugs B75). Way around: `TooltipTrigger` opens on focus only when `:focus-visible` (`apps/web/src/components/ui/tooltip.tsx`).
+- Radix Tooltip opens on any focus, including focus the app returns after a tap, and the tip then stays over the page on a phone (bugs B75). Way around: `TooltipTrigger` opens on focus only when `:focus-visible` and the device can hover, since a sheet closing on a phone returned focus that read as keyboard focus (`apps/web/src/components/ui/tooltip.tsx`).
 - Radix RadioGroup moves focus on an arrow key in a timeout and checks the item only if the key is still down, so a scripted `keyboard.press` (keydown and keyup at once) right after Tab focuses the next choice without choosing it. Real key presses work. Way around in browser checks: `keyboard.down`, a short wait, then `keyboard.up` (as of 2026-11-16).
 - cmdk's root and list are not tabbable, so a Radix popover holding a cmdk list with no search focuses its own box, which hears no arrows (bugs B76). Way around: `PickerSurface` focuses the search or the list on open.
 - shadcn `CommandList` carries its own `max-h-72`, so a picker sheet's list stopped at 288px and hid sort fields. Way around: `sheetLists` (`apps/web/src/components/picker/PickerMenu.tsx`).
@@ -34,12 +34,15 @@ _Kind: current. Cap: 60 lines._
 - `DataTable` rebuilds its cells when `columns` or `rowLink` change identity; rebuilt option cells refetch, and a list subscribed to those lists re-rendered about 120 times a second. Way around: stable `rowLink`, `rowId`, `columns`; the "a loaded list settles" test in `EntityPages.test.tsx` guards it.
 - `useQueries` returns a new array every render, so `useMemo` cannot key on it; `useListData` keeps the last result in state and rebuilds only when a list's data changes (`apps/web/src/lists/use-list-data.ts`).
 - Unicode NFD leaves ø, ł, æ, ß and a few more whole, so "soren" missed "Søren". Way around: the small table in `packages/shared/src/lists/apply.ts`.
-
-- A refused filter in `?filters=` drops every filter, and a date box takes a five-digit year the reader refuses. Way around: editors write only what `readsAsFilter` accepts (`apps/web/src/lists/filter-editors/filter-change.ts`).
+- The readers (`readListSetting`, shared by the URL and stored views) drop one refused filter or column entry alone, so a date box taking a five-digit year makes a filter that silently vanishes. Way around: editors write only what `readsAsFilter` accepts (`apps/web/src/lists/filter-editors/filter-change.ts`).
 - Radix closes a surface on Escape from a `document` capture listener, so only a `window` capture listener can go back a view first. Way around: `SubViews` (`apps/web/src/lists/SubViews.tsx`).
 - The ghost button's color is set unlayered in `index.css` and beats a class; an accent on one needs `!` (`ToolbarMenu.tsx`).
 - Radix RadioGroup renders a hidden `input` with `tabindex="-1"`, so "focus the first input" landed on it. Way around: `pickerStart` skips it (`apps/web/src/components/picker/PickerSurface.tsx`).
 - `SubViews` keeps hidden cmdk lists mounted, so a browser script finds their items too; use `[cmdk-item]:visible` (as of 2026-11-16).
+- `useDeferredValue` on the list state served the previous state for a render when the views landed after the records, so All's rows flashed (about 110 ms) at a view's URL. Way around: defer `waiting ? null : state` (`EntityList.tsx`); the page test records every row inserted.
+- jsdom keeps a closing vaul sheet mounted (its slide-out never ends), so its close focus never runs, and an open modal sheet hides the page from role queries. Way around: dispatch `animationend` (`finishClosing`, `ViewTabs.test.tsx`); query a tab by `data-view-tab`.
+- Radix dismisses a popover on an outside press only on the click after a primary pointerdown, so a test fires `pointerDown(body, { button: 0 })` then `click(body)`.
+- `change`, `reset` and the other `useListState` writes return the router's navigate promise though typed `void`; a sync `act` around one left act in async mode and every later test in the file rendered nothing. Use `await act(() => ...)`.
 
 ## Dependencies
 

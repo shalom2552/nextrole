@@ -116,3 +116,8 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-16] work | #14 list toolkit: filter and group (on `feat/list-toolkit`)
 - decisions D35 (stale filters kept in the URL, dropped on read; not yet answered by the user); ui: list filters, groups and phone Display rules; ui-catalog: filter and group pieces, `SubViews`, picker and token rows, #14 left the planned line.
 - gotchas: refused filter drops all, Escape and `SubViews`, unlayered ghost color, Radix hidden radio input; tech-debt: List toolbar gaps entry replaced by `aria-checked`, history Back, number comma and Equals rounding; index Open: Contacts line closed, number wording added.
+
+## [2026-11-16] work | #15 list toolkit: saved views (on `feat/list-toolkit`)
+- decisions D73 (saved views as rows storing the whole state, read tolerantly; not yet answered by the user), D35 bullets merged, D65 folded into D68; ui: saved views, columns, waiting and touch; glossary: Saved view, View type, Column; ui-catalog: view tabs, scroll edges, tokens, #15 left the planned line (the view type switch moves to #20).
+- gotchas: the refused-filter line corrected (one bad entry is dropped alone), deferred state flash, jsdom sheets, popover outside press, navigate promise; tech-debt: stacked error toasts, picker click-through, bare phone values, `saveAsNew` retry, view menu `disabled`.
+

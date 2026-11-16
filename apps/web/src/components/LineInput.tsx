@@ -3,6 +3,11 @@ import { cn } from "@/lib/utils";
 
 type LineInputProps = Omit<ComponentProps<"textarea">, "rows" | "wrap">;
 
+// Safari ends composition before the confirming Enter's keydown, so isComposing is already false there; keyCode 229 marks it.
+export function isComposing(event: KeyboardEvent): boolean {
+  return event.nativeEvent.isComposing || event.keyCode === 229;
+}
+
 const hasLineBreak = /[\r\n]/;
 const lineBreaks = /\r\n|\r|\n/g;
 
@@ -12,8 +17,7 @@ const lineBreaks = /\r\n|\r|\n/g;
 export function LineInput({ className, onKeyDown, onChange, onBlur, onPointerEnter, ...props }: LineInputProps) {
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     onKeyDown?.(event);
-    // Safari ends composition before the confirming Enter's keydown, so isComposing is already false there; keyCode 229 marks it.
-    if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.key !== "Enter" || isComposing(event)) return;
     const handled = event.defaultPrevented;
     event.preventDefault();
     if (!handled) event.currentTarget.form?.requestSubmit();

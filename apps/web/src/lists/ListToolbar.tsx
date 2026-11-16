@@ -1,6 +1,7 @@
 import type { EntityLabels } from "@jobtracker/shared";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { useBelow } from "../hooks/use-below";
+import { columnsMenu } from "./ColumnsMenu";
 import { FilterChips } from "./FilterChips";
 import { filterMenu } from "./FilterMenu";
 import { groupMenu } from "./GroupMenu";
@@ -15,12 +16,13 @@ export interface ListToolbarProps extends ListControls {
   // Search works while the list loads; the menus wait for its fields.
   loading: boolean;
   searchRef?: Ref<HTMLTextAreaElement>;
+  views?: ReactNode;
 }
 
-// In toolbar order; a later menu (Columns) joins here.
-const menus: readonly ToolbarMenu[] = [filterMenu, sortMenu, groupMenu];
+// In toolbar order.
+const menus: readonly ToolbarMenu[] = [filterMenu, sortMenu, groupMenu, columnsMenu];
 
-export function ListToolbar({ matched, labels, loading, searchRef, ...controls }: ListToolbarProps) {
+export function ListToolbar({ matched, labels, loading, searchRef, views, ...controls }: ListToolbarProps) {
   const phone = useBelow("md");
   const { state, onChange } = controls;
   const search = <SearchField ref={searchRef} value={state.search} onChange={(search) => onChange({ search })} />;
@@ -33,6 +35,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, ...controls }
   if (phone) {
     return (
       <div className="flex flex-col gap-rows py-list-toolbar-y">
+        {views}
         <div className="flex items-center gap-buttons">
           <div className="min-w-0 flex-1">{search}</div>
           {menus
@@ -55,6 +58,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, ...controls }
   // The chips get a row of their own, so the controls never shift as filters come and go.
   return (
     <div className="flex flex-col gap-rows py-list-toolbar-y">
+      {views}
       <div className="flex flex-wrap items-center gap-buttons">
         <div className="w-list-search max-w-full">{search}</div>
         {menus.map((menu) => (

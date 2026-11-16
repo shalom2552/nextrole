@@ -4,6 +4,7 @@ import type { SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import { pgErrorCode, pgErrors } from "../db/errors.js";
+import { type Violations, violationOf } from "../errors.js";
 import { compareKeys, type LockRank } from "../db/lock-order.js";
 import { changeIdSetting, errorCodes, undoChangeIdSetting, unjournaledSetting } from "./install.js";
 import { changeRows, changes } from "./tables.js";
@@ -39,6 +40,9 @@ export interface JournalOptions {
   named?: NamedRows;
   // The app's lock order; without it, undo locks by table name, then id.
   lockRank?: LockRank;
+  // The tables' own constraint refusals, the ones their writes answer with: an undo or redo they refuse gives the same
+  // message as its reason, in place of the one by error code.
+  violations?: Violations;
 }
 
 type ChangeRow = typeof changeRows.$inferSelect;
@@ -110,7 +114,7 @@ function netChanges(rows: readonly ChangeRow[]): RowChange[] {
   return [...byRow.values()];
 }
 
-export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0 }: JournalOptions): Journal {
+export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0, violations = {} }: JournalOptions): Journal {
   const tablesByName = new Map(tables.map((table) => [getTableConfig(table).name, table]));
   const ranks = foreignKeyRanks(tables);
   const rankOf = (row: RowChange) => ranks.get(row.tableName) ?? 0;
@@ -248,7 +252,10 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
         return moveChange(tx, change, to);
       });
     } catch (error) {
-      const reason = error instanceof UndoConflict ? error.message : conflictReasons.get(pgErrorCode(error) ?? "");
+      const reason =
+        error instanceof UndoConflict
+          ? error.message
+          : (violationOf(violations, error)?.message ?? conflictReasons.get(pgErrorCode(error) ?? ""));
       if (reason) return { ok: false, reason: "conflict", message: moveLabel.refused(to === "before" ? "undo" : "redo", label, reason) };
       throw error;
     }

@@ -24,7 +24,8 @@ function Tooltip({
 }
 
 // Edited after generation: a tip opens on focus only when the browser shows that focus (a keyboard's), not when the
-// app moves it (focus returned after a tap on a phone, where a tip would stay stuck over the page).
+// app moves it (focus returned after a tap on a phone, where a tip would stay stuck over the page). Never on a device
+// that cannot hover: a phone's Enter or Escape closing a sheet makes the focus returned to its opener a shown one.
 function TooltipTrigger({
   onFocus,
   ...props
@@ -34,7 +35,7 @@ function TooltipTrigger({
       data-slot="tooltip-trigger"
       onFocus={(event) => {
         onFocus?.(event)
-        if (!event.currentTarget.matches(":focus-visible")) event.preventDefault()
+        if (!event.currentTarget.matches(":focus-visible") || !window.matchMedia("(any-hover: hover)").matches) event.preventDefault()
       }}
       {...props}
     />

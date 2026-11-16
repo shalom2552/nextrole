@@ -112,8 +112,7 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-12 · Status: accepted
 - Why: the list toolkit adds sort, filter and grouping as table features. (user)
 - Rejected: line clamping or wrapping per cell (rows change height) (user); hiding columns by priority as the width shrinks (data disappears without notice).
-- Changed 2026-11-16 by the #13 run; the user was told the same day and had not answered: search and sort are not table features but one pure function in `packages/shared/src/lists/` over the full list the api returns, because phone rows, Kanban, Calendar and the dashboard widget do not use the table. `DataTable` only draws; the Why line's "table features" no longer holds. List state lives in the URL, so reload and Back return the list; what search, sort, filter and group read comes from the field's kind in one table (`kinds.ts`), which a new kind must fill to compile.
-- #14 run, 2026-11-16, the user had not answered: a filter, group or option that names something since deleted is dropped when the list is read but stays in the URL, so Undo of the delete brings it back; editing the filters writes only live ones, and changing one setting never rewrites another's param. Rejected: cleaning the URL when it drops, because Undo would not restore the filter.
+- Changed 2026-11-16 by the #13 and #14 runs; the user had not answered: search, sort, filter and group are not table features but one pure function in `packages/shared/src/lists/` over the full list the api returns, because phone rows, Kanban, Calendar and the dashboard widget do not use the table. `DataTable` only draws; the Why line's "table features" no longer holds. List state lives in the URL, so reload and Back return the list; what each setting reads comes from the field's kind in one table (`kinds.ts`), which a new kind must fill to compile. A filter, group or option that names something since deleted is dropped when the list is read but stays in the URL, so Undo of the delete brings it back (same rule for saved views, D73). Rejected: cleaning the URL when it drops, because Undo would not restore the filter.
 
 ## D51 The Planner is a Workspace page for planning the week; the Calendar stays the only place time is edited
 Date: 2026-11-12 · Status: accepted
@@ -124,10 +123,6 @@ Date: 2026-11-12 · Status: accepted
 Date: 2026-11-12 · Status: accepted
 - Lists, Widgets and Notifications leave archived records out; the command palette still finds them; an Archive page restores them. It reverses the vision line "no separate archive". (user)
 - Rejected: no archive, telling old records apart by date; an outcomes page that hides nothing. (user)
-
-## D65 Contacts keep fixed Email and Phone; every other way to reach one is a custom field
-Date: 2026-11-14 · Status: accepted
-- Why: the conventional phone-book shape; LinkedIn and websites are plain URL custom fields. (user)
 
 ## D66 A mention shows its record's live name, greys out when the record is deleted, and cannot create a record
 Date: 2026-11-14 · Status: accepted
@@ -141,10 +136,15 @@ Date: 2026-11-15 · Status: accepted
 
 ## D68 Built-in fields are the core only; users make their own lists
 Date: 2026-11-15 · Status: accepted
-- Built-ins: Organization Name, Kind, Location and About; Contact Name, Email, Phone and About. Everything else is a custom field (2026-11-15, reversing the wider set). (user)
+- Built-ins: Organization Name, Kind, Location and About; Contact Name, Email, Phone and About. Everything else is a custom field (2026-11-15, reversing the wider set). Email and Phone stay fixed as the conventional phone-book shape; LinkedIn and websites are plain URL custom fields. (user)
 - Fields & lists starts from the record type, as every mature CRM checked does. (user) Deleting a list a field uses is blocked and names the fields.
 
 ## D72 Relation fields keep record ids in the record's JSONB and strip them when a record is deleted
 Date: 2026-11-15 · Status: accepted
 - Why: one place for every custom value, so list, search and export read it alike. Rejected: a join table per field, because fields are made at runtime.
 - Integrity is code, not a foreign key: a write holds the target rows, a delete strips the id from every value in the same change.
+
+## D73 Saved views are rows of their own, storing the whole list state as saved
+Date: 2026-11-16 · Status: accepted
+- In force (the #15 run; the user had not answered): one journaled table, one row per view per entity type, name unique per type whatever its case or Unicode form. "All" is the default state in code, not a row. A row keeps the state as saved, including parts naming fields or options since deleted, because Undo of the delete brings them back; the api checks only the state's shape and bounds, never that its fields exist. `columns: null` means the default set, so a view that chose its columns does not pick up a field shown in the table later.
+- A stored view never fails to open and a read never rewrites the row: unknown keys are ignored, an unreadable setting takes its default, one bad filter or column is dropped alone, so a later version that can read the part again still finds it. Rejected: checking fields on write (stale parts could not come back with Undo); migrating a row when read (loses what a later version could read).

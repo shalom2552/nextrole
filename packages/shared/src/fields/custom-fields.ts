@@ -3,7 +3,7 @@ import { isUuid } from "../ids.js";
 import { isBuiltInList, type OptionListRef } from "../option-lists/registry.js";
 import { parseListTitle } from "../option-lists/user-lists.js";
 import { cleanText, type FieldsResult, failFields, isRecord, tooLong } from "../parse.js";
-import { type EntitySlug, linkableTypeOf } from "../registry.js";
+import { type EntitySlug, linkableTypeOf, pickRecordType } from "../registry.js";
 
 export const customFieldKinds = [
   "text",
@@ -180,7 +180,7 @@ function parseSettings(
         base?.target,
         undefined,
         (v) => (linkableTypeOf(v) ? (v as EntitySlug) : undefined),
-        "Pick a record type.",
+        pickRecordType,
         errors,
       );
       const several = setting(input, "several", base?.several, false, readBoolean, "Allow multiple must be on or off.", errors);

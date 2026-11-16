@@ -105,6 +105,9 @@ export function focusFirst(candidates: readonly (Element | null | undefined)[]):
 
 export function useReturnFocus(open: boolean) {
   const opener = useRef<HTMLElement[]>([]);
+  // Where focus was as the dialog opened: the next best place when the opener is gone by the close (a Save button that
+  // left as its save landed, the app having put focus on what the dialog is about).
+  const atOpen = useRef<HTMLElement | null>(null);
   const field = useRef<HTMLElement | null>(null);
   const opened = useRef(false);
   const contentNode = useRef<HTMLElement | null>(null);
@@ -118,6 +121,7 @@ export function useReturnFocus(open: boolean) {
     if (!open) return;
     opened.current = true;
     const active = document.activeElement;
+    atOpen.current = active instanceof HTMLElement ? active : null;
     // Safari keeps focus in the field when a link is tapped, and a route opens with no press at all.
     field.current = textField(active) ?? (fresh ? fieldAtPress : null);
     if (fresh) {
@@ -129,7 +133,8 @@ export function useReturnFocus(open: boolean) {
     opener.current = active instanceof HTMLElement && active !== document.body && !takesText(active) ? openerChain(active) : [];
   }, [open]);
 
-  // Once per opening: the first of the opener's chain still on the page that takes focus, else the page's main panel.
+  // Once per opening: the first of the opener's chain still on the page that takes focus, else where focus was as it
+  // opened, else the page's main panel.
   // `toField` first tries the text field focus was in as the dialog opened, caret at the end (Keep editing).
   // Focus the app has already put somewhere outside the dialog as it closed (the row after a deleted one) stays.
   const restore = useCallback((toField = false) => {
@@ -138,7 +143,7 @@ export function useReturnFocus(open: boolean) {
     const active = document.activeElement;
     if (active instanceof HTMLElement && active !== document.body && active.isConnected && !contentNode.current?.contains(active)) return;
     if (toField && field.current?.isConnected && focusAtEnd(field.current)) return;
-    focusFirst([...opener.current, document.querySelector("main")]);
+    focusFirst([...opener.current, atOpen.current, document.querySelector("main")]);
   }, []);
 
   const content = useCallback((node: HTMLElement | null) => {

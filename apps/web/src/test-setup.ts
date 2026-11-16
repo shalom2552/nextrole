@@ -7,9 +7,10 @@ afterEach(() => {
   toast.dismiss();
 });
 
-// Width queries (`useBelow`'s `(width < 48rem)`) are answered from `window.innerWidth`, which a test sets; others never
-// match.
+// Width queries (`useBelow`'s `(width < 48rem)`) are answered from `window.innerWidth`, which a test sets; the window
+// can hover, as a desktop's; others never match.
 function matchesWidth(query: string): boolean {
+  if (query === "(any-hover: hover)") return true;
   const range = /^\(width (<|>=) ([\d.]+)rem\)$/.exec(query);
   if (!range) return false;
   const edge = Number(range[2]) * 16;

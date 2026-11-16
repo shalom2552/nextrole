@@ -16,18 +16,23 @@ export class Refusal extends Error {
   }
 }
 
-// What a Postgres constraint refusal means to this write, by the constraint's name: a message (409) or a Refusal. Any
-// other violation stays a server error, so a constraint added later never answers with a message meant for another.
-type Violations = Readonly<Record<string, string | Refusal>>;
+// What a Postgres constraint refusal means, by the constraint's name: a message (409) or a Refusal. Any other violation
+// stays a server error, so a constraint added later never answers with a message meant for another. A table's own
+// entries also go to the journal, which gives the message as the reason an undo or redo is refused.
+export type Violations = Readonly<Record<string, string | Refusal>>;
+
+export function violationOf(violations: Violations, error: unknown): Refusal | undefined {
+  const constraint = pgErrorConstraint(error);
+  if (constraint === undefined || !Object.hasOwn(violations, constraint)) return undefined;
+  const meaning = violations[constraint];
+  return typeof meaning === "string" ? new Refusal(409, meaning) : meaning;
+}
 
 export async function refusingViolations<T>(violations: Violations, write: () => Promise<T>): Promise<T> {
   try {
     return await write();
   } catch (error) {
-    const constraint = pgErrorConstraint(error);
-    if (constraint === undefined || !Object.hasOwn(violations, constraint)) throw error;
-    const meaning = violations[constraint];
-    throw typeof meaning === "string" ? new Refusal(409, meaning) : meaning;
+    throw violationOf(violations, error) ?? error;
   }
 }
 

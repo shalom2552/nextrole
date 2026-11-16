@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import { errorMessage, isTransient } from "../api/client";
 import { useReadAfterReconnect } from "../api/query-client";
 import { ErrorText } from "./ErrorText";
+import { isComposing } from "./LineInput";
 import { keepDraftCopy, releaseDraftCopy, takeDraftCopy } from "./draft-copy";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
 
@@ -236,8 +237,7 @@ export function InlineField<T>({
   }, [reconnects]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    // Safari ends a composition's keydown with keyCode 229 and isComposing already false.
-    if (saveOn === "change" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (saveOn === "change" || isComposing(event)) return;
     if (event.key === "Escape" && latest.current) {
       setDraft(null);
       setOwn(null);

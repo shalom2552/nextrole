@@ -14,6 +14,7 @@ import {
   type OptionListRef,
   parseCustomFieldCreate,
   parseCustomFieldPatch,
+  pickRecordType,
 } from "@jobtracker/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
@@ -28,8 +29,6 @@ import { fieldLabelUnique } from "./table.js";
 interface IdParams {
   id: string;
 }
-
-const pickType = "Pick a record type.";
 
 const invalid = ({ message, errors }: { message: string; errors: FieldErrors }) => new Refusal(400, message, errors);
 
@@ -95,14 +94,14 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   return async (app: FastifyInstance) => {
     app.get<{ Querystring: { entityType?: string } }>("/api/custom-fields", { schema: queryOf("entityType") }, async (request, reply) => {
       const { entityType } = request.query;
-      if (entityType !== undefined && !entityTypeOf(entityType)) return reply.code(400).send({ message: pickType });
+      if (entityType !== undefined && !entityTypeOf(entityType)) return reply.code(400).send({ message: pickRecordType });
       return store.withFilled(db, await store.list(db, entityType as EntitySlug | undefined));
     });
 
     app.post("/api/custom-fields", async (request, reply) => {
       const { entityType, ...draft } = (request.body ?? {}) as Record<string, unknown>;
       const type = entityTypeOf(entityType);
-      if (!type) return reply.code(400).send({ message: pickType, errors: { entityType: pickType } });
+      if (!type) return reply.code(400).send({ message: pickRecordType, errors: { entityType: pickRecordType } });
       const parsed = parseCustomFieldCreate(type, await store.list(db), draft);
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       return refusing(async () => {
@@ -163,7 +162,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
     app.put("/api/custom-fields/order", async (request, reply) => {
       const body = (request.body ?? {}) as { entityType?: unknown; ids?: unknown };
       const type = entityTypeOf(body.entityType);
-      if (!type) return reply.code(400).send({ message: pickType });
+      if (!type) return reply.code(400).send({ message: pickRecordType });
       const { ids } = body;
       if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string" && isUuid(id))) {
         return reply.code(400).send({ message: "ids must be a list of field ids." });

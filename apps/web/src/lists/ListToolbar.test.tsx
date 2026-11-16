@@ -48,12 +48,12 @@ test("typing in the search calls back with the search", async () => {
   expect(onChange).toHaveBeenLastCalledWith({ search: "acme" });
 });
 
-test("on a desktop Filter, Sort and Group are in the toolbar in that order, and there is no Display", async () => {
+test("on a desktop Filter, Sort, Group and Columns are in the toolbar in that order, and there is no Display", async () => {
   renderToolbar();
 
   const sort = await screen.findByRole("button", { name: /^Sort by/ });
   const buttons = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
-  expect(buttons.slice(buttons.indexOf("Filter"), buttons.indexOf("Group") + 1)).toEqual(["Filter", sort.getAttribute("aria-label"), "Group"]);
+  expect(buttons.slice(buttons.indexOf("Filter"), buttons.indexOf("Columns") + 1)).toEqual(["Filter", sort.getAttribute("aria-label"), "Group", "Columns"]);
   expect(screen.queryByRole("button", { name: "Display" })).toBeNull();
 });
 
@@ -100,9 +100,27 @@ test.each([
   ["a group", { group: "kind" }, "Display, grouped by Kind"],
   ["a sort and a group", { sort: { field: "kind", direction: "asc" }, group: "kind" }, "Display, sorted by Kind, grouped by Kind"],
   ["a filter only", { filters: [kindFilter] }, "Display"],
+  ["a column hidden", { columns: ["kind"] }, "Display, 2 of 3 columns shown"],
 ] as const)("on a phone with %s the Display button is named %s", async (_case, initial, name) => {
   renderToolbar({ width: 400, initial });
   expect(await screen.findByRole("button", { name })).toBeDefined();
+});
+
+test("on a phone the Display sheet has a Columns row with its choice, which opens the column list, and the cue shows a hidden column", async () => {
+  const onChange = renderToolbar({ width: 400 });
+  fireEvent.click(await screen.findByRole("button", { name: "Display" }));
+  const sheet = await screen.findByRole("dialog", { name: "Display" });
+  expect(within(sheet).getByRole("button", { name: "Columns" }).textContent).toBe("ColumnsDefault");
+  expect(document.querySelector("[data-slot=display-cue]")).toBeNull();
+
+  fireEvent.click(within(sheet).getByRole("button", { name: "Columns" }));
+  fireEvent.click(within(within(sheet).getByRole("listbox", { name: "Shown columns" })).getByRole("option", { name: "Location" }));
+
+  expect(onChange).toHaveBeenLastCalledWith({ columns: ["kind"] });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Back" }));
+  expect(within(sheet).getByRole("button", { name: "Columns, 2 of 3 shown" }).textContent).toBe("Columns2 of 3");
+  expect(screen.getByRole("button", { name: "Display, 2 of 3 columns shown", hidden: true })).toBeDefined();
+  expect(document.querySelector("[data-slot=display-cue]")).not.toBeNull();
 });
 
 test("on a phone Display replaces Sort and holds it in a sheet that leaves the keyboard down", async () => {

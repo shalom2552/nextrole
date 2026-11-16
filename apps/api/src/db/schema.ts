@@ -12,6 +12,7 @@ export { locations, organizationKinds, roles } from "../option-lists/parts.js";
 export { mentions } from "../mentions/table.js";
 export { palette } from "../option-lists/palette.js";
 export { userListOptions, userLists } from "../option-lists/user-tables.js";
+export { savedViews } from "../views/table.js";
 
 export const settings = pgTable(
   "settings",

@@ -1,7 +1,7 @@
 import { Command as CommandPrimitive } from "cmdk";
 import type { CSSProperties, KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
-import { LineInput } from "../LineInput";
+import { isComposing, LineInput } from "../LineInput";
 import { nativeInput } from "../native-input";
 
 interface PickerSearchProps {
@@ -13,6 +13,9 @@ interface PickerSearchProps {
   touch: boolean;
 }
 
+// A text box in a picker is as tall as its rows.
+export const pickerBox = (touch: boolean) => ({ "--line-box": touch ? "var(--spacing-picker-item-phone)" : "var(--spacing-picker)" }) as CSSProperties;
+
 export function PickerSearch({ value, onValueChange, name, label, placeholder, touch }: PickerSearchProps) {
   return (
     <CommandPrimitive.Input asChild value={value} onValueChange={onValueChange}>
@@ -22,7 +25,7 @@ export function PickerSearch({ value, onValueChange, name, label, placeholder, t
         aria-label={label}
         placeholder={placeholder}
         onKeyDown={pickActive}
-        style={{ "--line-box": touch ? "var(--spacing-picker-item-phone)" : "var(--spacing-picker)" } as CSSProperties}
+        style={pickerBox(touch)}
         className={cn("shrink-0 md:text-body", touch ? "m-menu-pad w-auto" : "mb-menu-pad")}
       />
     </CommandPrimitive.Input>
@@ -32,7 +35,7 @@ export function PickerSearch({ value, onValueChange, name, label, placeholder, t
 // LineInput always prevents Enter and cmdk skips prevented keys, so cmdk never sees it. Preventing it here also keeps
 // LineInput from submitting a form around the picker.
 function pickActive(event: KeyboardEvent<HTMLTextAreaElement>) {
-  if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+  if (event.key !== "Enter" || isComposing(event)) return;
   event.preventDefault();
   event.currentTarget.closest("[cmdk-root]")?.querySelector<HTMLElement>('[cmdk-item][aria-selected="true"]')?.click();
 }

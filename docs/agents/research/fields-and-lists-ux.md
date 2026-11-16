@@ -350,7 +350,7 @@ Otherwise it is custom. "Most users want it" alone makes it a **starter** custom
 | | Location | starter custom | no ticket reads it; #17 gives Applications their own Location |
 | Contacts | Name, Notes | built-in | 2 |
 | | Kind | built-in | the glossary defines a Contact by its kinds (3); filters work either way |
-| | Email, Phone | built-in | 3 (D65); likely read by #74 message templates and quick contact actions |
+| | Email, Phone | built-in | 3 (D68); likely read by #74 message templates and quick contact actions |
 | | Contact methods | built-in | 2 (labeled values) |
 | | Organizations with Role | built-in | 2 (links with role) |
 | | Location | starter custom | no ticket reads it |

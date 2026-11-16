@@ -36,3 +36,13 @@ test("its tip stays closed when the app moves focus to it after a tap, which the
 
   expect(screen.queryByRole("tooltip")).toBeNull();
 });
+
+test("its tip stays closed on focus where nothing can hover, as on a phone, even when that focus shows", () => {
+  const matchMedia = window.matchMedia;
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => (query === "(any-hover: hover)" ? { ...matchMedia(query), matches: false } : matchMedia(query)));
+  const button = renderButton();
+
+  act(() => button.focus());
+
+  expect(screen.queryByRole("tooltip")).toBeNull();
+});

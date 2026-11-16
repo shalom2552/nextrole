@@ -52,6 +52,12 @@ _Kind: current. Cap: 80 lines._
 
 **Custom field**: a field the user adds to an entity type from the UI; works like a built-in field in forms, lists, views and export. (user) _Avoid_: Property, Attribute.
 
+**Saved view**: a named list state (search, filters, sort, group, view type, columns) kept per entity type and switched from the list's tab row. "All" is the unsaved default, not a saved view. (Decisions D73.) _Avoid_: Filter set, Preset, Layout.
+
+**View type**: how a list draws its records: table today; kanban and calendar later. Part of a saved view. The Pipeline is a kanban view of Applications grouped by Stage. _Avoid_: Layout, Mode.
+
+**Column**: a field a list's table shows, chosen per view; the default set is the built-ins plus custom fields with "Show in table". A Stage is not a column. _Avoid_: Stage (for a table column).
+
 **Widget**: one self-contained Dashboard tile (Waiting on me, a saved view, a sticky note, ...), added, moved and resized by the user. (user) _Avoid_: Card, Panel.
 
 **Planner**: the Workspace page for planning one week: day summary, week goals, focus Applications, last-week review, and the Routine template. Time itself is edited on the Calendar. (user) _Avoid_: Schedule, Week view (that is a Calendar view).

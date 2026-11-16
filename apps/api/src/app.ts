@@ -31,6 +31,8 @@ import { secure } from "./security.js";
 import { createSearchStore } from "./search/store.js";
 import { settingsRoutes } from "./settings/routes.js";
 import { createSettingsStore } from "./settings/store.js";
+import { viewRoutes } from "./views/routes.js";
+import { createViewStore, viewViolations } from "./views/store.js";
 
 export interface AppParts {
   tables: readonly PgTable[];
@@ -65,7 +67,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
     options: [...parts.optionLists.map(({ table }) => table).filter((table) => table !== palette), userListOptions],
     records: parts.entities.map(({ table }) => table),
   });
-  const journal = createJournal(database.db, { tables: parts.tables, named: relations.named, lockRank });
+  const journal = createJournal(database.db, { tables: parts.tables, named: relations.named, lockRank, violations: viewViolations });
   const references = createReferences(parts.tables);
   const optionLists = parts.optionLists.map((registration) => createOptionListStore(registration, { palette, references, entities: parts.entities }));
   const userLists = createUserListStore({ palette, references, entities: parts.entities });
@@ -88,6 +90,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   );
 
   app.register(customFieldRoutes(database.db, createCustomFieldStore(parts.entities, apiOptionListParts), userLists, journal));
+  app.register(viewRoutes(database.db, createViewStore(), journal));
   app.register(optionListRoutes(database.db, optionLists, userLists, journal));
   app.register(entityRoutes(database.db, entities, journal));
   app.register(contactOrganizationLinkRoutes(database.db, contactOrganizationLinks, journal));
