@@ -12,7 +12,7 @@ import {
   type OptionListParts,
   seedOptionNames,
 } from "@jobtracker/shared";
-import { and, asc, eq, max, sql } from "drizzle-orm";
+import { and, asc, eq, max, type SQL, sql } from "drizzle-orm";
 import { updateChanged } from "../db/update.js";
 import { Refusal } from "../errors.js";
 import { type EntityRegistration, recordsTable, registrationOf, titleColumn } from "../entities/registration.js";
@@ -148,6 +148,17 @@ export function createCustomFieldStore(
       .orderBy(asc(options.position), asc(options.name)) as Promise<ConvertOption[]>;
   }
 
+  // The ids a list or relation value may name, as text.
+  function knownIds(field: CustomFieldDefinition): SQL | undefined {
+    if (field.kind === "relation") {
+      const { table: records } = registration(field.target);
+      return sql`SELECT ${records.id}::text FROM ${records}`;
+    }
+    if (field.kind !== "list") return undefined;
+    const { table: options, scope } = optionSource(lists, field.list);
+    return sql`SELECT ${options.id}::text FROM ${options} WHERE ${scope ?? sql`true`}`;
+  }
+
   async function stored(db: JournalReader, current: CustomFieldDefinition) {
     const owner = registration(current.entityType);
     const records = owner.table;
@@ -208,7 +219,7 @@ export function createCustomFieldStore(
       for (const entityType of new Set(definitions.map((definition) => definition.entityType))) {
         const fields = definitions.filter((definition) => definition.entityType === entityType);
         const counts = fields.map(
-          (field, index) => sql`count(*) FILTER (WHERE ${isFilled(field.id)})::int AS ${sql.identifier(`f${index}`)}`,
+          (field, index) => sql`count(*) FILTER (WHERE ${isFilled(field.id, knownIds(field))})::int AS ${sql.identifier(`f${index}`)}`,
         );
         const result = await db.execute(sql`SELECT ${sql.join(counts, sql`, `)} FROM ${recordTable(entityType)}`);
         const row = result.rows[0] as Record<string, number>;

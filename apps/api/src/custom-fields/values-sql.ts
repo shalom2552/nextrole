@@ -14,7 +14,12 @@ const emptyJson = sql.join(
 
 export const hasValue = (fieldId: string): SQL => sql`custom ? ${key(fieldId)}`;
 
-export const isFilled = (fieldId: string): SQL => sql`(custom ? ${key(fieldId)} AND custom -> ${key(fieldId)} NOT IN (${emptyJson}))`;
+// A value that is not empty and, where it names options or records (`known`, a query of their ids as text), names
+// one that exists: an undo by id can put back one that is gone, which reads as empty.
+export const isFilled = (fieldId: string, known?: SQL): SQL =>
+  known === undefined
+    ? sql`(custom ? ${key(fieldId)} AND custom -> ${key(fieldId)} NOT IN (${emptyJson}))`
+    : sql`(custom -> ${key(fieldId)} ?| ARRAY(${known}))`;
 
 export const storedValue = (fieldId: string): SQL => sql`custom -> ${key(fieldId)}`;
 

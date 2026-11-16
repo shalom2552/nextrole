@@ -203,6 +203,11 @@ test("a value naming a record that is gone reads as empty", async () => {
   const read = await get("organizations", acme.id);
   expect(read.values).toMatchObject({ [referrer]: null, [people]: [ada.id] });
   expect(Object.keys(read.related ?? {})).toEqual([ada.id]);
+  const fields = (await inject("GET", "/api/custom-fields?entityType=organizations")).json();
+  expect(fields).toMatchObject([
+    { id: referrer, filled: 0 },
+    { id: people, filled: 1 },
+  ]);
 });
 
 test("a write naming a target that a delete holds is refused once the delete commits", async () => {
