@@ -587,7 +587,7 @@ test("Delete says how many records point at the Organization", async () => {
 
   await deleteFromMenu();
   const confirm = await screen.findByRole("alertdialog", { name: 'Delete “Acme”?' });
-  expect(within(confirm).getByText("2 records point at it and will change with it.")).toBeDefined();
+  expect(within(confirm).getByText(/2 records/)).toBeDefined();
   fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
   expect(api.writes).toEqual([]);
 

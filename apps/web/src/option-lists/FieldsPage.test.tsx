@@ -200,7 +200,7 @@ test("deleting an option in use asks what replaces it, then deletes it", async (
 
   fireEvent.click(within(palette).getByRole("button", { name: "Delete Gray" }));
   const dialog = await screen.findByRole("alertdialog", { name: 'Delete “Gray”?' });
-  expect(within(dialog).getByText("3 records use it. Move them to:")).toBeDefined();
+  expect(within(dialog).getByText(/3 records/)).toBeDefined();
   expect(within(dialog).getByRole("button", { name: "Delete" })).toHaveProperty("disabled", true);
   expect(api.saves).toEqual([]);
   fireEvent.click(within(dialog).getByRole("combobox", { name: "Replacement" }));

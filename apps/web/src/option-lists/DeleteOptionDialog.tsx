@@ -29,6 +29,9 @@ export function DeleteOptionDialog({ definition, name, usages, clearable, candid
   const [chosen, setChosen] = useState<string>();
   const singular = definition.labels.singular.toLowerCase();
   const hasChoice = candidates.length > 0 || clearable;
+  const one = usages === 1;
+  const inUse = `${usageText(usages)} ${one ? "uses" : "use"} it.`;
+  const those = one ? "that record" : "those records";
 
   return (
     <ConfirmDialog
@@ -36,8 +39,8 @@ export function DeleteOptionDialog({ definition, name, usages, clearable, candid
       title={`Delete “${name}”?`}
       body={
         hasChoice
-          ? `${usageText(usages)} use it. Move them to:`
-          : `${usageText(usages)} use it. Add and save another ${singular} first, so they have somewhere to go.`
+          ? `${inUse} Move ${those} to:`
+          : `${inUse} Add and save another ${singular} first, so ${those} ${one ? "has" : "have"} somewhere to go.`
       }
       confirmLabel="Delete"
       confirmDisabled={!chosen}

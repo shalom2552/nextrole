@@ -45,7 +45,7 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
     <ConfirmDialog
       open={asking}
       title={`Delete “${entityTitle(type, record.values)}”?`}
-      body={`${usageText(references)} point at it and will change with it.`}
+      body={`It will also be removed from ${usageText(references)}.`}
       confirmLabel="Delete"
       onConfirm={deleteNow}
       onCancel={() => setAsking(false)}
