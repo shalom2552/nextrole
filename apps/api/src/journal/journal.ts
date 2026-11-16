@@ -1,4 +1,4 @@
-import { type ChangeSummary, isUuid, type Written } from "@jobtracker/shared";
+import { type ChangeSummary, isUuid, moveLabel, type Written } from "@jobtracker/shared";
 import { and, asc, count, desc, eq, gt, gte, isNull, lt, max, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -41,15 +41,16 @@ interface RowChange {
 type Side = "before" | "after";
 const opposite = { before: "after", after: "before" } as const satisfies Record<Side, Side>;
 
+// Its message is the reason alone; the refusal names the change around it.
 class UndoConflict extends Error {}
 
-// Postgres refusals that mean later data stands in the way of the undo.
-const conflictCodes = new Map<string, string>([
-  [errorCodes.undoOutsideChange, "Can't undo: later changes depend on it."],
-  [pgErrors.foreignKeyViolation, "Can't undo: other records still point at it."],
-  [pgErrors.uniqueViolation, "Can't undo: it would duplicate a record that exists now."],
-  [pgErrors.notNullViolation, "Can't undo: records have changed shape since."],
-  [pgErrors.checkViolation, "Can't undo: records have changed shape since."],
+// Postgres refusals that mean later data stands in the way of the undo, by the reason they give.
+const conflictReasons = new Map<string, string>([
+  [errorCodes.undoOutsideChange, "Later changes depend on it."],
+  [pgErrors.foreignKeyViolation, "Other records still point at it."],
+  [pgErrors.uniqueViolation, "It would duplicate a record that exists now."],
+  [pgErrors.notNullViolation, "Records have changed shape since."],
+  [pgErrors.checkViolation, "Records have changed shape since."],
 ]);
 
 function setLocal(tx: JournalTx, name: string, value: string) {
@@ -104,7 +105,7 @@ export function createJournal(db: JournalDb, { tables }: JournalOptions): Journa
 
   function tableOf(row: RowChange) {
     const table = tablesByName.get(row.tableName);
-    if (!table) throw new UndoConflict(`Table ${row.tableName} is no longer journaled.`);
+    if (!table) throw new UndoConflict("What it changed is no longer kept.");
     const stored = getTableConfig(table).columns.filter((column) => !column.generated);
     const list = (columns: typeof stored) => sql.join(columns.map((column) => sql.identifier(column.name)), sql`, `);
     return {
@@ -190,9 +191,8 @@ export function createJournal(db: JournalDb, { tables }: JournalOptions): Journa
 
   async function moveChange(tx: JournalTx, change: typeof changes.$inferSelect, to: Side): Promise<UndoResult> {
     const summary = { id: change.id, label: change.label };
-    const verb = to === "before" ? "undo" : "redo";
     if (to === "before" && change.undoneAt) {
-      return { ok: false, reason: "already_undone", message: `“${change.label}” was already undone.` };
+      return { ok: false, reason: "already_undone", message: moveLabel.alreadyUndone(change.label) };
     }
 
     const rows = await tx.select().from(changeRows).where(eq(changeRows.changeId, change.id)).orderBy(asc(changeRows.seq));
@@ -200,7 +200,7 @@ export function createJournal(db: JournalDb, { tables }: JournalOptions): Journa
     await holdTargets(tx, net, to);
     for (const row of net.toSorted((a, b) => rankOf(a) - rankOf(b))) {
       if (!(await isStill(tx, row, opposite[to]))) {
-        throw new UndoConflict(`Can't ${verb} “${change.label}”: something it changed was changed again since.`);
+        throw new UndoConflict("Something it changed was changed again since.");
       }
     }
 
@@ -220,16 +220,17 @@ export function createJournal(db: JournalDb, { tables }: JournalOptions): Journa
     to: Side,
   ): Promise<UndoResult> {
     const since = retentionStart();
+    let label = "";
     try {
       return await db.transaction(async (tx): Promise<UndoResult> => {
         const change = await find(tx, since);
         if (!change) return { ok: false, reason: "not_found", message: missing };
+        label = change.label;
         return moveChange(tx, change, to);
       });
     } catch (error) {
-      if (error instanceof UndoConflict) return { ok: false, reason: "conflict", message: error.message };
-      const conflict = conflictCodes.get(pgErrorCode(error) ?? "");
-      if (conflict) return { ok: false, reason: "conflict", message: conflict };
+      const reason = error instanceof UndoConflict ? error.message : conflictReasons.get(pgErrorCode(error) ?? "");
+      if (reason) return { ok: false, reason: "conflict", message: moveLabel.refused(to === "before" ? "undo" : "redo", label, reason) };
       throw error;
     }
   }

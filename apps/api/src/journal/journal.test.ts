@@ -146,14 +146,18 @@ test("a change that writes nothing has nothing to undo", async () => {
 
 test("undo is refused when a row changed since, and nothing is restored", async () => {
   const acme = await seedAcme();
-  const written = await journal.record("Renamed Acme", (tx) =>
-    tx.update(orgs).set({ name: "Acme Corp" }).where(eq(orgs.id, acme.id)),
-  );
+  const label = "“Acme” renamed to “Acme Corp”";
+  const written = await journal.record(label, (tx) => tx.update(orgs).set({ name: "Acme Corp" }).where(eq(orgs.id, acme.id)));
   await journal.record("Renamed again", (tx) => tx.update(orgs).set({ name: "Acme Inc" }).where(eq(orgs.id, acme.id)));
   const current = await snapshot();
 
-  expect(await journal.undo(changeId(written))).toMatchObject({ ok: false, reason: "conflict" });
+  const refused = await journal.undo(changeId(written));
+  expect(refused).toMatchObject({ ok: false, reason: "conflict" });
   expect(await snapshot()).toEqual(current);
+  // It names the change, and its quotes stay the label's own: none wrap a label that has some.
+  const message = refused.ok ? "" : refused.message;
+  expect(message).toContain(label);
+  expect(message.split("“")).toHaveLength(3);
 });
 
 test("undo is refused when it would also change rows outside the change", async () => {

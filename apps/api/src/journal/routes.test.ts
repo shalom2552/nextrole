@@ -89,7 +89,7 @@ test("undoing a change twice is refused", async () => {
 
   expect(again.statusCode).toBe(409);
   expect(again.json().message).toMatch(/already undone/i);
-  expect(again.json().message).toContain("Accent color");
+  expect(again.json().message).toContain(written.json().change.label);
 });
 
 test("undoing an unknown change is not found", async () => {
