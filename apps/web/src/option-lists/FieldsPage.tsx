@@ -8,7 +8,7 @@ import { Page, PageSection } from "../components/Page";
 import { SegmentedNav } from "../components/SegmentedNav";
 import { OptionListEditor } from "./OptionListEditor";
 import { ListsIndex } from "./ListsIndex";
-import { fieldPath, fieldsBasePath, fieldsPagePath, listsSlug } from "./paths";
+import { colorsSlug, fieldPath, fieldsBasePath, fieldsPagePath, fieldsSectionPath, listsSlug } from "./paths";
 
 export interface FieldsSection {
   slug: string;
@@ -54,19 +54,15 @@ const typeLinks = entityTypes.map((type) => ({ label: type.labels.plural, to: fi
 
 export const fieldsSections: readonly FieldsSection[] = [
   { slug: listsSlug, label: "Lists", icon: ListIcon, content: () => <ListsIndex /> },
-  { slug: "colors", label: "Colors", icon: PaletteIcon, content: () => <ColorsSection /> },
+  { slug: colorsSlug, label: "Colors", icon: PaletteIcon, content: () => <ColorsSection /> },
 ];
-
-export function fieldsSectionPath(section: FieldsSection): string {
-  return `${fieldsBasePath}/${section.slug}`;
-}
 
 // Fields is one section whose record types are sub-routes, so it stays current on each of them.
 const fieldsNav = {
   label: "Fields & lists sections",
   items: [
     { label: "Fields", icon: SlidersHorizontalIcon, to: typeLinks[0]?.to ?? fieldsBasePath, under: typeLinks.map((link) => link.to) },
-    ...fieldsSections.map((section) => ({ label: section.label, icon: section.icon, to: fieldsSectionPath(section) })),
+    ...fieldsSections.map((section) => ({ label: section.label, icon: section.icon, to: fieldsSectionPath(section.slug) })),
   ],
 };
 

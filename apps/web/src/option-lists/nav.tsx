@@ -1,11 +1,11 @@
 import { SlidersHorizontalIcon } from "lucide-react";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { type EntityType, entityTypes } from "@jobtracker/shared";
-import { FieldsPage, type FieldsSection, fieldsSectionPath, fieldsSections, TypeFieldsPage } from "./FieldsPage";
-import { fieldsBasePath, fieldsPagePath, listsSlug } from "./paths";
+import { FieldsPage, type FieldsSection, fieldsSections, TypeFieldsPage } from "./FieldsPage";
+import { fieldsBasePath, fieldsPagePath, fieldsSectionPath, listsSlug } from "./paths";
 
 // The Lists section also answers at /fields/lists/<list>, the same page with that list's sheet open, so opening one keeps the page mounted.
-const sectionPath = (section: FieldsSection) => (section.slug === listsSlug ? `${fieldsSectionPath(section)}/{-$slug}` : fieldsSectionPath(section));
+const sectionPath = (section: FieldsSection) => (section.slug === listsSlug ? `${fieldsSectionPath(section.slug)}/{-$slug}` : fieldsSectionPath(section.slug));
 const sectionPage = (section: FieldsSection): PageRoute => ({ path: sectionPath(section), page: () => <FieldsPage section={section} /> });
 // A record type's fields page also answers at /fields/<type>/<field>, with that field's sheet open, the same way.
 const typePage = (type: EntityType): PageRoute => ({ path: `${fieldsPagePath(type.slug)}/{-$field}`, page: () => <TypeFieldsPage type={type} /> });
