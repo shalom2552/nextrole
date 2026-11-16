@@ -114,6 +114,11 @@ test("with no fetch metadata, a write whose Origin is the app's own host reaches
   expect(response.statusCode).toBe(404);
 });
 
+test("with no fetch metadata, the port is part of the origin: the app's own passes, another app on the host is refused", async () => {
+  expect((await undoLatest({ host: "127.0.0.1:5173", origin: "http://127.0.0.1:5173" })).statusCode).toBe(404);
+  expect((await undoLatest({ host: "127.0.0.1:5173", origin: "http://127.0.0.1:8080" })).statusCode).toBe(403);
+});
+
 test("with no fetch metadata, a write from another origin is refused", async () => {
   for (const origin of ["https://evil.example", "null"]) {
     expect((await undoLatest({ host: "jobtracker.example", origin })).statusCode).toBe(403);
