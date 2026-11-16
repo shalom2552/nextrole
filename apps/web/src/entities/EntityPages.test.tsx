@@ -165,7 +165,7 @@ test("New organization opens a draft of the record's page; Save creates it and o
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByRole("heading", { level: 1, name: "Globex" })).toBeDefined();
-  expect(await screen.findByText('Added Organization “Globex”')).toBeDefined();
+  expect(await screen.findByText(/^Organization “Globex”.* added/)).toBeDefined();
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(api.writes).toEqual([
     {
@@ -666,7 +666,7 @@ test("Delete goes at once when nothing points at the Organization, then a toast'
   await deleteFromMenu();
 
   await screen.findByRole("heading", { level: 1, name: "Organizations" });
-  const toast = toastOf(await screen.findByText('Deleted Organization “Acme”'));
+  const toast = toastOf(await screen.findByText(/^Organization “Acme”.* deleted/));
   expect(api.writes).toEqual([{ method: "DELETE", url: `/api/entities/organizations/${acme.id}`, body: undefined }]);
   fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/changes/change-1/undo", expect.objectContaining({ method: "POST" })));
@@ -679,8 +679,8 @@ test("a new toast replaces the last one", async () => {
 
   await deleteFromMenu();
 
-  expect(await screen.findByText('Deleted Organization “Acme”')).toBeDefined();
-  await waitFor(() => expect(screen.queryByText('Edited Organization “Acme”')).toBeNull());
+  expect(await screen.findByText(/^Organization “Acme”.* deleted/)).toBeDefined();
+  await waitFor(() => expect(screen.queryByText(/^Organization “Acme”.* edited/)).toBeNull());
 });
 
 test("Delete says how many records point at the Organization", async () => {

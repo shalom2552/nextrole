@@ -1,9 +1,12 @@
 import {
+  changeLabel,
   isUuid,
+  listName,
   listTitleTaken,
   parseOptionListSave,
   parseOptionName,
   parseUserListCreate,
+  named,
   parseUserListPatch,
 } from "@jobtracker/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -52,9 +55,9 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
   // A save that deletes is named by what it deletes, so its toast says what Undo brings back.
   async function saveLabel(store: OptionListStore, deleted: readonly string[]): Promise<string> {
     const { definition } = store;
-    if (deleted.length > 1) return `Deleted ${deleted.length} ${definition.labels.plural.toLowerCase()}`;
+    if (deleted.length > 1) return changeLabel.deletedCount(deleted.length, definition.labels.plural.toLowerCase());
     const name = deleted[0] && (await store.list(db)).find((option) => option.id === deleted[0])?.name;
-    return name ? `Deleted “${name}”` : `Edited ${definition.title}`;
+    return name ? changeLabel.deleted(definition.labels.singular.toLowerCase(), name) : changeLabel.changedWhole(listName(definition), "edited");
   }
 
   return async (app: FastifyInstance) => {
@@ -64,7 +67,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
     app.post("/api/option-lists", async (request, reply) => {
       const draft = parseUserListCreate(request.body);
       if (!draft.ok) return reply.code(400).send({ message: draft.message });
-      return refusingTitle(() => journal.record(`Added list “${draft.value.title}”`, (tx) => userLists.create(tx, draft.value)));
+      return refusingTitle(() => journal.record(changeLabel.added("list", draft.value.title), (tx) => userLists.create(tx, draft.value)));
     });
 
     app.patch<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {
@@ -73,14 +76,15 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
       const patch = parseUserListPatch(request.body);
       if (!patch.ok) return reply.code(400).send({ message: patch.message });
       return refusingTitle(() =>
-        journal.record(`Edited list “${patch.value.title ?? list.title}”`, (tx) => userLists.update(tx, list.id, patch.value)),
+        journal.record(
+          patch.value.title !== undefined && patch.value.title !== list.title ? changeLabel.renamed(list.title, patch.value.title) : changeLabel.edited("list", list.title), (tx) => userLists.update(tx, list.id, patch.value)),
       );
     });
 
     app.delete<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {
       const list = await findUserList(request.params.slug, reply, "deleted");
       if (!list) return reply;
-      return journal.record(`Deleted list “${list.title}”`, (tx) => userLists.remove(tx, list.id));
+      return journal.record(changeLabel.deleted("list", list.title), (tx) => userLists.remove(tx, list.id));
     });
 
     app.get<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {
@@ -96,7 +100,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
       if (!name.ok) return reply.code(400).send({ message: name.message });
       const singular = labels.singular.toLowerCase();
       return refusingName(store, `${article(singular)} ${singular} named “${name.value}” exists.`, () =>
-        journal.record(`Added “${name.value}” to ${store.definition.title}`, (tx) => store.add(tx, name.value)),
+        journal.record(changeLabel.addedTo(name.value, listName(store.definition)), (tx) => store.add(tx, name.value)),
       );
     });
 
@@ -106,7 +110,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
       const save = parseOptionListSave(store.definition, request.body);
       if (!save.ok) return reply.code(400).send({ message: save.message });
       const label = await saveLabel(store, save.value.deleted);
-      return refusingName(store, `${store.definition.title} changed since it was loaded. Reload and try again.`, () =>
+      return refusingName(store, `${named(listName(store.definition))} changed since it was loaded. Reload and try again.`, () =>
         journal.record(label, (tx) => store.save(tx, save.value)),
       );
     });

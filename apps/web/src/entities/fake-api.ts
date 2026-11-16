@@ -1,4 +1,4 @@
-import { type ContactOrganizationLink, type EntityRecord, type LinkRole, type EntityType, emptyEntityValues, entityTitle, entityTypeOf, entityTypes } from "@jobtracker/shared";
+import { changeLabel, quote, type ContactOrganizationLink, type EntityRecord, type LinkRole, type EntityType, emptyEntityValues, entityTitle, entityTypeOf, entityTypes } from "@jobtracker/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
 
@@ -57,11 +57,10 @@ export function fakeEntitiesApi({ records, fallback, references = {}, links = []
     const list = records[slug] ?? [];
     const type = entityTypeOf(slug);
     if (!type) return Response.json({ message: `There is no entity type ${slug}.` }, { status: 404 });
-    const singular = type.labels.singular;
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    const change = (verb: string, record: EntityRecord) => ({
+    const change = (how: "added" | "edited" | "deleted", record: EntityRecord) => ({
       id: nextChangeId(),
-      label: `${verb} ${singular} “${entityTitle(type, record.values)}”`,
+      label: changeLabel[how](type.labels.singular.toLowerCase(), entityTitle(type, record.values)),
     });
     if (method !== "GET") writes.push({ method, url, body });
 
@@ -70,19 +69,19 @@ export function fakeEntitiesApi({ records, fallback, references = {}, links = []
       const values = { ...emptyEntityValues(type), ...body };
       const record = testRecord(nextId++, values);
       records[slug] = [...list, record];
-      return Response.json({ data: withRelated(record, records), change: change("Added", record) });
+      return Response.json({ data: withRelated(record, records), change: change("added", record) });
     }
     const record = list.find((candidate) => candidate.id === id);
-    if (!record) return Response.json({ message: `There is no such ${singular}.` }, { status: 404 });
+    if (!record) return Response.json({ message: `There is no such ${type.labels.singular}.` }, { status: 404 });
     if (referencesPath) return Response.json({ count: references[id] ?? 0 });
     if (method === "GET") return Response.json(withRelated(record, records));
     if (method === "PATCH") {
       const updated = { ...record, values: { ...record.values, ...body } };
       records[slug] = list.map((candidate) => (candidate.id === id ? updated : candidate));
-      return Response.json({ data: withRelated(updated, records), change: change("Edited", updated) });
+      return Response.json({ data: withRelated(updated, records), change: change("edited", updated) });
     }
     records[slug] = list.filter((candidate) => candidate.id !== id);
-    return Response.json({ data: record, change: change("Deleted", record) });
+    return Response.json({ data: record, change: change("deleted", record) });
   });
 
   api.fetch = fetch;
@@ -106,11 +105,11 @@ function linkRoute(api: FakeEntitiesApi, url: string, init: RequestInit | undefi
     return record ? entityTitle(sideType(side), record.values) : "";
   };
   const roleOf = (id: string | null | undefined) => api.roles.find((role) => role.id === id) ?? null;
-  const quoted = (side: LinkSideName, id: string) => `${sideType(side).labels.singular} “${titleOf(side, id)}”`;
-  const written = <T extends ContactOrganizationLink>(verb: string, link: T) => ({
-    data: link,
-    change: { id: changeId(), label: `${verb} ${quoted("contact", link.contactId)} ${verb === "Unlinked" ? "from" : "to"} ${quoted("organization", link.organizationId)}` },
-  });
+  const written = <T extends ContactOrganizationLink>(how: "linked" | "unlinked" | "role", link: T) => {
+    const [contact, organization] = [titleOf("contact", link.contactId), titleOf("organization", link.organizationId)];
+    const label = how === "role" ? changeLabel.linkChanged("role", contact, organization) : changeLabel[how](contact, organization);
+    return { data: link, change: { id: changeId(), label } };
+  };
 
   if (method === "GET") {
     const params = new URLSearchParams(url.slice(linksUrl.length + 1));
@@ -140,11 +139,11 @@ function linkRoute(api: FakeEntitiesApi, url: string, init: RequestInit | undefi
     };
     const link = { id: testId(nextNumber()), contactId: sideId("contact"), organizationId: sideId("organization"), role: roleOf(body.roleId) };
     if (api.links.some((other) => other.contactId === link.contactId && other.organizationId === link.organizationId)) {
-      return Response.json({ message: `${quoted("contact", link.contactId)} is already linked to ${quoted("organization", link.organizationId)}.` }, { status: 409 });
+      return Response.json({ message: `${quote(titleOf("contact", link.contactId))} is already linked to ${quote(titleOf("organization", link.organizationId))}.` }, { status: 409 });
     }
     api.links.push(link);
     const end = (side: LinkSideName, endId: string) => ({ id: endId, title: titleOf(side, endId), subtitle: null });
-    return Response.json(written("Linked", { ...link, contact: end("contact", link.contactId), organization: end("organization", link.organizationId) }));
+    return Response.json(written("linked", { ...link, contact: end("contact", link.contactId), organization: end("organization", link.organizationId) }));
   }
 
   const id = url.slice(linksUrl.length + 1);
@@ -152,10 +151,10 @@ function linkRoute(api: FakeEntitiesApi, url: string, init: RequestInit | undefi
   if (!link) return Response.json({ message: "There is no such link." }, { status: 404 });
   if (method === "PATCH") {
     if ("roleId" in body) link.role = roleOf(body.roleId);
-    return Response.json(written("Edited link of", link));
+    return Response.json(written("role", link));
   }
   api.links.splice(api.links.indexOf(link), 1);
-  return Response.json(written("Unlinked", link));
+  return Response.json(written("unlinked", link));
 }
 
 // Title only, exact match first, then by title; the real ranking is tested in the api.

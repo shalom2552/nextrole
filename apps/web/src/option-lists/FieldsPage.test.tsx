@@ -108,7 +108,7 @@ function rename(card: HTMLElement, index: number, name: string) {
   fireEvent.keyDown(box, { key: "Enter" });
 }
 
-const toastOf = async (label: string) => (await screen.findByText(label)).closest("li") as HTMLElement;
+const toastOf = async (label: RegExp) => (await screen.findByText(label)).closest("li") as HTMLElement;
 
 test("a rename saves on Enter, as one save of the whole list, with no Save button", async () => {
   const palette = await openColors();
@@ -165,7 +165,7 @@ test("the add input adds an option on Enter and empties for the next", async () 
   fireEvent.change(add, { target: { value: "Sand" } });
   fireEvent.keyDown(add, { key: "Enter" });
 
-  await toastOf('Added “Sand”');
+  await toastOf(/^“Sand” added/);
   expect(add).toHaveProperty("value", "");
   await waitFor(() => expect(names(palette)).toEqual(["Gray", "Red", "Blue", "Sand"]));
 });
@@ -187,7 +187,7 @@ test("an unused option is deleted at once, and its toast names it and offers Und
 
   fireEvent.click(within(palette).getByRole("button", { name: "Delete Red" }));
 
-  const toast = await toastOf('Deleted “Red”');
+  const toast = await toastOf(/“Red”.* deleted/);
   expect(within(toast).getByRole("button", { name: "Undo" })).toBeDefined();
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[1]?.id], replacements: {} });
   expect(api.saves[0]?.body.options.map((option) => option.name)).toEqual(["Gray", "Blue"]);
@@ -206,7 +206,7 @@ test("deleting an option in use asks what replaces it, then deletes it", async (
   fireEvent.click(await screen.findByRole("option", { name: "Blue" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
-  await toastOf('Deleted “Gray”');
+  await toastOf(/“Gray”.* deleted/);
   expect(api.saves[0]?.body).toMatchObject({
     options: [{ name: "Red" }, { name: "Blue" }],
     deleted: [testPalette[0]?.id],
@@ -225,7 +225,7 @@ test("deleting an option in use on a list that may be empty can clear it instead
   fireEvent.click(await screen.findByRole("option", { name: /^Clear from/ }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
-  await toastOf('Deleted “Gray”');
+  await toastOf(/“Gray”.* deleted/);
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[0]?.id], replacements: {}, cleared: [testPalette[0]?.id] });
 });
 
@@ -262,7 +262,7 @@ test("a row's menu (long press, or right click) holds its color and Delete", asy
   expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Change color", "Delete"]);
   fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
 
-  await toastOf('Deleted “Red”');
+  await toastOf(/“Red”.* deleted/);
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[1]?.id] });
 });
 

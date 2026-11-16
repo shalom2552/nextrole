@@ -1,4 +1,4 @@
-import { type EntityRecord, entityTitle, isRecord, isUuid, parseEntityValues, type ResolvedEntityType } from "@jobtracker/shared";
+import { changeLabel, type EntityRecord, entityTitle, isRecord, isUuid, parseEntityValues, type ResolvedEntityType } from "@jobtracker/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
 import type { Journal } from "../journal/journal.js";
@@ -38,16 +38,16 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return { store, record };
   }
 
-  function label(verb: string, store: EntityStore, record: Pick<EntityRecord, "values">) {
-    return `${verb} ${store.type.labels.singular.toLowerCase()} “${entityTitle(store.type, record.values)}”`;
+  function label(how: "added" | "edited" | "deleted", store: EntityStore, record: Pick<EntityRecord, "values">) {
+    return changeLabel[how](store.type.labels.singular.toLowerCase(), entityTitle(store.type, record.values));
   }
 
   // A page saves one value at a time, so its undo step names that value.
   function editLabel(type: ResolvedEntityType, store: EntityStore, before: EntityRecord, after: Pick<EntityRecord, "values">, keys: string[]) {
     const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
-    if (!field) return label("Edited", store, after);
+    if (!field) return label("edited", store, after);
     const [was, now] = [entityTitle(type, before.values), entityTitle(type, after.values)];
-    return was === now ? `Changed ${field.label} of “${now}”` : `Renamed “${was}” to “${now}”`;
+    return was === now ? changeLabel.changed({ text: field.label, user: field.custom !== null }, now) : changeLabel.renamed(was, now);
   }
 
   return async (app: FastifyInstance) => {
@@ -64,7 +64,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const parsed = parseEntityValues(type, request.body, "create");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       const values = parsed.value;
-      return journal.record(label("Added", store, { values }), (tx) => store.create(tx, values));
+      return journal.record(label("added", store, { values }), (tx) => store.create(tx, values));
     });
 
     app.get<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request, reply) => {
@@ -89,7 +89,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const found = await findRecord(request.params, reply);
       if (!found) return reply;
       const { store, record } = found;
-      return journal.record(label("Deleted", store, record), async (tx) => {
+      return journal.record(label("deleted", store, record), async (tx) => {
         await store.remove(tx, record.id);
         return record;
       });

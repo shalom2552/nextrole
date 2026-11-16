@@ -1,4 +1,4 @@
-import { type CustomFieldKind, type EntityType, type FieldDefinition, maxCustomFieldLabelLength } from "@jobtracker/shared";
+import { type CustomFieldKind, customFieldKindLabels, type EntityType, type FieldDefinition, maxCustomFieldLabelLength, customFieldSettingLabels } from "@jobtracker/shared";
 import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, LockIcon, Trash2Icon } from "lucide-react";
 import { useId, useState } from "react";
@@ -16,7 +16,7 @@ import { FieldGoneView } from "./FieldGoneView";
 import { SwitchRow } from "../components/SwitchRow";
 import { FieldSettings } from "./FieldSettings";
 import { kindChoices } from "./KindFields";
-import { builtInTypeLabel, customFieldKindLabels, listTitles } from "./kind-labels";
+import { builtInTypeLabel, listTitles } from "./kind-labels";
 import { errorMessage } from "../api/client";
 import { listPagePath } from "../option-lists/paths";
 
@@ -39,7 +39,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
           return null;
         }
       }
-      await patch.mutateAsync({ id: field.id, patch: setting, name: field.label });
+      await patch.mutateAsync({ id: field.id, patch: setting });
       return null;
     } catch (failure) {
       return errorMessage(failure);
@@ -53,7 +53,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
       const lost = await previewCustomField(field.id, { kind }).catch(() => null);
       if (lost?.length === 0) {
         try {
-          await patch.mutateAsync({ id: field.id, patch: { kind }, name: field.label });
+          await patch.mutateAsync({ id: field.id, patch: { kind } });
           return null;
         } catch (failure) {
           return errorMessage(failure);
@@ -75,7 +75,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
       }
     >
       <div className="flex flex-col">
-        <SettingRow label="Name" htmlFor={nameId} grow>
+        <SettingRow label={customFieldSettingLabels.label} htmlFor={nameId} grow>
           <InlineField id={nameId} value={field.label} onSave={(label) => save({ label })} className="w-full">
             {(control) => (
               <LineInput
@@ -92,10 +92,10 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
             )}
           </InlineField>
         </SettingRow>
-        <SettingRow label="Type" htmlFor={typeId}>
+        <SettingRow label={customFieldSettingLabels.kind} htmlFor={typeId}>
           <ChoiceField<CustomFieldKind>
             id={typeId}
-            label="Type"
+            label={customFieldSettingLabels.kind}
             value={field.kind}
             placeholder={customFieldKindLabels[field.kind]}
             choices={kindChoices}
@@ -103,7 +103,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
           />
         </SettingRow>
         <FieldSettings field={field} onSetting={save} />
-        <SwitchRow label="Show in table" value={field.showInTable} onSave={(showInTable) => save({ showInTable })} />
+        <SwitchRow label={customFieldSettingLabels.showInTable} value={field.showInTable} onSave={(showInTable) => save({ showInTable })} />
       </div>
     </DialogViewBody>
   );
@@ -165,11 +165,11 @@ export function BuiltInFieldSheet({ field, onClose }: { field: FieldDefinition |
               <LockIcon aria-hidden className="mt-0.5 size-icon shrink-0 text-faint" />
               Built-in field. It can't be changed or deleted.
             </p>
-            <SettingRow label="Type">
+            <SettingRow label={customFieldSettingLabels.kind}>
               <span className="text-body text-muted-foreground">{builtInTypeLabel(current)}</span>
             </SettingRow>
             {listSlug && (
-              <SettingRow label="List">
+              <SettingRow label={customFieldSettingLabels.list}>
                 <Link
                   to={listPagePath(listSlug)}
                   className="inline-flex h-choice items-center gap-icon-label rounded-item text-body outline-none focus-visible:ring-3 focus-visible:ring-ring/50"

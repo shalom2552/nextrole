@@ -62,7 +62,7 @@ test("a list is created, renamed and given its color switch, each one undoable c
   const created = await inject("POST", "/api/option-lists", { title: " Work modes " });
   expect(created.json()).toMatchObject({
     data: { title: "Work modes" },
-    change: { label: 'Added list “Work modes”' },
+    change: { label: expect.stringMatching(/^List “Work modes”.* added/) },
   });
   const { id } = created.json().data;
   const renamed = await inject("PATCH", `/api/option-lists/${id}`, { title: "Modes" });
@@ -82,6 +82,12 @@ test("list names are unique ignoring case, built-in names included", async () =>
   expect((await inject("PATCH", `/api/option-lists/${other.id}`, { title: "modes" })).statusCode).toBe(409);
   expect((await inject("PATCH", `/api/option-lists/${modes.id}`, { title: "MODES" })).statusCode).toBe(200);
   expect((await inject("POST", "/api/option-lists", { title: "" })).statusCode).toBe(400);
+});
+
+test("an option added to a list of the user's own names the list in quotes, as the user's own text", async () => {
+  const modes = await makeList("Modes");
+  const response = await inject("POST", `/api/option-lists/${modes.id}`, { name: "Remote" });
+  expect(response.json().change.label).toMatch(/^“Remote” added .*“Modes”/);
 });
 
 test("built-in lists can't be renamed or deleted, but their options stay editable", async () => {
@@ -135,7 +141,7 @@ test("deleting an unused list removes its options, and undo brings both back", a
   const modes = await makeList("Modes");
   await addOption(modes.id, "Remote");
   const response = await inject("DELETE", `/api/option-lists/${modes.id}`);
-  expect(response.json()).toMatchObject({ change: { label: 'Deleted list “Modes”' } });
+  expect(response.json().change.label).toMatch(/^List “Modes”.* deleted/);
   expect(await allLists()).toEqual([]);
   expect(await testApp.database.db.select().from(userListOptions)).toEqual([]);
   expect((await undo(response.json().change.id)).statusCode).toBe(200);

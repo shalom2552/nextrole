@@ -1,4 +1,5 @@
 import {
+  changeLabel,
   type CustomFieldDefinition,
   type EntitySlug,
   entityTypeOf,
@@ -106,7 +107,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       return refusing(async () => {
         const draft = parsed.value;
-        const written = await journal.record(`Added field “${draft.label}”`, async (tx) =>
+        const written = await journal.record(changeLabel.added("field", draft.label), async (tx) =>
           store.create(
             tx,
             type.slug,
@@ -128,7 +129,9 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
         if (!first.ok) throw invalid(first);
         // Parsed again against the row as locked: a change that landed since the first read must not be undone or
         // converted from the wrong kind.
-        const written = await journal.record(`Edited field “${first.value.label}”`, async (tx) => {
+        const { list } = first.value as { list?: ListChoice };
+        const userList = typeof list === "string" && !isBuiltInList(list) ? await userLists.get(db, list) : undefined;
+        const written = await journal.record(changeLabel.fieldPatched(loaded, first.value, () => userList?.title), async (tx) => {
           const current = await store.lock(tx, loaded.id);
           if (!current) throw new CustomFieldGone();
           const parsed = await parsePatch(tx, current, patch);
@@ -170,7 +173,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
         return reply.code(400).send({ message: "ids must be a list of field ids." });
       }
       return refusing(async () => {
-        const written = await journal.record(`Reordered ${type.labels.singular.toLowerCase()} fields`, (tx) =>
+        const written = await journal.record(changeLabel.changedWhole({ text: `${type.labels.singular} fields`, user: false }, "reordered"), (tx) =>
           store.reorder(tx, type.slug, ids as string[]),
         );
         return { ...written, data: await store.withFilled(db, written.data) };
@@ -181,7 +184,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       const current = await findDefinition(request.params, reply);
       if (!current) return reply;
       return refusing(async () => {
-        const written = await journal.record(`Deleted field “${current.label}”`, (tx) => store.remove(tx, current.id));
+        const written = await journal.record(changeLabel.deleted("field", current.label), (tx) => store.remove(tx, current.id));
         return { ...written, data: current };
       });
     });

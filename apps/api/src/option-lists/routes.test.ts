@@ -112,7 +112,7 @@ test("a save reorders, renames, recolors, adds and deletes in one undoable chang
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
-  expect(change).toMatchObject({ label: 'Deleted “Gray”' });
+  expect(change.label).toMatch(/“Gray”.* deleted/);
   expect(data[0]).toEqual({ id: red.id, name: "Crimson", color: "#dc2626", position: 0, extras: {} });
   expect(data.at(-1)).toMatchObject({ name: "Sand", color: "#d6c7a1", position: 12 });
   expect(data.map((option: Option) => option.name)).not.toContain("Gray");
@@ -129,13 +129,13 @@ test("a save is named by what it deletes, else as an edit of the list", async ()
   const hybrid = await addMode("Hybrid");
 
   const renamed = await save("work-modes", [{ ...remote, name: "Away" }, office, hybrid]);
-  expect(renamed.json().change).toMatchObject({ label: "Edited Work modes" });
+  expect(renamed.json().change.label).toMatch(/Work modes.* edited/);
 
   const one = await save("work-modes", [{ ...remote, name: "Away" }, office], { deleted: [hybrid.id] });
-  expect(one.json().change).toMatchObject({ label: 'Deleted “Hybrid”' });
+  expect(one.json().change.label).toMatch(/^Work mode “Hybrid”.* deleted/);
 
   const two = await save("work-modes", [], { deleted: [remote.id, office.id] });
-  expect(two.json().change).toMatchObject({ label: "Deleted 2 work modes" });
+  expect(two.json().change.label).toMatch(/^2 work modes .*deleted/);
 });
 
 test("two options can swap names in one save", async () => {
@@ -185,7 +185,7 @@ test("a quick-add appends the option with the next Palette color and default ext
   expect(response.statusCode).toBe(200);
   expect(response.json()).toMatchObject({
     data: { name: "Remote", color: color("Gray").id, position: 0, extras: { onSite: false } },
-    change: { label: 'Added “Remote” to Work modes' },
+    change: { label: expect.stringMatching(/^“Remote” added .*Work modes/) },
   });
   expect(await addMode("Office")).toMatchObject({ color: color("Red").id, position: 1 });
 });

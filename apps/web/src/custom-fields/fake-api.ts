@@ -1,4 +1,4 @@
-import type { CustomFieldDefinition, CustomFieldDraft, CustomFieldLoss } from "@jobtracker/shared";
+import { changeLabel, type CustomFieldDefinition, isBuiltInList, type CustomFieldDraft, type CustomFieldLoss, type UserOptionList } from "@jobtracker/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
 import type { CustomFieldListing } from "./api";
@@ -41,24 +41,26 @@ export function fakeCustomFieldsApi(definitions: CustomFieldListing[], fallback:
     if (method === "POST") {
       const created = { id: testId(nextId++), position: api.definitions.length, filled: 0, ...(body as CustomFieldDraft & { entityType: string }) } as CustomFieldListing;
       api.definitions = [...api.definitions, created];
-      return Response.json({ data: created, change: change(`Added field “${created.label}”`) });
+      return Response.json({ data: created, change: change(changeLabel.added("field", created.label)) });
     }
     if (method === "PUT" && id === "order") {
       const ids = body.ids as string[];
       api.definitions = api.definitions.map((definition) => ({ ...definition, position: ids.includes(definition.id) ? ids.indexOf(definition.id) : definition.position }));
-      return Response.json({ data: api.definitions.filter((definition) => definition.entityType === body.entityType), change: change("Reordered fields") });
+      return Response.json({ data: api.definitions.filter((definition) => definition.entityType === body.entityType), change: change(changeLabel.changedWhole({ text: "Fields", user: false }, "reordered")) });
     }
     const current = api.definitions.find((definition) => definition.id === id);
     if (!current) return Response.json({ message: "There is no such field." }, { status: 404 });
     if (method === "PATCH") {
       if (api.refuse) return Response.json({ message: api.refuse.message }, { status: api.refuse.status });
       const { timeZone: _, lost: __, ...patch } = body;
+      const asksUserList = typeof patch.list === "string" && !isBuiltInList(patch.list);
+      const userLists = asksUserList ? ((await (await fallback("/api/option-lists")).json()) as UserOptionList[]) : [];
       const updated = { ...current, ...patch } as CustomFieldListing;
       api.definitions = api.definitions.map((definition) => (definition.id === id ? updated : definition));
-      return Response.json({ data: updated, change: change(`Edited field “${updated.label}”`) });
+      return Response.json({ data: updated, change: change(changeLabel.fieldPatched(current, updated, (id) => userLists.find((list) => list.id === id)?.title)) });
     }
     api.definitions = api.definitions.filter((definition) => definition.id !== id);
-    return Response.json({ data: current, change: change(`Deleted field “${current.label}”`) });
+    return Response.json({ data: current, change: change(changeLabel.deleted("field", current.label)) });
   });
   return api;
 }

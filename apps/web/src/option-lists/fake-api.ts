@@ -1,4 +1,4 @@
-import { type Option, type OptionListDefinition, type OptionListSave, type UserOptionList, userListDefinition } from "@jobtracker/shared";
+import { changeLabel, listName, type Option, type OptionListDefinition, type OptionListSave, type UserOptionList, userListDefinition } from "@jobtracker/shared";
 import { type Mock, vi } from "vitest";
 
 export function testId(n: number): string {
@@ -87,7 +87,7 @@ export function fakeOptionListsApi(
         extras: {},
       };
       lists[slug] = [...current, option];
-      return Response.json({ data: option, change: change(`Added “${name}”`) });
+      return Response.json({ data: option, change: change(changeLabel.addedTo(name, listName(definition))) });
     }
     if (method === "PUT") {
       const body = JSON.parse(String(init?.body)) as OptionListSave;
@@ -100,7 +100,7 @@ export function fakeOptionListsApi(
         color: draft.color,
         extras: draft.extras,
       }));
-      const label = deleted ? `Deleted “${deleted.name}”` : `Edited ${definition.title}`;
+      const label = deleted ? changeLabel.deleted(definition.labels.singular.toLowerCase(), deleted.name) : changeLabel.changedWhole(listName(definition), "edited");
       return Response.json({ data: lists[slug], change: change(label) });
     }
     return Response.json({ message: "not found" }, { status: 404 });

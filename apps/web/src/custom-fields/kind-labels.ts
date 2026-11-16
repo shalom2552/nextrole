@@ -1,18 +1,5 @@
-import { type CustomFieldKind, entityTypeOf, type FieldDefinition, optionLists } from "@jobtracker/shared";
+import { customFieldKindLabels, entityTypeOf, type FieldDefinition, optionLists } from "@jobtracker/shared";
 import type { CustomFieldListing } from "./api";
-
-export const customFieldKindLabels: Record<CustomFieldKind, string> = {
-  text: "Text",
-  longText: "Long text",
-  number: "Number",
-  date: "Date",
-  checkbox: "Checkbox",
-  url: "URL",
-  email: "Email",
-  phone: "Phone",
-  list: "Select",
-  relation: "Relation",
-};
 
 export const listTitles: Record<string, string> = Object.fromEntries(optionLists.map((list) => [list.slug, list.title]));
 

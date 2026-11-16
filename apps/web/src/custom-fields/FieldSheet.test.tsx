@@ -135,7 +135,7 @@ test("deleting a field with values asks first, then closes the sheet and offers 
   expect(confirm.textContent).toMatch(/\b4\b/);
   fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
 
-  const toast = (await screen.findByText('Deleted field “Salary range”')).closest("li") as HTMLElement;
+  const toast = (await screen.findByText(/^Field “Salary range”.* deleted/)).closest("li") as HTMLElement;
   fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   await waitFor(() => expect(api.fetch.mock.calls.some(([url]) => /\/api\/changes\/.+\/undo/.test(String(url)))).toBe(true));
@@ -158,7 +158,7 @@ test("an unused field is deleted without asking", async () => {
 
   fireEvent.click(within(sheet).getByRole("button", { name: "Delete field" }));
 
-  await screen.findByText('Deleted field “Notes to self”');
+  await screen.findByText(/^Field “Notes to self”.* deleted/);
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
@@ -235,7 +235,7 @@ test("a type change that loses nothing saves at once, names the new type and off
   await pickType(sheet, "Long text");
 
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ kind: "longText" })]));
-  await screen.findByText('“Salary range” is now Long text');
+  await screen.findByText(/^“Salary range” .*Long text/);
   expect(await screen.findByRole("button", { name: "Undo" })).toBeDefined();
   expect(screen.queryByRole("heading", { name: "Change type" })).toBeNull();
 });
@@ -324,7 +324,7 @@ test("a user list shows its name, not its id, in the type text and the undo toas
   fireEvent.click(await screen.findByRole("option", { name: "Sources" }));
   fireEvent.click(await confirmButton("Change and clear 1"));
 
-  await screen.findByText("List set to Sources");
+  await screen.findByText(/^“Work mode”: List .*“Sources”/);
   expect((await screen.findAllByText("Select: Sources")).length).toBeGreaterThan(0);
 });
 
@@ -448,7 +448,7 @@ test("a Relation field shows what it links to, and changing it previews the link
   expect(patches()).toEqual([]);
   fireEvent.click(screen.getByRole("button", { name: "Change and clear 1" }));
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ target: "organizations" })]));
-  expect(await screen.findByText("Links to set to Organizations")).toBeDefined();
+  expect(await screen.findByText(/^“Referrer”: Links to .*Organizations/)).toBeDefined();
 });
 
 test("picking Relation as the type asks what it links to before saving", async () => {

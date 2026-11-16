@@ -29,7 +29,7 @@ test("a settings change is journaled and undone from its change id", async () =>
   expect(written.statusCode).toBe(200);
   expect(written.json()).toEqual({
     data: { ...otherDefaults, accentColor: "blue" },
-    change: { id: expect.any(String), label: "Changed Accent color" },
+    change: { id: expect.any(String), label: expect.stringMatching(/^Accent color .*changed/) },
   });
 
   const undone = await testApp.app.inject({ method: "POST", url: `/api/changes/${written.json().change.id}/undo` });
@@ -88,7 +88,8 @@ test("undoing a change twice is refused", async () => {
   const again = await testApp.app.inject({ method: "POST", url });
 
   expect(again.statusCode).toBe(409);
-  expect(again.json()).toEqual({ message: '“Changed Accent color” was already undone.' });
+  expect(again.json().message).toMatch(/already undone/i);
+  expect(again.json().message).toContain("Accent color");
 });
 
 test("undoing an unknown change is not found", async () => {

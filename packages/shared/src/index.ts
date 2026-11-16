@@ -10,6 +10,7 @@ export * from "./links/contact-organizations.js";
 export * from "./registry.js";
 export * from "./settings/kinds.js";
 export * from "./settings/settings.js";
+export * from "./change-labels.js";
 export * from "./changes.js";
 export * from "./ids.js";
 export * from "./messages.js";

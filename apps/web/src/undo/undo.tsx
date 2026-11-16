@@ -1,4 +1,4 @@
-import type { ChangeSummary, Written } from "@jobtracker/shared";
+import { type ChangeSummary, moveLabel, type Written } from "@jobtracker/shared";
 import { type QueryClient, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect } from "react";
 import { type ExternalToast, toast } from "sonner";
@@ -45,7 +45,7 @@ function useUndo() {
     mutationFn: (target: UndoTarget | { kind: "redo" }) =>
       apiRequest<Moved>(target.kind === "redo" ? "/api/changes/redo-latest" : undoPath(target), { method: "POST" }),
     onSuccess: async (moved) => {
-      showToast("undone" in moved ? `Undone: ${moved.undone.label}` : `Redone: ${moved.redone.label}`);
+      showToast("undone" in moved ? moveLabel.undone(moved.undone.label) : moveLabel.redone(moved.redone.label));
       await refetchAfterMove(queryClient);
     },
     onError: (error) => showErrorToast(error, "Couldn't undo."),

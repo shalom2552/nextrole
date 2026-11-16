@@ -1,4 +1,4 @@
-import { isNewList, type ListChoice } from "@jobtracker/shared";
+import { isNewList, type ListChoice, customFieldSettingLabels } from "@jobtracker/shared";
 import { useMemo } from "react";
 import { useListChoices } from "../option-lists/api";
 import { ChoiceField } from "./ChoiceField";
@@ -22,7 +22,7 @@ export function ListPicker({ id, value, fieldName, onSave, error, footer }: List
   return (
     <ChoiceField
       id={id}
-      label="List"
+      label={customFieldSettingLabels.list}
       value={fresh ? newListValue : value}
       placeholder="Choose a list"
       display={fresh ? `New list${value.new ? ` (${value.new})` : ""}` : undefined}

@@ -1,8 +1,7 @@
-import { customFieldKinds, type EntitySlug, type EntityType, linkableTypes } from "@jobtracker/shared";
+import { customFieldKindLabels, customFieldKinds, type EntitySlug, type EntityType, linkableTypes, customFieldSettingLabels } from "@jobtracker/shared";
 import { useId } from "react";
 import { SettingRow } from "../components/SettingRow";
 import { ChoiceField } from "./ChoiceField";
-import { customFieldKindLabels } from "./kind-labels";
 
 export const kindChoices = customFieldKinds.map((kind) => ({ value: kind, label: customFieldKindLabels[kind] }));
 
@@ -21,8 +20,8 @@ interface LinksToRowProps {
 export function LinksToRow({ value, onSave }: LinksToRowProps) {
   const id = useId();
   return (
-    <SettingRow label="Links to" htmlFor={id}>
-      <ChoiceField<EntitySlug> id={id} label="Links to" value={value} choices={targetChoices} onSave={onSave} />
+    <SettingRow label={customFieldSettingLabels.target} htmlFor={id}>
+      <ChoiceField<EntitySlug> id={id} label={customFieldSettingLabels.target} value={value} choices={targetChoices} onSave={onSave} />
     </SettingRow>
   );
 }

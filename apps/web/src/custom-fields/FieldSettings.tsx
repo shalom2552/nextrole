@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { isBuiltInList } from "@jobtracker/shared";
+import { isBuiltInList, customFieldSettingLabels } from "@jobtracker/shared";
 import { Input } from "@/components/ui/input";
 import { InlineField } from "../components/InlineField";
 import { inputName, nativeInput } from "../components/native-input";
@@ -16,7 +16,7 @@ type OnSetting = (setting: Record<string, unknown>) => Promise<string | null>;
 
 function BoundRow({ field, bound, onSetting }: { field: CustomFieldListing & { kind: "number" }; bound: "min" | "max"; onSetting: OnSetting }) {
   const id = useId();
-  const name = bound === "min" ? "Min" : "Max";
+  const name = customFieldSettingLabels[bound];
 
   const save = (value: number | null) => onSetting({ [bound]: value });
 
@@ -53,7 +53,7 @@ export function FieldSettings({ field, onSetting }: FieldSettingsProps) {
       return (
         <>
           <LinksToRow value={field.target} onSave={(target) => onSetting({ target })} />
-          <SwitchRow label="Allow multiple" value={field.several} onSave={(several) => onSetting({ several })} />
+          <SwitchRow label={customFieldSettingLabels.several} value={field.several} onSave={(several) => onSetting({ several })} />
         </>
       );
     case "number":
@@ -64,7 +64,7 @@ export function FieldSettings({ field, onSetting }: FieldSettingsProps) {
         </>
       );
     case "date":
-      return <SwitchRow label="Include time" value={field.time} onSave={(time) => onSetting({ time })} />;
+      return <SwitchRow label={customFieldSettingLabels.time} value={field.time} onSave={(time) => onSetting({ time })} />;
     default:
       return null;
   }
@@ -76,7 +76,7 @@ function ListRows({ field, onSetting }: { field: CustomFieldListing & { kind: "l
   const listTitle = useListTitle();
   return (
     <>
-      <SettingRow label="List" htmlFor={id}>
+      <SettingRow label={customFieldSettingLabels.list} htmlFor={id}>
         <ListPicker
           id={id}
           value={field.list}
@@ -97,7 +97,7 @@ function ListRows({ field, onSetting }: { field: CustomFieldListing & { kind: "l
           }
         />
       </SettingRow>
-      <SwitchRow label="Allow multiple" value={field.several} onSave={(several) => onSetting({ several })} />
+      <SwitchRow label={customFieldSettingLabels.several} value={field.several} onSave={(several) => onSetting({ several })} />
     </>
   );
 }

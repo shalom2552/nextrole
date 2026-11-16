@@ -20,6 +20,32 @@ export const customFieldKinds = [
 
 export type CustomFieldKind = (typeof customFieldKinds)[number];
 
+// The words the field sheet shows for each type and setting, and the change labels name.
+export const customFieldKindLabels: Record<CustomFieldKind, string> = {
+  text: "Text",
+  longText: "Long text",
+  number: "Number",
+  date: "Date",
+  checkbox: "Checkbox",
+  url: "URL",
+  email: "Email",
+  phone: "Phone",
+  list: "Select",
+  relation: "Relation",
+};
+
+export const customFieldSettingLabels = {
+  label: "Name",
+  kind: "Type",
+  showInTable: "Show in table",
+  list: "List",
+  target: "Links to",
+  several: "Allow multiple",
+  time: "Include time",
+  min: "Min",
+  max: "Max",
+} as const;
+
 // What a write may name as a field's list: one that exists, or a new one made with the field.
 export interface NewList {
   new: string;

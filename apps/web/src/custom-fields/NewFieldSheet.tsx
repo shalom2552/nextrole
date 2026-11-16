@@ -1,4 +1,4 @@
-import { type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxCustomFieldLabelLength, maxListTitleLength, parseCustomFieldCreate } from "@jobtracker/shared";
+import { customFieldKindLabels, type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxCustomFieldLabelLength, maxListTitleLength, parseCustomFieldCreate, customFieldSettingLabels } from "@jobtracker/shared";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ApiError, errorMessage } from "../api/client";
@@ -11,7 +11,6 @@ import { ChoiceField } from "./ChoiceField";
 import { ListPicker } from "./ListPicker";
 import { SwitchRow } from "../components/SwitchRow";
 import { defaultTarget, kindChoices, LinksToRow } from "./KindFields";
-import { customFieldKindLabels } from "./kind-labels";
 import { ErrorText } from "../components/ErrorText";
 
 interface NewFieldSheetProps {
@@ -88,7 +87,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
           void submit();
         }}
       >
-        <SettingRow label="Name" htmlFor={nameId} grow>
+        <SettingRow label={customFieldSettingLabels.label} htmlFor={nameId} grow>
           <LineInput
             id={nameId}
             {...nativeInput.text}
@@ -108,10 +107,10 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
             <ErrorText id={nameError} className="mt-label">{errors.name}</ErrorText>
           )}
         </SettingRow>
-        <SettingRow label="Type" htmlFor={typeId}>
+        <SettingRow label={customFieldSettingLabels.kind} htmlFor={typeId}>
           <ChoiceField<CustomFieldKind>
             id={typeId}
-            label="Type"
+            label={customFieldSettingLabels.kind}
             value={kind}
             placeholder={customFieldKindLabels[kind]}
             choices={kindChoices}
@@ -123,7 +122,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
           />
         </SettingRow>
         {kind === "list" && (
-          <SettingRow label="List" htmlFor={listId}>
+          <SettingRow label={customFieldSettingLabels.list} htmlFor={listId}>
             <ListPicker
               id={listId}
               value={list}
@@ -164,7 +163,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
         )}
         {(kind === "list" || kind === "relation") && (
           <SwitchRow
-            label="Allow multiple"
+            label={customFieldSettingLabels.several}
             value={several}
             onSave={async (next) => {
               setSeveral(next);

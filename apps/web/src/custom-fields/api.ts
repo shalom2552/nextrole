@@ -1,10 +1,8 @@
 import {
   type CustomFieldDefinition,
-  type CustomFieldKind,
   type CustomFieldDraft,
   type CustomFieldLoss,
   type EntityType,
-  linkableTypes,
   type ListChoice,
   type ResolvedEntityType,
   resolveEntityType,
@@ -12,12 +10,10 @@ import {
 } from "@jobtracker/shared";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { customFieldKindLabels } from "./kind-labels";
 import { dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { allLoaded, type LoadingQuery } from "../api/query-client";
 import { customFieldsKey, entitiesKey, userListsKey } from "../api/keys";
-import { useListTitle } from "../option-lists/api";
 import { useUndoableMutation } from "../undo/undo";
 
 export type CustomFieldListing = CustomFieldDefinition & { filled: number };
@@ -77,36 +73,19 @@ export function useCreateCustomField(type: EntityType) {
   });
 }
 
-type PatchVariables = { id: string; patch: CustomFieldPatch; lost?: readonly CustomFieldLoss[]; name?: string };
+type PatchVariables = { id: string; patch: CustomFieldPatch; lost?: readonly CustomFieldLoss[] };
 
-const on = (value: unknown) => (value ? "on" : "off");
-
-// A toast is for a type change or a change that clears values; the rest show at once and stay silent.
-function patchToast({ patch, lost, name = "Field" }: PatchVariables, listTitle: (ref: string) => string): string | null {
-  if (typeof patch.kind === "string") return `“${name}” is now ${customFieldKindLabels[patch.kind as CustomFieldKind]}`;
-  if ((lost?.length ?? 0) === 0) return null;
-  if ("list" in patch) {
-    const list = patch.list as ListChoice;
-    return `List set to ${typeof list === "object" ? list.new : listTitle(list)}`;
-  }
-  if ("target" in patch) return `Links to set to ${linkableTypes.find((candidate) => candidate.slug === patch.target)?.labels.plural ?? "records"}`;
-  if ("several" in patch) return `Allow multiple ${on(patch.several)}`;
-  if ("time" in patch) return `Include time ${on(patch.time)}`;
-  for (const [key, label] of [["min", "Min"], ["max", "Max"]] as const) {
-    if (key in patch) return patch[key] === null ? `${label} cleared` : `${label} set to ${patch[key]}`;
-  }
-  return null;
-}
+// A type change or a change that clears values toasts, in the api's words; the rest show at once and stay silent.
+const patchToast = ({ patch, lost }: PatchVariables) => (typeof patch.kind === "string" || (lost?.length ?? 0) > 0 ? undefined : null);
 
 export function usePatchCustomField(type: EntityType) {
-  const listTitle = useListTitle();
   return useUndoableMutation({
     // `lost` is what the preview showed; the api refuses (409) when the change would clear anything else.
     mutationFn: ({ id, patch, lost }: PatchVariables) =>
       apiRequest<Written<CustomFieldListing>>(`/api/custom-fields/${id}`, { method: "PATCH", body: { ...patch, lost, timeZone: timeZone() } }),
     // Every type change can be undone, since even a lossless one rewrites values (5 becomes "5").
     undoable: ({ patch, lost }) => typeof patch.kind === "string" || (lost?.length ?? 0) > 0,
-    toastLabel: (variables) => patchToast(variables, listTitle),
+    toastLabel: patchToast,
     cache: (queryClient, field) => putRow(queryClient, typeKey(type), field),
     refetch: typeWrites(type),
   });

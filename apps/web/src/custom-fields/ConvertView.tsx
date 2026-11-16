@@ -1,4 +1,4 @@
-import { type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxListTitleLength } from "@jobtracker/shared";
+import { customFieldKindLabels, type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxListTitleLength, customFieldSettingLabels } from "@jobtracker/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,6 @@ import { SettingRow } from "../components/SettingRow";
 import { defaultTarget, LinksToRow } from "./KindFields";
 import { FieldGoneView } from "./FieldGoneView";
 import { ListPicker } from "./ListPicker";
-import { customFieldKindLabels } from "./kind-labels";
 import { errorMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
 import { LoadError } from "../components/LoadError";
@@ -67,7 +66,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
     if (!patch) return;
     setFailure(null);
     try {
-      await save.mutateAsync({ id: fieldId, patch, lost, name: field?.label });
+      await save.mutateAsync({ id: fieldId, patch, lost });
       view.close();
     } catch (thrown) {
       setFailure(errorMessage(thrown));
@@ -90,7 +89,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
     >
       <div className="flex flex-col gap-fields">
         {kind && (
-          <SettingRow label="Type">
+          <SettingRow label={customFieldSettingLabels.kind}>
             <span className="text-body text-muted-foreground">{customFieldKindLabels[kind]}</span>
           </SettingRow>
         )}
@@ -105,7 +104,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
           />
         )}
         {kind === "list" && (
-          <SettingRow label="List" htmlFor={listId}>
+          <SettingRow label={customFieldSettingLabels.list} htmlFor={listId}>
             <ListPicker
               id={listId}
               value={list}

@@ -107,7 +107,7 @@ test("a name not in a long list can be created on the spot and is selected", asy
   fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "Hybrid" } });
   fireEvent.click(await screen.findByRole("option", { name: "Create “Hybrid”" }));
 
-  expect(await screen.findByText('Added “Hybrid”')).toBeDefined();
+  expect(await screen.findByText(/^“Hybrid” added/)).toBeDefined();
   expect(api.lists.cities?.map((option) => option.name)).toEqual([...cityNames, "Hybrid"]);
   expect((await screen.findByRole("combobox", { name: "City" })).textContent).toContain("Hybrid");
 });

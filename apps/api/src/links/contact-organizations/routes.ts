@@ -1,4 +1,5 @@
 import {
+  changeLabel,
   type ContactOrganizationLink,
   isUuid,
   type LinkSide,
@@ -6,6 +7,7 @@ import {
   parseEntityValues,
   parseLinkCreate,
   parseLinkPatch,
+  quote,
 } from "@jobtracker/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../../db/database.js";
@@ -37,7 +39,6 @@ type Titles = Record<LinkSideName, string>;
 export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganizationLinkStore, journal: Journal) {
   const { sides } = store;
 
-  const quoted = (title: string) => `“${title}”`;
 
   const titleOf = async (side: LinkSideName, id: string) => (await sides[side].titles(db, [id])).get(id);
 
@@ -73,7 +74,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
     return refusingViolations(
       {
         ...Object.fromEntries(sideKeys.map((key) => [key, recordGone])),
-        [linkUnique]: `${quoted(titles.contact)} is already linked to ${quoted(titles.organization)}.`,
+        [linkUnique]: `${quote(titles.contact)} is already linked to ${quote(titles.organization)}.`,
       },
       write,
     );
@@ -97,7 +98,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
       const [contactTitle, organizationTitle] = await Promise.all([sideTitle("contact", contact), sideTitle("organization", organization)]);
       if (contactTitle === undefined || organizationTitle === undefined) return reply.code(409).send({ message: recordGone });
       const titles = { contact: contactTitle, organization: organizationTitle };
-      const label = `Linked ${quoted(titles.contact)} to ${quoted(titles.organization)}`;
+      const label = changeLabel.linked(titles.contact, titles.organization);
       return refusingStale(titles, () =>
         journal.record(label, async (tx) =>
           store.create(tx, { contactId: await sideId(tx, "contact", contact), organizationId: await sideId(tx, "organization", organization), ...fields }),
@@ -111,7 +112,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
       const parsed = parseLinkPatch(request.body);
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message });
       const { link, titles } = found;
-      const label = `Changed Role of ${quoted(titles.contact)} at ${quoted(titles.organization)}`;
+      const label = changeLabel.linkChanged("role", titles.contact, titles.organization);
       return refusingStale(titles, () => journal.record(label, (tx) => store.update(tx, link.id, parsed.value)));
     });
 
@@ -119,7 +120,7 @@ export function contactOrganizationLinkRoutes(db: Db, store: ContactOrganization
       const found = await findLink(request.params.id, reply);
       if (!found) return reply;
       const { link, titles } = found;
-      const label = `Unlinked ${quoted(titles.contact)} from ${quoted(titles.organization)}`;
+      const label = changeLabel.unlinked(titles.contact, titles.organization);
       return refusingStale(titles, () => journal.record(label, (tx) => store.remove(tx, link.id)));
     });
   };
