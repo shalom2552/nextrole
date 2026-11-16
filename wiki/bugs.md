@@ -296,3 +296,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the delete waits for its page to leave between putting its answer in the cache and refetching, and a read in flight that answered then overwrote the answer; a failed refetch kept it.
 - Fix: `useUndoableMutation` cancels reads under `refetch` before `cache` (`apps/web/src/undo/undo.tsx`).
+
+## B60 Leaving a page right after a save showed "Saving…" until the refetch after it ended, seconds on a flaky link
+Date: 2026-11-16 · Status: fixed
+- Cause: `useUndoableMutation` awaited the refetch, and its retries, before the save counted as done.
+- Fix: the refetch runs on unawaited once the answer is in the cache (`apps/web/src/undo/undo.tsx`).

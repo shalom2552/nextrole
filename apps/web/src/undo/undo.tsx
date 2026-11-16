@@ -118,7 +118,9 @@ export function useUndoableMutation<Data, Variables>({
         );
       }
       await onSuccess?.(data);
-      await (refetch === "all"
+      // Not awaited: with the answer in, the write is done, and leaving (which waits for saves) or the next save need
+      // not wait for the refetch and its retries.
+      void (refetch === "all"
         ? queryClient.invalidateQueries()
         : Promise.all(refetch.map((queryKey) => queryClient.invalidateQueries({ queryKey }))));
     },

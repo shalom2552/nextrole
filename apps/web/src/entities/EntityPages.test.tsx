@@ -400,6 +400,18 @@ test("two saves of one record answered out of order each keep their own value wh
   expect(box("Website").value).toBe("acme.io");
 });
 
+test("leaving right after a save does not wait for the refetch after it", async () => {
+  await openAcme();
+  const hold = holdRecordGet();
+
+  typeInto("Name", "Acme Labs");
+  fireEvent.click(listLink());
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
+  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]);
+  hold.release();
+});
+
 test("a typed value saves on leaving the field", async () => {
   await openAcme();
 
