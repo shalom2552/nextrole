@@ -106,8 +106,12 @@ export function useOptionListDraft(definition: OptionListDefinition) {
   }
 
   function add(input: string): Promise<string | null> {
-    const name = parseOptionName(definition, { name: input });
-    // A name the list holds is refused by the api, in its words.
+    // A name added since in another tab still reaches the api, which refuses it with the same words.
+    const name = parseOptionName(
+      definition,
+      { name: input },
+      rows.map((row) => row.name),
+    );
     if (!name.ok) return Promise.resolve(name.message);
     const row: OptionRow = { id: `adding-${nextKey.current + 1}`, name: name.value, position: rows.length, color: "", extras: {}, adding: true };
     return enqueue(

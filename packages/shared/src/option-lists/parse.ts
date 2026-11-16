@@ -112,8 +112,22 @@ export function parseOptionListSave(definition: OptionListDefinition, input: unk
   return attempt(() => parseSave(definition, input));
 }
 
-export function parseOptionName(definition: OptionListDefinition, input: unknown): ParseResult<string> {
-  return attempt(() => parseName(definition, isRecord(input) ? input.name : undefined));
+const article = (word: string) => (/^[aeiou]/i.test(word) ? "An" : "A");
+
+// Names match without case, as the api's unique index on lower(name) does.
+export function optionNameTaken(definition: OptionListDefinition, name: string): string {
+  const singular = definition.labels.singular.toLowerCase();
+  return `${article(singular)} ${singular} named “${name}” exists.`;
+}
+
+// A new option's name; `taken` holds the names the list already has, when known.
+export function parseOptionName(definition: OptionListDefinition, input: unknown, taken: readonly string[] = []): ParseResult<string> {
+  return attempt(() => {
+    const name = parseName(definition, isRecord(input) ? input.name : undefined);
+    const lower = name.toLowerCase();
+    if (taken.some((other) => other.toLowerCase() === lower)) throw new Invalid(optionNameTaken(definition, name));
+    return name;
+  });
 }
 
 export function nextColor(paletteIds: readonly string[], optionCount: number): string | undefined {

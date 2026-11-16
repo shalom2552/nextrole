@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { defineSettings } from "../settings/settings.js";
 import { defineOptionList } from "./definition.js";
-import { extrasDefaults, nextColor, parseOptionListSave, parseOptionName, usageText } from "./parse.js";
+import { extrasDefaults, nextColor, optionNameTaken, parseOptionListSave, parseOptionName, usageText } from "./parse.js";
 
 const stages = defineOptionList({
   slug: "stages",
@@ -138,6 +138,18 @@ test("a quick-add takes a trimmed name", () => {
   expect(parseOptionName(stages, { name: " Screening " })).toEqual({ ok: true, value: "Screening" });
   expect(parseOptionName(stages, { name: "" })).toEqual({ ok: false, message: "Every stage needs a name." });
   expect(parseOptionName(stages, "Screening")).toEqual({ ok: false, message: "Every stage needs a name." });
+});
+
+test("a quick-add refuses a name the list has, whatever its case", () => {
+  const taken = parseOptionName(stages, { name: " applied " }, ["Wishlist", "Applied"]);
+  expect(taken).toEqual({ ok: false, message: optionNameTaken(stages, "applied") });
+  expect(parseOptionName(stages, { name: "Ghosted" }, ["Wishlist", "Applied"])).toEqual({ ok: true, value: "Ghosted" });
+});
+
+test("the taken-name refusal names the option with a or an", () => {
+  const offices = { ...stages, labels: { singular: "Office", plural: "Offices" } };
+  expect(optionNameTaken(stages, "applied")).toMatch(/^A stage .*applied/);
+  expect(optionNameTaken(offices, "Paris")).toMatch(/^An office .*Paris/);
 });
 
 test("new options take Palette colors in turn", () => {

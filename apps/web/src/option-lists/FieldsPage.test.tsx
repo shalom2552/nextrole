@@ -180,6 +180,20 @@ test("the add input refuses a name already in the list and says why", async () =
   expect(await within(palette).findByRole("alert")).toBeDefined();
   expect(add).toHaveProperty("value", "red");
   expect(names(palette)).toEqual(["Gray", "Red", "Blue"]);
+  expect(api.fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});
+
+test("a name another tab added since is refused by the api, and the input keeps it", async () => {
+  const palette = await openColors();
+  api.lists.palette?.push({ id: testId(50), name: "Sand", position: 3, color: "#c2b280", extras: {} });
+  const add = within(palette).getByRole("textbox", { name: "New color" });
+
+  fireEvent.change(add, { target: { value: "sand" } });
+  fireEvent.keyDown(add, { key: "Enter" });
+
+  expect(await within(palette).findByRole("alert")).toBeDefined();
+  expect(api.fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true);
+  expect(add).toHaveProperty("value", "sand");
 });
 
 test("an unused option is deleted at once, and its toast names it and offers Undo", async () => {

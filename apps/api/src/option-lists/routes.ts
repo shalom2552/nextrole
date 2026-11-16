@@ -7,6 +7,7 @@ import {
   parseOptionName,
   parseUserListCreate,
   named,
+  optionNameTaken,
   parseUserListPatch,
 } from "@jobtracker/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -24,8 +25,6 @@ interface ListParams {
 interface OptionParams extends ListParams {
   id: string;
 }
-
-const article = (word: string) => (/^[aeiou]/i.test(word) ? "An" : "A");
 
 export function optionListRoutes(db: Db, stores: readonly OptionListStore[], userLists: UserListStore, journal: Journal) {
   const bySlug = new Map(stores.map((store) => [store.definition.slug, store]));
@@ -87,11 +86,9 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
     app.post<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {
       const store = await find(request.params.slug, reply);
       if (!store) return reply;
-      const { labels } = store.definition;
       const name = parseOptionName(store.definition, request.body);
       if (!name.ok) return reply.code(400).send({ message: name.message });
-      const singular = labels.singular.toLowerCase();
-      return refusingName(store, `${article(singular)} ${singular} named “${name.value}” exists.`, () =>
+      return refusingName(store, optionNameTaken(store.definition, name.value), () =>
         journal.record(changeLabel.addedTo(name.value, listName(store.definition)), (tx) => store.add(tx, name.value)),
       );
     });

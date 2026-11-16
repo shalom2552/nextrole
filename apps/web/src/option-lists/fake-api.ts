@@ -1,4 +1,4 @@
-import { changeLabel, listName, listTitleTaken, type Option, type OptionListDefinition, type OptionListSave, type UserOptionList, userListDefinition } from "@jobtracker/shared";
+import { changeLabel, listName, listTitleTaken, optionNameTaken, type Option, type OptionListDefinition, type OptionListSave, type UserOptionList, userListDefinition } from "@jobtracker/shared";
 import { type Mock, vi } from "vitest";
 
 export function testId(n: number): string {
@@ -81,8 +81,7 @@ export function fakeOptionListsApi(
     if (method === "POST") {
       const { name } = JSON.parse(String(init?.body));
       if (current.some((option) => option.name.toLowerCase() === String(name).toLowerCase())) {
-        const singular = definition.labels.singular.toLowerCase();
-        return Response.json({ message: `${/^[aeiou]/.test(singular) ? "An" : "A"} ${singular} named “${name}” exists.` }, { status: 409 });
+        return Response.json({ message: optionNameTaken(definition, name) }, { status: 409 });
       }
       const palette = lists.palette ?? [];
       const option: Option = {
