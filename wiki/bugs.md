@@ -408,6 +408,11 @@ Date: 2026-11-16 · Status: fixed
 - Fix: the panel reads `data-editing` on the way down, in the capture phase (`ResponsiveDialog`). jsdom batches the update, so the test cannot fail on the old code; checked live.
 
 ## B82 A row's delete or edit button could not take focus in the moment its row did
-Date: 2026-11-16 · Status: fixed
+Date: 2026-11-16 · Status: reopened
 - Cause: the button's `transition-all` faded `visibility` too, so it stayed hidden, and unfocusable, for the transition's first frame; focus after a deleted row (bugs B74) fell on the row instead.
 - Fix: `transition` (no visibility) on `RowDeleteButton` and the linked row's Edit. jsdom has no transitions; checked live.
+
+## B83 Closing a row's delete prompt on desktop sent focus past the row, to the list's link behind the panel
+Date: 2026-11-16 · Status: fixed
+- Cause: idle row actions were `visibility: hidden` until their row was hovered or focused, and a hidden button takes no focus, so focus could not go back to it (nor to a row's delete after a deleted row, bugs B82). Screen readers could not find them either.
+- Fix: idle row actions are `opacity: 0` (`row-idle:opacity-0`), focusable and named at rest; `row-idle` is declared after `row-rest` in `index.css` so it wins on an element with both.

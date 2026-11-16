@@ -5,16 +5,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Inside a `data-row` element that is neither hovered nor holds focus. Only on devices that hover: touch screens have
-   no hover to reveal what it hides. */
-@custom-variant row-idle {
-    @media (hover: hover) {
-        [data-row]:not(:hover, :focus-within) & {
-            @slot;
-        }
-    }
-}
-
 /* Inside a `data-row` element at rest: not pointed at (on devices that hover) and holding no focus. On a touch screen a
    tap focuses the row, which shows what this hides. */
 @custom-variant row-rest {
@@ -25,6 +15,16 @@
     }
     @media (hover: none) {
         [data-row]:not(:focus-within) & {
+            @slot;
+        }
+    }
+}
+
+/* Inside a `data-row` element that is neither hovered nor holds focus. Only on devices that hover: touch screens have
+   no hover to reveal what it hides. After `row-rest`, so on an element with both it wins where it applies. */
+@custom-variant row-idle {
+    @media (hover: hover) {
+        [data-row]:not(:hover, :focus-within) & {
             @slot;
         }
     }

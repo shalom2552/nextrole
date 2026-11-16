@@ -7,8 +7,6 @@ interface RowDeleteButtonProps {
   onClick: () => void;
 }
 
-// `transition` in place of the button's `transition-all`: a fading visibility would keep the button hidden, and
-// unfocusable, for the first moment after its row takes focus.
 export function RowDeleteButton({ label, disabled, onClick }: RowDeleteButtonProps) {
   return (
     <IconButton
@@ -17,7 +15,7 @@ export function RowDeleteButton({ label, disabled, onClick }: RowDeleteButtonPro
       icon={Trash2Icon}
       size="icon-sm"
       tone="default"
-      className="transition hover:text-destructive! row-idle:invisible row-rest:opacity-idle"
+      className="hover:text-destructive! row-idle:opacity-0 row-rest:opacity-idle"
       disabled={disabled}
       data-row-delete=""
       onClick={onClick}
