@@ -613,9 +613,11 @@ function hidePage() {
 
 // What a page the phone closed while hidden leaves behind: its storage, with no unmount having run.
 async function closePage() {
+  // TanStack calls a mutation's `mutationFn` some microtasks after `mutate`, so the save sent as the page hid would
+  // otherwise reach the `fetch` the test puts in place next.
+  await act(async () => {});
   const kept = Object.entries(localStorage);
   cleanup();
-  await act(async () => {});
   for (const [key, value] of kept) localStorage.setItem(key, value);
 }
 

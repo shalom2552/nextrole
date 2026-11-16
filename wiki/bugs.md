@@ -183,7 +183,7 @@ Date: 2026-11-16 · Status: fixed
 - Fix: the object form keeps `Host` (`apiProxy`, `apps/web/vite.config.ts`; commit `f404418`).
 
 ## B37 A save made as the app went to the background could die with the page
-Date: 2026-11-16 · Status: reopened (fixed only for bodies under the keepalive budget; the rest in B43)
+Date: 2026-11-16 · Status: fixed
 - Cause: a plain fetch is cancelled when the page is frozen or closed right after `visibilitychange`.
 - Fix: `apiRequest` sends writes with `keepalive` while the page's keepalive bodies stay under 60 KiB; a bigger write goes as a plain request (commit `235216a`).
 
