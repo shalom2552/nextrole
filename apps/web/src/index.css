@@ -594,14 +594,14 @@
     min-height: var(--spacing-textarea);
     padding: var(--spacing-textarea-y) var(--spacing-textarea-x);
 }
-/* Edited in place, a text area is as tall as its text, one line when empty, like the values around it. */
-[data-slot="inline-field"] [data-slot="textarea"] {
-    min-height: 0;
-}
 [data-slot="textarea"] {
     max-height: var(--spacing-textarea-max);
     overflow-y: auto;
     border-radius: var(--radius-frame);
+}
+/* Edited in place, a text area is as tall as its text, one line when empty, like the values around it. */
+[data-slot="inline-field"] [data-slot="textarea"] {
+    min-height: 0;
 }
 :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="input-group-control"])::placeholder {
     color: var(--faint);
@@ -1003,10 +1003,19 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):has([aria-expanded="t
         display: none;
     }
 }
+/* From md the facts sit in one row, and a fact's error takes a line of its own under all of them: the fact and its field
+   box dissolve into the row, so the control, the dot and the error are the row's own items. An error never sets its
+   fact's width, so no fact moves aside for one. */
 @variant md {
+    [data-slot="record-facts"] :is([data-slot="record-fact"], [data-slot="record-fact"] > [data-slot="inline-field"]) {
+        display: contents;
+    }
+    [data-slot="record-facts"] [data-slot="inline-field"] > [role="alert"] {
+        order: 1;
+        flex-basis: 100%;
+    }
     [data-slot="record-fact"][data-typed] + [data-slot="record-fact"][data-typed]::before {
         content: "·";
-        margin-right: var(--spacing-fact-gap);
         line-height: var(--spacing-choice);
         font-size: var(--text-field-label);
         font-weight: var(--text-field-label--font-weight);

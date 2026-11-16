@@ -386,3 +386,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: `disabled` while pending takes effect only after a render, so a second click before it sent a second create.
 - Fix: `useUndoableMutation` joins a call with the same variables as one still out (`apps/web/src/undo/undo.tsx`), for every write.
+
+## B78 An error under Email or Phone on desktop widened its fact, and the next fact jumped aside
+Date: 2026-11-16 · Status: fixed
+- Cause: the error sat inside its fact, so the fact was as wide as the sentence.
+- Fix: from `md` the facts row lays out the controls itself and every fact's error takes a line under the whole row (`record-facts` in `apps/web/src/index.css`).
