@@ -426,3 +426,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: an in-place value was compared as `JSON.stringify` text, and Postgres's jsonb reorders object keys, so a document never equaled itself read back from the api.
 - Fix: `sameJson` (`apps/web/src/entities/fields/equals.ts`) ignores key order.
+
+## B86 A save whose answer was lost showed "changed since" when the server had stored the value cleaned (outer spaces trimmed)
+Date: 2026-11-16 · Status: fixed
+- Cause: the field compared the value as typed with the value as stored, so a trimmed one never settled.
+- Fix: a record field compares values as the shared parser would store them (`sameFieldValue`, `apps/web/src/entities/fields/kinds.ts`); the New page's unsaved check uses it too.

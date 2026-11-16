@@ -6,7 +6,7 @@ import { useResolvedType } from "../custom-fields/api";
 import { useCreateEntity } from "./api";
 import { EntityRecordSkeleton, EntityRecordView, fieldControlId } from "./EntityRecordView";
 import { checkEntityField, type SaveField } from "./EntityInlineField";
-import { webKindPart } from "./fields/kinds";
+import { sameFieldValue } from "./fields/kinds";
 import { listParent, listPath, newLabel, recordPath } from "./paths";
 import { recordPageFields } from "./record-page";
 import { ApiError } from "../api/client";
@@ -96,7 +96,7 @@ function useEntityDraft(type: EntityType, values: EntityValues) {
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const shown = Object.fromEntries(type.fields.map((field) => [field.key, Object.hasOwn(edits, field.key) ? edits[field.key] : values[field.key]]));
-  const dirty = type.fields.some((field) => Object.hasOwn(edits, field.key) && !webKindPart(field).equals(edits[field.key], values[field.key]));
+  const dirty = type.fields.some((field) => Object.hasOwn(edits, field.key) && !sameFieldValue(field, edits[field.key], values[field.key]));
 
   return {
     shown,

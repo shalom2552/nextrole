@@ -861,6 +861,28 @@ test("a value whose save failed is not saved by blur over a change a refetch bri
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs" } }]));
 });
 
+test("a save whose answer was lost, of a value the server stored cleaned, settles once the record is read again", async () => {
+  await openAcme();
+  const all = fakeCustomFieldsApi([website, linkedinPage], api.fetch).fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method !== "PATCH") return all(url, init);
+    await all(url, init);
+    const record = api.records.organizations?.[0] as EntityRecord;
+    record.values = { ...record.values, name: "Acme Labs" };
+    throw new TypeError("Failed to fetch");
+  });
+  typeInto("Name", "Acme Labs ");
+  fireEvent.keyDown(box("Name"), { key: "Enter" });
+  await screen.findByRole("alert");
+
+  focusManager.setFocused(false);
+  act(() => focusManager.setFocused(true));
+
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(box("Name").value).toBe("Acme Labs");
+  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { name: "Acme Labs " } }]);
+});
+
 function goOffline() {
   const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
   act(() => onlineManager.setOnline(false));

@@ -2,7 +2,7 @@ import { type EntityRecord, type EntityType, type FieldDefinition, parseEntityVa
 import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
 import { recordCopyPrefix, useUpdateEntity } from "./api";
-import { webKindPart } from "./fields/kinds";
+import { sameFieldValue, webKindPart } from "./fields/kinds";
 
 export type SaveField = (field: FieldDefinition, value: unknown) => Promise<string | null>;
 
@@ -37,7 +37,7 @@ interface EntityInlineFieldProps {
 }
 
 export function EntityInlineField({ type, id, recordId, current = false, related, field, value, placeholder, error, onSave }: EntityInlineFieldProps) {
-  const { Control, saveOn, equals } = webKindPart(field);
+  const { Control, saveOn } = webKindPart(field);
   // What a value of this field looks like. A field whose type, list or target changed since holds values of another
   // shape: a draft or a kept copy of the old one is no value for the new control, and the change itself rewrote the
   // values it holds (after showing what it would clear), so the old draft goes with it.
@@ -48,7 +48,7 @@ export function EntityInlineField({ type, id, recordId, current = false, related
       id={id}
       value={value}
       saveOn={saveOn}
-      equals={equals}
+      equals={(a, b) => sameFieldValue(field, a, b)}
       check={(next) => checkEntityField(type, field, next)}
       error={error}
       copy={recordId ? { key: `${recordCopyPrefix(type, recordId)}${field.key}/${shape}`, current } : undefined}
