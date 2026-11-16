@@ -1,7 +1,9 @@
-import { onlineManager, QueryObserver } from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "./client";
-import { createQueryClient, shouldRetry } from "./query-client";
+import { createQueryClient, shouldRetry, useReadSinceMount } from "./query-client";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -78,4 +80,22 @@ test("opened offline, a failed read refetches by itself once the connection is b
   await loaded;
   expect(queryFn).toHaveBeenCalledTimes(2);
   client.unmount();
+});
+
+test("a query counts as read since mount only once the server answers it: not for a write's answer put in the cache, and afresh for a new key", async () => {
+  const client = createQueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
+  const { result, rerender } = renderHook(({ id }) => useReadSinceMount(["record", id]), { wrapper, initialProps: { id: "acme" } });
+  // TanStack tells its cache's listeners after a macrotask.
+  const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+  act(() => client.setQueryData(["record", "acme"], { name: "Acme Two" }));
+  await settled();
+  expect(result.current).toBe(false);
+
+  await act(() => client.fetchQuery({ queryKey: ["record", "acme"], queryFn: async () => ({ name: "Acme Two" }) }));
+  await waitFor(() => expect(result.current).toBe(true));
+
+  rerender({ id: "globex" });
+  expect(result.current).toBe(false);
 });

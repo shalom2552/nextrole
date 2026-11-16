@@ -916,7 +916,7 @@ test("a kept value waits for the record read afresh, not for a save's answer put
     release = resolve;
   });
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-    if (url === `/api/entities/organizations/${acme.id}` && !init?.method) await reads;
+    if (url === `/api/entities/organizations/${acme.id}` && init?.method === "GET") await reads;
     return all(url, init);
   });
 
