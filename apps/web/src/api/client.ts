@@ -30,11 +30,14 @@ const unreachable = "Couldn't reach the server. Check your connection and try ag
 const timedOut = "The server took too long to answer. Try again.";
 const serverDown = "The server isn't answering right now. Try again in a moment.";
 
+// Bad gateway, unavailable (the api's busy answer too) and gateway timeout pass with time; 505 and up do not.
+const isGateway = (status: number) => status >= 502 && status <= 504;
+
 // A transport failure (fetch rejects) or a gateway answer with no api body (the proxy's 502 or 504 while the api restarts).
 function noAnswer(status: number, cause?: unknown): ApiError {
   if (cause instanceof DOMException && cause.name === "TimeoutError") return new ApiError(timedOut, 0);
   if (status === 0) return new ApiError(typeof navigator !== "undefined" && !navigator.onLine ? offline : unreachable, 0);
-  return new ApiError(status >= 502 && status <= 504 ? serverDown : somethingWentWrong, status);
+  return new ApiError(isGateway(status) ? serverDown : somethingWentWrong, status);
 }
 
 function apiMessage(payload: unknown): { message: string; errors?: FieldErrors } | null {
@@ -75,7 +78,7 @@ export async function apiRequest<T>(path: string, { method = "GET", body }: ApiR
 // A failure worth trying again by itself: no answer, a gateway error or the api saying it is busy. A refusal (4xx)
 // gives the same answer every time, and a 500 is a bug.
 export function isTransient(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 0 || error.status === 408 || error.status === 429 || error.status >= 502);
+  return error instanceof ApiError && (error.status === 0 || error.status === 408 || error.status === 429 || isGateway(error.status));
 }
 
 // What to show for a failure: the api's own words, or `fallback` for anything else (a bug's message is never shown).

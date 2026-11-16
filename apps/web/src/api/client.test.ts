@@ -109,3 +109,8 @@ test("a write outlives the page that sent it, as long as its body fits the brows
   await after;
   expect(sent.at(-1)?.keepalive).toBe(true);
 });
+
+test("a server answer that time will not fix is not tried again", () => {
+  expect(isTransient(new ApiError("HTTP version not supported.", 505))).toBe(false);
+  expect(isTransient(new ApiError("Insufficient storage.", 507))).toBe(false);
+});
