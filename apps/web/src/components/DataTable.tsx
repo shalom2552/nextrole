@@ -2,11 +2,12 @@ import type { ListGroup, ListSort, SortDirection } from "@jobtracker/shared";
 import { type ColumnDef, type RowData, tableFeatures, useTable } from "@tanstack/react-table";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon, type LucideIcon } from "lucide-react";
-import { type MouseEvent, type ReactNode, useMemo } from "react";
+import { Fragment, type MouseEvent, type ReactNode, useId, useMemo } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
+import { ColorDot } from "../option-lists/OptionBadge";
 import type { LoadingQuery } from "../api/query-client";
 import { Loaded } from "./LoadError";
 
@@ -26,8 +27,11 @@ export const sortDirectionFaces: Record<SortDirection, { word: "ascending" | "de
   desc: { word: "descending", label: "Descending", icon: ArrowDownIcon },
 };
 
+// The color is the hex to draw, resolved by the caller, so the table only draws.
+export type TableGroup<Row> = Omit<ListGroup<Row>, "color"> & { color?: string | undefined };
+
 export interface DataTableProps<Row> {
-  groups: LoadingQuery<readonly ListGroup<Row>[]>;
+  groups: LoadingQuery<readonly TableGroup<Row>[]>;
   columns: readonly DataTableColumn<Row>[];
   rowId: (row: Row) => string;
   rowLink: (row: Row) => string;
@@ -67,8 +71,9 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
           }
         >
           {(groups) => {
-            const rowsProps = { groups, primary, columns, rowId, rowLink };
-            const none = groups.every((group) => group.rows.length === 0);
+            const drawn = groups.filter((group) => group.rows.length > 0);
+            const rowsProps = { groups: drawn, primary, columns, rowId, rowLink };
+            const none = drawn.length === 0;
             if (stacked) return none ? empty : <StackedRows {...rowsProps} />;
             // The header stays, as the design draws it, so a search that matches nothing leaves the columns in place.
             return (
@@ -107,7 +112,7 @@ function useOpenRow<Row>(rowLink: (row: Row) => string) {
 }
 
 interface RowsProps<Row> {
-  groups: readonly ListGroup<Row>[];
+  groups: readonly TableGroup<Row>[];
   primary: DataTableColumn<Row> | undefined;
   columns: readonly DataTableColumn<Row>[];
   rowId: (row: Row) => string;
@@ -115,6 +120,27 @@ interface RowsProps<Row> {
 }
 
 const cellPadding = "px-cell-x first:pl-page last:pr-page";
+
+const band = "h-table-head bg-panel-tint";
+
+// Named by both parts through their ids, so the count is read with a space before it however the parts are laid out.
+function groupName(id: string) {
+  return `${id}-label ${id}-count`;
+}
+
+function GroupName({ id, label, count, color }: { id: string; label: string; count: number; color: string | undefined }) {
+  return (
+    <>
+      {color !== undefined && <ColorDot hex={color} className="size-group-dot" />}
+      <span id={`${id}-label`} className="truncate text-group">
+        {label}
+      </span>
+      <span id={`${id}-count`} className="shrink-0 text-count text-faint">
+        {count}
+      </span>
+    </>
+  );
+}
 
 interface TableRowsProps<Row> extends RowsProps<Row> {
   sort: ListSort | undefined;
@@ -143,6 +169,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLi
   const tableRows = new Map(table.getRowModel().rows.map((row) => [row.id, row]));
   const openRow = useOpenRow(rowLink);
   const minWidth = columns.reduce((sum, column) => sum + column.minWidth, 0);
+  const id = useId();
 
   return (
     // Fixed layout with each column's share as a percentage: widths come from the columns, never the content.
@@ -184,8 +211,19 @@ function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLi
           </TableRow>
         ))}
       </TableHeader>
-      {groups.map((group) => (
+      {groups.map((group, index) => (
         <TableBody key={group.key ?? ""}>
+          {group.label !== null && (
+            // A plain row, not `TableRow`: the band takes no hover fill, and its top border parts it from the group above,
+            // whose last row has none.
+            <tr className={cn("border-y", band)}>
+              <th colSpan={columns.length} scope="rowgroup" aria-labelledby={groupName(`${id}${index}`)} className={cn("py-0 text-start", cellPadding)}>
+                <div className="flex min-w-0 items-center gap-group-gap">
+                  <GroupName id={`${id}${index}`} label={group.label} count={group.rows.length} color={group.color} />
+                </div>
+              </th>
+            </tr>
+          )}
           {group.rows.map((original) => {
             const row = tableRows.get(rowId(original));
             return (
@@ -215,10 +253,11 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
     ? [others.find((column) => !column.fact), ...flagged]
     : others.slice(0, stackedSecondary);
   const openRow = useOpenRow(rowLink);
+  const id = useId();
 
-  return (
-    <ul className="divide-y border-b">
-      {groups.flatMap((group) => group.rows).map((row) => (
+  const list = (rows: readonly Row[], name?: string) => (
+    <ul aria-labelledby={name} className="divide-y border-b">
+      {rows.map((row) => (
         // Each side is as wide as its text; when they meet, both give way in proportion, so a short name leaves a long
         // email its room and neither is cut while the row has space.
         <li
@@ -241,5 +280,18 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
         </li>
       ))}
     </ul>
+  );
+
+  return groups.map((group, index) =>
+    group.label === null ? (
+      <Fragment key={group.key ?? ""}>{list(group.rows)}</Fragment>
+    ) : (
+      <Fragment key={group.key ?? ""}>
+        <div className={cn("flex items-center gap-group-gap border-b px-page", band)}>
+          <GroupName id={`${id}${index}`} label={group.label} count={group.rows.length} color={group.color} />
+        </div>
+        {list(group.rows, groupName(`${id}${index}`))}
+      </Fragment>
+    ),
   );
 }

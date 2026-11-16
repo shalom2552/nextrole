@@ -1,0 +1,100 @@
+import { ArrowLeftIcon } from "lucide-react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { IconButton } from "../components/IconButton";
+import { MenuRule } from "../components/picker/PickerMenu";
+import { pickerStart } from "../components/picker/PickerSurface";
+
+interface SubViewHeaderProps {
+  title: string;
+  // Absent where the view is opened on its own (a filter from its chip), with no list to go back to.
+  onBack?: () => void;
+  action?: ReactNode;
+}
+
+export function SubViewHeader({ title, onBack, action }: SubViewHeaderProps) {
+  return (
+    <>
+      <div className="flex shrink-0 items-center gap-buttons">
+        {onBack && <IconButton data-sub-view-back="" label="Back" icon={ArrowLeftIcon} size="icon-sm" onClick={onBack} />}
+        <span className={onBack ? "min-w-0 flex-1 truncate text-row-title" : "min-w-0 flex-1 truncate px-picker-item-x text-row-title"}>{title}</span>
+        {action}
+      </div>
+      <MenuRule />
+    </>
+  );
+}
+
+// Spread on the list row that opens a view, so Back lands on it.
+export const subViewRow = (id: string) => ({ "data-sub-view-row": id });
+
+interface SubViewsProps {
+  touch: boolean;
+  list: (open: (id: string) => void) => ReactNode;
+  // The open view, under a `SubViewHeader` given `back`; null when the id names nothing any more.
+  children: (id: string, back: () => void) => ReactNode;
+  // For a list whose rows take no focus (a cmdk list): where Back lands instead of the row, after `onBack` has made
+  // the row the active one.
+  returnTo?: string;
+  onBack?: (id: string) => void;
+}
+
+// A menu's list with one view opened over it at a time (a field's filter, Sort inside Display). A view opens on its
+// first box on a desktop, or on Back on a phone so the keyboard stays down; Back lands where the list was left. The
+// list stays mounted while hidden, so its search and scroll survive the visit.
+export function SubViews({ touch, list, children, returnTo, onBack }: SubViewsProps) {
+  const [open, setOpen] = useState<string | null>(null);
+  const listRoot = useRef<HTMLDivElement>(null);
+  const viewRoot = useRef<HTMLDivElement>(null);
+  const left = useRef<string | null>(null);
+  const view = open === null ? null : children(open, back);
+  const shown = view !== null && view !== undefined && view !== false;
+
+  useLayoutEffect(() => {
+    if (open !== null) {
+      const root = viewRoot.current;
+      const start = touch ? null : root?.querySelector<HTMLElement>(pickerStart);
+      (start ?? root?.querySelector<HTMLElement>("[data-sub-view-back]"))?.focus();
+      return;
+    }
+    const from = left.current;
+    left.current = null;
+    if (from !== null) listRoot.current?.querySelector<HTMLElement>(returnTo ?? `[data-sub-view-row="${CSS.escape(from)}"]`)?.focus();
+  }, [open, touch, returnTo]);
+
+  // Escape goes back one view before it closes the menu or sheet. Radix listens on the document in the capture phase,
+  // so only a window listener runs first; it marks the key handled, and Radix then leaves the surface open.
+  useEffect(() => {
+    if (open === null) return;
+    function goBackOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const surface = viewRoot.current?.closest("[role=dialog]");
+      if (!(event.target instanceof Node) || !surface?.contains(event.target)) return;
+      event.preventDefault();
+      backRef.current();
+    }
+    window.addEventListener("keydown", goBackOnEscape, true);
+    return () => window.removeEventListener("keydown", goBackOnEscape, true);
+  }, [open]);
+
+  function back() {
+    if (open === null) return;
+    left.current = open;
+    onBack?.(open);
+    setOpen(null);
+  }
+  const backRef = useRef(back);
+  backRef.current = back;
+
+  return (
+    <>
+      <div ref={listRoot} hidden={shown} className="flex min-h-0 flex-1 flex-col">
+        {list(setOpen)}
+      </div>
+      {shown && (
+        <div ref={viewRoot} className="flex min-h-0 flex-1 flex-col">
+          {view}
+        </div>
+      )}
+    </>
+  );
+}

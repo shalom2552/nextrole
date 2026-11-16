@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -12,9 +12,12 @@ type IconButtonProps = Omit<ComponentProps<typeof Button>, "children" | "aria-la
   icon: LucideIcon;
   to?: string;
   tone?: "muted" | "default";
+  // Drawn after the icon: a count, or a dot that says the control holds a setting. Part of the one button, so focus
+  // stays on it as the badge comes and goes.
+  badge?: ReactNode;
 };
 
-export function IconButton({ label, tooltip = label, icon: Icon, to, tone = "muted", variant = "ghost", size = "icon-xs", className, ...props }: IconButtonProps) {
+export function IconButton({ label, tooltip = label, icon: Icon, to, tone = "muted", badge, variant = "ghost", size = "icon-xs", className, ...props }: IconButtonProps) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -24,7 +27,10 @@ export function IconButton({ label, tooltip = label, icon: Icon, to, tone = "mut
               <Icon />
             </Link>
           ) : (
-            <Icon />
+            <>
+              <Icon />
+              {badge}
+            </>
           )}
         </Button>
       </TooltipTrigger>

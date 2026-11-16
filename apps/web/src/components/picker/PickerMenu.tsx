@@ -11,6 +11,17 @@ export function pickerItem(touch: boolean): string {
   return cn(item, touch && "min-h-picker-item-phone");
 }
 
+// A row that is a button, not a cmdk item: a way on from the menu ("Edit list") or into one of its views.
+export function pickerRow(touch: boolean): string {
+  return cn(pickerItem(touch), "flex w-full items-center text-left text-body outline-none hover:bg-muted focus-visible:bg-muted");
+}
+
+// Rows are found by their name only: cmdk's default also matches the value each row is keyed by, an id.
+export function matchesName(_value: string, search: string, keywords?: string[]): number {
+  const term = search.trim().toLowerCase();
+  return keywords?.some((keyword) => keyword.toLowerCase().includes(term)) ? 1 : 0;
+}
+
 export function PickerCommand({ className, ...props }: ComponentProps<typeof Command>) {
   return <Command className={cn("min-h-0 rounded-none! bg-transparent p-0", className)} {...props} />;
 }
@@ -36,12 +47,15 @@ export function PickerList({ label, touch, capped = true, children }: PickerList
 // also true for a phone's picker inside a dialog, which stays a popover and keeps its cap.
 export const sheetLists = "**:data-[slot=command-list]:max-h-none";
 
+// A sheet's rows sit in from its edge by `--spacing-display-x`; a rule between them still runs edge to edge.
+export const sheetRules = "**:data-[slot=menu-rule]:-mx-display-x";
+
 const note = "px-picker-item-x py-picker-x text-left text-menu-note text-faint";
 
 // Only once the choices are known: while they load or after they failed, "No matches" (and a Create row) would be a
 // guess, and creating on it can duplicate a record that exists.
-export function PickerEmpty() {
-  return <CommandEmpty className={note}>No matches</CommandEmpty>;
+export function PickerEmpty({ children = "No matches" }: { children?: ReactNode }) {
+  return <CommandEmpty className={note}>{children}</CommandEmpty>;
 }
 
 export function PickerLoading({ label }: { label: string }) {
@@ -95,12 +109,17 @@ interface PickerFooterActionProps {
   onSelect: () => void;
 }
 
+// Edge to edge, as a sheet's rules are too (`sheetRules`).
+export function MenuRule() {
+  return <div data-slot="menu-rule" className="-mx-menu-pad my-menu-pad h-px shrink-0 bg-border" />;
+}
+
 // A way on from the menu, ruled off below its choices ("Edit list").
 export function PickerFooterAction({ label, icon: Icon, touch, onSelect }: PickerFooterActionProps) {
   return (
     <>
-      <div className="-mx-menu-pad my-menu-pad h-px bg-border" />
-      <button type="button" onClick={onSelect} className={cn(pickerItem(touch), "flex w-full items-center text-left text-body outline-none hover:bg-muted focus-visible:bg-muted")}>
+      <MenuRule />
+      <button type="button" onClick={onSelect} className={pickerRow(touch)}>
         <Icon className="size-icon opacity-menu-icon" />
         <span className="min-w-0 truncate">{label}</span>
       </button>

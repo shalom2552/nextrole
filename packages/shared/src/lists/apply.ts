@@ -1,14 +1,9 @@
 import type { EntityRecord } from "../fields/entity-values.js";
 import type { ListField } from "./fields.js";
+import { type ListFilter, matchesFilter } from "./filters.js";
+import { groupRecords, type ListGroup } from "./groups.js";
 import type { ListContext, SortKey } from "./kinds.js";
 import { isSameSetting, type ListSort, type ListState } from "./state.js";
-
-// An ungrouped list is one group with neither key nor label, so every view walks its rows the same way.
-export interface ListGroup<Row = EntityRecord> {
-  key: string | null;
-  label: string | null;
-  rows: readonly Row[];
-}
 
 export interface ListResult {
   // Before search and filters, to tell "none yet" from "no matches".
@@ -90,16 +85,33 @@ function sorted(records: readonly EntityRecord[], sort: ListSort, fields: readon
   return keyed.map(({ record }) => record);
 }
 
-// Drops what names a field the list no longer has, or one that cannot do the job any more. Returns `state` itself
-// when nothing is dropped, so a caller can memoize on it.
-export function resolveListState(state: ListState, fields: readonly ListField[], _context: ListContext): ListState {
+function filtered(records: readonly EntityRecord[], filters: readonly ListFilter[]) {
+  if (filters.length === 0) return records;
+  return records.filter((record) => filters.every((filter) => matchesFilter(filter, record.values[filter.field])));
+}
+
+function cleanFilter(filter: ListFilter, field: ListField | undefined, context: ListContext): ListFilter | null {
+  if (field?.filter !== filter.type) return null;
+  if (filter.type !== "options" || !field.options) return filter;
+  const offered = new Set(field.options(context).map((option) => option.id));
+  const ids = filter.ids.filter((id) => offered.has(id));
+  if (ids.length === filter.ids.length) return filter;
+  return ids.length > 0 ? { ...filter, ids } : null;
+}
+
+// Drops what names a field or option the list no longer has, or a field that cannot do the job any more. Never
+// written back, so undoing a field delete brings its filter back. Returns `state` itself when nothing is dropped, so
+// a caller can memoize on it.
+export function resolveListState(state: ListState, fields: readonly ListField[], context: ListContext): ListState {
   const fieldOf = (key: string) => fields.find((field) => field.key === key);
   const title = titleOf(fields);
+  const cleaned = state.filters.flatMap((filter) => cleanFilter(filter, fieldOf(filter.field), context) ?? []);
+  const filters = cleaned.length === state.filters.length && cleaned.every((filter, index) => filter === state.filters[index]) ? state.filters : cleaned;
   const sort = fieldOf(state.sort.field)?.sortKey || !title ? state.sort : { field: title.key, direction: "asc" as const };
   const group = state.group !== null && fieldOf(state.group)?.grouping ? state.group : null;
   const columns = state.columns?.filter((key) => fieldOf(key)?.column) ?? null;
-  if (sort === state.sort && group === state.group && isSameSetting(columns, state.columns)) return state;
-  return { ...state, sort, group, columns };
+  if (filters === state.filters && sort === state.sort && group === state.group && isSameSetting(columns, state.columns)) return state;
+  return { ...state, filters, sort, group, columns };
 }
 
 export function applyListState(
@@ -109,7 +121,9 @@ export function applyListState(
   context: ListContext,
 ): ListResult {
   // Resolved here as well, so a state read before the fields were known never sorts by a fallback of its own.
-  const { search, sort } = resolveListState(state, fields, context);
-  const shown = sorted(searched(records, search, fields, context), sort, fields, context);
-  return { total: records.length, records: shown, groups: [{ key: null, label: null, rows: shown }] };
+  const { search, filters, sort, group } = resolveListState(state, fields, context);
+  const shown = sorted(filtered(searched(records, search, fields, context), filters), sort, fields, context);
+  const grouping = group === null ? null : (fields.find((field) => field.key === group)?.grouping ?? null);
+  const groups = groupRecords(shown, grouping, context);
+  return { total: records.length, records: grouping ? groups.flatMap((one) => one.rows) : shown, groups };
 }

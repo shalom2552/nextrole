@@ -6,6 +6,7 @@ import { showErrorToast } from "../undo/undo";
 import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import {
+  matchesName,
   PickerCommand,
   PickerCreateItem,
   PickerEmpty,
@@ -45,12 +46,6 @@ interface MultiPickerProps extends PickerBase {
 }
 
 type OptionPickerProps = SinglePickerProps | MultiPickerProps;
-
-// Options are found by name only; cmdk's default would also match the id each item is keyed by.
-function matchesName(_value: string, search: string, keywords?: string[]): number {
-  const term = search.trim().toLowerCase();
-  return keywords?.some((keyword) => keyword.toLowerCase().includes(term)) ? 1 : 0;
-}
 
 export function OptionPicker(props: OptionPickerProps) {
   const { definition, label, placeholder = `Set ${props.label.toLowerCase()}`, id, describedBy, className } = props;

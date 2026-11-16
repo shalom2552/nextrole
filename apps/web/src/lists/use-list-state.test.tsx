@@ -1,18 +1,21 @@
-import { organizationType } from "@jobtracker/shared";
+import { type ListFilter, listFieldsOf, organizationType, resolveEntityType } from "@jobtracker/shared";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import type { ListData } from "./use-list-data";
 import { type ListStateHandle, useListState } from "./use-list-state";
 
 const handle: { current: ListStateHandle | null } = { current: null };
+const loaded: { current: ListData | undefined } = { current: undefined };
 
 afterEach(() => {
   vi.restoreAllMocks();
   handle.current = null;
+  loaded.current = undefined;
 });
 
 function List() {
-  handle.current = useListState(organizationType, undefined);
+  handle.current = useListState(organizationType, loaded.current);
   return <p>list</p>;
 }
 
@@ -80,4 +83,38 @@ test("change replaces the URL without scrolling, and a value equal to the defaul
 
   await act(() => handle.current?.change({ search: "", sort: { direction: "asc", field: "name" } }));
   expect(router.state.location.search).toEqual({});
+});
+
+const employer = "00000000-0000-4000-8000-000000000001";
+const resolved = resolveEntityType(organizationType, []);
+const listData: ListData = {
+  type: resolved,
+  fields: listFieldsOf(resolved),
+  records: [],
+  context: { options: () => [{ id: employer, name: "Employer", position: 0, color: "gray", extras: {} }] },
+};
+
+// A filter on a field since deleted: dropped as the state is read, kept in the URL so undoing the delete brings it back.
+const stale: ListFilter = { field: "deleted-field", type: "checkbox", checked: true };
+const live: ListFilter = { field: "kind", type: "options", ids: [employer] };
+const filtersParam = (filters: ListFilter[]) => encodeURIComponent(JSON.stringify(filters));
+
+test("changing one setting never rewrites another's param, stale parts included", async () => {
+  loaded.current = listData;
+  const { router } = renderList(`/organizations?filters=${filtersParam([stale, live])}&group=deleted-field`);
+  await screen.findByText("list");
+  expect(stateOf()).toMatchObject({ filters: [live], group: null });
+
+  await act(() => handle.current?.change(({ sort }) => ({ sort: { ...sort, direction: "desc" } })));
+  expect(router.state.location.search).toEqual({ filters: [stale, live], group: "deleted-field", sort: { field: "name", direction: "desc" } });
+});
+
+test("editing the filters writes out only the live ones, and leaves a stale group alone", async () => {
+  loaded.current = listData;
+  const { router } = renderList(`/organizations?filters=${filtersParam([stale, live])}&group=deleted-field`);
+  await screen.findByText("list");
+  const added: ListFilter = { field: "location", type: "options", ids: [employer] };
+
+  await act(() => handle.current?.change(({ filters }) => ({ filters: [...filters, added] })));
+  expect(router.state.location.search).toEqual({ filters: [live, added], group: "deleted-field" });
 });

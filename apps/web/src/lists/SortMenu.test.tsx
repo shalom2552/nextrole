@@ -23,7 +23,7 @@ function Harness({ onChange }: { onChange: (patch: Partial<ListState>) => void }
       onChange(patch);
       return { ...current, ...patch };
     });
-  return <ToolbarMenuButton menu={sortMenu} fields={fields} state={state} onChange={change} touch={false} disabled={false} />;
+  return <ToolbarMenuButton menu={sortMenu} fields={fields} state={state} onChange={change} context={{ options: () => [] }} touch={false} disabled={false} />;
 }
 
 function renderSort(onChange = vi.fn()) {

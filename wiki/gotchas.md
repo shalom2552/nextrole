@@ -35,6 +35,12 @@ _Kind: current. Cap: 60 lines._
 - `useQueries` returns a new array every render, so `useMemo` cannot key on it; `useListData` keeps the last result in state and rebuilds only when a list's data changes (`apps/web/src/lists/use-list-data.ts`).
 - Unicode NFD leaves ø, ł, æ, ß and a few more whole, so "soren" missed "Søren". Way around: the small table in `packages/shared/src/lists/apply.ts`.
 
+- A refused filter in `?filters=` drops every filter, and a date box takes a five-digit year the reader refuses. Way around: editors write only what `readsAsFilter` accepts (`apps/web/src/lists/filter-editors/filter-change.ts`).
+- Radix closes a surface on Escape from a `document` capture listener, so only a `window` capture listener can go back a view first. Way around: `SubViews` (`apps/web/src/lists/SubViews.tsx`).
+- The ghost button's color is set unlayered in `index.css` and beats a class; an accent on one needs `!` (`ToolbarMenu.tsx`).
+- Radix RadioGroup renders a hidden `input` with `tabindex="-1"`, so "focus the first input" landed on it. Way around: `pickerStart` skips it (`apps/web/src/components/picker/PickerSurface.tsx`).
+- `SubViews` keeps hidden cmdk lists mounted, so a browser script finds their items too; use `[cmdk-item]:visible` (as of 2026-11-16).
+
 ## Dependencies
 
 - A new `@tiptap/*` package installed at a newer minor than the installed `@tiptap/core` nests a second core and pm copy. Install it pinned to the core's exact version and check the lockfile.

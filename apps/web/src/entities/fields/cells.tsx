@@ -6,6 +6,7 @@ import { loadFailure } from "../../api/query-client";
 import { optionsNotLoaded, useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
 import { BadgeLine } from "../../option-lists/OptionBadge";
+import { formatDay } from "./day";
 import { idsOf } from "./equals";
 import { contactHref, linkLabel } from "./href";
 
@@ -32,8 +33,7 @@ export function NumberCell({ value }: FieldCellProps<"number">) {
 export function DateCell({ field, value }: FieldCellProps<"date">) {
   if (typeof value !== "string") return null;
   if (field.time) return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-  const [year, month, day] = value.split("-").map(Number) as [number, number, number];
-  return new Date(year, month - 1, day).toLocaleDateString(undefined, { dateStyle: "medium" });
+  return formatDay(value);
 }
 
 export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {

@@ -3,16 +3,22 @@ import type { EntityRecord } from "../fields/entity-values.js";
 import { isEmptyValue } from "../fields/values.js";
 import type { Option } from "../option-lists/definition.js";
 import type { OptionListRef } from "../option-lists/registry.js";
-import type { FilterType } from "./state.js";
+import type { FilterType } from "./filters.js";
 
 export interface ListContext {
   options: (list: OptionListRef) => readonly Option[];
 }
 
 export interface ListGrouping {
-  groups: (context: ListContext) => { key: string; label: string }[];
+  groups: (context: ListContext) => { key: string; label: string; color?: GroupColor }[];
   keyOf: (record: EntityRecord) => string | null;
   noneLabel: string;
+}
+
+// An option's stored color and the list it is in; the list says whether options show their color, and how it reads.
+export interface GroupColor {
+  list: OptionListRef;
+  color: string;
 }
 
 export type SortKey = string | number;
@@ -25,6 +31,7 @@ interface ListKind<K extends DeclaredFieldKind> {
   sortKey: Reader<K, SortKey | null> | null;
   sortable?: (field: FieldOfKind<K>) => boolean;
   filter: FilterType | null;
+  options?: (field: FieldOfKind<K>, context: ListContext) => readonly Option[];
   grouping: ((field: FieldOfKind<K>) => ListGrouping) | null;
   column: boolean;
 }
@@ -36,6 +43,23 @@ const textKey = (value: unknown) => (typeof value === "string" && value !== "" ?
 const ids = (value: unknown): string[] => (isEmptyValue(value) ? [] : Array.isArray(value) ? value : [value]).filter((id) => typeof id === "string");
 
 const optionOf = (context: ListContext, list: OptionListRef, id: unknown) => context.options(list).find((option) => option.id === id);
+
+const optionsOf = (field: FieldOfKind<"singleOption" | "multiOption">, context: ListContext) =>
+  context.options(field.list).toSorted((a, b) => a.position - b.position);
+
+const byOption = (field: FieldOfKind<"singleOption">): ListGrouping => ({
+  groups: (context) => optionsOf(field, context).map((option) => ({ key: option.id, label: option.name, color: { list: field.list, color: option.color } })),
+  keyOf: (record) => textKey(record.values[field.key]),
+  noneLabel: `No ${field.label}`,
+});
+
+const checkedKey = "checked";
+
+const byChecked = (field: FieldOfKind<"checkbox">): ListGrouping => ({
+  groups: () => [{ key: checkedKey, label: "Checked" }],
+  keyOf: (record) => (record.values[field.key] === true ? checkedKey : null),
+  noneLabel: "Not checked",
+});
 
 const optionNames = (value: unknown, list: OptionListRef, context: ListContext) =>
   ids(value)
@@ -87,18 +111,22 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
     grouping: null,
     column: true,
   },
-  checkbox: { text: null, sortKey: null, filter: "checkbox", grouping: null, column: true },
+  checkbox: { text: null, sortKey: null, filter: "checkbox", grouping: byChecked, column: true },
   singleOption: {
     text: (value, field, _record, context) => optionNames(value, field.list, context),
     sortKey: (value, field, _record, context) => optionOf(context, field.list, value)?.position ?? null,
     filter: "options",
-    grouping: null,
+    options: optionsOf,
+    grouping: byOption,
     column: true,
   },
   multiOption: {
     text: (value, field, _record, context) => optionNames(value, field.list, context),
     sortKey: null,
     filter: "options",
+    options: optionsOf,
+    // A record holding several options would sit in several groups, so counts would not add up and a board could not
+    // say which column a card leaves when dragged.
     grouping: null,
     column: true,
   },

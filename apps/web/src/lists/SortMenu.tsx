@@ -1,9 +1,9 @@
 import { sortDirections } from "@jobtracker/shared";
-import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { sortDirectionFaces } from "../components/DataTable";
-import { PickerCommand, PickerList, pickerItem } from "../components/picker/PickerMenu";
 import { SegmentedControl } from "../components/SegmentedControl";
-import { MenuRule, type ToolbarMenu, type ToolbarMenuProps } from "./ToolbarMenu";
+import { CheckList } from "./CheckList";
+import { MenuRule } from "../components/picker/PickerMenu";
+import type { ToolbarMenu, ToolbarMenuProps } from "./ToolbarMenu";
 
 const directions = sortDirections.map((value) => ({ value, label: sortDirectionFaces[value].label }));
 
@@ -18,39 +18,31 @@ export const sortMenu: ToolbarMenu = {
     const { icon, word } = sortDirectionFaces[sort.direction];
     // Fields are empty while the list loads.
     const label = fields.find((field) => field.key === sort.field)?.label;
-    return label === undefined ? { icon, text: title, name: title } : { icon, text: label, name: `Sort by ${label}, ${word}` };
+    return label === undefined
+      ? { icon, text: title, name: title, value: "" }
+      : { icon, text: label, name: `Sort by ${label}, ${word}`, value: `${label}, ${word}` };
+  },
+  // A list's default sort is its title, A to Z.
+  changed: ({ sort }, fields) => {
+    const field = fields.find((candidate) => candidate.key === sort.field);
+    if (!field || (field.title && sort.direction === "asc")) return null;
+    return `sorted by ${field.label}${sort.direction === "desc" ? " descending" : ""}`;
   },
   Body: SortBody,
 };
 
 // Stays open on a choice, so a field and its direction are set in one visit.
 function SortBody({ fields, state: { sort }, onChange, touch }: ToolbarMenuProps) {
-  const item = pickerItem(touch);
+  const choices = fields.filter((field) => field.sortKey !== null).map((field) => ({ value: field.key, label: field.label }));
   return (
     <>
-      <PickerCommand defaultValue={sort.field}>
-        <PickerList label={sortBy} touch={touch}>
-          <CommandGroup
-            heading={sortBy}
-            className="p-0 **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:py-picker-item-y **:[[cmdk-group-heading]]:text-field-label **:[[cmdk-group-heading]]:text-faint"
-          >
-            {fields
-              .filter((field) => field.sortKey !== null)
-              .map((field) => (
-                <CommandItem
-                  key={field.key}
-                  value={field.key}
-                  data-checked={field.key === sort.field}
-                  aria-checked={field.key === sort.field}
-                  onSelect={() => onChange((state) => ({ sort: { ...state.sort, field: field.key } }))}
-                  className={item}
-                >
-                  <span className="min-w-0 truncate">{field.label}</span>
-                </CommandItem>
-              ))}
-          </CommandGroup>
-        </PickerList>
-      </PickerCommand>
+      <CheckList
+        label={sortBy}
+        choices={choices}
+        checked={sort.field}
+        onSelect={(key) => onChange((state) => ({ sort: { ...state.sort, field: key } }))}
+        touch={touch}
+      />
       <MenuRule />
       {/* Outside the command, whose Enter and arrow keys would act on the list instead. */}
       <SegmentedControl

@@ -1,5 +1,7 @@
 import type { EntityType } from "../entity-types.js";
 import { fail, isRecord, ok, type ParseResult, storableText } from "../parse.js";
+import { type ListFilter, readFilter } from "./filters.js";
+import { isKey, isOneOf } from "./read.js";
 
 export const sortDirections = ["asc", "desc"] as const;
 
@@ -9,16 +11,6 @@ export interface ListSort {
   field: string;
   direction: SortDirection;
 }
-
-export type FilterType = "number" | "date" | "options" | "checkbox";
-
-export type ListFilter =
-  | { field: string; type: "number"; op: "lt" | "gt" | "eq"; value: number }
-  | { field: string; type: "number"; op: "between"; from: number; to: number }
-  | { field: string; type: "date"; op: "before" | "after"; date: string }
-  | { field: string; type: "date"; op: "between"; from: string; to: string }
-  | { field: string; type: "options"; ids: readonly string[] }
-  | { field: string; type: "checkbox"; checked: boolean };
 
 export const viewTypeIds = ["table"] as const;
 
@@ -44,23 +36,26 @@ export function defaultListState(type: EntityType): ListState {
   };
 }
 
-const isKey = (value: unknown): value is string => typeof value === "string" && value !== "";
-
 // A present value only: `parseListState` gives a missing key its default, and the URL leaves a missing param alone.
 export const listStateReaders: { [K in keyof ListState]: (input: unknown) => ParseResult<ListState[K]> } = {
   // jsonb refuses NUL and lone surrogate halves, and a view stores its search.
   search: (input) => (typeof input === "string" ? ok(storableText(input)) : fail("Search must be text.")),
-  // Filters are read once their editors exist; until then only no filters is valid.
-  filters: (input) => (Array.isArray(input) && input.length === 0 ? ok([]) : fail("Filters must be a list of filters.")),
+  filters: (input) => {
+    if (!Array.isArray(input)) return fail("Filters must be a list of filters.");
+    const filters = input.map(readFilter);
+    if (!filters.every((filter) => filter !== null)) return fail("Each filter must name a field and hold a complete value.");
+    if (new Set(filters.map((filter) => filter.field)).size !== filters.length) return fail("Only one filter per field.");
+    return ok(filters);
+  },
   sort: (input) => {
     if (!isRecord(input) || !isKey(input.field)) return fail("Sort must name a field.");
-    if (!sortDirections.includes(input.direction as SortDirection)) return fail("Sort direction must be asc or desc.");
+    const { direction } = input;
+    if (!isOneOf(sortDirections, direction)) return fail("Sort direction must be asc or desc.");
     if (Object.keys(input).length !== 2) return fail("Sort holds only a field and a direction.");
-    return ok({ field: input.field, direction: input.direction as SortDirection });
+    return ok({ field: input.field, direction });
   },
   group: (input) => (input === null || isKey(input) ? ok(input) : fail("Group must name a field or be empty.")),
-  viewType: (input) =>
-    viewTypeIds.includes(input as ViewTypeId) ? ok(input as ViewTypeId) : fail("View type must be one of the known types."),
+  viewType: (input) => (isOneOf(viewTypeIds, input) ? ok(input) : fail("View type must be one of the known types.")),
   columns: (input) =>
     input === null || (Array.isArray(input) && input.every(isKey)) ? ok(input) : fail("Columns must be a list of fields or empty."),
 };

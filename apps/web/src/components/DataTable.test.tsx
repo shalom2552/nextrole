@@ -1,11 +1,10 @@
-import type { ListGroup } from "@jobtracker/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { UsersIcon } from "lucide-react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { EmptyState } from "./EmptyState";
-import { type DataTableColumn, DataTable, type DataTableProps } from "./DataTable";
+import { type DataTableColumn, DataTable, type DataTableProps, type TableGroup } from "./DataTable";
 
 interface Person {
   id: string;
@@ -40,7 +39,7 @@ function loaded<T>(data: T) {
   return { data, error: null, isFetching: false, refetch: onRetry };
 }
 
-const oneGroup: ListGroup<Person>[] = [{ key: null, label: null, rows: people }];
+const oneGroup: TableGroup<Person>[] = [{ key: null, label: null, rows: people }];
 
 function renderTable(props: Partial<DataTableProps<Person>> = {}) {
   const root = createRootRoute({
@@ -167,15 +166,91 @@ test("an error names what failed, keeps the server text as detail and retries", 
   expect(screen.queryByText("No people yet")).toBeNull();
 });
 
-test("groups draw in the order given, a body per group on a wide screen", async () => {
-  const groups: ListGroup<Person>[] = [
-    { key: "navy", label: "Navy", rows: [people[1] as Person] },
-    { key: null, label: "No team", rows: [people[0] as Person] },
-  ];
-  renderTable({ groups: loaded(groups) });
+const teams: TableGroup<Person>[] = [
+  { key: "army", label: "Army", rows: [] },
+  { key: "navy", label: "Navy", rows: [people[1] as Person] },
+  { key: null, label: "No team", rows: people },
+];
+
+test("on a wide screen each group is a body headed by its label and count, in the order given; an empty group is not drawn", async () => {
+  renderTable({ groups: loaded(teams) });
 
   const table = await screen.findByRole("table");
-  expect([...table.querySelectorAll("tbody")].map((body) => body.textContent)).toEqual(["GraceNew YorkAdmiralNavy", "AdaLondonEngineerCore"]);
+  const bodies = [...table.querySelectorAll("tbody")];
+  expect(bodies.map((body) => [...body.querySelectorAll("tr")].map((row) => row.textContent))).toEqual([
+    ["Navy1", "GraceNew YorkAdmiralNavy"],
+    ["No team2", "AdaLondonEngineerCore", "GraceNew YorkAdmiralNavy"],
+  ]);
+  const headers = screen.getAllByRole("rowheader");
+  expect(headers.map((header) => header.getAttribute("scope"))).toEqual(["rowgroup", "rowgroup"]);
+  expect(headers.map((header) => header.getAttribute("colspan"))).toEqual(["4", "4"]);
+  expect(screen.queryByText("Army")).toBeNull();
+});
+
+test("a group's header is read with its count", async () => {
+  renderTable({ groups: loaded(teams) });
+
+  expect(await screen.findByRole("rowheader", { name: "Navy 1" })).toBeDefined();
+  expect(screen.getByRole("rowheader", { name: "No team 2" })).toBeDefined();
+});
+
+test("a group's header row does not open a record", async () => {
+  const router = renderTable({ groups: loaded(teams) });
+
+  fireEvent.click(await screen.findByRole("rowheader", { name: "Navy 1" }));
+
+  expect(router.state.location.pathname).toBe("/");
+});
+
+test("below md each group is a band over its own list, named by the band with its count; an empty group is not drawn", async () => {
+  window.innerWidth = 500;
+  renderTable({ groups: loaded(teams) });
+
+  const lists = await screen.findAllByRole("list");
+  expect(lists.map((list) => within(list).getAllByRole("listitem").map((item) => item.querySelector("a")?.textContent))).toEqual([
+    ["Grace"],
+    ["Ada", "Grace"],
+  ]);
+  expect(screen.getByRole("list", { name: "Navy 1" })).toBe(lists[0]);
+  expect(screen.getByRole("list", { name: "No team 2" })).toBe(lists[1]);
+  expect(screen.queryByText("Army")).toBeNull();
+  expect(lists[0]?.previousElementSibling?.textContent).toBe("Navy1");
+});
+
+const colored: TableGroup<Person>[] = [
+  { key: "navy", label: "Navy", color: "#3b82f6", rows: [people[1] as Person] },
+  { key: "core", label: "Core", rows: [people[0] as Person] },
+];
+
+test.each([
+  ["on a wide screen", desktopWidth],
+  ["below md", 500],
+])("%s a group with a color shows it as a dot", async (_case, width) => {
+  window.innerWidth = width;
+  const { container } = renderTable({ groups: loaded(colored) });
+
+  await screen.findAllByText("Navy");
+  const dots = [...container.querySelectorAll<HTMLElement>("[style*='--option-color']")];
+  expect(dots).toHaveLength(1);
+  expect(dots[0]?.style.getPropertyValue("--option-color")).toBe("#3b82f6");
+  expect(dots[0]?.getAttribute("aria-hidden")).toBe("true");
+});
+
+test("an ungrouped list draws no group header on a wide screen", async () => {
+  const { container } = renderTable();
+
+  await screen.findByRole("table");
+  expect(screen.queryByRole("rowheader")).toBeNull();
+  expect(container.querySelectorAll("tbody tr")).toHaveLength(2);
+});
+
+test("an ungrouped list draws no band below md", async () => {
+  window.innerWidth = 500;
+  renderTable();
+
+  const list = await screen.findByRole("list");
+  expect(list.getAttribute("aria-labelledby")).toBeNull();
+  expect(list.previousElementSibling).toBeNull();
 });
 
 test("no rows on a desktop keeps the header row above the empty message", async () => {

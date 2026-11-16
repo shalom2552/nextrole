@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { useBelow } from "../../hooks/use-below";
 import { ResponsiveDialog, useDialogStack } from "../ResponsiveDialog";
-import { sheetLists } from "./PickerMenu";
+import { sheetLists, sheetRules } from "./PickerMenu";
 
 export function usePickerSheet() {
   const stack = useDialogStack();
@@ -33,7 +33,9 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, classN
       <>
         <Slot.Root onClick={() => onOpenChange(true)}>{trigger}</Slot.Root>
         <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={title} autoFocus={false}>
-          <div className={cn("flex min-h-0 flex-1 flex-col p-menu-pad", sheetLists)}>{children(true)}</div>
+          <div data-slot={slot} className={cn("flex min-h-0 flex-1 flex-col px-display-x pt-menu-pad pb-dialog-y", sheetRules, sheetLists)}>
+            {children(true)}
+          </div>
         </ResponsiveDialog>
       </>
     );
@@ -51,8 +53,9 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, classN
         align="start"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          // On touch the keyboard stays down until the user taps the search. Else the search takes focus, or with none
-          // the list, so arrows and Enter work: cmdk's parts are not tabbable, and Radix would focus the box itself.
+          // On touch the keyboard stays down until the user taps the search. Else the search or the first input takes
+          // focus, or with neither the list, so arrows and Enter work: cmdk's parts are not tabbable, and Radix would
+          // focus the box itself.
           if (!touch && event.currentTarget instanceof HTMLElement) focusList(event.currentTarget);
         }}
         // The popover sits at the end of the page, so Tab past either of its ends would land far from the trigger.
@@ -85,11 +88,11 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, classN
 
 const tabStop = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]';
 
-function tabStops(within: Element): HTMLElement[] {
+export function tabStops(within: Element): HTMLElement[] {
   return [...within.querySelectorAll<HTMLElement>(tabStop)].filter((stop) => stop.tabIndex >= 0 && stop.checkVisibility?.() !== false);
 }
 
-const follows = (from: Node, node: Node) => (from.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+export const follows = (from: Node, node: Node) => (from.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
 // True when the browser's next stop for this Tab lies outside the content: no stop of its own on that side of focus.
 // A stop holding focus is skipped: it is a roving group (the segmented control) that steps aside on Shift+Tab.
@@ -99,8 +102,11 @@ function leavesBy(content: HTMLElement, back: boolean): boolean {
   return !tabStops(content).some((stop) => !stop.contains(from) && (back ? follows(stop, from) : follows(from, stop)));
 }
 
+// Where a picker's keys start: its search, else its first box (a radio group's hidden input excepted), else its list.
+export const pickerStart = "[cmdk-input], input:not([tabindex='-1']), [cmdk-list]";
+
 function focusList(content: HTMLElement) {
-  (content.querySelector<HTMLElement>("[cmdk-input], [cmdk-list]") ?? content).focus();
+  (content.querySelector<HTMLElement>(pickerStart) ?? content).focus();
 }
 
 // Radix takes the gap kept from the screen's edge in pixels, so it is read from the page's own padding.

@@ -112,8 +112,8 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-12 · Status: accepted
 - Why: the list toolkit adds sort, filter and grouping as table features. (user)
 - Rejected: line clamping or wrapping per cell (rows change height) (user); hiding columns by priority as the width shrinks (data disappears without notice).
-- Changed 2026-11-16 by the #13 run; the user was told the same day and had not answered: search and sort are not table features but one pure function in `packages/shared/src/lists/` over the full list the api returns, because phone rows, Kanban, Calendar and the dashboard widget do not use the table. `DataTable` only draws; the Why line's "table features" no longer holds.
-- List state lives in the URL, so reload and Back return the list; what search and sort read comes from the field's kind in one table (`kinds.ts`), which a new kind must fill to compile.
+- Changed 2026-11-16 by the #13 run; the user was told the same day and had not answered: search and sort are not table features but one pure function in `packages/shared/src/lists/` over the full list the api returns, because phone rows, Kanban, Calendar and the dashboard widget do not use the table. `DataTable` only draws; the Why line's "table features" no longer holds. List state lives in the URL, so reload and Back return the list; what search, sort, filter and group read comes from the field's kind in one table (`kinds.ts`), which a new kind must fill to compile.
+- #14 run, 2026-11-16, the user had not answered: a filter, group or option that names something since deleted is dropped when the list is read but stays in the URL, so Undo of the delete brings it back; editing the filters writes only live ones, and changing one setting never rewrites another's param. Rejected: cleaning the URL when it drops, because Undo would not restore the filter.
 
 ## D51 The Planner is a Workspace page for planning the week; the Calendar stays the only place time is edited
 Date: 2026-11-12 · Status: accepted

@@ -33,7 +33,7 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 
 ## Open
 
-- Contacts list filter by kind waits for #14 (list toolkit).
+- Number filter conditions read Under, Over, Equals, Between; issue #14 says "less than, more than" and a reviewer would say "Is" for Equals. Waits for the user's word (`apps/web/src/lists/filter-editors/NumberFilter.tsx`).
 - Phase 1 per-entity fields live in the Phase 1 issues. Phases 2 to 5 data models open (#27, #39, #45, #49).
 - Color dots: `ColorInput` and PalettePicker should share one dot-trigger. Their swatches and `OptionListRows` `icon-sm` buttons sit about 28px apart, so a later sibling's 44px `::after` tap area (`--spacing-button-hit`, `index.css`) may cover an earlier one; a phone check passed on 2026-11-14, no browser check yet.
 - Option list drag handle sits at the row's left (picked for convention, round 4k6b); the user's design-parity ask of 2026-11-12 was the right. Keep left or move?
@@ -42,4 +42,4 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 - Android Chrome, not reproduced in emulation, skipped by the user (2026-11-14): pull-to-refresh lost after a dialog or menu closes (guess: `react-remove-scroll` leaves `overscroll-behavior`; needs a `chrome://inspect` look at `body` once it breaks); in the picker sheet with the keyboard up, the first swipe on the list does not scroll.
 - Offline on a phone, a record last viewed over 5 minutes ago does not open: TanStack's default `gcTime` dropped it (`api/query-client.ts`); a longer one would keep recent records readable.
 - A page's crash Retry only resets the error boundary (`PageError`, `shell/RouteError.tsx`); when cached data caused the crash it crashes again. Needs the page's queries reset too.
-- Light theme (#71) not checked: light `--faint` contrast, and dark `--faint` on hover overlays (about 3.4 to 4.1:1, `lib/contrast.test.ts` covers surfaces only). The list toolbar (#13) was also not checked on iOS Safari, with a real screen reader, in the light theme or with long custom field labels.
+- Light theme (#71) not checked: light `--faint` contrast, and dark `--faint` on hover overlays (about 3.4 to 4.1:1, `lib/contrast.test.ts` covers surfaces only). The list toolkit (#13, #14) was also not checked on iOS Safari, a real phone keyboard (the iOS decimal keypad has no minus key), a real screen reader, swipe to dismiss, the native date picker's popup colors, the light theme or long custom field labels; the group band's dot has only been seen in tests, since no option list is colored yet.

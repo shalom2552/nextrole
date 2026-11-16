@@ -1,0 +1,254 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { organizationType } from "../entities/organizations.js";
+import { type CustomFieldDefinition, type CustomFieldSettings, resolveEntityType } from "../fields/custom-fields.js";
+import type { EntityRecord } from "../fields/entity-values.js";
+import type { Option } from "../option-lists/definition.js";
+import { applyListState, resolveListState } from "./apply.js";
+import { listFieldsOf } from "./fields.js";
+import type { ListFilter } from "./filters.js";
+import type { ListContext } from "./kinds.js";
+import { defaultListState, type ListState } from "./state.js";
+
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const [employer, agency, staffing, health, fin, ai, gone] = [1, 2, 3, 11, 12, 13, 99].map(uuid) as [string, string, string, string, string, string, string];
+
+const custom = (id: string, settings: CustomFieldSettings): CustomFieldDefinition => ({
+  id,
+  entityType: "organizations",
+  label: id,
+  position: 0,
+  showInTable: false,
+  ...settings,
+});
+const definitions = [
+  custom("score", { kind: "number", min: null, max: null }),
+  custom("founded", { kind: "date", time: false }),
+  custom("met", { kind: "date", time: true }),
+  custom("sectors", { kind: "list", list: "sectors", several: true }),
+  custom("remote", { kind: "checkbox" }),
+  custom("nickname", { kind: "text" }),
+];
+const fieldsWith = (list: CustomFieldDefinition[]) => listFieldsOf(resolveEntityType(organizationType, list));
+const fields = fieldsWith(definitions);
+
+const option = (id: string, name: string, position: number): Option => ({ id, name, position, color: "gray", extras: {} });
+const lists: Record<string, Option[]> = {
+  "organization-kinds": [option(agency, "Agency", 1), option(employer, "Employer", 0), option(staffing, "Staffing", 2)],
+  sectors: [option(health, "Healthcare", 0), option(fin, "Fintech", 1), option(ai, "AI", 2)],
+};
+const context: ListContext = { options: (list) => lists[list] ?? [] };
+
+let next = 0;
+function record(name: string, values: Record<string, unknown> = {}): EntityRecord {
+  next += 1;
+  return { id: `id-${String(next).padStart(3, "0")}`, createdAt: "", updatedAt: "", values: { name, ...values } };
+}
+
+const state = (filters: ListFilter[], patch: Partial<ListState> = {}): ListState => ({ ...defaultListState(organizationType), filters, ...patch });
+const matched = (records: readonly EntityRecord[], ...filters: ListFilter[]) =>
+  applyListState(records, state(filters), fields, context).records.map((found) => found.values.name);
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+const scores = [record("Five", { score: 5 }), record("Ten", { score: 10 }), record("Fifteen", { score: 15 }), record("None")];
+
+test("a number filter compares by less than, more than and equals, each excluding the bound", () => {
+  expect(matched(scores, { field: "score", type: "number", op: "lt", value: 10 })).toEqual(["Five"]);
+  expect(matched(scores, { field: "score", type: "number", op: "gt", value: 10 })).toEqual(["Fifteen"]);
+  expect(matched(scores, { field: "score", type: "number", op: "eq", value: 10 })).toEqual(["Ten"]);
+});
+
+test("a number between includes both ends, and reads ends given in reverse in order", () => {
+  expect(matched(scores, { field: "score", type: "number", op: "between", from: 5, to: 10 })).toEqual(["Five", "Ten"]);
+  expect(matched(scores, { field: "score", type: "number", op: "between", from: 10, to: 5 })).toEqual(["Five", "Ten"]);
+  expect(matched(scores, { field: "score", type: "number", op: "between", from: 10, to: 10 })).toEqual(["Ten"]);
+});
+
+test("a between with one end is at least or at most, the end included", () => {
+  expect(matched(scores, { field: "score", type: "number", op: "between", from: 10, to: null })).toEqual(["Fifteen", "Ten"]);
+  expect(matched(scores, { field: "score", type: "number", op: "between", from: null, to: 10 })).toEqual(["Five", "Ten"]);
+  expect(matched(scores, { field: "score", type: "number", op: "between", from: 15.0001, to: null })).toEqual([]);
+  expect(matched(scores, { field: "score", type: "number", op: "between", from: null, to: 4.9999 })).toEqual([]);
+});
+
+test("zero and negative bounds compare as numbers, with -0 equal to 0", () => {
+  const records = [record("Minus two", { score: -2 }), record("Zero", { score: 0 }), record("Minus zero", { score: -0 }), record("Two", { score: 2 })];
+  expect(matched(records, { field: "score", type: "number", op: "lt", value: 0 })).toEqual(["Minus two"]);
+  expect(matched(records, { field: "score", type: "number", op: "gt", value: 0 })).toEqual(["Two"]);
+  expect(matched(records, { field: "score", type: "number", op: "gt", value: -2 })).toEqual(["Minus zero", "Two", "Zero"]);
+  expect(matched(records, { field: "score", type: "number", op: "lt", value: -0 })).toEqual(["Minus two"]);
+  expect(matched(records, { field: "score", type: "number", op: "eq", value: 0 })).toEqual(["Minus zero", "Zero"]);
+  expect(matched(records, { field: "score", type: "number", op: "between", from: null, to: -0 })).toEqual(["Minus two", "Minus zero", "Zero"]);
+});
+
+test("equals on a decimal matches the number typed, exactly", () => {
+  const records = [record("Typed", { score: 2.5 }), record("Long", { score: 2.4999 }), record("Negative", { score: -0.3 })];
+  expect(matched(records, { field: "score", type: "number", op: "eq", value: Number("2.50") })).toEqual(["Typed"]);
+  expect(matched(records, { field: "score", type: "number", op: "eq", value: Number("-0.3") })).toEqual(["Negative"]);
+  expect(matched(records, { field: "score", type: "number", op: "between", from: 2.4999, to: 2.5 })).toEqual(["Long", "Typed"]);
+});
+
+const days = [record("Jan 31", { founded: "2024-01-31" }), record("Feb 1", { founded: "2024-02-01" }), record("Feb 2", { founded: "2024-02-02" }), record("None")];
+
+test("before and after leave out the day itself", () => {
+  expect(matched(days, { field: "founded", type: "date", op: "before", date: "2024-02-01" })).toEqual(["Jan 31"]);
+  expect(matched(days, { field: "founded", type: "date", op: "after", date: "2024-02-01" })).toEqual(["Feb 2"]);
+});
+
+test("a date between includes both days, and reads days given in reverse in order", () => {
+  expect(matched(days, { field: "founded", type: "date", op: "between", from: "2024-01-31", to: "2024-02-01" })).toEqual(["Feb 1", "Jan 31"]);
+  expect(matched(days, { field: "founded", type: "date", op: "between", from: "2024-02-01", to: "2024-01-31" })).toEqual(["Feb 1", "Jan 31"]);
+  expect(matched(days, { field: "founded", type: "date", op: "between", from: "2024-02-02", to: "2024-02-02" })).toEqual(["Feb 2"]);
+});
+
+test("a date between with one end is on or after, or on or before, that day", () => {
+  expect(matched(days, { field: "founded", type: "date", op: "between", from: "2024-02-01", to: null })).toEqual(["Feb 1", "Feb 2"]);
+  expect(matched(days, { field: "founded", type: "date", op: "between", from: null, to: "2024-02-01" })).toEqual(["Feb 1", "Jan 31"]);
+  expect(matched(days, { field: "founded", type: "date", op: "between", from: "2024-02-03", to: null })).toEqual([]);
+  expect(matched(days, { field: "founded", type: "date", op: "between", from: null, to: "2024-01-30" })).toEqual([]);
+});
+
+test("a leap day and a month's end bound a filter as any other day", () => {
+  const ends = [record("Feb 28", { founded: "2024-02-28" }), record("Leap day", { founded: "2024-02-29" }), record("Mar 1", { founded: "2024-03-01" })];
+  expect(matched(ends, { field: "founded", type: "date", op: "after", date: "2024-02-28" })).toEqual(["Leap day", "Mar 1"]);
+  expect(matched(ends, { field: "founded", type: "date", op: "before", date: "2024-02-29" })).toEqual(["Feb 28"]);
+  expect(matched(ends, { field: "founded", type: "date", op: "between", from: "2024-02-29", to: "2024-02-29" })).toEqual(["Leap day"]);
+  expect(matched(ends, { field: "founded", type: "date", op: "between", from: null, to: "2024-02-29" })).toEqual(["Feb 28", "Leap day"]);
+  const yearEnd = [record("Dec 31", { founded: "2023-12-31" }), record("Jan 1", { founded: "2024-01-01" })];
+  expect(matched(yearEnd, { field: "founded", type: "date", op: "before", date: "2024-01-01" })).toEqual(["Dec 31"]);
+  expect(matched(yearEnd, { field: "founded", type: "date", op: "between", from: "2023-12-31", to: null })).toEqual(["Dec 31", "Jan 1"]);
+});
+
+test("a one-ended date between reads an instant by its local day", () => {
+  const records = [record("Late call", { met: "2024-03-10T03:30:00.000Z" })];
+  vi.stubEnv("TZ", "America/New_York");
+  expect(matched(records, { field: "met", type: "date", op: "between", from: null, to: "2024-03-09" })).toEqual(["Late call"]);
+  expect(matched(records, { field: "met", type: "date", op: "between", from: "2024-03-10", to: null })).toEqual([]);
+  vi.stubEnv("TZ", "Pacific/Kiritimati");
+  expect(matched(records, { field: "met", type: "date", op: "between", from: "2024-03-10", to: null })).toEqual(["Late call"]);
+});
+
+test("a date and time is compared by the day it falls on where the list is read", () => {
+  // 03:30 UTC on March 10 is the evening of March 9 in New York and midday March 10 in Tokyo.
+  const records = [record("Late call", { met: "2024-03-10T03:30:00.000Z" })];
+  const onMarch = (day: string) => matched(records, { field: "met", type: "date", op: "between", from: day, to: day });
+  vi.stubEnv("TZ", "America/New_York");
+  expect(onMarch("2024-03-09")).toEqual(["Late call"]);
+  expect(onMarch("2024-03-10")).toEqual([]);
+  expect(matched(records, { field: "met", type: "date", op: "after", date: "2024-03-09" })).toEqual([]);
+  expect(matched(records, { field: "met", type: "date", op: "before", date: "2024-03-10" })).toEqual(["Late call"]);
+  vi.stubEnv("TZ", "Asia/Tokyo");
+  expect(onMarch("2024-03-09")).toEqual([]);
+  expect(onMarch("2024-03-10")).toEqual(["Late call"]);
+});
+
+test("a date without a time is the same day in every zone", () => {
+  vi.stubEnv("TZ", "Pacific/Honolulu");
+  expect(matched(days, { field: "founded", type: "date", op: "between", from: "2024-02-01", to: "2024-02-01" })).toEqual(["Feb 1"]);
+  vi.stubEnv("TZ", "Pacific/Kiritimati");
+  expect(matched(days, { field: "founded", type: "date", op: "between", from: "2024-02-01", to: "2024-02-01" })).toEqual(["Feb 1"]);
+});
+
+test("a single select matches any of the chosen options", () => {
+  const records = [record("Acme", { kind: employer }), record("Globex", { kind: agency }), record("Initech", { kind: staffing }), record("None")];
+  expect(matched(records, { field: "kind", type: "options", ids: [employer, staffing] })).toEqual(["Acme", "Initech"]);
+});
+
+test("a multi select matches when it holds any of the chosen options", () => {
+  const records = [
+    record("Both", { sectors: [health, fin] }),
+    record("Health", { sectors: [health] }),
+    record("AI", { sectors: [ai] }),
+    record("None", { sectors: [] }),
+  ];
+  expect(matched(records, { field: "sectors", type: "options", ids: [fin, ai] })).toEqual(["AI", "Both"]);
+  expect(matched(records, { field: "sectors", type: "options", ids: [health] })).toEqual(["Both", "Health"]);
+});
+
+test("a checkbox filter matches checked boxes, or boxes not checked including those never set", () => {
+  const records = [record("On", { remote: true }), record("Off", { remote: false }), record("Unset")];
+  expect(matched(records, { field: "remote", type: "checkbox", checked: true })).toEqual(["On"]);
+  expect(matched(records, { field: "remote", type: "checkbox", checked: false })).toEqual(["Off", "Unset"]);
+});
+
+test.each<[string, ListFilter, unknown[]]>([
+  ["less than", { field: "score", type: "number", op: "lt", value: 100 }, [null, "5", Number.NaN]],
+  ["more than", { field: "score", type: "number", op: "gt", value: -100 }, [null, "5"]],
+  ["equals", { field: "score", type: "number", op: "eq", value: 0 }, [null, "0", false]],
+  ["number between", { field: "score", type: "number", op: "between", from: -100, to: 100 }, [null, ""]],
+  ["at least", { field: "score", type: "number", op: "between", from: -100, to: null }, [null, "", Number.NaN]],
+  ["at most", { field: "score", type: "number", op: "between", from: null, to: 100 }, [null, "", false]],
+  ["before", { field: "founded", type: "date", op: "before", date: "9999-12-31" }, [null, "", "not a date"]],
+  ["after", { field: "founded", type: "date", op: "after", date: "0001-01-01" }, [null, ""]],
+  ["date between", { field: "founded", type: "date", op: "between", from: "0001-01-01", to: "9999-12-31" }, [null, ""]],
+  ["on or after", { field: "founded", type: "date", op: "between", from: "0001-01-01", to: null }, [null, "", "not a date"]],
+  ["on or before", { field: "founded", type: "date", op: "between", from: null, to: "9999-12-31" }, [null, ""]],
+  ["any of", { field: "sectors", type: "options", ids: [health, fin, ai] }, [null, [], ""]],
+])("%s never matches an empty or unreadable value", (_name, filter, empties) => {
+  const records = [record("Missing"), ...empties.map((value, index) => record(`Empty ${index}`, { [filter.field]: value }))];
+  expect(matched(records, filter)).toEqual([]);
+});
+
+test("filters on different fields must all match, and work with search", () => {
+  const records = [
+    record("Acme Labs", { score: 8, kind: employer }),
+    record("Acme Works", { score: 2, kind: employer }),
+    record("Globex", { score: 9, kind: employer }),
+    record("Acme Agency", { score: 9, kind: agency }),
+  ];
+  const filters: ListFilter[] = [
+    { field: "score", type: "number", op: "gt", value: 5 },
+    { field: "kind", type: "options", ids: [employer] },
+  ];
+  expect(matched(records, ...filters)).toEqual(["Acme Labs", "Globex"]);
+  const result = applyListState(records, state(filters, { search: "acme" }), fields, context);
+  expect(result.records.map((found) => found.values.name)).toEqual(["Acme Labs"]);
+  expect(result.total).toBe(4);
+});
+
+test("resolve drops a filter whose field is gone, and the state still holds it for when the field returns", () => {
+  const filters: ListFilter[] = [
+    { field: "score", type: "number", op: "gt", value: 5 },
+    { field: "nickname-gone", type: "checkbox", checked: true },
+  ];
+  const held = state(filters);
+  const withoutScore = fieldsWith(definitions.filter((definition) => definition.id !== "score"));
+  expect(resolveListState(held, withoutScore, context).filters).toEqual([]);
+  expect(held.filters).toEqual(filters);
+  expect(resolveListState(held, fields, context).filters).toEqual([filters[0]]);
+});
+
+test("resolve drops a filter whose field changed type, or never could filter", () => {
+  const changed = fieldsWith([
+    custom("score", { kind: "date", time: false }),
+    custom("founded", { kind: "text" }),
+    custom("sectors", { kind: "list", list: "sectors", several: false }),
+  ]);
+  const filters: ListFilter[] = [
+    { field: "score", type: "number", op: "gt", value: 5 },
+    { field: "founded", type: "date", op: "before", date: "2024-01-01" },
+    { field: "sectors", type: "options", ids: [health] },
+    { field: "name", type: "checkbox", checked: true },
+  ];
+  expect(resolveListState(state(filters), changed, context).filters).toEqual([{ field: "sectors", type: "options", ids: [health] }]);
+});
+
+test("resolve drops option ids the list no longer has, and the filter once none are left", () => {
+  const filters: ListFilter[] = [
+    { field: "sectors", type: "options", ids: [gone, fin] },
+    { field: "kind", type: "options", ids: [gone] },
+  ];
+  expect(resolveListState(state(filters), fields, context).filters).toEqual([{ field: "sectors", type: "options", ids: [fin] }]);
+  const records = [record("Stale", { kind: gone }), record("Fin", { sectors: [fin] })];
+  expect(matched(records, ...filters)).toEqual(["Fin"]);
+});
+
+test("resolve keeps the same state and filters when nothing is dropped", () => {
+  const clean = state([
+    { field: "sectors", type: "options", ids: [fin, health] },
+    { field: "score", type: "number", op: "between", from: 9, to: 1 },
+  ]);
+  expect(resolveListState(clean, fields, context)).toBe(clean);
+});

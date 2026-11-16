@@ -133,6 +133,10 @@
     --text-count: var(--text-step-2);
     --text-count--line-height: 1rem;
     --text-count--font-weight: 500;
+    /* A group's name in the band over its rows in a list. */
+    --text-group: var(--text-step-3);
+    --text-group--line-height: 1rem;
+    --text-group--font-weight: 600;
     /* A key named as a hint ("/" in the list's search). */
     --text-key: var(--text-step-1);
     --text-key--line-height: 1rem;
@@ -232,14 +236,29 @@
     --spacing-cell-x: 0.75rem;
     --spacing-sort-arrow: 0.75rem;
     --spacing-sort-gap: 0.25rem;
+    /* A group's band over its rows: the gap between its parts, and its option's color dot. The band is as tall as the
+       header row. */
+    --spacing-group-gap: 0.5rem;
+    --spacing-group-dot: 0.5rem;
     /* A list's toolbar (`ListToolbar`): its padding above and below (the table's toolbar slot adds none), and the
        search box's width from `md` (it fills its row below). A key hint's side padding and corner. */
     --spacing-list-toolbar-y: 0.625rem;
     --spacing-list-search: 15rem;
-    /* The Display sheet's side padding: its rows' text lines up with the sheet's title. */
+    /* The side padding of the Display sheet and every picker sheet: their rows' text lines up with the sheet's title. */
     --spacing-display-x: calc(var(--spacing-dialog-x) - var(--spacing-picker-item-x));
     --spacing-key-x: 0.3125rem;
     --radius-key: 0.25rem;
+    /* The Filter menu's popover, wide enough for a number's four conditions and a date box beside "From"; a filter
+       chip's widest, past which its text is cut. */
+    --spacing-filter-menu: 17.5rem;
+    --spacing-filter-chip: 16rem;
+    /* A filter chip's height where a pointer is used: its two buttons each get the 24px least target (WCAG 2.5.8). */
+    --spacing-filter-chip-target: 1.5rem;
+    /* How far a phone's chip row fades out at an edge with more chips past it. */
+    --spacing-chip-fade: 1.5rem;
+    /* The dot on the phone's Display button while a menu inside it is set: its size and its inset from the corner. */
+    --spacing-cue: 0.375rem;
+    --spacing-cue-inset: 0.375rem;
     /* A stacked list row (below `md`): its padding and the gap between its lines and columns. */
     --spacing-stacked-y: 0.625rem;
     --spacing-stacked-gap: 0.75rem;
@@ -530,6 +549,7 @@
         --text-setting-title: var(--text-step-phone-body);
         --text-button: var(--text-step-phone-body);
         --text-count: var(--text-step-phone-label);
+        --text-group: var(--text-step-phone-label);
         --text-toast: var(--text-step-phone-body);
         --text-caption: var(--text-step-3);
         --text-field-label: var(--text-step-phone-label);
@@ -772,6 +792,26 @@
    hint, which sit inside the box. */
 [data-slot="list-search"] [data-slot="line-input"] {
     padding-inline: calc(var(--spacing-input-x) + var(--spacing-icon) + var(--spacing-icon-label)) var(--spacing-input);
+}
+
+/* A phone's filter chips scroll in one row; an edge with more chips past it fades out, so the row says there are more. */
+@variant max-md {
+    [data-slot="filter-chips"] {
+        --fade-start: 0px;
+        --fade-end: 0px;
+        mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    }
+    [data-slot="filter-chips"][data-more~="start"] {
+        --fade-start: var(--spacing-chip-fade);
+    }
+    [data-slot="filter-chips"][data-more~="end"] {
+        --fade-end: var(--spacing-chip-fade);
+    }
+}
+
+/* A date box's own picker and icon follow the theme. */
+.dark :is(input[type="date"], input[type="datetime-local"]) {
+    color-scheme: dark;
 }
 
 /* An option picker's or a list toolbar menu's check on a chosen row: small, at the row's end, in the accent's ink. */

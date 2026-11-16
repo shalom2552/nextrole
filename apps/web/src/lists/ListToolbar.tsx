@@ -1,6 +1,9 @@
 import type { EntityLabels } from "@jobtracker/shared";
 import type { Ref } from "react";
 import { useBelow } from "../hooks/use-below";
+import { FilterChips } from "./FilterChips";
+import { filterMenu } from "./FilterMenu";
+import { groupMenu } from "./GroupMenu";
 import { SearchField } from "./SearchField";
 import { sortMenu } from "./SortMenu";
 import { DisplayButton, type ListControls, type ToolbarMenu, ToolbarMenuButton } from "./ToolbarMenu";
@@ -14,8 +17,8 @@ export interface ListToolbarProps extends ListControls {
   searchRef?: Ref<HTMLTextAreaElement>;
 }
 
-// In toolbar order; a later menu (Filter, Group, Columns) joins here.
-const menus: readonly ToolbarMenu[] = [sortMenu];
+// In toolbar order; a later menu (Columns) joins here.
+const menus: readonly ToolbarMenu[] = [filterMenu, sortMenu, groupMenu];
 
 export function ListToolbar({ matched, labels, loading, searchRef, ...controls }: ListToolbarProps) {
   const phone = useBelow("md");
@@ -39,18 +42,27 @@ export function ListToolbar({ matched, labels, loading, searchRef, ...controls }
             ))}
           <DisplayButton menus={menus.filter((menu) => menu.display)} disabled={loading} {...controls} />
         </div>
-        <div className="flex items-center justify-end">{count}</div>
+        <div className="flex items-center gap-buttons">
+          <div className="min-w-0 flex-1">
+            <FilterChips {...controls} />
+          </div>
+          {count}
+        </div>
       </div>
     );
   }
 
+  // The chips get a row of their own, so the controls never shift as filters come and go.
   return (
-    <div className="flex flex-wrap items-center gap-buttons py-list-toolbar-y">
-      <div className="w-list-search max-w-full">{search}</div>
-      {menus.map((menu) => (
-        <ToolbarMenuButton key={menu.id} menu={menu} touch={false} disabled={loading} {...controls} />
-      ))}
-      <div className="ml-auto">{count}</div>
+    <div className="flex flex-col gap-rows py-list-toolbar-y">
+      <div className="flex flex-wrap items-center gap-buttons">
+        <div className="w-list-search max-w-full">{search}</div>
+        {menus.map((menu) => (
+          <ToolbarMenuButton key={menu.id} menu={menu} touch={false} disabled={loading} {...controls} />
+        ))}
+        <div className="ml-auto">{count}</div>
+      </div>
+      <FilterChips {...controls} />
     </div>
   );
 }

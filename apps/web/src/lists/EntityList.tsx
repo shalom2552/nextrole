@@ -1,13 +1,14 @@
-import { applyListState, type EntityRecord, type EntityType, entityTitle, type ListField, type ResolvedEntityType } from "@jobtracker/shared";
+import { applyListState, type EntityRecord, type EntityType, entityTitle, type ListContext, type ListField, type ResolvedEntityType } from "@jobtracker/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon, SearchXIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { type DataTableColumn, DataTable } from "../components/DataTable";
+import { type DataTableColumn, DataTable, type TableGroup } from "../components/DataTable";
 import { EmptyState } from "../components/EmptyState";
 import { listedFields } from "../entities/fields/list-parts";
 import { useBelow } from "../hooks/use-below";
 import { newLabel, newPath, recordPath } from "../entities/paths";
+import { useOptionColors } from "../option-lists/colors";
 import { ListToolbar } from "./ListToolbar";
 import { useListData } from "./use-list-data";
 import { useListState } from "./use-list-state";
@@ -30,6 +31,8 @@ function entityColumns(type: ResolvedEntityType, fields: readonly ListField[]): 
 
 const noFields: readonly ListField[] = [];
 
+const noContext: ListContext = { options: () => [] };
+
 const rowId = (record: EntityRecord) => record.id;
 
 export function EntityList({ type: builtIn }: { type: EntityType }) {
@@ -39,6 +42,11 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   // Typing stays quick on a long list: the box and the URL follow each key, the rows a beat behind.
   const deferredState = useDeferredValue(state);
   const result = useMemo(() => data && applyListState(data.records, deferredState, data.fields, data.context), [data, deferredState]);
+  const colorOf = useOptionColors();
+  const groups = useMemo(
+    () => result?.groups.map(({ color, ...group }): TableGroup<EntityRecord> => ({ ...group, color: color && colorOf(color.list, color.color) })),
+    [result, colorOf],
+  );
   const type = data?.type;
   const fields = data?.fields;
   const columns = useMemo(() => (type && fields ? entityColumns(type, fields) : []), [type, fields]);
@@ -61,9 +69,14 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
     if (!phone) searchBox.current?.focus();
   }
 
+  const searched = deferredState.search.trim() !== "";
+  const filtered = deferredState.filters.length > 0;
+  // The sentence and the button name what hides the rows, and the button clears just that.
+  const hiding = searched && filtered ? "search and filters" : filtered ? "filters" : "search";
+
   return (
     <DataTable
-      groups={{ ...query, data: result?.groups }}
+      groups={{ ...query, data: groups }}
       columns={columns}
       rowId={rowId}
       rowLink={rowLink}
@@ -75,6 +88,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
           fields={fields ?? noFields}
           state={state}
           onChange={change}
+          context={data?.context ?? noContext}
           matched={result?.records.length}
           labels={labels}
           loading={!data}
@@ -83,9 +97,9 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
       }
       empty={
         result && result.total > 0 ? (
-          <EmptyState icon={SearchXIcon} title="No matches" description={`No ${plural} match the search.`}>
+          <EmptyState icon={SearchXIcon} title="No matches" description={`No ${plural} match the ${hiding}.`}>
             <Button size="sm" variant="outline" onClick={clearFilters}>
-              Clear filters
+              {`Clear ${hiding}`}
             </Button>
           </EmptyState>
         ) : (

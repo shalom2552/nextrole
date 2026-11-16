@@ -3,7 +3,8 @@ import { type CustomFieldDefinition, customFieldKinds, type ResolvedField, resol
 import type { EntityRecord } from "../fields/entity-values.js";
 import { entityTypes } from "../registry.js";
 import { applyListState } from "./apply.js";
-import { listFieldsOf } from "./fields.js";
+import { type ListField, listFieldsOf } from "./fields.js";
+import type { FilterType, ListFilter } from "./filters.js";
 import type { ListContext } from "./kinds.js";
 import { defaultListState, parseListState } from "./state.js";
 
@@ -66,6 +67,14 @@ function sampleOf(field: ResolvedField, n: 0 | 1): unknown {
   return field.kind === "relation" && field.several ? [value] : value;
 }
 
+// A filter of each type that the first sample matches and the empty record does not.
+const sampleFilter: { [T in FilterType]: (field: string) => ListFilter } = {
+  number: (field) => ({ field, type: "number", op: "between", from: 0, to: 1 }),
+  date: (field) => ({ field, type: "date", op: "before", date: "2024-01-02" }),
+  options: (field) => ({ field, type: "options", ids: [uuid(901)] }),
+  checkbox: (field) => ({ field, type: "checkbox", checked: true }),
+};
+
 describe.each(entityTypes)("$slug", (entityType) => {
   const type = resolveEntityType(entityType, customFields(entityType.slug));
   const fields = listFieldsOf(type);
@@ -104,6 +113,33 @@ describe.each(entityTypes)("$slug", (entityType) => {
         expect(result.records, field.key).toHaveLength(3);
         expect(result.records.at(-1)?.id, `${field.key} ${direction}: empty last`).toBe(uuid(702));
       }
+    }
+  });
+
+  const filterable = fields.filter((field): field is ListField & { filter: FilterType } => field.filter !== null);
+
+  test("applyListState filters by every filterable field, and never matches the empty record", () => {
+    expect(new Set(filterable.map((field) => field.filter))).toEqual(new Set(Object.keys(sampleFilter)));
+    for (const field of filterable) {
+      const filters = [sampleFilter[field.filter](field.key)];
+      const result = applyListState(records, { ...defaultListState(type), filters }, fields, context);
+      expect(result.records.map((found) => found.id), field.key).toContain(uuid(700));
+      expect(result.records.map((found) => found.id), field.key).not.toContain(uuid(702));
+    }
+  });
+
+  test("every options filter knows its options", () => {
+    for (const field of filterable.filter((candidate) => candidate.filter === "options")) expect(field.options, field.key).toBeTypeOf("function");
+  });
+
+  test("applyListState groups by every groupable field, with the empty record in the last group", () => {
+    const groupable = fields.filter((field) => field.grouping);
+    expect(groupable.length).toBeGreaterThan(0);
+    for (const field of groupable) {
+      const { groups } = applyListState(records, { ...defaultListState(type), group: field.key }, fields, context);
+      expect(groups.flatMap((group) => group.rows), field.key).toHaveLength(3);
+      expect(groups.at(-1)?.key, field.key).toBeNull();
+      expect(groups.at(-1)?.rows.map((row) => row.id), field.key).toContain(uuid(702));
     }
   });
 });

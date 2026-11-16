@@ -1,7 +1,8 @@
 import type { EntityRecord } from "../fields/entity-values.js";
 import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.js";
+import type { Option } from "../option-lists/definition.js";
+import type { FilterType } from "./filters.js";
 import { type ListContext, type ListGrouping, listKindOf, type SortKey } from "./kinds.js";
-import type { FilterType } from "./state.js";
 
 export interface ListField {
   key: string;
@@ -12,6 +13,7 @@ export interface ListField {
   text: ((record: EntityRecord, context: ListContext) => string) | null;
   sortKey: ((record: EntityRecord, context: ListContext) => SortKey | null) | null;
   filter: FilterType | null;
+  options: ((context: ListContext) => readonly Option[]) | null;
   grouping: ListGrouping | null;
   column: boolean;
 }
@@ -19,7 +21,7 @@ export interface ListField {
 export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
   return type.fields.map((field): ListField => {
     const kind = listKindOf(field);
-    const { text, sortKey } = kind;
+    const { text, sortKey, options } = kind;
     const sortable = sortKey !== null && (kind.sortable?.(field) ?? true);
     return {
       key: field.key,
@@ -29,6 +31,7 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
       text: text && type.searchable.includes(field.key) ? (record, context) => text(record.values[field.key], field, record, context) : null,
       sortKey: sortable ? (record, context) => sortKey(record.values[field.key], field, record, context) : null,
       filter: kind.filter,
+      options: options ? (context) => options(field, context) : null,
       grouping: kind.grouping?.(field) ?? null,
       column: kind.column,
     };

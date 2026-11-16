@@ -14,7 +14,7 @@ import {
   type Written,
 } from "@jobtracker/shared";
 import { type QueryClient, useQueries, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { loadFailure } from "../api/query-client";
@@ -95,13 +95,21 @@ function useUserLists() {
 }
 
 // While the user lists load, a user list reads as untitled with its color off; its options load by id meanwhile.
+function definitionOf(ref: OptionListRef, userLists: readonly UserOptionList[] | undefined): OptionListDefinition {
+  if (isBuiltInList(ref)) return optionListDefinition(ref);
+  return userListDefinition(userLists?.find((list) => list.id === ref) ?? { id: ref, title: "" });
+}
+
 export function useListDefinition(ref: OptionListRef): OptionListDefinition {
   const { data } = useUserLists();
   const found = isBuiltInList(ref) ? undefined : data?.find((list) => list.id === ref);
-  return useMemo(
-    () => (isBuiltInList(ref) ? optionListDefinition(ref) : userListDefinition(found ?? { id: ref, title: "" })),
-    [ref, found],
-  );
+  return useMemo(() => definitionOf(ref, found && [found]), [ref, found]);
+}
+
+// For a screen that shows options of lists it learns only as it draws, such as a list's groups.
+export function useListDefinitionOf(): (ref: OptionListRef) => OptionListDefinition {
+  const { data } = useUserLists();
+  return useCallback((ref: OptionListRef) => definitionOf(ref, data), [data]);
 }
 
 // The user lists in the api's order.

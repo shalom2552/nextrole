@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, emptyEntityValues, entityTypes, type Option, optionLists } from "@jobtracker/shared";
+import { type EntityRecord, type EntitySlug, type EntityType, emptyEntityValues, entityTypes, type Option, optionLists } from "@jobtracker/shared";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/core";
@@ -90,6 +90,13 @@ function toastOf(message: HTMLElement): HTMLElement {
   const toast = message.closest("li");
   if (!toast) throw new Error("toast not found");
   return toast;
+}
+
+// The no-matches state's button; the search box's clear and the chips' Clear share its name, as they do the same.
+function emptyAction(name: string): HTMLElement {
+  const state = screen.getByText("No matches").parentElement?.parentElement;
+  if (!state) throw new Error("no empty state");
+  return within(state).getByRole("button", { name });
 }
 
 // What a reader sees: hidden copies (an OverflowList's measuring row) left out.
@@ -1497,14 +1504,15 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     expect(reads()).toBe(settled);
   });
 
-  test("a search that matches nothing says so, apart from an empty list, and Clear filters brings the rows back", async () => {
+  test("a search that matches nothing says so, apart from an empty list, and Clear search brings the rows back", async () => {
     await openTypeList();
 
     search("zzz");
 
     expect(await screen.findByText("No matches")).toBeDefined();
+    expect(screen.getByText(`No ${plural.toLowerCase()} match the search.`)).toBeDefined();
     expect(screen.queryByText(`No ${plural.toLowerCase()} yet`)).toBeNull();
-    const clear = screen.getByRole("button", { name: "Clear filters" });
+    const clear = emptyAction("Clear search");
     act(() => clear.focus());
     fireEvent.click(clear);
     await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]));
@@ -1512,11 +1520,12 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     expect(document.activeElement).toBe(box("Search"));
   });
 
-  test("Clear filters empties the search box even while the box keeps focus", async () => {
+  test("Clear search empties the search box even while the box keeps focus", async () => {
     await openTypeList();
     search("zzz");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Clear filters" }));
+    await screen.findByText("No matches");
+    fireEvent.click(emptyAction("Clear search"));
 
     await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]));
     expect(box("Search").value).toBe("");
@@ -1605,5 +1614,268 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs"]));
     expect(header("Name").getAttribute("aria-sort")).toBe("descending");
     expect((screen.getByRole("textbox", { name: "Search" }) as HTMLTextAreaElement).value).toBe("labs");
+  });
+});
+
+describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%s list filter and group", (plural, type: EntityType) => {
+  const stageList = testId(500);
+  const [seed, seriesA] = ["Seed", "Series A"].map((name, index) => ({ id: testId(510 + index), name, position: index, color: "gray", extras: {} })) as [
+    Option,
+    Option,
+  ];
+  const entityType = type.slug as EntitySlug;
+  const score = testCustomField(51, { entityType, label: "Score", kind: "number", min: null, max: null });
+  const stage = testCustomField(52, { entityType, label: "Stage", kind: "list", list: stageList, several: false });
+  const founded = testCustomField(53, { entityType, label: "Founded", kind: "date", time: false });
+  const met = testCustomField(54, { entityType, label: "Met", kind: "date", time: true });
+  const rounds = testCustomField(55, { entityType, label: "Rounds", kind: "list", list: stageList, several: true });
+  const remote = testCustomField(56, { entityType, label: "Remote", kind: "checkbox" });
+  const named = (n: number, name: string, values: Record<string, unknown> = {}) =>
+    testRecord(n, { ...emptyEntityValues(type), [type.titleField]: name, ...values });
+  // Times at midday UTC, so each falls on the same day in every zone the tests may run in.
+  const records = [
+    named(61, "Alpha Works", {
+      [score.id]: 10,
+      [stage.id]: seed.id,
+      [founded.id]: "2024-01-10",
+      [met.id]: "2024-03-05T12:00:00.000Z",
+      [rounds.id]: [seed.id, seriesA.id],
+      [remote.id]: true,
+    }),
+    named(62, "Beta Labs", {
+      [score.id]: 50,
+      [stage.id]: seriesA.id,
+      [founded.id]: "2024-02-01",
+      [met.id]: "2024-03-15T12:00:00.000Z",
+      [rounds.id]: [seriesA.id],
+      [remote.id]: false,
+    }),
+    named(63, "Gamma Labs"),
+  ];
+  let fieldsApi: ReturnType<typeof fakeCustomFieldsApi>;
+
+  beforeEach(() => {
+    const lists = fakeOptionListsApi(optionLists, {
+      palette: structuredClone(testPalette),
+      "organization-kinds": structuredClone(kinds),
+      locations: structuredClone(places),
+      [stageList]: [structuredClone(seed), structuredClone(seriesA)],
+    });
+    lists.userLists.push({ id: stageList, title: "Stages" });
+    api = fakeEntitiesApi({ records: { [type.slug]: structuredClone(records) }, fallback: lists.fetch });
+    fieldsApi = fakeCustomFieldsApi([score, stage, founded, met, rounds, remote], api.fetch);
+    vi.stubGlobal("fetch", fieldsApi.fetch);
+  });
+
+  async function openTypeList() {
+    render(<App />);
+    fireEvent.click(await screen.findByRole("link", { name: plural }));
+    await screen.findByRole("heading", { level: 1, name: plural });
+    await screen.findByRole("link", { name: "Alpha Works" });
+  }
+
+  // Band rows hold no cell.
+  const titles = () =>
+    screen.getAllByRole("row").flatMap((row) => {
+      const cell = within(row).queryAllByRole("cell")[0];
+      return cell ? [cell.textContent] : [];
+    });
+  const bands = () => screen.queryAllByRole("rowheader").map((band) => band.textContent);
+  const count = (n: number) => `${n} ${(n === 1 ? type.labels.singular : plural).toLowerCase()}`;
+  const param = (key: string) => new URLSearchParams(window.location.search).get(key);
+
+  async function openFilterField(label: string) {
+    fireEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+    fireEvent.click(await screen.findByRole("option", { name: new RegExp(`^${label}`) }));
+  }
+
+  async function filterBoth() {
+    await openFilterField("Score");
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Condition" })).getByRole("radio", { name: "Over" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Over" }), { target: { value: "5" } });
+    await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs"]));
+    expect(screen.getByText(count(2))).toBeDefined();
+
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Filter" })).getByRole("button", { name: "Back" }));
+    fireEvent.click(await screen.findByRole("option", { name: /^Stage/ }));
+    fireEvent.click(within(screen.getByRole("listbox", { name: "Stage" })).getByRole("option", { name: "Series A" }));
+    await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
+    closeFilterMenu();
+  }
+
+  // The first Escape goes back to the fields, the second closes the menu.
+  function closeFilterMenu() {
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+  }
+
+  async function groupByStage() {
+    fireEvent.click(screen.getByRole("button", { name: /^Group/ }));
+    fireEvent.click(await screen.findByRole("option", { name: "Stage" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Group" })).toBeNull());
+  }
+
+  test("a custom number and a custom list filter together keep the rows both match, and the count, chips and URL follow", async () => {
+    await openTypeList();
+
+    await filterBoth();
+
+    expect(screen.getByText(count(1))).toBeDefined();
+    expect(screen.getByRole("button", { name: "Filter, 2 active" })).toBeDefined();
+    const chips = within(screen.getByRole("list", { name: "Filters" }));
+    expect(chips.getAllByRole("button", { name: /^(Score|Stage):/ }).map((chip) => chip.textContent)).toEqual(["Score: over 5", "Stage: Series A"]);
+    expect(JSON.parse(param("filters") ?? "null")).toEqual([
+      { field: score.id, type: "number", op: "gt", value: 5 },
+      { field: stage.id, type: "options", ids: [seriesA.id] },
+    ]);
+
+    fireEvent.click(chips.getByRole("button", { name: "Remove Stage filter" }));
+    await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs"]));
+    expect(screen.getByText(count(2))).toBeDefined();
+  });
+
+  const filtersParam = () => JSON.parse(param("filters") ?? "null");
+  const chipTexts = () => within(screen.getByRole("list", { name: "Filters" })).getAllByRole("button", { name: /:/ }).map((chip) => chip.textContent);
+
+  test.each([
+    ["a date", "Founded", "2024-01-15", ["Beta Labs"]],
+    ["a date and time, by its day", "Met", "2024-03-10", ["Alpha Works"]],
+  ])("%s filters by day through the menu, and the URL keeps it", async (_case, label, day, kept) => {
+    await openTypeList();
+    const field = label === "Founded" ? founded : met;
+    const op = label === "Founded" ? "After" : "Before";
+
+    await openFilterField(label);
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Condition" })).getByRole("radio", { name: op }));
+    fireEvent.change(screen.getByLabelText(op), { target: { value: day } });
+
+    await waitFor(() => expect(titles()).toEqual(kept));
+    expect(filtersParam()).toEqual([{ field: field.id, type: "date", op: op.toLowerCase(), date: day }]);
+    expect(chipTexts()[0]).toMatch(new RegExp(`^${label}: ${op.toLowerCase()} `));
+  });
+
+  test("a multi select keeps the rows holding any chosen option, and the URL keeps it", async () => {
+    await openTypeList();
+
+    await openFilterField("Rounds");
+    fireEvent.click(within(screen.getByRole("listbox", { name: "Rounds" })).getByRole("option", { name: "Seed" }));
+    await waitFor(() => expect(titles()).toEqual(["Alpha Works"]));
+    fireEvent.click(within(screen.getByRole("listbox", { name: "Rounds" })).getByRole("option", { name: "Series A" }));
+
+    await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs"]));
+    expect(filtersParam()).toEqual([{ field: rounds.id, type: "options", ids: [seed.id, seriesA.id] }]);
+    expect(chipTexts()).toEqual(["Rounds: Seed, Series A"]);
+  });
+
+  test("a checkbox keeps the boxes not checked, never set included, and the URL keeps it", async () => {
+    await openTypeList();
+
+    await openFilterField("Remote");
+    fireEvent.click(within(screen.getByRole("listbox", { name: "Remote" })).getByRole("option", { name: "Not checked" }));
+
+    await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Gamma Labs"]));
+    expect(filtersParam()).toEqual([{ field: remote.id, type: "checkbox", checked: false }]);
+  });
+
+  test("filters of every type read from the URL keep the rows all match, and show as chips", async () => {
+    const filters = [
+      { field: founded.id, type: "date", op: "between", from: "2024-01-01", to: null },
+      { field: met.id, type: "date", op: "between", from: null, to: "2024-03-31" },
+      { field: rounds.id, type: "options", ids: [seriesA.id] },
+      { field: remote.id, type: "checkbox", checked: true },
+      { field: score.id, type: "number", op: "between", from: 10, to: null },
+    ];
+    window.history.replaceState(null, "", `/${type.slug}?filters=${encodeURIComponent(JSON.stringify(filters))}`);
+    render(<App />);
+
+    await screen.findByRole("heading", { level: 1, name: plural });
+    await waitFor(() => expect(titles()).toEqual(["Alpha Works"]));
+    expect(chipTexts().map((text) => text?.split(":")[0])).toEqual(["Founded", "Met", "Rounds", "Remote", "Score"]);
+    expect(screen.getByRole("button", { name: "Filter, 5 active" })).toBeDefined();
+  });
+
+  test("grouping by a single select heads each option's rows with its band and count, the records without one last", async () => {
+    await openTypeList();
+
+    await groupByStage();
+
+    await waitFor(() => expect(bands()).toEqual(["Seed1", "Series A1", "No Stage1"]));
+    expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]);
+    expect(screen.getByRole("button", { name: "Group by Stage" })).toBeDefined();
+    expect(param("group")).toBe(stage.id);
+    expect(screen.getByText(count(3))).toBeDefined();
+  });
+
+  test("filters and a group are kept by a reload and by Back from a record", async () => {
+    await openTypeList();
+    await filterBoth();
+    await groupByStage();
+    await waitFor(() => expect(bands()).toEqual(["Series A1"]));
+
+    cleanup();
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: plural });
+    await waitFor(() => expect(bands()).toEqual(["Series A1"]));
+    expect(titles()).toEqual(["Beta Labs"]);
+
+    fireEvent.click(screen.getByRole("link", { name: "Beta Labs" }));
+    await screen.findByRole("heading", { level: 1, name: "Beta Labs" });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+    await screen.findByRole("heading", { level: 1, name: plural });
+    await waitFor(() => expect(bands()).toEqual(["Series A1"]));
+    expect(screen.getByRole("button", { name: "Filter, 2 active" })).toBeDefined();
+  });
+
+  test("a filter or group naming a deleted field or option is dropped as the list is read, with no error", async () => {
+    const filters = [
+      { field: testId(998), type: "number", op: "gt", value: 1 },
+      { field: stage.id, type: "options", ids: [testId(999)] },
+    ];
+    window.history.replaceState(null, "", `/${type.slug}?filters=${encodeURIComponent(JSON.stringify(filters))}&group=${encodeURIComponent(JSON.stringify(testId(997)))}`);
+    render(<App />);
+
+    await screen.findByRole("link", { name: "Alpha Works" });
+    expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]);
+    expect(screen.getByText(count(3))).toBeDefined();
+    expect(screen.getByRole("button", { name: "Filter" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Group" })).toBeDefined();
+    expect(screen.queryByRole("list", { name: "Filters" })).toBeNull();
+    expect(bands()).toEqual([]);
+  });
+
+  test("deleting a field a filter and the group name drops both from the list shown", async () => {
+    await openTypeList();
+    await filterBoth();
+    await groupByStage();
+    await waitFor(() => expect(bands()).toEqual(["Series A1"]));
+
+    fieldsApi.definitions = [score];
+    cleanup();
+    render(<App />);
+
+    await screen.findByRole("heading", { level: 1, name: plural });
+    await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs"]));
+    expect(bands()).toEqual([]);
+    expect(screen.getByRole("button", { name: "Filter, 1 active" })).toBeDefined();
+  });
+
+  test.each([
+    ["the filters", false, "Clear filters"],
+    ["the search and filters", true, "Clear search and filters"],
+  ])("no matches names %s, and its button clears them", async (words, searching, button) => {
+    await openTypeList();
+    await filterBoth();
+    if (searching) typeInto("Search", "beta");
+    await openFilterField("Score");
+    fireEvent.change(screen.getByRole("textbox", { name: "Over" }), { target: { value: "500" } });
+    closeFilterMenu();
+
+    expect(await screen.findByText(`No ${plural.toLowerCase()} match ${words}.`)).toBeDefined();
+    fireEvent.click(emptyAction(button));
+
+    await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]));
+    expect(box("Search").value).toBe("");
+    expect(screen.queryByRole("list", { name: "Filters" })).toBeNull();
   });
 });

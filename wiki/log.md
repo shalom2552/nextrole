@@ -112,3 +112,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-16] work | #13 list toolkit: search and sort (on `feat/list-toolkit`)
 - decisions D35 changed in place (search and sort outside table features, list state in the URL), not yet answered by the user; ui-catalog: toolbar row, tokens, picker and `DataTable` changes, #13 left the planned line.
 - gotchas: new "Lists" section (router JSON params, unstable `columns`, `useQueries`, NFD) plus picker height cap, portaled Tab order, Playwright background tab; tech-debt: toolbar gaps until #14, loose hand-typed URLs.
+
+## [2026-11-16] work | #14 list toolkit: filter and group (on `feat/list-toolkit`)
+- decisions D35 (stale filters kept in the URL, dropped on read; not yet answered by the user); ui: list filters, groups and phone Display rules; ui-catalog: filter and group pieces, `SubViews`, picker and token rows, #14 left the planned line.
+- gotchas: refused filter drops all, Escape and `SubViews`, unlayered ghost color, Radix hidden radio input; tech-debt: List toolbar gaps entry replaced by `aria-checked`, history Back, number comma and Equals rounding; index Open: Contacts line closed, number wording added.

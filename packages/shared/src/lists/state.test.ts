@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import { organizationType } from "../entities/organizations.js";
 import { defaultListState, isSameSetting, listStateKeys, listStateReaders, parseListState } from "./state.js";
 
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
 test("the default state sorts by title ascending and holds nothing else", () => {
   expect(defaultListState(organizationType)).toEqual({
     search: "",
@@ -24,7 +26,7 @@ test("missing keys read as the type's defaults", () => {
 test("a full state reads back as itself", () => {
   const state = {
     search: "acme",
-    filters: [],
+    filters: [{ field: "kind", type: "options", ids: [uuid(1)] }],
     sort: { field: "location", direction: "desc" },
     group: "kind",
     viewType: "table",
@@ -61,9 +63,58 @@ test("group and columns take a field key or empty", () => {
   expect(listStateReaders.columns(["kind", 2]).ok).toBe(false);
 });
 
-test("filters are refused until their editors exist", () => {
+const everyFilter = [
+  { field: "a", type: "number", op: "lt", value: -1.5 },
+  { field: "b", type: "number", op: "gt", value: 0 },
+  { field: "c", type: "number", op: "eq", value: 2.25 },
+  { field: "d", type: "number", op: "between", from: 9, to: 1 },
+  { field: "e", type: "date", op: "before", date: "2024-02-29" },
+  { field: "f", type: "date", op: "after", date: "2024-01-01" },
+  { field: "g", type: "date", op: "between", from: "2024-12-31", to: "2024-01-01" },
+  { field: "j", type: "number", op: "between", from: 0, to: null },
+  { field: "k", type: "number", op: "between", from: null, to: -2 },
+  { field: "l", type: "date", op: "between", from: "2024-02-29", to: null },
+  { field: "m", type: "date", op: "between", from: null, to: "2024-01-31" },
+  { field: "h", type: "options", ids: [uuid(1), uuid(2)] },
+  { field: "i", type: "checkbox", checked: false },
+];
+
+test("every complete filter reads back as itself, ends in reverse and one-ended ranges included", () => {
+  expect(listStateReaders.filters(everyFilter)).toEqual({ ok: true, value: everyFilter });
   expect(listStateReaders.filters([])).toEqual({ ok: true, value: [] });
-  expect(listStateReaders.filters([{ field: "kind", type: "options", ids: [] }]).ok).toBe(false);
+});
+
+test.each([
+  ["a between missing a key", { field: "a", type: "number", op: "between", from: 1 }],
+  ["a between with neither end", { field: "a", type: "number", op: "between", from: null, to: null }],
+  ["a between with an end given as text", { field: "a", type: "number", op: "between", from: "1", to: null }],
+  ["a number given as text", { field: "a", type: "number", op: "eq", value: "5" }],
+  ["a number that is not finite", { field: "a", type: "number", op: "gt", value: Number.POSITIVE_INFINITY }],
+  ["an operator of another type", { field: "a", type: "number", op: "before", value: 1 }],
+  ["a date that is no calendar day", { field: "a", type: "date", op: "before", date: "2024-02-30" }],
+  ["a date with a time", { field: "a", type: "date", op: "after", date: "2024-02-01T10:00:00.000Z" }],
+  ["a date between missing a key", { field: "a", type: "date", op: "between", to: "2024-02-01" }],
+  ["a date between with neither end", { field: "a", type: "date", op: "between", from: null, to: null }],
+  ["a date between with one end no calendar day", { field: "a", type: "date", op: "between", from: null, to: "2023-02-29" }],
+  ["no options", { field: "a", type: "options", ids: [] }],
+  ["an option id that is not a uuid", { field: "a", type: "options", ids: ["k-agency"] }],
+  ["the same option twice", { field: "a", type: "options", ids: [uuid(1), uuid(1)] }],
+  ["a checkbox that is not true or false", { field: "a", type: "checkbox", checked: "yes" }],
+  ["an extra key", { field: "a", type: "checkbox", checked: true, op: "eq" }],
+  ["an unknown type", { field: "a", type: "text", value: "x" }],
+  ["no field", { type: "checkbox", checked: true }],
+])("a filter with %s is refused", (_name, filter) => {
+  expect(listStateReaders.filters([filter]).ok).toBe(false);
+});
+
+test("filters must be a list with one filter per field", () => {
+  expect(listStateReaders.filters({ field: "a", type: "checkbox", checked: true }).ok).toBe(false);
+  expect(
+    listStateReaders.filters([
+      { field: "a", type: "number", op: "gt", value: 1 },
+      { field: "a", type: "number", op: "lt", value: 5 },
+    ]).ok,
+  ).toBe(false);
 });
 
 test("a state that is not an object, or names an unknown key, is refused", () => {
