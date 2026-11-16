@@ -21,7 +21,8 @@ export type Related = (record: EntityRecord) => ReactNode;
 export function EntityDetailPage({ type: builtIn, icon, related }: { type: EntityType; icon: LucideIcon; related?: Related }) {
   const { type, fields } = useResolvedType(builtIn);
   const { id } = useParams({ strict: false }) as { id: string };
-  const entity = bothLoaded(useEntity(type, id), fields);
+  const query = useEntity(type, id);
+  const entity = bothLoaded(query, fields);
   const failure = loadFailure(entity);
   const record = entity.data;
 
@@ -34,7 +35,7 @@ export function EntityDetailPage({ type: builtIn, icon, related }: { type: Entit
   }
   if (!record) return <EntityRecordSkeleton type={type} icon={icon} />;
 
-  return <RecordPage key={record.id} type={type} icon={icon} record={record} related={related} />;
+  return <RecordPage key={record.id} type={type} icon={icon} record={record} current={query.isFetchedAfterMount && query.isSuccess} related={related} />;
 }
 
 function missingTitle(type: EntityType, error: Error) {
@@ -54,7 +55,15 @@ function RecordMissing({ type, error, retry }: { type: EntityType; error: Error;
   return <LoadError title={`Couldn't load ${type.labels.singular.toLowerCase()}`} error={error} onRetry={retry} />;
 }
 
-function RecordPage({ type, icon, record, related }: { type: EntityType; icon: LucideIcon; record: EntityRecord; related?: Related }) {
+interface RecordPageProps {
+  type: EntityType;
+  icon: LucideIcon;
+  record: EntityRecord;
+  current: boolean;
+  related?: Related;
+}
+
+function RecordPage({ type, icon, record, current, related }: RecordPageProps) {
   const remove = useDeleteEntityAction(type, record);
   const save = useSaveEntityField(type, record.id);
 
@@ -68,6 +77,7 @@ function RecordPage({ type, icon, record, related }: { type: EntityType; icon: L
       fieldsPath={fieldsPagePath(type.slug)}
       onSave={save}
       recordId={record.id}
+      current={current}
       relatedRecords={record.related}
       related={
         <>

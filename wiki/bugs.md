@@ -266,3 +266,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: the restored copy showed "changed since" but was an ordinary draft, so the shell guard saved it on leaving and on hide.
 - Fix: such a draft cannot save itself until Enter or blur, and the copy it keeps on hide holds the value it was typed over (`conflict` in `apps/web/src/components/InlineField.tsx`).
+
+## B54 A value kept by a closed page could be saved over a newer value when its record showed from the cache first
+Date: 2026-11-16 · Status: fixed
+- Cause: the field compared the copy with the value it mounted with, which a cached record shows before its refetch.
+- Fix: a copy is compared only once the record was read since the page opened (`isFetchedAfterMount`, `copy.current` on `InlineField`).

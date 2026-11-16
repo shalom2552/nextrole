@@ -23,6 +23,8 @@ interface EntityRecordViewProps {
   namePlaceholder?: string;
   related?: ReactNode;
   recordId?: string;
+  // True once the record was read from the server since its page opened.
+  current?: boolean;
   relatedRecords?: EntityRecord["related"];
   idPrefix?: string;
   // Set on a draft record (the New page), whose values are kept until Save, so leaving with any of them asks first.
@@ -88,6 +90,7 @@ export function EntityRecordView({
   namePlaceholder,
   related,
   recordId,
+  current,
   relatedRecords,
   idPrefix: givenPrefix,
   draftDirty,
@@ -102,6 +105,7 @@ export function EntityRecordView({
       type={type}
       id={fieldControlId(idPrefix, field)}
       recordId={recordId}
+      current={current}
       related={relatedRecords}
       field={field}
       value={values[field.key]}

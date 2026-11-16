@@ -32,7 +32,9 @@ interface InlineFieldProps<T> {
   boxed?: boolean;
   // Names the value for a copy kept while the page is hidden (`draft-copy.ts`), so a page closed before its save
   // landed has the typed value back. Only a saved value has one: a New page's draft asks before it is left instead.
-  copyKey?: string;
+  // `current` is true once `value` was read from the server since the field showed: a kept copy is compared with the
+  // value only then, as a cached one may be older than the change the copy must not be saved over.
+  copy?: { key: string; current: boolean };
   className?: string;
   children: (control: InlineFieldControl<T>) => ReactNode;
 }
@@ -46,10 +48,11 @@ export function InlineField<T>({
   error: outsideError,
   id,
   boxed = false,
-  copyKey,
+  copy,
   className,
   children,
 }: InlineFieldProps<T>) {
+  const copyKey = copy?.key;
   const ownId = useId();
   const controlId = id ?? ownId;
   const errorId = `${controlId}-error`;
@@ -160,17 +163,24 @@ export function InlineField<T>({
   // A copy left by a closed page: saved meanwhile, it goes; typed over the value still saved, its save goes again;
   // typed over a value changed since, it shows unsaved with why, for the user to save or Escape.
   const restoreCopy = useEffectEvent(() => {
-    const copy = copyKey ? readDraftCopy<T>(copyKey) : null;
-    if (!copy || !copyKey) return;
-    if (equals(copy.value, value)) return dropDraftCopy(copyKey);
-    setDraft({ value: copy.value });
-    if (equals(copy.base, value)) return void save(copy.value);
-    conflict.current = { base: copy.base };
+    const kept = copyKey ? readDraftCopy<T>(copyKey) : null;
+    if (!kept || !copyKey) return;
+    if (equals(kept.value, value)) return dropDraftCopy(copyKey);
+    setDraft({ value: kept.value });
+    if (equals(kept.base, value)) return void save(kept.value);
+    conflict.current = { base: kept.base };
     setError(changedSince);
   });
+  const restored = useRef(false);
+  const current = copy?.current ?? false;
+  useEffect(() => {
+    if (!current || restored.current) return;
+    restored.current = true;
+    // A value typed before the record came back is the user's latest word.
+    if (!latest.current) restoreCopy();
+  }, [current]);
   useEffect(() => {
     if (!copyKey) return;
-    restoreCopy();
     function onHide() {
       if (document.visibilityState === "hidden") keepCopy();
     }

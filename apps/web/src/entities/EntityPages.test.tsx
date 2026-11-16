@@ -604,6 +604,26 @@ test("a value kept from a closed page whose value changed elsewhere since shows 
   expect(api.writes).toEqual([]);
 });
 
+// A copy kept by another page (another tab, or one the phone closed) of a value typed over `base`.
+function keptByAnotherPage(field: string, value: unknown, base: unknown, keptAt = Date.now()) {
+  localStorage.setItem(`draft:organizations/${acme.id}/${field}`, JSON.stringify({ value, base, keptAt, page: "another" }));
+}
+
+test("a kept value is compared with the record as read again, not as cached, so it is not saved over a newer value", async () => {
+  await openAcme();
+  const record = api.records.organizations?.[0] as EntityRecord;
+  record.values = { ...record.values, name: "Acme Inc" };
+  fireEvent.click(listLink());
+  await screen.findByRole("heading", { level: 1, name: "Organizations" });
+  keptByAnotherPage("name", "Acme Labs", "Acme");
+
+  fireEvent.click(await screen.findByRole("link", { name: "Acme Inc" }));
+
+  await waitFor(() => expect(screen.getByRole("alert")).toBeDefined());
+  expect(box("Name").value).toBe("Acme Labs");
+  expect(api.writes).toEqual([]);
+});
+
 async function reopenOverChangedName() {
   await openAcme();
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));

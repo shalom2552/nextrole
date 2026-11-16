@@ -26,6 +26,8 @@ interface EntityInlineFieldProps {
   type: EntityType;
   id: string;
   recordId?: string;
+  // True once the record was read from the server since its page opened.
+  current?: boolean;
   related?: EntityRecord["related"];
   field: FieldDefinition;
   value: unknown;
@@ -34,7 +36,7 @@ interface EntityInlineFieldProps {
   onSave: SaveField;
 }
 
-export function EntityInlineField({ type, id, recordId, related, field, value, placeholder, error, onSave }: EntityInlineFieldProps) {
+export function EntityInlineField({ type, id, recordId, current = false, related, field, value, placeholder, error, onSave }: EntityInlineFieldProps) {
   const { Control, saveOn, equals } = webKindPart(field);
   return (
     <InlineField
@@ -44,7 +46,7 @@ export function EntityInlineField({ type, id, recordId, related, field, value, p
       equals={equals}
       check={(next) => checkEntityField(type, field, next)}
       error={error}
-      copyKey={recordId && `${type.slug}/${recordId}/${field.key}`}
+      copy={recordId ? { key: `${type.slug}/${recordId}/${field.key}`, current } : undefined}
       onSave={(next) => onSave(field, next)}
     >
       {(control) => (
