@@ -1,9 +1,10 @@
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { createQueryClient } from "../api/query-client";
 import { Loaded } from "./LoadError";
+import { Page } from "./Page";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -30,7 +31,9 @@ function renderRows(queryFn: () => Promise<string[]>) {
   const client = createQueryClient();
   render(
     <QueryClientProvider client={client}>
-      <Rows queryFn={queryFn} />
+      <Page title="Rows" layout="collection">
+        <Rows queryFn={queryFn} />
+      </Page>
     </QueryClientProvider>,
   );
   return client;
@@ -42,8 +45,8 @@ test("rows once loaded stay on screen when a refetch fails, with no error in the
   await screen.findByRole("listitem");
 
   await act(() => client.refetchQueries({ queryKey: ["rows"] }));
-  // TanStack tells its observers on a zero timeout, after the refetch's promise settles.
-  await act(() => new Promise((resolve) => setTimeout(resolve)));
+  // The page bar says so once the failure has reached the screen.
+  await waitFor(() => expect(within(screen.getByRole("banner")).getByRole("status").textContent).not.toBe(""));
 
   expect(queryFn).toHaveBeenCalledTimes(2);
   expect(screen.getByRole("listitem").textContent).toBe("Remote");

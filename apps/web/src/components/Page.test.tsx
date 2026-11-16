@@ -1,6 +1,6 @@
 import { onlineManager, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { ApiError } from "../api/client";
 import { createQueryClient } from "../api/query-client";
@@ -117,15 +117,10 @@ test("the bar says quietly when data on screen failed to refresh, and goes once 
   // A live region hidden until its text comes may not be announced, so it is in the page while empty.
   expect(status.className).not.toMatch(/\bhidden\b/);
 
-  // TanStack tells its observers on a zero timeout, after the refetch's promise settles.
-  const refetch = async () => {
-    await act(() => client.refetchQueries());
-    await act(() => new Promise((resolve) => setTimeout(resolve)));
-  };
   fail = true;
-  await refetch();
+  await act(() => client.refetchQueries());
+  await waitFor(() => expect(status.textContent).not.toBe(""));
   const failed = status.textContent;
-  expect(failed).not.toBe("");
   expect(screen.getByText("Loaded thing")).toBeDefined();
   act(() => onlineManager.setOnline(false));
   expect(status.textContent).not.toBe("");
@@ -133,6 +128,6 @@ test("the bar says quietly when data on screen failed to refresh, and goes once 
 
   fail = false;
   act(() => onlineManager.setOnline(true));
-  await refetch();
-  expect(status.textContent).toBe("");
+  await act(() => client.refetchQueries());
+  await waitFor(() => expect(status.textContent).toBe(""));
 });

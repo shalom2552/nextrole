@@ -8,6 +8,7 @@ import { createQueryClient } from "../api/query-client";
 import { UndoProvider } from "../undo/undo";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
 import { OptionListEditor } from "./OptionListEditor";
+import { Page } from "../components/Page";
 
 const workModes = defineOptionList({
   slug: "work-modes",
@@ -39,7 +40,13 @@ afterEach(() => {
 
 function renderEditor(client: QueryClient = createQueryClient()) {
   const router = createRouter({
-    routeTree: createRootRoute({ component: () => <OptionListEditor definition={workModes} /> }),
+    routeTree: createRootRoute({
+      component: () => (
+        <Page title="Lists" layout="collection">
+          <OptionListEditor definition={workModes} />
+        </Page>
+      ),
+    }),
     history: createMemoryHistory(),
   });
   render(
@@ -109,8 +116,8 @@ test("a name being typed stays, with the rows, when a refetch of the list fails"
 
   api.fetch.mockImplementation(async () => Response.json({ message: "Something went wrong. Try again." }, { status: 500 }));
   await act(() => client.refetchQueries());
-  // TanStack tells its observers on a zero timeout, after the refetch's promise settles.
-  await act(() => new Promise((resolve) => setTimeout(resolve)));
+  // The page bar says so once the failure has reached the screen.
+  await waitFor(() => expect(within(screen.getByRole("banner")).getByRole("status").textContent).not.toBe(""));
 
   expect(within(card).queryByRole("alert")).toBeNull();
   expect(within(card).getAllByRole("textbox", { name: "Name" })[0]).toBe(name);
