@@ -1,4 +1,4 @@
-import { type FocusEvent, type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
+import { type FocusEvent, type KeyboardEvent, type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../api/client";
 import { ErrorText } from "./ErrorText";
@@ -99,6 +99,16 @@ export function InlineField<T>({ value, onSave, saveOn = "commit", equals = Obje
     if (!failure && latest.current && equals(latest.current.value, next)) setDraft(null);
     return failure === null;
   }
+
+  // A refetch that brings the very value the draft holds (a save that timed out but went through, or the same edit made
+  // elsewhere) settles it, so its error goes and later changes from outside show again.
+  const settle = useEffectEvent((next: T) => {
+    if (!saving.current && latest.current && equals(latest.current.value, next)) {
+      setDraft(null);
+      setOwn(null);
+    }
+  });
+  useEffect(() => settle(value), [value]);
 
   function commit(...given: [T] | []): Promise<boolean> {
     if (given.length === 1) setDraft({ value: given[0] });
