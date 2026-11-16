@@ -146,7 +146,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
           </p>
         )}
         {preview.isSuccess && count > 0 && (
-          <ul aria-label="Values to clear" className="max-h-picker-list overflow-y-auto rounded-control border">
+          <ul aria-label="Values to clear" className="rounded-control border">
             {lost.map((loss) => (
               <li key={loss.id} className="flex justify-between gap-icon-label px-picker-item-x py-picker-item-y text-body">
                 <span className="truncate">{loss.title}</span>
