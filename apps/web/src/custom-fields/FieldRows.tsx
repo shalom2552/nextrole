@@ -13,7 +13,7 @@ import { useListTitle } from "../option-lists/api";
 import { NewFieldSheet } from "./NewFieldSheet";
 import { builtInKindText, customKindText } from "./kind-labels";
 import { errorMessage } from "../api/client";
-import { webKindPart } from "../entities/fields/kinds";
+import { listPart } from "../entities/fields/list-parts";
 import { ErrorText } from "../components/ErrorText";
 import { LoadError } from "../components/LoadError";
 
@@ -70,7 +70,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
               <OpenButton label={field.label} mark={<Mark label="Built-in" tip="Built-in field" icon={LockIcon} />} onClick={() => onOpen(field)}>
                 <span className={kindText}>{builtInKindText(field)}</span>
                 <span aria-hidden className="max-md:hidden" />
-                {webKindPart(field).list ? shownInTable : <span aria-hidden className="max-md:hidden" />}
+                {listPart(field) ? shownInTable : <span aria-hidden className="max-md:hidden" />}
               </OpenButton>
             </li>
           ))}

@@ -93,3 +93,11 @@ export function OptionCell({ field, value, plain }: FieldCellProps<"singleOption
   if (ids.length === 0) return null;
   return plain || !colored ? <OptionText field={field} ids={ids} /> : <OptionBadgeLine field={field} ids={ids} />;
 }
+
+export function RelationCell({ value, related, plain }: FieldCellProps<"relation">) {
+  const records = idsOf(value).flatMap((id) => (related?.[id] ? [related[id]] : []));
+  if (records.length === 0) return null;
+  const joined = records.map((record) => record.title).join(", ");
+  if (plain || records.length === 1) return <span title={joined}>{joined}</span>;
+  return <BadgeLine items={records.map((record) => ({ id: record.id, name: record.title, hex: undefined }))} />;
+}

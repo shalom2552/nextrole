@@ -45,13 +45,14 @@ Every reusable UI piece and design token, with where it lives, so screens reuse 
 | DataTable | `apps/web/src/components/DataTable.tsx` | every list of records: table from `md` (decisions D35), stacked rows below, a row click opens it, empty and error states, toolbar slot for the list toolkit (decisions D35) |
 | EmptyState | `apps/web/src/components/EmptyState.tsx` | every empty, error and not-found message: icon, title, optional sentence, action |
 | Entity pages | `apps/web/src/entities/` | every entity type's list, new and record pages and Delete; generic, never per type (decisions D32) |
-| Field kind parts | `apps/web/src/entities/fields/kinds.ts` | each field kind's control, cell, save timing and width; add a kind here |
+| Field kind parts | `apps/web/src/entities/fields/kinds.ts`, `list-parts.ts` | each field kind's control, save timing and width; its list cell and column width in `list-parts.ts`; add a kind in both |
 | OptionBadge, BadgeLine, ColorDot | `apps/web/src/option-lists/OptionBadge.tsx` | showing an option, any neutral chip, badges on one line with "+N", or a Palette color |
 | OptionListEditor, OptionListDialogView | `apps/web/src/option-lists/OptionListEditor.tsx` | editing any Option list or the Palette, on `useOptionListDraft` and `OptionListRows` (each edit saves at once) |
 | ListsIndex, ListSheet, ListTitleField, NewListDialog | `apps/web/src/option-lists/` | the Lists index at `/fields/lists`; a list opens in `ListSheet`; a user list's name as its sheet's title; New list |
 | OptionPicker | `apps/web/src/option-lists/OptionPicker.tsx` | every option field: popover, or a bottom sheet below `md` outside a dialog; search for 7+ options; "Edit list" row (decisions D13) |
 | PickerSurface, PickerTrigger, PickerSearch, PickerMenu parts | `apps/web/src/components/picker/` | every picker: the box it opens from, popover or phone sheet (`usePickerSheet`), cmdk search as a `LineInput`, list, empty line, Create row, footer action |
 | RelationPicker | `apps/web/src/components/RelationPicker.tsx` | every pick of an existing record, with an optional `Create <type> “q”` row (`onCreate`) |
+| HitRow | `apps/web/src/search/HitRow.tsx` | every record search hit in a picker or the `@` list: icon, title, subtitle |
 | FieldRows | `apps/web/src/custom-fields/FieldRows.tsx` | a record type's fields as one-line rows on Fields & lists, ending with "Add field" (decisions D68) |
 | Field sheets | `apps/web/src/custom-fields/` (`FieldSheet.tsx`, `NewFieldSheet.tsx`, `ConvertView.tsx`, `ChoiceField.tsx`, `ListPicker.tsx`) | a field's settings as `SettingRow`s in a `ResponsiveDialog`, each saved alone; type changes preview loss in `ConvertView` (decisions D68) |
 | SortableRows | `apps/web/src/components/SortableRows.tsx` | every drag-to-reorder list of editor rows (`useSortableRow` gives the row props and handle) |

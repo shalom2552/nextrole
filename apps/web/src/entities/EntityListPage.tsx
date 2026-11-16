@@ -9,7 +9,7 @@ import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
 import { useResolvedType } from "../custom-fields/api";
 import { useEntityList } from "./api";
-import { listedFields } from "./fields/kinds";
+import { listedFields } from "./fields/list-parts";
 import { newLabel, newPath, recordPath } from "./paths";
 
 const noRecords: readonly EntityRecord[] = [];

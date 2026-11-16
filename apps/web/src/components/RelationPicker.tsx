@@ -1,9 +1,7 @@
-import { type EntityRecord, type EntityType, entityTitle, recordSubtitle } from "@jobtracker/shared";
+import { type EntityType, entityTitle } from "@jobtracker/shared";
 import { type ReactElement, useState } from "react";
-import { CommandItem } from "@/components/ui/command";
-import { webKindPart } from "../entities/fields/kinds";
-import { entityIcon } from "../entities/look";
 import { type RecordHit, useRecordSearch } from "../search/api";
+import { HitRow, hitValue } from "../search/HitRow";
 import { inputName } from "./native-input";
 import { PickerSearch } from "./picker/PickerSearch";
 import { PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerList, PickerLoading, pickerItem } from "./picker/PickerMenu";
@@ -53,7 +51,6 @@ function RelationMenu({ types, label, exclude = [], touch, onPick, onCreate, clo
     // Excluded hits count too: their title is taken.
     !allHits.some((hit) => entityTitle(typeOf(hit), hit.record.values).toLowerCase() === typed.toLowerCase());
 
-  const hitValue = (hit: RecordHit) => `${hit.type}:${hit.record.id}`;
   const failed = found.isError && !found.isFetching;
   const values = [...hits.map(hitValue), ...(canCreate ? ["create"] : []), ...(failed ? ["retry"] : [])];
   // Hits arrive after the search changes, so cmdk's own highlight can sit on a row that is gone and Enter does nothing.
@@ -90,35 +87,4 @@ function RelationMenu({ types, label, exclude = [], touch, onPick, onCreate, clo
       </PickerList>
     </PickerCommand>
   );
-}
-
-interface HitRowProps {
-  value: string;
-  type: EntityType;
-  record: EntityRecord;
-  className: string;
-  onSelect: () => void;
-}
-
-export function HitRow({ value, type, record, className, onSelect }: HitRowProps) {
-  const Icon = entityIcon(type);
-  const title = entityTitle(type, record.values);
-  return (
-    <CommandItem value={value} onSelect={onSelect} className={className}>
-      <Icon className="size-icon opacity-menu-icon" aria-hidden />
-      <span className="min-w-0 truncate" title={title}>
-        {title}
-      </span>
-      <span className="min-w-0 flex-1 truncate text-muted-foreground">
-        <Subtitle type={type} record={record} />
-      </span>
-    </CommandItem>
-  );
-}
-
-function Subtitle({ type, record }: { type: EntityType; record: EntityRecord }) {
-  const subtitle = recordSubtitle(type, record.values);
-  const Cell = subtitle && webKindPart(subtitle.field).list?.Cell;
-  if (!subtitle || !Cell) return type.labels.singular;
-  return <Cell field={subtitle.field} value={subtitle.value} plain />;
 }

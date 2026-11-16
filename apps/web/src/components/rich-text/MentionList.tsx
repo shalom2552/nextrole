@@ -6,9 +6,10 @@ import { type Ref, useImperativeHandle, useState } from "react";
 import { Command, CommandList } from "@/components/ui/command";
 import { useBelow } from "../../hooks/use-below";
 import { type RecordHit, useRecordSearch } from "../../search/api";
+import { HitRow, hitValue } from "../../search/HitRow";
 import { pickerItem } from "../picker/PickerMenu";
 import { pageGutter } from "../picker/PickerSurface";
-import { HitRow } from "../RelationPicker";
+
 
 interface MentionListHandle {
   onKeyDown: (event: KeyboardEvent) => boolean;
@@ -22,7 +23,6 @@ interface MentionListProps {
 }
 
 const typeOf = (hit: RecordHit) => linkableTypeOf(hit.type) as EntityType;
-const hitValue = (hit: RecordHit) => `${hit.type}:${hit.record.id}`;
 
 function MentionList({ query, exclude, command, ref }: MentionListProps) {
   const [active, setActive] = useState("");

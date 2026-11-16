@@ -7,10 +7,9 @@ import { AddButton } from "../../components/AddButton";
 import { IconButton } from "../../components/IconButton";
 import { PickerTrigger } from "../../components/picker/PickerTrigger";
 import { RelationPicker } from "../../components/RelationPicker";
-import { BadgeLine, colorStyle } from "../../option-lists/OptionBadge";
+import { colorStyle } from "../../option-lists/OptionBadge";
 import type { RecordHit } from "../../search/api";
 import { recordPath } from "../paths";
-import type { FieldCell } from "./cells";
 import type { FieldControl } from "./controls";
 import { idsOf } from "./equals";
 
@@ -83,12 +82,4 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
       />
     </fieldset>
   );
-};
-
-export const RelationCell: FieldCell<"relation"> = ({ value, related, plain }) => {
-  const records = idsOf(value).flatMap((id) => (related?.[id] ? [related[id]] : []));
-  if (records.length === 0) return null;
-  const joined = records.map((record) => record.title).join(", ");
-  if (plain || records.length === 1) return <span title={joined}>{joined}</span>;
-  return <BadgeLine items={records.map((record) => ({ id: record.id, name: record.title, hex: undefined }))} />;
 };
