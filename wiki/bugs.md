@@ -301,3 +301,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: `useUndoableMutation` awaited the refetch, and its retries, before the save counted as done.
 - Fix: the refetch runs on unawaited once the answer is in the cache (`apps/web/src/undo/undo.tsx`).
+
+## B61 Undoing a field or option change while a record was being saved answered "busy" instead of saying why it could not undo
+Date: 2026-11-16 · Status: fixed
+- Cause: undo locked its own rows by foreign-key depth, so Contacts (which reference nothing) came before the field definitions and options that record writes and option saves lock first: a deadlock.
+- Fix: undo takes every lock in the app's one lock order (`lockOrder`, `apps/api/src/db/lock-order.ts`; `lockRows`, `apps/api/src/journal/journal.ts`).

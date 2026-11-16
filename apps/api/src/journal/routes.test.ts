@@ -1,5 +1,6 @@
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
 const otherDefaults = {
   reduceMotion: "system",
@@ -96,4 +97,48 @@ test("undoing an unknown change is not found", async () => {
   const response = await testApp.app.inject({ method: "POST", url: "/api/changes/nope/undo" });
 
   expect(response.statusCode).toBe(404);
+});
+
+const inject = (method: "POST" | "PATCH" | "PUT", url: string, payload?: object) => testApp.app.inject({ method, url, payload });
+
+// Each race holds what a write takes first, lets the undo wait on it, then takes what that write takes next. An undo
+// that locked the later row first is a deadlock, answered "busy" (503) instead of the refusal.
+test("undoing a field change while a record edit holds the fields waits its turn and is refused, not busy", async () => {
+  const age = (await inject("POST", "/api/custom-fields", { entityType: "contacts", label: "Age", kind: "text" })).json().data.id as string;
+  const amit = (await inject("POST", "/api/entities/contacts", { name: "Amit", [age]: "5" })).json().data.id as string;
+  const changed = await inject("PATCH", `/api/custom-fields/${age}`, { kind: "number", lost: [] });
+  expect(changed.statusCode, changed.body).toBe(200);
+
+  const response = await whileHeld(
+    testApp.database.db,
+    async (tx) => {
+      await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
+      await tx.execute(sql`SELECT id FROM custom_field_definitions WHERE entity_type = 'contacts' FOR SHARE`);
+    },
+    () => inject("POST", `/api/changes/${changed.json().change.id}/undo`),
+    (tx) => tx.execute(sql`UPDATE contacts SET name = 'Amit L' WHERE id = ${amit}`),
+  );
+
+  expect(response.statusCode, response.body).toBe(409);
+});
+
+test("undoing an option save while another save holds the options waits its turn and is refused, not busy", async () => {
+  const place = (await inject("POST", "/api/custom-fields", { entityType: "contacts", label: "Place", kind: "list", list: "locations" })).json().data.id as string;
+  const rome = (await inject("POST", "/api/option-lists/locations", { name: "Rome" })).json().data;
+  const oslo = (await inject("POST", "/api/option-lists/locations", { name: "Oslo" })).json().data;
+  const amit = (await inject("POST", "/api/entities/contacts", { name: "Amit", [place]: rome.id })).json().data.id as string;
+  const saved = await inject("PUT", "/api/option-lists/locations", { options: [oslo], deleted: [rome.id], replacements: { [rome.id]: oslo.id } });
+  expect(saved.statusCode, saved.body).toBe(200);
+
+  const response = await whileHeld(
+    testApp.database.db,
+    async (tx) => {
+      await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
+      await tx.execute(sql`SELECT id FROM locations FOR UPDATE`);
+    },
+    () => inject("POST", `/api/changes/${saved.json().change.id}/undo`),
+    (tx) => tx.execute(sql`UPDATE contacts SET name = 'Amit L' WHERE id = ${amit}`),
+  );
+
+  expect(response.statusCode, response.body).toBe(409);
 });

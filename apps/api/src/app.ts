@@ -11,8 +11,11 @@ import { optionListRoutes } from "./option-lists/routes.js";
 import { createOptionListStore, type OptionListRegistration } from "./option-lists/store.js";
 import { palette } from "./option-lists/palette.js";
 import { createUserListStore } from "./option-lists/user-lists.js";
+import { userListOptions, userLists as userListTable } from "./option-lists/user-tables.js";
 import { customFieldRoutes } from "./custom-fields/routes.js";
 import { createCustomFieldStore } from "./custom-fields/store.js";
+import { customFieldDefinitions } from "./custom-fields/table.js";
+import { lockOrder } from "./db/lock-order.js";
 import { createReferences } from "./db/references.js";
 import { entityRegistrations } from "./entities/parts.js";
 import { entityRoutes } from "./entities/routes.js";
@@ -55,7 +58,14 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
 
   const settings = createSettingsStore(database.db);
   const relations = createRelations(parts.entities);
-  const journal = createJournal(database.db, { tables: parts.tables, named: relations.named });
+  const lockRank = lockOrder({
+    definitions: customFieldDefinitions,
+    userLists: userListTable,
+    palette,
+    options: [...parts.optionLists.map(({ table }) => table).filter((table) => table !== palette), userListOptions],
+    records: parts.entities.map(({ table }) => table),
+  });
+  const journal = createJournal(database.db, { tables: parts.tables, named: relations.named, lockRank });
   const references = createReferences(parts.tables);
   const optionLists = parts.optionLists.map((registration) => createOptionListStore(registration, { palette, references, entities: parts.entities }));
   const userLists = createUserListStore({ palette, references, entities: parts.entities });

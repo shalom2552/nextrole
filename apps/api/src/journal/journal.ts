@@ -4,6 +4,7 @@ import type { SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import { pgErrorCode, pgErrors } from "../db/errors.js";
+import type { LockRank } from "../db/lock-order.js";
 import { changeIdSetting, errorCodes, undoChangeIdSetting, unjournaledSetting } from "./install.js";
 import { changeRows, changes } from "./tables.js";
 
@@ -36,6 +37,8 @@ export type NamedRows = (
 export interface JournalOptions {
   tables: readonly PgTable[];
   named?: NamedRows;
+  // The app's lock order; without it, undo locks by table name, then id.
+  lockRank?: LockRank;
 }
 
 type ChangeRow = typeof changeRows.$inferSelect;
@@ -96,6 +99,8 @@ function foreignKeyRanks(tables: readonly PgTable[]): Map<string, number> {
   return ranks;
 }
 
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 function netChanges(rows: readonly ChangeRow[]): RowChange[] {
   const byRow = new Map<string, RowChange>();
   for (const row of rows) {
@@ -107,7 +112,7 @@ function netChanges(rows: readonly ChangeRow[]): RowChange[] {
   return [...byRow.values()];
 }
 
-export function createJournal(db: JournalDb, { tables, named }: JournalOptions): Journal {
+export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0 }: JournalOptions): Journal {
   const tablesByName = new Map(tables.map((table) => [getTableConfig(table).name, table]));
   const ranks = foreignKeyRanks(tables);
   const rankOf = (row: RowChange) => ranks.get(row.tableName) ?? 0;
@@ -139,21 +144,18 @@ export function createJournal(db: JournalDb, { tables, named }: JournalOptions):
     return result.rows[0]?.same === true;
   }
 
-  // Takes the rows the change's rows will point at, before the change's own rows: the lock order every write follows
-  // (a row before the rows that name it). Writing a row takes a key share on what it names; taken after the row's own
-  // lock, that waits on an option save holding its options, which in turn waits on the row to move it: a deadlock.
-  // Relation values name records with no foreign key, so they are held here too, or a delete could land meanwhile and
-  // the undo would put back a value naming a record that is gone. One already gone refuses the undo.
-  async function holdTargets(tx: JournalTx, net: readonly RowChange[], to: Side) {
+  // Locks the change's own rows and what they will point at, all in the lock order every write follows, so an undo
+  // never holds a later lock while it waits on an earlier one: a deadlock (503) with the write holding it. What they
+  // point at is held with a key share: a foreign key target, or a record a relation value names (no foreign key holds
+  // those, so a delete could land meanwhile and the undo would put back a value naming a record that is gone). A row
+  // gone, or changed since, refuses the undo.
+  async function lockRows(tx: JournalTx, net: readonly RowChange[], to: Side) {
     const own = new Set(net.map((row) => `${row.tableName}:${row.rowId}`));
-    const wanted = new Map<string, { table: PgTable; column: string; ids: Set<string> }>();
-    const want = (table: PgTable, column: string, id: unknown) => {
-      const parent = getTableConfig(table).name;
-      if (typeof id !== "string" || own.has(`${parent}:${id}`)) return;
-      const key = `${parent}.${column}`;
-      const entry = wanted.get(key) ?? { table, column, ids: new Set<string>() };
-      entry.ids.add(id);
-      wanted.set(key, entry);
+    const held = new Map<string, { tableName: string; column: string; id: string }>();
+    const hold = (table: PgTable, column: string, id: unknown) => {
+      const tableName = getTableConfig(table).name;
+      if (typeof id !== "string" || own.has(`${tableName}:${id}`)) return;
+      held.set(`${tableName}.${column}:${id}`, { tableName, column, id });
     };
     for (const row of net) {
       const state = row[to];
@@ -164,22 +166,26 @@ export function createJournal(db: JournalDb, { tables, named }: JournalOptions):
         const [column] = columns;
         const [target] = foreignColumns;
         if (columns.length !== 1 || !column || !target) continue;
-        want(foreignTable, target.name, (state as Record<string, unknown>)[column.name]);
+        hold(foreignTable, target.name, (state as Record<string, unknown>)[column.name]);
       }
     }
     const states = net.map((row) => ({ tableName: row.tableName, rowId: row.rowId, state: row[to] as Record<string, unknown> | null }));
     for (const { tableName, ids } of (await named?.(tx, states)) ?? []) {
       const target = tablesByName.get(tableName);
-      if (target) for (const id of ids) want(target, "id", id);
+      if (target) for (const id of ids) hold(target, "id", id);
     }
-    const byRank = [...wanted.values()].toSorted(
-      (a, b) => (ranks.get(getTableConfig(a.table).name) ?? 0) - (ranks.get(getTableConfig(b.table).name) ?? 0),
-    );
-    for (const { table, column, ids } of byRank) {
-      const name = sql.identifier(getTableConfig(table).name);
-      const key = sql.identifier(column);
-      const held = await tx.execute(sql`SELECT 1 FROM ${name} WHERE ${key} IN (${sql.join([...ids].sort().map((id) => sql`${id}`), sql`, `)}) ORDER BY ${key} FOR KEY SHARE`);
-      if (held.rows.length < ids.size) throw new UndoConflict("Something it points at was deleted since.");
+
+    const locks = [
+      ...[...held.values()].map((target) => ({ ...target, rank: lockRank(target.tableName, true), row: undefined })),
+      ...net.map((row) => ({ tableName: row.tableName, column: "id", id: row.rowId, rank: lockRank(row.tableName, false), row })),
+    ].toSorted((a, b) => a.rank - b.rank || compare(a.tableName, b.tableName) || compare(a.id, b.id));
+    for (const { tableName, column, id, row } of locks) {
+      if (row) {
+        if (!(await isStill(tx, row, opposite[to]))) throw new UndoConflict("Something it changed was changed again since.");
+        continue;
+      }
+      const found = await tx.execute(sql`SELECT 1 FROM ${sql.identifier(tableName)} WHERE ${sql.identifier(column)} = ${id} FOR KEY SHARE`);
+      if (found.rows.length === 0) throw new UndoConflict("Something it points at was deleted since.");
     }
   }
 
@@ -217,12 +223,7 @@ export function createJournal(db: JournalDb, { tables, named }: JournalOptions):
 
     const rows = await tx.select().from(changeRows).where(eq(changeRows.changeId, change.id)).orderBy(asc(changeRows.seq));
     const net = netChanges(rows);
-    await holdTargets(tx, net, to);
-    for (const row of net.toSorted((a, b) => rankOf(a) - rankOf(b))) {
-      if (!(await isStill(tx, row, opposite[to]))) {
-        throw new UndoConflict("Something it changed was changed again since.");
-      }
-    }
+    await lockRows(tx, net, to);
 
     await setLocal(tx, undoChangeIdSetting, change.id);
     await writeRows(tx, net, to);

@@ -1,0 +1,26 @@
+import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
+
+// Where a row lock comes in the lock order every write follows (docs/agents/development.md "Lock order"); lower comes
+// first. `held` is a key share on a row the write points at, as opposed to the row it writes: the records relation
+// values name come before the records' own rows. Within one rank, locks go by table name, then id.
+export type LockRank = (tableName: string, held: boolean) => number;
+
+export interface LockTiers {
+  definitions: PgTable;
+  userLists: PgTable;
+  palette: PgTable;
+  options: readonly PgTable[];
+  records: readonly PgTable[];
+}
+
+export function lockOrder({ definitions, userLists, palette, options, records }: LockTiers): LockRank {
+  const names = (tables: readonly PgTable[]) => new Set(tables.map((table) => getTableConfig(table).name));
+  const tiers = [names([definitions]), names([userLists]), names([palette]), names(options)];
+  const recordNames = names(records);
+  return (tableName, held) => {
+    const tier = tiers.findIndex((tables) => tables.has(tableName));
+    if (tier !== -1) return tier;
+    if (recordNames.has(tableName)) return tiers.length + (held ? 0 : 1);
+    return tiers.length + 2;
+  };
+}
