@@ -109,7 +109,8 @@ export function EntityRecordView({
       onSave={onSave}
     />
   );
-  const fact = (field: FieldDefinition, placeholder = webKindPart(field).placeholder ?? field.label) => (
+  // The facts line shows no labels, so an empty fact reads as its label ("Email", "Phone"), not a format.
+  const fact = (field: FieldDefinition, placeholder = field.label) => (
     <RecordFact key={field.key} label={field.label} htmlFor={fieldControlId(idPrefix, field)} typed={webKindPart(field).saveOn === "commit"}>
       {inline(field, placeholder)}
     </RecordFact>
