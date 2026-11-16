@@ -1,4 +1,4 @@
-import { type SelectSetting, settingDefinitions } from "@jobtracker/shared";
+import { type SelectSetting, settingDefinitions } from "@nextrole/shared";
 import { useEffect } from "react";
 import { useSettings } from "./api";
 

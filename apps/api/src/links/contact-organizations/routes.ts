@@ -8,7 +8,7 @@ import {
   parseLinkCreate,
   parseLinkPatch,
   quote,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../../db/database.js";
 import { foreignKeyName } from "../../db/errors.js";

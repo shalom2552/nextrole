@@ -1,4 +1,4 @@
-import { type SavedView, viewNameLimit } from "@jobtracker/shared";
+import { type SavedView, viewNameLimit } from "@nextrole/shared";
 import { CopyPlusIcon, Trash2Icon } from "lucide-react";
 import { type ReactElement, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";

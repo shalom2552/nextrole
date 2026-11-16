@@ -1,6 +1,6 @@
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
-import type { EntityType, FieldDefinition } from "@jobtracker/shared";
+import type { EntityType, FieldDefinition } from "@nextrole/shared";
 import { ChevronRightIcon, Columns3Icon, LockIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { IconMark } from "../components/IconMark";

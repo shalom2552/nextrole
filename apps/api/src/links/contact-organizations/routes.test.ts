@@ -1,4 +1,4 @@
-import { type ContactOrganizationLinkRow, type ContactOrganizationLinkWithSides, type EntityRecord, linkRowOn, type Option } from "@jobtracker/shared";
+import { type ContactOrganizationLinkRow, type ContactOrganizationLinkWithSides, type EntityRecord, linkRowOn, type Option } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, organizations } from "../../db/schema.js";

@@ -1,4 +1,4 @@
-import type { ListGroup, ListSort, SortDirection } from "@jobtracker/shared";
+import type { ListGroup, ListSort, SortDirection } from "@nextrole/shared";
 import { type ColumnDef, type RowData, tableFeatures, useTable } from "@tanstack/react-table";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon, type LucideIcon } from "lucide-react";

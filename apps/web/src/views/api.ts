@@ -1,4 +1,4 @@
-import type { EntityType, SavedView, SavedViewDraft, SavedViewPatch, Written } from "@jobtracker/shared";
+import type { EntityType, SavedView, SavedViewDraft, SavedViewPatch, Written } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";

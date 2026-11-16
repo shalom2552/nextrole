@@ -1,4 +1,4 @@
-import type { EntityRecord, Option } from "@jobtracker/shared";
+import type { EntityRecord, Option } from "@nextrole/shared";
 import { eq, sql } from "drizzle-orm";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";

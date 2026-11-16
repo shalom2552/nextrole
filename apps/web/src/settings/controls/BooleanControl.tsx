@@ -1,4 +1,4 @@
-import type { BooleanSetting } from "@jobtracker/shared";
+import type { BooleanSetting } from "@nextrole/shared";
 import { Switch } from "@/components/ui/switch";
 import type { ControlProps } from "./types";
 

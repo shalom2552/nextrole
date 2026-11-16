@@ -1,4 +1,4 @@
-import type { Option } from "@jobtracker/shared";
+import type { Option } from "@nextrole/shared";
 import { useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { ListIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";

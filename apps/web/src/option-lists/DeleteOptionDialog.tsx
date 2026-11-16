@@ -1,4 +1,4 @@
-import { type OptionListDefinition, usageText } from "@jobtracker/shared";
+import { type OptionListDefinition, usageText } from "@nextrole/shared";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";

@@ -4,7 +4,7 @@ import {
   parseFieldValue,
   type RelatedRecord,
   type RichTextDoc,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { type ChangeEvent, type ReactElement, useRef, useState } from "react";

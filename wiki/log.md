@@ -135,3 +135,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - bugs B90 to B92; gotchas: phone tap areas in an `overflow-x-auto` box, `z-10` ties with sticky bars (two older bullets merged to stay at cap).
 - ui-catalog: `SegmentedScroller`, `--spacing-segment-touch` (was `--spacing-view-tab-touch`).
 - Checked by script and screenshots at 360, 412 and 1440 wide; not on a device.
+
+## [2026-11-16] work | renamed the app JobTracker to NextRole
+- Code, packages (`@nextrole/*`), compose project, volumes, Tailscale host and GitHub repo (`shalom2552/nextrole`) renamed; journal error codes now `NR001`/`NR002`. `docs/design/` left as is: it is the design, not the app. (user)
+- Old test data, volumes and backups deleted, not moved: the data was test data. (user)

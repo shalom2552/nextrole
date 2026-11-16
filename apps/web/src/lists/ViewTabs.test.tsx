@@ -1,4 +1,4 @@
-import type { SavedView } from "@jobtracker/shared";
+import type { SavedView } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { toast } from "sonner";

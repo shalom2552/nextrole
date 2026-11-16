@@ -6,7 +6,7 @@ import {
   type UserOptionListDraft,
   type UserOptionListPatch,
   userListDefinition,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import type { References } from "../db/references.js";

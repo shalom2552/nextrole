@@ -12,7 +12,7 @@ import {
   type OptionListParts,
   type OptionListRef,
   seedOptionNames,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { and, asc, eq, max, type SQL, sql } from "drizzle-orm";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
 import { updateChanged } from "../db/update.js";

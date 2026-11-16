@@ -1,4 +1,4 @@
-import { parseRichText, type RichText } from "@jobtracker/shared";
+import { parseRichText, type RichText } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { pgTable, text } from "drizzle-orm/pg-core";

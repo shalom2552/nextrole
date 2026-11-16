@@ -1,4 +1,4 @@
-import { type DateFilterOp, dateFilterOps, type FilterOf } from "@jobtracker/shared";
+import { type DateFilterOp, dateFilterOps, type FilterOf } from "@nextrole/shared";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { inputName } from "../../components/native-input";

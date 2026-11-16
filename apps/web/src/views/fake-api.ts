@@ -10,7 +10,7 @@ import {
   viewGone,
   viewNameTaken,
   viewNameTakenAtField,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
 

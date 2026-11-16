@@ -1,1 +1,1 @@
-export const appName = "JobTracker";
+export const appName = "NextRole";

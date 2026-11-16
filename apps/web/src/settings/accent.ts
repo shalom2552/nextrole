@@ -1,4 +1,4 @@
-import { settingDefinitions, type Swatch, type SwatchSetting } from "@jobtracker/shared";
+import { settingDefinitions, type Swatch, type SwatchSetting } from "@nextrole/shared";
 import { useEffect } from "react";
 import { documentTheme } from "../theme";
 import { useSettings } from "./api";

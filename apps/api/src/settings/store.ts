@@ -1,4 +1,4 @@
-import { type Settings, type SettingsPatch, settingDefinitions } from "@jobtracker/shared";
+import { type Settings, type SettingsPatch, settingDefinitions } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/database.js";
 import { settings } from "../db/schema.js";

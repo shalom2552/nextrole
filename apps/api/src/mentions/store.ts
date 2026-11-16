@@ -1,4 +1,4 @@
-import { entityTitle, type MentionedBy } from "@jobtracker/shared";
+import { entityTitle, type MentionedBy } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import type { EntityStore } from "../entities/store.js";
 import type { JournalDb } from "../journal/journal.js";

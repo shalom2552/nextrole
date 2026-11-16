@@ -1,4 +1,4 @@
-import { defineOptionList, defineSettings, type Option } from "@jobtracker/shared";
+import { defineOptionList, defineSettings, type Option } from "@nextrole/shared";
 import { asc, eq, sql } from "drizzle-orm";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";

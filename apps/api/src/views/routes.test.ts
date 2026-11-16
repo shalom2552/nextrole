@@ -1,4 +1,4 @@
-import { contactType, defaultListState, listStateLimits, organizationType, viewNameLimit, viewNameTaken, viewNameTakenAtField } from "@jobtracker/shared";
+import { contactType, defaultListState, listStateLimits, organizationType, viewNameLimit, viewNameTaken, viewNameTakenAtField } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { customFieldDefinitions } from "../custom-fields/table.js";
 import { journaledTables } from "../db/journaled-tables.js";

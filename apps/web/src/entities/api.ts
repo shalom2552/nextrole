@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, type EntityValues, entityTitle, type Written } from "@jobtracker/shared";
+import { type EntityRecord, type EntityType, type EntityValues, entityTitle, type Written } from "@nextrole/shared";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";

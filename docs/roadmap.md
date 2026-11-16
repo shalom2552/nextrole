@@ -1,6 +1,6 @@
 # Roadmap
 
-Human-readable progress tracker. Each ticket is a GitHub issue on [shalom2552/job-tracker](https://github.com/shalom2552/job-tracker/issues). Checked boxes are closed issues.
+Human-readable progress tracker. Each ticket is a GitHub issue on [shalom2552/nextrole](https://github.com/shalom2552/nextrole/issues). Checked boxes are closed issues.
 
 > [!NOTE]
 > Agents: when you close a ticket, check its box here and commit the change.

@@ -1,4 +1,4 @@
-import { maxListTitleLength, type OptionListRef } from "@jobtracker/shared";
+import { maxListTitleLength, type OptionListRef } from "@nextrole/shared";
 import { InlineField } from "../components/InlineField";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";

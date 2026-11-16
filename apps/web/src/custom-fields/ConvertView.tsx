@@ -1,4 +1,4 @@
-import { customFieldKindLabels, type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxListTitleLength, customFieldSettingLabels } from "@jobtracker/shared";
+import { customFieldKindLabels, type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxListTitleLength, customFieldSettingLabels } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";

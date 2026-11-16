@@ -10,7 +10,7 @@ import {
   optionListDefinition,
   type ResolvedEntityType,
   userListDefinition,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { useMemo, useState } from "react";
 import { allLoaded, type LoadingQuery } from "../api/query-client";
 import { useResolvedType } from "../custom-fields/api";

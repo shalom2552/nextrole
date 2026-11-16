@@ -1,4 +1,4 @@
-import type { EntityType, FieldOfKind, OptionListParts } from "@jobtracker/shared";
+import type { EntityType, FieldOfKind, OptionListParts } from "@nextrole/shared";
 import { jsonb, type PgColumn, type PgTable, pgTable, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, foreignKeyIndexes, snakeCase } from "../db/columns.js";
 import { type ApiOptionListPart, builtInOptions } from "../option-lists/parts.js";

@@ -1,4 +1,4 @@
-import { somethingWentWrong } from "@jobtracker/shared";
+import { somethingWentWrong } from "@nextrole/shared";
 import { TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";

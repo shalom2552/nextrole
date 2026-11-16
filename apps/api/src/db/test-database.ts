@@ -10,7 +10,7 @@ export interface TestDatabase {
 
 export async function createTestDatabase(): Promise<TestDatabase> {
   const adminConfig = databaseConfigFromEnv();
-  const config: DatabaseConfig = { ...adminConfig, database: `jobtracker_test_${randomUUID().replaceAll("-", "")}` };
+  const config: DatabaseConfig = { ...adminConfig, database: `nextrole_test_${randomUUID().replaceAll("-", "")}` };
   const admin = new pg.Client(adminConfig);
   await admin.connect();
   await admin.query(`CREATE DATABASE ${config.database}`);

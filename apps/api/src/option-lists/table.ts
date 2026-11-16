@@ -1,4 +1,4 @@
-import type { OptionListDefinition } from "@jobtracker/shared";
+import type { OptionListDefinition } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { integer, type PgColumn, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, foreignKeyIndexes } from "../db/columns.js";

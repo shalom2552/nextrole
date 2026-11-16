@@ -1,4 +1,4 @@
-import type { SettingKind, SettingOfKind } from "@jobtracker/shared";
+import type { SettingKind, SettingOfKind } from "@nextrole/shared";
 import type { ReactElement } from "react";
 import type { InlineSaveOn } from "../../components/InlineField";
 import type { SettingRowLayout } from "../../components/SettingRow";

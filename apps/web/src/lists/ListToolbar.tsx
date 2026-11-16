@@ -1,4 +1,4 @@
-import type { EntityLabels } from "@jobtracker/shared";
+import type { EntityLabels } from "@nextrole/shared";
 import { PlusIcon } from "lucide-react";
 import type { Ref } from "react";
 import { type Action, Actions } from "../components/Actions";

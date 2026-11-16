@@ -6,17 +6,17 @@ The host has only Docker. Node, npm and every dependency live in the containers.
 
 On a fresh clone, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a random value. Without it, compose stops with a missing `.env` error.
 
-`./start` creates the external volumes `jobtracker_db_data` (decisions D6) and `jobtracker_tailscale_state` (decisions D4) if missing, runs `docker compose up -d`, then prints the Tailscale login link while the node needs one, and the app's tailnet address once it is up. The login is a human step, once per state volume. The tailnet needs MagicDNS and HTTPS certificates enabled.
+`./start` creates the external volumes `nextrole_db_data` (decisions D6) and `nextrole_tailscale_state` (decisions D4) if missing, runs `docker compose up -d`, then prints the Tailscale login link while the node needs one, and the app's tailnet address once it is up. The login is a human step, once per state volume. The tailnet needs MagicDNS and HTTPS certificates enabled.
 
 ## Services
 
 `compose.yaml`:
 
-- `db`: PostgreSQL, data in the external `jobtracker_db_data` volume (decisions D6). Not published to the host. Credentials come from `.env` (template `.env.example`); compose passes them to `deps` and `api` as `PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`.
+- `db`: PostgreSQL, data in the external `nextrole_db_data` volume (decisions D6). Not published to the host. Credentials come from `.env` (template `.env.example`); compose passes them to `deps` and `api` as `PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`.
 - `deps`: runs `npm install` into the `node_modules` volume, then exits. `api` and `web` wait for it, so a changed lockfile is picked up on every `docker compose up`. Waits for `db`, so commands run through it can reach the database.
 - `api`: Fastify, `tsx watch`. Applies pending migrations, then listens. Not published to the host; health check at `/api/health` through `web` reports the database too (503 when down).
 - `web`: Vite, published on `127.0.0.1`, proxies `/api` to `api`.
-- `tailscale`: official `tailscale/tailscale` sidecar (decisions D4). Joins the tailnet as `jobtracker` and serves `https://jobtracker.<tailnet>.ts.net` to `web` through the declarative serve config `tailscale_serve` in `compose.yaml` (tailnet only, no Funnel). State in the external `jobtracker_tailscale_state` volume. Kernel networking (`/dev/net/tun`, `NET_ADMIN`). Check: `docker compose exec tailscale tailscale serve status`.
+- `tailscale`: official `tailscale/tailscale` sidecar (decisions D4). Joins the tailnet as `nextrole` and serves `https://nextrole.<tailnet>.ts.net` to `web` through the declarative serve config `tailscale_serve` in `compose.yaml` (tailnet only, no Funnel). State in the external `nextrole_tailscale_state` volume. Kernel networking (`/dev/net/tun`, `NET_ADMIN`). Check: `docker compose exec tailscale tailscale serve status`.
 - `browser`: Playwright's official image, on demand only (compose profile `tools`, never started by `up` or `./start`). See "Browser checks".
 - `backup`: `prodrigestivill/postgres-backup-local`, scheduled `pg_dump` of the whole database to `BACKUP_DIR` (default `./backups`, gitignored), with daily, weekly and monthly retention (decisions D7). Runs as uid 1000 so dumps are owned by the host user. Restore steps: README, "Restore". Run a backup now: `docker compose exec backup /backup.sh`.
 
@@ -31,11 +31,11 @@ Run through the `deps` service:
 ```sh
 docker compose run --rm deps npm run check
 docker compose run --rm deps npm run typecheck
-docker compose run --rm deps npm install <pkg> -w @jobtracker/api
-docker compose run --rm deps npm install -D <pkg> -w @jobtracker/web
+docker compose run --rm deps npm install <pkg> -w @nextrole/api
+docker compose run --rm deps npm install -D <pkg> -w @nextrole/web
 ```
 
-`check` runs lint (Biome), typecheck and all tests (Vitest), and exits non-zero on any failure. `lint`, `typecheck` and `test` also run alone. One test file: `docker compose run --rm deps npm test -w @jobtracker/web -- src/App.test.tsx`.
+`check` runs lint (Biome), typecheck and all tests (Vitest), and exits non-zero on any failure. `lint`, `typecheck` and `test` also run alone. One test file: `docker compose run --rm deps npm test -w @nextrole/web -- src/App.test.tsx`.
 
 One test file running for minutes usually means a render loop, not a slow test. Stop the stuck container with `docker ps -q --filter name=deps-run | xargs -r docker stop`, then check the page in the live app.
 
@@ -56,7 +56,7 @@ docker compose run --rm browser node .browser/<script>.mjs
 
 Browser checks act on the live app and its real data. Undo only changes the script itself made (one Ctrl+Z per save it made, or the toast's Undo); Ctrl+Z beyond that undoes the user's own changes. The app is at `http://web:5173` from inside `browser`. Put scripts and screenshots in `.browser/` (gitignored); scripts there can `import { chromium, devices } from "playwright"`. Starts `web` if it is not running. The first run pulls a large image.
 
-To click through the app yourself, use the Playwright MCP servers in `.mcp.json`: `playwright-phone` (Pixel 7, touch) for phone checks, `playwright` for desktop (resize to 1440x900). Open `http://web:5173`; `127.0.0.1` and `localhost` reach the browser's own container, not the app. They need `web` running (`./start`) and join the `jobtracker_default` network. Same real-data and Undo rules as above.
+To click through the app yourself, use the Playwright MCP servers in `.mcp.json`: `playwright-phone` (Pixel 7, touch) for phone checks, `playwright` for desktop (resize to 1440x900). Open `http://web:5173`; `127.0.0.1` and `localhost` reach the browser's own container, not the app. They need `web` running (`./start`) and join the `nextrole_default` network. Same real-data and Undo rules as above.
 
 Working practice with those tools:
 
@@ -89,7 +89,7 @@ api POST /api/changes/undo-latest '{}'
 
 ## Entity types
 
-- One registry describes every entity type (decisions D11): `entityTypes` in `packages/shared/src/registry.ts`, each entry made with `defineEntityType`. `@jobtracker/shared` is TypeScript source, no build step; api and web import it directly.
+- One registry describes every entity type (decisions D11): `entityTypes` in `packages/shared/src/registry.ts`, each entry made with `defineEntityType`. `@nextrole/shared` is TypeScript source, no build step; api and web import it directly.
 - Each app adds its part per type as `EntityParts<Part>`: `apiEntityParts` in `apps/api/src/entities/parts.ts` (its tables, from `entityTables`), `webEntityParts` in `apps/web/src/entities/parts.tsx` (its icon, for the nav and the record header). A type missing a part fails typecheck.
 - Everything else is generic, read from the registry fields (decisions D32): validation, columns, api, list, record and new pages.
 - Add a type: its entry in `packages/shared/src/entities/` and `entityTypes`, with `recordPage` saying which fields sit on the record page's facts line (the first is also the record's subtitle in the record picker) and which is the notes box (the rest go to Details in its panel); its option lists (see "Option lists"); `entityTables(type, apiOptionListParts)` in `apiEntityParts`; its table, and each multi option link table (`.link(key)`) exported from `schema.ts` (a test fails otherwise); its icon in `webEntityParts`; then `db:generate`.
@@ -169,7 +169,7 @@ Every change is undoable (decisions D15, D24). Code: `apps/api/src/journal/`.
 - `database.migrate()` applies migrations, then `installJournal` puts the generic `journal_row` trigger on every table in `journaledTables` (`apps/api/src/db/journaled-tables.ts`: all of `schema.ts` except `changes` and `change_rows`). A new table is journaled with no extra step; it must spread `baseColumns()` (the trigger reads `id`).
 - Api writes go through `journal.record(label, (tx) => ...)`: one transaction, one change, one undo step, whatever it touches (cascades, bulk). The label is the toast text. It returns `Written<T>` (`{ data, change }`, `packages/shared/src/changes.ts`); the route returns that as is. `change` is null when nothing was written.
 - Lock order: every write takes its locks in this order, skipping what it does not touch: field definitions (and a type's create lock), the user list row, the Palette, options, the records relation values name, the record's own row, then its links. Several rows of one table lock in id order, which no write changes; positions and storage order do: `ORDER BY id` on a locking read, and `inIdOrder` (`apps/api/src/db/lock-order.ts`) in a statement that updates or deletes several rows, which would lock them in the order it scans. Why: an option save holds the options, then moves the records off the ones it deletes; a Palette save holds its colors, then recolors the options; a field change holds the field, then fills its list and rewrites the records. A write that took a later lock first could wait on one of these while holding what it needs next: a deadlock (503). A row the write itself inserts is no lock anyone waits on, so it may come anywhere (a link that creates its contact by name). Undo and redo follow it by construction: `lockRows` (`journal.ts`) sorts the change's own rows and what they will point at (key share: foreign-key targets, and the records relation values name, `named` on `Relations`, read with the field definitions as the change leaves them) by `lockOrder` (`apps/api/src/db/lock-order.ts`, built in `app.ts`), then table, then id. A target gone since refuses the undo. Custom option values are not held: a deleted option an undo puts back reads as empty. A record delete is the exception: it takes its own row, then its mention rows, then the records whose relation values name it (each table in id order), so its own row comes before rows of a table whose name sorts earlier, which `lockOrder` puts first. A write that holds such a row and then needs the deleted record's (an undo of a change to records of two tables, likely an option list save that moves values in two types' records too) can deadlock with it: 503 "busy, try again", nothing lost, the retry works (wiki `tech-debt`). Only deletes take the `relation_strip` advisory lock, before the row, so two deletes whose records name each other queue instead of each waiting on the other's row.
-- Strict: any other write to a journaled table fails (`JT002`). System writes nobody should undo (a missing default row) use `withoutJournal(db, (tx) => ...)`. Migrations run on their own connection with `jobtracker.unjournaled=on`, so they may seed rows. By hand in psql: `SET jobtracker.unjournaled = on;` first.
+- Strict: any other write to a journaled table fails (`NR002`). System writes nobody should undo (a missing default row) use `withoutJournal(db, (tx) => ...)`. Migrations run on their own connection with `nextrole.unjournaled=on`, so they may seed rows. By hand in psql: `SET nextrole.unjournaled = on;` first.
 - Undo: `POST /api/changes/:id/undo` and `POST /api/changes/undo-latest` (200 `{ undone }`, 404 or 409 with `message`). Redo: `POST /api/changes/redo-latest` (200 `{ redone }`), the last change undone with no change made after its undo; it writes the after state back under the same checks. Refused when a row changed since, when undoing would touch rows outside the change, or when other rows still reference what it would delete. Changes older than 24 hours (`retentionHours` in `journal.ts`) cannot be undone and are dropped on the next change; an undo locks its change's row before anything else, so that cleanup skips a row an undo holds instead of waiting on it.
 - Web: every write uses `useUndoableMutation` (`apps/web/src/undo/undo.tsx`), which shows the change's toast (a value saved in place passes `toastLabel: () => null`: it shows itself); `undoable` adds its Undo button (deletes, archives, bulk changes, field changes that rewrite values; `wiki/ui.md` "Toasts"). `UndoProvider` (in `App.tsx`) binds Ctrl+Z (undo) and Ctrl+Shift+Z (redo) outside text fields and refetches every query after an undo; an undo answers no data, so a query on screen whose refetch fails then loads afresh and one off screen is dropped, and nothing keeps showing what the undo took back.
 
@@ -222,7 +222,7 @@ docker compose start api
 Seed made-up data (about 15 Organizations, 20 Contacts, links with Roles, notes with mentions, custom fields of every kind):
 
 ```sh
-docker compose run --rm deps npm run db:seed -w @jobtracker/api
+docker compose run --rm deps npm run db:seed -w @nextrole/api
 ```
 
 `apps/api/src/seed/seed.ts` calls the running `api` over HTTP (`SEED_API_URL`, default `http://api:3000`), so validation and the change journal apply. It refuses to run when any Organization or Contact exists. A run that fails midway leaves partial data: reset, then seed again.
@@ -232,7 +232,7 @@ docker compose run --rm deps npm run db:seed -w @jobtracker/api
 Drizzle. Schema in `apps/api/src/db/schema.ts`, SQL migrations in `apps/api/drizzle/`. Every table spreads `baseColumns()` from `apps/api/src/db/columns.ts` (decisions D12). After a schema change:
 
 ```sh
-docker compose run --rm deps npm run db:generate -w @jobtracker/api
+docker compose run --rm deps npm run db:generate -w @nextrole/api
 ```
 
 Every foreign key column gets an index (`foreignKeyIndexes`, `apps/api/src/db/columns.ts`); `apps/api/src/db/schema.test.ts` fails otherwise. The same test fails while the schema differs from the newest snapshot in `apps/api/drizzle/meta/`, that is, while `db:generate` has something to write.

@@ -1,4 +1,4 @@
-import { type CustomFieldKind, customFieldKindLabels, type EntityType, type FieldDefinition, maxCustomFieldLabelLength, customFieldSettingLabels } from "@jobtracker/shared";
+import { type CustomFieldKind, customFieldKindLabels, type EntityType, type FieldDefinition, maxCustomFieldLabelLength, customFieldSettingLabels } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, LockIcon, Trash2Icon } from "lucide-react";
 import { useId, useState } from "react";

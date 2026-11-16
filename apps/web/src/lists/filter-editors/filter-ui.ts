@@ -1,4 +1,4 @@
-import type { FilterType, ListContext, ListField, ListFilter } from "@jobtracker/shared";
+import type { FilterType, ListContext, ListField, ListFilter } from "@nextrole/shared";
 import { checkboxFilter } from "./CheckboxFilter";
 import { dateFilter } from "./DateFilter";
 import type { FilterUi } from "./filter-change";

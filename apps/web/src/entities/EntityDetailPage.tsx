@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, entityTitle } from "@jobtracker/shared";
+import { type EntityRecord, type EntityType, entityTitle } from "@nextrole/shared";
 import { Link, useParams } from "@tanstack/react-router";
 import { FileQuestionIcon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";

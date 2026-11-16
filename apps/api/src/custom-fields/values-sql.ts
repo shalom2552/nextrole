@@ -1,4 +1,4 @@
-import { emptyValues } from "@jobtracker/shared";
+import { emptyValues } from "@nextrole/shared";
 import { type SQL, sql } from "drizzle-orm";
 
 // SQL on custom values. A record's `custom` JSONB holds each field's value under the field's id: one option or record

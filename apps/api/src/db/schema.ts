@@ -1,4 +1,4 @@
-import { settingDefinitions } from "@jobtracker/shared";
+import { settingDefinitions } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { pgTable, uniqueIndex } from "drizzle-orm/pg-core";
 import { apiEntityParts } from "../entities/parts.js";

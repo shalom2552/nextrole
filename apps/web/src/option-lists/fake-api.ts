@@ -1,4 +1,4 @@
-import { changeLabel, listName, listTitleTaken, optionNameTaken, type Option, type OptionListDefinition, type OptionListSave, type UserOptionList, userListDefinition } from "@jobtracker/shared";
+import { changeLabel, listName, listTitleTaken, optionNameTaken, type Option, type OptionListDefinition, type OptionListSave, type UserOptionList, userListDefinition } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 
 export function testId(n: number): string {

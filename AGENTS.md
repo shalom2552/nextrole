@@ -47,7 +47,7 @@ The host has only Docker. Run every `npm`, `npx`, `node` and `tsc` command insid
 
 ### Issue tracker
 
-GitHub Issues on shalom2552/job-tracker, via `gh`. See `docs/agents/issue-tracker.md`.
+GitHub Issues on shalom2552/nextrole, via `gh`. See `docs/agents/issue-tracker.md`.
 
 "Next ticket" means the first unchecked entry in `docs/roadmap.md` whose GitHub blockers are all closed. Never pick by issue number.
 

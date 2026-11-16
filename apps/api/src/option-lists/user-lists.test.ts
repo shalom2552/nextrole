@@ -1,4 +1,4 @@
-import type { Option, UserOptionList } from "@jobtracker/shared";
+import type { Option, UserOptionList } from "@nextrole/shared";
 import { eq, } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { customFieldDefinitions, organizations, userListOptions, userLists } from "../db/schema.js";

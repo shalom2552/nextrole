@@ -1,4 +1,4 @@
-import { maxListTitleLength, parseListTitle } from "@jobtracker/shared";
+import { maxListTitleLength, parseListTitle } from "@nextrole/shared";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LineInput } from "../components/LineInput";

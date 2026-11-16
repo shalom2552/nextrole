@@ -1,4 +1,4 @@
-import { type ChangeSummary, moveLabel, type Written } from "@jobtracker/shared";
+import { type ChangeSummary, moveLabel, type Written } from "@nextrole/shared";
 import { type QueryClient, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { type ExternalToast, toast } from "sonner";

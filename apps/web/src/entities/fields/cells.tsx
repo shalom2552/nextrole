@@ -1,4 +1,4 @@
-import type { DeclaredFieldKind, FieldOfKind, RelatedRecord } from "@jobtracker/shared";
+import type { DeclaredFieldKind, FieldOfKind, RelatedRecord } from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";

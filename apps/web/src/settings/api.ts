@@ -1,4 +1,4 @@
-import type { Settings, SettingsPatch, Written } from "@jobtracker/shared";
+import type { Settings, SettingsPatch, Written } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "../api/client";
 import { useUndoableMutation } from "../undo/undo";

@@ -7,7 +7,7 @@ import {
   type OptionListDefinition,
   type OptionListSave,
   usageText,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { and, asc, count, eq, getTableName, inArray, max, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";

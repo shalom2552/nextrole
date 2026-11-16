@@ -7,7 +7,7 @@ import type {
   SettingKind,
   SettingOfKind,
   SwatchSetting,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { boolean, integer, text } from "drizzle-orm/pg-core";
 import { snakeCase } from "../db/columns.js";
 

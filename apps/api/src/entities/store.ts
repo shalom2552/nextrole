@@ -8,8 +8,8 @@ import type {
   ResolvedEntityType,
   RelatedRecord,
   ResolvedField,
-} from "@jobtracker/shared";
-import { emptyFieldValue, isEmptyValue, isUuid, mentionTargets, parseFieldValue, resolveEntityType, type RichTextDoc } from "@jobtracker/shared";
+} from "@nextrole/shared";
+import { emptyFieldValue, isEmptyValue, isUuid, mentionTargets, parseFieldValue, resolveEntityType, type RichTextDoc } from "@nextrole/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import { merged } from "../custom-fields/values-sql.js";

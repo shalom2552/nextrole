@@ -3,10 +3,10 @@ import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import type { JournalDb } from "./journal.js";
 import { journalTables } from "./tables.js";
 
-export const changeIdSetting = "jobtracker.change_id";
-export const undoChangeIdSetting = "jobtracker.undo_change_id";
-export const unjournaledSetting = "jobtracker.unjournaled";
-export const errorCodes = { undoOutsideChange: "JT001", writeOutsideChange: "JT002" } as const;
+export const changeIdSetting = "nextrole.change_id";
+export const undoChangeIdSetting = "nextrole.undo_change_id";
+export const unjournaledSetting = "nextrole.unjournaled";
+export const errorCodes = { undoOutsideChange: "NR001", writeOutsideChange: "NR002" } as const;
 
 const journalFunction = "journal_row";
 

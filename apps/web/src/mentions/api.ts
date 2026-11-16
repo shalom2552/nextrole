@@ -1,4 +1,4 @@
-import type { MentionedBy } from "@jobtracker/shared";
+import type { MentionedBy } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "../api/client";
 import { entitiesKey } from "../api/keys";

@@ -1,4 +1,4 @@
-import { customFieldKinds, entityTypes } from "@jobtracker/shared";
+import { customFieldKinds, entityTypes } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { boolean, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, foreignKeyIndexes, oneOf } from "../db/columns.js";

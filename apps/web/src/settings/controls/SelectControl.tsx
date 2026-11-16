@@ -1,4 +1,4 @@
-import type { SelectSetting } from "@jobtracker/shared";
+import type { SelectSetting } from "@nextrole/shared";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SegmentedControl } from "../../components/SegmentedControl";
 import type { ControlProps } from "./types";

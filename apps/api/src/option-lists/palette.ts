@@ -1,4 +1,4 @@
-import { paletteList } from "@jobtracker/shared";
+import { paletteList } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { check, pgTable, text } from "drizzle-orm/pg-core";
 import { optionColumns, optionNameIndex, optionTableName } from "./table.js";

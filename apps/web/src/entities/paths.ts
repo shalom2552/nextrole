@@ -1,4 +1,4 @@
-import type { EntityType } from "@jobtracker/shared";
+import type { EntityType } from "@nextrole/shared";
 import type { PageParent } from "../components/Page";
 
 export function listPath(type: EntityType): string {

@@ -1,4 +1,4 @@
-import type { SwatchSetting } from "@jobtracker/shared";
+import type { SwatchSetting } from "@nextrole/shared";
 import { RadioGroup } from "radix-ui";
 import type { CSSProperties } from "react";
 import { swatchColor } from "../accent";

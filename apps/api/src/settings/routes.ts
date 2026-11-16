@@ -1,4 +1,4 @@
-import { changeLabel, parseSettingsPatch, type SettingKey, settingDefinitions } from "@jobtracker/shared";
+import { changeLabel, parseSettingsPatch, type SettingKey, settingDefinitions } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import type { Journal } from "../journal/journal.js";
 import type { SettingsStore } from "./store.js";

@@ -1,4 +1,4 @@
-import { columnFields, isDefaultColumns, type ListField, type ListState, toggleColumn, visibleFields } from "@jobtracker/shared";
+import { columnFields, isDefaultColumns, type ListField, type ListState, toggleColumn, visibleFields } from "@nextrole/shared";
 import { RotateCcwIcon } from "lucide-react";
 import { useId, useRef } from "react";
 import { Checkbox } from "@/components/ui/checkbox";

@@ -4,7 +4,7 @@ import {
   type SettingDefinitions,
   type SettingsOf,
   type SettingsPatchOf,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import type { ReactElement } from "react";
 import { FieldGroup } from "@/components/ui/field";
 import { InlineField } from "../components/InlineField";

@@ -1,4 +1,4 @@
-import type { Option, OptionListDefinition } from "@jobtracker/shared";
+import type { Option, OptionListDefinition } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { useState } from "react";
 import { CommandItem } from "@/components/ui/command";

@@ -1,4 +1,4 @@
-import type { EntityType } from "@jobtracker/shared";
+import type { EntityType } from "@nextrole/shared";
 import { Page } from "../components/Page";
 import { EntityList } from "../lists/EntityList";
 

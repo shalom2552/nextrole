@@ -83,11 +83,11 @@ test("a page without a parent shows the title alone", async () => {
 test("the document title follows the page: title, then its parent, then the app", async () => {
   const router = renderPages("/things");
   await screen.findByRole("heading", { level: 1, name: "Things" });
-  expect(document.title).toBe("Things - JobTracker");
+  expect(document.title).toBe("Things - NextRole");
 
   await router.navigate({ to: "/things/1" });
   await screen.findByRole("heading", { level: 1, name: "Thing one" });
-  expect(document.title).toBe("Thing one - Things - JobTracker");
+  expect(document.title).toBe("Thing one - Things - NextRole");
 });
 
 function Thing({ queryFn }: { queryFn: () => Promise<string> }) {

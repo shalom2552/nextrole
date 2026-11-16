@@ -1,4 +1,4 @@
-import { contactType, organizationType } from "@jobtracker/shared";
+import { contactType, organizationType } from "@nextrole/shared";
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { PgTable } from "drizzle-orm/pg-core";
 import type { Database } from "./db/database.js";

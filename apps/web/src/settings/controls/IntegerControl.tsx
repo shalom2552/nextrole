@@ -1,4 +1,4 @@
-import type { IntegerSetting } from "@jobtracker/shared";
+import type { IntegerSetting } from "@nextrole/shared";
 import { useState } from "react";
 import { LineInput } from "../../components/LineInput";
 import { nativeInput } from "../../components/native-input";

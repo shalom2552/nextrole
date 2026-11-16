@@ -1,4 +1,4 @@
-import { type EntityParts, type EntityType, entityTypes } from "@jobtracker/shared";
+import { type EntityParts, type EntityType, entityTypes } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { LinkedRecordsSection } from "../links/LinkedRecordsSection";
 import type { NavItem, PageRoute } from "../shell/nav";

@@ -14,7 +14,7 @@ import {
   recordSubtitle,
   rolesList,
   sortLinks,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { updateChanged } from "../../db/update.js";
 import { type EntityStore, OptionGone, RecordGone } from "../../entities/store.js";

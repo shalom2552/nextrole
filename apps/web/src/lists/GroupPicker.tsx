@@ -1,4 +1,4 @@
-import type { ListField, ListState } from "@jobtracker/shared";
+import type { ListField, ListState } from "@nextrole/shared";
 import { CheckList } from "./CheckList";
 import type { PanelPickerProps } from "./list-controls";
 

@@ -15,7 +15,7 @@ import {
   parseCustomFieldCreate,
   parseCustomFieldPatch,
   pickRecordType,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
 import { Refusal, refusingViolations } from "../errors.js";

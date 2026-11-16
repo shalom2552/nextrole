@@ -1,4 +1,4 @@
-import type { EntityType } from "@jobtracker/shared";
+import type { EntityType } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { EntityAvatar } from "../entities/look";

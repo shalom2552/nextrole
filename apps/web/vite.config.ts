@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 
-const appName = "JobTracker";
+const appName = "NextRole";
 const appBackground = "#0a0a0a";
 
 function requireEnv(name: string): string {

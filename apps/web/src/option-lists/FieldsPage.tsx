@@ -1,4 +1,4 @@
-import { type EntityType, entityTypes, paletteList } from "@jobtracker/shared";
+import { type EntityType, entityTypes, paletteList } from "@nextrole/shared";
 import { useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { ListIcon, type LucideIcon, PaletteIcon, SlidersHorizontalIcon } from "lucide-react";
 import type { ReactElement } from "react";

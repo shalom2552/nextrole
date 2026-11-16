@@ -1,4 +1,4 @@
-import { applyListState, visibleFields, type EntityRecord, type EntityType, entityTitle, type ListContext, type ListField, type ResolvedEntityType } from "@jobtracker/shared";
+import { applyListState, visibleFields, type EntityRecord, type EntityType, entityTitle, type ListContext, type ListField, type ResolvedEntityType } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon, SearchXIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useRef } from "react";

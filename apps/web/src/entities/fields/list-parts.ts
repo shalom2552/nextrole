@@ -1,4 +1,4 @@
-import type { DeclaredFieldKind, FieldDefinition } from "@jobtracker/shared";
+import type { DeclaredFieldKind, FieldDefinition } from "@nextrole/shared";
 import { CheckboxCell, ContactCell, DateCell, type FieldCell, NumberCell, OptionCell, RelationCell, TextCell, UrlCell } from "./cells";
 
 // How each kind shows in a list column, or null where it has none. Kept apart from the kinds' controls: record hit

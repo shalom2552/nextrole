@@ -1,4 +1,4 @@
-import { asSaved, type EntityType, type SavedView } from "@jobtracker/shared";
+import { asSaved, type EntityType, type SavedView } from "@nextrole/shared";
 import { useCallback, useMemo } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import { useCreateView, useDeleteView, useUpdateView } from "../views/api";

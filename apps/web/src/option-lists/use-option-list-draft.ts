@@ -1,4 +1,4 @@
-import { type Option, type OptionListDefinition, type OptionListSave, parseOptionListSave, parseOptionName } from "@jobtracker/shared";
+import { type Option, type OptionListDefinition, type OptionListSave, parseOptionListSave, parseOptionName } from "@nextrole/shared";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import { useQueryClient } from "@tanstack/react-query";

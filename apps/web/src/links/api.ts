@@ -10,7 +10,7 @@ import {
   linkRowOn,
   linkSides,
   type Written,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { dropRow, patchRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";

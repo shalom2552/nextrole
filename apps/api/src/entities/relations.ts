@@ -1,4 +1,4 @@
-import { type CustomFieldDefinition, type EntitySlug, isRecord } from "@jobtracker/shared";
+import { type CustomFieldDefinition, type EntitySlug, isRecord } from "@nextrole/shared";
 import { asc, inArray, sql } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";

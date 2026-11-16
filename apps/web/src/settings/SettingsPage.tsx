@@ -1,4 +1,4 @@
-import { settingDefinitions } from "@jobtracker/shared";
+import { settingDefinitions } from "@nextrole/shared";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Page, PageSection } from "../components/Page";
 import { useSettings, useUpdateSettings } from "./api";

@@ -1,4 +1,4 @@
-import type { FilterOf, FilterType, ListField, ListFilter } from "@jobtracker/shared";
+import type { FilterOf, FilterType, ListField, ListFilter } from "@nextrole/shared";
 import { FunnelIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";

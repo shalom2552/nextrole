@@ -1,4 +1,4 @@
-import type { EntityParts, EntitySlug, EntityType } from "@jobtracker/shared";
+import type { EntityParts, EntitySlug, EntityType } from "@nextrole/shared";
 import { Building2, type LucideIcon, Users } from "lucide-react";
 
 interface EntityLook {

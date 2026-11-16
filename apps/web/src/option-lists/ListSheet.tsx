@@ -1,4 +1,4 @@
-import { entityTypes, isBuiltInList, type OptionListRef } from "@jobtracker/shared";
+import { entityTypes, isBuiltInList, type OptionListRef } from "@nextrole/shared";
 import { LockIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";

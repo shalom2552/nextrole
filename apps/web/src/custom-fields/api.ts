@@ -7,7 +7,7 @@ import {
   type ResolvedEntityType,
   resolveEntityType,
   type Written,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { dropRow, putRow } from "../api/cache";

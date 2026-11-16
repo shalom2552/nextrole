@@ -1,4 +1,4 @@
-import { changeLabel, type CustomFieldDefinition, isBuiltInList, type CustomFieldDraft, type CustomFieldLoss, type UserOptionList } from "@jobtracker/shared";
+import { changeLabel, type CustomFieldDefinition, isBuiltInList, type CustomFieldDraft, type CustomFieldLoss, type UserOptionList } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
 import type { CustomFieldListing } from "./api";

@@ -1,4 +1,4 @@
-import { entityTypes } from "@jobtracker/shared";
+import { entityTypes } from "@nextrole/shared";
 import { index, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, oneOf } from "../db/columns.js";
 

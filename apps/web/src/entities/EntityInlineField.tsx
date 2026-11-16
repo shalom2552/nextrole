@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, type FieldDefinition, parseEntityValues } from "@jobtracker/shared";
+import { type EntityRecord, type EntityType, type FieldDefinition, parseEntityValues } from "@nextrole/shared";
 import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
 import { recordCopyPrefix, useUpdateEntity } from "./api";

@@ -1,4 +1,4 @@
-import { somethingWentWrong } from "@jobtracker/shared";
+import { somethingWentWrong } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "./app.js";
@@ -109,7 +109,7 @@ test("same-origin writes and writes with no fetch metadata reach the route", asy
 });
 
 test("with no fetch metadata, a write whose Origin is the app's own host reaches the route", async () => {
-  const response = await undoLatest({ host: "jobtracker.example", origin: "https://jobtracker.example" });
+  const response = await undoLatest({ host: "nextrole.example", origin: "https://nextrole.example" });
 
   expect(response.statusCode).toBe(404);
 });
@@ -121,7 +121,7 @@ test("with no fetch metadata, the port is part of the origin: the app's own pass
 
 test("with no fetch metadata, a write from another origin is refused", async () => {
   for (const origin of ["https://evil.example", "null"]) {
-    expect((await undoLatest({ host: "jobtracker.example", origin })).statusCode).toBe(403);
+    expect((await undoLatest({ host: "nextrole.example", origin })).statusCode).toBe(403);
   }
 });
 

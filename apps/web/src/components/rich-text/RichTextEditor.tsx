@@ -1,4 +1,4 @@
-import { type RichTextDoc, richTextExtensions } from "@jobtracker/shared";
+import { type RichTextDoc, richTextExtensions } from "@nextrole/shared";
 import type Mention from "@tiptap/extension-mention";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";

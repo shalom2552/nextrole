@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { settingDefinitions } from "@jobtracker/shared";
+import { settingDefinitions } from "@nextrole/shared";
 import { App } from "../App";
 import { settingsLayout } from "./layout";
 

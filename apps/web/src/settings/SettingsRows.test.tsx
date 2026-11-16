@@ -1,4 +1,4 @@
-import { defineSettings } from "@jobtracker/shared";
+import { defineSettings } from "@nextrole/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";

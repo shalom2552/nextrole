@@ -1,4 +1,4 @@
-import { isNewList, type ListChoice, customFieldSettingLabels } from "@jobtracker/shared";
+import { isNewList, type ListChoice, customFieldSettingLabels } from "@nextrole/shared";
 import { useMemo } from "react";
 import { useListChoices } from "../option-lists/api";
 import { ChoiceField } from "./ChoiceField";

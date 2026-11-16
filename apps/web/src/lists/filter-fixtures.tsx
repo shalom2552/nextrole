@@ -8,7 +8,7 @@ import {
   listFieldsOf,
   organizationType,
   resolveEntityType,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
 import { type ReactElement, useState } from "react";

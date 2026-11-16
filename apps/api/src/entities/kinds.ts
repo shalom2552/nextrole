@@ -1,4 +1,4 @@
-import type { DeclaredFieldKind, FieldDefinition, FieldOfKind, RichText } from "@jobtracker/shared";
+import type { DeclaredFieldKind, FieldDefinition, FieldOfKind, RichText } from "@nextrole/shared";
 import { ilike, type SQL, sql } from "drizzle-orm";
 import { boolean, date, doublePrecision, type PgColumn, type PgColumnBuilderBase, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { snakeCase } from "../db/columns.js";

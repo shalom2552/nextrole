@@ -1,4 +1,4 @@
-import { defaultListState, type ListFilter, organizationType } from "@jobtracker/shared";
+import { defaultListState, type ListFilter, organizationType } from "@nextrole/shared";
 import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";

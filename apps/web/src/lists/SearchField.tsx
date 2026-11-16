@@ -1,4 +1,4 @@
-import { listStateLimits } from "@jobtracker/shared";
+import { listStateLimits } from "@nextrole/shared";
 import { SearchIcon, XIcon } from "lucide-react";
 import { type KeyboardEvent, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useBelow } from "../hooks/use-below";

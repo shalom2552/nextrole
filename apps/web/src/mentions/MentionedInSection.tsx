@@ -1,4 +1,4 @@
-import { linkableTypeOf } from "@jobtracker/shared";
+import { linkableTypeOf } from "@nextrole/shared";
 import { loadFailure } from "../api/query-client";
 import { LoadError } from "../components/LoadError";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";

@@ -5,7 +5,7 @@ import {
   type LinkSide,
   organizationType,
   rolesList,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { PencilIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";

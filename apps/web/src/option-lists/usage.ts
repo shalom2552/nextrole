@@ -1,4 +1,4 @@
-import { type EntityType, listUsersOutsideFields } from "@jobtracker/shared";
+import { type EntityType, listUsersOutsideFields } from "@nextrole/shared";
 import type { CustomFieldListing } from "../custom-fields/api";
 import { fieldPath } from "./paths";
 

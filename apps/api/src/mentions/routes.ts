@@ -1,4 +1,4 @@
-import { isUuid } from "@jobtracker/shared";
+import { isUuid } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { queryOf } from "../query.js";

@@ -1,4 +1,4 @@
-import type { RichText, RichTextDoc } from "@jobtracker/shared";
+import type { RichText, RichTextDoc } from "@nextrole/shared";
 import { jsonb, text } from "drizzle-orm/pg-core";
 import { snakeCase } from "../db/columns.js";
 

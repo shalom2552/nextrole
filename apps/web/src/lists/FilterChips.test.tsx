@@ -1,4 +1,4 @@
-import type { ListFilter } from "@jobtracker/shared";
+import type { ListFilter } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { FilterChips } from "./FilterChips";

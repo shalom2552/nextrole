@@ -1,4 +1,4 @@
-import { contactKindsList, locationsList, type OptionListParts, optionLists, organizationKindsList, rolesList } from "@jobtracker/shared";
+import { contactKindsList, locationsList, type OptionListParts, optionLists, organizationKindsList, rolesList } from "@nextrole/shared";
 import { and, asc, eq, inArray, type SQL } from "drizzle-orm";
 import type { JournalTx } from "../journal/journal.js";
 import type { OptionListRegistration, OptionTable } from "./store.js";

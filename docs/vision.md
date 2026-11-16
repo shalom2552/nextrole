@@ -1,8 +1,8 @@
-# JobTracker: product vision
+# NextRole: product vision
 
 Living document. It sets the initial direction, not requirements or implementation. Anything undecided is listed under [Open questions](#open-questions). Domain terms are defined in [the glossary](../wiki/glossary.md).
 
-JobTracker is a working name.
+NextRole is the product name.
 
 ## Purpose
 
@@ -135,7 +135,6 @@ Later: push notifications; read-only sharing (for example with a career coach); 
 
 ## Open questions
 
-- **Name.** JobTracker for now.
 - **Auth.** Needed only if the app is ever reachable outside the tailnet.
 - **Importing Interactions** from Gmail or LinkedIn messages.
 - **Data model details** for Phases 2 to 5: designed and approved per phase, per [engineering](../wiki/engineering.md). Phase 1 is settled in [decisions D11 to D19](../wiki/decisions.md); stack and deployment in D4, backups in D7.

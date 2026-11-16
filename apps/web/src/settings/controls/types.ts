@@ -1,4 +1,4 @@
-import type { SettingDefinition, SettingValue } from "@jobtracker/shared";
+import type { SettingDefinition, SettingValue } from "@nextrole/shared";
 
 export interface ControlProps<D extends SettingDefinition> {
   id: string;

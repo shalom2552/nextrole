@@ -1,4 +1,4 @@
-import { type FieldErrors, somethingWentWrong } from "@jobtracker/shared";
+import { type FieldErrors, somethingWentWrong } from "@nextrole/shared";
 
 // Status 0: the request got no answer from the api (offline, unreachable, timed out).
 export class ApiError extends Error {

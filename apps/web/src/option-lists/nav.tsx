@@ -1,6 +1,6 @@
 import { SlidersHorizontalIcon } from "lucide-react";
 import type { NavItem, PageRoute } from "../shell/nav";
-import { type EntityType, entityTypes } from "@jobtracker/shared";
+import { type EntityType, entityTypes } from "@nextrole/shared";
 import { FieldsPage, type FieldsSection, fieldsSections, TypeFieldsPage } from "./FieldsPage";
 import { fieldsBasePath, fieldsPagePath, fieldsSectionPath, listsSlug } from "./paths";
 

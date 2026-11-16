@@ -1,4 +1,4 @@
-import type { OptionListDefinition } from "@jobtracker/shared";
+import type { OptionListDefinition } from "@nextrole/shared";
 import { DialogViewBody } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
 import { OptionListRows } from "./OptionListRows";

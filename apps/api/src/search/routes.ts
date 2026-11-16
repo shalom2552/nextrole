@@ -1,4 +1,4 @@
-import { cleanText } from "@jobtracker/shared";
+import { cleanText } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { queryOf } from "../query.js";

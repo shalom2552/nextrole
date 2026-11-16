@@ -1,4 +1,4 @@
-import { entityTypes } from "@jobtracker/shared";
+import { entityTypes } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { journaledTables } from "../db/journaled-tables.js";
 import { entityRegistrations } from "./parts.js";

@@ -1,4 +1,4 @@
-import { contactType, type EntityParts, entityTypes, organizationType } from "@jobtracker/shared";
+import { contactType, type EntityParts, entityTypes, organizationType } from "@nextrole/shared";
 import { apiOptionListParts } from "../option-lists/parts.js";
 import type { EntityRegistration } from "./registration.js";
 import { type EntityTables, entityTables } from "./table.js";

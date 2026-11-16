@@ -1,5 +1,5 @@
 {
-  "name": "@jobtracker/shared",
+  "name": "@nextrole/shared",
   "private": true,
   "type": "module",
   "exports": {

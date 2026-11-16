@@ -61,8 +61,8 @@ function pngSize(bytes: Uint8Array): string {
 test("index.html links a manifest that opens the app standalone", async () => {
   const { manifest } = await fetchManifest();
 
-  expect(manifest.name).toBe("JobTracker");
-  expect(manifest.short_name).toBe("JobTracker");
+  expect(manifest.name).toBe("NextRole");
+  expect(manifest.short_name).toBe("NextRole");
   expect(manifest.start_url).toBe("/");
   expect(manifest.display).toBe("standalone");
 });

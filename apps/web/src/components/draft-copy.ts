@@ -1,4 +1,4 @@
-import { isRecord } from "@jobtracker/shared";
+import { isRecord } from "@nextrole/shared";
 
 // A value still being typed, kept in the browser while its page is hidden. A phone may close a hidden page before the
 // save made as it hid lands (offline, or a body too big for a keepalive request), and the copy brings the value back

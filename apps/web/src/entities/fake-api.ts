@@ -1,4 +1,4 @@
-import { changeLabel, quote, type ContactOrganizationLink, type EntityRecord, type LinkRole, type EntityType, emptyEntityValues, entityTitle, entityTypeOf, entityTypes } from "@jobtracker/shared";
+import { changeLabel, quote, type ContactOrganizationLink, type EntityRecord, type LinkRole, type EntityType, emptyEntityValues, entityTitle, entityTypeOf, entityTypes } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
 

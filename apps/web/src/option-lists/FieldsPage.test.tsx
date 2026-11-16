@@ -1,4 +1,4 @@
-import { locationsList, organizationKindsList, optionLists, paletteList } from "@jobtracker/shared";
+import { locationsList, organizationKindsList, optionLists, paletteList } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";

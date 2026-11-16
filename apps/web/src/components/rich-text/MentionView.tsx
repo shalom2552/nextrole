@@ -1,4 +1,4 @@
-import { type EntityType, entityTitle, linkableTypeOf } from "@jobtracker/shared";
+import { type EntityType, entityTitle, linkableTypeOf } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { type NodeViewProps, NodeViewWrapper } from "@tiptap/react";
 import { useEntityList } from "../../entities/api";

@@ -1,4 +1,4 @@
-import { type Option, organizationKindsList, paletteList } from "@jobtracker/shared";
+import { type Option, organizationKindsList, paletteList } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen } from "@testing-library/react";

@@ -1,4 +1,4 @@
-import { entityTypes, optionLists } from "@jobtracker/shared";
+import { entityTypes, optionLists } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";

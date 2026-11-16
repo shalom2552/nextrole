@@ -1,4 +1,4 @@
-import { type CustomFieldDefinition, type EntityRecord, type FieldDefinition, resolveEntityType } from "@jobtracker/shared";
+import { type CustomFieldDefinition, type EntityRecord, type FieldDefinition, resolveEntityType } from "@nextrole/shared";
 import { and, ilike, or, type SQL, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import { kindPart } from "../entities/kinds.js";

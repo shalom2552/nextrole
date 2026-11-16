@@ -1,4 +1,4 @@
-import { customFieldKindLabels, entityTypeOf, type FieldDefinition, optionLists } from "@jobtracker/shared";
+import { customFieldKindLabels, entityTypeOf, type FieldDefinition, optionLists } from "@nextrole/shared";
 import type { CustomFieldListing } from "./api";
 
 export const listTitles: Record<string, string> = Object.fromEntries(optionLists.map((list) => [list.slug, list.title]));

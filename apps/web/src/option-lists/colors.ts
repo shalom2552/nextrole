@@ -1,4 +1,4 @@
-import type { Option, OptionListDefinition, OptionListRef } from "@jobtracker/shared";
+import type { Option, OptionListDefinition, OptionListRef } from "@nextrole/shared";
 import { useCallback } from "react";
 import { useListDefinitionOf, usePalette } from "./api";
 

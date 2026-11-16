@@ -1,4 +1,4 @@
-import { changeLabel, type EntityRecord, entityTitle, isRecord, isUuid, parseEntityValues, type ResolvedEntityType } from "@jobtracker/shared";
+import { changeLabel, type EntityRecord, entityTitle, isRecord, isUuid, parseEntityValues, type ResolvedEntityType } from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
 import type { Journal } from "../journal/journal.js";

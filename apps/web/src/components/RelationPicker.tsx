@@ -1,4 +1,4 @@
-import { type EntityType, entityTitle } from "@jobtracker/shared";
+import { type EntityType, entityTitle } from "@nextrole/shared";
 import { type ReactElement, useState } from "react";
 import { loadFailure } from "../api/query-client";
 import { type RecordHit, useRecordSearch } from "../search/api";

@@ -1,4 +1,4 @@
-import { type Option, organizationKindsList, paletteList } from "@jobtracker/shared";
+import { type Option, organizationKindsList, paletteList } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "../../api/query-client";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";

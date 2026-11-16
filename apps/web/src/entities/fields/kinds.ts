@@ -1,4 +1,4 @@
-import { type DeclaredFieldKind, type FieldDefinition, parseFieldValue } from "@jobtracker/shared";
+import { type DeclaredFieldKind, type FieldDefinition, parseFieldValue } from "@nextrole/shared";
 import type { InlineSaveOn } from "../../components/InlineField";
 import {
   CheckboxControl,

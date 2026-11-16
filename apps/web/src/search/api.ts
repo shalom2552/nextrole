@@ -1,4 +1,4 @@
-import type { EntityRecord, EntityType } from "@jobtracker/shared";
+import type { EntityRecord, EntityType } from "@nextrole/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api/client";

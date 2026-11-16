@@ -1,4 +1,4 @@
-import type { EntityType } from "@jobtracker/shared";
+import type { EntityType } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { getTableConfig, type PgColumn } from "drizzle-orm/pg-core";
 import type { EntityTables } from "./table.js";

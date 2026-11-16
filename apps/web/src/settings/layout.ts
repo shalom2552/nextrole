@@ -1,4 +1,4 @@
-import type { SettingKey } from "@jobtracker/shared";
+import type { SettingKey } from "@nextrole/shared";
 import { type LucideIcon, PaletteIcon } from "lucide-react";
 
 export interface SettingsSectionLayout {

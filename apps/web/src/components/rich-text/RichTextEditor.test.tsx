@@ -1,4 +1,4 @@
-import { optionLists, type RichTextDoc } from "@jobtracker/shared";
+import { optionLists, type RichTextDoc } from "@nextrole/shared";
 import type { Editor } from "@tiptap/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";

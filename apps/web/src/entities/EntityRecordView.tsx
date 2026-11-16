@@ -1,4 +1,4 @@
-import type { EntityRecord, EntityType, EntityValues, FieldDefinition } from "@jobtracker/shared";
+import type { EntityRecord, EntityType, EntityValues, FieldDefinition } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";

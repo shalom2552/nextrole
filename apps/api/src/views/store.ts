@@ -1,4 +1,4 @@
-import { entityTypeOf, readStoredState, type SavedView, type SavedViewDraft, type SavedViewPatch, viewGone, viewNameTaken, viewNameTakenAtField } from "@jobtracker/shared";
+import { entityTypeOf, readStoredState, type SavedView, type SavedViewDraft, type SavedViewPatch, viewGone, viewNameTaken, viewNameTakenAtField } from "@nextrole/shared";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { updateChanged } from "../db/update.js";
 import { Refusal, type Violations } from "../errors.js";

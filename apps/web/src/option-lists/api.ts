@@ -12,7 +12,7 @@ import {
   type UserOptionListPatch,
   userListDefinition,
   type Written,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { type QueryClient, useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { byTitle, dropRow, putRow } from "../api/cache";

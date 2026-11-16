@@ -1,4 +1,4 @@
-import { entityTypes, organizationType } from "@jobtracker/shared";
+import { entityTypes, organizationType } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { webKindPart } from "./fields/kinds";
 import { recordPageFields } from "./record-page";

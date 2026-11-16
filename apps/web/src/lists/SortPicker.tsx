@@ -1,4 +1,4 @@
-import type { ListField, ListState } from "@jobtracker/shared";
+import type { ListField, ListState } from "@nextrole/shared";
 import { sortDirectionFaces } from "../components/DataTable";
 import { IconButton } from "../components/IconButton";
 import { CheckList } from "./CheckList";

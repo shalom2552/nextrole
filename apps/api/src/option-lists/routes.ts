@@ -9,7 +9,7 @@ import {
   named,
   optionNameTaken,
   parseUserListPatch,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
 import { refusingViolations } from "../errors.js";

@@ -1,4 +1,4 @@
-# JobTracker
+# NextRole
 
 A single-user, self-hosted workspace for running a job search end to end: pipeline, network, documents and the week's plan in one place.
 
@@ -28,12 +28,12 @@ Prints the app's address.
 docker compose down
 ```
 
-> Data persist in `jobtracker_db_data` volume.
+> Data persist in `nextrole_db_data` volume.
 
 ### Sample data
 
 ```sh
-docker compose run --rm deps npm run db:seed -w @jobtracker/api
+docker compose run --rm deps npm run db:seed -w @nextrole/api
 ```
 
 > Only works on an empty database.
@@ -46,10 +46,10 @@ Daily to `./backups`. Location, schedule and retention: `.env.example`.
 
 ```sh
 docker compose down
-docker volume rm jobtracker_db_data
-docker volume create jobtracker_db_data
+docker volume rm nextrole_db_data
+docker volume create nextrole_db_data
 docker compose up -d --wait db
-gunzip -c backups/last/jobtracker-latest.sql.gz | docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+gunzip -c backups/last/nextrole-latest.sql.gz | docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 docker compose up -d
 ```
 

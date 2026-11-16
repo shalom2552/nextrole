@@ -1,4 +1,4 @@
-import type { OptionListDefinition, SettingDefinition } from "@jobtracker/shared";
+import type { OptionListDefinition, SettingDefinition } from "@nextrole/shared";
 import { PaletteIcon, Trash2Icon } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type ReactElement, type Ref, useEffect, useId, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";

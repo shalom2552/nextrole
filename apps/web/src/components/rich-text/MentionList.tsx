@@ -1,4 +1,4 @@
-import { entityTitle, type EntityType, linkableTypeOf, linkableTypes } from "@jobtracker/shared";
+import { entityTitle, type EntityType, linkableTypeOf, linkableTypes } from "@nextrole/shared";
 import type { MentionNodeAttrs } from "@tiptap/extension-mention";
 import type { SuggestionOptions, SuggestionPositionData, SuggestionProps } from "@tiptap/suggestion";
 import { ReactRenderer } from "@tiptap/react";

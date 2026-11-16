@@ -1,4 +1,4 @@
-import type { ListField, ListFilter } from "@jobtracker/shared";
+import type { ListField, ListFilter } from "@nextrole/shared";
 import { XIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";

@@ -1,4 +1,4 @@
-import type { EntityRecord } from "@jobtracker/shared";
+import type { EntityRecord } from "@nextrole/shared";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, customFieldDefinitions, organizations } from "../db/schema.js";

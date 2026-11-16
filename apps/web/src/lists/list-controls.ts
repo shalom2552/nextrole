@@ -1,4 +1,4 @@
-import type { ListContext, ListField, ListState } from "@jobtracker/shared";
+import type { ListContext, ListField, ListState } from "@nextrole/shared";
 import type { ListChange } from "./use-list-state";
 
 // A control that needs more of the list (Filter's option lists) gets it here, not as a prop of its own.

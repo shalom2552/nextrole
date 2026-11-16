@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, entityTitle, recordSubtitle } from "@jobtracker/shared";
+import { type EntityRecord, type EntityType, entityTitle, recordSubtitle } from "@nextrole/shared";
 import { CommandItem } from "@/components/ui/command";
 import { listPart } from "../entities/fields/list-parts";
 import { entityIcon } from "../entities/look";

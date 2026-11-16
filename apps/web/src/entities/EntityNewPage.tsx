@@ -1,4 +1,4 @@
-import { type EntityType, type EntityValues, emptyEntityValues, type FieldErrors, parseEntityValues, type ResolvedEntityType } from "@jobtracker/shared";
+import { type EntityType, type EntityValues, emptyEntityValues, type FieldErrors, parseEntityValues, type ResolvedEntityType } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, type LucideIcon, X } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";

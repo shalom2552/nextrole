@@ -9,7 +9,7 @@ import {
   optionLists,
   type SavedView,
   viewNameTakenAtField,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/core";
@@ -1183,7 +1183,7 @@ test("a record that no longer exists says so and links back to the list", async 
   fireEvent.popState(window);
 
   expect(await screen.findByText("Organization not found")).toBeDefined();
-  expect(document.title).toBe("Organization not found - JobTracker");
+  expect(document.title).toBe("Organization not found - NextRole");
   expect(screen.getByRole("link", { name: "Back to organizations" }).getAttribute("href")).toBe("/organizations");
 });
 

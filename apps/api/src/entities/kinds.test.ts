@@ -1,4 +1,4 @@
-import { defineEntityType } from "@jobtracker/shared";
+import { defineEntityType } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";

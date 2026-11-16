@@ -1,4 +1,4 @@
-import { contactType, defaultListState, organizationType } from "@jobtracker/shared";
+import { contactType, defaultListState, organizationType } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";

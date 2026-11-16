@@ -10,7 +10,7 @@ import {
   type SavedView,
   type SavedViewPatch,
   viewGone,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
 import { refusingViolations } from "../errors.js";

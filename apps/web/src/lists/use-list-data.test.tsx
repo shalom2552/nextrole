@@ -1,4 +1,4 @@
-import { type Option, optionLists, organizationType } from "@jobtracker/shared";
+import { type Option, optionLists, organizationType } from "@nextrole/shared";
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { fakeCustomFieldsApi, testCustomField } from "../custom-fields/fake-api";

@@ -1,4 +1,4 @@
-import { type FieldErrors, somethingWentWrong } from "@jobtracker/shared";
+import { type FieldErrors, somethingWentWrong } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import { busyErrors, pgErrorCode, pgErrorConstraint } from "./db/errors.js";
 

@@ -1,4 +1,4 @@
-import { type ChangeSummary, isUuid, moveLabel, type Written } from "@jobtracker/shared";
+import { type ChangeSummary, isUuid, moveLabel, type Written } from "@nextrole/shared";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, max, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";

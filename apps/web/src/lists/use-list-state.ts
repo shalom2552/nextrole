@@ -8,7 +8,7 @@ import {
   readListSetting,
   resolveListState,
   type SavedView,
-} from "@jobtracker/shared";
+} from "@nextrole/shared";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
 import type { LoadingQuery } from "../api/query-client";

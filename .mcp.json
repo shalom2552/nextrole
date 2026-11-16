@@ -2,13 +2,13 @@
   "mcpServers": {
     "playwright": {
       "command": "docker",
-      "args": ["run", "-i", "--rm", "--init", "--network", "jobtracker_default",
+      "args": ["run", "-i", "--rm", "--init", "--network", "nextrole_default",
                "mcr.microsoft.com/playwright/mcp",
                "--headless", "--browser", "chromium", "--no-sandbox"]
     },
     "playwright-phone": {
       "command": "docker",
-      "args": ["run", "-i", "--rm", "--init", "--network", "jobtracker_default",
+      "args": ["run", "-i", "--rm", "--init", "--network", "nextrole_default",
                "mcr.microsoft.com/playwright/mcp",
                "--headless", "--browser", "chromium", "--no-sandbox",
                "--device", "Pixel 7"]

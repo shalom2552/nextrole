@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, entityTitle, usageText } from "@jobtracker/shared";
+import { type EntityRecord, type EntityType, entityTitle, usageText } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";

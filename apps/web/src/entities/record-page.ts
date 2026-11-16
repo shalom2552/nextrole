@@ -1,4 +1,4 @@
-import type { EntityType, FieldDefinition } from "@jobtracker/shared";
+import type { EntityType, FieldDefinition } from "@nextrole/shared";
 
 interface RecordPageFields {
   name: FieldDefinition;

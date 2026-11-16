@@ -1,4 +1,4 @@
-import type { Written } from "@jobtracker/shared";
+import type { Written } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";

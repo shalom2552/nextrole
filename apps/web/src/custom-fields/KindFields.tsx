@@ -1,4 +1,4 @@
-import { customFieldKindLabels, customFieldKinds, type EntitySlug, type EntityType, linkableTypes, customFieldSettingLabels } from "@jobtracker/shared";
+import { customFieldKindLabels, customFieldKinds, type EntitySlug, type EntityType, linkableTypes, customFieldSettingLabels } from "@nextrole/shared";
 import { useId } from "react";
 import { SettingRow } from "../components/SettingRow";
 import { ChoiceField } from "./ChoiceField";

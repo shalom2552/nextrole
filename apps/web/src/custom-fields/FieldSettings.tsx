@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { isBuiltInList, customFieldSettingLabels } from "@jobtracker/shared";
+import { isBuiltInList, customFieldSettingLabels } from "@nextrole/shared";
 import { Input } from "@/components/ui/input";
 import { InlineField } from "../components/InlineField";
 import { inputName, nativeInput } from "../components/native-input";
