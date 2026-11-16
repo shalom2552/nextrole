@@ -935,11 +935,20 @@ test("a kept value waits for the record read afresh, not for a save's answer put
 });
 
 test("a value kept while its field was of another type is not brought back into the new control", async () => {
-  keptByAnotherPage(website.id, "not a url", "https://acme.com", "text");
-
   await openAcme();
-  await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(`/api/entities/organizations/${acme.id}`, expect.anything()));
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));
+  typeInto("Website", "https://acme.io");
+  hidePage();
+  await closePage();
+  const recordReads = () => api.fetch.mock.calls.filter(([url, init]) => url === `/api/entities/organizations/${acme.id}` && init?.method === "GET").length;
+  const readsBefore = recordReads();
 
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([{ ...website, kind: "text" }, linkedinPage], api.fetch).fetch);
+  render(<App />);
+  await waitFor(() => expect(recordReads()).toBeGreaterThan(readsBefore));
+  await act(async () => {});
+
+  expect(box("Website").value).toBe("https://acme.com");
   expect(screen.queryByRole("alert")).toBeNull();
   expect(api.writes).toEqual([]);
 });
