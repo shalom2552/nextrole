@@ -166,3 +166,52 @@ test("a read that started before a write and answers after it cannot put back wh
   await waitFor(() => expect(refetched).toBe(true));
   expect(screen.getByText("After")).toBeDefined();
 });
+
+function TitleWithOtherSave() {
+  const query = useQuery({ queryKey: ["title"], queryFn: () => apiRequest<string>("/api/title") });
+  const save = useUndoableMutation({
+    mutationFn: () => apiRequest<Written<string>>("/api/other", { method: "PUT" }),
+    cache: () => {},
+    refetch: [["title"]],
+  });
+  return (
+    <>
+      <Loaded query={query} title="Couldn't load the title" loading={<p>Loading</p>}>
+        {(title) => <p>{title}</p>}
+      </Loaded>
+      <button type="button" onClick={() => save.mutate()}>
+        Save
+      </button>
+    </>
+  );
+}
+
+test("a save answered while an undo's refetch is out, whose own refetch then fails, does not bring back what the undo took", async () => {
+  let gets = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/changes/undo-latest") return Response.json({ undone: { id: "change-1", label: "Renamed “Before” to “After”" } });
+      if (init?.method === "PUT") return Response.json({ data: "saved", change: null });
+      gets += 1;
+      if (gets === 1) return Response.json("After");
+      if (gets === 2) return new Promise<Response>(() => {});
+      return Response.json({ message: "The server is busy." }, { status: 500 });
+    }),
+  );
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>
+        <TitleWithOtherSave />
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByText("After");
+
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+  await waitFor(() => expect(gets).toBe(2));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(screen.queryByText("After")).toBeNull();
+});

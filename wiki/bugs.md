@@ -396,3 +396,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: a noun was spliced after a fixed "a"; the web checked duplicate names itself with its own copy of the api's sentence, against "the client checks only what the server cannot".
 - Fix: the prompt says "Choose one"; a duplicate name is refused by the api alone, in its words (`useOptionListDraft`). The web's option list fake now words changes as the api does.
+
+## B80 A save answered during an undo's refetch could bring back what the undo took, if its own refetch failed
+Date: 2026-11-16 · Status: fixed
+- Cause: the save cancels reads in flight, the undo's refetch too, which put back the data from before the undo (bugs B45).
+- Fix: a write that cancelled an undo's refetch resets queries whose own refetch then fails (`refetchAfterWrite`, `apps/web/src/undo/undo.tsx`).

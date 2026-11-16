@@ -34,9 +34,29 @@ export function showErrorToast(error: unknown, fallback: string) {
 // dropped to load when shown. Else a save built on that data would write back what the undo took away.
 async function refetchAfterMove(queryClient: QueryClient) {
   const movedAt = Date.now();
-  await queryClient.invalidateQueries();
+  moving.set(queryClient, (moving.get(queryClient) ?? 0) + 1);
+  try {
+    await queryClient.invalidateQueries();
+  } finally {
+    moving.set(queryClient, (moving.get(queryClient) ?? 1) - 1);
+  }
   queryClient.removeQueries({ type: "inactive" });
-  await queryClient.resetQueries({ predicate: ({ state }) => state.status === "error" && state.errorUpdatedAt >= movedAt });
+  await resetFailedSince(queryClient, movedAt);
+}
+
+// How many undo or redo refetches are out.
+const moving = new WeakMap<QueryClient, number>();
+
+const resetFailedSince = (queryClient: QueryClient, since: number) =>
+  queryClient.resetQueries({ predicate: ({ state }) => state.status === "error" && state.errorUpdatedAt >= since });
+
+// A write cancels the reads in flight under `refetch` before its answer goes in, an undo's refetch too, which puts back
+// what the undo took away. So after a write that did, its own refetch stands in for the undo's: a query on screen whose
+// refetch fails loads afresh.
+async function refetchAfterWrite(queryClient: QueryClient, refetch: readonly QueryKey[] | "all", overMove: boolean) {
+  const refetchedAt = Date.now();
+  await (refetch === "all" ? queryClient.invalidateQueries() : Promise.all(refetch.map((queryKey) => queryClient.invalidateQueries({ queryKey }))));
+  if (overMove) await resetFailedSince(queryClient, refetchedAt);
 }
 
 function useUndo() {
@@ -87,6 +107,7 @@ export function useUndoableMutation<Data, Variables>({
   const mutation = useMutation({
     mutationFn,
     onSuccess: async ({ data, change }, variables) => {
+      const overMove = (moving.get(queryClient) ?? 0) > 0;
       // A read sent before the write and answered after it would put back what the answer replaced.
       await (refetch === "all"
         ? queryClient.cancelQueries()
@@ -120,9 +141,7 @@ export function useUndoableMutation<Data, Variables>({
       await onSuccess?.(data);
       // Not awaited: with the answer in, the write is done, and leaving (which waits for saves) or the next save need
       // not wait for the refetch and its retries.
-      void (refetch === "all"
-        ? queryClient.invalidateQueries()
-        : Promise.all(refetch.map((queryKey) => queryClient.invalidateQueries({ queryKey }))));
+      void refetchAfterWrite(queryClient, refetch, overMove);
     },
     onError: errorToast === undefined ? undefined : (error) => showErrorToast(error, errorToast),
   });
