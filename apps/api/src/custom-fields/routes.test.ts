@@ -359,6 +359,29 @@ test("reordering fields while a record write holds them waits its turn instead o
   expect(response.statusCode, response.body).toBe(200);
 });
 
+// A field delete that cleared its values in the order the table stores them could take a later record first and
+// deadlock with a write that holds an earlier one, as every write locks several records in id order.
+test("deleting a field while a write holds one of its records waits its turn instead of deadlocking", async () => {
+  const motto = await create("organizations", "Motto");
+  const a = await addOrganization("A", { [motto.id]: "a" });
+  const b = await addOrganization("B", { [motto.id]: "b" });
+  const [first, second] = a.id < b.id ? [a, b] : [b, a];
+  // Rewriting the first record stores its row after the second.
+  await withoutJournal(testApp.database.db, (tx) => tx.update(organizations).set({ name: "A2" }).where(eq(organizations.id, first.id)));
+
+  const response = await whileHeld(
+    testApp.database.db,
+    async (tx) => {
+      await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
+      await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, first.id)).for("no key update");
+    },
+    () => inject("DELETE", `/api/custom-fields/${motto.id}`),
+    (tx) => tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, second.id)).for("no key update"),
+  );
+
+  expect(response.statusCode, response.body).toBe(200);
+});
+
 test("preview, delete and patch of a field that is not there are not found", async () => {
   const missing = "0190a1b2-0000-7000-8000-000000000001";
 

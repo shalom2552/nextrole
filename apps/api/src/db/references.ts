@@ -1,5 +1,6 @@
 import { is, SQL, sql } from "drizzle-orm";
 import { getTableConfig, type PgColumn, type PgTable } from "drizzle-orm/pg-core";
+import { inIdOrder } from "./lock-order.js";
 import type { JournalDb } from "../journal/journal.js";
 
 type Executor = Pick<JournalDb, "execute">;
@@ -74,7 +75,7 @@ export function createReferences(tables: readonly PgTable[]): References {
       for (const reference of references(target)) {
         const table = sql.identifier(reference.table);
         const column = sql.identifier(reference.column);
-        await db.execute(sql`UPDATE ${table} SET ${column} = NULL WHERE ${column} = ${id}`);
+        await db.execute(sql`UPDATE ${table} SET ${column} = NULL WHERE ${inIdOrder(table, sql`${column} = ${id}`)}`);
       }
     },
 
@@ -95,12 +96,10 @@ export function createReferences(tables: readonly PgTable[]): References {
         const column = sql.identifier(reference.column);
         for (const others of reference.uniqueWith) {
           const sameKey = others.map((name) => sql` AND kept.${sql.identifier(name)} = moved.${sql.identifier(name)}`);
-          await db.execute(
-            sql`DELETE FROM ${table} AS moved WHERE moved.${column} = ${from}
-                AND EXISTS (SELECT 1 FROM ${table} AS kept WHERE kept.${column} = ${to}${sql.join(sameKey)})`,
-          );
+          const duplicate = sql`moved.${column} = ${from} AND EXISTS (SELECT 1 FROM ${table} AS kept WHERE kept.${column} = ${to}${sql.join(sameKey)})`;
+          await db.execute(sql`DELETE FROM ${table} WHERE ${inIdOrder(sql`${table} AS moved`, duplicate, "update")}`);
         }
-        await db.execute(sql`UPDATE ${table} SET ${column} = ${to} WHERE ${column} = ${from}`);
+        await db.execute(sql`UPDATE ${table} SET ${column} = ${to} WHERE ${inIdOrder(table, sql`${column} = ${from}`)}`);
       }
     },
   };

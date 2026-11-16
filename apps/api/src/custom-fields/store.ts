@@ -14,7 +14,7 @@ import {
   seedOptionNames,
 } from "@jobtracker/shared";
 import { and, asc, eq, max, type SQL, sql } from "drizzle-orm";
-import { compareKeys } from "../db/lock-order.js";
+import { compareKeys, inIdOrder } from "../db/lock-order.js";
 import { updateChanged } from "../db/update.js";
 import { Refusal } from "../errors.js";
 import { type EntityRegistration, recordsTable, registrationOf, titleColumn } from "../entities/registration.js";
@@ -269,7 +269,8 @@ export function createCustomFieldStore(
       const planned = await plan(tx, current, next, timeZone);
       const lost = planned.flatMap(({ id, lost }) => (lost === null ? [] : [{ id, value: lost }]));
       if (!sameLosses(lost, expected)) throw new LossesChanged(lost.length);
-      for (const { id, stored, value } of planned) {
+      // In id order, the order every write locks several records in.
+      for (const { id, stored, value } of planned.toSorted((a, b) => compareKeys(a.id, b.id))) {
         if (JSON.stringify(value) === JSON.stringify(stored)) continue;
         await tx.execute(sql`UPDATE ${target} SET custom = ${value === null ? without(current.id) : withValue(current.id, value)} WHERE id = ${id}`);
       }
@@ -293,7 +294,8 @@ export function createCustomFieldStore(
     async remove(tx, id) {
       const [row] = await tx.delete(table).where(eq(table.id, id)).returning();
       if (!row) throw new CustomFieldGone();
-      await tx.execute(sql`UPDATE ${recordTable(row.entityType)} SET custom = ${without(id)} WHERE ${hasValue(id)}`);
+      const records = recordTable(row.entityType);
+      await tx.execute(sql`UPDATE ${records} SET custom = ${without(id)} WHERE ${inIdOrder(records, hasValue(id))}`);
     },
   };
 }

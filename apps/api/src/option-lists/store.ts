@@ -14,6 +14,7 @@ import { readDefinitions } from "../custom-fields/store.js";
 import { holds, replaced, stripped } from "../custom-fields/values-sql.js";
 import { type EntityRegistration, recordsTable } from "../entities/registration.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
+import { inIdOrder } from "../db/lock-order.js";
 import type { References } from "../db/references.js";
 import { Refusal } from "../errors.js";
 import { optionNameUnique } from "./table.js";
@@ -160,13 +161,13 @@ export function createOptionListStore(
 
   async function moveCustom(tx: JournalTx, from: string, to: string) {
     for (const { field, table: records } of await customFields(tx)) {
-      await tx.execute(sql`UPDATE ${records} SET custom = ${replaced(field.id, from, to)} WHERE ${holds(field.id, from)}`);
+      await tx.execute(sql`UPDATE ${records} SET custom = ${replaced(field.id, from, to)} WHERE ${inIdOrder(records, holds(field.id, from))}`);
     }
   }
 
   async function clearCustom(tx: JournalTx, optionId: string) {
     for (const { field, table: records } of await customFields(tx)) {
-      await tx.execute(sql`UPDATE ${records} SET custom = ${stripped(field.id, optionId)} WHERE ${holds(field.id, optionId)}`);
+      await tx.execute(sql`UPDATE ${records} SET custom = ${stripped(field.id, optionId)} WHERE ${inIdOrder(records, holds(field.id, optionId))}`);
     }
   }
 

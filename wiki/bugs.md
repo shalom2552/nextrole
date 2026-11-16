@@ -326,3 +326,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: a write drops expired changes last, after its own locks, and an undo locks its change's row first.
 - Fix: the cleanup skips a change row an undo holds (`record`, `apps/api/src/journal/journal.ts`).
+
+## B66 Deleting a field, option or record while another write held some of the same records could answer "busy"
+Date: 2026-11-16 · Status: fixed
+- Cause: a bare UPDATE or DELETE of several rows locks them in the order it scans the table, which earlier writes shuffle, not in id order; a field's convert went by record title.
+- Fix: those statements lock their rows through `inIdOrder` first (`apps/api/src/db/lock-order.ts`), and convert writes in id order.

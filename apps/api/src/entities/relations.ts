@@ -4,6 +4,7 @@ import { getTableConfig } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
 import { customFieldDefinitions } from "../custom-fields/table.js";
 import { holds, stripped } from "../custom-fields/values-sql.js";
+import { inIdOrder } from "../db/lock-order.js";
 import type { JournalReader, JournalTx, NamedRows } from "../journal/journal.js";
 import { type EntityRegistration, recordsTable, registrationOf, titleColumn } from "./registration.js";
 
@@ -94,7 +95,7 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
     async strip(tx, fields, id) {
       for (const field of fields) {
         const records = recordsTable(registration(field.entityType));
-        await tx.execute(sql`UPDATE ${records} SET custom = ${stripped(field.id, id)} WHERE ${holds(field.id, id)}`);
+        await tx.execute(sql`UPDATE ${records} SET custom = ${stripped(field.id, id)} WHERE ${inIdOrder(records, holds(field.id, id))}`);
       }
     },
   };
