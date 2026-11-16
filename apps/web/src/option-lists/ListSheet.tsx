@@ -9,7 +9,7 @@ import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog
 import { TitledCard } from "../components/TitledCard";
 import { useDeleteList, useListDefinition } from "./api";
 import { ListTitleField } from "./ListEditView";
-import { OptionListRows } from "./OptionListRows";
+import { OptionsCard } from "./OptionListEditor";
 import { listUsage } from "./usage";
 import { useOptionListDraft } from "./use-option-list-draft";
 import { errorMessage } from "../api/client";
@@ -72,9 +72,7 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
   return (
     <DialogViewBody footer={footer} note={refusal && <ErrorText>{refusal}</ErrorText>}>
       <div className="flex flex-col gap-cards">
-        <TitledCard title="Options" level={3} count={draft.rows.length} flush>
-          <OptionListRows draft={draft} />
-        </TitledCard>
+        <OptionsCard draft={draft} />
         <TitledCard title="Used by" level={3} count={users.length} flush>
           {users.length > 0 ? (
             <LinkRowList rows={users.map((user) => ({ key: `${user.group}/${user.label}`, to: user.to, label: user.label, note: user.group }))} />
