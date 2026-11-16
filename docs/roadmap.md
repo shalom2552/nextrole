@@ -127,8 +127,9 @@ Know what works: weekly output, pipeline conversion, response rates.
 
 ## Phase 7 — Polish
 
-Touch gestures on the phone and a first run that guides an empty workspace.
+Touch gestures on the phone, a first run that guides an empty workspace, and a public demo.
 
 - [ ] #84 Touch drag and long-press menus
 - [ ] #85 Onboarding and empty states
 - [ ] #86 Fill a new Application from a job URL
+- [ ] #89 Static demo on GitHub Pages
