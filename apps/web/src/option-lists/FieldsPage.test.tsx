@@ -214,6 +214,18 @@ test("deleting an option in use asks what replaces it, then deletes it", async (
   });
 });
 
+test("an option one record uses is counted in the singular", async () => {
+  api = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), locations: [] }, { [testPalette[0]?.id as string]: 1 });
+  vi.stubGlobal("fetch", api.fetch);
+  const palette = await openColors();
+
+  fireEvent.click(within(palette).getByRole("button", { name: "Delete Gray" }));
+  const dialog = await screen.findByRole("alertdialog", { name: 'Delete “Gray”?' });
+
+  expect(dialog.textContent).toMatch(/\b1 record\b/);
+  expect(dialog.textContent).not.toMatch(/1 records|records? use it|those records/);
+});
+
 test("deleting an option in use on a list that may be empty can clear it instead", async () => {
   api = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), locations: [] }, { [testPalette[0]?.id as string]: 3 }, true);
   vi.stubGlobal("fetch", api.fetch);
