@@ -2,6 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { useReturnFocus } from "../components/return-focus";
 import { isCurrent, type Nav, type NavItem, phoneNav } from "./nav";
 
 const tabClasses =
@@ -12,6 +13,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const { tabs, more } = phoneNav(nav);
   const close = () => setMoreOpen(false);
+  const focus = useReturnFocus(moreOpen);
 
   return (
     <>
@@ -33,7 +35,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
         </button>
       </nav>
       <Drawer open={moreOpen} onOpenChange={setMoreOpen}>
-        <DrawerContent className="px-more-x pt-more-y pb-more-bottom data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0">
+        <DrawerContent className="px-more-x pt-more-y pb-more-bottom data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onCloseAutoFocus={focus.onCloseAutoFocus}>
           <DrawerTitle className="sr-only">More</DrawerTitle>
           <ul className="mt-more-y grid min-h-0 grid-cols-3 gap-more-gap overflow-y-auto">
             {more.map((item) => (

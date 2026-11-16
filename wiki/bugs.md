@@ -201,3 +201,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: `InlineField` cleared its error only on an edit or a new save.
 - Fix: a refetch bringing the draft's own value settles the draft and its error (commit `e9c5780`).
+
+## B41 Closing a dialog or a confirm dropped keyboard focus to the page
+Date: 2026-11-16 · Status: fixed
+- Cause: Radix dialogs return focus only to their own `Trigger`; ours open from state (a menu item, a row, a page action), so there was none. A menu item that opened one was gone by then too.
+- Fix: `useReturnFocus` (`apps/web/src/components/return-focus.ts`) keeps the opener (a menu item's menu button) and returns to it; `ConfirmDialog`, `ResponsiveDialog` (docked too) and the More sheet use it.

@@ -63,3 +63,6 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - bugs B33 to B40: failed refresh over loaded data, typing lost in sheets on Back, opened offline, dev proxy Host, keepalive saves, empty-looking options, Fastify's words, stale field error. B34 also corrects B26's cause.
 - ui: "Leaving mid-typing" split out of a `(user)` bullet and scoped; "Data stays on screen". ui-catalog: `Loaded`, the shell guard.
 - gotchas: TanStack reconnect defaults, test notification timing, Vite proxy Host.
+
+## [2026-11-16] work | hardening pass: UI polish
+- bugs B41 onward: fixes from the live UI audit.

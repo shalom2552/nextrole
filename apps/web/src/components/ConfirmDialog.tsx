@@ -11,6 +11,7 @@ import {
   AlertDialogMedia,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useReturnFocus } from "./return-focus";
 
 const icons = { delete: Trash2Icon, discard: TriangleAlertIcon };
 
@@ -40,9 +41,10 @@ export function ConfirmDialog({
   children,
 }: ConfirmDialogProps) {
   const Icon = icons[purpose];
+  const focus = useReturnFocus(open);
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && open && onCancel()}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={focus.onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogMedia>
             <Icon />

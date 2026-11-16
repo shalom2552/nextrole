@@ -7,6 +7,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/u
 import { useBelow } from "../hooks/use-below";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { IconButton } from "./IconButton";
+import { useReturnFocus } from "./return-focus";
 import { useSidePanelSlot } from "./Page";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
 
@@ -90,6 +91,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
   const [leaving, setLeaving] = useState<Leaving | null>(null);
   const nextId = useRef(rootId + 1);
   const [wasOpen, setWasOpen] = useState(open);
+  const focus = useReturnFocus(open);
 
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -174,6 +176,12 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
     return () => area.removeEventListener("keydown", closeOnEscape);
   }, [area, viewAction]);
 
+  // A docked panel is no Radix dialog, so nothing hands focus back when it closes.
+  const restoreFocus = focus.restore;
+  useEffect(() => {
+    if (!open && dock && document.activeElement === document.body) restoreFocus();
+  }, [open, dock, restoreFocus]);
+
   const header = (
     <div className="flex min-w-0 flex-1 items-center gap-buttons">
       {pushed.length > 0 && (
@@ -223,7 +231,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
       ) : mobile ? (
         // The keyboard resizes the page (`interactive-widget` in index.html), so the drawer needs no repositioning of its own.
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
-          <DrawerContent aria-describedby={undefined} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog}>
+          <DrawerContent aria-describedby={undefined} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={focus.onCloseAutoFocus}>
             <DrawerHeader className="h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-left">
               {header}
             </DrawerHeader>
@@ -238,6 +246,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
             onEscapeKeyDown={leaveEscapeToField}
             onInteractOutside={keepForToast}
             onOpenAutoFocus={autoFocus ? undefined : focusDialog}
+            onCloseAutoFocus={focus.onCloseAutoFocus}
           >
             <DialogHeader className="h-dialog-head shrink-0 justify-center border-b pl-dialog-x pr-dialog-close">
               {header}
