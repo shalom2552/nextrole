@@ -7,11 +7,13 @@ import { createTestApp, type TestApp, whileHeld } from "../../test-app.js";
 
 let testApp: TestApp;
 let orgKinds: Option[];
+let contactKinds: Option[];
 let roles: Option[];
 
 beforeAll(async () => {
   testApp = await createTestApp();
   orgKinds = (await request("GET", "/api/option-lists/organization-kinds")).json();
+  contactKinds = (await request("GET", "/api/option-lists/contact-kinds")).json();
   roles = (await request("GET", "/api/option-lists/roles")).json();
 });
 
@@ -58,13 +60,14 @@ const undoLatest = async () => expect((await request("POST", "/api/changes/undo-
 
 async function pair() {
   const kind = orgKinds[0] as Option;
-  const dana = await create("contacts", { name: "Dana", email: "dana@example.com" });
+  const danaKind = contactKinds[0] as Option;
+  const dana = await create("contacts", { name: "Dana", kind: danaKind.id });
   const acme = await create("organizations", { name: "Acme", kind: kind.id });
-  return { dana, acme, kind };
+  return { dana, acme, kind, danaKind };
 }
 
 test("a link reads from both sides with the other side's title and first fact", async () => {
-  const { dana, acme, kind } = await pair();
+  const { dana, acme, kind, danaKind } = await pair();
   const role = roles[0] as Option;
   const { data, change } = await link({ contactId: dana.id, organizationId: acme.id, roleId: role.id });
 
@@ -73,7 +76,7 @@ test("a link reads from both sides with the other side's title and first fact", 
   expect(await linksOf("contact", dana.id)).toEqual([linkRowOn("contact", data)]);
   expect(await linksOf("organization", acme.id)).toEqual([linkRowOn("organization", data)]);
   expect(linkRowOn("contact", data).other).toEqual({ id: acme.id, title: "Acme", subtitle: kind.name });
-  expect(linkRowOn("organization", data).other).toEqual({ id: dana.id, title: "Dana", subtitle: "dana@example.com" });
+  expect(linkRowOn("organization", data).other).toEqual({ id: dana.id, title: "Dana", subtitle: danaKind.name });
 });
 
 test("the subtitle is null when the first fact is empty", async () => {

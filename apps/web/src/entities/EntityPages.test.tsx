@@ -1312,10 +1312,11 @@ test("when the type's custom fields fail to load, its pages say so instead of sh
   expect(screen.queryByRole("link", { name: "Acme" })).toBeNull();
 });
 
-const jane = testRecord(3, { name: "Jane Doe", email: "jane@example.com", phone: "+1 555 123 4567", notes: null });
+const recruiter: Option = { id: testId(40), name: "Recruiter", position: 0, color: testPalette[0]?.id as string, extras: {} };
+const jane = testRecord(3, { name: "Jane Doe", kind: recruiter.id, email: "jane@example.com", phone: "+1 555 123 4567", notes: null });
 
 function setupContacts() {
-  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "contact-kinds": [structuredClone(recruiter)] });
   api = fakeEntitiesApi({ records: { contacts: [structuredClone(jane)] }, fallback: fakeViewsApi([], lists.fetch).fetch });
   vi.stubGlobal("fetch", fakeCustomFieldsApi([], api.fetch).fetch);
 }
@@ -1336,16 +1337,17 @@ test("Contacts lists a created Contact", async () => {
   expect(await screen.findByRole("link", { name: "Jane Doe" })).toBeDefined();
 });
 
-test("a Contact's page: email and phone under the name with their links, and the About box", async () => {
+test("a Contact's page: kind under the name, email and phone in Details with their links, and the About box", async () => {
   setupContacts();
   await openJane();
 
   const details = screen.getByRole("region", { name: "Details" });
-  expect(within(details).queryByRole("textbox", { name: "Email" })).toBeNull();
-  expect(box("Email").value).toBe("jane@example.com");
-  expect(box("Phone").value).toBe("+1 555 123 4567");
-  expect(screen.getByRole("link", { name: "Email jane@example.com" }).getAttribute("href")).toBe("mailto:jane@example.com");
-  expect(screen.getByRole("link", { name: "Call +1 555 123 4567" }).getAttribute("href")).toMatch(/^tel:/);
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Kind" }).textContent).toBe("Recruiter"));
+  expect(within(details).queryByRole("combobox", { name: "Kind" })).toBeNull();
+  expect(within(details).getByRole("textbox", { name: "Email" })).toHaveProperty("value", "jane@example.com");
+  expect(within(details).getByRole("textbox", { name: "Phone" })).toHaveProperty("value", "+1 555 123 4567");
+  expect(within(details).getByRole("link", { name: "Email jane@example.com" }).getAttribute("href")).toBe("mailto:jane@example.com");
+  expect(within(details).getByRole("link", { name: "Call +1 555 123 4567" }).getAttribute("href")).toMatch(/^tel:/);
   expect(screen.getByRole("textbox", { name: "About" })).toBeDefined();
 });
 

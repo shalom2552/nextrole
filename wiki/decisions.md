@@ -136,7 +136,8 @@ Date: 2026-11-15 · Status: accepted
 
 ## D68 Built-in fields are the core only; users make their own lists
 Date: 2026-11-15 · Status: accepted
-- Built-ins: Organization Name, Kind, Location and About; Contact Name, Email, Phone and About. Everything else is a custom field (2026-11-15, reversing the wider set). Email and Phone stay fixed as the conventional phone-book shape; LinkedIn and websites are plain URL custom fields. (user)
+- Built-ins: Organization Name, Kind, Location and About; Contact Name, Kind, Email, Phone and About. Everything else is a custom field (2026-11-15, reversing the wider set). Email and Phone stay fixed as the conventional phone-book shape; LinkedIn and websites are plain URL custom fields. (user)
+- Contact Kind became built-in again on 2026-11-16, one kind per contact from the Contact kinds list, so it can sit under the name as Organization Kind does. (user)
 - Fields & lists starts from the record type, as every mature CRM checked does. (user) Deleting a list a field uses is blocked and names the fields.
 
 ## D72 Relation fields keep record ids in the record's JSONB and strip them when a record is deleted

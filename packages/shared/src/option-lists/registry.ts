@@ -18,6 +18,16 @@ export const organizationKindsList = defineOptionList({
   extras: {},
 });
 
+export const contactKindsList = defineOptionList({
+  slug: "contact-kinds",
+  title: "Contact kinds",
+  hint: "Recruiters, hiring managers, friends.",
+  labels: { singular: "Contact kind", plural: "Contact kinds" },
+  color: "palette",
+  owner: "contacts",
+  extras: {},
+});
+
 export const locationsList = defineOptionList({
   slug: "locations",
   title: "Locations",
@@ -40,6 +50,7 @@ export const rolesList = defineOptionList({
 export const optionLists = [
   paletteList,
   organizationKindsList,
+  contactKindsList,
   locationsList,
   rolesList,
 ] as const satisfies readonly OptionListDefinition[];

@@ -65,27 +65,27 @@ const organizations: [name: string, kind: string, location: string, slug: string
   ["Evergreen Careers Club", "Community", "Jerusalem", "evergreen"],
 ];
 
-const contacts: [name: string, kinds: string[], location: string, handle: string][] = [
-  ["Maya Cohen", ["Recruiter"], "Tel Aviv", "maya.cohen"],
-  ["Daniel Rosen", ["Hiring manager"], "Haifa", "daniel.rosen"],
-  ["Noa Katz", ["Engineer"], "Jerusalem", "noa.katz"],
-  ["Liam Becker", ["Recruiter"], "Berlin", "liam.becker"],
-  ["Sofia Marino", ["HR"], "London", "sofia.marino"],
-  ["Ethan Brooks", ["Engineer", "Friend"], "Remote", "ethan.brooks"],
-  ["Tamar Avraham", ["Hiring manager"], "Tel Aviv", "tamar.avraham"],
-  ["Oliver Grant", ["Recruiter"], "London", "oliver.grant"],
-  ["Yael Mizrahi", ["Friend"], "Haifa", "yael.mizrahi"],
-  ["Lena Fischer", ["HR"], "Berlin", "lena.fischer"],
-  ["Omar Haddad", ["Engineer"], "Remote", "omar.haddad"],
-  ["Hannah Weiss", ["Hiring manager"], "Berlin", "hannah.weiss"],
-  ["Jonas Keller", ["Engineer", "Friend"], "Berlin", "jonas.keller"],
-  ["Priya Nair", ["Recruiter"], "Remote", "priya.nair"],
-  ["Eitan Shapiro", ["Friend"], "Jerusalem", "eitan.shapiro"],
-  ["Chloe Dubois", ["HR"], "London", "chloe.dubois"],
-  ["Amit Levi", ["Hiring manager"], "Tel Aviv", "amit.levi"],
-  ["Grace Turner", ["Engineer"], "London", "grace.turner"],
-  ["Ruth Golan", ["Recruiter"], "Haifa", "ruth.golan"],
-  ["Marcus Lindqvist", ["Engineer"], "Remote", "marcus.lindqvist"],
+const contacts: [name: string, kind: string, location: string, handle: string][] = [
+  ["Maya Cohen", "Recruiter", "Tel Aviv", "maya.cohen"],
+  ["Daniel Rosen", "Hiring manager", "Haifa", "daniel.rosen"],
+  ["Noa Katz", "Engineer", "Jerusalem", "noa.katz"],
+  ["Liam Becker", "Recruiter", "Berlin", "liam.becker"],
+  ["Sofia Marino", "HR", "London", "sofia.marino"],
+  ["Ethan Brooks", "Engineer", "Remote", "ethan.brooks"],
+  ["Tamar Avraham", "Hiring manager", "Tel Aviv", "tamar.avraham"],
+  ["Oliver Grant", "Recruiter", "London", "oliver.grant"],
+  ["Yael Mizrahi", "Friend", "Haifa", "yael.mizrahi"],
+  ["Lena Fischer", "HR", "Berlin", "lena.fischer"],
+  ["Omar Haddad", "Engineer", "Remote", "omar.haddad"],
+  ["Hannah Weiss", "Hiring manager", "Berlin", "hannah.weiss"],
+  ["Jonas Keller", "Engineer", "Berlin", "jonas.keller"],
+  ["Priya Nair", "Recruiter", "Remote", "priya.nair"],
+  ["Eitan Shapiro", "Friend", "Jerusalem", "eitan.shapiro"],
+  ["Chloe Dubois", "HR", "London", "chloe.dubois"],
+  ["Amit Levi", "Hiring manager", "Tel Aviv", "amit.levi"],
+  ["Grace Turner", "Engineer", "London", "grace.turner"],
+  ["Ruth Golan", "Recruiter", "Haifa", "ruth.golan"],
+  ["Marcus Lindqvist", "Engineer", "Remote", "marcus.lindqvist"],
 ];
 
 // contact index, organization index, role
@@ -111,6 +111,7 @@ async function main() {
   }
 
   const orgKinds = await optionIds("organization-kinds", organizationKindNames);
+  const contactKinds = await optionIds("contact-kinds", contactKindNames);
   const locations = await optionIds("locations", locationNames);
   const roles = await optionIds("roles", roleNames);
 
@@ -121,7 +122,6 @@ async function main() {
   };
   const sizes = await userList("Company sizes", sizeNames);
   const industries = await userList("Industries", industryNames);
-  const contactKinds = await userList("Contact kinds", contactKindNames);
 
   const field = (entityType: string, definition: Json) => written<Record_>("POST", "/api/custom-fields", { entityType, ...definition });
 
@@ -139,7 +139,6 @@ async function main() {
     offices: await field("organizations", { label: "Other offices", kind: "list", list: "locations", several: true }),
   };
   const contactFields = {
-    kinds: await field("contacts", { label: "Kind", kind: "list", list: contactKinds.id, several: true, showInTable: true }),
     location: await field("contacts", { label: "Location", kind: "list", list: "locations", several: false, showInTable: true }),
     linkedin: await field("contacts", { label: "LinkedIn", kind: "url" }),
     website: await field("contacts", { label: "Website", kind: "url" }),
@@ -182,12 +181,12 @@ async function main() {
   }
 
   const contactIds: string[] = [];
-  for (const [index, [name, kinds, location, handle]] of contacts.entries()) {
+  for (const [index, [name, kind, location, handle]] of contacts.entries()) {
     const values: Json = {
       name,
+      kind: pick(contactKinds, kind),
       email: `${handle}@example.com`,
       phone: `+972 50 555 ${String(1000 + index * 13).slice(-4)}`,
-      [contactFields.kinds.id]: kinds.map((kind) => pick(contactKinds.options, kind)),
       [contactFields.location.id]: pick(locations, location),
       [contactFields.linkedin.id]: `https://www.linkedin.com/in/${handle.replace(".", "-")}-example`,
       ...(index % 5 === 2 && { [contactFields.website.id]: `https://${handle.replace(".", "")}.example.com` }),
