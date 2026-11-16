@@ -4,7 +4,7 @@ import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { EntityInlineField } from "../EntityInlineField";
-import { DateControl, EmailControl, TextControl, UrlControl } from "./controls";
+import { DateControl, EmailControl, PhoneControl, TextControl, UrlControl } from "./controls";
 
 const noop = () => {};
 
@@ -35,6 +35,11 @@ test("a website's open button sits after its box, not inside it", () => {
   render(<UrlControl id="site" name="organizations-website" field={{ key: "website", label: "Website", kind: "url" }} value="https://acme.com" invalid={false} onChange={noop} />);
   const open = screen.getByRole("link", { name: "Open Website" });
   expect(screen.getByRole("textbox").nextElementSibling).toBe(open);
+});
+
+test("a phone's call button is named by the number it calls", () => {
+  render(<PhoneControl id="phone" name="contacts-phone" field={{ key: "phone", label: "Phone", kind: "phone" }} value="+1 555 123 4567" invalid={false} onChange={noop} />);
+  expect(screen.getByRole("link", { name: "Call +1 555 123 4567" }).getAttribute("href")).toMatch(/^tel:/);
 });
 
 const applied = { key: "applied", label: "Applied", kind: "date" } as const;

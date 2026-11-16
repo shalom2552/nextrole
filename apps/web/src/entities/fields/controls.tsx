@@ -178,10 +178,10 @@ function LinkButton({ href, label, icon: Icon, newTab, className }: LinkButtonPr
 interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone"> {
   native: (typeof nativeInput)["url" | "email" | "phone"];
   icon: LucideIcon;
-  action: string;
+  linkName: (fieldLabel: string, value: string) => string;
 }
 
-function ContactInput({ id, name, field, value, invalid, placeholder, describedBy, inPlace, onChange, native, icon: Icon, action }: ContactInputProps) {
+function ContactInput({ id, name, field, value, invalid, placeholder, describedBy, inPlace, onChange, native, icon: Icon, linkName }: ContactInputProps) {
   const [focused, setFocused] = useState(false);
   const parsed = parseFieldValue(field, value);
   const href = parsed.ok && typeof parsed.value === "string" ? contactHref(field.kind, parsed.value) : null;
@@ -208,21 +208,21 @@ function ContactInput({ id, name, field, value, invalid, placeholder, describedB
         {...inputProps}
         className="min-w-0 flex-1 max-md:border-0 max-md:bg-transparent max-md:ring-0 max-md:focus-visible:ring-0 max-md:aria-invalid:ring-0 max-md:dark:bg-transparent"
       />
-      {href && <LinkButton href={href} label={`${action} ${field.label}`} icon={Icon} newTab={field.kind === "url"} className="max-md:mr-inset" />}
+      {href && parsed.ok && <LinkButton href={href} label={linkName(field.label, String(parsed.value))} icon={Icon} newTab={field.kind === "url"} className="max-md:mr-inset" />}
     </div>
   );
 }
 
 export function UrlControl(props: FieldControlProps<"url">) {
-  return <ContactInput {...props} native={nativeInput.url} icon={ExternalLinkIcon} action="Open" />;
+  return <ContactInput {...props} native={nativeInput.url} icon={ExternalLinkIcon} linkName={(label) => `Open ${label}`} />;
 }
 
 export function EmailControl(props: FieldControlProps<"email">) {
-  return <ContactInput {...props} native={nativeInput.email} icon={MailIcon} action="Email" />;
+  return <ContactInput {...props} native={nativeInput.email} icon={MailIcon} linkName={(_, address) => `Email ${address}`} />;
 }
 
 export function PhoneControl(props: FieldControlProps<"phone">) {
-  return <ContactInput {...props} native={nativeInput.phone} icon={PhoneIcon} action="Call" />;
+  return <ContactInput {...props} native={nativeInput.phone} icon={PhoneIcon} linkName={(_, number) => `Call ${number}`} />;
 }
 
 export function SingleOptionControl({ id, field, value, placeholder, describedBy, onChange }: FieldControlProps<"singleOption">) {

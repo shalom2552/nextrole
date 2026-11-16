@@ -641,8 +641,8 @@ test("a Contact's page: email and phone under the name with their links, and the
   expect(within(details).queryByRole("textbox", { name: "Email" })).toBeNull();
   expect(box("Email").value).toBe("jane@example.com");
   expect(box("Phone").value).toBe("+1 555 123 4567");
-  expect(screen.getByRole("link", { name: "Email Email" }).getAttribute("href")).toBe("mailto:jane@example.com");
-  expect(screen.getByRole("link", { name: "Call Phone" }).getAttribute("href")).toMatch(/^tel:/);
+  expect(screen.getByRole("link", { name: "Email jane@example.com" }).getAttribute("href")).toBe("mailto:jane@example.com");
+  expect(screen.getByRole("link", { name: "Call +1 555 123 4567" }).getAttribute("href")).toMatch(/^tel:/);
   expect(screen.getByRole("textbox", { name: "About" })).toBeDefined();
 });
 
