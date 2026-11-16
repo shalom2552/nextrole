@@ -133,16 +133,20 @@
     --text-count: var(--text-step-2);
     --text-count--line-height: 1rem;
     --text-count--font-weight: 500;
+    /* What a filter chip keeps ("Recruiter" in "Kind: Recruiter"), bold in the chip's text as the design draws it. */
+    --text-filter-value: var(--text-button);
+    --text-filter-value--line-height: var(--text-button--line-height);
+    --text-filter-value--font-weight: 600;
     /* A group's name in the band over its rows in a list. */
     --text-group: var(--text-step-3);
     --text-group--line-height: 1rem;
     --text-group--font-weight: 600;
-    /* A list's view tab, the search's size as in the design, and the current one, heavier as the design marks it. Their
-       line leaves room for descenders, which a cut-off name would clip. */
-    --text-view-tab: var(--text-step-3);
+    /* A list's view tab, the size of the buttons in its row as in the design, and the current one, heavier as the
+       design marks it. Their line leaves room for descenders, which a cut-off name would clip. */
+    --text-view-tab: var(--text-step-2);
     --text-view-tab--line-height: 1.25rem;
     --text-view-tab--font-weight: 500;
-    --text-view-tab-current: var(--text-step-3);
+    --text-view-tab-current: var(--text-step-2);
     --text-view-tab-current--line-height: 1.25rem;
     --text-view-tab-current--font-weight: 600;
     /* A key named as a hint ("/" in the list's search). */
@@ -240,6 +244,9 @@
     /* A record list: header row and body rows (`DataTable`), a cell's side padding, and a sorted header's arrow and
        its gap to the label. */
     --spacing-table-head: 2.125rem;
+    /* The line under the header row. A drawn line, not a border: a collapsed border stays behind when the sticky header
+       row moves. */
+    --shadow-table-head: inset 0 -1px 0 var(--border);
     --spacing-table-row: 2.5rem;
     --spacing-cell-x: 0.75rem;
     --spacing-sort-arrow: 0.75rem;
@@ -249,8 +256,10 @@
     --spacing-group-gap: 0.5rem;
     --spacing-group-dot: 0.5rem;
     /* A list's toolbar (`ListToolbar`): its padding above and below (the table's toolbar slot adds none), and the
-       search box's width from `md` (it fills its row below). A key hint's side padding and corner. */
+       search box's width from `md` (it fills its row below), and the gap between its rows from `md`. A key hint's side
+       padding and corner. */
     --spacing-list-toolbar-y: 0.625rem;
+    --spacing-list-toolbar-rows: 0.625rem;
     --spacing-list-search: 15rem;
     /* The side padding of the Display sheet and every picker sheet: their rows' text lines up with the sheet's title. */
     --spacing-display-x: calc(var(--spacing-dialog-x) - var(--spacing-picker-item-x));
@@ -267,10 +276,10 @@
     /* The dot on the phone's Display button while a menu inside it is set: its size and its inset from the corner. */
     --spacing-cue: 0.375rem;
     --spacing-cue-inset: 0.375rem;
-    /* A list's view tabs (`ViewTabs`): a tab's widest, past which its name is cut, and the current one's underline; the
-       view menu's popover. */
+    /* A list's view tabs (`ViewTabs`): a tab's widest, past which its name is cut; a tab's height on a phone, so the
+       pill track around it is a finger tall; the view menu's popover. */
     --spacing-view-tab: 12rem;
-    --spacing-view-tab-line: 0.125rem;
+    --spacing-view-tab-touch: calc(var(--spacing-button-hit) - 2 * var(--spacing-segment) - 2 * var(--spacing-hairline));
     --spacing-view-menu: 16.25rem;
     /* A stacked list row (below `md`): its padding and the gap between its lines and columns. */
     --spacing-stacked-y: 0.625rem;

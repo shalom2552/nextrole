@@ -132,12 +132,13 @@ describe.each(entityTypes)("$slug", (entityType) => {
     for (const field of filterable.filter((candidate) => candidate.filter === "options")) expect(field.options, field.key).toBeTypeOf("function");
   });
 
-  test("applyListState groups by every groupable field, with the empty record in the last group", () => {
+  test("applyListState groups by every groupable field, every record in a group, counted once, the empty record in the last group", () => {
     const groupable = fields.filter((field) => field.grouping);
-    expect(groupable.length).toBeGreaterThan(0);
+    expect(new Set(groupable.map((field) => field.field?.kind))).toEqual(new Set(["checkbox", "singleOption", "multiOption"]));
     for (const field of groupable) {
-      const { groups } = applyListState(records, { ...defaultListState(type), group: field.key }, fields, context);
-      expect(groups.flatMap((group) => group.rows), field.key).toHaveLength(3);
+      const { groups, records: shown } = applyListState(records, { ...defaultListState(type), group: field.key }, fields, context);
+      expect(new Set(groups.flatMap((group) => group.rows.map((row) => row.id))), field.key).toEqual(new Set(records.map((record) => record.id)));
+      expect(shown, field.key).toHaveLength(3);
       expect(groups.at(-1)?.key, field.key).toBeNull();
       expect(groups.at(-1)?.rows.map((row) => row.id), field.key).toContain(uuid(702));
     }

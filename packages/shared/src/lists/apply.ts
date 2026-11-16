@@ -8,6 +8,7 @@ import { isSameSetting, type ListSort, type ListState } from "./state.js";
 export interface ListResult {
   // Before search and filters, to tell "none yet" from "no matches".
   total: number;
+  // Each matched record once, in the order first shown, though a record may be a row in several groups.
   records: readonly EntityRecord[];
   groups: readonly ListGroup[];
 }
@@ -125,5 +126,5 @@ export function applyListState(
   const shown = sorted(filtered(searched(records, search, fields, context), filters), sort, fields, context);
   const grouping = group === null ? null : (fields.find((field) => field.key === group)?.grouping ?? null);
   const groups = groupRecords(shown, grouping, context);
-  return { total: records.length, records: grouping ? groups.flatMap((one) => one.rows) : shown, groups };
+  return { total: records.length, records: grouping ? [...new Set(groups.flatMap((one) => one.rows))] : shown, groups };
 }

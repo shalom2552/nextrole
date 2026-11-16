@@ -1,8 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import { filterMenu } from "./FilterMenu";
+import { FilterButton } from "./FilterMenu";
 import { fields, ids, manyFields, renderControls } from "./filter-fixtures";
-import { ToolbarMenuButton } from "./ToolbarMenu";
 
 const desktopWidth = window.innerWidth;
 
@@ -12,7 +11,7 @@ afterEach(() => {
 
 function renderMenu(filters: Parameters<typeof renderControls>[1] = [], listFields = fields) {
   const touch = window.innerWidth < 768;
-  return renderControls((controls) => <ToolbarMenuButton menu={filterMenu} {...controls} touch={touch} disabled={false} />, filters, listFields);
+  return renderControls((controls) => <FilterButton {...controls} touch={touch} disabled={false} />, filters, listFields);
 }
 
 async function openField(label: string) {

@@ -27,25 +27,28 @@ export function SubViewHeader({ title, onBack, action }: SubViewHeaderProps) {
 // Spread on the list row that opens a view, so Back lands on it.
 export const subViewRow = (id: string) => ({ "data-sub-view-row": id });
 
-interface SubViewsProps {
+interface SubViewsProps<Id extends string> {
   touch: boolean;
-  list: (open: (id: string) => void) => ReactNode;
+  list: (open: (id: Id) => void) => ReactNode;
   // The open view, under a `SubViewHeader` given `back`; null when the id names nothing any more.
-  children: (id: string, back: () => void) => ReactNode;
+  children: (id: Id, back: () => void) => ReactNode;
   // For a list whose rows take no focus (a cmdk list): where Back lands instead of the row, after `onBack` has made
   // the row the active one.
   returnTo?: string;
-  onBack?: (id: string) => void;
+  onBack?: (id: Id) => void;
+  // A view opens at the list's height, scrolling inside it if longer.
+  holdHeight?: boolean;
 }
 
 // A menu's list with one view opened over it at a time (a field's filter, Sort inside Display). A view opens on its
 // first box on a desktop, or on Back on a phone so the keyboard stays down; Back lands where the list was left. The
 // list stays mounted while hidden, so its search and scroll survive the visit.
-export function SubViews({ touch, list, children, returnTo, onBack }: SubViewsProps) {
-  const [open, setOpen] = useState<string | null>(null);
+export function SubViews<Id extends string>({ touch, list, children, returnTo, onBack, holdHeight = false }: SubViewsProps<Id>) {
+  const [open, setOpen] = useState<Id | null>(null);
+  const [height, setHeight] = useState<number>();
   const listRoot = useRef<HTMLDivElement>(null);
   const viewRoot = useRef<HTMLDivElement>(null);
-  const left = useRef<string | null>(null);
+  const left = useRef<Id | null>(null);
   const view = open === null ? null : children(open, back);
   const shown = view !== null && view !== undefined && view !== false;
 
@@ -85,13 +88,18 @@ export function SubViews({ touch, list, children, returnTo, onBack }: SubViewsPr
   const backRef = useRef(back);
   backRef.current = back;
 
+  function openView(id: Id) {
+    if (holdHeight) setHeight(listRoot.current?.offsetHeight);
+    setOpen(id);
+  }
+
   return (
     <>
       <div ref={listRoot} hidden={shown} className="flex min-h-0 flex-1 flex-col">
-        {list(setOpen)}
+        {list(openView)}
       </div>
       {shown && (
-        <div ref={viewRoot} className="flex min-h-0 flex-1 flex-col">
+        <div ref={viewRoot} className="flex min-h-0 flex-1 flex-col" style={holdHeight && height ? { flexBasis: height, flexGrow: 0 } : undefined}>
           {view}
         </div>
       )}

@@ -1,5 +1,5 @@
 import { type SavedView, viewNameLimit } from "@jobtracker/shared";
-import { CopyPlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
+import { CopyPlusIcon, Trash2Icon } from "lucide-react";
 import { type ReactElement, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import { InlineField } from "../components/InlineField";
@@ -14,8 +14,6 @@ export type ViewTab = Pick<SavedView, "id" | "name">;
 
 // Each resolves true once done; a failure is shown by whoever made the action (a toast), so the menu only stays open.
 export interface ViewMenuActions {
-  // Given on a phone while the list differs from the view, where the tab row has no room for Reset.
-  onReset?: () => void;
   // Leaves the menu open: the new view's own menu takes over.
   onSaveAsNew: () => Promise<boolean>;
   onDelete: () => Promise<boolean>;
@@ -59,7 +57,7 @@ interface ViewMenuBodyProps extends ViewMenuActions {
   commitName: RefObject<(() => Promise<boolean>) | null>;
 }
 
-function ViewMenuBody({ view, naming, touch, close, commitName, onReset, onSaveAsNew, onDelete, onRename }: ViewMenuBodyProps) {
+function ViewMenuBody({ view, naming, touch, close, commitName, onSaveAsNew, onDelete, onRename }: ViewMenuBodyProps) {
   const phone = usePickerSheet().touch;
   const root = useRef<HTMLDivElement>(null);
   const name = useRef<HTMLTextAreaElement>(null);
@@ -151,18 +149,6 @@ function ViewMenuBody({ view, naming, touch, close, commitName, onReset, onSaveA
           );
         }}
       </InlineField>
-      {onReset && (
-        <PickerAction
-          icon={RotateCcwIcon}
-          label="Reset changes"
-          touch={touch}
-          disabled={busy}
-          onSelect={() => {
-            onReset();
-            close();
-          }}
-        />
-      )}
       <PickerAction icon={CopyPlusIcon} label="Save as new view" touch={touch} disabled={busy} onSelect={() => void run(onSaveAsNew, false)} />
       <PickerAction icon={Trash2Icon} label="Delete view" touch={touch} disabled={busy} destructive onSelect={() => void run(onDelete, true)} />
     </div>

@@ -20,10 +20,12 @@ interface PickerSurfaceProps {
   trigger: ReactElement;
   slot: string;
   className?: string;
+  // Which edge of the popover lines up with the trigger's; a trigger at a row's right end takes "end".
+  align?: "start" | "end";
   children: (inSheet: boolean) => ReactNode;
 }
 
-export function PickerSurface({ open, onOpenChange, title, trigger, slot, className, children }: PickerSurfaceProps) {
+export function PickerSurface({ open, onOpenChange, title, trigger, slot, className, align = "start", children }: PickerSurfaceProps) {
   const { sheet, touch } = usePickerSheet();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
@@ -33,7 +35,8 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, classN
       <>
         <Slot.Root onClick={() => onOpenChange(true)}>{trigger}</Slot.Root>
         <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={title} autoFocus={false}>
-          <div data-slot={slot} className={cn("flex min-h-0 flex-1 flex-col px-display-x pt-menu-pad pb-dialog-y", sheetRules, sheetLists)}>
+          {/* A list inside scrolls on its own; content that does not shrink (the Display panel) scrolls the sheet. */}
+          <div data-slot={slot} className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-display-x pt-menu-pad pb-dialog-y", sheetRules, sheetLists)}>
             {children(true)}
           </div>
         </ResponsiveDialog>
@@ -50,7 +53,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, classN
       <PopoverContent
         data-slot={slot}
         aria-label={title}
-        align="start"
+        align={align}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           // On touch the keyboard stays down until the user taps the search. Else the search or the first input takes

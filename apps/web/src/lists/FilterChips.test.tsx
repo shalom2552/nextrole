@@ -28,11 +28,15 @@ function renderChips(filters: ListFilter[]) {
   );
 }
 
-const chips = () => within(screen.getByRole("list", { name: "Filters" })).getAllByRole("listitem");
+const chips = () =>
+  within(screen.getByRole("list", { name: "Filters" }))
+    .getAllByRole("listitem")
+    .filter((item) => item.querySelector("[data-chip-edit]"));
 
 test("each filter is a chip that says what it keeps, in the order the filters were added", async () => {
   renderChips([headcount, stage, remote]);
-  const texts = (await screen.findAllByRole("listitem")).map((chip) => within(chip).getAllByRole("button")[0]?.textContent);
+  await screen.findByRole("list", { name: "Filters" });
+  const texts = chips().map((chip) => within(chip).getAllByRole("button")[0]?.textContent);
 
   expect(texts[0]).toMatch(/^Headcount: 10 to 200$/);
   expect(texts[1]).toBe("Stage: Seed, Series A");
@@ -64,11 +68,11 @@ test.each(["Pacific/Kiritimati", "Pacific/Pago_Pago"])("a filter day reads as it
   expect(await chipText({ field: ids.founded, type: "date", op: "after", date: "2024-03-10" })).toMatch(/Mar 10, 2024$/);
 });
 
-test("no filters, no chips and no Clear", async () => {
+test("no filters: the row holds only Add filter and is not marked as filtered, which keeps the toolbar's row hidden", async () => {
   renderChips([]);
-  await screen.findByRole("button", { name: "Before" });
-  expect(screen.queryByRole("list", { name: "Filters" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  const list = await screen.findByRole("list", { name: "Filters" });
+  expect(within(list).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Add filter"]);
+  expect(list.hasAttribute("data-filtered")).toBe(false);
 });
 
 test("× removes its filter, and focus moves to the chip now in its place", async () => {
@@ -90,15 +94,17 @@ test("removing the last chip sends focus to the control before the row", async (
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Before" })));
 });
 
-test("Clear removes every filter", async () => {
-  const list = renderChips([headcount, stage]);
-  const clear = await screen.findByRole("button", { name: "Clear filters" });
-  act(() => clear.focus());
-  fireEvent.click(clear);
+test("Add filter ends the row and opens the Filter menu's fields, where a field adds its filter", async () => {
+  const list = renderChips([remote]);
+  const add = await screen.findByRole("button", { name: "Add filter" });
+  expect(screen.getAllByRole("listitem").at(-1)?.contains(add)).toBe(true);
+  expect(screen.queryByRole("button", { name: /^Clear/ })).toBeNull();
+  fireEvent.click(add);
 
-  expect(list.filters()).toEqual([]);
-  expect(screen.queryByRole("list", { name: "Filters" })).toBeNull();
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Before" })));
+  const menu = await screen.findByRole("dialog", { name: "Filter" });
+  fireEvent.click(within(within(menu).getByRole("listbox", { name: "Filter by" })).getByRole("option", { name: "Stage" }));
+  fireEvent.click(within(menu).getByRole("option", { name: "Seed" }));
+  expect(list.filters()).toEqual([remote, { field: ids.stage, type: "options", ids: [ids.seed] }]);
 });
 
 test("pressing a chip opens its filter's editor, where a change applies and keeps the chip's place", async () => {

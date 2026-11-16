@@ -11,7 +11,8 @@ export interface ListContext {
 
 export interface ListGrouping {
   groups: (context: ListContext) => { key: string; label: string; color?: GroupColor }[];
-  keyOf: (record: EntityRecord) => string | null;
+  // A record with several keys is a row in each of their groups; with none, in the No group.
+  keysOf: (record: EntityRecord) => readonly string[];
   noneLabel: string;
 }
 
@@ -47,9 +48,9 @@ const optionOf = (context: ListContext, list: OptionListRef, id: unknown) => con
 const optionsOf = (field: FieldOfKind<"singleOption" | "multiOption">, context: ListContext) =>
   context.options(field.list).toSorted((a, b) => a.position - b.position);
 
-const byOption = (field: FieldOfKind<"singleOption">): ListGrouping => ({
+const byOption = (field: FieldOfKind<"singleOption" | "multiOption">): ListGrouping => ({
   groups: (context) => optionsOf(field, context).map((option) => ({ key: option.id, label: option.name, color: { list: field.list, color: option.color } })),
-  keyOf: (record) => textKey(record.values[field.key]),
+  keysOf: (record) => ids(record.values[field.key]),
   noneLabel: `No ${field.label}`,
 });
 
@@ -57,7 +58,7 @@ const checkedKey = "checked";
 
 const byChecked = (field: FieldOfKind<"checkbox">): ListGrouping => ({
   groups: () => [{ key: checkedKey, label: "Checked" }],
-  keyOf: (record) => (record.values[field.key] === true ? checkedKey : null),
+  keysOf: (record) => (record.values[field.key] === true ? [checkedKey] : []),
   noneLabel: "Not checked",
 });
 
@@ -125,9 +126,9 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
     sortKey: null,
     filter: "options",
     options: optionsOf,
-    // A record holding several options would sit in several groups, so counts would not add up and a board could not
-    // say which column a card leaves when dragged.
-    grouping: null,
+    // A record holding several options sits in several groups, so a board could not say which column a dragged card
+    // leaves; a kanban should offer single-option fields only.
+    grouping: byOption,
     column: true,
   },
   relation: {

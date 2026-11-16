@@ -56,9 +56,12 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
   const primary = columns.find((column) => column.primary) ?? columns[0];
 
   return (
-    <div className="flex flex-col">
+    // From `md` the list fills the page's frame and the table scrolls inside it both ways, so its sideways scrollbar
+    // is on screen whatever the list's length; on a phone the page scrolls.
+    <div className="flex flex-col md:min-h-0 md:flex-1">
       {toolbar && <div className="border-b px-page">{toolbar}</div>}
-      <div>
+      {/* The scroll padding keeps a row that takes focus clear of the sticky header row. */}
+      <div className="md:flex md:min-h-0 md:flex-1 md:flex-col *:data-[slot=table-container]:scroll-pt-table-head">
         <Loaded
           query={groups}
           title={errorTitle}
@@ -164,7 +167,8 @@ function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLi
       })),
     [columns, primary, rowLink],
   );
-  const data = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
+  // A record holding several options of the grouped field is a row in each of their groups; TanStack wants it once.
+  const data = useMemo(() => [...new Set(groups.flatMap((group) => group.rows))], [groups]);
   const table = useTable({ features, columns: definitions, data, getRowId: rowId });
   const tableRows = new Map(table.getRowModel().rows.map((row) => [row.id, row]));
   const openRow = useOpenRow(rowLink);
@@ -179,7 +183,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLi
           <col key={column.id} style={{ width: `${(column.minWidth / minWidth) * 100}%` }} />
         ))}
       </colgroup>
-      <TableHeader>
+      <TableHeader className="sticky top-0 z-10 bg-background [&_tr]:border-b-0">
         {table.getHeaderGroups().map((group) => (
           <TableRow key={group.id} className="hover:bg-transparent">
             {group.headers.map((header) => {
@@ -189,7 +193,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLi
                 <TableHead
                   key={header.id}
                   aria-sort={sorted?.word}
-                  className={cn("h-table-head truncate text-field-label text-faint", cellPadding)}
+                  className={cn("h-table-head truncate text-field-label text-faint shadow-table-head", cellPadding)}
                 >
                   {column?.sortable && onSort ? (
                     <button
@@ -215,10 +219,11 @@ function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLi
         <TableBody key={group.key ?? ""}>
           {group.label !== null && (
             // A plain row, not `TableRow`: the band takes no hover fill, and its top border parts it from the group above,
-            // whose last row has none.
-            <tr className={cn("border-y", band)}>
+            // whose last row has none. The first band has none, as the header draws its own line.
+            <tr className={cn(index > 0 ? "border-y" : "border-b", band)}>
               <th colSpan={columns.length} scope="rowgroup" aria-labelledby={groupName(`${id}${index}`)} className={cn("py-0 text-start", cellPadding)}>
-                <div className="flex min-w-0 items-center gap-group-gap">
+                {/* The name stays in view while the table scrolls sideways. */}
+                <div className="sticky left-page flex w-fit max-w-full min-w-0 items-center gap-group-gap">
                   <GroupName id={`${id}${index}`} label={group.label} count={group.rows.length} color={group.color} />
                 </div>
               </th>

@@ -18,5 +18,3 @@ export const filterUiOf = <T extends FilterType>(type: T): FilterUi<T> => filter
 export function filterCondition(filter: ListFilter, field: ListField, context: ListContext): string {
   return filterUiOf(filter.type).condition(filter, field, context);
 }
-
-export const filterText = (filter: ListFilter, field: ListField, context: ListContext) => `${field.label}: ${filterCondition(filter, field, context)}`;

@@ -13,11 +13,12 @@ interface SegmentedControlProps<V extends string> {
   className?: string;
 }
 
-// The design's segmented look, shared with `SegmentedNav`: a tinted track, and choices as wide as their text whose
-// chosen one is raised (here by the thumb, there by the current link's own fill).
+// The design's segmented look, shared with `SegmentedNav` and a list's view tabs: a tinted track, and choices as wide
+// as their text whose chosen one is raised (here by the thumb, there by the current choice's own fill).
 export const segmentedTrack = "inline-flex max-w-full gap-segment rounded-control border bg-panel-tint p-segment";
 export const segmentedChoice =
   "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground max-md:min-w-button-hit";
+export const segmentedCurrent = "bg-segment-thumb text-foreground";
 
 // The thumb sits in the chosen choice, so CSS keeps it on that choice whatever the layout does (a font loading, a
 // narrower row, a step across a size edge) with nothing to measure. Only a new value slides it: it starts over the last

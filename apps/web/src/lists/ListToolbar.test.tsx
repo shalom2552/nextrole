@@ -1,6 +1,6 @@
 import { defaultListState, type ListState, listFieldsOf, organizationType, resolveEntityType } from "@jobtracker/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -48,13 +48,14 @@ test("typing in the search calls back with the search", async () => {
   expect(onChange).toHaveBeenLastCalledWith({ search: "acme" });
 });
 
-test("on a desktop Filter, Sort, Group and Columns are in the toolbar in that order, and there is no Display", async () => {
-  renderToolbar();
-
-  const sort = await screen.findByRole("button", { name: /^Sort by/ });
-  const buttons = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
-  expect(buttons.slice(buttons.indexOf("Filter"), buttons.indexOf("Columns") + 1)).toEqual(["Filter", sort.getAttribute("aria-label"), "Group", "Columns"]);
-  expect(screen.queryByRole("button", { name: "Display" })).toBeNull();
+test("Filter and Display follow the search at every width, in place of Sort, Group and Columns buttons", async () => {
+  for (const width of [desktopWidth, 400]) {
+    renderToolbar({ width });
+    await screen.findByRole("button", { name: "Display" });
+    const buttons = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+    expect(buttons.slice(buttons.indexOf("Filter"), buttons.indexOf("Display") + 1)).toEqual(["Filter", "Display"]);
+    cleanup();
+  }
 });
 
 const kindFilter = { field: "kind", type: "options", ids: [employer] } as const;
@@ -71,26 +72,42 @@ test.each([
   expect(within(chips).getByRole("button", { name: "Kind: Employer" })).toBeDefined();
 });
 
-test("with no filters there is no chip row", async () => {
+test("with no filters nothing marks the second row to show", async () => {
   renderToolbar();
   await screen.findByRole("button", { name: "Filter" });
-  expect(screen.queryByRole("list", { name: "Filters" })).toBeNull();
+  expect(document.querySelector("[data-filtered], [data-slot=view-actions]")).toBeNull();
 });
 
-test("on a phone the Display sheet lists Sort and Group with their choices, Filter keeps its own button, and a group choice goes back to the list", async () => {
+test("a change without filters shows Add filter beside the view's Reset and Save", async () => {
+  renderToolbar({ views: { tabs: <div role="tablist" aria-label="Views" />, actions: <button type="button">Reset changes</button> } });
+  await screen.findByRole("button", { name: "Reset changes" });
+  const order = [...document.querySelectorAll("button")].map((each) => each.getAttribute("aria-label") ?? each.textContent);
+  expect(order.slice(order.indexOf("Display") + 1)).toEqual(["Add filter", "Reset changes"]);
+});
+
+test("the view tabs lead the first row, and the view's Reset and Save end the second, after the chips and Add filter", async () => {
+  renderToolbar({
+    initial: { filters: [kindFilter] },
+    views: { tabs: <div role="tablist" aria-label="Views" />, actions: <button type="button">Reset changes</button> },
+  });
+  await screen.findByRole("button", { name: "Add filter" });
+  const order = [...document.querySelectorAll("[role=tablist], textarea, button")].map((each) => each.getAttribute("aria-label") ?? each.textContent);
+  expect(order).toEqual(["Views", "Search", "Filter, 1 active", "Display", "Kind: Employer", "Remove Kind filter", "Add filter", "Reset changes"]);
+});
+
+test("on a phone the Display sheet holds the Sort and Group boxes and the columns, and a group choice goes back to it", async () => {
   const onChange = renderToolbar({ width: 400 });
-  expect(screen.queryByRole("button", { name: /^Group/ })).toBeNull();
-  expect(await screen.findByRole("button", { name: "Filter" })).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Display" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Display" }));
 
   const sheet = await screen.findByRole("dialog", { name: "Display" });
-  expect(within(sheet).getAllByRole("button", { name: /^(Sort|Group)/ }).map((row) => row.textContent)).toEqual(["SortName, ascending", "GroupNo grouping"]);
-  fireEvent.click(within(sheet).getByRole("button", { name: "Group" }));
+  expect(within(sheet).getByRole("button", { name: "Sort by Name" }).textContent).toBe("Name");
+  expect(within(sheet).getByRole("group", { name: "Columns" })).toBeDefined();
+  fireEvent.click(within(sheet).getByRole("button", { name: "No grouping" }));
   fireEvent.click(within(within(sheet).getByRole("listbox", { name: "Group by" })).getByRole("option", { name: "Kind" }));
 
   expect(onChange).toHaveBeenLastCalledWith({ group: "kind" });
   expect(screen.getByRole("dialog", { name: "Display" })).toBe(sheet);
-  expect(within(sheet).getByRole("button", { name: "Group by Kind" }).textContent).toBe("GroupKind");
+  expect(within(sheet).getByRole("button", { name: "Group by Kind" }).textContent).toBe("Kind");
 });
 
 test.each([
@@ -106,33 +123,30 @@ test.each([
   expect(await screen.findByRole("button", { name })).toBeDefined();
 });
 
-test("on a phone the Display sheet has a Columns row with its choice, which opens the column list, and the cue shows a hidden column", async () => {
+test("on a phone a column unchecked in the Display sheet is hidden, and the cue shows it", async () => {
   const onChange = renderToolbar({ width: 400 });
   fireEvent.click(await screen.findByRole("button", { name: "Display" }));
   const sheet = await screen.findByRole("dialog", { name: "Display" });
-  expect(within(sheet).getByRole("button", { name: "Columns" }).textContent).toBe("ColumnsDefault");
   expect(document.querySelector("[data-slot=display-cue]")).toBeNull();
 
-  fireEvent.click(within(sheet).getByRole("button", { name: "Columns" }));
-  fireEvent.click(within(within(sheet).getByRole("listbox", { name: "Shown columns" })).getByRole("option", { name: "Location" }));
+  fireEvent.click(within(within(sheet).getByRole("group", { name: "Columns" })).getByRole("checkbox", { name: "Location" }));
 
   expect(onChange).toHaveBeenLastCalledWith({ columns: ["kind"] });
-  fireEvent.click(within(sheet).getByRole("button", { name: "Back" }));
-  expect(within(sheet).getByRole("button", { name: "Columns, 2 of 3 shown" }).textContent).toBe("Columns2 of 3");
-  expect(screen.getByRole("button", { name: "Display, 2 of 3 columns shown", hidden: true })).toBeDefined();
+  // Behind the open sheet: the count's live region sits beside it, so the button itself is marked hidden and has no name
+  // a query can read.
+  expect(document.querySelector('button[aria-label="Display, 2 of 3 columns shown"]')).not.toBeNull();
   expect(document.querySelector("[data-slot=display-cue]")).not.toBeNull();
 });
 
-test("on a phone Display replaces Sort and holds it in a sheet that leaves the keyboard down", async () => {
+test("on a phone the Display sheet leaves the keyboard down and sets the sort field and direction", async () => {
   const onChange = renderToolbar({ width: 400 });
-  expect(screen.queryByRole("button", { name: /^Sort by/ })).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: "Display" }));
 
   const sheet = await screen.findByRole("dialog", { name: "Display" });
   expect(document.activeElement).toBe(sheet);
-  fireEvent.click(within(sheet).getByRole("button", { name: /^Sort by Name/ }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Sort by Name" }));
   fireEvent.click(within(within(sheet).getByRole("listbox", { name: "Sort by" })).getByRole("option", { name: "Location" }));
-  fireEvent.click(within(sheet).getByRole("radio", { name: "Descending" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Ascending" }));
 
   expect(onChange).toHaveBeenNthCalledWith(1, { sort: { field: "location", direction: "asc" } });
   expect(onChange).toHaveBeenNthCalledWith(2, { sort: { field: "location", direction: "desc" } });
@@ -148,10 +162,10 @@ test.each([
 });
 
 test("while the list loads, search works and the menus wait, named without a field", async () => {
-  const onChange = renderToolbar({ fields: [], matched: undefined, loading: true });
-  const sort = await screen.findByRole("button", { name: "Sort" });
-  expect(sort.textContent).toBe("Sort");
-  expect(sort).toHaveProperty("disabled", true);
+  const onChange = renderToolbar({ fields: [], matched: undefined, loading: true, initial: { group: "kind" } });
+  const display = await screen.findByRole("button", { name: "Display" });
+  expect(display).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "Filter" })).toHaveProperty("disabled", true);
   expect(document.querySelector("[aria-live]")?.textContent).toBe("");
 
   fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: "acme" } });

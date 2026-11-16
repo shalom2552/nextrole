@@ -115,18 +115,11 @@ test("a name still typed when the menu is dismissed from outside is saved", asyn
   expect(props.onRename).toHaveBeenCalledWith("Berlin");
 });
 
-test("the menu has no Save changes, which the tab row holds; Reset changes shows only when given, and resets and closes", async () => {
-  const clean = await openMenu(renderMenu(actions()));
-  expect(within(clean).queryByRole("button", { name: "Save changes" })).toBeNull();
-  expect(within(clean).queryByRole("button", { name: "Reset changes" })).toBeNull();
-  expect(within(clean).getByRole("button", { name: "Save as new view" })).toBeDefined();
-  cleanup();
-
-  const props = actions({ onReset: vi.fn() });
-  const menu = await openMenu(renderMenu(props));
-  fireEvent.click(within(menu).getByRole("button", { name: "Reset changes" }));
-  expect(props.onReset).toHaveBeenCalledOnce();
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+test("the menu has no Save changes or Reset changes, which the toolbar's second row holds", async () => {
+  const menu = await openMenu(renderMenu(actions()));
+  expect(within(menu).queryByRole("button", { name: "Save changes" })).toBeNull();
+  expect(within(menu).queryByRole("button", { name: "Reset changes" })).toBeNull();
+  expect(within(menu).getByRole("button", { name: "Save as new view" })).toBeDefined();
 });
 
 test("on a phone, a new view's placeholder name is selected when the name is first tapped, to be typed over", async () => {
@@ -170,11 +163,11 @@ test("Delete view deletes at once with no question, and a delete that failed lea
 
 test("on a phone the menu is a sheet that takes no focus into the name, with rows a finger tall", async () => {
   window.innerWidth = 400;
-  const sheet = await openMenu(renderMenu(actions({ onReset: vi.fn() })));
+  const sheet = await openMenu(renderMenu(actions()));
   const name = nameBox(sheet);
   expect(document.activeElement).not.toBe(name);
   expect(sheet.contains(document.activeElement)).toBe(true);
-  for (const label of ["Reset changes", "Save as new view", "Delete view"]) {
+  for (const label of ["Save as new view", "Delete view"]) {
     expect(within(sheet).getByRole("button", { name: label }).className).toContain("min-h-picker-item-phone");
   }
 });

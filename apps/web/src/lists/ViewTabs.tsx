@@ -1,20 +1,21 @@
-import { ChevronDownIcon, CopyPlusIcon, LoaderCircleIcon, RefreshCwIcon, RotateCcwIcon } from "lucide-react";
-import { type KeyboardEvent, type PointerEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { ChevronDownIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ApiError } from "../api/client";
 import { loadFailure } from "../api/query-client";
+import { IconButton } from "../components/IconButton";
 import { LoadError } from "../components/LoadError";
 import { useScrollEdges } from "../components/scroll-edges";
-import { useBelow } from "../hooks/use-below";
+import { segmentedChoice, segmentedCurrent, segmentedTrack } from "../components/SegmentedControl";
 import type { ViewsHandle } from "./use-views";
 import { ViewMenu } from "./ViewMenu";
 
-// A rename rejects with the api's refusal, shown at the name; a delete's failure is toasted by the delete itself.
-export interface ViewTabsProps {
-  views: ViewsHandle;
+export interface ViewTabsParts {
+  tabs: ReactNode;
+  actions: ReactNode;
 }
 
 const allKey = "";
@@ -25,10 +26,12 @@ function saveFailed(error: unknown, name: string | null) {
   toast.error(error instanceof ApiError ? `${failed} ${error.message}` : failed);
 }
 
-// "All" and each saved view as tabs; the current one opens its menu when pressed again (rename, save as new, delete).
-// While the list differs from its view, the current tab carries a dot and Save and Reset follow the tabs, pinned at the
-// row's end once the tabs scroll. On a phone a saved view's Reset is in its menu, so a long current tab keeps its room.
-export function ViewTabs({ views: handle }: ViewTabsProps) {
+// The tabs and the Save and Reset buttons sit in different rows of the toolbar but share their state: a view made by
+// Save as view or `+` has its menu opened from its tab, and Save and Reset hand focus back to the current tab. So one
+// hook makes both. The current tab opens its menu when pressed again (rename, save as new, delete) and carries a dot
+// while the list differs from its view. A rename rejects with the api's refusal, shown at the name; a delete's failure
+// is toasted by the delete itself.
+export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
   const { views, current, dirty, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete } = handle;
   const saved = views.data;
   const failure = loadFailure(views);
@@ -51,18 +54,19 @@ export function ViewTabs({ views: handle }: ViewTabsProps) {
   }
   const rovingKey = focusKey !== null && tabs.some((tab) => keyOf(tab.id) === focusKey) ? focusKey : keyOf(selected);
   const [busy, setBusy] = useState(false);
+  const trackBox = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const { more, measure } = useScrollEdges(scroller);
-  const actions = useRef<HTMLDivElement>(null);
+  // A wheel over the track's padding or `+` scrolls the tabs too.
+  const { more, measure } = useScrollEdges(scroller, trackBox);
+  const actionsBox = useRef<HTMLDivElement>(null);
   const changedId = useId();
   const optionsId = useId();
-  const phone = useBelow("md");
 
   const tabFor = (id: string | null) => scroller.current?.querySelector<HTMLElement>(`[data-view-tab="${CSS.escape(keyOf(id))}"]`) ?? null;
 
-  // The current tab is scrolled into the row's view, so it can always be found; only the row scrolls, never the page.
-  // Run when the current tab changes, arrives with the views or is renamed, and when the row narrows (Save and Reset
-  // come); never on other renders, which would undo the user's scroll.
+  // The current tab is scrolled into the track's view, so it can always be found; only the track scrolls, never the
+  // page. Run when the current tab changes, arrives with the views or is renamed, and when the track narrows; never on
+  // other renders, which would undo the user's scroll.
   const selectedKey = keyOf(selected);
   const selectedName = tabs.find((tab) => keyOf(tab.id) === selectedKey)?.name;
   useLayoutEffect(() => {
@@ -71,7 +75,7 @@ export function ViewTabs({ views: handle }: ViewTabsProps) {
     if (!box || !tab) return;
     function reveal() {
       if (!box || !tab) return;
-      // Clear of the edge's fade, which the row's scroll padding holds room for.
+      // Clear of the edge's fade, which the track's scroll padding holds room for.
       const fade = Number.parseFloat(getComputedStyle(box).scrollPaddingInlineStart) || 0;
       const start = tab.offsetLeft - fade;
       const end = tab.offsetLeft + tab.offsetWidth + fade;
@@ -91,11 +95,11 @@ export function ViewTabs({ views: handle }: ViewTabsProps) {
   // Save and Reset leave as the list matches its view again; focus that was on them goes to the current tab.
   function refocus(id: string | null) {
     const active = document.activeElement;
-    if (active === document.body || active === null || actions.current?.contains(active)) tabFor(id)?.focus();
+    if (active === document.body || active === null || actionsBox.current?.contains(active)) tabFor(id)?.focus();
   }
 
-  // The new view's tab takes focus before its menu opens, so the menu hands focus back to it on close: Save view, which
-  // opened it, went as the list matched the new view.
+  // The new view's tab takes focus before its menu opens, so the menu hands focus back to it on close: Save as view or
+  // `+`, which opened it, may be gone as the list matches the new view.
   useLayoutEffect(() => {
     if (toName === null || toName !== selected) return;
     scroller.current?.querySelector<HTMLElement>(`[data-view-tab="${CSS.escape(toName)}"]`)?.focus({ preventScroll: true });
@@ -135,7 +139,7 @@ export function ViewTabs({ views: handle }: ViewTabsProps) {
     return true;
   }
 
-  // Pending, Save stays focusable (`aria-disabled`, not `disabled`), so focus is not dropped while it waits.
+  // Pending, Save and `+` stay focusable (`aria-disabled`, not `disabled`), so focus is not dropped while they wait.
   async function save() {
     if (busy) return;
     setBusy(true);
@@ -143,6 +147,13 @@ export function ViewTabs({ views: handle }: ViewTabsProps) {
     const done = on === null ? await saveAsNew() : await saveInto();
     setBusy(false);
     if (done && on !== null) refocus(on);
+  }
+
+  async function create() {
+    if (busy) return;
+    setBusy(true);
+    await saveAsNew();
+    setBusy(false);
   }
 
   function reset() {
@@ -169,16 +180,18 @@ export function ViewTabs({ views: handle }: ViewTabsProps) {
     setFocusKey(next?.dataset.viewTab ?? null);
   }
 
-  return (
-    <div className="flex min-w-0 max-w-full items-center gap-buttons">
-      {/* Padded by the focus ring's room, as the row clips what overflows it. A phone's row is a tap tall. */}
+  const track = (
+    // `+` sits outside the part that scrolls, so it is always in reach.
+    <div ref={trackBox} data-slot="view-tabs" className={cn(segmentedTrack, "min-w-0 items-center")}>
+      {/* Only the tabs scroll. Their tap areas reach over the track's padding, on a phone over its border too, so they are
+          a finger tall; the scroller clips, so it spans that far. It also clips a tab's focus outline, drawn inside. */}
       <div
         ref={scroller}
         data-more={more}
         onScroll={measure}
-        className="scroll-fade relative -m-focus-ring scroll-px-scroll-fade flex min-w-0 items-center gap-buttons overflow-x-auto p-focus-ring [scrollbar-width:none]"
+        className="scroll-fade -my-segment flex min-w-0 scroll-px-scroll-fade items-center overflow-x-auto overflow-y-hidden py-segment [scrollbar-width:none] max-md:-my-[calc(var(--spacing-segment)+var(--spacing-hairline))] max-md:py-[calc(var(--spacing-segment)+var(--spacing-hairline))]"
       >
-        <div role="tablist" aria-label="Views" onKeyDown={onKeyDown} className="flex items-center gap-buttons">
+        <div role="tablist" aria-label="Views" onKeyDown={onKeyDown} className="flex items-center gap-segment">
           {tabs.map((tab) => {
             const key = keyOf(tab.id);
             const on = tab.id === selected;
@@ -189,6 +202,7 @@ export function ViewTabs({ views: handle }: ViewTabsProps) {
                 key={key}
                 type="button"
                 role="tab"
+                data-slot="segmented-choice"
                 data-view-tab={key}
                 aria-selected={on}
                 tabIndex={key === rovingKey ? 0 : -1}
@@ -200,8 +214,9 @@ export function ViewTabs({ views: handle }: ViewTabsProps) {
                 onClick={() => choose(tab.id)}
                 onPointerEnter={showCutName}
                 className={cn(
-                  "relative flex h-button max-w-view-tab shrink-0 items-center gap-inline rounded-t-item px-button-x text-view-tab text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted max-md:h-button-hit",
-                  on && "text-foreground before:absolute before:inset-x-0 before:bottom-0 before:h-view-tab-line before:bg-primary",
+                  segmentedChoice,
+                  "max-w-view-tab shrink-0 gap-inline text-view-tab focus-visible:-outline-offset-(--spacing-focus-outline)! max-md:h-view-tab-touch",
+                  on && segmentedCurrent,
                 )}
               >
                 {/* The current tab's heavier name takes no more room than the light one: both are laid over each other. */}
@@ -231,7 +246,6 @@ export function ViewTabs({ views: handle }: ViewTabsProps) {
                 }}
                 trigger={element}
                 naming={naming === id}
-                onReset={phone && dirty ? reset : undefined}
                 onSaveAsNew={saveAsNew}
                 onDelete={() => remove(id)}
                 onRename={(name) => onRename(id, name)}
@@ -239,44 +253,60 @@ export function ViewTabs({ views: handle }: ViewTabsProps) {
             );
           })}
         </div>
-        {saved === undefined && !failure && <Skeleton className="h-line w-loading-value shrink-0" />}
+        {saved === undefined && !failure && <Skeleton className="mx-segment-x h-line w-loading-value shrink-0" />}
       </div>
-      {failure && <LoadError inline title="Couldn't load views" error={failure} onRetry={() => void views.refetch()} className="flex-1" />}
-      <span id={changedId} hidden>
-        Unsaved changes
-      </span>
-      <span id={optionsId} hidden>
-        Opens view options
-      </span>
-      {dirty && (
-        // A rule sets the actions apart from the tabs, and each carries an icon as the toolbar's buttons do. On a phone they
-        // are as tall as the tabs, marked important over the button height set unlayered in `index.css`.
-        <div ref={actions} className="flex shrink-0 items-center gap-buttons">
-          <span aria-hidden className="h-line w-hairline shrink-0 bg-border" />
-          {saved !== undefined && (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-disabled={busy || undefined}
-              aria-label={selected === null ? undefined : "Save changes"}
-              className="text-foreground! max-md:h-button-hit!"
-              onClick={() => void save()}
-            >
-              {busy ? <LoaderCircleIcon aria-hidden className="animate-spin" /> : selected === null ? <CopyPlusIcon aria-hidden /> : <RefreshCwIcon aria-hidden />}
-              {selected === null ? "Save view" : "Save"}
-            </Button>
-          )}
-          {(!phone || selected === null) && (
-            <Button variant="ghost" size="sm" aria-label="Reset changes" className="max-md:h-button-hit!" onClick={reset}>
-              <RotateCcwIcon aria-hidden />
-              Reset
-            </Button>
-          )}
-        </div>
+      {saved !== undefined && (
+        <IconButton
+          label="New view"
+          icon={PlusIcon}
+          aria-disabled={busy || undefined}
+          className="size-segment-choice max-md:size-view-tab-touch"
+          onClick={() => void create()}
+        />
       )}
     </div>
   );
+
+  return {
+    tabs: (
+      <div className="flex min-w-0 items-center gap-buttons">
+        {track}
+        {failure && <LoadError inline title="Couldn't load views" error={failure} onRetry={() => void views.refetch()} className="flex-1" />}
+        <span id={changedId} hidden>
+          Unsaved changes
+        </span>
+        <span id={optionsId} hidden>
+          Opens view options
+        </span>
+      </div>
+    ),
+    actions: dirty ? (
+      // On All the list cannot be saved over, so Save makes a new view.
+      <div ref={actionsBox} className="flex shrink-0 items-center gap-buttons">
+        <Button variant="ghost" size="sm" aria-label="Reset changes" className={actionSize} onClick={reset}>
+          Reset
+        </Button>
+        {saved !== undefined && (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-disabled={busy || undefined}
+            aria-label={selected === null ? undefined : "Save changes"}
+            className={actionSize}
+            onClick={() => void save()}
+          >
+            {busy && <LoaderCircleIcon aria-hidden className="animate-spin" />}
+            {selected === null ? "Save as view" : "Save"}
+          </Button>
+        )}
+      </div>
+    ) : null,
+  };
 }
+
+// As tall as the search and menu buttons above them; a finger tall on a phone. A small button's height is set unlayered
+// in `index.css`.
+const actionSize = "h-input! max-md:h-button-hit!";
 
 // A name cut off at the tab's width shows in full on hover.
 function showCutName(event: PointerEvent<HTMLButtonElement>) {

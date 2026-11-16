@@ -1,34 +1,71 @@
 import type { FilterOf, FilterType, ListField, ListFilter } from "@jobtracker/shared";
 import { FunnelIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CommandItem } from "@/components/ui/command";
+import { IconButton } from "../components/IconButton";
 import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
-import { pickerStart } from "../components/picker/PickerSurface";
+import { PickerSurface, pickerStart } from "../components/picker/PickerSurface";
 import { matchesName, PickerCommand, PickerEmpty, PickerList, pickerItem } from "../components/picker/PickerMenu";
 import { dropFilter, type FilterEditorProps as FilterEditorPropsOf, filterFor, searchPast } from "./filter-editors/filter-change";
 import { filterCondition, filterUiOf } from "./filter-editors/filter-ui";
 import { SubViewHeader, SubViews } from "./SubViews";
-import type { ListControls, ToolbarMenu, ToolbarMenuProps } from "./ToolbarMenu";
+import type { ListControls } from "./list-controls";
 
 const title = "Filter";
 
-export const filterMenu: ToolbarMenu = {
-  id: "filter",
-  title,
-  // Used often enough to keep its own button on a phone, beside Display.
-  display: false,
-  face: ({ filters }) => {
-    const count = filters.length;
-    return count === 0
-      ? { icon: FunnelIcon, text: title, name: title, value: "None" }
-      : { icon: FunnelIcon, text: title, name: `${title}, ${count} active`, count, value: `${count} active` };
-  },
-  changed: ({ filters }) => (filters.length === 0 ? null : `filtered by ${filters.length} ${filters.length === 1 ? "filter" : "filters"}`),
-  Body: FilterBody,
-  className: "w-filter-menu",
-};
+interface FilterMenuProps extends ListControls {
+  trigger: ReactElement;
+  disabled?: boolean;
+  align?: "start" | "end";
+}
+
+// The filterable fields in a popover on a desktop, a sheet on a phone, opened by the toolbar's Filter button or the
+// chips' Add filter.
+export function FilterMenu({ trigger, disabled = false, align, ...controls }: FilterMenuProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <PickerSurface open={open && !disabled} onOpenChange={setOpen} title={title} trigger={trigger} slot="toolbar-menu" className="w-filter-menu" align={align}>
+      {(inSheet) => <FilterBody {...controls} touch={inSheet} />}
+    </PickerSurface>
+  );
+}
+
+interface FilterButtonProps extends ListControls {
+  touch: boolean;
+  disabled: boolean;
+}
+
+export function FilterButton({ touch, disabled, ...controls }: FilterButtonProps) {
+  const count = controls.state.filters.length;
+  // Holds the visible text, so a voice command naming what shows still finds the button.
+  const name = count === 0 ? title : `${title}, ${count} active`;
+  // The same badge at every width. Part of the one button, so focus stays on it as the count comes and goes.
+  const badge = count > 0 && <span className="flex h-chip shrink-0 items-center rounded-chip bg-primary-tint px-chip-x text-chip text-primary-ink">{count}</span>;
+  const trigger = touch ? (
+    <IconButton
+      label={name}
+      tooltip={title}
+      icon={FunnelIcon}
+      variant="outline"
+      size={badge ? "default" : "icon"}
+      disabled={disabled}
+      // A default-size button's height is set unlayered in `index.css`; this one stays as tall as the icon buttons beside it.
+      className={badge ? "h-input!" : "size-input"}
+      badge={badge}
+    />
+  ) : (
+    // As tall as the search box beside it; a default-size button's height is set unlayered in `index.css`.
+    <Button variant="outline" aria-label={name} disabled={disabled} className="h-input! min-w-0 max-w-full">
+      <FunnelIcon aria-hidden />
+      <span className="truncate">{title}</span>
+      {badge}
+    </Button>
+  );
+  // Its popover keeps inside the toolbar's right edge, clear of Reset and Save below.
+  return <FilterMenu {...controls} trigger={trigger} disabled={disabled} align="end" />;
+}
 
 interface FilterEditorProps {
   field: ListField;
@@ -74,7 +111,7 @@ function TypeEditor<T extends FilterType>({ type, filter, ...props }: TypeEditor
 const filterBy = "Filter by";
 
 // The filterable fields, each with what its filter keeps; choosing one opens its editor.
-function FilterBody({ touch, ...controls }: ToolbarMenuProps) {
+function FilterBody({ touch, ...controls }: ListControls & { touch: boolean }) {
   const { fields, state, context } = controls;
   const filterable = fields.filter((field) => field.filter !== null);
   const [active, setActive] = useState(() => filterable[0]?.key ?? "");

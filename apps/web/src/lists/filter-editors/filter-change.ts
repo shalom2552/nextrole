@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { ListControls } from "../ToolbarMenu";
+import type { ListControls } from "../list-controls";
 import { type FilterOf, type FilterType, type ListContext, type ListField, type ListFilter, type ListState, listStateReaders, parseFieldValue } from "@jobtracker/shared";
 
 export interface FilterEditorProps<T extends FilterType> {

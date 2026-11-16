@@ -1,5 +1,5 @@
 import type { ListField, ListFilter } from "@jobtracker/shared";
-import { XIcon } from "lucide-react";
+import { PlusIcon, XIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { follows, PickerSurface, tabStops } from "../components/picker/PickerSurface";
@@ -7,9 +7,9 @@ import { useScrollEdges } from "../components/scroll-edges";
 import { focusFirst } from "../components/return-focus";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { dropFilter } from "./filter-editors/filter-change";
-import { filterText } from "./filter-editors/filter-ui";
-import { FilterEditor } from "./FilterMenu";
-import type { ListControls } from "./ToolbarMenu";
+import { filterCondition } from "./filter-editors/filter-ui";
+import { FilterEditor, FilterMenu } from "./FilterMenu";
+import type { ListControls } from "./list-controls";
 
 interface Chip {
   field: ListField;
@@ -29,13 +29,12 @@ function stopBefore(node: HTMLElement | null): HTMLElement | null {
   return tabStops(document.body).findLast((stop) => !node.contains(stop) && follows(stop, node)) ?? null;
 }
 
-// One chip per filter, in the order they were added, then Clear. A chip says what its filter keeps; pressing it opens
-// that filter's editor, × removes it. It renders nothing with no filters but should stay mounted: it is what moves focus
-// on when the last chip leaves.
+// It should stay mounted: it is what moves focus on when the last chip leaves. With no chips it holds only Add filter, and
+// is marked `data-filtered` while it holds any, which shows the toolbar's row.
 export function FilterChips(controls: ListControls) {
   const { fields, state, onChange, context } = controls;
   const [editing, setEditing] = useState<{ field: string; at: number } | null>(null);
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLUListElement>(null);
   const refocus = useRef<Refocus | null>(null);
 
   const chips: Chip[] = state.filters.flatMap((filter) => {
@@ -69,84 +68,95 @@ export function FilterChips(controls: ListControls) {
     onChange(dropFilter(chip.field.key));
   }
 
-  const strip = useRef<HTMLUListElement>(null);
-  const { more, measure } = useScrollEdges(strip);
-
-  if (chips.length === 0) return null;
+  const { more, measure } = useScrollEdges(root);
 
   return (
-    <div ref={root} className="flex min-w-0 items-center gap-chips">
-      {/* A phone scrolls the chips inside their row, never the page; the row is a tap tall so their tap areas fit in it. */}
-      <ul
-        ref={strip}
-        aria-label="Filters"
-        data-slot="filter-chips"
-        data-more={more}
-        onScroll={measure}
-        className="flex min-w-0 items-center gap-chips max-md:min-h-button-hit max-md:scroll-fade max-md:overflow-x-auto md:flex-wrap"
-      >
-        {chips.map((chip, at) => {
-          const text = chip.filter ? filterText(chip.filter, chip.field, context) : chip.field.label;
-          return (
-            <li
-              key={chip.field.key}
-              style={colorStyle(undefined)}
-              // On a phone narrower than the row by its fade, so scrolling to a chip shows its × clear of the fade.
-              className="flex h-filter-chip-target max-w-filter-chip shrink-0 items-center rounded-chip bg-option-tint text-foreground max-md:h-button-touch max-md:max-w-[calc(100%-var(--spacing-scroll-fade))]"
+    // A phone scrolls the chips inside their row, never the page; the row is a tap tall so their tap areas fit in it. From
+    // `md` the chips wrap. Add filter ends the row as its last item, so it scrolls and wraps with the chips.
+    <ul
+      ref={root}
+      aria-label="Filters"
+      data-slot="filter-chips"
+      data-filtered={chips.length > 0 || undefined}
+      data-more={more}
+      onScroll={measure}
+      className="flex min-w-0 items-center gap-chips max-md:min-h-button-hit max-md:scroll-fade max-md:overflow-x-auto md:flex-wrap"
+    >
+      {chips.map((chip, at) => {
+        const condition = chip.filter && filterCondition(chip.filter, chip.field, context);
+        const text = condition ? `${chip.field.label}: ${condition}` : chip.field.label;
+        return (
+          <li
+            key={chip.field.key}
+            style={colorStyle(undefined)}
+            // On a phone narrower than the row by its fade, so scrolling to a chip shows its × clear of the fade.
+            className="flex h-filter-chip-target max-w-filter-chip shrink-0 items-center rounded-chip bg-option-tint text-foreground max-md:h-button-touch max-md:max-w-[calc(100%-var(--spacing-scroll-fade))]"
+          >
+            <PickerSurface
+              open={editing?.field === chip.field.key}
+              onOpenChange={(open) => {
+                if (!open && !chip.filter) leaving(at, (keys) => !keys.includes(chip.field.key));
+                setEditing(open ? { field: chip.field.key, at } : null);
+              }}
+              title="Filter"
+              slot="toolbar-menu"
+              className="w-filter-menu"
+              trigger={
+                // Marked important to win over the unlayered button rules in `index.css`, which round every corner alike and
+                // mute a ghost button's text.
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  data-chip-edit=""
+                  title={text}
+                  className="h-full min-w-0 shrink rounded-l-chip! rounded-r-none! pr-inline pl-chip-x text-button text-foreground!"
+                >
+                  <span className="truncate">
+                    {chip.field.label}
+                    {condition && (
+                      <>
+                        : <span className="text-filter-value">{condition}</span>
+                      </>
+                    )}
+                  </span>
+                </Button>
+              }
             >
-              <PickerSurface
-                open={editing?.field === chip.field.key}
-                onOpenChange={(open) => {
-                  if (!open && !chip.filter) leaving(at, (keys) => !keys.includes(chip.field.key));
-                  setEditing(open ? { field: chip.field.key, at } : null);
-                }}
-                title="Filter"
-                slot="toolbar-menu"
-                className="w-filter-menu"
-                trigger={
-                  <Button variant="ghost" size="xs" data-chip-edit="" title={text} className="h-full min-w-0 shrink rounded-l-chip rounded-r-none pr-inline pl-chip-x text-button">
-                    <span className="truncate">{text}</span>
-                  </Button>
-                }
-              >
-                {(inSheet) => (
-                  <FilterEditor
-                    field={chip.field}
-                    controls={controls}
-                    touch={inSheet}
-                    onRemoved={() => {
-                      leaving(at, (keys) => !keys.includes(chip.field.key));
-                      setEditing(null);
-                    }}
-                  />
-                )}
-              </PickerSurface>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={`Remove ${chip.field.label} filter`}
-                className="size-filter-chip-target rounded-l-none rounded-r-chip text-faint"
-                onClick={() => remove(chip, at)}
-              >
-                <XIcon />
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label="Clear filters"
-        className="shrink-0 text-muted-foreground"
-        onClick={() => {
-          leaving(0, (keys) => keys.length === 0);
-          setEditing(null);
-          onChange({ filters: [] });
-        }}
-      >
-        Clear
-      </Button>
-    </div>
+              {(inSheet) => (
+                <FilterEditor
+                  field={chip.field}
+                  controls={controls}
+                  touch={inSheet}
+                  onRemoved={() => {
+                    leaving(at, (keys) => !keys.includes(chip.field.key));
+                    setEditing(null);
+                  }}
+                />
+              )}
+            </PickerSurface>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Remove ${chip.field.label} filter`}
+              className="size-filter-chip-target rounded-l-none! rounded-r-chip! text-faint"
+              onClick={() => remove(chip, at)}
+            >
+              <XIcon />
+            </Button>
+          </li>
+        );
+      })}
+      <li className="flex shrink-0">
+        <FilterMenu
+          {...controls}
+          trigger={
+            <Button variant="ghost" size="sm" aria-label="Add filter" className="shrink-0">
+              <PlusIcon aria-hidden />
+              Filter
+            </Button>
+          }
+        />
+      </li>
+    </ul>
   );
 }

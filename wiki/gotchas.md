@@ -36,7 +36,7 @@ _Kind: current. Cap: 60 lines._
 - Unicode NFD leaves ø, ł, æ, ß and a few more whole, so "soren" missed "Søren". Way around: the small table in `packages/shared/src/lists/apply.ts`.
 - The readers (`readListSetting`, shared by the URL and stored views) drop one refused filter or column entry alone, so a date box taking a five-digit year makes a filter that silently vanishes. Way around: editors write only what `readsAsFilter` accepts (`apps/web/src/lists/filter-editors/filter-change.ts`).
 - Radix closes a surface on Escape from a `document` capture listener, so only a `window` capture listener can go back a view first. Way around: `SubViews` (`apps/web/src/lists/SubViews.tsx`).
-- The ghost button's color is set unlayered in `index.css` and beats a class; an accent on one needs `!` (`ToolbarMenu.tsx`).
+- The ghost button's color is set unlayered in `index.css` and beats a class; an accent or corner radius on one needs `!` (the chip halves in `FilterChips.tsx`).
 - Radix RadioGroup renders a hidden `input` with `tabindex="-1"`, so "focus the first input" landed on it. Way around: `pickerStart` skips it (`apps/web/src/components/picker/PickerSurface.tsx`).
 - `SubViews` keeps hidden cmdk lists mounted, so a browser script finds their items too; use `[cmdk-item]:visible` (as of 2026-11-16).
 - `useDeferredValue` on the list state served the previous state for a render when the views landed after the records, so All's rows flashed (about 110 ms) at a view's URL. Way around: defer `waiting ? null : state` (`EntityList.tsx`); the page test records every row inserted.

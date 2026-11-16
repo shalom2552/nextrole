@@ -1,37 +1,43 @@
-import { CommandGroup, CommandItem } from "@/components/ui/command";
-import { PickerCommand, PickerList, pickerItem } from "../components/picker/PickerMenu";
+import { useState } from "react";
+import { CommandItem } from "@/components/ui/command";
+import { inputName } from "../components/native-input";
+import { PickerSearch } from "../components/picker/PickerSearch";
+import { matchesName, PickerCommand, PickerEmpty, PickerList, pickerItem } from "../components/picker/PickerMenu";
+import { searchPast } from "./filter-editors/filter-change";
 
 interface CheckListProps {
   label: string;
+  name: string;
   choices: readonly { value: string; label: string }[];
   checked: string;
   onSelect: (value: string) => void;
   touch: boolean;
 }
 
-// On touch the list sits in the Display sheet under its menu's title ("Sort"), so a heading ("Sort by") would say it twice.
-export function CheckList({ label, choices, checked, onSelect, touch }: CheckListProps) {
+// The list sits under its row's title in the Display panel ("Sort"), so it has no heading of its own.
+export function CheckList({ label, name, choices, checked, onSelect, touch }: CheckListProps) {
+  const [query, setQuery] = useState("");
   const item = pickerItem(touch);
   return (
-    <PickerCommand defaultValue={checked}>
+    <PickerCommand defaultValue={checked} filter={matchesName}>
+      {choices.length > searchPast && (
+        <PickerSearch value={query} onValueChange={setQuery} name={inputName(name, "search")} label="Search fields" placeholder={`${label}…`} touch={touch} />
+      )}
       <PickerList label={label} touch={touch}>
-        <CommandGroup
-          heading={touch ? undefined : label}
-          className="p-0 **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:py-picker-item-y **:[[cmdk-group-heading]]:text-field-label **:[[cmdk-group-heading]]:text-faint"
-        >
-          {choices.map((choice) => (
-            <CommandItem
-              key={choice.value}
-              value={choice.value}
-              data-checked={choice.value === checked}
-              aria-checked={choice.value === checked}
-              onSelect={() => onSelect(choice.value)}
-              className={item}
-            >
-              <span className="min-w-0 truncate">{choice.label}</span>
-            </CommandItem>
-          ))}
-        </CommandGroup>
+        <PickerEmpty />
+        {choices.map((choice) => (
+          <CommandItem
+            key={choice.value}
+            value={choice.value}
+            keywords={[choice.label]}
+            data-checked={choice.value === checked}
+            aria-checked={choice.value === checked}
+            onSelect={() => onSelect(choice.value)}
+            className={item}
+          >
+            <span className="min-w-0 truncate">{choice.label}</span>
+          </CommandItem>
+        ))}
       </PickerList>
     </PickerCommand>
   );

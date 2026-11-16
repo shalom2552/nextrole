@@ -121,3 +121,6 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - decisions D73 (saved views as rows storing the whole state, read tolerantly; not yet answered by the user), D35 bullets merged, D65 folded into D68; ui: saved views, columns, waiting and touch; glossary: Saved view, View type, Column; ui-catalog: view tabs, scroll edges, tokens, #15 left the planned line (the view type switch moves to #20).
 - gotchas: the refused-filter line corrected (one bad entry is dropped alone), deferred state flash, jsdom sheets, popover outside press, navigate promise; tech-debt: stacked error toasts, picker click-through, bare phone values, `saveAsNew` retry, view menu `disabled`.
 
+
+## [2026-11-16] work | list toolkit restyle (on `feat/list-toolkit`)
+- ui: Display panel, second toolbar row, `+` new view, groups by several-option fields; ui-catalog: toolbar, view tabs, scroll edges, DataTable and token rows; gotchas: ghost button `!` pointer repointed.

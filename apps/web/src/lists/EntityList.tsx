@@ -14,7 +14,7 @@ import { ListToolbar } from "./ListToolbar";
 import { useListData } from "./use-list-data";
 import { useListState } from "./use-list-state";
 import { useViews } from "./use-views";
-import { ViewTabs } from "./ViewTabs";
+import { useViewTabs } from "./ViewTabs";
 
 function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], shown: readonly string[]): DataTableColumn<EntityRecord>[] {
   const listed = listedFields(shown.flatMap((key) => type.fields.find((field) => field.key === key) ?? []));
@@ -43,6 +43,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   const savedViews = useSavedViews(builtIn);
   const list = useListState(builtIn, data, savedViews);
   const views = useViews(builtIn, savedViews, list);
+  const viewTabs = useViewTabs(views);
   const { state, change } = list;
   // The list waits for the view the URL names, so it never shows All and then jumps to the view. A failed load of the
   // views leaves it usable: the tabs show the failure, and the list the URL's settings.
@@ -107,7 +108,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
           labels={labels}
           loading={!data || waiting}
           searchRef={searchBox}
-          views={<ViewTabs views={views} />}
+          views={viewTabs}
         />
       }
       empty={

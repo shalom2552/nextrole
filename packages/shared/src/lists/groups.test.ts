@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { organizationType } from "../entities/organizations.js";
 import { type CustomFieldDefinition, type CustomFieldSettings, resolveEntityType } from "../fields/custom-fields.js";
 import type { EntityRecord } from "../fields/entity-values.js";
@@ -108,13 +108,60 @@ test("a checkbox groups into checked, then unchecked including boxes never set",
   ]);
 });
 
-test("only single selects and checkboxes group; a field of several values does not", () => {
-  expect(fields.filter((field) => field.grouping).map((field) => field.key)).toEqual(["kind", "location", "remote"]);
+test("single and multi selects and checkboxes group; other kinds do not", () => {
+  expect(fields.filter((field) => field.grouping).map((field) => field.key)).toEqual(["kind", "location", "remote", "sectors"]);
 });
 
-test("a group by a field that is gone, changed to hold several values, or cannot group shows one ungrouped list", () => {
-  const changed = fieldsWith([custom("remote", { kind: "list", list: "sectors", several: true })]);
-  for (const group of ["gone", "sectors", "score", "name"]) {
+describe("a multi select", () => {
+  const [tech, finance] = [12, 13].map(uuid) as [string, string];
+  const sectored = [
+    record("Initech", { sectors: [finance, tech] }),
+    record("Acme", { sectors: [health] }),
+    record("Globex", { sectors: [tech, gone] }),
+    record("Hooli", { sectors: [] }),
+    record("Umbrella", { sectors: [gone] }),
+  ];
+  const withSectors = (run: () => void) => {
+    lists.sectors = [option(health, "Healthcare", 0), option(finance, "Finance", 2), option(tech, "Tech", 1)];
+    try {
+      run();
+    } finally {
+      lists.sectors = [option(health, "Healthcare", 0)];
+    }
+  };
+
+  test("puts a record in the band of each option it holds, in list order, and one with none or only deleted ones in No", () => {
+    withSectors(() => {
+      expect(grouped(sectored, { group: "sectors" })).toEqual([
+        { key: health, label: "Healthcare", names: ["Acme"] },
+        { key: tech, label: "Tech", names: ["Globex", "Initech"] },
+        { key: finance, label: "Finance", names: ["Initech"] },
+        { key: null, label: "No sectors", names: ["Hooli", "Umbrella"] },
+      ]);
+    });
+  });
+
+  test("rows in each band follow the sort; the matched records count each record once, in the order first shown", () => {
+    withSectors(() => {
+      const result = applyListState(sectored, state({ group: "sectors", sort: { field: "name", direction: "desc" } }), fields, context);
+      expect(result.groups.map((group) => group.rows.map((row) => row.values.name))).toEqual([["Acme"], ["Initech", "Globex"], ["Initech"], ["Umbrella", "Hooli"]]);
+      expect(result.records.map((found) => found.values.name)).toEqual(["Acme", "Initech", "Globex", "Umbrella", "Hooli"]);
+      expect(result.total).toBe(5);
+    });
+  });
+
+  test("groups after search and filters", () => {
+    withSectors(() => {
+      const result = applyListState(sectored, state({ group: "sectors", search: "init" }), fields, context);
+      expect(result.groups.map((group) => group.rows.length)).toEqual([0, 1, 1, 0]);
+      expect(result.records).toHaveLength(1);
+    });
+  });
+});
+
+test("a group by a field that is gone, changed to a kind that cannot group, or cannot group shows one ungrouped list", () => {
+  const changed = fieldsWith([custom("remote", { kind: "number", min: null, max: null })]);
+  for (const group of ["gone", "contact", "score", "name"]) {
     expect(resolveListState(state({ group }), fields, context).group, group).toBeNull();
     expect(grouped(records, { group }), group).toEqual([{ key: null, label: null, names: ["Acme", "Globex", "Hooli", "Initech", "Umbrella"] }]);
   }

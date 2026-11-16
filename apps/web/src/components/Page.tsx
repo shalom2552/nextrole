@@ -36,7 +36,8 @@ export function useSidePanelSlot(): HTMLElement | null {
   return useContext(SidePanelContext);
 }
 
-const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections";
+// From `md` it fills the shell's panel under the bar, so a list there can fill it and scroll its table in its own frame.
+const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections md:min-h-0 md:flex-1";
 const pageTitle = "min-w-0 truncate text-page-title";
 
 export function Page({ title, documentTitle, parent, actions = [], children, ...layout }: PageProps) {

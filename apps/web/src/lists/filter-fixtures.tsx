@@ -13,7 +13,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { render } from "@testing-library/react";
 import { type ReactElement, useState } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import type { ListControls } from "./ToolbarMenu";
+import type { ListControls } from "./list-controls";
 import type { ListChange } from "./use-list-state";
 
 // Organizations with a custom field of each filter type, for the filter menu's and chips' tests.

@@ -1589,10 +1589,11 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     await openTypeList();
     expect(sortParam()).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Sort by/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Display/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Sort by/ }));
     const option = await screen.findByRole("option", { name: column.header });
     fireEvent.click(option);
-    fireEvent.click(screen.getByRole("radio", { name: "Descending" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ascending" }));
 
     await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Gamma Labs", "Alpha Works"]));
     expect(sortParam()).toEqual({ field: column.key, direction: "desc" });
@@ -1610,7 +1611,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     await screen.findByRole("link", { name: "Alpha Works" });
     expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]);
     expect(header("Name").getAttribute("aria-sort")).toBe("ascending");
-    expect(screen.getByRole("button", { name: /^Sort by Name/ }).getAttribute("aria-label")).toMatch(/ascending/);
+    expect(screen.getByRole("button", { name: "Display" })).toBeDefined();
   });
 
   test("a reload finds the list as it was left", async () => {
@@ -1721,10 +1722,13 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
   }
 
+  // In one go: the Filter popover closed just before hands focus back a tick later, which would close Display.
   async function groupByStage() {
-    fireEvent.click(screen.getByRole("button", { name: /^Group/ }));
-    fireEvent.click(await screen.findByRole("option", { name: "Stage" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Group" })).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: /^Display/ }));
+    fireEvent.click(screen.getByRole("button", { name: "No grouping" }));
+    fireEvent.click(screen.getByRole("option", { name: "Stage" }));
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Display" })).toBeNull());
   }
 
   test("a custom number and a custom list filter together keep the rows both match, and the count, chips and URL follow", async () => {
@@ -1813,7 +1817,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 
     await waitFor(() => expect(bands()).toEqual(["Seed1", "Series A1", "No Stage1"]));
     expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]);
-    expect(screen.getByRole("button", { name: "Group by Stage" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Display, grouped by Stage" })).toBeDefined();
     expect(param("group")).toBe(stage.id);
     expect(screen.getByText(count(3))).toBeDefined();
   });
@@ -1851,8 +1855,8 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]);
     expect(screen.getByText(count(3))).toBeDefined();
     expect(screen.getByRole("button", { name: "Filter" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "Group" })).toBeDefined();
-    expect(screen.queryByRole("list", { name: "Filters" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Display" })).toBeDefined();
+    expect(document.querySelector("[data-filtered]")).toBeNull();
     expect(bands()).toEqual([]);
   });
 
@@ -1888,7 +1892,24 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 
     await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]));
     expect(box("Search").value).toBe("");
-    expect(screen.queryByRole("list", { name: "Filters" })).toBeNull();
+    expect(document.querySelector("[data-filtered]")).toBeNull();
+  });
+
+  test("grouping by a multi select shows a record under each option it holds, while the count stays the number of records", async () => {
+    await openTypeList();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Display/ }));
+    fireEvent.click(screen.getByRole("button", { name: "No grouping" }));
+    fireEvent.click(screen.getByRole("option", { name: "Rounds" }));
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+
+    await waitFor(() => expect(bands()).toEqual(["Seed1", "Series A2", "No Rounds1"]));
+    expect(titles()).toEqual(["Alpha Works", "Alpha Works", "Beta Labs", "Gamma Labs"]);
+    expect(screen.getAllByRole("link", { name: "Alpha Works" }).map((link) => link.getAttribute("href"))).toEqual([
+      `/${type.slug}/${testId(61)}`,
+      `/${type.slug}/${testId(61)}`,
+    ]);
+    expect(screen.getByText(count(3))).toBeDefined();
   });
 });
 
@@ -1942,8 +1963,8 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   const json = (value: unknown) => encodeURIComponent(JSON.stringify(value));
 
   async function toggleColumn(label: string) {
-    fireEvent.click(screen.getByRole("button", { name: /^Columns/ }));
-    fireEvent.click(within(await screen.findByRole("listbox", { name: "Shown columns" })).getByRole("option", { name: label }));
+    fireEvent.click(screen.getByRole("button", { name: /^Display/ }));
+    fireEvent.click(within(await screen.findByRole("group", { name: "Columns" })).getByRole("checkbox", { name: label }));
   }
 
   test("the table starts with the built-ins and Show in table fields; Columns shows and hides one, the URL keeps it, and Reset brings the default back", async () => {
@@ -1952,11 +1973,11 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 
     await toggleColumn("Stage");
     await waitFor(() => expect(headers()).toEqual([...defaultHeaders, "Stage"]));
-    fireEvent.click(within(screen.getByRole("listbox", { name: "Shown columns" })).getByRole("option", { name: "Score" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Columns" })).getByRole("checkbox", { name: "Score" }));
 
     await waitFor(() => expect(headers()).toEqual([...builtIns.map((field) => field.label), "Stage"]));
     expect(colsParam()).toEqual([...builtInKeys, stage.id]);
-    expect(screen.getByRole("button", { name: /^Columns/ }).textContent).toBe(`Columns: ${builtIns.length + 1} of ${builtIns.length + 2}`);
+    expect(screen.getByRole("button", { name: `Display, ${builtIns.length + 1} of ${builtIns.length + 2} columns shown` })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Reset columns" }));
     await waitFor(() => expect(headers()).toEqual(defaultHeaders));
@@ -1967,7 +1988,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     await openTypeList(`cols=${json([stage.id, testId(999)])}`);
 
     expect(headers()).toEqual(["Name", "Stage"]);
-    expect(screen.getByRole("button", { name: /^Columns/ }).textContent).toBe(`Columns: 2 of ${builtIns.length + 2}`);
+    expect(screen.getByRole("button", { name: `Display, 2 of ${builtIns.length + 2} columns shown` })).toBeDefined();
   });
 
   test("on a phone a stacked row shows only the shown columns", async () => {
@@ -2104,11 +2125,11 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     expect(screen.getByRole("button", { name: "Filter, 1 active" })).toBeDefined();
   }
 
-  test("Save view keeps search, a one-ended filter, sort, group, view type and columns; All and back restore them", async () => {
+  test("Save as view keeps search, a one-ended filter, sort, group, view type and columns; All and back restore them", async () => {
     await openTypeList(settingsParams);
     expectSettingsShown();
 
-    fireEvent.click(screen.getByRole("button", { name: "Save view" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save as view" }));
 
     await waitFor(() => expect(selected()).toBe("View 1"));
     expect(views.views).toHaveLength(1);
@@ -2348,7 +2369,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 
     await waitFor(() => expect(titles()).toEqual(all));
     expect(within(await screen.findByRole("alert")).getByRole("button", { name: "Retry" })).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Save view" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save as view" })).toBeNull();
     typeInto("Search", "gamma");
     await waitFor(() => expect(titles()).toEqual(["Gamma Labs"]));
   });
