@@ -76,7 +76,7 @@ async (page) => {
 - Read the DOM and computed styles first (`getComputedStyle`, `getBoundingClientRect`); take a screenshot only when layout itself is the question. Leave out `filename`: other paths are refused.
 - Two buttons with one accessible name on a screen break locators; keep names unique.
 
-Changing data for a live check goes through the api, which `web` does not publish. Run these from the repo root (undo each change with the last line; `{}` is needed there, since the api refuses an empty JSON body):
+Changing data for a live check goes through the api, which `web` does not publish. Run these from the repo root (undo each change with the last line; pass `{}` on every call that has no body, undo and DELETE included, since the api refuses an empty JSON body):
 
 ```sh
 api() { docker compose exec -T api node -e 'fetch("http://127.0.0.1:3000"+process.argv[2],{method:process.argv[1],headers:{"content-type":"application/json"},body:process.argv[3]}).then(async r=>console.log(r.status,await r.text()))' "$@"; }
