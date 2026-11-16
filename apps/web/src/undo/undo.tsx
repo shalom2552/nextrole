@@ -1,6 +1,6 @@
 import { type ChangeSummary, moveLabel, type Written } from "@jobtracker/shared";
 import { type QueryClient, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { type ExternalToast, toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useSheetOpen } from "@/components/open-sheets";
@@ -84,7 +84,7 @@ export function useUndoableMutation<Data, Variables>({
 }: UndoableMutationOptions<Data, Variables>) {
   const undo = useUndo();
   const queryClient = useQueryClient();
-  return useMutation({
+  const mutation = useMutation({
     mutationFn,
     onSuccess: async ({ data, change }, variables) => {
       // A read sent before the write and answered after it would put back what the answer replaced.
@@ -126,6 +126,24 @@ export function useUndoableMutation<Data, Variables>({
     },
     onError: errorToast === undefined ? undefined : (error) => showErrorToast(error, errorToast),
   });
+
+  // A call with the same variables as one still out joins it instead of writing again: a double click or double tap
+  // on Save lands before the button turns disabled, and would make two records.
+  const running = useRef(new Map<string, Promise<Written<Data>>>());
+  const { mutateAsync: send } = mutation;
+  const mutateAsync = useCallback<typeof send>(
+    (...args) => {
+      const key = JSON.stringify(args[0]) ?? "";
+      const joined = running.current.get(key);
+      if (joined) return joined;
+      const sent = send(...args).finally(() => running.current.delete(key));
+      running.current.set(key, sent);
+      return sent;
+    },
+    [send],
+  );
+  const mutate = useCallback<typeof mutation.mutate>((...args) => void mutateAsync(...args).catch(() => {}), [mutateAsync]);
+  return { ...mutation, mutate, mutateAsync };
 }
 
 const nonTextInputs = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"]);

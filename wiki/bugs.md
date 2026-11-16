@@ -381,3 +381,8 @@ Date: 2026-11-16 · Status: fixed
 Date: 2026-11-16 · Status: fixed
 - Cause: cmdk's list is not tabbable, so Radix focused the popover box, which hears no arrows or Enter.
 - Fix: `PickerSurface` focuses the search, else the list, as the popover opens (`apps/web/src/components/picker/PickerSurface.tsx`).
+
+## B77 Two clicks on Save in the same frame created the record twice
+Date: 2026-11-16 · Status: fixed
+- Cause: `disabled` while pending takes effect only after a render, so a second click before it sent a second create.
+- Fix: `useUndoableMutation` joins a call with the same variables as one still out (`apps/web/src/undo/undo.tsx`), for every write.

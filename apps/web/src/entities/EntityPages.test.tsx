@@ -180,6 +180,18 @@ test("New organization opens a draft of the record's page; Save creates it and o
   ]);
 });
 
+test("Save pressed twice before the first answer creates one record", async () => {
+  await openNewPage();
+  typeInto("Name", "Globex");
+  act(() => box("Name").blur());
+
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Globex" })).toBeDefined();
+  expect(api.writes.filter((write) => write.method === "POST")).toHaveLength(1);
+});
+
 test("the draft's name hints New organization, and Save without one shows the error there and sends nothing", async () => {
   await openNewPage();
 
