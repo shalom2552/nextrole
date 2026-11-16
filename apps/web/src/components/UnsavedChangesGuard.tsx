@@ -2,7 +2,7 @@ import { type RegisteredRouter, useBlocker } from "@tanstack/react-router";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 
-// A value typed into a field and not saved yet, as the page's guard sees it. Read when the user leaves, not on render,
+// A value typed into a field and not saved yet, as the nearest guard sees it. Read when the user leaves, not on render,
 // so a draft typed a moment ago counts.
 export interface UnsavedDraft {
   unsaved: () => boolean;
@@ -12,7 +12,8 @@ export interface UnsavedDraft {
 
 const DraftsContext = createContext<Set<UnsavedDraft> | null>(null);
 
-// Puts a field's draft under the page's guard, if the page has one.
+// Puts a draft under the nearest guard. `save` answers false for one that cannot save itself (a dialog's form), so
+// leaving asks.
 export function useUnsavedDraft(draft: UnsavedDraft) {
   const drafts = useContext(DraftsContext);
   const current = useRef(draft);
@@ -36,7 +37,9 @@ interface UnsavedChangesGuardProps {
   children?: ReactNode;
 }
 
-// One per page: asks before the page is left (a link, Back, closing the tab) while it holds unsaved changes.
+// Asks before the page is left (a link, Back, closing the tab) while it holds unsaved changes. The shell puts one with
+// `saveOnLeave` around every page, so Settings, sheets and record pages all save a value still being typed; a page
+// whose values wait for its own Save (the New page) nests one without, and its fields register there instead.
 export function UnsavedChangesGuard({ when = false, saveOnLeave = false, children }: UnsavedChangesGuardProps) {
   const [drafts] = useState(() => new Set<UnsavedDraft>());
   const pageDirty = useRef(when);

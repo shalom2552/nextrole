@@ -2,6 +2,7 @@ import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { BriefcaseBusinessIcon } from "lucide-react";
 import { type CSSProperties, useId, useState } from "react";
 import { pageScrollerProps } from "@/components/page-scroller";
+import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { appName } from "@/lib/app-name";
 import {
   Sidebar,
@@ -76,7 +77,9 @@ export function AppShell({ nav }: AppShellProps) {
           </Sidebar>
         )}
         <SidebarInset {...pageScrollerProps} className={panelClasses}>
-          <Outlet />
+          <UnsavedChangesGuard saveOnLeave>
+            <Outlet />
+          </UnsavedChangesGuard>
         </SidebarInset>
         {level === "phone" && <PhoneNav nav={nav} />}
       </SidebarProvider>

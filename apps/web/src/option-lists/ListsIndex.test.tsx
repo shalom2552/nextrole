@@ -276,3 +276,32 @@ test("when the user's lists fail to load, the index says so, and a user list's a
   expect(await screen.findByRole("dialog", { name: "Stages" })).toBeDefined();
   expect(window.location.pathname).toBe(`/fields/lists/${stages}`);
 });
+
+test("Back with an option name still being typed saves it, then closes the sheet", async () => {
+  const section = await openLists();
+  fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
+  const sheet = await screen.findByRole("dialog", { name: "Locations" });
+  const box = within(sheet).getAllByRole("textbox", { name: "Name" })[0] as HTMLTextAreaElement;
+  box.focus();
+  fireEvent.change(box, { target: { value: "Munich, Germany" } });
+
+  window.history.back();
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(window.location.pathname).toBe("/fields/lists");
+  expect(lists.lists.locations?.map((option) => option.name)).toContain("Munich, Germany");
+});
+
+test("Back with a list name still being typed saves the rename", async () => {
+  const section = await openLists();
+  fireEvent.click(within(section).getByRole("link", { name: /^Stages/ }));
+  const sheet = await screen.findByRole("dialog", { name: "Stages" });
+  const name = within(sheet).getByRole("textbox", { name: "List name" }) as HTMLTextAreaElement;
+  name.focus();
+  fireEvent.change(name, { target: { value: "Pipeline" } });
+
+  window.history.back();
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(lists.userLists[0]?.title).toBe("Pipeline");
+});

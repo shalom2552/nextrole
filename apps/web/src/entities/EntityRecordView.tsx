@@ -24,7 +24,8 @@ interface EntityRecordViewProps {
   recordId?: string;
   relatedRecords?: EntityRecord["related"];
   idPrefix?: string;
-  // A draft record's own unsaved state; without it the record is saved, and leaving saves any value still being typed.
+  // Set on a draft record (the New page), whose values are kept until Save, so leaving with any of them asks first.
+  // A saved record has none: each value saves alone, and the shell's guard saves one still being typed on leaving.
   draftDirty?: boolean;
   children?: ReactNode;
 }
@@ -84,30 +85,29 @@ export function EntityRecordView({
     </RecordProperties>
   );
 
-  return (
-    <UnsavedChangesGuard when={draftDirty} saveOnLeave={draftDirty === undefined}>
-      <Page
-        title={title}
-        layout="record"
-        parent={listParent(type)}
-        panel={
-          (details || related) && (
-            <>
-              {details}
-              {related}
-            </>
-          )
-        }
-      >
-        <RecordLayout
-          icon={icon}
-          name={fact(name, namePlaceholder)}
-          facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
-          actions={actions}
-          notes={notes && inline(notes, notes.placeholder ?? notes.label)}
-        />
-        {children}
-      </Page>
-    </UnsavedChangesGuard>
+  const page = (
+    <Page
+      title={title}
+      layout="record"
+      parent={listParent(type)}
+      panel={
+        (details || related) && (
+          <>
+            {details}
+            {related}
+          </>
+        )
+      }
+    >
+      <RecordLayout
+        icon={icon}
+        name={fact(name, namePlaceholder)}
+        facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
+        actions={actions}
+        notes={notes && inline(notes, notes.placeholder ?? notes.label)}
+      />
+      {children}
+    </Page>
   );
+  return draftDirty === undefined ? page : <UnsavedChangesGuard when={draftDirty}>{page}</UnsavedChangesGuard>;
 }

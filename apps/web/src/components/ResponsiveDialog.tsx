@@ -8,7 +8,7 @@ import { useBelow } from "../hooks/use-below";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { IconButton } from "./IconButton";
 import { useSidePanelSlot } from "./Page";
-import { UnsavedChangesGuard } from "./UnsavedChangesGuard";
+import { useUnsavedDraft } from "./UnsavedChangesGuard";
 
 interface DialogViewContent {
   title: string;
@@ -114,6 +114,10 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
       return new Map(current).set(id, changed);
     });
   }, []);
+
+  // Leaving the page (a link, Back, closing the tab) with typed text in a view asks first, through the page's guard, so
+  // a dialog never stacks a second prompt on it.
+  useUnsavedDraft({ unsaved: () => open && anyDirty, save: async () => false });
 
   const stack = useMemo<DialogStack>(
     () => ({
@@ -250,7 +254,6 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
           setLeaving(null);
         }}
       />
-      <UnsavedChangesGuard when={open && anyDirty} />
     </>
   );
 }

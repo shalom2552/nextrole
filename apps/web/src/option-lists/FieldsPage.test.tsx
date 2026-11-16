@@ -302,3 +302,26 @@ test("a field's address opens its record type with that field's sheet, and closi
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(window.location.pathname).toBe("/fields/organizations");
 });
+
+test("a name still being typed saves when a tab link leaves the page", async () => {
+  const card = await openColors();
+  const box = within(card).getAllByRole("textbox", { name: "Name" })[0] as HTMLTextAreaElement;
+  box.focus();
+  fireEvent.change(box, { target: { value: "Slate" } });
+
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Fields & lists sections" })).getByRole("link", { name: "Lists" }));
+
+  await screen.findByRole("region", { name: "Lists" });
+  expect(api.lists.palette?.[0]?.name).toBe("Slate");
+});
+
+test("leaving with a name typed in the New field sheet asks once", async () => {
+  await openFields();
+  fireEvent.click(await screen.findByRole("button", { name: "Add field" }));
+  const sheet = await screen.findByRole("dialog", { name: "New field" });
+  fireEvent.change(within(sheet).getByLabelText("Name"), { target: { value: "Salary" } });
+
+  window.history.back();
+
+  expect(await screen.findAllByRole("alertdialog", { name: "Discard unsaved changes?" })).toHaveLength(1);
+});
