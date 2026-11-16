@@ -1,5 +1,6 @@
 import { type EntityRecord, type Option, optionLists } from "@jobtracker/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { Editor } from "@tiptap/core";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import type { CustomFieldListing } from "../custom-fields/api";
@@ -585,6 +586,25 @@ test("a value typed as the app went to the background comes back after the phone
 
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [website.id]: "https://acme.io" } }]));
   await waitFor(() => expect(localStorage.length).toBe(0));
+});
+
+test("notes typed as the app went to the background come back after the phone closed the page, and save", async () => {
+  await openAcme();
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));
+  const editor = (screen.getByRole("textbox", { name: "About" }) as HTMLElement & { editor: Editor }).editor;
+  act(() => {
+    editor.commands.focus();
+    editor.commands.insertContent("Met Dana");
+  });
+  hidePage();
+  await closePage();
+
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([website, linkedinPage], api.fetch).fetch);
+  render(<App />);
+
+  const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Met Dana" }] }] };
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { notes: doc } }]));
+  expect((await screen.findByRole("textbox", { name: "About" })).textContent).toBe("Met Dana");
 });
 
 test("a value kept from a closed page whose value changed elsewhere since shows unsaved with why, and sends nothing", async () => {
