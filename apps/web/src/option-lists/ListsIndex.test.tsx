@@ -291,6 +291,22 @@ test("when the user's lists fail to load, the index says so, and a user list's a
   expect(window.location.pathname).toBe(`/fields/lists/${stages}`);
 });
 
+test("a list whose options fail to load shows no count and says so with Retry", async () => {
+  let fail = true;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    fail && url === "/api/option-lists/locations" ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 }) : custom.fetch(url, init),
+  );
+  const section = await openLists();
+
+  const alert = await within(section).findByRole("alert");
+  expect(within(section).getByRole("link", { name: /^Locations/ }).textContent).toBe("Locations");
+
+  fail = false;
+  fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(within(section).getByRole("link", { name: /^Locations/ }).textContent).toBe("Locations3"));
+  expect(within(section).queryByRole("alert")).toBeNull();
+});
+
 test("Back with an option name still being typed saves it, then closes the sheet", async () => {
   const section = await openLists();
   fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
