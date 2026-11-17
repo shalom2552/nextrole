@@ -69,8 +69,8 @@ test("a declared link reads from both sides by its own side names, an Applicatio
 
   expect(change.label).toMatch(/^“Dana” linked to “Engineer, Acme”/);
   expect(data).toMatchObject({ personId: dana.id, openingId: opening.id, role: { id: remote.id, name: remote.name } });
-  expect((await linksOf("person", dana.id))[0]?.other).toEqual({ id: opening.id, title: "Acme", subtitle: "Engineer" });
-  expect((await linksOf("opening", opening.id))[0]?.other).toEqual({ id: dana.id, title: "Dana", subtitle: null });
+  expect((await linksOf("person", dana.id))[0]?.other).toMatchObject({ id: opening.id, title: "Acme", name: "Engineer, Acme", subtitle: "Engineer" });
+  expect((await linksOf("opening", opening.id))[0]?.other).toMatchObject({ id: dana.id, title: "Dana", subtitle: null });
   expect((await request("GET", url)).json().message).toMatch(/\bperson\b.*\bopening\b/);
 });
 
@@ -82,7 +82,7 @@ test("a side named by a relation cannot be created inline; the other side can", 
   expect(refused.json().message).toMatch(/^Application\b.*existing/);
 
   const { data } = await link({ newPerson: { name: "Ron" }, openingId: opening.id });
-  expect(data.person).toEqual({ id: data.personId, title: "Ron", subtitle: null });
+  expect(data.person).toMatchObject({ id: data.personId, title: "Ron", subtitle: null });
 });
 
 test("the role comes from the link's own list, and its edit is labeled by that list", async () => {

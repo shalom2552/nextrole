@@ -40,6 +40,18 @@ export function entityTitle(type: EntityType, record: Pick<EntityRecord, "values
   return String(value ?? "");
 }
 
+export function nameLead(type: EntityType, values: EntityValues): string | undefined {
+  const lead = type.nameLead === undefined ? undefined : values[type.nameLead];
+  return typeof lead === "string" && lead !== "" ? lead : undefined;
+}
+
+// The one name of a record told apart from others with its title: "Engineer, Acme" for an Application.
+export function recordName(type: EntityType, record: Pick<EntityRecord, "values" | "related">): string {
+  const title = entityTitle(type, record);
+  const lead = nameLead(type, record.values);
+  return lead ? `${lead}, ${title}` : title;
+}
+
 // The built-in list whose `initial` option a required field takes when a create leaves it empty.
 export function initialListOf(field: FieldDefinition): OptionListDefinition | undefined {
   if (field.kind !== "singleOption" || !field.required || !isBuiltInList(field.list)) return undefined;

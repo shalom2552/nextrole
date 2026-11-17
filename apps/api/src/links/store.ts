@@ -1,7 +1,5 @@
 import {
-  type EntityRecord,
   entityTitle,
-  type FieldOfKind,
   type LinkDefinition,
   type LinkFields,
   type LinkOf,
@@ -13,16 +11,16 @@ import {
   linkSideNames,
   linkSideType,
   otherLinkSide,
-  type RecordSubtitle,
-  recordSubtitle,
+  recordName,
   sortLinks,
 } from "@nextrole/shared";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { updateChanged } from "../db/update.js";
 import { registrationOf } from "../entities/registration.js";
 import { type EntityStore, OptionGone, RecordGone } from "../entities/store.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
-import { builtInOptions, holdOptions, type ListsContext, optionSource } from "../option-lists/parts.js";
+import { createSubtitles } from "../entities/subtitles.js";
+import { builtInOptions, holdOptions, type ListsContext } from "../option-lists/parts.js";
 import { type LinkTable, linkSideColumn } from "./table.js";
 
 export const linkGone = "There is no such link.";
@@ -38,13 +36,8 @@ export interface LinkStore {
   remove: (tx: JournalTx, id: string) => Promise<LinkOf>;
 }
 
-function subtitleText({ field, value }: RecordSubtitle, names: ReadonlyMap<string, string>): string | null {
-  if (field.kind === "singleOption") return names.get(value as string) ?? null;
-  if (field.kind === "multiOption") return [...names].flatMap(([id, name]) => ((value as string[]).includes(id) ? [name] : [])).join(", ") || null;
-  return typeof value === "string" || typeof value === "number" ? String(value) : null;
-}
-
 export function createLinkStore(link: LinkDefinition, table: LinkTable, entities: readonly EntityStore[], { lists }: ListsContext): LinkStore {
+  const subtitles = createSubtitles({ lists });
   const sideNames = linkSideNames(link);
   const sides = Object.fromEntries(sideNames.map((side) => [side, registrationOf(entities, linkSideType(link, side).slug)]));
   const roles = builtInOptions(lists, link.roleList.slug);
@@ -62,34 +55,16 @@ export function createLinkStore(link: LinkDefinition, table: LinkTable, entities
     return { ...row, role } as LinkOf;
   }
 
-  // Names by id, in the list's order.
-  async function optionNames(db: JournalReader, field: FieldOfKind<"singleOption" | "multiOption">, ids: readonly string[]): Promise<Map<string, string>> {
-    if (ids.length === 0) return new Map();
-    const { table: options, scope } = optionSource(lists, field.list);
-    const rows = await db
-      .select({ id: options.id, name: options.name })
-      .from(options)
-      .where(and(inArray(options.id, [...new Set(ids)]), scope))
-      .orderBy(asc(options.position), asc(options.name));
-    return new Map(rows.map((row) => [row.id as string, row.name as string]));
-  }
-
-  // Every record's subtitle, with one query for the names when it is an option field.
-  async function subtitles(db: JournalReader, store: EntityStore, records: readonly EntityRecord[]): Promise<Map<string, string | null>> {
-    const found = records.map((record) => [record.id, recordSubtitle(store.type, record.values)] as const);
-    const field = found.find(([, subtitle]) => subtitle)?.[1]?.field;
-    const picked = found.flatMap(([, subtitle]) => (subtitle ? [subtitle.value].flat() : [])) as string[];
-    const names = field?.kind === "singleOption" || field?.kind === "multiOption" ? await optionNames(db, field, picked) : new Map<string, string>();
-    return new Map(found.map(([id, subtitle]) => [id, subtitle && subtitleText(subtitle, names)]));
-  }
-
   // Records of one side as the other side's list shows them, by id. A record that is gone has none.
   async function ends(db: JournalReader, side: string, ids: readonly string[]): Promise<Map<string, LinkOtherSide>> {
     const store = sides[side] as EntityStore;
     const records = await store.getMany(db, [...new Set(ids)]);
     const subtitleOf = await subtitles(db, store, records);
     return new Map(
-      records.map((record) => [record.id, { id: record.id, title: entityTitle(store.type, record), subtitle: subtitleOf.get(record.id) ?? null }]),
+      records.map((record) => [
+        record.id,
+        { id: record.id, title: entityTitle(store.type, record), name: recordName(store.type, record), subtitle: subtitleOf.get(record.id) ?? null, values: record.values },
+      ]),
     );
   }
 

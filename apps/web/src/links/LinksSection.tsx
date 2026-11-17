@@ -24,7 +24,8 @@ import { linkedSide, type NewLink, useCreateLink, useLinks, useRemoveLink, useUp
 import { LinkedRecordRow } from "./LinkedRecordRow";
 
 // "role": the link's role under each name. "record": the record's own subtitle under its name, then the role, for records
-// whose name alone does not tell them apart (two Applications at one Organization).
+// whose title alone does not tell them apart (two Applications at one Organization); its sheet and Edit button take the
+// record's full name.
 export type LinkRowDetail = "role" | "record";
 
 interface LinksSectionProps<Side extends string> {
@@ -85,16 +86,11 @@ export function LinksSection<Side extends string>({ link, of, title, detail = "r
           )
         }
       </Loaded>
-      <ResponsiveDialog open={editing !== undefined} onOpenChange={(open) => !open && setEditingId(null)} title={editing ? sheetTitle(editing, detail) : ""}>
+      <ResponsiveDialog open={editing !== undefined} onOpenChange={(open) => !open && setEditingId(null)} title={editing?.other.name ?? ""}>
         {editing && <EditLinkView link={link} row={editing} />}
       </ResponsiveDialog>
     </RecordSection>
   );
-}
-
-// An Application is named by its Organization, which two of one Contact's can share, so its role goes first.
-function sheetTitle({ other }: LinkRowOf, detail: LinkRowDetail) {
-  return detail === "record" && other.subtitle ? `${other.subtitle}, ${other.title}` : other.title;
 }
 
 interface LinkedRowProps {
@@ -117,7 +113,7 @@ function LinkedRow({ type, row, detail, trailing, onEdit }: LinkedRowProps) {
       trailing={trailing}
       actions={
         <IconButton
-          label={`Edit ${row.other.title}`}
+          label={`Edit ${row.other.name}`}
           tooltip="Edit"
           icon={PencilIcon}
           size="icon-sm"

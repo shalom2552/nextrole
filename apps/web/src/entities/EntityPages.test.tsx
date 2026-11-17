@@ -173,9 +173,7 @@ test("an empty list says so", async () => {
   await openList();
 
   expect(await screen.findByText("No organizations yet")).toBeDefined();
-  const create = screen.getAllByRole("link", { name: "New organization" });
-  expect(create.length).toBeGreaterThan(1);
-  fireEvent.click(create[create.length - 1] as HTMLElement);
+  fireEvent.click(screen.getByRole("link", { name: "New organization" }));
   expect(await screen.findByRole("heading", { level: 1, name: "New organization" })).toBeDefined();
 });
 
@@ -2187,7 +2185,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   function expectSettingsShown() {
     expect(titles()).toEqual(["Beta Labs", "Gamma Labs"]);
     expect(bands()).toEqual(["Series A1", "No Funding1"]);
-    expect(headers()).toEqual([titleHeader, "Funding"]);
+    expect(headers()).toEqual([titleHeader]);
     expect(box("Search").value).toBe("labs");
     expect(screen.getByRole("button", { name: "Filter, 1 active" })).toBeDefined();
   }

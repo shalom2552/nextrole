@@ -1,4 +1,4 @@
-import type { EntityRecord } from "@nextrole/shared";
+import type { EntityRecord, MentionedBy } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, mentions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -40,7 +40,7 @@ function notes(...targets: EntityRecord[]) {
   return { type: "doc", content: [{ type: "paragraph", content: nodes }] };
 }
 
-async function mentionedBy(id: string): Promise<{ type: string; id: string; title: string }[]> {
+async function mentionedBy(id: string): Promise<MentionedBy[]> {
   const response = await request("GET", `/api/mentions?to=${id}`);
   expect(response.statusCode, response.body).toBe(200);
   return response.json();
@@ -55,10 +55,16 @@ test("create records the mentions, sorted by title ignoring case", async () => {
   await create("contacts", { name: "Zed", notes: notes(acme) });
 
   expect(await mentionedBy(acme.id)).toEqual([
-    { type: "organizations", id: expect.any(String), title: "Beta" },
-    { type: "contacts", id: expect.any(String), title: "dana" },
-    { type: "contacts", id: expect.any(String), title: "Zed" },
+    { type: "organizations", id: expect.any(String), title: "Beta", subtitle: null },
+    { type: "contacts", id: expect.any(String), title: "dana", subtitle: null },
+    { type: "contacts", id: expect.any(String), title: "Zed", subtitle: null },
   ]);
+});
+
+test("a mention carries its record's subtitle, so an Application's row shows its role", async () => {
+  const acme = await create("organizations", { name: "Acme" });
+  await create("applications", { organization: acme.id, role: "Engineer", notes: notes(acme) });
+  expect(await mentionedBy(acme.id)).toEqual([{ type: "applications", id: expect.any(String), title: "Acme", subtitle: "Engineer" }]);
 });
 
 test("update adds and removes mentions by diff", async () => {

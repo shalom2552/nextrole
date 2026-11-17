@@ -1,5 +1,4 @@
 import {
-  applicationType,
   changeLabel,
   isUuid,
   type LinkOf,
@@ -11,6 +10,7 @@ import {
   parseLinkEdit,
   parseNewLink,
   quote,
+  recordName,
 } from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
@@ -41,13 +41,10 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
 
   const sideStore = (side: string) => sides[side] as EntityStore;
 
-  // An Organization can have several Applications, so one is named by its role first: "Engineer, Acme".
   const titleOf = async (side: string, id: string) => {
     const store = sideStore(side);
-    const title = (await store.titles(db, [id])).get(id);
-    if (title === undefined || store.type.slug !== applicationType.slug) return title;
-    const role = (await store.get(db, id))?.values.role;
-    return typeof role === "string" && role !== "" ? `${role}, ${title}` : title;
+    const record = await store.get(db, id);
+    return record && recordName(store.type, record);
   };
 
   async function titlesOf(found: LinkOf): Promise<Titles | undefined> {

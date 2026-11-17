@@ -2,7 +2,9 @@ import { expect, test } from "vitest";
 import { isRequiredField } from "../entity-types.js";
 import { optionListDefinition, optionLists } from "../option-lists/registry.js";
 import { entityTypeOf, entityTypes } from "../registry.js";
+import { nameLead, recordName } from "../fields/entity-values.js";
 import { applicationType } from "./applications.js";
+import { organizationType } from "./organizations.js";
 
 test("Applications are a registered type, named by their Organization", () => {
   expect(entityTypeOf("applications")).toBe(applicationType);
@@ -49,4 +51,18 @@ test("an Application's Source is a channel, an optional referring Contact and an
 
 test("a duplicate keeps the Source, Referred by and Referring organization", () => {
   for (const key of ["source", "referrer", "referringOrganization"]) expect(applicationType.duplicate?.reset).not.toContain(key);
+});
+
+test("an Application is named by its role, then its Organization, so two at one Organization tell apart", () => {
+  const record = { values: { organization: "org-1", role: "Engineer" }, related: { "org-1": { id: "org-1", title: "Acme" } } };
+  expect(recordName(applicationType, record)).toContain("Engineer");
+  expect(recordName(applicationType, record)).toContain("Acme");
+  expect(recordName(applicationType, { ...record, values: { ...record.values, role: "Designer" } })).not.toBe(recordName(applicationType, record));
+  expect(recordName(applicationType, { ...record, values: { ...record.values, role: "" } })).toBe("Acme");
+  expect(nameLead(applicationType, record.values)).toBe("Engineer");
+  expect(nameLead(applicationType, { role: null })).toBeUndefined();
+});
+
+test("a type with no name lead is named by its title alone", () => {
+  expect(recordName(organizationType, { values: { name: "Acme", kind: null } })).toBe("Acme");
 });

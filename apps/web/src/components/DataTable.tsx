@@ -43,6 +43,8 @@ export interface DataTableProps<Row> {
   onSort?: (column: string) => void;
   // A stacked row's second line on the right, in place of a second fact column.
   note?: (row: Row) => ReactNode;
+  // The field the groups are of: the band names it, so its column and value are left out of the rows.
+  groupedBy?: string | null;
 }
 
 const oneLine = "h-line leading-(--spacing-line)";
@@ -56,12 +58,16 @@ const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 // A stacked row's right side gives way in proportion, but never below its first value (up to a cap), so a long name
 // cannot squeeze a short Stage. Its second line breaks anywhere, so it adds nothing to that floor and still ends in "…".
 const stackedValueLine = cn(stackedLine, "max-w-stacked-fact");
-const stackedNoteLine = "h-stacked-line line-clamp-1 break-all text-ellipsis leading-(--spacing-stacked-line)";
+const stackedNoteLine = "h-stacked-line line-clamp-1 text-ellipsis leading-(--spacing-stacked-line) [overflow-wrap:anywhere]";
+
+// Wrapping falls back to any character only when a word does not fit, so a cut lands between words; the dot is glued to
+// the name after it, so a line never ends on the separator.
+const gluedNote = (note: ReactNode) => (typeof note === "string" ? note.replaceAll(" · ", " ·\u00a0") : note);
 
 // Registered once: the list toolkit adds sorting, filtering and grouping here.
 const features = tableFeatures({});
 
-export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, toolbar, sort, onSort, note }: DataTableProps<Row>) {
+export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, toolbar, sort, onSort, note, groupedBy }: DataTableProps<Row>) {
   const stacked = useBelow("md");
   const primary = columns.find((column) => column.primary) ?? columns[0];
   const [more, setMore] = useState("");
@@ -113,7 +119,7 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
         >
           {(groups) => {
             const drawn = groups.filter((group) => group.rows.length > 0);
-            const rowsProps = { groups: drawn, primary, columns, rowId, rowLink };
+            const rowsProps = { groups: drawn, primary, columns, rowId, rowLink, groupedBy: drawn.some((group) => group.label !== null) ? groupedBy : null };
             const none = drawn.length === 0;
             if (stacked) return none ? empty : <StackedRows {...rowsProps} note={note} />;
             // The header stays, as the design draws it, so a search that matches nothing leaves the columns in place.
@@ -158,6 +164,7 @@ interface RowsProps<Row> {
   columns: readonly DataTableColumn<Row>[];
   rowId: (row: Row) => string;
   rowLink: (row: Row) => string;
+  groupedBy: string | null | undefined;
 }
 
 const cellPadding = "px-cell-x first:pl-page last:pr-page";
@@ -194,7 +201,8 @@ interface TableRowsProps<Row> extends RowsProps<Row> {
 
 const titleOf = (content: ReactNode) => (typeof content === "string" ? content : undefined);
 
-function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, sort, onSort }: TableRowsProps<Row>) {
+function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, rowLink, sort, onSort, groupedBy }: TableRowsProps<Row>) {
+  const columns = useMemo(() => all.filter((column) => column.id !== groupedBy || column === primary), [all, groupedBy, primary]);
   const definitions = useMemo<ColumnDef<typeof features, Row>[]>(
     () =>
       columns.map((column) => ({
@@ -304,19 +312,20 @@ function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLi
   );
 }
 
-function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, note }: RowsProps<Row> & { note: ((row: Row) => ReactNode) | undefined }) {
+function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, note, groupedBy }: RowsProps<Row> & { note: ((row: Row) => ReactNode) | undefined }) {
   const others = columns.filter((column) => column !== primary);
   const flagged = others.filter((column) => column.fact);
-  const [subtitle, fact, fact2] = flagged.length
-    ? [others.find((column) => !column.fact), ...flagged]
-    : others.slice(0, stackedSecondary);
+  // Left out after the pick, so a grouped fact does not hand its place to a column that was not meant for it.
+  const [subtitle, fact, fact2] = (flagged.length ? [others.find((column) => !column.fact), ...flagged] : others.slice(0, stackedSecondary)).map((column) =>
+    column?.id === groupedBy ? undefined : column,
+  );
   const openRow = useOpenRow(rowLink);
   const id = useId();
 
   const list = (rows: readonly Row[], name?: string) => (
     <ul aria-labelledby={name} className="divide-y border-b">
       {rows.map((row) => {
-        const second = note ? note(row) : fact2?.cell(row, true);
+        const second = note ? gluedNote(note(row)) : fact2?.cell(row, true);
         return (
           // Each side is as wide as its text; when they meet, both give way in proportion, so a short name leaves a long
           // email its room and neither is cut while the row has space.

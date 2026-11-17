@@ -39,24 +39,12 @@ test("lists the records that mention it, with their type", async () => {
   expect(fetch).toHaveBeenCalledWith(`/api/mentions?to=${testId(1)}`, expect.anything());
 });
 
-test("an Application's row adds its role, since two Applications at one Organization share a name", async () => {
-  const fetch = vi.fn(async (url: string) =>
-    Response.json(
-      url.startsWith("/api/mentions?")
-        ? [{ type: "applications", id: testId(3), title: "Acme" }]
-        : [{ id: testId(3), type: "applications", values: { role: "Staff Engineer" } }],
-    ),
-  );
-  vi.stubGlobal("fetch", fetch);
-  const router = createRouter({ routeTree: createRootRoute({ component: () => <MentionedInSection id={testId(1)} /> }), history: createMemoryHistory() });
-  render(
-    <QueryClientProvider client={createQueryClient()}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
+test("a row adds its record's subtitle, so two Applications at one Organization tell apart, with no other load", async () => {
+  const fetch = renderSection([{ type: "applications", id: testId(3), title: "Acme", subtitle: "Staff Engineer" }]);
 
   const row = await screen.findByRole("link", { name: /Acme/ });
-  await waitFor(() => expect(row.textContent).toContain("Application·Staff Engineer"));
+  expect(row.textContent).toContain("Staff Engineer");
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([`/api/mentions?to=${testId(1)}`]);
 });
 
 test("a row opens the mentioning record", async () => {

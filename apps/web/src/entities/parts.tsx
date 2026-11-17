@@ -33,7 +33,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     related: (record) => (
       <>
         <LinksSection link={contactOrganizationsLink} of={{ contact: record.id }} />
-        <LinksSection link={contactApplicationsLink} of={{ contact: record.id }} detail="record" trailing={(row) => <ApplicationStage id={row.other.id} />} />
+        <LinksSection link={contactApplicationsLink} of={{ contact: record.id }} detail="record" trailing={(row) => <ApplicationStage values={row.other.values} />} />
         <ReferredApplicationsSection field="referrer" id={record.id} />
       </>
     ),

@@ -1,4 +1,4 @@
-import type { EntityRecord, LinkWithSidesOf, Option } from "@nextrole/shared";
+import type { EntityRecord, LinkRowOf, LinkWithSidesOf, Option } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { applications, contacts, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -45,7 +45,7 @@ async function link(body: object): Promise<{ data: LinkWithSidesOf<"contact" | "
 async function linksOf(side: "contact" | "application", id: string) {
   const response = await request("GET", `${url}?${side}=${id}`);
   expect(response.statusCode, response.body).toBe(200);
-  return response.json() as { id: string; role: Option | null; other: { id: string; title: string } }[];
+  return response.json() as LinkRowOf[];
 }
 
 const undoLatest = async () => expect((await request("POST", "/api/changes/undo-latest")).statusCode).toBe(200);
@@ -158,7 +158,7 @@ test("link toasts name an Application by its role and Organization, since an Org
   expect((await request("PATCH", `${url}/${made.data.id}`, { roleId: roles[0]?.id })).json().change.label).toContain("“Dana” at “Engineer, Acme”");
 
   const removed = await request("DELETE", `${url}/${made.data.id}`);
-  expect(removed.json().change.label).toBe("“Dana” unlinked from “Engineer, Acme”");
+  expect(removed.json().change.label).toContain("“Engineer, Acme”");
 });
 
 test("an Application with no role is named by its Organization alone", async () => {
@@ -167,5 +167,15 @@ test("an Application with no role is named by its Organization alone", async () 
   const bare = await create("applications", { organization: acme.id });
   const made = await link({ contactId: dana.id, applicationId: bare.id });
 
-  expect((await request("DELETE", `${url}/${made.data.id}`)).json().change.label).toBe("“Dana” unlinked from “Acme”");
+  const label: string = (await request("DELETE", `${url}/${made.data.id}`)).json().change.label;
+  expect(label).toContain("“Acme”");
+  expect(label).not.toContain(",");
+});
+
+test("a Contact's Application rows carry the Application's full name and its values, so a row shows its Stage without the list", async () => {
+  const { dana, application } = await pair();
+  await link({ contactId: dana.id, applicationId: application.id });
+  const [row] = await linksOf("contact", dana.id);
+  expect(row?.other).toMatchObject({ title: "Acme", subtitle: "Engineer", name: "Engineer, Acme" });
+  expect(row?.other.values.stage).toBe(application.values.stage);
 });

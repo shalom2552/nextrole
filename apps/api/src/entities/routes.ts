@@ -7,6 +7,7 @@ import {
   isRecord,
   isUuid,
   parseEntityValues,
+  recordName,
   type ResolvedEntityType,
 } from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -50,8 +51,8 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
 
   type Named = Pick<EntityRecord, "values" | "related">;
 
-  function label(how: "added" | "edited" | "deleted", store: EntityStore, record: Named) {
-    return changeLabel[how](store.type.labels.singular.toLowerCase(), entityTitle(store.type, record));
+  function label(how: "added" | "edited" | "deleted" | "duplicated", store: EntityStore, record: Named) {
+    return changeLabel[how](store.type.labels.singular.toLowerCase(), recordName(store.type, record));
   }
 
   // A page saves one value at a time, so its undo step names that value.
@@ -63,8 +64,8 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
   }
 
   // A record's title may be another record's (a relation), so the label reads it before the write.
-  async function create(store: EntityStore, values: EntityValues) {
-    return journal.record(label("added", store, await store.describe(db, values)), (tx) => store.create(tx, values));
+  async function create(store: EntityStore, values: EntityValues, how: "added" | "duplicated" = "added") {
+    return journal.record(label(how, store, await store.describe(db, values)), (tx) => store.create(tx, values));
   }
 
   return async (app: FastifyInstance) => {
@@ -125,7 +126,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const type = await store.resolve(db);
       const parsed = parseEntityValues(type, duplicateValues(type, record.values), "create");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      return create(store, parsed.value);
+      return create(store, parsed.value, "duplicated");
     });
   };
 }

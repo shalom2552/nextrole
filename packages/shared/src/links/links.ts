@@ -1,4 +1,5 @@
 import { type EntityType, namedByText } from "../entity-types.js";
+import type { EntityValues } from "../fields/entity-values.js";
 import { fieldTextLimits, parseString } from "../fields/values.js";
 import { isUuid } from "../ids.js";
 import type { OptionListDefinition } from "../option-lists/definition.js";
@@ -43,7 +44,8 @@ export const linkNewKey = (side: string) => `new${side.charAt(0).toUpperCase()}$
 
 export type LinkRole = { id: string; name: string };
 
-export type LinkOtherSide = { id: string; title: string; subtitle: string | null };
+// `name` tells it apart from records with its title (`recordName`); `values` lets a row show one of them (a Stage).
+export type LinkOtherSide = { id: string; title: string; name: string; subtitle: string | null; values: EntityValues };
 
 export type LinkOf<Side extends string = string> = { id: string; role: LinkRole | null } & { [S in Side as `${S}Id`]: string };
 

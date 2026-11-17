@@ -24,6 +24,7 @@ import {
   initialListOf,
   initialOption,
   type Option,
+  recordName,
   recordSubtitle,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
@@ -40,6 +41,9 @@ interface FakeEntitiesApi {
 }
 
 type Records = Record<string, EntityRecord[]>;
+
+// A record's name with its title read as `titleIn` reads it (`recordName`).
+const nameIn = (records: Records, type: EntityType, record: EntityRecord) => recordName(type, { values: record.values, related: { [String(record.values[type.titleField])]: { id: "", title: titleIn(records, type, record) } } });
 
 // A title held by a relation is read from the record it names, as the real api does.
 function titleIn(records: Records, type: EntityType, record: EntityRecord): string {
@@ -123,9 +127,9 @@ export function fakeEntitiesApi({
     const type = entityTypeOf(slug);
     if (!type) return Response.json({ message: `There is no entity type ${slug}.` }, { status: 404 });
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    const change = (how: "added" | "edited" | "deleted", record: EntityRecord) => ({
+    const change = (how: "added" | "edited" | "deleted" | "duplicated", record: EntityRecord) => ({
       id: nextChangeId(),
-      label: changeLabel[how](type.labels.singular.toLowerCase(), titleIn(records, type, record)),
+      label: changeLabel[how](type.labels.singular.toLowerCase(), nameIn(records, type, record)),
     });
     if (method !== "GET") writes.push({ method, url, body });
 
@@ -142,7 +146,7 @@ export function fakeEntitiesApi({
       if (!type.duplicate) return Response.json({ message: `${type.labels.plural} cannot be duplicated.` }, { status: 404 });
       const copy = testRecord(nextId++, { ...emptyEntityValues(type), ...(await startingValues(type, fallback)), ...duplicateValues(type, record.values) });
       records[slug] = [...list, copy];
-      return Response.json({ data: withRelated(copy, records), change: change("added", copy) });
+      return Response.json({ data: withRelated(copy, records), change: change("duplicated", copy) });
     }
     if (subPath === "/references") return Response.json({ removedFrom: 0, deleted: [], ...references[id] } satisfies EntityReferences);
     if (method === "GET") return Response.json(withRelated(record, records));
@@ -179,13 +183,18 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
     const record = find(side, id);
     return record ? titleIn(records, linkSideType(link, side), record) : "";
   };
+  const nameOf = (side: string, id: string) => {
+    const record = find(side, id);
+    return record ? nameIn(records, linkSideType(link, side), record) : "";
+  };
   const end = (side: string, row: LinkOf) => {
     const id = idOf(row, side);
-    return { id, title: titleOf(side, id), subtitle: textSubtitle(linkSideType(link, side), find(side, id)) };
+    const record = find(side, id);
+    return { id, title: titleOf(side, id), name: nameOf(side, id), subtitle: textSubtitle(linkSideType(link, side), record), values: record?.values ?? {} };
   };
   const roleOf = (id: string | null | undefined) => store.roles.find((role) => role.id === id) ?? null;
   const written = <T extends LinkOf>(how: "linked" | "unlinked" | "role", row: T) => {
-    const [from, to] = [titleOf(first, idOf(row, first)), titleOf(second, idOf(row, second))];
+    const [from, to] = [nameOf(first, idOf(row, first)), nameOf(second, idOf(row, second))];
     const label = how === "role" ? changeLabel.linkChanged(linkRoleWord(link), from, to) : changeLabel[how](from, to);
     return { data: row, change: { id: changeId(), label } };
   };

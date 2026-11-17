@@ -125,7 +125,7 @@ test("on a phone the rows are the tabs; search, Filter, Display and New; the chi
 
 test.each([
   ["on a desktop", desktopWidth, "sm"],
-  ["on a phone", 400, "icon"],
+  ["on a phone", 400, "default"],
 ])("%s New is a filled button linking to the new record's page", async (_case, width, size) => {
   renderToolbar({ width });
   const create = await screen.findByRole("link", { name: "New organization" });
@@ -221,4 +221,15 @@ test("while the list loads, search works and the menus wait, named without a fie
 
   fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: "acme" } });
   expect(onChange).toHaveBeenLastCalledWith({ search: "acme" });
+});
+
+test("on a phone New is a labeled button named for the record type; with no create, none shows", async () => {
+  renderToolbar({ width: 400 });
+  const link = await screen.findByRole("link", { name: "New organization" });
+  expect(link.textContent).toBe("New");
+  cleanup();
+
+  renderToolbar({ width: 400, create: undefined });
+  await screen.findByRole("button", { name: "Display" });
+  expect(screen.queryByRole("link", { name: "New organization" })).toBeNull();
 });

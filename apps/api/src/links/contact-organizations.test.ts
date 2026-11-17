@@ -85,8 +85,8 @@ test("a link reads from both sides with the other side's title and first fact", 
   expect(data).toMatchObject({ id: expect.any(String), contactId: dana.id, organizationId: acme.id, role: { id: role.id, name: role.name } });
   expect(await linksOf("contact", dana.id)).toEqual([linkRowOnSide(contactOrganizationsLink, "contact", data)]);
   expect(await linksOf("organization", acme.id)).toEqual([linkRowOnSide(contactOrganizationsLink, "organization", data)]);
-  expect(linkRowOnSide(contactOrganizationsLink, "contact", data).other).toEqual({ id: acme.id, title: "Acme", subtitle: kind.name });
-  expect(linkRowOnSide(contactOrganizationsLink, "organization", data).other).toEqual({ id: dana.id, title: "Dana", subtitle: danaKind.name });
+  expect(linkRowOnSide(contactOrganizationsLink, "contact", data).other).toMatchObject({ id: acme.id, title: "Acme", subtitle: kind.name });
+  expect(linkRowOnSide(contactOrganizationsLink, "organization", data).other).toMatchObject({ id: dana.id, title: "Dana", subtitle: danaKind.name });
 });
 
 test("the subtitle is null when the first fact is empty", async () => {
@@ -118,7 +118,7 @@ test("either side can be created inline, in the same undoable change", async () 
   expect(orgs.find((org) => org.values.name === "Initech")?.id).toBe(data.organizationId);
 
   const second = await link({ newContact: { name: "Ron" }, organizationId: acme.id });
-  expect((await linksOf("organization", acme.id))[0]?.other).toEqual({ id: second.data.contactId, title: "Ron", subtitle: null });
+  expect((await linksOf("organization", acme.id))[0]?.other).toMatchObject({ id: second.data.contactId, title: "Ron", subtitle: null });
 
   await undo(change.id);
   expect((await request("GET", `/api/entities/organizations/${data.organizationId}`)).statusCode).toBe(404);

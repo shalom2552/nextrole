@@ -318,3 +318,29 @@ test("headers stay plain without onSort", async () => {
   await screen.findByRole("table");
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
+
+const grouped: TableGroup<Person>[] = [{ key: "core", label: "Core", rows: [people[0] as Person] }];
+
+test("the grouped field's column is left out of the table, the band names it", async () => {
+  renderTable({ groups: loaded(grouped), groupedBy: "team" });
+
+  expect((await screen.findAllByRole("columnheader")).map((cell) => cell.textContent)).toEqual(["Name", "City", "Role"]);
+  expect(within(screen.getAllByRole("row")[2] as HTMLElement).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Ada", "London", "Engineer"]);
+});
+
+test("the grouped field's value is left out of a stacked row", async () => {
+  window.innerWidth = 400;
+  const flagged = columns.map((column) => (column.id === "team" ? { ...column, fact: true } : column));
+  renderTable({ groups: loaded(grouped), columns: flagged, groupedBy: "team" });
+
+  const row = (await screen.findAllByRole("listitem"))[0] as HTMLElement;
+  expect(row.textContent).toBe("AdaLondon");
+});
+
+test("a stacked row's note never cuts at a separator: the dot stays with the name after it", async () => {
+  window.innerWidth = 400;
+  renderTable({ note: () => "Referral · Hana Ito" });
+
+  const row = (await screen.findAllByRole("listitem"))[0] as HTMLElement;
+  expect(row.textContent).toContain("Referral · Hana Ito");
+});

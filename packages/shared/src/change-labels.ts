@@ -25,6 +25,7 @@ export const changeLabel = {
   added: (thing: string, name: string) => `${capital(thing)} ${quote(name)} added`,
   edited: (thing: string, name: string) => `${capital(thing)} ${quote(name)} edited`,
   deleted: (thing: string, name: string) => `${capital(thing)} ${quote(name)} deleted`,
+  duplicated: (thing: string, name: string) => `${capital(thing)} ${quote(name)} duplicated`,
   deletedCount: (count: number, things: string) => `${count} ${things} deleted`,
   renamed: (was: string, now: string) => `${quote(was)} renamed to ${quote(now)}`,
   // A value of something named: "Kind of “Acme” changed", "“Founded” of “Acme” changed", "Color of “Red” changed".

@@ -1,4 +1,4 @@
-import { countText, type EntityRecord, type EntityReferences, type EntityType, entityTitle, entityTypeOf, usageText } from "@nextrole/shared";
+import { countText, type EntityRecord, type EntityReferences, type EntityType, entityTypeOf, recordName, usageText } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -44,7 +44,7 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
   const confirm = (
     <ConfirmDialog
       open={asking}
-      title={`Delete “${entityTitle(type, record)}”?`}
+      title={`Delete “${recordName(type, record)}”?`}
       body={lossText(references)}
       confirmLabel="Delete"
       onConfirm={() => {

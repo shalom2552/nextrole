@@ -1,9 +1,8 @@
-import { applicationType, type EntityType, linkableTypeOf } from "@nextrole/shared";
+import { linkableTypeOf } from "@nextrole/shared";
 import { loadFailure } from "../api/query-client";
 import { LoadError } from "../components/LoadError";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
 import { RecordSection } from "../components/RecordLayout";
-import { useEntityList } from "../entities/api";
 import { useMentionedIn } from "./api";
 
 const title = "Mentioned in";
@@ -29,21 +28,9 @@ export function MentionedInSection({ id }: { id: string }) {
     <RecordSection title={title}>
       <ul className="flex flex-col">
         {rows.map((row) => (
-          <MentionRow key={row.id} type={row.type} id={row.id} title={row.title} />
+          <LinkedRecordRow key={row.id} type={row.type} id={row.id} title={row.title} subtitle={row.type.labels.singular} note={row.subtitle ?? undefined} />
         ))}
       </ul>
     </RecordSection>
   );
-}
-
-function MentionRow({ type, id, title }: { type: EntityType; id: string; title: string }) {
-  if (type.slug === applicationType.slug) return <ApplicationMention type={type} id={id} title={title} />;
-  return <LinkedRecordRow type={type} id={id} title={title} subtitle={type.labels.singular} />;
-}
-
-// Two Applications at one Organization have one name, so the row adds its role, read from the list the Applications use.
-function ApplicationMention({ type, id, title }: { type: EntityType; id: string; title: string }) {
-  const record = useEntityList(applicationType).data?.find((candidate) => candidate.id === id);
-  const role = typeof record?.values.role === "string" && record.values.role !== "" ? record.values.role : undefined;
-  return <LinkedRecordRow type={type} id={id} title={title} subtitle={type.labels.singular} note={role} />;
 }

@@ -1,4 +1,4 @@
-import { applicationType, type EntityRecord, entityTitle, type FieldOfKind } from "@nextrole/shared";
+import { applicationType, type EntityRecord, type EntityValues, entityTitle, type FieldOfKind, nameLead } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -42,14 +42,10 @@ function ApplicationList({ list, rows, title, row, empty = false }: ApplicationL
   );
 }
 
-const roleOf = (record: EntityRecord) => (typeof record.values.role === "string" && record.values.role !== "" ? record.values.role : undefined);
-const stageOf = (record: EntityRecord) => <OptionCell field={stageField} value={record.values.stage} />;
+const roleOf = (record: EntityRecord) => nameLead(applicationType, record.values);
 
-// A Contact's Application rows come from link rows with no Stage, so it is read from the Applications list the other sections use.
-export function ApplicationStage({ id }: { id: string }) {
-  const record = useEntityList(applicationType).data?.find((candidate) => candidate.id === id);
-  return record ? stageOf(record) : null;
-}
+export const ApplicationStage = ({ values }: { values: EntityValues }) => <OptionCell field={stageField} value={values.stage} />;
+const stageOf = (record: EntityRecord) => <ApplicationStage values={record.values} />;
 
 export function NewApplicationButton({ id }: { id: string }) {
   return (

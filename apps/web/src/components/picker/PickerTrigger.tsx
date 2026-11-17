@@ -22,7 +22,7 @@ export function PickerTrigger({ text, placeholder, loading = false, leading, cla
       title={text || undefined}
       aria-busy={loading || undefined}
       className={cn(
-        "flex h-picker w-full min-w-0 items-center justify-between gap-icon-label rounded-item border border-input bg-background px-picker-x text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary-tint",
+        "flex h-picker w-full min-w-0 items-center justify-between gap-icon-label rounded-item border border-input bg-background px-picker-x text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-ring",
         className,
       )}
       {...props}

@@ -71,14 +71,14 @@ function search(text: string) {
   fireEvent.change(screen.getByPlaceholderText("Search or create organization"), { target: { value: text } });
 }
 
-test("lists records of the given types by title, with the type's icon and a subtitle", async () => {
+test("lists records of the given types by title, with the type's icon and a subtitle, and no type word where the picker has one type", async () => {
   renderPicker();
   const list = await open();
 
   const acmeRow = await within(list).findByRole("option", { name: /Acme/ });
   expect(acmeRow.querySelector("svg.lucide-building2, svg.lucide-building-2")).not.toBeNull();
   expect(await within(acmeRow).findByText("Employer")).toBeDefined();
-  expect(within(within(list).getByRole("option", { name: /Globex/ })).getByText("Organization")).toBeDefined();
+  expect(within(within(list).getByRole("option", { name: /Globex/ })).queryByText("Organization")).toBeNull();
   expect(within(list).queryByRole("option", { name: /Ada/ })).toBeNull();
 });
 

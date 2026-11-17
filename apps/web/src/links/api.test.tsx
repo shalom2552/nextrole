@@ -56,13 +56,13 @@ test("a Contact's links carry the Organization on the other side, sorted by its 
   const { result } = renderHook(() => useAdaLinks(), { wrapper });
 
   await waitFor(() => expect(titles(result.current.links.data)).toEqual(["Acme", "Globex"]));
-  expect(result.current.links.data?.[1]).toEqual({ ...adaAtGlobex, other: { id: globex.id, title: "Globex", subtitle: null } });
+  expect(result.current.links.data?.[1]).toEqual({ ...adaAtGlobex, other: expect.objectContaining({ id: globex.id, title: "Globex", subtitle: null }) });
 });
 
 test("an Organization's links carry the Contact on the other side", async () => {
   const { result } = renderHook(() => useLinks(link, { organization: acme.id }), { wrapper });
 
-  await waitFor(() => expect(result.current.data).toEqual([{ ...adaAtAcme, other: { id: ada.id, title: "Ada", subtitle: null } }]));
+  await waitFor(() => expect(result.current.data).toEqual([{ ...adaAtAcme, other: expect.objectContaining({ id: ada.id, title: "Ada", subtitle: null }) }]));
 });
 
 test("creating a link with a new Contact by name sends it in one request and refreshes links and records", async () => {

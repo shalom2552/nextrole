@@ -139,7 +139,9 @@ function PickerMenu(props: PickerMenuProps) {
   const groups = optionGroups(definition, options);
   const hexOf = useOptionHex(definition);
 
-  const optionItem = (option: Option) => (
+  const optionItem = (option: Option) => {
+    const hex = hexOf(option.color);
+    return (
     <CommandItem
       key={option.id}
       value={option.id}
@@ -148,10 +150,11 @@ function PickerMenu(props: PickerMenuProps) {
       onSelect={() => choose(option.id)}
       className={item}
     >
-      {hexOf(option.color) && <ColorDot hex={hexOf(option.color)} className="size-option-dot" />}
+      {hex && <ColorDot hex={hex} className="size-option-dot" />}
       <PickerItemName name={option.name} />
     </CommandItem>
-  );
+    );
+  };
 
   function choose(id: string | null) {
     if (props.multiple) {

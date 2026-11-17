@@ -113,9 +113,9 @@ test("the edit dialog picks the role from the link's own list, and Remove offers
 
 test("a Contact's Application sheet is titled by its role and Organization, since two Applications can share the Organization", async () => {
   renderSection({ contact: lena.id }, { detail: "record" });
-  fireEvent.click(await screen.findByRole("button", { name: "Edit Halcyon Payments" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Edit .*Senior Backend Engineer.*Halcyon Payments/ }));
 
-  expect(await screen.findByRole("dialog", { name: "Senior Backend Engineer, Halcyon Payments" })).toBeDefined();
+  expect(await screen.findByRole("dialog", { name: /Senior Backend Engineer.*Halcyon Payments/ })).toBeDefined();
 });
 
 test("a section with no rows shows its title and add button alone", async () => {

@@ -100,6 +100,7 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
             key={hitValue(hit)}
             value={hitValue(hit)}
             type={typeOf(hit)}
+            mixed={types.length > 1}
             record={hit.record}
             checked={current === undefined ? undefined : hit.record.id === current}
             className={item}

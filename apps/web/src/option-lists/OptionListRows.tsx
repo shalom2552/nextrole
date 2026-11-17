@@ -26,15 +26,11 @@ import { Loaded } from "../components/LoadError";
 // grid's end, so they line up whether or not the color column is there.
 const tracksAfterExtras = (readout: boolean) => (readout ? ["auto", "auto"] : ["auto"]);
 
-function gridColumns(definition: OptionListDefinition, colored: boolean, readout: boolean): string {
+const nameTrack = "minmax(var(--spacing-option-name-min), 1fr)";
+
+function gridTracks(definition: OptionListDefinition, colored: boolean, readout: boolean): string[] {
   const extras = Object.keys(definition.extras).length;
-  return [
-    "auto",
-    ...(colored ? ["auto"] : []),
-    "minmax(var(--spacing-option-name-min), 1fr)",
-    ...Array(extras).fill("auto"),
-    ...tracksAfterExtras(readout),
-  ].join(" ");
+  return ["auto", ...(colored ? ["auto"] : []), nameTrack, ...Array(extras).fill("auto"), ...tracksAfterExtras(readout)];
 }
 
 // Grid lines count from -1 at the end; a track's start line is one before the line it ends on.
@@ -52,6 +48,7 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
   const { definition, list, rows } = draft;
   const extras = Object.entries(definition.extras);
   const helpIdBase = useId();
+  const tracks = gridTracks(definition, draft.colored, readout !== undefined);
   const helpId = (key: string) => `${helpIdBase}-${key}-help`;
   const root = useRef<HTMLDivElement>(null);
   // The row the user is deleting, and where it stood: once it is gone, focus goes to the row now in its place (else the
@@ -93,19 +90,20 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
             <div className="-my-focus-ring overflow-x-auto py-focus-ring">
               <div
                 className="grid min-w-min grid-cols-(--option-grid) gap-x-option-columns"
-                style={{ "--option-grid": gridColumns(definition, draft.colored, readout !== undefined) } as CSSProperties}
+                style={{ "--option-grid": tracks.join(" ") } as CSSProperties}
               >
                 {(extras.length > 0 || readout) && (
                   <div className={cn(row, "text-field-label text-faint")}>
                     {/* Past the move handle and, in a colored list, the color. */}
-                    <span aria-hidden className="justify-self-start" style={{ gridColumnStart: draft.colored ? 3 : 2 }}>
+                    <span aria-hidden className="justify-self-start" style={{ gridColumnStart: tracks.indexOf(nameTrack) + 1 }}>
                       Name
                     </span>
                     {extras.map(([key, extra], index) => (
                       <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={fromEnd(extras.length - 1 - index + tracksAfterExtras(readout !== undefined).length)} />
                     ))}
                     {readout && (
-                      <span aria-hidden className="justify-self-start whitespace-nowrap" style={{ gridColumnStart: fromEnd(1) }}>
+                      // Set off from the column before it, so its icon does not read as part of that column's header.
+                      <span aria-hidden className="justify-self-end whitespace-nowrap ps-option-columns" style={{ gridColumnStart: fromEnd(1) }}>
                         <span className="max-sm:hidden">{readout.header}</span>
                         <readout.icon className="size-icon sm:hidden" />
                       </span>
@@ -259,7 +257,7 @@ function OptionRow({ draft, option, helpId, readout, onDelete }: OptionRowProps)
           {Object.entries(definition.extras).map(([key, extra]) => (
             <ExtraCell key={key} draft={draft} option={option} extraKey={key} extra={extra} helpId={helpId(key)} />
           ))}
-          {readout && <span className="flex min-w-0 items-center text-body text-muted-foreground tabular-nums">{readout.cell(option.id)}</span>}
+          {readout && <span className="flex min-w-0 items-center justify-end ps-option-columns text-body text-muted-foreground tabular-nums">{readout.cell(option.id)}</span>}
           <RowDeleteButton label={label} disabled={adding} onClick={() => onDelete(option)} />
         </li>
       </ContextMenuTrigger>

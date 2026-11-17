@@ -362,6 +362,23 @@ test("a Contact's page lists their Applications by Organization, with the role t
   expect(screen.getByRole("region", { name: "Organizations" })).toBeDefined();
 });
 
+test("a Contact's Application rows show their Stage from the link rows, so a failed Applications list does not hide it", async () => {
+  setupPeople([lenaOnBackend]);
+  const served = vi.mocked(fetch);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string, init?: RequestInit) =>
+      url === "/api/entities/applications" ? Promise.resolve(Response.json({ message: "The server is busy." }, { status: 500 })) : served(url, init),
+    ),
+  );
+  await openAddress(`/contacts/${lena.id}`);
+
+  const applications = await screen.findByRole("region", { name: "Applications" });
+  const row = await within(applications).findByRole("link", { name: /Acme/ });
+  await waitFor(() => expect(row.textContent).toMatch(/Applied$/));
+  expect(within(applications).getByRole("button", { name: /Edit .*Backend Engineer.*Acme/ })).toBeDefined();
+});
+
 const referred = testRecord(6, {
   ...emptyEntityValues(applicationType),
   organization: acme.id,
@@ -423,7 +440,7 @@ test("on a phone a row shows its Source and who referred it under the Stage", as
 
   const row = (await screen.findByRole("link", { name: "Acme" })).closest("li") as HTMLElement;
   const right = row.children[1] as HTMLElement;
-  await waitFor(() => expect([...right.children].map((line) => line.textContent)).toEqual(["Applied", "Referral · Lena Hartmann"]));
+  await waitFor(() => expect([...right.children].map((line) => line.textContent)).toEqual(["Applied", "Referral ·\u00a0Lena Hartmann"]));
 });
 
 test("a record that referred nothing shows its title and add button alone", async () => {

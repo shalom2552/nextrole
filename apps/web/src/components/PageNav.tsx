@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useScrollEdges } from "./scroll-edges";
 
 export interface PageNavItem {
   label: string;
@@ -20,10 +21,12 @@ export interface PageNavProps {
 
 export function PageNav({ label, items, className }: PageNavProps) {
   const { pathname } = useLocation();
+  const row = useRef<HTMLUListElement>(null);
+  const { more, measure } = useScrollEdges(row);
 
   return (
     <nav aria-label={label} className={className}>
-      <ul className="flex h-bar items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] @rail-beside/main:h-auto @rail-beside/main:flex-col @rail-beside/main:items-stretch @rail-beside/main:overflow-visible">
+      <ul ref={row} data-more={more} onScroll={measure} className="scroll-fade flex h-bar items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] @rail-beside/main:h-auto @rail-beside/main:flex-col @rail-beside/main:items-stretch @rail-beside/main:overflow-visible">
         {items.map((item) => {
           const current = [item.to, ...(item.under ?? [])].some((path) => pathname === path || pathname.startsWith(`${path}/`));
           const classes = cn(

@@ -109,6 +109,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
       sort={state.sort}
       onSort={sortBy}
       note={note}
+      groupedBy={state.group}
       toolbar={
         <ListToolbar
           fields={fields ?? noFields}
@@ -120,7 +121,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
           loading={!data || waiting}
           searchRef={searchBox}
           views={viewTabs}
-          create={{ label: newLabel(builtIn), to: newPath(builtIn) }}
+          create={result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
         />
       }
       empty={
