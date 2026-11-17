@@ -3,33 +3,41 @@ import { type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Children, type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
-import { type Action, Actions } from "./Actions";
 
 interface RecordLayoutProps {
   icon: LucideIcon;
+  // A person's record shows their initials in a disc in place of the icon, as the design's Contact page does.
+  initials?: string;
   name: ReactNode;
   facts?: ReactNode;
-  actions?: readonly Action[];
+  action?: ReactNode;
   notes?: ReactNode;
   children?: ReactNode;
 }
 
-export function RecordLayout({ icon: Icon, name, facts, actions = [], notes, children }: RecordLayoutProps) {
+// The record's actions go in the page bar (`Page` `actions`), as the design shows, so the name keeps the header's width.
+export function RecordLayout({ icon: Icon, initials, name, facts, action, notes, children }: RecordLayoutProps) {
   return (
     <div className="flex min-w-0 flex-col gap-cards">
-      <div className="flex min-w-0 items-start gap-cards">
-        <span aria-hidden className="flex size-tile shrink-0 items-center justify-center rounded-tile border bg-surface-2 text-muted-foreground">
-          <Icon className="size-tile-icon" />
-        </span>
+      <div className="flex min-w-0 flex-wrap items-start gap-x-tile-gap gap-y-header-action">
+        {initials ? (
+          <span aria-hidden className="flex size-tile shrink-0 items-center justify-center rounded-full bg-primary-tint text-page-title text-primary-ink">
+            {initials}
+          </span>
+        ) : (
+          <span aria-hidden className="flex size-tile shrink-0 items-center justify-center rounded-tile border bg-surface-2 text-muted-foreground">
+            <Icon className="size-tile-icon" />
+          </span>
+        )}
         <div className="flex min-w-0 flex-1 flex-col gap-record-facts">
           <div data-slot="record-name">{name}</div>
           {facts && (
-            <div data-slot="record-facts" className="flex flex-wrap items-start gap-x-fact-gap max-md:flex-col">
+            <div data-slot="record-facts" className="flex flex-wrap items-start gap-x-fact-gap max-md:items-center">
               {facts}
             </div>
           )}
         </div>
-        {actions.length > 0 && <Actions actions={actions} />}
+        {action && <div className="flex shrink-0 max-md:basis-full">{action}</div>}
       </div>
       {notes}
       {children}

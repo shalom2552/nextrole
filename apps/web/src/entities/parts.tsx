@@ -1,6 +1,6 @@
 import { contactApplicationsLink, contactOrganizationsLink, type EntityParts, type EntityType, entityTypes } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
-import { ApplicationsSection, ReferredApplicationsSection } from "../applications/ApplicationsSection";
+import { ApplicationsSection, NewApplicationButton, ReferredApplicationsSection } from "../applications/ApplicationsSection";
 import { LinksSection } from "../links/LinksSection";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { EntityDetailPage, type Related } from "./EntityDetailPage";
@@ -11,6 +11,7 @@ import { listPath, newPath, recordPath } from "./paths";
 
 interface WebEntityPart {
   icon: LucideIcon;
+  action?: Related;
   cards?: Related;
   related?: Related;
 }
@@ -18,6 +19,7 @@ interface WebEntityPart {
 export const webEntityParts: EntityParts<WebEntityPart> = {
   organizations: {
     icon: entityLooks.organizations.icon,
+    action: (record) => <NewApplicationButton id={record.id} />,
     cards: (record) => <ApplicationsSection id={record.id} />,
     related: (record) => (
       <>
@@ -55,7 +57,7 @@ export function entityPageRoutes<Slug extends string>(types: readonly EntityType
   return types.flatMap((type) => [
     { path: listPath(type), page: () => <EntityListPage type={type} /> },
     { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} /> },
-    { path: recordPath(type, "$id"), page: () => <EntityDetailPage type={type} icon={parts[type.slug].icon} cards={parts[type.slug].cards} related={parts[type.slug].related} /> },
+    { path: recordPath(type, "$id"), page: () => <EntityDetailPage type={type} {...parts[type.slug]} /> },
   ]);
 }
 

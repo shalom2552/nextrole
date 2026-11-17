@@ -52,7 +52,8 @@
     --text-step-phone-label: 0.875rem;
     --text-step-phone-body: 1rem;
     --text-step-phone-title: 1.0625rem;
-    --text-step-phone-record: 1.5rem;
+    /* A record's name: the design's phone header keeps it near body size, so a usual name fits one line beside the tile. */
+    --text-step-phone-record: 1.25rem;
     --text-page-title: var(--text-step-4);
     --text-page-title--line-height: 1.25rem;
     --text-page-title--font-weight: 600;
@@ -330,10 +331,12 @@
     --spacing-property-label: 6.5rem;
     --spacing-property-gap: 0.5rem;
     --spacing-property: 2rem;
-    /* A record's name line (its box's two borders included), and the type icon beside it, as tall as the name and the
-       facts line under it. */
+    /* A record's name line (its box's two borders included); the type's tile beside it at the design's size, its gap to
+       the name, and on a phone the gap above the header's own action, on a line under the facts. */
     --spacing-record-name: calc(var(--text-record-title) * var(--text-record-title--line-height) + 2 * var(--spacing-hairline));
-    --spacing-tile: calc(var(--spacing-record-name) + var(--spacing-record-facts) + var(--spacing-choice));
+    --spacing-tile: 3rem;
+    --spacing-tile-gap: 0.875rem;
+    --spacing-header-action: 1rem;
     --spacing-tile-icon: 1.375rem;
     --radius-tile: 0.625rem;
     /* A linked record's row in a record's panel (`LinkedRecordRow`): its initials or icon disc, the gap between its
@@ -1133,10 +1136,10 @@ tbody [data-slot="table-row"]:not([data-state="selected"]) {
 }
 
 /* The facts line: a choice reads as its value with no chevron; a typed fact as small faint text as wide as its value,
-   which lines up with the text around it (its box reaches past it), with a dot between typed facts. On a phone the facts
-   stack, one per line, as a phone's contacts app shows a number and an email. A link's open button always shows, so a
-   number is one tap from a call; a date's clear button shows only while the fact is pointed at or focused (on a touch
-   screen, which cannot point, always). */
+   which lines up with the text around it (its box reaches past it), with a dot between typed facts. The facts share one
+   row and wrap only when they do not fit, as the design's phone header shows; stacked one per line, two short facts took
+   three rows under a wrapped name. A link's open button always shows, so a number is one tap from a call; a date's clear
+   button shows only while the fact is pointed at or focused (on a touch screen, which cannot point, always). */
 [data-slot="record-facts"] [data-slot="option-picker-trigger"] svg {
     display: none;
 }
@@ -1169,12 +1172,9 @@ tbody [data-slot="table-row"]:not([data-state="selected"]) {
 [data-slot="record-facts"] [data-slot="contact-input"] > :is([data-slot="input"], [data-slot="line-input"]) {
     flex: 0 1 auto;
 }
-@variant max-md {
-    [data-slot="record-facts"] [data-slot="contact-input"] > :is([data-slot="input"], [data-slot="line-input"]) {
-        width: auto;
-        max-width: none;
-        margin-inline: 0;
-    }
+[data-slot="record-facts"] [data-slot="contact-input"] {
+    max-width: 100%;
+    margin-inline: 0;
 }
 /* From md the input is the box and the open button follows it, so the box is as wide as its text and the button sits right
    after it. On the facts line the input's box is what reaches past the text, not the row around it. */
@@ -1184,10 +1184,6 @@ tbody [data-slot="table-row"]:not([data-state="selected"]) {
         width: fit-content;
         field-sizing: content;
         min-width: var(--spacing-fact-min);
-    }
-    [data-slot="record-facts"] [data-slot="contact-input"] {
-        max-width: 100%;
-        margin-inline: 0;
     }
 }
 /* On a phone a typed value in Details or on the facts line is as tall as its finger-tall row, so a tap anywhere across
@@ -1207,24 +1203,26 @@ tbody [data-slot="table-row"]:not([data-state="selected"]) {
         display: none;
     }
 }
-/* From md the facts sit in one row, and a fact's error takes a line of its own under all of them: the fact and its field
-   box dissolve into the row, so the control, the dot and the error are the row's own items. An error never sets its
-   fact's width, so no fact moves aside for one. */
-@variant md {
-    [data-slot="record-facts"] :is([data-slot="record-fact"], [data-slot="record-fact"] > [data-slot="inline-field"]) {
-        display: contents;
-    }
-    [data-slot="record-facts"] [data-slot="inline-field"] > [role="alert"] {
-        order: 1;
-        flex-basis: 100%;
-    }
-    [data-slot="record-fact"][data-typed] + [data-slot="record-fact"][data-typed]::before {
-        content: "·";
-        line-height: var(--spacing-choice);
-        font-size: var(--text-field-label);
-        font-weight: var(--text-field-label--font-weight);
-        color: var(--faint);
-    }
+/* A fact's error takes a line of its own under all of them: the fact and its field box dissolve into the row, so the
+   control, the dot and the error are the row's own items. An error never sets its fact's width, so no fact moves aside
+   for one. */
+[data-slot="record-facts"] :is([data-slot="record-fact"], [data-slot="record-fact"] > [data-slot="inline-field"]) {
+    display: contents;
+}
+[data-slot="record-facts"] [data-slot="inline-field"] > [role="alert"] {
+    order: 1;
+    flex-basis: 100%;
+}
+[data-slot="record-fact"][data-typed] + [data-slot="record-fact"][data-typed]::before {
+    content: "·";
+    line-height: var(--spacing-choice);
+    font-size: var(--text-field-label);
+    font-weight: var(--text-field-label--font-weight);
+    color: var(--faint);
+}
+/* A row in a card's flush body reaches the card's clipped edges, so its focus outline sits just inside it. */
+[data-slot="card-row"] > a:focus-visible {
+    outline-offset: calc(-1 * var(--spacing-focus-outline));
 }
 
 /* Icons draw at the design's weight. Zero specificity, so a rule that sets a weight on purpose (the checks) wins. */

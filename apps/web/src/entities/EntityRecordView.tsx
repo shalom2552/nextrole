@@ -8,6 +8,7 @@ import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../c
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { EntityInlineField, type SaveField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
+import { initials, showsInitials } from "./look";
 import { listParent } from "./paths";
 import { recordPageFields } from "./record-page";
 
@@ -22,6 +23,7 @@ interface EntityRecordViewProps {
   errors?: Partial<Record<string, string>>;
   namePlaceholder?: string;
   related?: ReactNode;
+  headerAction?: ReactNode;
   recordId?: string;
   // True once the record was read from the server since its page opened.
   current?: boolean;
@@ -89,6 +91,7 @@ export function EntityRecordView({
   errors = {},
   namePlaceholder,
   related,
+  headerAction,
   recordId,
   current,
   relatedRecords,
@@ -139,6 +142,7 @@ export function EntityRecordView({
       title={title}
       layout="record"
       parent={listParent(type)}
+      actions={actions}
       panel={
         (details || related) && (
           <>
@@ -150,9 +154,10 @@ export function EntityRecordView({
     >
       <RecordLayout
         icon={icon}
+        initials={showsInitials(type) && typeof values[name.key] === "string" ? initials(values[name.key] as string) || undefined : undefined}
         name={fact(name, namePlaceholder)}
         facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
-        actions={actions}
+        action={headerAction}
         notes={notes && inline(notes, notes.placeholder ?? notes.label)}
       />
       {children}

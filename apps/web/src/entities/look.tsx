@@ -17,10 +17,11 @@ export const entityLooks: EntityParts<EntityLook> = {
 };
 
 export const entityIcon = (type: EntityType): LucideIcon => entityLooks[type.slug as EntitySlug].icon;
+export const showsInitials = (type: EntityType): boolean => entityLooks[type.slug as EntitySlug]?.avatar === "initials";
 
 export function EntityAvatar({ type, title }: { type: EntityType; title: string }) {
   const disc = "flex size-avatar shrink-0 items-center justify-center rounded-full";
-  if (entityLooks[type.slug as EntitySlug].avatar === "initials") {
+  if (showsInitials(type)) {
     return (
       <span aria-hidden className={`${disc} bg-primary-tint text-chip text-primary-ink`}>
         {initials(title)}
@@ -35,7 +36,7 @@ export function EntityAvatar({ type, title }: { type: EntityType; title: string 
   );
 }
 
-function initials(title: string): string {
+export function initials(title: string): string {
   return title
     .split(/\s+/)
     .filter((word) => word !== "")

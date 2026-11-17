@@ -14,12 +14,26 @@ interface LinkedRecordRowProps {
   avatar?: boolean;
   trailing?: ReactNode;
   actions?: ReactNode;
+  // A row in a card's flush body spans it, ruled off from the next, as the design's cards show; in a quiet panel section
+  // its fill reaches just past the section's edge.
+  inCard?: boolean;
 }
 
-export function LinkedRecordRow({ type, id, title, subtitle, note, avatar = true, trailing, actions }: LinkedRecordRowProps) {
+export function LinkedRecordRow({ type, id, title, subtitle, note, avatar = true, trailing, actions, inCard = false }: LinkedRecordRowProps) {
   return (
-    <li data-row className="-mx-linked-row-x flex min-w-0 items-center gap-linked-row rounded-item px-linked-row-x transition-colors hover:bg-row-hover">
-      <Link to={recordPath(type, id)} className="flex min-w-0 flex-1 items-center gap-linked-row py-linked-row-y max-md:min-h-button-hit">
+    <li
+      data-slot={inCard ? "card-row" : undefined}
+      data-row
+      className={cn(
+        // Hover fills only where a pointer can hover, so a press fills it too, the one sign on a phone that a tap landed.
+        "flex min-w-0 items-center gap-linked-row transition-colors hover:bg-row-hover has-[>a:active]:bg-row-hover",
+        inCard ? "border-b last:border-b-0" : "-mx-linked-row-x rounded-item px-linked-row-x",
+      )}
+    >
+      <Link
+        to={recordPath(type, id)}
+        className={cn("flex min-w-0 flex-1 items-center gap-linked-row py-linked-row-y max-md:min-h-button-hit", inCard && "px-card")}
+      >
         {avatar && <EntityAvatar type={type} title={title} />}
         <span className="flex min-w-0 flex-auto flex-col">
           <span className="truncate text-row-title" title={title}>

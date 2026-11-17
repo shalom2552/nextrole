@@ -1,6 +1,8 @@
 import { applicationType, type EntityRecord, entityTitle, type FieldOfKind } from "@nextrole/shared";
+import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IconButton } from "../components/IconButton";
 import { Loaded } from "../components/LoadError";
@@ -8,10 +10,13 @@ import { RecordSection, RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
 import { useEntityList } from "../entities/api";
 import { OptionCell } from "../entities/fields/cells";
-import { newPath } from "../entities/paths";
+import { newLabel, newPath } from "../entities/paths";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
+import { useListDefinition, useOptionList } from "../option-lists/api";
 
-const stageField = applicationType.fields.find((field) => field.key === "stage") as FieldOfKind<"singleOption">;
+const optionField = (key: string) => applicationType.fields.find((field) => field.key === key) as FieldOfKind<"singleOption">;
+const stageField = optionField("stage");
+const sourceField = optionField("source");
 const singular = applicationType.labels.singular.toLowerCase();
 
 type ApplicationRelation = Extract<(typeof applicationType.fields)[number], { kind: "relation" }>["key"];
@@ -34,26 +39,48 @@ function ApplicationList({ list, rows, title, row }: ApplicationListProps) {
   );
 }
 
-function AddApplication({ label, field, id }: { label: string; field: ApplicationRelation; id: string }) {
-  return <IconButton label={label} icon={PlusIcon} size="icon-sm" to={newPath(applicationType)} search={{ [field]: id }} />;
-}
-
 const roleOf = (record: EntityRecord) => (typeof record.values.role === "string" && record.values.role !== "" ? record.values.role : undefined);
 const stageOf = (record: EntityRecord) => <OptionCell field={stageField} value={record.values.stage} />;
 
-// An Organization's own Applications: rows by role, since the name would repeat the page.
+export function NewApplicationButton({ id }: { id: string }) {
+  return (
+    <Button asChild size="sm">
+      <Link to={newPath(applicationType)} search={{ organization: id }}>
+        <PlusIcon data-icon="inline-start" />
+        {newLabel(applicationType)}
+      </Link>
+    </Button>
+  );
+}
+
+// An Organization's own Applications: rows by role, since the name would repeat the page, then where each came from,
+// as the design's card shows. Its New application button sits in the page's header, so the card has no "+" of its own.
 export function ApplicationsSection({ id }: { id: string }) {
-  const field = "organization";
-  const applications = useApplicationsOf(field, id);
+  const applications = useApplicationsOf("organization", id);
+  const sources = useOptionList(useListDefinition(sourceField.list)).data;
   const title = applicationType.labels.plural;
+  const origin = (record: EntityRecord) => {
+    const source = sources?.find((option) => option.id === record.values.source)?.name;
+    const referrer = typeof record.values.referrer === "string" ? record.related?.[record.values.referrer]?.title : undefined;
+    return [source, referrer].filter(Boolean).join(" · ") || undefined;
+  };
   return (
     // An empty card says so in words; a 0 beside them says it twice.
-    <TitledCard title={title} level={2} count={applications.rows?.length || undefined} control={<AddApplication label={`Add ${singular}`} field={field} id={id} />}>
+    <TitledCard title={title} level={2} count={applications.rows?.length || undefined} flush={(applications.rows?.length ?? 0) > 0}>
       <ApplicationList
         {...applications}
         title={title}
         row={(record) => (
-          <LinkedRecordRow key={record.id} type={applicationType} id={record.id} title={roleOf(record) ?? entityTitle(applicationType, record)} avatar={false} trailing={stageOf(record)} />
+          <LinkedRecordRow
+            key={record.id}
+            type={applicationType}
+            id={record.id}
+            title={roleOf(record) ?? entityTitle(applicationType, record)}
+            subtitle={origin(record)}
+            avatar={false}
+            trailing={stageOf(record)}
+            inCard
+          />
         )}
       />
     </TitledCard>
@@ -64,7 +91,10 @@ export function ReferredApplicationsSection({ field, id }: { field: Exclude<Appl
   const applications = useApplicationsOf(field, id);
   const title = `Referred ${applicationType.labels.plural.toLowerCase()}`;
   return (
-    <RecordSection title={title} control={<AddApplication label={`Add referred ${singular}`} field={field} id={id} />}>
+    <RecordSection
+      title={title}
+      control={<IconButton label={`Add referred ${singular}`} icon={PlusIcon} size="icon-sm" to={newPath(applicationType)} search={{ [field]: id }} />}
+    >
       <ApplicationList
         {...applications}
         title={title}

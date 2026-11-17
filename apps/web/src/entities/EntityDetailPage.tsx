@@ -19,7 +19,15 @@ import { LoadError } from "../components/LoadError";
 
 export type Related = (record: EntityRecord) => ReactNode;
 
-export function EntityDetailPage({ type: builtIn, icon, cards, related }: { type: EntityType; icon: LucideIcon; cards?: Related; related?: Related }) {
+interface EntityDetailPageProps {
+  type: EntityType;
+  icon: LucideIcon;
+  action?: Related;
+  cards?: Related;
+  related?: Related;
+}
+
+export function EntityDetailPage({ type: builtIn, icon, action, cards, related }: EntityDetailPageProps) {
   const { type, fields } = useResolvedType(builtIn);
   const { id } = useParams({ strict: false }) as { id: string };
   const query = useEntity(type, id);
@@ -37,7 +45,7 @@ export function EntityDetailPage({ type: builtIn, icon, cards, related }: { type
   }
   if (!record) return <EntityRecordSkeleton type={type} icon={icon} />;
 
-  return <RecordPage key={record.id} type={type} icon={icon} record={record} current={current} cards={cards} related={related} />;
+  return <RecordPage key={record.id} type={type} icon={icon} record={record} current={current} action={action} cards={cards} related={related} />;
 }
 
 function missingTitle(type: EntityType, error: Error) {
@@ -62,11 +70,12 @@ interface RecordPageProps {
   icon: LucideIcon;
   record: EntityRecord;
   current: boolean;
+  action?: Related;
   cards?: Related;
   related?: Related;
 }
 
-function RecordPage({ type, icon, record, current, cards, related }: RecordPageProps) {
+function RecordPage({ type, icon, record, current, action, cards, related }: RecordPageProps) {
   const remove = useDeleteEntityAction(type, record);
   const duplicate = useDuplicateEntityAction(type, record);
   const save = useSaveEntityField(type, record.id);
@@ -79,6 +88,7 @@ function RecordPage({ type, icon, record, current, cards, related }: RecordPageP
       values={record.values}
       actions={[...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
       fieldsPath={fieldsPagePath(type.slug)}
+      headerAction={action?.(record)}
       onSave={save}
       recordId={record.id}
       current={current}

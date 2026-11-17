@@ -1116,11 +1116,11 @@ test("a choice saves at once", async () => {
   );
 });
 
-test("Delete waits in the more menu at the record header's top right, not in the page bar", async () => {
+test("Delete waits in the more menu in the page bar, as the design shows", async () => {
   await openAcme();
 
   const bar = screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement;
-  expect(within(bar).queryByRole("button", { name: "More actions" })).toBeNull();
+  expect(within(bar).getByRole("button", { name: "More actions" })).toBeDefined();
   expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   expect(within(await openMoreMenu()).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete"]);
 });

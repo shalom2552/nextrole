@@ -211,7 +211,7 @@ async function openMoreMenu() {
   return screen.findByRole("menu");
 }
 
-test("an Organization's page lists its own Applications with role and Stage, and + opens the New page on it", async () => {
+test("an Organization's page lists its own Applications with role and Stage, and New application opens the New page on it", async () => {
   setup([backend, elsewhere]);
   await openAddress(`/organizations/${acme.id}`);
 
@@ -220,10 +220,20 @@ test("an Organization's page lists its own Applications with role and Stage, and
   expect(row.getAttribute("href")).toBe(`/applications/${backend.id}`);
   expect((await within(row).findAllByText("Applied")).length).toBeGreaterThan(0);
   expect(within(section).queryByText("Data Engineer")).toBeNull();
+  expect(within(section).queryByRole("link", { name: "Add application" })).toBeNull();
 
-  fireEvent.click(within(section).getByRole("link", { name: "Add application" }));
+  fireEvent.click(screen.getByRole("link", { name: "New application" }));
   await screen.findByRole("heading", { level: 1, name: "New application" });
   await waitFor(() => expect(organizationPicker().textContent).toBe("Acme"));
+});
+
+test("a record's more menu sits in the page bar beside its title, on a phone too", async () => {
+  window.innerWidth = 360;
+  await openAddress(`/organizations/${acme.id}`);
+
+  const bar = (await screen.findByRole("heading", { level: 1, name: "Acme" })).closest("header") as HTMLElement;
+  fireEvent.pointerDown(within(bar).getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false });
+  expect(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Delete" })).toBeDefined();
 });
 
 test("an Organization with no Applications says so", async () => {
@@ -291,7 +301,12 @@ test("on a phone a row shows the role under the Organization and the Stage on th
 });
 
 function setupPeople(links: LinkOf[], applications: EntityRecord[] = [backend, elsewhere]) {
-  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), "hiring-roles": [recruiter] });
+  const lists = fakeOptionListsApi(optionLists, {
+    palette: structuredClone(testPalette),
+    stages: structuredClone(stages),
+    "hiring-roles": [recruiter],
+    "source-channels": [referral],
+  });
   api = fakeEntitiesApi({
     records: { organizations: structuredClone([acme, bootcamp]), applications: structuredClone(applications), contacts: [lena] },
     fallback: fakeViewsApi([], lists.fetch).fetch,
@@ -304,6 +319,7 @@ function setupPeople(links: LinkOf[], applications: EntityRecord[] = [backend, e
 
 const lena = testRecord(5, { ...emptyEntityValues(contactType), name: "Lena Hartmann" });
 const recruiter: Option = { id: testId(30), name: "Recruiter", position: 0, color: testPalette[0]?.id as string, extras: {} };
+const referral: Option = { id: testId(31), name: "Referral", position: 0, color: testPalette[0]?.id as string, extras: {} };
 const lenaOnBackend = { id: testId(40), contactId: lena.id, applicationId: backend.id, role: { id: recruiter.id, name: recruiter.name } } as LinkOf;
 
 test("an Application's page lists its People with their roles in the panel", async () => {
@@ -377,6 +393,15 @@ test("an Organization that refers lists those Applications apart from its own", 
   const row = await within(section).findByRole("link", { name: /Acme/ });
   expect(row.getAttribute("href")).toBe(`/applications/${referred.id}`);
   expect(within(section).getByRole("link", { name: "Add referred application" }).getAttribute("href")).toBe(`/applications/new?referringOrganization=${bootcamp.id}`);
+});
+
+test("an Organization's Application row shows its Source and who referred it under the role", async () => {
+  setupPeople([], [{ ...referred, values: { ...referred.values, source: referral.id } }]);
+  await openAddress(`/organizations/${acme.id}`);
+
+  const section = await screen.findByRole("region", { name: "Applications" });
+  const row = await within(section).findByRole("link", { name: /Platform Engineer/ });
+  await waitFor(() => expect(row.textContent).toMatch(/^Platform EngineerReferral · Lena HartmannApplied/));
 });
 
 test("a record that referred nothing says so", async () => {

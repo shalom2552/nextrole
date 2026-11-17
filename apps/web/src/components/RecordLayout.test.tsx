@@ -1,9 +1,8 @@
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { Building2, PlusIcon, TrashIcon } from "lucide-react";
+import { render, screen, within } from "@testing-library/react";
+import { Building2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { expect, test, vi } from "vitest";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { expect, test } from "vitest";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty, RecordSection, RecordSectionEmpty } from "./RecordLayout";
 
 function renderWithRouter(ui: ReactNode) {
@@ -19,6 +18,13 @@ test("the parts sit in order: name, facts, notes, then the record's own content"
   );
 
   expect([...container.querySelectorAll("p")].map((part) => part.textContent)).toEqual(["Name", "Fact", "Notes", "Content"]);
+});
+
+test("a person's initials take the icon's place", () => {
+  const { container } = render(<RecordLayout icon={Building2} initials="LH" name={<p>Lena Hartmann</p>} />);
+
+  expect(container.querySelector("[aria-hidden]")?.textContent).toBe("LH");
+  expect(container.querySelector("svg")).toBeNull();
 });
 
 test("with no facts, their line is left out", () => {
@@ -79,26 +85,11 @@ test("a panel section is a region named by its title, with its control beside it
   expect(within(section).getByText("No organizations yet.")).toBeDefined();
 });
 
-test("the header's actions sit after the name, primary first and the more menu last, in the corner", async () => {
-  const remove = vi.fn();
-  render(
-    <TooltipProvider>
-      <RecordLayout
-        icon={Building2}
-        name={<p>Name</p>}
-        actions={[
-          { label: "Delete", icon: TrashIcon, variant: "destructive", inMenu: true, onClick: remove },
-          { label: "New application", icon: PlusIcon, primary: true, onClick: () => {} },
-        ]}
-      />
-    </TooltipProvider>,
-  );
+test("the header's own action comes after the name and facts, before the notes", () => {
+  render(<RecordLayout icon={Building2} name={<p>Name</p>} facts={<p>Fact</p>} action={<button type="button">New application</button>} notes={<p>Notes</p>} />);
 
-  const buttons = screen.getAllByRole("button");
-  expect(buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["New application", "More actions"]);
-  fireEvent.pointerDown(screen.getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false });
-  fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Delete" }));
-  expect(remove).toHaveBeenCalledOnce();
+  const order = [...document.querySelectorAll("p, button")].map((part) => part.textContent);
+  expect(order).toEqual(["Name", "Fact", "New application", "Notes"]);
 });
 
 test("a typed fact is marked so a dot parts it from the typed fact before; a choice is not", () => {

@@ -162,3 +162,6 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-17] work | #18 Source channels and Application Source
 - decisions D12 (Source columns, referrer delete, removed-from count; agent choices, user not yet asked); ui: Details labels wrap, relation picker checks current, Referred applications; ui-catalog: ApplicationsSection pair; gotchas: `source_channels` in the Palette test trap.
 - bugs B95 (delete count), B96 (Stage badge cut); index Open: #18 questions.
+
+## [2026-11-17] work | Record header and linked rows polish
+- ui: record actions in the page bar, facts in one row on phones, card rows ruled off, press fill (user asked); index Open: closed the record actions question; ui-catalog: ApplicationsSection.
