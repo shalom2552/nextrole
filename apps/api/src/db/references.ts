@@ -57,6 +57,13 @@ function referencesTo(tables: readonly PgTable[], target: PgTable, ignore: Reado
   });
 }
 
+// A row of `table` whose `going` column also holds `id` goes with the delete, so it is not one the record is removed from.
+export function staying(going: readonly PgColumn[], table: string, id: string): SQL {
+  return sql.join(
+    going.filter((column) => getTableConfig(column.table).name === table).map((column) => sql` AND ${sql.identifier(column.name)} IS DISTINCT FROM ${id}`),
+  );
+}
+
 // An `ignore` column's rows are left out: a delete takes them with it (an Organization's Applications), so the caller
 // counts them apart instead of as rows the record is removed from.
 export function createReferences(tables: readonly PgTable[], ignore: readonly PgColumn[] = []): References {
@@ -86,7 +93,7 @@ export function createReferences(tables: readonly PgTable[], ignore: readonly Pg
       let total = 0;
       for (const reference of references(target)) {
         const result = await db.execute<{ count: number }>(
-          sql`SELECT count(*)::int AS count FROM ${sql.identifier(reference.table)} WHERE ${sql.identifier(reference.column)} = ${id}`,
+          sql`SELECT count(*)::int AS count FROM ${sql.identifier(reference.table)} WHERE ${sql.identifier(reference.column)} = ${id}${staying(ignore, reference.table, id)}`,
         );
         total += result.rows[0]?.count ?? 0;
       }

@@ -33,3 +33,20 @@ test("every built-in relation points at a registered type", () => {
     }
   }
 });
+
+test("an Application's Source is a channel, an optional referring Contact and an optional referring Organization", () => {
+  expect(optionLists.find((list) => list.slug === "source-channels")).toMatchObject({ title: "Source channels", owner: "applications" });
+  const field = (key: string) => {
+    const found = applicationType.fields.find((f) => f.key === key);
+    if (!found) throw new Error(`no field ${key}`);
+    return found;
+  };
+  expect(field("source")).toMatchObject({ label: "Source", kind: "singleOption", list: "source-channels" });
+  expect(field("referrer")).toMatchObject({ label: "Referred by", kind: "relation", target: "contacts", several: false });
+  expect(field("referringOrganization")).toMatchObject({ label: "Referring organization", kind: "relation", target: "organizations", several: false });
+  expect(isRequiredField(applicationType, field("source"))).toBe(false);
+});
+
+test("a duplicate keeps the Source, Referred by and Referring organization", () => {
+  for (const key of ["source", "referrer", "referringOrganization"]) expect(applicationType.duplicate?.reset).not.toContain(key);
+});

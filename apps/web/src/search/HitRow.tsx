@@ -11,15 +11,16 @@ interface HitRowProps {
   value: string;
   type: EntityType;
   record: EntityRecord;
+  checked?: boolean;
   className: string;
   onSelect: () => void;
 }
 
-export function HitRow({ value, type, record, className, onSelect }: HitRowProps) {
+export function HitRow({ value, type, record, checked, className, onSelect }: HitRowProps) {
   const Icon = entityIcon(type);
   const title = entityTitle(type, record);
   return (
-    <CommandItem value={value} onSelect={onSelect} className={className}>
+    <CommandItem value={value} data-checked={checked} onSelect={onSelect} className={className}>
       <Icon className="size-icon opacity-menu-icon" aria-hidden />
       <PickerItemName name={title} />
       <span className="min-w-0 flex-1 truncate text-muted-foreground">

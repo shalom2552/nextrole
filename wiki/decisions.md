@@ -51,8 +51,8 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-11 · Status: accepted
 - Generic links serve Tasks, Blocks and Tags only, because they cannot enforce integrity or cascade. Every table has a UUID v7 id, so ids stay unique across types for links, mentions and export. Rejected: serial ids. (user)
 - Interactions link many-to-many to Contacts, Applications and Organizations: a panel call has two people, a recruiter can pitch two roles. (user)
-- A built-in single relation is a foreign key column (required: NOT NULL and cascade; optional: set null); custom relations stay JSONB (D72). In force (the #17 run; the user had not answered).
-- Deleting an Organization deletes its Applications after a confirm that says how many; Undo brings them back. In force (the #17 run; the user had not answered). Rejected: refusing until they are moved.
+- A built-in single relation is a foreign key column (required: NOT NULL and cascade; optional: set null); custom relations stay JSONB (D72). An Application's Source is three optional columns (channel, referring Contact, referring Organization), labeled "Source", "Referred by", "Referring organization"; deleting a referrer clears the field and keeps the Application. In force (the #17 and #18 runs; the user had not answered).
+- Deleting an Organization deletes its Applications after a confirm that says how many; Undo brings them back. A record the delete itself deletes is not also counted as "removed from". In force (the #17 run; the user had not answered). Rejected: refusing until they are moved.
 - People on an Application are a link row between Contact and Application with a role from the built-in Hiring roles list, not Roles: a part in one hiring is not a job at an Organization. In force (the #67 run; the user had not answered). Rejected: reusing Roles, because its options mean jobs.
 
 ## D13 Option lists share one shape, each in its own table; colors come from an editable Palette

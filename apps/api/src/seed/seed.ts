@@ -100,27 +100,36 @@ const links: [number, number, string][] = [
   [18, 2, "Recruiter"], [19, 7, "Engineer"], [1, 6, "Founder"], [15, 10, "Team lead"],
 ];
 
-// organization index, role (null: left blank), Stage, location, work mode, salary (amount and period, or none)
-const applications: [number, string | null, string, string | null, string | null, [number, SalaryPeriod] | null][] = [
-  [0, "Senior Backend Engineer", "Interviewing", "New York", "Hybrid", [165000, "year"]],
-  [1, "Staff Engineer", "Offer", "Toronto", "Remote", [210000, "year"]],
-  [1, "Engineering Manager", "Applied", "Toronto", "Onsite", null],
-  [2, "Data Engineer", "Screening", "Amsterdam", "Hybrid", [6800, "month"]],
-  [4, "Platform Engineer", "Rejected", "Berlin", "Onsite", [7200, "month"]],
-  [5, "Frontend Engineer", "Wishlist", "Remote", "Remote", null],
-  [6, "Robotics Software Engineer", "Applied", "New York", "Onsite", [150000, "year"]],
-  [7, "Senior Full Stack Engineer", "Accepted", "Remote", "Remote", [175000, "year"]],
-  [11, "Payments Engineer", "Interviewing", "New York", "Hybrid", [14000, "month"]],
+const applications: [
+  organization: number,
+  role: string | null,
+  stage: string,
+  location: string | null,
+  workMode: string | null,
+  salary: [amount: number, period: SalaryPeriod] | null,
+  source?: string,
+  referrer?: number | null,
+  referringOrganization?: number,
+][] = [
+  [0, "Senior Backend Engineer", "Interviewing", "New York", "Hybrid", [165000, "year"], "Referral", 1, 3],
+  [1, "Staff Engineer", "Offer", "Toronto", "Remote", [210000, "year"], "LinkedIn"],
+  [1, "Engineering Manager", "Applied", "Toronto", "Onsite", null, "Direct"],
+  [2, "Data Engineer", "Screening", "Amsterdam", "Hybrid", [6800, "month"], "Agency"],
+  [4, "Platform Engineer", "Rejected", "Berlin", "Onsite", [7200, "month"], "LinkedIn"],
+  [5, "Frontend Engineer", "Wishlist", "Remote", "Remote", null, "Referral", 4, 8],
+  [6, "Robotics Software Engineer", "Applied", "New York", "Onsite", [150000, "year"], "Academy"],
+  [7, "Senior Full Stack Engineer", "Accepted", "Remote", "Remote", [175000, "year"], "Meetup"],
+  [11, "Payments Engineer", "Interviewing", "New York", "Hybrid", [14000, "month"], "Referral", 2],
   [11, null, "Wishlist", null, null, null],
-  [12, "Backend Engineer", "Ghosted", "Toronto", "Hybrid", null],
-  [13, "Site Reliability Engineer", "Withdrawn", "Berlin", "Remote", [95000, "year"]],
-  [0, "Tech Lead", "Declined", "New York", "Onsite", [190000, "year"]],
-  [2, "Analytics Engineer", "Wishlist", "Amsterdam", null, null],
-  [4, "Developer Advocate", "Screening", "Berlin", "Remote", [5900, "month"]],
+  [12, "Backend Engineer", "Ghosted", "Toronto", "Hybrid", null, "LinkedIn"],
+  [13, "Site Reliability Engineer", "Withdrawn", "Berlin", "Remote", [95000, "year"], "Direct"],
+  [0, "Tech Lead", "Declined", "New York", "Onsite", [190000, "year"], "Referral", null, 5],
+  [2, "Analytics Engineer", "Wishlist", "Amsterdam", null, null, "Agency"],
+  [4, "Developer Advocate", "Screening", "Berlin", "Remote", [5900, "month"], "LinkedIn"],
   [6, "Embedded Engineer", "Rejected", null, "Onsite", null],
-  [7, "Security Engineer", "Applied", "Remote", "Remote", [160000, "year"]],
-  [12, "Mobile Engineer", "Offer", "Toronto", "Hybrid", [11500, "month"]],
-  [13, "Infrastructure Engineer", "Interviewing", "Berlin", "Hybrid", [120000, "year"]],
+  [7, "Security Engineer", "Applied", "Remote", "Remote", [160000, "year"], "Referral", 9, 2],
+  [12, "Mobile Engineer", "Offer", "Toronto", "Hybrid", [11500, "month"], "Direct"],
+  [13, "Infrastructure Engineer", "Interviewing", "Berlin", "Hybrid", [120000, "year"], "Referral", null, 8],
   [5, "Design Engineer with an unusually long title for testing how rows wrap on a phone", "Applied", "London", "Remote", [8000, "month"]],
 ];
 
@@ -281,8 +290,9 @@ async function main() {
 
   const stages = await optionIds("stages", []);
   const workModes = await optionIds("work-modes", []);
+  const channels = await optionIds("source-channels", []);
   const applicationIds: string[] = [];
-  for (const [index, [organization, role, stage, location, workMode, salary]] of applications.entries()) {
+  for (const [index, [organization, role, stage, location, workMode, salary, source, referrer, referringOrganization]] of applications.entries()) {
     const slug = organizations[organization]?.[3] as string;
     const values: Json = {
       organization: orgIds[organization],
@@ -291,6 +301,9 @@ async function main() {
       ...(location !== null && { location: pick(locations, location) }),
       ...(workMode !== null && { workMode: pick(workModes, workMode) }),
       ...(salary !== null && { salary: { amount: salary[0], period: salary[1] } }),
+      ...(source !== undefined && { source: pick(channels, source) }),
+      ...(referrer != null && { referrer: contactIds[referrer] }),
+      ...(referringOrganization !== undefined && { referringOrganization: orgIds[referringOrganization] }),
       ...(index % 3 !== 2 && { posting: `https://careers.${slug}.example.com/jobs/${1000 + index}` }),
     };
     applicationIds.push((await written<Record_>("POST", "/api/entities/applications", values)).id);

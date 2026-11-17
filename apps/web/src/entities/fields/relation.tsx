@@ -31,7 +31,10 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
     onChange(field.several ? [...ids, record.id] : record.id);
   }
 
-  const pick = (hit: RecordHit) => take({ id: hit.record.id, title: entityTitle(target, hit.record) });
+  function pick(hit: RecordHit) {
+    if (!field.several && hit.record.id === ids[0]) return;
+    take({ id: hit.record.id, title: entityTitle(target, hit.record) });
+  }
 
   async function createNamed(title: string) {
     try {
@@ -51,7 +54,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
         <RelationPicker
           types={[target]}
           label={field.label}
-          exclude={ids}
+          current={current}
           onPick={pick}
           onCreate={onCreate}
           trigger={

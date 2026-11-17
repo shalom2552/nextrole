@@ -1,10 +1,11 @@
 import { type CustomFieldDefinition, type EntitySlug, isRecord } from "@nextrole/shared";
 import { asc, inArray, sql } from "drizzle-orm";
-import { getTableConfig } from "drizzle-orm/pg-core";
+import { getTableConfig, type PgColumn } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
 import { customFieldDefinitions } from "../custom-fields/table.js";
 import { holds, stripped } from "../custom-fields/values-sql.js";
 import { inIdOrder } from "../db/lock-order.js";
+import { staying } from "../db/references.js";
 import type { JournalReader, JournalTx, NamedRows } from "../journal/journal.js";
 import { type EntityRegistration, recordsTable, registrationOf } from "./registration.js";
 
@@ -18,7 +19,7 @@ export interface Relations {
   hold: (tx: JournalTx, target: EntitySlug, ids: readonly string[]) => Promise<boolean>;
   // Locks the definitions; call it before deleting a record of the type.
   pointingAt: (tx: JournalTx, target: EntitySlug) => Promise<RelationField[]>;
-  count: (db: JournalReader, target: EntitySlug, id: string) => Promise<number>;
+  count: (db: JournalReader, target: EntitySlug, id: string, going?: readonly PgColumn[]) => Promise<number>;
   strip: (tx: JournalTx, fields: readonly RelationField[], id: string) => Promise<void>;
   // The records a journaled row's relation values name, for undo to hold.
   named: NamedRows;
@@ -58,12 +59,15 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
       return definitions.filter((field): field is RelationField => field.kind === "relation" && field.target === target);
     },
 
-    async count(db, target, id) {
+    async count(db, target, id, going = []) {
       const fields = (await readDefinitions(db)).filter((field): field is RelationField => field.kind === "relation" && field.target === target);
       let total = 0;
       for (const field of fields) {
-        const records = recordsTable(registration(field.entityType));
-        const rows = await db.execute(sql`SELECT count(*)::int AS n FROM ${records} WHERE id <> ${id} AND ${holds(field.id, id)}`);
+        const owner = registration(field.entityType);
+        const records = recordsTable(owner);
+        const rows = await db.execute(
+          sql`SELECT count(*)::int AS n FROM ${records} WHERE id <> ${id} AND ${holds(field.id, id)}${staying(going, getTableConfig(owner.table).name, id)}`,
+        );
         total += Number((rows.rows[0] as { n: number }).n);
       }
       return total;

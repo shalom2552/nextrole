@@ -409,7 +409,8 @@ export function createEntityStore(
         const [row] = await db.select({ count: count() }).from(dependent.table).where(eq(column, id));
         if (row && row.count > 0) deleted.push({ type: dependent.type.slug as EntitySlug, count: row.count });
       }
-      return { removedFrom: (await references.count(db, table, id)) + (await relations.count(db, type.slug as EntitySlug, id)), deleted };
+      const going = dependents.map((dependent) => dependent.column);
+      return { removedFrom: (await references.count(db, table, id)) + (await relations.count(db, type.slug as EntitySlug, id, going)), deleted };
     },
 
     async describe(db, values) {

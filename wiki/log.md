@@ -158,3 +158,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-17] work | #67 People on an Application
 - decisions D12 and D32 (agent choices, user not yet asked); D28 and D73 lines merged to stay at cap.
 - ui: long names wrap in full on phones, linked rows, single pickers open on the current option, 44px typed values; ui-catalog: LinksSection, PickerItemName, PickerMore; gotchas: shadcn overrides, link fixture sides; index Open: #67 questions.
+
+## [2026-11-17] work | #18 Source channels and Application Source
+- decisions D12 (Source columns, referrer delete, removed-from count; agent choices, user not yet asked); ui: Details labels wrap, relation picker checks current, Referred applications; ui-catalog: ApplicationsSection pair; gotchas: `source_channels` in the Palette test trap.
+- bugs B95 (delete count), B96 (Stage badge cut); index Open: #18 questions.

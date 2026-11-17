@@ -41,7 +41,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #16 Stages settings
 - [x] #17 Applications
 - [x] #67 People on an Application
-- [ ] #18 Source channels and Application Source
+- [x] #18 Source channels and Application Source
 - [ ] #19 Stage history
 - [ ] #73 Bulk actions
 - [ ] #20 Kanban view type and Pipeline

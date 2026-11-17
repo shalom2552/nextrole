@@ -117,7 +117,7 @@ export function PickerCreateItem({ label, touch, disabled, onSelect }: PickerCre
   return (
     <CommandItem forceMount value="create" onSelect={onSelect} disabled={disabled} className={cn(pickerItem(touch), "text-primary-ink data-selected:text-primary-ink")}>
       <PlusIcon className="size-icon opacity-menu-icon" />
-      <span className="min-w-0 truncate">{label}</span>
+      <PickerItemName name={label} />
     </CommandItem>
   );
 }

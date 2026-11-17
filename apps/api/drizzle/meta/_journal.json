@@ -288,6 +288,20 @@
       "when": 1794899747186,
       "tag": "0040_hiring_roles_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1794902298022,
+      "tag": "0041_source_channels",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1794902304961,
+      "tag": "0042_source_channels_seed",
+      "breakpoints": true
     }
   ]
 }

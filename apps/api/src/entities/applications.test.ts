@@ -220,6 +220,18 @@ test("an Organization delete also drops its Applications' mentions and strips re
   expect(await appliedVia()).toBe(record.id);
 });
 
+test("an Organization's references leave out its own Applications that a custom relation also points at it from", async () => {
+  const [acme, beta] = [await organization("Acme"), await organization("Beta")];
+  const field = (await request("POST", "/api/custom-fields", { entityType: "applications", label: "Partner", kind: "relation", target: "organizations", several: false }))
+    .json().data.id as string;
+  await create({ organization: acme, [field]: acme });
+  await create({ organization: beta, [field]: acme });
+
+  const references = await request("GET", `/api/entities/organizations/${acme}/references`);
+
+  expect(references.json()).toEqual({ removedFrom: 1, deleted: [{ type: "applications", count: 1 }] });
+});
+
 test("an Application's references count what points at it, and nothing is deleted with it", async () => {
   const acme = await organization("Acme");
   const record = await create({ organization: acme });
@@ -238,8 +250,12 @@ test("a duplicate copies the fields and custom values into a new Application in 
     workMode: remote,
     salary: { amount: 120000, period: "year" },
     posting: "https://acme.example.com/jobs/1",
+    source: await channel("Referral"),
+    referrer: await contact("Dana"),
+    referringOrganization: await organization("Beta"),
     [motto]: "Via Dana",
   });
+  expect(record.values).toMatchObject({ referrer: expect.any(String), referringOrganization: expect.any(String) });
 
   const response = await request("POST", `/api/entities/applications/${record.id}/duplicate`, {});
 
@@ -285,4 +301,117 @@ test("an Application write racing a delete of its Organization is refused, not a
 
   expect(response.statusCode, response.body).toBe(409);
   expect((await get(record.id)).statusCode).toBe(404);
+});
+
+async function contact(name: string): Promise<string> {
+  const response = await request("POST", "/api/entities/contacts", { name });
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json().data.id;
+}
+
+async function channel(name: string): Promise<string> {
+  const found = (await list("source-channels")).find((option) => option.name === name);
+  if (!found) throw new Error(`no channel ${name}`);
+  return found.id;
+}
+
+test("source channels start with the defaults", async () => {
+  expect((await list("source-channels")).map((option) => option.name)).toEqual(["Referral", "LinkedIn", "Academy", "Agency", "Direct", "Meetup"]);
+});
+
+test("Source, Referred by and Referring organization read back as written, and clear", async () => {
+  const [acme, beta] = [await organization("Acme"), await organization("Beta")];
+  const dana = await contact("Dana");
+  const referral = await channel("Referral");
+
+  const record = await create({ organization: acme, source: referral, referrer: dana, referringOrganization: beta });
+
+  expect(record.values).toMatchObject({ source: referral, referrer: dana, referringOrganization: beta });
+  expect(record.related?.[dana]).toEqual({ id: dana, title: "Dana" });
+  expect(record.related?.[beta]).toEqual({ id: beta, title: "Beta" });
+  expect((await get(record.id)).json()).toEqual(record);
+
+  const cleared = await request("PATCH", `/api/entities/applications/${record.id}`, { source: null, referrer: null, referringOrganization: null });
+  expect(cleared.statusCode, cleared.body).toBe(200);
+  expect(cleared.json().data.values).toMatchObject({ source: null, referrer: null, referringOrganization: null });
+});
+
+test("a referrer that is gone is refused", async () => {
+  const acme = await organization("Acme");
+
+  const response = await request("POST", "/api/entities/applications", { organization: acme, referrer: "0190a1b2-0000-7000-8000-000000000001" });
+
+  expect(response.statusCode).toBe(409);
+});
+
+test("deleting a referring Contact clears Referred by and keeps the Application, and undo restores it", async () => {
+  const acme = await organization("Acme");
+  const dana = await contact("Dana");
+  const record = await create({ organization: acme, referrer: dana });
+
+  const references = await request("GET", `/api/entities/contacts/${dana}/references`);
+  expect(references.json()).toEqual({ removedFrom: 1, deleted: [] });
+
+  const deleted = await request("DELETE", `/api/entities/contacts/${dana}`);
+  expect(deleted.statusCode, deleted.body).toBe(200);
+  const after = (await get(record.id)).json();
+  expect(after.values.referrer).toBeNull();
+  expect(after.values.organization).toBe(acme);
+
+  expect((await undo(deleted.json().change.id)).statusCode).toBe(200);
+  expect((await get(record.id)).json()).toEqual(record);
+});
+
+test("deleting a referring Organization clears Referring organization and keeps the Application, and undo restores it", async () => {
+  const [acme, beta] = [await organization("Acme"), await organization("Beta")];
+  const record = await create({ organization: acme, referringOrganization: beta });
+
+  const references = await request("GET", `/api/entities/organizations/${beta}/references`);
+  expect(references.json()).toEqual({ removedFrom: 1, deleted: [] });
+
+  const deleted = await request("DELETE", `/api/entities/organizations/${beta}`);
+  expect(deleted.statusCode, deleted.body).toBe(200);
+  expect((await get(record.id)).json().values).toMatchObject({ organization: acme, referringOrganization: null });
+
+  expect((await undo(deleted.json().change.id)).statusCode).toBe(200);
+  expect((await get(record.id)).json()).toEqual(record);
+});
+
+test("an Application that also names its own Organization as referrer goes with it, and undo restores both", async () => {
+  const [acme, beta] = [await organization("Acme"), await organization("Beta")];
+  const own = await create({ organization: acme, referringOrganization: acme });
+  const other = await create({ organization: beta, referringOrganization: acme });
+
+  const references = await request("GET", `/api/entities/organizations/${acme}/references`);
+  expect(references.json()).toEqual({ removedFrom: 1, deleted: [{ type: "applications", count: 1 }] });
+
+  const deleted = await request("DELETE", `/api/entities/organizations/${acme}`);
+  expect(deleted.statusCode, deleted.body).toBe(200);
+  expect((await get(own.id)).statusCode).toBe(404);
+  expect((await get(other.id)).json().values).toMatchObject({ organization: beta, referringOrganization: null });
+
+  expect((await undo(deleted.json().change.id)).statusCode, "undo").toBe(200);
+  expect((await get(own.id)).json()).toEqual(own);
+  expect((await get(other.id)).json()).toEqual(other);
+});
+
+test("deleting a source channel in use needs a replacement, which takes its Applications", async () => {
+  const acme = await organization("Acme");
+  const [referral, direct] = [await channel("Referral"), await channel("Direct")];
+  const record = await create({ organization: acme, source: referral });
+  const options = await list("source-channels");
+  const kept = options.filter((option) => option.id !== referral);
+  const save = (replacements: Record<string, string>) =>
+    request("PUT", "/api/option-lists/source-channels", { options: kept, deleted: [referral], replacements });
+
+  const refused = await save({});
+  expect(refused.statusCode).toBe(409);
+  expect((await get(record.id)).json().values.source).toBe(referral);
+
+  const moved = await save({ [referral]: direct });
+  expect(moved.statusCode, moved.body).toBe(200);
+  expect((await get(record.id)).json().values.source).toBe(direct);
+
+  expect((await undo(moved.json().change.id)).statusCode).toBe(200);
+  expect((await get(record.id)).json().values.source).toBe(referral);
 });

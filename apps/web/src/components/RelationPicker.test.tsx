@@ -34,6 +34,7 @@ afterEach(() => {
 
 let creates = true;
 let exclude: string[] = [];
+let current: string | undefined;
 
 function Picker() {
   return (
@@ -41,6 +42,7 @@ function Picker() {
       types={[organizationType]}
       label="Add organization"
       exclude={exclude}
+      current={current}
       onPick={onPick}
       onCreate={creates ? onCreate : undefined}
       trigger={<button type="button">Add</button>}
@@ -48,9 +50,10 @@ function Picker() {
   );
 }
 
-function renderPicker(options: { creates?: boolean; exclude?: string[] } = {}) {
+function renderPicker(options: { creates?: boolean; exclude?: string[]; current?: string } = {}) {
   creates = options.creates ?? true;
   exclude = options.exclude ?? [];
+  current = options.current;
   const router = createRouter({ routeTree: createRootRoute({ component: Picker }), history: createMemoryHistory() });
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -126,6 +129,16 @@ test("excluded records are not listed, and their exact title is not offered for 
 
   expect(await screen.findByText("No matches")).toBeDefined();
   expect(screen.queryByRole("option", { name: /^Create/ })).toBeNull();
+});
+
+test("a single picker opens on the current record, checked", async () => {
+  renderPicker({ current: globex.id });
+  const list = await open();
+  const row = await within(list).findByRole("option", { name: /Globex/ });
+
+  await waitFor(() => expect(row.getAttribute("aria-selected")).toBe("true"));
+  expect(row.getAttribute("data-checked")).toBe("true");
+  expect(within(list).getByRole("option", { name: /Acme/ }).getAttribute("data-checked")).toBe("false");
 });
 
 test("without onCreate there is no Create row", async () => {

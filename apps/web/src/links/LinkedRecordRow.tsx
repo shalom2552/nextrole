@@ -42,8 +42,8 @@ export function LinkedRecordRow({ type, id, title, subtitle, note, avatar = true
             </span>
           )}
         </span>
-        {/* Name and trailing each take what their text needs and give way in proportion when they meet. */}
-        {trailing && <span className="flex min-w-0 flex-initial justify-end">{trailing}</span>}
+        {/* A badge shrunk in proportion to a long name was cut to one letter, so it keeps its width up to the note's cap. */}
+        {trailing && <span className="flex min-w-0 max-w-linked-row-note shrink-0 justify-end">{trailing}</span>}
       </Link>
       {actions}
     </li>

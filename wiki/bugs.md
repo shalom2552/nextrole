@@ -471,3 +471,13 @@ Date: 2026-11-17 · Status: fixed
 Date: 2026-11-17 · Status: fixed
 - Cause: React bubbles events from a portaled menu to its React parents, so the choice's pointerdown reached the row's `ContextMenuTrigger` and started its long press; Radix then left `body` at `pointer-events: none`.
 - Fix: the row's trigger skips pointer and context menu events whose target is outside the row's DOM (`outsideRowOnly`, `option-lists/OptionListRows.tsx`).
+
+## B95 The delete confirm said a record was removed from one more record than it was (an Organization that refers its own Application)
+Date: 2026-11-17 · Status: fixed
+- Cause: the references count took every row whose column held the id, including dependents the delete takes with it (an Application whose Organization is also its referring Organization, or a custom relation on an Application naming its own Organization).
+- Fix: rows whose dependent column also holds the id are left out of the count (`staying`, `apps/api/src/db/references.ts`; used by `References.count` and `Relations.count`).
+
+## B96 A Stage badge in a linked row was cut to one letter beside a long name ("W" at 360)
+Date: 2026-11-17 · Status: fixed
+- Cause: the row's name and trailing badge shrank in proportion to their width, and a 70-character name is many times wider than a badge.
+- Fix: the trailing part keeps its width up to the note's 60% cap and the name gives way first (`links/LinkedRecordRow.tsx`).

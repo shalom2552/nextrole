@@ -290,10 +290,10 @@ test("on a phone a row shows the role under the Organization and the Stage on th
   await waitFor(() => expect(right?.textContent).toBe("Applied"));
 });
 
-function setupPeople(links: LinkOf[]) {
+function setupPeople(links: LinkOf[], applications: EntityRecord[] = [backend, elsewhere]) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), "hiring-roles": [recruiter] });
   api = fakeEntitiesApi({
-    records: { organizations: structuredClone([acme, bootcamp]), applications: structuredClone([backend, elsewhere]), contacts: [lena] },
+    records: { organizations: structuredClone([acme, bootcamp]), applications: structuredClone(applications), contacts: [lena] },
     fallback: fakeViewsApi([], lists.fetch).fetch,
     link: contactApplicationsLink,
     links,
@@ -332,4 +332,59 @@ test("a Contact's page lists their Applications by Organization, with the role t
   expect(row.textContent).toMatch(/^Acme.*Backend Engineer.*Recruiter$/);
   expect(row.getAttribute("href")).toBe(`/applications/${backend.id}`);
   expect(screen.getByRole("region", { name: "Organizations" })).toBeDefined();
+});
+
+const referred = testRecord(6, {
+  ...emptyEntityValues(applicationType),
+  organization: acme.id,
+  role: "Platform Engineer",
+  stage: applied.id,
+  referrer: lena.id,
+  referringOrganization: bootcamp.id,
+});
+
+test("a Contact's page lists the Applications they referred by Organization, with role and Stage, apart from their own", async () => {
+  setupPeople([lenaOnBackend], [backend, elsewhere, referred]);
+  await openAddress(`/contacts/${lena.id}`);
+
+  const section = await screen.findByRole("region", { name: "Referred applications" });
+  const row = await within(section).findByRole("link", { name: /Acme/ });
+  expect(row.getAttribute("href")).toBe(`/applications/${referred.id}`);
+  expect(row.textContent).toMatch(/^Acme.*Platform Engineer.*Applied$/);
+  expect(within(section).queryByText("Backend Engineer")).toBeNull();
+  expect(within(screen.getByRole("region", { name: "Applications" })).queryByText("Platform Engineer")).toBeNull();
+});
+
+test("+ on a Contact's referred Applications opens the New page with Referred by set to them", async () => {
+  setupPeople([], [referred]);
+  await openAddress(`/contacts/${lena.id}`);
+
+  const section = await screen.findByRole("region", { name: "Referred applications" });
+  fireEvent.click(within(section).getByRole("link", { name: "Add referred application" }));
+
+  await screen.findByRole("heading", { level: 1, name: "New application" });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Referred by" }).textContent).toBe("Lena Hartmann"));
+});
+
+test("an Organization that refers lists those Applications apart from its own", async () => {
+  setupPeople([], [elsewhere, referred]);
+  await openAddress(`/organizations/${bootcamp.id}`);
+
+  const own = await screen.findByRole("region", { name: "Applications" });
+  await within(own).findByText("Data Engineer");
+  expect(within(own).queryByText("Platform Engineer")).toBeNull();
+  const section = screen.getByRole("region", { name: "Referred applications" });
+  const row = await within(section).findByRole("link", { name: /Acme/ });
+  expect(row.getAttribute("href")).toBe(`/applications/${referred.id}`);
+  expect(within(section).getByRole("link", { name: "Add referred application" }).getAttribute("href")).toBe(`/applications/new?referringOrganization=${bootcamp.id}`);
+});
+
+test("a record that referred nothing says so", async () => {
+  setupPeople([], [backend]);
+  await openAddress(`/organizations/${acme.id}`);
+
+  const section = await screen.findByRole("region", { name: "Referred applications" });
+  await waitFor(() => expect(within(section).queryByRole("status")).toBeNull());
+  expect(within(section).queryAllByRole("listitem")).toHaveLength(0);
+  expect(within(section).getByRole("paragraph").textContent).not.toBe("");
 });
