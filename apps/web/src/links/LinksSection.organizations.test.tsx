@@ -1,4 +1,4 @@
-import { type ContactOrganizationLink, type Option, optionLists } from "@nextrole/shared";
+import { contactOrganizationsLink, type LinkedFrom, type LinkOf, type LinkSideOf, type Option, optionLists } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -8,8 +8,9 @@ import { createQueryClient } from "../api/query-client";
 import { fakeEntitiesApi, testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { UndoProvider } from "../undo/undo";
-import type { LinksOf } from "./api";
-import { LinkedRecordsSection } from "./LinkedRecordsSection";
+import { LinksSection } from "./LinksSection";
+
+type Side = LinkSideOf<typeof contactOrganizationsLink>;
 
 const ada = testRecord(1, { name: "Ada Lovelace" });
 const grace = testRecord(2, { name: "Grace" });
@@ -17,7 +18,7 @@ const acme = testRecord(3, { name: "Acme" });
 const globex = testRecord(4, { name: "Globex" });
 const engineer: Option = { id: testId(20), name: "Engineer", position: 0, color: testPalette[0]?.id as string, extras: {} };
 const lead: Option = { id: testId(21), name: "Lead", position: 1, color: testPalette[0]?.id as string, extras: {} };
-const adaAtAcme: ContactOrganizationLink = { id: testId(10), contactId: ada.id, organizationId: acme.id, role: { id: engineer.id, name: engineer.name } };
+const adaAtAcme: LinkOf<Side> = { id: testId(10), contactId: ada.id, organizationId: acme.id, role: { id: engineer.id, name: engineer.name } };
 
 let api: ReturnType<typeof fakeEntitiesApi>;
 let history: ReturnType<typeof createMemoryHistory>;
@@ -37,9 +38,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderSection(of: LinksOf) {
+function renderSection(of: LinkedFrom<Side>) {
   history = createMemoryHistory();
-  const router = createRouter({ routeTree: createRootRoute({ component: () => <LinkedRecordsSection of={of} /> }), history });
+  const router = createRouter({ routeTree: createRootRoute({ component: () => <LinksSection link={contactOrganizationsLink} of={of} /> }), history });
   render(
     <QueryClientProvider client={createQueryClient()}>
       <TooltipProvider>
@@ -106,7 +107,7 @@ test("adding an existing Organization links it", async () => {
   renderSection({ contact: ada.id });
   await pick("Search or create organization", "Glo", /Globex/);
 
-  await within(await section("Organizations")).findByRole("link", { name: /Globex/ });
+  expect(within(await screen.findByRole("dialog", { name: "Globex" })).getByRole("combobox", { name: "Role" })).toBeDefined();
   expect(api.writes).toEqual([{ method: "POST", url: "/api/links/contact-organizations", body: { contactId: ada.id, organizationId: globex.id } }]);
 });
 
@@ -114,7 +115,7 @@ test("creating a Contact inline from an Organization links it in one request", a
   renderSection({ organization: globex.id });
   await pick("Search or create contact", "Linus", /Create contact “Linus”/);
 
-  await within(await section("Contacts")).findByRole("link", { name: /Linus/ });
+  await screen.findByRole("dialog", { name: "Linus" });
   expect(api.writes).toEqual([
     { method: "POST", url: "/api/links/contact-organizations", body: { newContact: { name: "Linus" }, organizationId: globex.id } },
   ]);

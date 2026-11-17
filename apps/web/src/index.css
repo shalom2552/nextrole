@@ -342,6 +342,8 @@
     --spacing-linked-row: 0.625rem;
     --spacing-linked-row-y: 0.5rem;
     --spacing-linked-row-x: 0.375rem;
+    /* The most of its subtitle line a row's note (a person's role) takes, so a long one leaves the subtitle readable. */
+    --spacing-linked-row-note: 60%;
     /* Option badges: height, side padding, corner. */
     --spacing-chip: 1.25rem;
     --spacing-chip-x: 0.5rem;
@@ -812,15 +814,15 @@
 }
 
 /* On a phone a Details row and a fact (`RecordFact`) are a finger tall, and a value's picker or open button takes taps
-   across that height; so does an option row's menu (a Stage's category). */
+   across that height; so does an option row's menu (a Stage's category) and a link's role in its edit sheet. */
 @variant max-md {
     [data-slot="record-properties"] {
         --spacing-property: var(--spacing-button-hit);
     }
-    :is([data-slot="record-properties"], [data-slot="record-facts"], [data-slot="option-row"]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a) {
+    :is([data-slot="record-properties"], [data-slot="record-facts"], [data-slot="option-row"], [data-link-role]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a) {
         position: relative;
     }
-    :is([data-slot="record-properties"], [data-slot="record-facts"], [data-slot="option-row"]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a)::after {
+    :is([data-slot="record-properties"], [data-slot="record-facts"], [data-slot="option-row"], [data-link-role]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a)::after {
         content: "";
         position: absolute;
         top: 50%;

@@ -6,6 +6,7 @@ import * as schema from "./db/schema.js";
 import { createSchemaTables, createTestDatabase } from "./db/test-database.js";
 import { installJournal } from "./journal/install.js";
 import { type JournalDb, type JournalTx, withoutJournal } from "./journal/journal.js";
+import type { LinkRegistration } from "./links/parts.js";
 import type { OptionListRegistration } from "./option-lists/store.js";
 
 export interface TestApp {
@@ -17,6 +18,7 @@ export interface TestApp {
 export interface TestFixtures {
   schema?: Record<string, PgTable>;
   optionLists?: readonly OptionListRegistration[];
+  links?: readonly LinkRegistration[];
 }
 
 export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestApp> {
@@ -34,6 +36,7 @@ export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestAp
     tables: [...appParts.tables, ...fixtureTables],
     optionLists: [...appParts.optionLists, ...(fixtures.optionLists ?? [])],
     entities: appParts.entities,
+    links: [...appParts.links, ...(fixtures.links ?? [])],
   });
 
   return {

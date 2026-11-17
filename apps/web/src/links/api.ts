@@ -1,14 +1,16 @@
 import {
-  type ContactOrganizationLink,
-  type ContactOrganizationLinkRow,
-  type ContactOrganizationLinkWithSides,
-  type LinkCreate,
+  type LinkDefinition,
+  type LinkedFrom,
+  type LinkOf,
   type LinkPatch,
+  type LinkRowOf,
   type LinkSide,
-  type LinkSideName,
+  type LinkWithSidesOf,
+  linkIdKey,
+  linkNewKey,
   linkOrder,
-  linkRowOn,
-  linkSides,
+  linkRowOnSide,
+  linkSideNames,
   type Written,
 } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -18,62 +20,67 @@ import { entitiesKey } from "../api/keys";
 import { entityWrites } from "../entities/api";
 import { useUndoableMutation } from "../undo/undo";
 
-const url = "/api/links/contact-organizations";
+const urlOf = (link: LinkDefinition) => `/api/links/${link.slug}`;
 
-export type LinksOf = { contact: string } | { organization: string };
+const linksKey = (link: LinkDefinition) => [...entitiesKey, "links", link.slug];
 
-export type NewContactOrganizationLink = Omit<LinkCreate, "roleId"> & LinkPatch;
+const sideKey = (link: LinkDefinition, side: string, id: string) => [...linksKey(link), side, id];
 
-const linksKey = [...entitiesKey, "links", "contact-organizations"];
+export type NewLink<Side extends string> = { [S in Side]: LinkSide } & LinkPatch;
 
-const sideKey = (side: LinkSideName, id: string) => [...linksKey, side, id];
+export function linkedSide<Side extends string>(of: LinkedFrom<Side>): [Side, string] {
+  const [entry] = Object.entries(of) as [Side, string][];
+  if (!entry) throw new Error("a link list names no record");
+  return entry;
+}
 
-export function useContactOrganizationLinks(of: LinksOf) {
-  const [side, id] = "contact" in of ? (["contact", of.contact] as const) : (["organization", of.organization] as const);
+export function useLinks<Side extends string>(link: LinkDefinition<string, Side>, of: LinkedFrom<Side>) {
+  const [side, id] = linkedSide(of);
   return useQuery({
-    queryKey: sideKey(side, id),
-    queryFn: () => apiRequest<ContactOrganizationLinkRow[]>(`${url}?${new URLSearchParams({ [side]: id })}`),
+    queryKey: sideKey(link, side, id),
+    queryFn: () => apiRequest<LinkRowOf<Side>[]>(`${urlOf(link)}?${new URLSearchParams({ [side]: id })}`),
   });
 }
 
-function sideBody(name: LinkSideName, side: LinkSide) {
-  const { idKey, newKey } = linkSides[name];
-  return "id" in side ? { [idKey]: side.id } : { [newKey]: { name: side.name } };
+function sideEntry(side: string, given: LinkSide): [string, unknown] {
+  return "id" in given ? [linkIdKey(side), given.id] : [linkNewKey(side), { name: given.name }];
 }
 
-export function useCreateContactOrganizationLink() {
+export function useCreateLink<Side extends string>(link: LinkDefinition<string, Side>) {
   return useUndoableMutation({
-    mutationFn: ({ contact, organization, roleId }: NewContactOrganizationLink) =>
-      apiRequest<Written<ContactOrganizationLinkWithSides>>(url, {
+    mutationFn: ({ roleId, ...sides }: NewLink<Side>) =>
+      apiRequest<Written<LinkWithSidesOf<Side>>>(urlOf(link), {
         method: "POST",
-        body: { ...sideBody("contact", contact), ...sideBody("organization", organization), ...(roleId !== undefined && { roleId }) },
+        body: {
+          ...Object.fromEntries(linkSideNames(link).map((side) => sideEntry(side, (sides as Record<string, LinkSide>)[side] as LinkSide))),
+          ...(roleId !== undefined && { roleId }),
+        },
       }),
     errorToast: "Couldn't link it.",
-    cache: (queryClient, link) => {
-      for (const side of ["contact", "organization"] as const) {
-        putRow(queryClient, sideKey(side, link[linkSides[side].idKey]), linkRowOn(side, link), linkOrder);
+    cache: (queryClient, written) => {
+      for (const side of linkSideNames(link)) {
+        putRow(queryClient, sideKey(link, side, (written as LinkWithSidesOf)[linkIdKey(side)] as string), linkRowOnSide(link, side, written), linkOrder);
       }
     },
     refetch: entityWrites,
   });
 }
 
-export function useUpdateContactOrganizationLink() {
+export function useUpdateLink(link: LinkDefinition) {
   return useUndoableMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: LinkPatch }) =>
-      apiRequest<Written<ContactOrganizationLink>>(`${url}/${id}`, { method: "PATCH", body: patch }),
+    mutationFn: ({ id, patch }: { id: string; patch: LinkPatch }) => apiRequest<Written<LinkOf>>(`${urlOf(link)}/${id}`, { method: "PATCH", body: patch }),
     toastLabel: () => null,
-    cache: (queryClient, link) => patchRow(queryClient, linksKey, link),
+    cache: (queryClient, written) => patchRow(queryClient, linksKey(link), written),
     refetch: entityWrites,
   });
 }
 
-export function useRemoveContactOrganizationLink() {
+export function useRemoveLink(link: LinkDefinition) {
   return useUndoableMutation({
-    mutationFn: (id: string) => apiRequest<Written<ContactOrganizationLink>>(`${url}/${id}`, { method: "DELETE" }),
+    mutationFn: (id: string) => apiRequest<Written<LinkOf>>(`${urlOf(link)}/${id}`, { method: "DELETE" }),
     undoable: true,
     errorToast: "Couldn't remove it.",
-    cache: (queryClient, link) => dropRow(queryClient, linksKey, link.id),
+    cache: (queryClient, written) => dropRow(queryClient, linksKey(link), written.id),
     refetch: entityWrites,
   });
 }

@@ -1,4 +1,4 @@
-import { applicationType, type EntityRecord, emptyEntityValues, type Option, optionLists, organizationType } from "@nextrole/shared";
+import { applicationType, contactApplicationsLink, contactType, type EntityRecord, emptyEntityValues, type LinkOf, type Option, optionLists, organizationType } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
@@ -288,4 +288,48 @@ test("on a phone a row shows the role under the Organization and the Stage on th
   const [left, right] = [...row.children] as HTMLElement[];
   expect(left?.textContent).toBe("AcmeBackend Engineer");
   await waitFor(() => expect(right?.textContent).toBe("Applied"));
+});
+
+function setupPeople(links: LinkOf[]) {
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), "hiring-roles": [recruiter] });
+  api = fakeEntitiesApi({
+    records: { organizations: structuredClone([acme, bootcamp]), applications: structuredClone([backend, elsewhere]), contacts: [lena] },
+    fallback: fakeViewsApi([], lists.fetch).fetch,
+    link: contactApplicationsLink,
+    links,
+    roles: [{ id: recruiter.id, name: recruiter.name }],
+  });
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([], api.fetch).fetch);
+}
+
+const lena = testRecord(5, { ...emptyEntityValues(contactType), name: "Lena Hartmann" });
+const recruiter: Option = { id: testId(30), name: "Recruiter", position: 0, color: testPalette[0]?.id as string, extras: {} };
+const lenaOnBackend = { id: testId(40), contactId: lena.id, applicationId: backend.id, role: { id: recruiter.id, name: recruiter.name } } as LinkOf;
+
+test("an Application's page lists its People with their roles in the panel", async () => {
+  setupPeople([lenaOnBackend]);
+  await openAddress(`/applications/${backend.id}`);
+
+  const people = await screen.findByRole("region", { name: "People" });
+  const row = await within(people).findByRole("link", { name: /Lena Hartmann/ });
+  expect(row.textContent).toBe("LHLena HartmannRecruiter");
+  expect(within(people).getByRole("button", { name: "Add contact" })).toBeDefined();
+});
+
+test("an Application with no people says so", async () => {
+  setupPeople([]);
+  await openAddress(`/applications/${backend.id}`);
+
+  expect(await within(await screen.findByRole("region", { name: "People" })).findByText(/^No people/)).toBeDefined();
+});
+
+test("a Contact's page lists their Applications by Organization, with the role title and their role, beside their Organizations", async () => {
+  setupPeople([lenaOnBackend]);
+  await openAddress(`/contacts/${lena.id}`);
+
+  const applications = await screen.findByRole("region", { name: "Applications" });
+  const row = await within(applications).findByRole("link", { name: /Acme/ });
+  expect(row.textContent).toMatch(/^Acme.*Backend Engineer.*Recruiter$/);
+  expect(row.getAttribute("href")).toBe(`/applications/${backend.id}`);
+  expect(screen.getByRole("region", { name: "Organizations" })).toBeDefined();
 });

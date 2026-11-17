@@ -1,9 +1,19 @@
-import { type ContactOrganizationLinkRow, type ContactOrganizationLinkWithSides, type EntityRecord, linkRowOn, type Option } from "@nextrole/shared";
+import {
+  contactOrganizationsLink,
+  type EntityRecord,
+  type LinkRowOf,
+  type LinkSideOf,
+  type LinkWithSidesOf,
+  linkRowOnSide,
+  type Option,
+} from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { contacts, organizations } from "../../db/schema.js";
-import { withoutJournal } from "../../journal/journal.js";
-import { createTestApp, type TestApp, whileHeld } from "../../test-app.js";
+import { contacts, organizations } from "../db/schema.js";
+import { withoutJournal } from "../journal/journal.js";
+import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
+
+type Side = LinkSideOf<typeof contactOrganizationsLink>;
 
 let testApp: TestApp;
 let orgKinds: Option[];
@@ -40,13 +50,13 @@ async function create(slug: string, values: object): Promise<EntityRecord> {
   return response.json().data;
 }
 
-async function link(body: object): Promise<{ data: ContactOrganizationLinkWithSides; change: { id: string; label: string } }> {
+async function link(body: object): Promise<{ data: LinkWithSidesOf<Side>; change: { id: string; label: string } }> {
   const response = await request("POST", url, body);
   expect(response.statusCode, response.body).toBe(200);
   return response.json();
 }
 
-async function linksOf(side: "contact" | "organization", id: string): Promise<ContactOrganizationLinkRow[]> {
+async function linksOf(side: "contact" | "organization", id: string): Promise<LinkRowOf<Side>[]> {
   const response = await request("GET", `${url}?${side}=${id}`);
   expect(response.statusCode, response.body).toBe(200);
   return response.json();
@@ -73,10 +83,10 @@ test("a link reads from both sides with the other side's title and first fact", 
 
   expect(change.label).toMatch(/^“Dana” linked .*“Acme”/);
   expect(data).toMatchObject({ id: expect.any(String), contactId: dana.id, organizationId: acme.id, role: { id: role.id, name: role.name } });
-  expect(await linksOf("contact", dana.id)).toEqual([linkRowOn("contact", data)]);
-  expect(await linksOf("organization", acme.id)).toEqual([linkRowOn("organization", data)]);
-  expect(linkRowOn("contact", data).other).toEqual({ id: acme.id, title: "Acme", subtitle: kind.name });
-  expect(linkRowOn("organization", data).other).toEqual({ id: dana.id, title: "Dana", subtitle: danaKind.name });
+  expect(await linksOf("contact", dana.id)).toEqual([linkRowOnSide(contactOrganizationsLink, "contact", data)]);
+  expect(await linksOf("organization", acme.id)).toEqual([linkRowOnSide(contactOrganizationsLink, "organization", data)]);
+  expect(linkRowOnSide(contactOrganizationsLink, "contact", data).other).toEqual({ id: acme.id, title: "Acme", subtitle: kind.name });
+  expect(linkRowOnSide(contactOrganizationsLink, "organization", data).other).toEqual({ id: dana.id, title: "Dana", subtitle: danaKind.name });
 });
 
 test("the subtitle is null when the first fact is empty", async () => {

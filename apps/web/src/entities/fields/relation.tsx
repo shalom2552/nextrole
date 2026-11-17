@@ -1,4 +1,4 @@
-import { type EntityType, entityTitle, entityTypeOf, type RelatedRecord, titleFieldOf } from "@nextrole/shared";
+import { type EntityType, entityTitle, entityTypeOf, namedByText, type RelatedRecord } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRightIcon, XIcon } from "lucide-react";
 import { useState } from "react";
@@ -16,9 +16,6 @@ import type { FieldControl } from "./controls";
 import { idsOf } from "./equals";
 
 const targetOf = (slug: string) => entityTypeOf(slug) as EntityType;
-
-// A record is made from a picker's search only where its title is typed text: one named by a relation has none to type.
-const namedByText = (type: EntityType) => titleFieldOf(type)?.kind === "text";
 
 export const RelationControl: FieldControl<"relation"> = ({ id, field, value, related, placeholder, describedBy, required, onChange }) => {
   const target = targetOf(field.target);

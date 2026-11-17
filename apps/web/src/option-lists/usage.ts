@@ -18,7 +18,7 @@ export function listUsage(types: readonly EntityType[], custom: readonly CustomF
       if (field.list) add(field.list, { label: field.label, group: type.labels.plural, to: fieldPath(type.slug, field.key) });
     }
   }
-  for (const user of listUsersOutsideFields) add(user.list, { label: user.field, group: user.label });
+  for (const user of listUsersOutsideFields) add(user.list, { label: user.label, group: user.group });
   for (const field of custom.toSorted((a, b) => a.position - b.position)) {
     const type = types.find((candidate) => candidate.slug === field.entityType);
     if (field.kind === "list" && type) add(field.list, { label: field.label, group: type.labels.plural, to: fieldPath(type.slug, field.id) });

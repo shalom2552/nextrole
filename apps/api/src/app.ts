@@ -1,4 +1,3 @@
-import { contactType, organizationType } from "@nextrole/shared";
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { PgTable } from "drizzle-orm/pg-core";
 import type { Database } from "./db/database.js";
@@ -20,10 +19,11 @@ import { createReferences } from "./db/references.js";
 import { entityRegistrations } from "./entities/parts.js";
 import { entityRoutes } from "./entities/routes.js";
 import { createRelations } from "./entities/relations.js";
-import { dependentsOf, type EntityRegistration, registrationOf } from "./entities/registration.js";
+import { dependentsOf, type EntityRegistration } from "./entities/registration.js";
 import { createEntityStore } from "./entities/store.js";
-import { contactOrganizationLinkRoutes } from "./links/contact-organizations/routes.js";
-import { createContactOrganizationLinkStore } from "./links/contact-organizations/store.js";
+import { type LinkRegistration, linkRegistrations } from "./links/parts.js";
+import { linkRoutes } from "./links/routes.js";
+import { createLinkStore } from "./links/store.js";
 import { mentionRoutes } from "./mentions/routes.js";
 import { createMentionStore } from "./mentions/store.js";
 import { searchRoutes } from "./search/routes.js";
@@ -38,12 +38,14 @@ export interface AppParts {
   tables: readonly PgTable[];
   optionLists: readonly OptionListRegistration[];
   entities: readonly EntityRegistration[];
+  links: readonly LinkRegistration[];
 }
 
 export const appParts: AppParts = {
   tables: journaledTables,
   optionLists: optionListRegistrations,
   entities: entityRegistrations,
+  links: linkRegistrations,
 };
 
 export function buildApp(database: Database, options: FastifyServerOptions = {}, parts: AppParts = appParts) {
@@ -89,16 +91,13 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
     return { registration, store };
   });
   const entities = entityParts.map(({ store }) => store);
-  const contactOrganizationLinks = createContactOrganizationLinkStore(
-    { contact: registrationOf(entities, contactType.slug), organization: registrationOf(entities, organizationType.slug) },
-    { lists: apiOptionListParts },
-  );
+  const links = parts.links.map(({ link, table }) => createLinkStore(link, table, entities, { lists: apiOptionListParts }));
 
   app.register(customFieldRoutes(database.db, createCustomFieldStore(parts.entities, apiOptionListParts), userLists, journal));
   app.register(viewRoutes(database.db, createViewStore(), journal));
   app.register(optionListRoutes(database.db, optionLists, userLists, journal));
   app.register(entityRoutes(database.db, entities, journal));
-  app.register(contactOrganizationLinkRoutes(database.db, contactOrganizationLinks, journal));
+  for (const store of links) app.register(linkRoutes(database.db, store, journal));
   app.register(mentionRoutes(database.db, createMentionStore(entities)));
   app.register(searchRoutes(database.db, createSearchStore(entityParts, { lists: apiOptionListParts })));
 

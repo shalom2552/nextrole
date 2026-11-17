@@ -14,6 +14,7 @@ import {
   organizations,
   roles,
   stages,
+  hiringRoles,
   workModes as seededWorkModes,
 } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -64,6 +65,7 @@ beforeEach(async () => {
     await tx.delete(applications);
     await tx.delete(stages);
     await tx.delete(seededWorkModes);
+    await tx.delete(hiringRoles);
     await tx.delete(palette);
     await tx.insert(palette).values(seededPalette.map(({ id, name, position, color }) => ({ id, name, position, color })));
   });

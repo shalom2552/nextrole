@@ -1,5 +1,6 @@
 import {
   contactKindsList,
+  hiringRolesList,
   initialOption,
   locationsList,
   type OptionListDefinition,
@@ -23,6 +24,7 @@ export const locations = optionListTable(locationsList, palette);
 export const roles = optionListTable(rolesList, palette);
 export const stages = optionListTable(stagesList, palette);
 export const workModes = optionListTable(workModesList, palette);
+export const hiringRoles = optionListTable(hiringRolesList, palette);
 
 export interface ApiOptionListPart {
   table: OptionTable;
@@ -40,6 +42,7 @@ export const apiOptionListParts: OptionListParts<ApiOptionListPart> = {
   roles: { table: roles },
   stages: { table: stages },
   "work-modes": { table: workModes },
+  "hiring-roles": { table: hiringRoles },
 };
 
 export const optionListRegistrations: readonly OptionListRegistration[] = optionLists.map((definition) => ({

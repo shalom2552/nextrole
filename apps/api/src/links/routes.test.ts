@@ -1,0 +1,117 @@
+import { applicationType, contactType, defineLink, type EntityRecord, type LinkRowOf, type LinkWithSidesOf, type Option, workModesList } from "@nextrole/shared";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { contacts, organizations } from "../db/schema.js";
+import { withoutJournal } from "../journal/journal.js";
+import { createTestApp, type TestApp } from "../test-app.js";
+import { linkTable } from "./table.js";
+
+// A second link on other record types, sides and role list, so nothing generic leans on Contacts and Organizations.
+const fixture = defineLink({ slug: "person-openings", sides: { person: contactType, opening: applicationType }, roleList: workModesList });
+const personOpenings = linkTable(fixture);
+const url = "/api/links/person-openings";
+
+type Side = "person" | "opening";
+
+let testApp: TestApp;
+let modes: Option[];
+
+beforeAll(async () => {
+  testApp = await createTestApp({ schema: { personOpenings }, links: [{ link: fixture, table: personOpenings }] });
+  modes = (await request("GET", "/api/option-lists/work-modes")).json();
+});
+
+afterAll(async () => {
+  await testApp.close();
+});
+
+beforeEach(async () => {
+  await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.delete(contacts);
+    await tx.delete(organizations);
+  });
+});
+
+function request(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, payload?: object) {
+  return testApp.app.inject({ method, url: path, payload });
+}
+
+async function create(slug: string, values: object): Promise<EntityRecord> {
+  const response = await request("POST", `/api/entities/${slug}`, values);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json().data;
+}
+
+async function link(body: object): Promise<{ data: LinkWithSidesOf<Side>; change: { id: string; label: string } }> {
+  const response = await request("POST", url, body);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json();
+}
+
+async function linksOf(side: Side, id: string): Promise<LinkRowOf<Side>[]> {
+  const response = await request("GET", `${url}?${side}=${id}`);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json();
+}
+
+const undoLatest = async () => expect((await request("POST", "/api/changes/undo-latest")).statusCode).toBe(200);
+
+async function pair() {
+  const dana = await create("contacts", { name: "Dana" });
+  const acme = await create("organizations", { name: "Acme" });
+  const opening = await create("applications", { organization: acme.id, role: "Engineer" });
+  return { dana, opening };
+}
+
+test("a declared link reads from both sides by its own side names, an Application named by its Organization", async () => {
+  const { dana, opening } = await pair();
+  const remote = modes[0] as Option;
+  const { data, change } = await link({ personId: dana.id, openingId: opening.id, roleId: remote.id });
+
+  expect(change.label).toMatch(/^“Dana” linked .*“Acme”/);
+  expect(data).toMatchObject({ personId: dana.id, openingId: opening.id, role: { id: remote.id, name: remote.name } });
+  expect((await linksOf("person", dana.id))[0]?.other).toEqual({ id: opening.id, title: "Acme", subtitle: "Engineer" });
+  expect((await linksOf("opening", opening.id))[0]?.other).toEqual({ id: dana.id, title: "Dana", subtitle: null });
+  expect((await request("GET", url)).json().message).toMatch(/\bperson\b.*\bopening\b/);
+});
+
+test("a side named by a relation cannot be created inline; the other side can", async () => {
+  const { dana, opening } = await pair();
+
+  const refused = await request("POST", url, { personId: dana.id, newOpening: { name: "Acme" } });
+  expect(refused.statusCode).toBe(400);
+  expect(refused.json().message).toMatch(/^Application\b.*existing/);
+
+  const { data } = await link({ newPerson: { name: "Ron" }, openingId: opening.id });
+  expect(data.person).toEqual({ id: data.personId, title: "Ron", subtitle: null });
+});
+
+test("the role comes from the link's own list, and its edit is labeled by that list", async () => {
+  const { dana, opening } = await pair();
+  const [first, second] = modes as [Option, Option];
+  const { data } = await link({ personId: dana.id, openingId: opening.id, roleId: first.id });
+
+  const changed = await request("PATCH", `${url}/${data.id}`, { roleId: second.id });
+  expect(changed.statusCode, changed.body).toBe(200);
+  expect(changed.json().change.label).toMatch(/^Work mode of “Dana” .*“Acme”.* changed/);
+  expect((await linksOf("person", dana.id))[0]?.role).toEqual({ id: second.id, name: second.name });
+  expect((await request("PATCH", `${url}/${data.id}`, { roleId: "x" })).json().message).toMatch(/^Work mode\b/);
+  expect((await request("GET", `/api/option-lists/work-modes/${second.id}/usages`)).json()).toMatchObject({ count: 1 });
+});
+
+test("a pair links once, and deleting either side takes the link in an undoable change", async () => {
+  const { dana, opening } = await pair();
+  const { data } = await link({ personId: dana.id, openingId: opening.id });
+
+  const again = await request("POST", url, { personId: dana.id, openingId: opening.id });
+  expect(again.statusCode).toBe(409);
+  expect(again.json().message).toMatch(/“Dana”.*“Acme”/);
+
+  expect((await request("DELETE", `/api/entities/applications/${opening.id}`)).statusCode).toBe(200);
+  expect(await linksOf("person", dana.id)).toEqual([]);
+  await undoLatest();
+  expect((await linksOf("person", dana.id)).map((row) => row.id)).toEqual([data.id]);
+
+  const removed = await request("DELETE", `${url}/${data.id}`);
+  expect(removed.json().change.label).toMatch(/^“Dana” unlinked .*“Acme”/);
+  expect(await linksOf("opening", opening.id)).toEqual([]);
+});

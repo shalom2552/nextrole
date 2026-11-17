@@ -85,6 +85,16 @@ export const workModesList = defineOptionList({
   extras: {},
 });
 
+export const hiringRolesList = defineOptionList({
+  slug: "hiring-roles",
+  title: "Hiring roles",
+  hint: "What a contact does in an application.",
+  labels: { singular: "Hiring role", plural: "Hiring roles" },
+  color: "palette",
+  owner: "applications",
+  extras: {},
+});
+
 // A list joins with the ticket that builds its entity.
 export const optionLists = [
   paletteList,
@@ -94,12 +104,8 @@ export const optionLists = [
   rolesList,
   stagesList,
   workModesList,
+  hiringRolesList,
 ] as const satisfies readonly OptionListDefinition[];
-
-// Built-in users of a list that are not entity fields. `entityType` is the record type whose fields page covers it.
-export const listUsersOutsideFields = [
-  { list: rolesList.slug, label: "Contacts", field: "Organization role", entityType: "contacts" },
-] as const satisfies readonly { list: string; label: string; field: string; entityType: string }[];
 
 export type OptionListSlug = (typeof optionLists)[number]["slug"];
 

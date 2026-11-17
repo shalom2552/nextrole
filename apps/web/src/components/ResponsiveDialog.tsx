@@ -219,7 +219,8 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
           <ArrowLeftIcon />
         </Button>
       )}
-      <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : "min-w-0 truncate text-dialog-title"}>
+      {/* A record's name can outrun two lines, and no hover shows the rest on a phone, so the title wraps in full. */}
+      <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : "min-w-0 wrap-break-word text-dialog-title"}>
         {top.title}
       </ViewTitle>
       {top.heading}

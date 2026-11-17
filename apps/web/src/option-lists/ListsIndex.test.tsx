@@ -128,6 +128,33 @@ test("Used by lists each field as a row that opens it", async () => {
   ]);
 });
 
+test("Hiring roles opens from Lists in the shared editor, used by the people on Applications", async () => {
+  const section = await openLists();
+  fireEvent.click(within(section).getByRole("link", { name: /^Hiring roles/ }));
+
+  const sheet = await screen.findByRole("dialog", { name: "Hiring roles" });
+  expect(window.location.pathname).toBe("/fields/lists/hiring-roles");
+  expect(within(sheet).getByRole("img", { name: "Built-in list" })).toBeDefined();
+  expect(within(sheet).getByRole("textbox", { name: "New hiring role" })).toBeDefined();
+  const usedBy = within(sheet).getByRole("region", { name: /^Used by/ });
+  expect(await within(usedBy).findByText("Application role")).toBeDefined();
+  expect(within(usedBy).getByText("Contacts")).toBeDefined();
+});
+
+test("deleting a Hiring role in use counts the links that hold it, not records", async () => {
+  const recruiter = option(60, "Recruiter", 0);
+  lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "hiring-roles": [recruiter, option(61, "Interviewer", 1)] }, { [recruiter.id]: 1 }, true);
+  lists.userLists.push({ id: seniority, title: "Seniority" });
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([], lists.fetch).fetch);
+  await openLists("/fields/lists/hiring-roles");
+  const sheet = await screen.findByRole("dialog", { name: "Hiring roles" });
+
+  fireEvent.click(within(sheet).getByRole("button", { name: "Delete Recruiter" }));
+  const dialog = await screen.findByRole("alertdialog", { name: "Delete “Recruiter”?" });
+  expect(dialog.textContent).toMatch(/\b1 link\b/);
+  expect(dialog.textContent).not.toMatch(/record/);
+});
+
 test("Used by says when the fields failed to load, rather than that no field uses the list", async () => {
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
     url.startsWith("/api/custom-fields") ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 }) : custom.fetch(url, init),

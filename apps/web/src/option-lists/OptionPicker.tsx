@@ -13,6 +13,7 @@ import {
   PickerError,
   PickerRetry,
   PickerFooterAction,
+  PickerItemName,
   PickerList,
   PickerLoading,
   pickerItem,
@@ -142,7 +143,7 @@ function PickerMenu(props: PickerMenuProps) {
       onSelect={() => choose(option.id)}
       className={item}
     >
-      <span className="min-w-0 truncate">{option.name}</span>
+      <PickerItemName name={option.name} />
     </CommandItem>
   );
 

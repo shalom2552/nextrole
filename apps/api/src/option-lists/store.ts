@@ -1,4 +1,5 @@
 import {
+  countText,
   extrasDefaults,
   newColorHex,
   nextColor,
@@ -6,7 +7,7 @@ import {
   type OptionDraft,
   type OptionListDefinition,
   type OptionListSave,
-  usageText,
+  optionUsers,
 } from "@nextrole/shared";
 import { and, asc, count, eq, getTableName, inArray, max, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
@@ -182,7 +183,7 @@ export function createOptionListStore(
       if (used > 0 && !replacement) {
         throw new Refusal(
           409,
-          `${definition.labels.singular} “${row.name}” is used by ${usageText(used)}. Choose what replaces it.`,
+          `${definition.labels.singular} “${row.name}” is used by ${countText(used, optionUsers(definition.slug))}. Choose what replaces it.`,
         );
       }
       if (replacement) {

@@ -152,6 +152,7 @@ export const spacingTokens = [
   "linked-row",
   "linked-row-y",
   "linked-row-x",
+  "linked-row-note",
   "chip",
   "chip-x",
   "dot",

@@ -11,6 +11,16 @@ export function pickerItem(touch: boolean): string {
   return cn(item, touch && "min-h-picker-item-phone");
 }
 
+// On a phone, where no hover shows the title, a long name wraps in full: a picker row is a choice, and two names alike
+// to their last words must still tell apart.
+export function PickerItemName({ name }: { name: string }) {
+  return (
+    <span className="min-w-0 truncate max-md:whitespace-normal max-md:wrap-break-word" title={name}>
+      {name}
+    </span>
+  );
+}
+
 // A row that is a button, not a cmdk item: a way on from the menu ("Edit list") or into one of its views.
 export function pickerRow(touch: boolean): string {
   return cn(pickerItem(touch), "flex w-full items-center text-left text-body outline-none hover:bg-muted focus-visible:bg-muted");

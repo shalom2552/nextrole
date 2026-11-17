@@ -296,6 +296,18 @@ async function main() {
     applicationIds.push((await written<Record_>("POST", "/api/entities/applications", values)).id);
   }
 
+  const hiringRoles = await optionIds("hiring-roles", []);
+  const hiringRoleNames = ["Recruiter", "Hiring manager", "Interviewer"];
+  let people = 0;
+  for (const [index, applicationId] of applicationIds.entries()) {
+    if (index % 5 === 4) continue;
+    for (let person = 0; person <= index % 3; person++) {
+      const role = (index + person) % 4 === 3 ? undefined : pick(hiringRoles, hiringRoleNames[(index + person) % hiringRoleNames.length] as string);
+      await call("POST", "/api/links/contact-applications", { contactId: contactIds[(index * 3 + person * 7) % contactIds.length], applicationId, ...(role && { roleId: role }) });
+      people++;
+    }
+  }
+
   const c = (i: number) => mention("contacts", contactIds[i] as string, contacts[i]?.[0] as string);
   const o = (i: number) => mention("organizations", orgIds[i] as string, organizations[i]?.[0] as string);
   const notes: [type: string, id: string, doc: Json][] = [
@@ -324,7 +336,7 @@ async function main() {
   ];
   for (const [entityType, name, state] of views) await written("POST", "/api/views", { entityType, name, state });
 
-  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${notes.length} notes, ${Object.keys(orgFields).length + Object.keys(contactFields).length} custom fields, ${views.length} views.`);
+  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} notes, ${Object.keys(orgFields).length + Object.keys(contactFields).length} custom fields, ${views.length} views.`);
 }
 
 main().catch((error) => {

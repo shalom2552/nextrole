@@ -1,5 +1,6 @@
 import { type EntityRecord, type EntityType, entityTitle, recordSubtitle } from "@nextrole/shared";
 import { CommandItem } from "@/components/ui/command";
+import { PickerItemName } from "../components/picker/PickerMenu";
 import { listPart } from "../entities/fields/list-parts";
 import { entityIcon } from "../entities/look";
 import type { RecordHit } from "./api";
@@ -20,9 +21,7 @@ export function HitRow({ value, type, record, className, onSelect }: HitRowProps
   return (
     <CommandItem value={value} onSelect={onSelect} className={className}>
       <Icon className="size-icon opacity-menu-icon" aria-hidden />
-      <span className="min-w-0 truncate" title={title}>
-        {title}
-      </span>
+      <PickerItemName name={title} />
       <span className="min-w-0 flex-1 truncate text-muted-foreground">
         <Subtitle type={type} record={record} />
       </span>

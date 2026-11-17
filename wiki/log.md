@@ -151,3 +151,10 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-17] work | #17 Applications (on `feat/applications`)
 - decisions D1, D3, D12, D32 (agent choices, user not yet asked), D51 (took D17); D17 dropped to stay at cap, no references; glossary: Work mode.
 - gotchas: fixture list slugs, bare Drizzle columns, entity-types import cycle, tap-area checks (four older pairs merged to stay at cap); index Open: Stages question answered, #17 questions added.
+
+## [2026-11-17] work | #67 fixes
+- glossary: Hiring role.
+
+## [2026-11-17] work | #67 People on an Application
+- decisions D12 and D32 (agent choices, user not yet asked); D28 and D73 lines merged to stay at cap.
+- ui: long names wrap in full on phones, linked rows, single pickers open on the current option, 44px typed values; ui-catalog: LinksSection, PickerItemName, PickerMore; gotchas: shadcn overrides, link fixture sides; index Open: #67 questions.

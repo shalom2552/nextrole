@@ -1,4 +1,4 @@
-import { type ContactOrganizationLink, contactType, optionLists } from "@nextrole/shared";
+import { contactOrganizationsLink, contactType, type LinkOf, type LinkSideOf, optionLists } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -7,19 +7,17 @@ import { createQueryClient } from "../api/query-client";
 import { useEntityList } from "../entities/api";
 import { fakeEntitiesApi, testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
-import {
-  useContactOrganizationLinks,
-  useCreateContactOrganizationLink,
-  useRemoveContactOrganizationLink,
-  useUpdateContactOrganizationLink,
-} from "./api";
+import { useCreateLink, useLinks, useRemoveLink, useUpdateLink } from "./api";
+
+const link = contactOrganizationsLink;
+type Side = LinkSideOf<typeof link>;
 
 const ada = testRecord(1, { name: "Ada" });
 const engineer = { id: testId(30), name: "Engineer" };
 const acme = testRecord(2, { name: "Acme" });
 const globex = testRecord(3, { name: "Globex" });
-const adaAtGlobex: ContactOrganizationLink = { id: testId(10), contactId: ada.id, organizationId: globex.id, role: engineer };
-const adaAtAcme: ContactOrganizationLink = { id: testId(11), contactId: ada.id, organizationId: acme.id, role: null };
+const adaAtGlobex: LinkOf<Side> = { id: testId(10), contactId: ada.id, organizationId: globex.id, role: engineer };
+const adaAtAcme: LinkOf<Side> = { id: testId(11), contactId: ada.id, organizationId: acme.id, role: null };
 
 let api: ReturnType<typeof fakeEntitiesApi>;
 
@@ -44,11 +42,11 @@ function wrapper({ children }: { children: ReactNode }) {
 
 function useAdaLinks() {
   return {
-    links: useContactOrganizationLinks({ contact: ada.id }),
+    links: useLinks(link, { contact: ada.id }),
     contacts: useEntityList(contactType),
-    create: useCreateContactOrganizationLink(),
-    update: useUpdateContactOrganizationLink(),
-    remove: useRemoveContactOrganizationLink(),
+    create: useCreateLink(link),
+    update: useUpdateLink(link),
+    remove: useRemoveLink(link),
   };
 }
 
@@ -62,14 +60,14 @@ test("a Contact's links carry the Organization on the other side, sorted by its 
 });
 
 test("an Organization's links carry the Contact on the other side", async () => {
-  const { result } = renderHook(() => useContactOrganizationLinks({ organization: acme.id }), { wrapper });
+  const { result } = renderHook(() => useLinks(link, { organization: acme.id }), { wrapper });
 
   await waitFor(() => expect(result.current.data).toEqual([{ ...adaAtAcme, other: { id: ada.id, title: "Ada", subtitle: null } }]));
 });
 
 test("creating a link with a new Contact by name sends it in one request and refreshes links and records", async () => {
   api.links.splice(0);
-  const { result } = renderHook(() => ({ ...useAdaLinks(), acmeLinks: useContactOrganizationLinks({ organization: acme.id }) }), { wrapper });
+  const { result } = renderHook(() => ({ ...useAdaLinks(), acmeLinks: useLinks(link, { organization: acme.id }) }), { wrapper });
   await waitFor(() => expect(result.current.acmeLinks.data).toEqual([]));
   await waitFor(() => expect(result.current.contacts.data).toHaveLength(1));
 
@@ -85,7 +83,7 @@ test("creating a link with a new Contact by name sends it in one request and ref
 test("a new link shows on both sides even when the refetch after it fails", async () => {
   const beta = testRecord(4, { name: "Beta" });
   api.records.organizations?.push(beta);
-  const { result } = renderHook(() => ({ ...useAdaLinks(), betaLinks: useContactOrganizationLinks({ organization: beta.id }) }), { wrapper });
+  const { result } = renderHook(() => ({ ...useAdaLinks(), betaLinks: useLinks(link, { organization: beta.id }) }), { wrapper });
   await waitFor(() => expect(result.current.links.data).toHaveLength(2));
   await waitFor(() => expect(result.current.betaLinks.data).toEqual([]));
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>

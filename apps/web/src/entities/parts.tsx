@@ -1,7 +1,7 @@
-import { type EntityParts, type EntityType, entityTypes } from "@nextrole/shared";
+import { contactApplicationsLink, contactOrganizationsLink, type EntityParts, type EntityType, entityTypes } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { ApplicationsSection } from "../applications/ApplicationsSection";
-import { LinkedRecordsSection } from "../links/LinkedRecordsSection";
+import { LinksSection } from "../links/LinksSection";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { EntityDetailPage, type Related } from "./EntityDetailPage";
 import { EntityListPage } from "./EntityListPage";
@@ -19,10 +19,21 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   organizations: {
     icon: entityLooks.organizations.icon,
     cards: (record) => <ApplicationsSection field="organization" id={record.id} />,
-    related: (record) => <LinkedRecordsSection of={{ organization: record.id }} />,
+    related: (record) => <LinksSection link={contactOrganizationsLink} of={{ organization: record.id }} />,
   },
-  contacts: { icon: entityLooks.contacts.icon, related: (record) => <LinkedRecordsSection of={{ contact: record.id }} /> },
-  applications: { icon: entityLooks.applications.icon },
+  contacts: {
+    icon: entityLooks.contacts.icon,
+    related: (record) => (
+      <>
+        <LinksSection link={contactOrganizationsLink} of={{ contact: record.id }} />
+        <LinksSection link={contactApplicationsLink} of={{ contact: record.id }} detail="record" />
+      </>
+    ),
+  },
+  applications: {
+    icon: entityLooks.applications.icon,
+    related: (record) => <LinksSection link={contactApplicationsLink} of={{ application: record.id }} title="People" />,
+  },
 };
 
 export function entityNavItems<Slug extends string>(

@@ -6,7 +6,7 @@ _Kind: current. Cap: 80 lines._
 
 **Organization**: any org in the job hunt, with one kind in its Kind field, picked from the Organization kinds Option list (employer, academy/bootcamp, course, association, recruiting agency, ...). Any Organization can have Applications, whatever its kind. (user) _Avoid_: Company (casual synonym for an employer only), org-type Contact.
 
-**Contact**: a person in the job-hunt network, with or without an Organization. Built in: Name, Kind (one, from the Contact kinds Option list), Email, Phone and About; anything else (LinkedIn, location) is a Custom field. Links to any number of Organizations, each with an optional Role from the Roles Option list. Always a person; the Contacts list is everyone, like a phone's contacts app. (user) _Avoid_: Person, Lead.
+**Contact**: a person in the job-hunt network, with or without an Organization. Built in: Name, Kind (one, from the Contact kinds Option list), Email, Phone and About; anything else (LinkedIn, location) is a Custom field. Links to any number of Organizations, each with an optional Role from the Roles Option list. Always a person; the Contacts list is everyone, like a phone's contacts app. (user) Also links to any number of Applications, each with an optional Hiring role. UI label only: an Application's Contacts section reads "People", as the design shows. _Avoid_: Person, Lead.
 
 **Stage**: a user-editable pipeline column an Application sits in (add, rename, reorder, color). (user) _Avoid_: Status, Column.
 
@@ -17,6 +17,8 @@ _Kind: current. Cap: 80 lines._
 **Follow-up**: a date, optionally with a time and a short note, on an Application or Contact, to act on it then. Before it the thread is Waiting on them, from it Waiting on me. (user) _Avoid_: Reminder, Snooze, Task (a Task is a to-do).
 
 **Quiet**: Waiting on them because of an outgoing Interaction older than a set number of days; a pending Follow-up is not Quiet. (user) _Avoid_: Ghosted (that is a `lost` Stage, an outcome).
+
+**Hiring role**: a Contact's part in one Application's hiring (recruiter, hiring manager, interviewer, ...), from the Hiring roles Option list; set on the link between them, not on the Contact. _Avoid_: Role (that is a Contact's job at an Organization, from the Roles list).
 
 **Work mode**: how an Application's job is worked: Onsite, Hybrid or Remote, from the Work modes Option list; a field of the Application. _Avoid_: Location type, Arrangement.
 

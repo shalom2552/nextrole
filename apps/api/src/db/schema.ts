@@ -7,8 +7,8 @@ import { baseColumns } from "./columns.js";
 
 export { customFieldDefinitions } from "../custom-fields/table.js";
 export { changeRows, changes } from "../journal/tables.js";
-export { contactOrganizationLinks } from "../links/contact-organizations/table.js";
-export { contactKinds, locations, organizationKinds, roles, stages, workModes } from "../option-lists/parts.js";
+export { contactApplicationLinks, contactOrganizationLinks } from "../links/parts.js";
+export { contactKinds, hiringRoles, locations, organizationKinds, roles, stages, workModes } from "../option-lists/parts.js";
 export { mentions } from "../mentions/table.js";
 export { palette } from "../option-lists/palette.js";
 export { userListOptions, userLists } from "../option-lists/user-tables.js";

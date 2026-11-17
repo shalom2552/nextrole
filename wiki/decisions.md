@@ -53,6 +53,7 @@ Date: 2026-11-11 · Status: accepted
 - Interactions link many-to-many to Contacts, Applications and Organizations: a panel call has two people, a recruiter can pitch two roles. (user)
 - A built-in single relation is a foreign key column (required: NOT NULL and cascade; optional: set null); custom relations stay JSONB (D72). In force (the #17 run; the user had not answered).
 - Deleting an Organization deletes its Applications after a confirm that says how many; Undo brings them back. In force (the #17 run; the user had not answered). Rejected: refusing until they are moved.
+- People on an Application are a link row between Contact and Application with a role from the built-in Hiring roles list, not Roles: a part in one hiring is not a job at an Organization. In force (the #67 run; the user had not answered). Rejected: reusing Roles, because its options mean jobs.
 
 ## D13 Option lists share one shape, each in its own table; colors come from an editable Palette
 Date: 2026-11-11 · Status: accepted
@@ -92,8 +93,7 @@ Date: 2026-11-11 · Status: accepted
 ## D28 Option lists are declared once in `packages/shared`; each gets its table from one helper and one generic api
 Date: 2026-11-11 · Status: accepted
 - Rejected: up/down buttons for reorder, because Kanban and the Dashboard need drag anyway. (user)
-- Fixed lists (D13's meanings in code) are declared once in `packages/shared` too; the Built-in page and the Stage category choices are built from them, so a value exists once and a new list shows with no page change (2026-11-17). Rejected: values written out per screen and per column.
-- A list with its own page section (`ownSection`: the Palette, Stages) stays off the Lists index and custom fields: a custom Stage field would hold a stage stats never read (2026-11-17).
+- Fixed lists (D13's meanings in code) are declared once in `packages/shared` too; the Built-in page and the Stage category choices are built from them, so a value exists once and a new list shows with no page change. A list with its own page section (`ownSection`: the Palette, Stages) stays off the Lists index and custom fields: a custom Stage field would hold a stage stats never read (2026-11-17). Rejected: values written out per screen and per column.
 - There is no can-employ flag: any Organization can have Applications, whatever its kind (user, 2026-11-17). A flag-shaped fixed list was built and cut the same day, since nothing declares one.
 
 ## D31 The rich-text schema lives in `packages/shared`; the api validates documents and derives their plain text
@@ -106,6 +106,7 @@ Date: 2026-11-11 · Status: accepted
 - Each field kind has one parser, one storage part, one control and cell; one api and one set of pages serve every type. Kinds ship complete. (user)
 - Rejected: hand-written table, routes and pages per entity; kinds added by the ticket that first uses them. (user)
 - Salary is an amount per month or per year, no currency, compared by yearly value. In force (the #17 run; the user had not answered).
+- A link between two types is declared once in `packages/shared` (`defineLink`); its table, store, routes and web section follow from it. In force (the #67 run; the user had not answered). Rejected: a hand-written table, routes and section per link, as the Contact-Organization link first had.
 
 ## D35 Record lists use one `DataTable` on `@tanstack/react-table`
 Date: 2026-11-12 · Status: accepted
@@ -146,5 +147,4 @@ Date: 2026-11-15 · Status: accepted
 
 ## D73 Saved views are rows of their own, storing the whole list state as saved
 Date: 2026-11-16 · Status: accepted
-- In force (the #15 run; the user had not answered): one journaled table, one row per view per entity type, name unique per type whatever its case or Unicode form. "All" is the default state in code, not a row. A row keeps the state as saved, including parts naming fields or options since deleted, because Undo of the delete brings them back; the api checks only the state's shape and bounds, never that its fields exist. `columns: null` means the default set, so a view that chose its columns does not pick up a field shown in the table later.
-- A stored view never fails to open and a read never rewrites the row: unknown keys are ignored, an unreadable setting takes its default, one bad filter or column is dropped alone, so a later version that can read the part again still finds it. Rejected: checking fields on write (stale parts could not come back with Undo); migrating a row when read (loses what a later version could read).
+- In force (the #15 run; the user had not answered): one journaled table, one row per view per entity type, name unique per type whatever its case or Unicode form. "All" is the default state in code, not a row. A row keeps the state as saved, including parts naming fields or options since deleted, because Undo of the delete brings them back; the api checks only the state's shape and bounds, never that its fields exist. `columns: null` means the default set, so a view that chose its columns does not pick up a field shown in the table later. A stored view never fails to open and a read never rewrites the row: unknown keys are ignored, an unreadable setting takes its default, one bad filter or column is dropped alone, so a later version that can read the part again still finds it. Rejected: checking fields on write (stale parts could not come back with Undo); migrating a row when read (loses what a later version could read).

@@ -1,4 +1,4 @@
-import { type OptionListDefinition, usageText } from "@nextrole/shared";
+import { countText, type OptionListDefinition, optionUsers } from "@nextrole/shared";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -30,8 +30,10 @@ export function DeleteOptionDialog({ definition, name, usages, clearable, candid
   const singular = definition.labels.singular.toLowerCase();
   const hasChoice = candidates.length > 0 || clearable;
   const one = usages === 1;
-  const inUse = `${usageText(usages)} ${one ? "uses" : "use"} it.`;
-  const those = one ? "that record" : "those records";
+  const users = optionUsers(definition.slug);
+  const counted = countText(usages, users);
+  const inUse = `${counted} ${one ? "uses" : "use"} it.`;
+  const those = one ? `that ${users.singular}` : `those ${users.plural}`;
 
   return (
     <ConfirmDialog
@@ -55,7 +57,7 @@ export function DeleteOptionDialog({ definition, name, usages, clearable, candid
           <SelectContent position="popper" align="start" className="[--select-min:0px]">
             {clearable && (
               <>
-                <SelectItem value={clearValue}>{`Clear from ${usageText(usages)}`}</SelectItem>
+                <SelectItem value={clearValue}>{`Clear from ${counted}`}</SelectItem>
                 {candidates.length > 0 && <SelectSeparator />}
               </>
             )}

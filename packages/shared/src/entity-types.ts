@@ -100,6 +100,11 @@ export function titleFieldOf(type: EntityType): FieldDefinition | undefined {
   return type.fields.find((field) => field.key === type.titleField);
 }
 
+// A record is made by name only where its title is typed text: one named by a relation has none to type.
+export function namedByText(type: EntityType): boolean {
+  return titleFieldOf(type)?.kind === "text";
+}
+
 export function isRequiredField(type: EntityType, field: FieldDefinition): boolean {
   return field.required === true || field.key === type.titleField;
 }
