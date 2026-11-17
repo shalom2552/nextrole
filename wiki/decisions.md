@@ -13,7 +13,7 @@ Date: 2026-11-10 · Status: accepted
 Date: 2026-11-10 · Status: accepted
 - Why: columns can be added, renamed, reordered and colored from the UI, while stats and waiting logic read the fixed category and survive renames. (user)
 - Rejected: a hardcoded status enum, because every new column would need a code change.
-- A Stage's category is picked per row from the four; only the four categories are fixed, with no editor anywhere. The coordinator's reading of #16 on 2026-11-17, not yet confirmed by the user.
+- A Stage's category is picked per row from the four; only the four categories are fixed, with no editor anywhere. (user, 2026-11-17)
 
 ## D4 Stack: TypeScript end to end, React SPA, Fastify, PostgreSQL, one Docker stack on the tailnet
 Date: 2026-11-11 · Status: accepted
@@ -53,7 +53,7 @@ Date: 2026-11-11 · Status: accepted
 
 ## D13 Option lists share one shape, each in its own table; colors come from an editable Palette
 Date: 2026-11-11 · Status: accepted
-- Fixed meanings that logic depends on stay in code (Stage categories, `can_employ`, Interaction kind and direction). The Palette is itself an Option list; every color is picked from it, so changing one updates every use. (user)
+- Fixed meanings that logic depends on stay in code (Stage categories, Interaction kind and direction). The Palette is itself an Option list; every color is picked from it, so changing one updates every use. (user)
 - Rejected: one generic options table with a `list` column, because a foreign key there cannot enforce that a Stage is a Stage.
 
 ## D14 Users add custom fields to any entity type from the UI
@@ -95,7 +95,7 @@ Date: 2026-11-11 · Status: accepted
 - Rejected: up/down buttons for reorder, because Kanban and the Dashboard need drag anyway. (user)
 - Fixed lists (D13's meanings in code) are declared once in `packages/shared` too; the Built-in page and the Stage category choices are built from them, so a value exists once and a new list shows with no page change (2026-11-17). Rejected: values written out per screen and per column.
 - A list with its own page section (`ownSection`: the Palette, Stages) stays off the Lists index and custom fields: a custom Stage field would hold a stage stats never read (2026-11-17).
-- A flag-shaped fixed list (Organization kinds that can employ, from a yes/no extra) was built and cut on 2026-11-17, since nothing declared one; it waits on the user's word on `can_employ` (index Open).
+- There is no can-employ flag: any Organization can have Applications, whatever its kind (user, 2026-11-17). A flag-shaped fixed list was built and cut the same day, since nothing declares one.
 
 ## D31 The rich-text schema lives in `packages/shared`; the api validates documents and derives their plain text
 Date: 2026-11-11 · Status: accepted

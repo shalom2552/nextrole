@@ -3,6 +3,7 @@
 import * as React from "react"
 import { cn } from "cn"
 import { Tooltip as TooltipPrimitive } from "radix-ui"
+import { canHover } from "@/lib/can-hover"
 
 function TooltipProvider({
   delayDuration = 0,
@@ -35,7 +36,7 @@ function TooltipTrigger({
       data-slot="tooltip-trigger"
       onFocus={(event) => {
         onFocus?.(event)
-        if (!event.currentTarget.matches(":focus-visible") || !window.matchMedia("(any-hover: hover)").matches) event.preventDefault()
+        if (!event.currentTarget.matches(":focus-visible") || !canHover()) event.preventDefault()
       }}
       {...props}
     />

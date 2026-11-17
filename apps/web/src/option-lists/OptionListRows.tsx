@@ -4,6 +4,7 @@ import { type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEv
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { canHover } from "@/lib/can-hover";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "../components/EmptyState";
 import { InlineField } from "../components/InlineField";
@@ -56,7 +57,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
     const next = left[Math.min(gone.index, left.length - 1)];
     if (!next) {
       // The add box would raise a phone's keyboard over the Undo toast, so a touch device gets the empty list itself.
-      if (window.matchMedia("(any-hover: hover)").matches) root.current?.querySelector<HTMLElement>("[data-slot='option-add'] textarea")?.focus({ preventScroll: true });
+      if (canHover()) root.current?.querySelector<HTMLElement>("[data-slot='option-add'] textarea")?.focus({ preventScroll: true });
       else focusFirst([root.current]);
       return;
     }
@@ -139,7 +140,7 @@ function ExtraHeader({ extra, helpId, column }: { extra: SettingDefinition; help
       {extra.description}
     </span>
   ) : null;
-  if (!extra.description || !window.matchMedia("(any-hover: hover)").matches) {
+  if (!extra.description || !canHover()) {
     return (
       <>
         <span className={cn(align, "whitespace-nowrap")} style={place}>

@@ -58,6 +58,8 @@ Browser checks act on the live app and its real data. Undo only changes the scri
 
 To click through the app yourself, use the Playwright MCP servers in `.mcp.json`: `playwright-phone` (Pixel 7, touch) for phone checks, `playwright` for desktop (resize to 1440x900). Open `http://web:5173`; `127.0.0.1` and `localhost` reach the browser's own container, not the app. They need `web` running (`./start`) and join the `nextrole_default` network. Same real-data and Undo rules as above.
 
+A UI builder's own live pass covers zero rows, one row, a long name (60 or more characters), Tab order, keyboard reorder, and menu item heights and tooltip taps at 360 wide; a self-check that says "partly checked" on any of these is not done.
+
 Working practice with those tools:
 
 - Load both sets in one `ToolSearch select:` call (navigate, evaluate, resize, take_screenshot, run_code_unsafe, console_messages, tabs of each). `playwright-phone` serves 360 and 412 wide (taps: `.tap()`), `playwright` serves 1440x900. Set the width in a script with `await page.setViewportSize({ width: 360, height: 915 })`, or with `browser_resize`.

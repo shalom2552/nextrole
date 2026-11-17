@@ -4,7 +4,7 @@ _Kind: current. Cap: 80 lines._
 
 **Application**: one candidacy at a Company, from first interest to outcome; the hub of the job hunt. May name a role title and link, or none (e.g. a referral not yet mapped to an opening). One referral mapped to two openings is two Applications. Applying again to the same opening later is a new Application. (user) _Avoid_: Role, Opportunity, Job.
 
-**Organization**: any org in the job hunt, with one kind in its Kind field, picked from the Organization kinds Option list (employer, academy/bootcamp, course, association, recruiting agency, ...). An Application is always at an Organization with a kind that can employ. (user) _Avoid_: Company (casual synonym for an employer only), org-type Contact.
+**Organization**: any org in the job hunt, with one kind in its Kind field, picked from the Organization kinds Option list (employer, academy/bootcamp, course, association, recruiting agency, ...). Any Organization can have Applications, whatever its kind. (user) _Avoid_: Company (casual synonym for an employer only), org-type Contact.
 
 **Contact**: a person in the job-hunt network, with or without an Organization. Built in: Name, Kind (one, from the Contact kinds Option list), Email, Phone and About; anything else (LinkedIn, location) is a Custom field. Links to any number of Organizations, each with an optional Role from the Roles Option list. Always a person; the Contacts list is everyone, like a phone's contacts app. (user) _Avoid_: Person, Lead.
 

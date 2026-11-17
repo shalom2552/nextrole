@@ -143,4 +143,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-17] work | #16 Stages settings (on `feat/stages-settings`)
 - decisions D3 (category per row, coordinator's reading), D28 (fixed lists, `ownSection`, flag list cut); D20 dropped to stay at cap, its trap moved to `docs/agents/development.md` "Traps"; bugs B93, B94.
 - ui-catalog: TitledCard, OptionListEditor, FixedListsSection, SortableRows, Select, Tooltip; glossary: Fixed list, Fields & lists; gotchas: portal event bubbling, textarea `scrollWidth` (Playwright tab line dropped, development.md holds it).
-- index Open: can-employ flag, last Stage and the #17 seam, #16 not-checked list; two pairs of older items merged to stay at 10.
+- index Open: last Stage and the #17 seam, #16 not-checked list; two pairs of older items merged to stay at 10.
+
+## [2026-11-17] work | #16 closing decisions
+- User: no can-employ flag, any Organization can employ; Stage category stays per row. decisions D3, D28, glossary, index Open, `docs/vision.md` updated.
