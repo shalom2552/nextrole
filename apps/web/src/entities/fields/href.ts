@@ -30,3 +30,6 @@ export function linkLabel(url: string): string {
     return host;
   }
 }
+
+// A web address shown at rest reads as a link, apart from the plain values beside it.
+export const linkText = "underline decoration-faint underline-offset-4";

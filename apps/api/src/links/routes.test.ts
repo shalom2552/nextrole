@@ -67,7 +67,7 @@ test("a declared link reads from both sides by its own side names, an Applicatio
   const remote = modes[0] as Option;
   const { data, change } = await link({ personId: dana.id, openingId: opening.id, roleId: remote.id });
 
-  expect(change.label).toMatch(/^“Dana” linked .*“Acme”/);
+  expect(change.label).toMatch(/^“Dana” linked to “Engineer, Acme”/);
   expect(data).toMatchObject({ personId: dana.id, openingId: opening.id, role: { id: remote.id, name: remote.name } });
   expect((await linksOf("person", dana.id))[0]?.other).toEqual({ id: opening.id, title: "Acme", subtitle: "Engineer" });
   expect((await linksOf("opening", opening.id))[0]?.other).toEqual({ id: dana.id, title: "Dana", subtitle: null });
@@ -92,7 +92,7 @@ test("the role comes from the link's own list, and its edit is labeled by that l
 
   const changed = await request("PATCH", `${url}/${data.id}`, { roleId: second.id });
   expect(changed.statusCode, changed.body).toBe(200);
-  expect(changed.json().change.label).toMatch(/^Work mode of “Dana” .*“Acme”.* changed/);
+  expect(changed.json().change.label).toMatch(/^Work mode of “Dana” .*“Engineer, Acme”.* changed/);
   expect((await linksOf("person", dana.id))[0]?.role).toEqual({ id: second.id, name: second.name });
   expect((await request("PATCH", `${url}/${data.id}`, { roleId: "x" })).json().message).toMatch(/^Work mode\b/);
   expect((await request("GET", `/api/option-lists/work-modes/${second.id}/usages`)).json()).toMatchObject({ count: 1 });
@@ -104,7 +104,7 @@ test("a pair links once, and deleting either side takes the link in an undoable 
 
   const again = await request("POST", url, { personId: dana.id, openingId: opening.id });
   expect(again.statusCode).toBe(409);
-  expect(again.json().message).toMatch(/“Dana”.*“Acme”/);
+  expect(again.json().message).toMatch(/“Dana”.*“Engineer, Acme”/);
 
   expect((await request("DELETE", `/api/entities/applications/${opening.id}`)).statusCode).toBe(200);
   expect(await linksOf("person", dana.id)).toEqual([]);
@@ -112,6 +112,6 @@ test("a pair links once, and deleting either side takes the link in an undoable 
   expect((await linksOf("person", dana.id)).map((row) => row.id)).toEqual([data.id]);
 
   const removed = await request("DELETE", `${url}/${data.id}`);
-  expect(removed.json().change.label).toMatch(/^“Dana” unlinked .*“Acme”/);
+  expect(removed.json().change.label).toMatch(/^“Dana” unlinked from “Engineer, Acme”/);
   expect(await linksOf("opening", opening.id)).toEqual([]);
 });

@@ -352,7 +352,7 @@ test("the row's menu stays out of the way while its name is being typed", async 
   expect(screen.queryByRole("menu")).toBeNull();
 });
 
-test("on a phone the sections stay as tabs: the bare address opens the first, with no back arrow", async () => {
+test("on a phone the sections stay as tabs: the bare address opens the first", async () => {
   vi.stubGlobal("innerWidth", 400);
   window.history.replaceState(null, "", "/fields");
   render(<App />);
@@ -363,7 +363,6 @@ test("on a phone the sections stay as tabs: the bare address opens the first, wi
 
   expect(await screen.findByRole("region", { name: "Colors" })).toBeDefined();
   expect(screen.getByRole("heading", { level: 1, name: "Fields & lists" })).toBeDefined();
-  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   vi.unstubAllGlobals();
 });
 

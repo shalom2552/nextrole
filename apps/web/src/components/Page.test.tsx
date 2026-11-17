@@ -22,6 +22,14 @@ function renderPages(path: string) {
   const entityPages = [
     { path: "/things", page: () => <Page title="Things" layout="collection">list</Page> },
     {
+      path: "/setup",
+      page: () => (
+        <Page title="Setup" layout="config" nav={{ label: "Setup sections", items: [{ label: "One", to: "/setup" }] }}>
+          config
+        </Page>
+      ),
+    },
+    {
       path: "/things/1",
       page: () => (
         <Page title="Thing one" layout="record" parent={{ to: "/things", label: "Things" }}>
@@ -70,6 +78,18 @@ test("opened with no history, the back arrow goes to the parent", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Back" }));
 
   expect(await screen.findByRole("heading", { level: 1, name: "Things" })).toBeDefined();
+});
+
+test("a config page has a back arrow beside its plain title, going back in history", async () => {
+  const router = renderPages("/");
+  await screen.findByRole("heading", { level: 1, name: "Dashboard" });
+  await router.navigate({ to: "/setup" });
+  await screen.findByRole("heading", { level: 1, name: "Setup" });
+  expect(screen.queryByRole("navigation", { name: "breadcrumb" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeDefined();
 });
 
 test("a page without a parent shows the title alone", async () => {

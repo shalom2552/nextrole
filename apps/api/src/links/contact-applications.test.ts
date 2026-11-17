@@ -151,3 +151,21 @@ test("a Hiring role in use can be cleared instead: the person stays on the Appli
   expect((await request("POST", `/api/changes/${saved.json().change.id}/undo`)).statusCode).toBe(200);
   expect((await linksOf("contact", dana.id))[0]?.role?.id).toBe(temp.id);
 });
+
+test("link toasts name an Application by its role and Organization, since an Organization can have several", async () => {
+  const { dana, application } = await pair();
+  const made = await link({ contactId: dana.id, applicationId: application.id });
+  expect((await request("PATCH", `${url}/${made.data.id}`, { roleId: roles[0]?.id })).json().change.label).toContain("“Dana” at “Engineer, Acme”");
+
+  const removed = await request("DELETE", `${url}/${made.data.id}`);
+  expect(removed.json().change.label).toBe("“Dana” unlinked from “Engineer, Acme”");
+});
+
+test("an Application with no role is named by its Organization alone", async () => {
+  const dana = await create("contacts", { name: "Dana" });
+  const acme = await create("organizations", { name: "Acme" });
+  const bare = await create("applications", { organization: acme.id });
+  const made = await link({ contactId: dana.id, applicationId: bare.id });
+
+  expect((await request("DELETE", `${url}/${made.data.id}`)).json().change.label).toBe("“Dana” unlinked from “Acme”");
+});

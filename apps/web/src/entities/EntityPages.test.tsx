@@ -101,7 +101,7 @@ async function openMoreMenu() {
 }
 
 async function deleteFromMenu() {
-  fireEvent.click(within(await openMoreMenu()).getByRole("menuitem", { name: "Delete" }));
+  fireEvent.click(within(await openMoreMenu()).getByRole("menuitem", { name: "Delete organization" }));
 }
 
 function toastOf(message: HTMLElement): HTMLElement {
@@ -1122,7 +1122,7 @@ test("Delete waits in the more menu in the page bar, as the design shows", async
   const bar = screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement;
   expect(within(bar).getByRole("button", { name: "More actions" })).toBeDefined();
   expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
-  expect(within(await openMoreMenu()).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete"]);
+  expect(within(await openMoreMenu()).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete organization"]);
 });
 
 test("Fields in Details links to the type's Fields page", async () => {
@@ -1474,7 +1474,7 @@ test("a single relation shows its record, picks another by search and clears", a
   await openAcme();
 
   const trigger = await screen.findByRole("button", { name: "Partner" });
-  expect(trigger.textContent).toBe("Empty");
+  expect(trigger.textContent).toBe("None");
   fireEvent.click(trigger);
   fireEvent.click(await screen.findByRole("option", { name: /Bootcamp/ }));
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [partner.id]: bootcamp.id } }]));
@@ -1484,11 +1484,14 @@ test("a single relation shows its record, picks another by search and clears", a
   await screen.findByRole("heading", { level: 1, name: "Bootcamp" });
 });
 
-test("clearing a single relation saves null", async () => {
+test("a single relation clears from its picker's None, as an option does, and keeps Open beside it", async () => {
   setupRelations(linked);
   await openAcme();
 
-  fireEvent.click(await screen.findByRole("button", { name: "Clear Partner" }));
+  await screen.findByRole("link", { name: "Open Bootcamp" });
+  expect(screen.queryByRole("button", { name: "Clear Partner" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Partner" }));
+  fireEvent.click(await screen.findByRole("option", { name: "None" }));
 
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [partner.id]: null } }]));
 });

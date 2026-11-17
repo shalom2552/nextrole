@@ -34,7 +34,7 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
   }
 
   const action: Action = {
-    label: "Delete",
+    label: `Delete ${type.labels.singular.toLowerCase()}`,
     icon: Trash2Icon,
     variant: "destructive",
     disabled: checking || remove.isPending,

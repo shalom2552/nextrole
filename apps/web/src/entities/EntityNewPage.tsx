@@ -50,7 +50,8 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
   const create = useCreateEntity(type);
   const navigate = useNavigate();
   const idPrefix = useId();
-  const nameId = fieldControlId(idPrefix, recordPageFields(type).name);
+  const name = recordPageFields(type).name;
+  const nameId = fieldControlId(idPrefix, name);
 
   // Naming the record is the task here, so the name takes focus (and a phone's keyboard) as the page opens.
   useEffect(() => document.getElementById(nameId)?.focus(), [nameId]);
@@ -95,7 +96,8 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
       draftDirty={draft.dirty}
       values={draft.shown}
       errors={draft.errors}
-      namePlaceholder={newLabel(type)}
+      // A name picked from records (an Application's Organization) asks for that record by its label, the record view's default.
+      namePlaceholder={name.kind === "relation" ? undefined : newLabel(type)}
       relatedRecords={start.related}
       actions={[
         { label: "Save", icon: Check, primary: true, disabled: create.isPending, onClick: save },

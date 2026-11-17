@@ -2,13 +2,14 @@ import { type DeclaredFieldKind, type FieldOfKind, parseSalary, type RelatedReco
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { loadFailure } from "../../api/query-client";
 import { optionsNotLoaded, useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
 import { BadgeLine, ColorOption } from "../../option-lists/OptionBadge";
 import { formatDay } from "./day";
 import { idsOf } from "./equals";
-import { contactHref, linkLabel } from "./href";
+import { contactHref, linkLabel, linkText } from "./href";
 
 interface FieldCellProps<K extends DeclaredFieldKind> {
   field: FieldOfKind<K>;
@@ -52,7 +53,7 @@ export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {
 function UrlLink({ url }: { url: string }) {
   return (
     <a href={contactHref("url", url)} target="_blank" rel="noreferrer" title={url} className="inline-flex max-w-full items-center gap-inline">
-      <span className="truncate">{linkLabel(url)}</span>
+      <span className={cn("truncate", linkText)}>{linkLabel(url)}</span>
       <ExternalLinkIcon className="size-icon shrink-0 row-rest:invisible" aria-hidden />
     </a>
   );

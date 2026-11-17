@@ -1,4 +1,5 @@
 import {
+  applicationType,
   changeLabel,
   isUuid,
   type LinkOf,
@@ -40,7 +41,14 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
 
   const sideStore = (side: string) => sides[side] as EntityStore;
 
-  const titleOf = async (side: string, id: string) => (await sideStore(side).titles(db, [id])).get(id);
+  // An Organization can have several Applications, so one is named by its role first: "Engineer, Acme".
+  const titleOf = async (side: string, id: string) => {
+    const store = sideStore(side);
+    const title = (await store.titles(db, [id])).get(id);
+    if (title === undefined || store.type.slug !== applicationType.slug) return title;
+    const role = (await store.get(db, id))?.values.role;
+    return typeof role === "string" && role !== "" ? `${role}, ${title}` : title;
+  };
 
   async function titlesOf(found: LinkOf): Promise<Titles | undefined> {
     const titles = await Promise.all(sideNames.map((side) => titleOf(side, found[linkIdKey(side)] as string)));

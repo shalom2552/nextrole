@@ -234,7 +234,7 @@ test("a record's more menu sits in the page bar beside its title, on a phone too
 
   const bar = (await screen.findByRole("heading", { level: 1, name: "Acme" })).closest("header") as HTMLElement;
   fireEvent.pointerDown(within(bar).getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false });
-  expect(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Delete" })).toBeDefined();
+  expect(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Delete organization" })).toBeDefined();
 });
 
 test("an Organization with no Applications says so", async () => {
@@ -250,7 +250,7 @@ test("Duplicate makes a copy in the first open Stage and opens it", async () => 
   await openAddress(`/applications/${backend.id}`);
   await screen.findByRole("heading", { level: 1, name: "Acme" });
 
-  fireEvent.click(within(await openMoreMenu()).getByRole("menuitem", { name: "Duplicate" }));
+  fireEvent.click(within(await openMoreMenu()).getByRole("menuitem", { name: "Duplicate application" }));
 
   await waitFor(() => expect(window.location.pathname).not.toBe(`/applications/${backend.id}`));
   expect(api.writes).toEqual([{ method: "POST", url: `/api/entities/applications/${backend.id}/duplicate`, body: {} }]);
@@ -264,7 +264,7 @@ test("a type that declares no duplicate offers no Duplicate", async () => {
   await openAddress(`/organizations/${acme.id}`);
   await screen.findByRole("heading", { level: 1, name: "Acme" });
 
-  expect(within(await openMoreMenu()).queryByRole("menuitem", { name: "Duplicate" })).toBeNull();
+  expect(within(await openMoreMenu()).queryByRole("menuitem", { name: "Duplicate application" })).toBeNull();
 });
 
 test("the Stage menu groups Stages under their categories in order, the current one checked and active", async () => {
@@ -339,14 +339,16 @@ test("an Application's page lists its People with their roles in the panel", asy
   const people = await screen.findByRole("region", { name: "People" });
   const row = await within(people).findByRole("link", { name: /Lena Hartmann/ });
   expect(row.textContent).toBe("LHLena HartmannRecruiter");
-  expect(within(people).getByRole("button", { name: "Add contact" })).toBeDefined();
+  expect(within(people).getByRole("button", { name: "Add person" })).toBeDefined();
 });
 
-test("an Application with no people says so", async () => {
+test("an Application with no people shows its title and add button alone", async () => {
   setupPeople([]);
   await openAddress(`/applications/${backend.id}`);
 
-  expect(await within(await screen.findByRole("region", { name: "People" })).findByText(/^No people/)).toBeDefined();
+  const people = await screen.findByRole("region", { name: "People" });
+  await within(people).findByRole("button", { name: "Add person" });
+  expect(within(people).queryByText(/yet/)).toBeNull();
 });
 
 test("a Contact's page lists their Applications by Organization, with the role title and their role, beside their Organizations", async () => {
@@ -355,7 +357,7 @@ test("a Contact's page lists their Applications by Organization, with the role t
 
   const applications = await screen.findByRole("region", { name: "Applications" });
   const row = await within(applications).findByRole("link", { name: /Acme/ });
-  expect(row.textContent).toMatch(/^Acme.*Backend Engineer.*Recruiter$/);
+  expect(row.textContent).toMatch(/^Acme.*Backend Engineer.*Recruiter.*Applied$/);
   expect(row.getAttribute("href")).toBe(`/applications/${backend.id}`);
   expect(screen.getByRole("region", { name: "Organizations" })).toBeDefined();
 });
@@ -424,12 +426,39 @@ test("on a phone a row shows its Source and who referred it under the Stage", as
   await waitFor(() => expect([...right.children].map((line) => line.textContent)).toEqual(["Applied", "Referral · Lena Hartmann"]));
 });
 
-test("a record that referred nothing says so", async () => {
+test("a record that referred nothing shows its title and add button alone", async () => {
   setupPeople([], [backend]);
   await openAddress(`/organizations/${acme.id}`);
 
   const section = await screen.findByRole("region", { name: "Referred applications" });
   await waitFor(() => expect(within(section).queryByRole("status")).toBeNull());
   expect(within(section).queryAllByRole("listitem")).toHaveLength(0);
-  expect(within(section).getByRole("paragraph").textContent).not.toBe("");
+  expect(within(section).queryByRole("paragraph")).toBeNull();
+});
+
+test("the New page's name slot asks for an Organization, not a free name", async () => {
+  await openNewPage();
+
+  expect(organizationPicker().textContent).toBe("Organization");
+});
+
+test("an empty choice in Details reads None, the word its picker offers to clear it", async () => {
+  await openAddress(`/applications/${backend.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Acme" });
+
+  const source = screen.getByRole("combobox", { name: "Source" });
+  expect(source.textContent).toBe("None");
+  expect(screen.getByRole("button", { name: "Referred by" }).textContent).toBe("None");
+  fireEvent.click(source);
+  expect(await screen.findByRole("option", { name: "None" })).toBeDefined();
+});
+
+test("the Organization picker offers no None, as it is required", async () => {
+  await openAddress(`/applications/${backend.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Acme" });
+
+  fireEvent.click(organizationPicker());
+
+  await screen.findByRole("option", { name: /Bootcamp/ });
+  expect(screen.queryByRole("option", { name: "None" })).toBeNull();
 });

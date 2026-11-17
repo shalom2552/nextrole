@@ -129,6 +129,16 @@ test("a salary's amount saves on Enter with its period", async () => {
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(salary, { amount: 90000, period: "year" }));
 });
 
+test("a salary's amount reads with thousands separators, and edits as plain digits", () => {
+  renderSalary({ amount: 85000, period: "year" });
+  const amount = screen.getByLabelText("Salary") as HTMLInputElement;
+  expect(amount.value).toBe("85,000");
+
+  act(() => amount.focus());
+
+  expect(amount.value).toBe("85000");
+});
+
 test("a salary's period saves as it is picked", async () => {
   const onSave = renderSalary({ amount: 7000, period: "year" });
 

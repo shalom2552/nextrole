@@ -37,7 +37,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderSection(of: LinkedFrom<Side>, props: { title?: string; detail?: LinkRowDetail } = {}) {
+function renderSection(of: LinkedFrom<Side>, props: { title?: string; detail?: LinkRowDetail; thing?: string } = {}) {
   const router = createRouter({
     routeTree: createRootRoute({ component: () => <LinksSection link={contactApplicationsLink} of={of} {...props} /> }),
     history: createMemoryHistory(),
@@ -56,12 +56,12 @@ function renderSection(of: LinkedFrom<Side>, props: { title?: string; detail?: L
 const section = (name: string) => screen.findByRole("region", { name });
 
 test("an Application's section, titled as placed, lists each Contact with their role", async () => {
-  renderSection({ application: backend.id }, { title: "People" });
+  renderSection({ application: backend.id }, { title: "People", thing: "person" });
   const region = await section("People");
 
   const row = await within(region).findByRole("link", { name: /Lena Hartmann/ });
   expect(row.textContent).toBe("LHLena HartmannRecruiter");
-  expect(within(region).getByRole("button", { name: "Add contact" })).toBeDefined();
+  expect(within(region).getByRole("button", { name: "Add person" })).toBeDefined();
 });
 
 test("a Contact's section names each Application by its Organization, with its role title and then the person's role on the line under it", async () => {
@@ -74,8 +74,8 @@ test("a Contact's section names each Application by its Organization, with its r
 });
 
 test("adding a Contact by name on an Application links it with the link's own keys, then offers its role", async () => {
-  renderSection({ application: backend.id }, { title: "People" });
-  const add = await screen.findByRole("button", { name: "Add contact" });
+  renderSection({ application: backend.id }, { title: "People", thing: "person" });
+  const add = await screen.findByRole("button", { name: "Add person" });
   await waitFor(() => expect(add).toHaveProperty("disabled", false));
   fireEvent.click(add);
   fireEvent.change(await screen.findByPlaceholderText("Search or create contact"), { target: { value: "Marco" } });
@@ -97,7 +97,7 @@ test("an Application, named by a relation, is only picked, never created by name
 });
 
 test("the edit dialog picks the role from the link's own list, and Remove offers Undo", async () => {
-  renderSection({ application: backend.id }, { title: "People" });
+  renderSection({ application: backend.id }, { title: "People", thing: "person" });
   fireEvent.click(await screen.findByRole("button", { name: "Edit Lena Hartmann" }));
   const dialog = await screen.findByRole("dialog", { name: "Lena Hartmann" });
   fireEvent.click(within(dialog).getByRole("combobox", { name: "Hiring role" }));
@@ -109,4 +109,20 @@ test("the edit dialog picks the role from the link's own list, and Remove offers
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(await screen.findByRole("button", { name: "Undo" })).toBeDefined();
   expect(api.writes[1]).toEqual({ method: "DELETE", url: `/api/links/contact-applications/${lenaOnBackend.id}`, body: undefined });
+});
+
+test("a Contact's Application sheet is titled by its role and Organization, since two Applications can share the Organization", async () => {
+  renderSection({ contact: lena.id }, { detail: "record" });
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Halcyon Payments" }));
+
+  expect(await screen.findByRole("dialog", { name: "Senior Backend Engineer, Halcyon Payments" })).toBeDefined();
+});
+
+test("a section with no rows shows its title and add button alone", async () => {
+  api.links.length = 0;
+  renderSection({ application: backend.id }, { title: "People", thing: "person" });
+  const region = await section("People");
+
+  await within(region).findByRole("button", { name: "Add person" });
+  expect(within(region).queryByText(/yet/)).toBeNull();
 });

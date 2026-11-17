@@ -121,7 +121,7 @@ test("a wide property spans the full row and keeps its label beside, lined up wi
   );
 
   const wide = screen.getByText("Contact methods").closest("label")?.parentElement?.className;
-  expect(wide).toContain("col-span-full");
+  expect(wide).toContain("[column-span:all]");
   expect(wide).not.toContain("grid-cols-1");
   expect(screen.getByText("LinkedIn page").closest("label")?.parentElement?.className).not.toContain("col-span-full");
 });

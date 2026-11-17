@@ -26,6 +26,9 @@ interface WebKindPart<K extends DeclaredFieldKind> {
   equals: (a: unknown, b: unknown) => boolean;
 }
 
+// An empty choice reads as the picker's own item that clears it, as the design's "None"; a box to type in reads "Empty".
+const noChoice = "None";
+
 const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   text: { Control: TextControl, saveOn: "commit", wide: false, equals: sameJson },
   longText: { Control: LongTextControl, saveOn: "commit", wide: true, equals: sameJson },
@@ -36,9 +39,9 @@ const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   url: { Control: UrlControl, saveOn: "commit", placeholder: "https://…", wide: false, equals: sameJson },
   email: { Control: EmailControl, saveOn: "commit", placeholder: "name@example.com", wide: false, equals: sameJson },
   phone: { Control: PhoneControl, saveOn: "commit", wide: false, equals: sameJson },
-  singleOption: { Control: SingleOptionControl, saveOn: "change", wide: false, equals: sameJson },
-  multiOption: { Control: MultiOptionControl, saveOn: "change", wide: false, equals: sameIds },
-  relation: { Control: RelationControl, saveOn: "change", wide: false, equals: sameIds },
+  singleOption: { Control: SingleOptionControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameJson },
+  multiOption: { Control: MultiOptionControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
+  relation: { Control: RelationControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
   salary: { Control: SalaryControl, saveOn: "commit", placeholder: "Amount", wide: false, equals: sameJson },
 };
 

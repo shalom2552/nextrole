@@ -10,7 +10,7 @@ export function useDuplicateEntityAction(type: EntityType, record: EntityRecord)
   const duplicate = useDuplicateEntity(type);
   if (!type.duplicate) return null;
   return {
-    label: "Duplicate",
+    label: `Duplicate ${type.labels.singular.toLowerCase()}`,
     icon: CopyIcon,
     disabled: duplicate.isPending,
     // A failure toasts through `errorToast`.

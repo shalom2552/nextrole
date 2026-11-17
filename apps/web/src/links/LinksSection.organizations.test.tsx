@@ -89,11 +89,12 @@ test("an Organization's section lists its Contacts with initials, and no role li
   expect(rows.map((row) => row.textContent)).toEqual(["ALAda LovelaceEngineer", "GGrace"]);
 });
 
-test("an empty section says so in one line", async () => {
+test("an empty section shows its title and add button alone", async () => {
   renderSection({ contact: grace.id });
   const region = await section("Organizations");
 
-  expect(await within(region).findByText("No organizations yet.")).toBeDefined();
+  await within(region).findByRole("button", { name: "Add organization" });
+  expect(within(region).queryByText(/yet/)).toBeNull();
 });
 
 test("a row opens the record on the other side", async () => {

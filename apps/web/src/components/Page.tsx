@@ -40,8 +40,12 @@ export function useSidePanelSlot(): HTMLElement | null {
 const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections md:min-h-0 md:flex-1";
 const pageTitle = "min-w-0 truncate text-page-title";
 
+// A config page has no parent list, so its arrow goes back in history, or to the Dashboard when it was opened first.
+const home: PageParent = { to: "/", label: "" };
+
 export function Page({ title, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
   const parentLabel = parent?.label;
+  const back = parent ?? (layout.layout === "config" ? home : undefined);
   useEffect(() => {
     document.title = (documentTitle ? [documentTitle, appName] : [title, parentLabel, appName]).filter(Boolean).join(" - ");
   }, [title, documentTitle, parentLabel]);
@@ -50,10 +54,10 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
       <header
         className={cn(
           "sticky top-0 z-20 flex h-bar-clear shrink-0 pt-safe-top items-center gap-buttons border-b bg-background",
-          parent ? "px-bar-x md:px-page" : "px-page",
+          back ? "px-bar-x md:px-page" : "px-page",
         )}
       >
-        {parent && <BackButton parent={parent} />}
+        {back && <BackButton parent={back} />}
         {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
         <div className="ml-auto flex shrink-0 items-center">
           <PageStatus />

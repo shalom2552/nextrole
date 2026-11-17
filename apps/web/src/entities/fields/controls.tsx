@@ -24,7 +24,7 @@ import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { nativeInput } from "../../components/native-input";
 import { useListDefinition } from "../../option-lists/api";
 import { OptionPicker } from "../../option-lists/OptionPicker";
-import { bareUrl, contactHref } from "./href";
+import { bareUrl, contactHref, linkText } from "./href";
 
 interface FieldControlProps<K extends DeclaredFieldKind> {
   id: string;
@@ -119,6 +119,7 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
   const salary = isRecord(value) ? value : {};
   const amount = typeof salary.amount === "number" && !Number.isNaN(salary.amount) ? salary.amount : null;
   const [waiting, setWaiting] = useState<SalaryPeriod>(() => (isSalaryPeriod(salary.period) ? salary.period : firstPeriod));
+  const [focused, setFocused] = useState(false);
   const period = isSalaryPeriod(salary.period) ? salary.period : waiting;
 
   function typeAmount(text: string) {
@@ -137,11 +138,15 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
         id={id}
         name={name}
         {...nativeInput.number}
-        className="w-input-number min-w-0"
-        value={amount === null ? "" : String(amount)}
+        // At rest the amount reads as the list shows it ("165,000"), which a number box cannot hold; typing is in digits.
+        type={focused ? "number" : "text"}
+        className="w-auto min-w-0 field-sizing-content"
+        value={amount === null ? "" : focused ? String(amount) : amount.toLocaleString()}
         placeholder={placeholder}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onChange={(event) => typeAmount(event.target.value)}
       />
       <Select value={period} onValueChange={(next) => pickPeriod(next as SalaryPeriod)}>
@@ -262,7 +267,10 @@ function ContactInput({ id, name, field, value, invalid, placeholder, describedB
     >
       <LineInput
         {...inputProps}
-        className="min-w-0 flex-1 max-md:border-0 max-md:bg-transparent max-md:ring-0 max-md:focus-visible:ring-0 max-md:aria-invalid:ring-0 max-md:dark:bg-transparent"
+        className={cn(
+          "min-w-0 flex-1 max-md:border-0 max-md:bg-transparent max-md:ring-0 max-md:focus-visible:ring-0 max-md:aria-invalid:ring-0 max-md:dark:bg-transparent",
+          short && linkText,
+        )}
       />
       {href && parsed.ok && <LinkButton href={href} label={linkName(field.label, String(parsed.value))} icon={Icon} newTab={field.kind === "url"} className="max-md:mr-inset" />}
     </div>

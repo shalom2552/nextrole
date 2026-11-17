@@ -9,14 +9,14 @@ import {
   type EntityType,
 } from "@nextrole/shared";
 import { PencilIcon, PlusIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IconButton } from "../components/IconButton";
 import { InlineField } from "../components/InlineField";
 import { Loaded } from "../components/LoadError";
-import { RecordSection, RecordSectionEmpty } from "../components/RecordLayout";
+import { RecordSection } from "../components/RecordLayout";
 import { RelationPicker } from "../components/RelationPicker";
 import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
 import { OptionPicker } from "../option-lists/OptionPicker";
@@ -32,9 +32,12 @@ interface LinksSectionProps<Side extends string> {
   of: LinkedFrom<Side>;
   title?: string;
   detail?: LinkRowDetail;
+  // The section's thing when "Add <type>" would not match its title ("People" adds a person).
+  thing?: string;
+  trailing?: (row: LinkRowOf<Side>) => ReactNode;
 }
 
-export function LinksSection<Side extends string>({ link, of, title, detail = "role" }: LinksSectionProps<Side>) {
+export function LinksSection<Side extends string>({ link, of, title, detail = "role", thing, trailing }: LinksSectionProps<Side>) {
   const [side, id] = linkedSide(of);
   const otherSide = otherLinkSide(link, side);
   const type = linkSideType(link, otherSide);
@@ -50,6 +53,7 @@ export function LinksSection<Side extends string>({ link, of, title, detail = "r
   }
 
   const singular = type.labels.singular.toLowerCase();
+  const addLabel = `Add ${thing ?? singular}`;
   return (
     <RecordSection
       title={heading}
@@ -57,11 +61,11 @@ export function LinksSection<Side extends string>({ link, of, title, detail = "r
         <RelationPicker
           types={[type]}
           exclude={rows.map((row) => row.other.id)}
-          label={`Add ${singular}`}
+          label={addLabel}
           onPick={(hit) => add({ id: hit.record.id })}
           onCreate={namedByText(type) ? (name) => add({ name }) : undefined}
           // Until the links load, the picker cannot leave out the records already linked.
-          trigger={<IconButton label={`Add ${singular}`} icon={PlusIcon} size="icon-sm" disabled={!links.data} />}
+          trigger={<IconButton label={addLabel} icon={PlusIcon} size="icon-sm" disabled={!links.data} />}
         />
       }
     >
@@ -72,32 +76,36 @@ export function LinksSection<Side extends string>({ link, of, title, detail = "r
         loading={<Skeleton role="status" aria-label="Loading" className="h-loading-row w-full" />}
       >
         {() =>
-          rows.length === 0 ? (
-            <RecordSectionEmpty>No {heading.toLowerCase()} yet.</RecordSectionEmpty>
-          ) : (
+          rows.length > 0 && (
             <ul className="flex flex-col">
               {rows.map((row) => (
-                <LinkedRow key={row.id} type={type} row={row} detail={detail} onEdit={() => setEditingId(row.id)} />
+                <LinkedRow key={row.id} type={type} row={row} detail={detail} trailing={trailing?.(row as LinkRowOf<Side>)} onEdit={() => setEditingId(row.id)} />
               ))}
             </ul>
           )
         }
       </Loaded>
-      <ResponsiveDialog open={editing !== undefined} onOpenChange={(open) => !open && setEditingId(null)} title={editing?.other.title ?? ""}>
+      <ResponsiveDialog open={editing !== undefined} onOpenChange={(open) => !open && setEditingId(null)} title={editing ? sheetTitle(editing, detail) : ""}>
         {editing && <EditLinkView link={link} row={editing} />}
       </ResponsiveDialog>
     </RecordSection>
   );
 }
 
+// An Application is named by its Organization, which two of one Contact's can share, so its role goes first.
+function sheetTitle({ other }: LinkRowOf, detail: LinkRowDetail) {
+  return detail === "record" && other.subtitle ? `${other.subtitle}, ${other.title}` : other.title;
+}
+
 interface LinkedRowProps {
+  trailing?: ReactNode;
   type: EntityType;
   row: LinkRowOf;
   detail: LinkRowDetail;
   onEdit: () => void;
 }
 
-function LinkedRow({ type, row, detail, onEdit }: LinkedRowProps) {
+function LinkedRow({ type, row, detail, trailing, onEdit }: LinkedRowProps) {
   const role = row.role?.name;
   return (
     <LinkedRecordRow
@@ -106,6 +114,7 @@ function LinkedRow({ type, row, detail, onEdit }: LinkedRowProps) {
       title={row.other.title}
       subtitle={detail === "record" ? (row.other.subtitle ?? undefined) : role}
       note={detail === "record" ? role : undefined}
+      trailing={trailing}
       actions={
         <IconButton
           label={`Edit ${row.other.title}`}

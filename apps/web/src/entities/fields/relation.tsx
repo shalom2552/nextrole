@@ -57,6 +57,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
           current={current}
           onPick={pick}
           onCreate={onCreate}
+          onClear={required ? undefined : () => onChange(null)}
           trigger={
             <PickerTrigger
               id={id}
@@ -68,12 +69,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
             />
           }
         />
-        {current && (
-          <>
-            <IconButton label={`Open ${title}`} tooltip="Open" icon={ArrowUpRightIcon} to={recordPath(target, current)} />
-            {!required && <IconButton label={`Clear ${field.label}`} tooltip="Clear" icon={XIcon} onClick={() => onChange(null)} />}
-          </>
-        )}
+        {current && <IconButton label={`Open ${title}`} tooltip="Open" icon={ArrowUpRightIcon} to={recordPath(target, current)} />}
       </div>
     );
   }

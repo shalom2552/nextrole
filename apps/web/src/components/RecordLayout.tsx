@@ -101,7 +101,7 @@ export function RecordProperties({ title, fieldsPath, children }: RecordProperti
       title={title}
       control={
         fieldsPath && (
-          <Button asChild variant="ghost" size="xs" className="text-muted-foreground">
+          <Button asChild variant="ghost" size="xs" className="text-muted-foreground max-md:text-field-label">
             <Link to={fieldsPath}>
               <SlidersHorizontalIcon data-icon="inline-start" />
               Fields
@@ -111,7 +111,9 @@ export function RecordProperties({ title, fieldsPath, children }: RecordProperti
       }
     >
       {Children.count(children) > 0 ? (
-        <div data-slot="record-properties" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--spacing-property-min)),1fr))] gap-x-property-columns">
+        // Columns, not a grid: where the panel sits below the main column and holds two, fields read down each column in
+        // the panel's order, as they do in one column beside it and as Tab goes, not across in pairs.
+        <div data-slot="record-properties" className="columns-(--spacing-property-min) gap-x-property-columns">
           {children}
         </div>
       ) : (
@@ -131,8 +133,8 @@ interface RecordPropertyProps {
 
 export function RecordProperty({ label, htmlFor, wide = false, children }: RecordPropertyProps) {
   return (
-    <div className={cn("grid min-w-0 grid-cols-[var(--spacing-property-label)_minmax(0,1fr)] items-start gap-property-gap", wide && "col-span-full")}>
-      <label htmlFor={htmlFor} className="flex min-h-property min-w-0 items-center text-field-label text-faint">
+    <div className={cn("grid min-w-0 break-inside-avoid grid-cols-[var(--spacing-property-label)_minmax(0,1fr)] items-start gap-property-gap", wide && "[column-span:all]")}>
+      <label htmlFor={htmlFor} className="flex min-h-property min-w-0 items-center py-property-label-y text-field-label text-faint">
         <span className="min-w-0 wrap-break-word">{label}</span>
       </label>
       <div className="flex min-h-property min-w-0 flex-col justify-center">{children}</div>

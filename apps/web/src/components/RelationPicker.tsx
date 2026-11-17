@@ -5,7 +5,7 @@ import { type RecordHit, useRecordSearch } from "../search/api";
 import { HitRow, hitValue } from "../search/HitRow";
 import { inputName } from "./native-input";
 import { PickerSearch } from "./picker/PickerSearch";
-import { PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerList, PickerLoading, PickerMore, PickerRetry, pickerItem } from "./picker/PickerMenu";
+import { PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerList, PickerLoading, PickerMore, PickerNoneItem, PickerRetry, pickerItem } from "./picker/PickerMenu";
 import { PickerSurface, usePickerSheet } from "./picker/PickerSurface";
 
 interface RelationPickerProps {
@@ -18,15 +18,17 @@ interface RelationPickerProps {
   onPick: (hit: RecordHit) => void;
   // Only with a single type: the new record's type is that one.
   onCreate?: (title: string) => void;
+  // A single picker that may be empty: a None row clears it.
+  onClear?: () => void;
 }
 
-export function RelationPicker({ types, label, exclude = [], current, trigger, onPick, onCreate }: RelationPickerProps) {
+export function RelationPicker({ types, label, exclude = [], current, trigger, onPick, onCreate, onClear }: RelationPickerProps) {
   const [open, setOpen] = useState(false);
   const { touch } = usePickerSheet();
 
   return (
     <PickerSurface open={open} onOpenChange={setOpen} title={label} trigger={trigger} slot="relation-picker" className="w-relation-picker">
-      {() => <RelationMenu types={types} label={label} exclude={exclude} current={current} touch={touch} onPick={onPick} onCreate={onCreate} close={() => setOpen(false)} />}
+      {() => <RelationMenu types={types} label={label} exclude={exclude} current={current} touch={touch} onPick={onPick} onCreate={onCreate} onClear={onClear} close={() => setOpen(false)} />}
     </PickerSurface>
   );
 }
@@ -36,7 +38,7 @@ interface RelationMenuProps extends Omit<RelationPickerProps, "trigger"> {
   close: () => void;
 }
 
-function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCreate, close }: RelationMenuProps) {
+function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCreate, onClear, close }: RelationMenuProps) {
   const [search, setSearch] = useState("");
   const [active, setActive] = useState("");
   const found = useRecordSearch({ q: search, types });
@@ -56,13 +58,19 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
 
   const failure = loadFailure(found);
   const more = found.current && found.hasNextPage;
-  const values = [...hits.map(hitValue), ...(more ? ["more"] : []), ...(canCreate ? ["create"] : []), ...(failure ? ["retry"] : [])];
+  const none = onClear !== undefined && search === "";
+  const values = [...(none ? ["none"] : []), ...hits.map(hitValue), ...(more ? ["more"] : []), ...(canCreate ? ["create"] : []), ...(failure ? ["retry"] : [])];
   // Hits arrive after the search changes, so cmdk's own highlight can sit on a row that is gone and Enter does nothing.
   const currentHit = hits.find((hit) => hit.record.id === current);
   const highlighted = values.includes(active) ? active : ((currentHit && hitValue(currentHit)) ?? values[0] ?? "");
 
   function pick(hit: RecordHit) {
     onPick(hit);
+    close();
+  }
+
+  function clear() {
+    onClear?.();
     close();
   }
 
@@ -86,6 +94,7 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
         {!canCreate && found.current && <PickerEmpty />}
         {hits.length === 0 && !found.current && !failure && <PickerLoading label="Searching…" />}
         {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}
+        {none && <PickerNoneItem touch={touch} checked={current === undefined} onSelect={clear} />}
         {hits.map((hit) => (
           <HitRow
             key={hitValue(hit)}

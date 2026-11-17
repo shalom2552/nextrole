@@ -30,18 +30,26 @@ function useApplicationsOf(field: ApplicationRelation, id: string) {
 interface ApplicationListProps extends ReturnType<typeof useApplicationsOf> {
   title: string;
   row: (record: EntityRecord) => ReactNode;
+  // A card says it is empty in words; a panel section shows its title and "+" alone.
+  empty?: boolean;
 }
 
-function ApplicationList({ list, rows, title, row }: ApplicationListProps) {
+function ApplicationList({ list, rows, title, row, empty = false }: ApplicationListProps) {
   return (
     <Loaded query={list} title={`Couldn't load ${title.toLowerCase()}`} inline loading={<Skeleton role="status" aria-label="Loading" className="h-loading-row w-full" />}>
-      {() => (rows && rows.length > 0 ? <ul className="flex flex-col">{rows.map(row)}</ul> : <RecordSectionEmpty>No {title.toLowerCase()} yet.</RecordSectionEmpty>)}
+      {() => (rows && rows.length > 0 ? <ul className="flex flex-col">{rows.map(row)}</ul> : empty ? <RecordSectionEmpty>No {title.toLowerCase()} yet.</RecordSectionEmpty> : null)}
     </Loaded>
   );
 }
 
 const roleOf = (record: EntityRecord) => (typeof record.values.role === "string" && record.values.role !== "" ? record.values.role : undefined);
 const stageOf = (record: EntityRecord) => <OptionCell field={stageField} value={record.values.stage} />;
+
+// A Contact's Application rows come from link rows with no Stage, so it is read from the Applications list the other sections use.
+export function ApplicationStage({ id }: { id: string }) {
+  const record = useEntityList(applicationType).data?.find((candidate) => candidate.id === id);
+  return record ? stageOf(record) : null;
+}
 
 export function NewApplicationButton({ id }: { id: string }) {
   return (
@@ -66,6 +74,7 @@ export function ApplicationsSection({ id }: { id: string }) {
       <ApplicationList
         {...applications}
         title={title}
+        empty
         row={(record) => (
           <LinkedRecordRow
             key={record.id}

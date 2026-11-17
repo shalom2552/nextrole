@@ -16,6 +16,7 @@ import {
   PickerItemName,
   PickerList,
   PickerLoading,
+  PickerNoneItem,
   pickerItem,
 } from "../components/picker/PickerMenu";
 import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
@@ -194,9 +195,7 @@ function PickerMenu(props: PickerMenuProps) {
         {!known && !failure && <PickerLoading label="Loading…" />}
         {failure && <PickerRetry touch={touch} onRetry={() => void list.refetch()} />}
         {!props.multiple && !props.required && search === "" && (
-          <CommandItem value="none" data-checked={props.value === null} onSelect={() => choose(null)} className={item}>
-            <span className="min-w-0 truncate text-faint">None</span>
-          </CommandItem>
+          <PickerNoneItem touch={touch} checked={props.value === null} onSelect={() => choose(null)} />
         )}
         {groups
           ? groups
