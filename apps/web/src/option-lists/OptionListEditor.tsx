@@ -2,13 +2,13 @@ import type { OptionListDefinition } from "@nextrole/shared";
 import { DialogViewBody } from "../components/ResponsiveDialog";
 import { RowsCard } from "../components/RowsCard";
 import { TitledCard } from "../components/TitledCard";
-import { OptionListRows } from "./OptionListRows";
+import { OptionListRows, type OptionReadout } from "./OptionListRows";
 import { type OptionListDraft, useOptionListDraft } from "./use-option-list-draft";
 
 // `untitled` for a section whose own title already names the list.
-export function OptionListEditor({ definition, untitled = false }: { definition: OptionListDefinition; untitled?: boolean }) {
+export function OptionListEditor({ definition, untitled = false, readout }: { definition: OptionListDefinition; untitled?: boolean; readout?: OptionReadout }) {
   const draft = useOptionListDraft(definition);
-  const rows = <OptionListRows draft={draft} />;
+  const rows = <OptionListRows draft={draft} readout={readout} />;
 
   if (untitled) return <RowsCard>{rows}</RowsCard>;
   return (

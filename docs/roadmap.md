@@ -39,7 +39,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #14 List toolkit: filter and group
 - [x] #15 List toolkit: saved views
 - [x] #16 Stages settings
-- [ ] #17 Applications
+- [x] #17 Applications
 - [ ] #67 People on an Application
 - [ ] #18 Source channels and Application Source
 - [ ] #19 Stage history

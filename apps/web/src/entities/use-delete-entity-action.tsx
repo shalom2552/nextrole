@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, entityTitle, usageText } from "@nextrole/shared";
+import { countText, type EntityRecord, type EntityReferences, type EntityType, entityTitle, entityTypeOf, usageText } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -11,7 +11,7 @@ import { showErrorToast } from "../undo/undo";
 export function useDeleteEntityAction(type: EntityType, record: EntityRecord): { action: Action; confirm: ReactNode } {
   const navigate = useNavigate();
   const remove = useDeleteEntity(type, () => navigate({ to: listPath(type), ignoreBlocker: true }));
-  const [references, setReferences] = useState(0);
+  const [references, setReferences] = useState<EntityReferences>({ removedFrom: 0, deleted: [] });
   const [asking, setAsking] = useState(false);
   const [checking, setChecking] = useState(false);
 
@@ -22,9 +22,9 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
   async function start() {
     setChecking(true);
     try {
-      const count = await fetchEntityReferences(type, record.id);
-      if (count === 0) return deleteNow();
-      setReferences(count);
+      const found = await fetchEntityReferences(type, record.id);
+      if (found.removedFrom === 0 && found.deleted.every(({ count }) => count === 0)) return deleteNow();
+      setReferences(found);
       setAsking(true);
     } catch (error) {
       showErrorToast(error, "Couldn't delete it.");
@@ -44,8 +44,8 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
   const confirm = (
     <ConfirmDialog
       open={asking}
-      title={`Delete “${entityTitle(type, record.values)}”?`}
-      body={`It will also be removed from ${usageText(references)}.`}
+      title={`Delete “${entityTitle(type, record)}”?`}
+      body={lossText(references)}
       confirmLabel="Delete"
       onConfirm={() => {
         setAsking(false);
@@ -56,4 +56,17 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
   );
 
   return { action, confirm };
+}
+
+const and = new Intl.ListFormat("en-US", { type: "conjunction" });
+
+function lossText({ removedFrom, deleted }: EntityReferences): string {
+  const going = deleted
+    .filter(({ count }) => count > 0)
+    .map(({ type, count }) => countText(count, entityTypeOf(type)?.labels ?? { singular: "record", plural: "records" }));
+  const sentences = [
+    going.length > 0 && `Its ${and.format(going)} will be deleted too.`,
+    removedFrom > 0 && `It will also be removed from ${usageText(removedFrom)}.`,
+  ];
+  return sentences.filter(Boolean).join(" ");
 }

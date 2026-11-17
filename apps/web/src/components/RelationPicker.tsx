@@ -5,7 +5,7 @@ import { type RecordHit, useRecordSearch } from "../search/api";
 import { HitRow, hitValue } from "../search/HitRow";
 import { inputName } from "./native-input";
 import { PickerSearch } from "./picker/PickerSearch";
-import { PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerList, PickerLoading, PickerRetry, pickerItem } from "./picker/PickerMenu";
+import { PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerList, PickerLoading, PickerMore, PickerRetry, pickerItem } from "./picker/PickerMenu";
 import { PickerSurface, usePickerSheet } from "./picker/PickerSurface";
 
 interface RelationPickerProps {
@@ -50,10 +50,11 @@ function RelationMenu({ types, label, exclude = [], touch, onPick, onCreate, clo
     typed !== "" &&
     found.current &&
     // Excluded hits count too: their title is taken.
-    !allHits.some((hit) => entityTitle(typeOf(hit), hit.record.values).toLowerCase() === typed.toLowerCase());
+    !allHits.some((hit) => entityTitle(typeOf(hit), hit.record).toLowerCase() === typed.toLowerCase());
 
   const failure = loadFailure(found);
-  const values = [...hits.map(hitValue), ...(canCreate ? ["create"] : []), ...(failure ? ["retry"] : [])];
+  const more = found.current && found.hasNextPage;
+  const values = [...hits.map(hitValue), ...(more ? ["more"] : []), ...(canCreate ? ["create"] : []), ...(failure ? ["retry"] : [])];
   // Hits arrive after the search changes, so cmdk's own highlight can sit on a row that is gone and Enter does nothing.
   const highlighted = values.includes(active) ? active : (values[0] ?? "");
 
@@ -85,6 +86,15 @@ function RelationMenu({ types, label, exclude = [], touch, onPick, onCreate, clo
         {hits.map((hit) => (
           <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} className={item} onSelect={() => pick(hit)} />
         ))}
+        {more && (
+          <PickerMore
+            touch={touch}
+            loading={found.isFetchingNextPage}
+            onMore={() => {
+              if (!found.isFetchingNextPage) void found.fetchNextPage();
+            }}
+          />
+        )}
         {canCreate && createType && <PickerCreateItem label={`Create ${createType.labels.singular.toLowerCase()} “${typed}”`} touch={touch} onSelect={create} />}
       </PickerList>
     </PickerCommand>

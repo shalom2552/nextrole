@@ -1,5 +1,5 @@
 import type { DeclaredFieldKind, FieldDefinition } from "@nextrole/shared";
-import { CheckboxCell, ContactCell, DateCell, type FieldCell, NumberCell, OptionCell, RelationCell, TextCell, UrlCell } from "./cells";
+import { CheckboxCell, ContactCell, DateCell, type FieldCell, NumberCell, OptionCell, RelationCell, SalaryCell, TextCell, UrlCell } from "./cells";
 
 // How each kind shows in a list column, or null where it has none. Kept apart from the kinds' controls: record hit
 // rows show a subtitle through these cells, and the controls hold the pickers that show those rows.
@@ -21,6 +21,7 @@ const listParts: { [K in DeclaredFieldKind]: ListPart<K> | null } = {
   singleOption: { Cell: OptionCell, minWidth: 120 },
   multiOption: { Cell: OptionCell, minWidth: 140 },
   relation: { Cell: RelationCell, minWidth: 140 },
+  salary: { Cell: SalaryCell, minWidth: 140 },
 };
 
 export function listPart(field: FieldDefinition): ListPart<DeclaredFieldKind> | null {

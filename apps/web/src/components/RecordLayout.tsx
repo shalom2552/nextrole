@@ -47,7 +47,7 @@ interface RecordFactProps {
 
 export function RecordFact({ label, htmlFor, typed = false, children }: RecordFactProps) {
   return (
-    <div data-slot="record-fact" data-typed={typed || undefined} className="flex min-w-0 items-start *:last:min-w-0 *:last:flex-1 max-md:min-h-button-hit max-md:items-center">
+    <div data-slot="record-fact" data-typed={typed || undefined} className="flex min-w-0 max-w-full items-start *:last:min-w-0 *:last:flex-1 max-md:min-h-button-hit max-md:items-center">
       <label htmlFor={htmlFor} className="sr-only">
         {label}
       </label>

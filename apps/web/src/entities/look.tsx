@@ -1,15 +1,19 @@
 import type { EntityParts, EntitySlug, EntityType } from "@nextrole/shared";
-import { Building2, type LucideIcon, Users } from "lucide-react";
+import { BriefcaseBusiness, Building2, type LucideIcon, Users } from "lucide-react";
 
 interface EntityLook {
   icon: LucideIcon;
   avatar: "initials" | "icon";
+  // What a phone's stacked list row shows on its right, when not the record page's facts. The first other column
+  // goes under the title.
+  stackedFacts?: readonly string[];
 }
 
 // Kept apart from the entity parts, which import the pages and cards that show these.
 export const entityLooks: EntityParts<EntityLook> = {
   organizations: { icon: Building2, avatar: "icon" },
   contacts: { icon: Users, avatar: "initials" },
+  applications: { icon: BriefcaseBusiness, avatar: "icon", stackedFacts: ["stage"] },
 };
 
 export const entityIcon = (type: EntityType): LucideIcon => entityLooks[type.slug as EntitySlug].icon;

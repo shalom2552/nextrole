@@ -6,7 +6,7 @@ import { customFieldDefinitions } from "../custom-fields/table.js";
 import { holds, stripped } from "../custom-fields/values-sql.js";
 import { inIdOrder } from "../db/lock-order.js";
 import type { JournalReader, JournalTx, NamedRows } from "../journal/journal.js";
-import { type EntityRegistration, recordsTable, registrationOf, titleColumn } from "./registration.js";
+import { type EntityRegistration, recordsTable, registrationOf } from "./registration.js";
 
 type RelationField = CustomFieldDefinition & { kind: "relation" };
 
@@ -34,7 +34,7 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
       if (ids.length === 0) return new Map();
       const found = registration(target);
       const { table } = found;
-      const title = titleColumn(found);
+      const title = found.title();
       const rows = (await db
         .select({ id: table.id, title })
         .from(table)

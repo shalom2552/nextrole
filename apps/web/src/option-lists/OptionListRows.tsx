@@ -1,6 +1,6 @@
 import type { OptionListDefinition, SettingDefinition } from "@nextrole/shared";
 import { ListIcon, PaletteIcon, Trash2Icon } from "lucide-react";
-import { type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type Ref, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -23,7 +23,11 @@ import type { OptionListDraft, OptionRow as OptionRowData } from "./use-option-l
 import { ErrorText } from "../components/ErrorText";
 import { Loaded } from "../components/LoadError";
 
-function gridColumns(definition: OptionListDefinition, colored: boolean, badge: boolean): string {
+// The tracks after the extras: the readout, if any, then the delete button. Headers are placed counting from the
+// grid's end, so they line up whether or not the badge column is there.
+const tracksAfterExtras = (readout: boolean) => (readout ? ["auto", "auto"] : ["auto"]);
+
+function gridColumns(definition: OptionListDefinition, colored: boolean, badge: boolean, readout: boolean): string {
   const extras = Object.keys(definition.extras).length;
   return [
     "auto",
@@ -31,11 +35,21 @@ function gridColumns(definition: OptionListDefinition, colored: boolean, badge: 
     "minmax(var(--spacing-option-name-min), 1fr)",
     ...(badge ? ["var(--spacing-option-badge)"] : []),
     ...Array(extras).fill("auto"),
-    "auto",
+    ...tracksAfterExtras(readout),
   ].join(" ");
 }
 
-export function OptionListRows({ draft }: { draft: OptionListDraft }) {
+// Grid lines count from -1 at the end; a track's start line is one before the line it ends on.
+const fromEnd = (tracksAfter: number) => -(tracksAfter + 2);
+
+// A column the rows show but do not edit (how many Applications sit in each Stage), after the extras. A phone leaves it
+// out: with it a Stage row no longer fits 360 wide.
+export interface OptionReadout {
+  header: string;
+  cell: (optionId: string) => ReactNode;
+}
+
+export function OptionListRows({ draft, readout }: { draft: OptionListDraft; readout?: OptionReadout }) {
   const { definition, list, rows } = draft;
   const extras = Object.entries(definition.extras);
   const helpIdBase = useId();
@@ -82,22 +96,27 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
                 className="grid min-w-min grid-cols-(--option-grid) gap-x-option-columns max-sm:grid-cols-(--option-grid-phone)"
                 style={
                   {
-                    "--option-grid": gridColumns(definition, draft.colored, draft.colored),
+                    "--option-grid": gridColumns(definition, draft.colored, draft.colored, readout !== undefined),
                     // A phone has no badge preview, and an empty track would still cost a gap.
-                    "--option-grid-phone": gridColumns(definition, draft.colored, false),
+                    "--option-grid-phone": gridColumns(definition, draft.colored, false, readout !== undefined),
                   } as CSSProperties
                 }
               >
-                {extras.length > 0 && (
+                {(extras.length > 0 || readout) && (
                   <div className={cn(row, "text-field-label text-faint")}>
                     {extras.map(([key, extra], index) => (
-                      <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={index - extras.length - 2} />
+                      <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={fromEnd(extras.length - 1 - index + tracksAfterExtras(readout !== undefined).length)} />
                     ))}
+                    {readout && (
+                      <span aria-hidden className="justify-self-start whitespace-nowrap max-sm:hidden" style={{ gridColumnStart: fromEnd(1) }}>
+                        {readout.header}
+                      </span>
+                    )}
                   </div>
                 )}
                 <SortableRows ids={rows.map((option) => option.id)} onMove={draft.move}>
                   {rows.map((option) => (
-                    <OptionRow key={option.id} draft={draft} option={option} helpId={helpId} onDelete={remove} />
+                    <OptionRow key={option.id} draft={draft} option={option} helpId={helpId} readout={readout} onDelete={remove} />
                   ))}
                 </SortableRows>
               </div>
@@ -130,8 +149,7 @@ export function OptionListRows({ draft }: { draft: OptionListDraft }) {
 // A menu's value starts at its column's edge, under its header; a switch sits in its column's middle.
 const startsAtEdge = (extra: SettingDefinition) => extra.kind === "select";
 
-// Counted from the end, so the header lines up whether or not the badge column is there. A tip never opens where the
-// device cannot hover (`TooltipTrigger`), so there the header is plain text; each control still names the description.
+// A tip never opens where the device cannot hover (`TooltipTrigger`), so there the header is plain text; each control still names the description.
 function ExtraHeader({ extra, helpId, column }: { extra: SettingDefinition; helpId: string; column: number }) {
   const place = { gridColumnStart: column };
   const align = startsAtEdge(extra) ? "justify-self-start" : "justify-self-center";
@@ -175,10 +193,11 @@ interface OptionRowProps {
   draft: OptionListDraft;
   option: OptionRowData;
   helpId: (key: string) => string;
+  readout: OptionReadout | undefined;
   onDelete: (option: OptionRowData) => void;
 }
 
-function OptionRow({ draft, option, helpId, onDelete }: OptionRowProps) {
+function OptionRow({ draft, option, helpId, readout, onDelete }: OptionRowProps) {
   const { definition } = draft;
   const { rowProps, isDragging, handle } = useSortableRow(option.id, option.name, option.adding);
   const [editingName, setEditingName] = useState(false);
@@ -247,6 +266,7 @@ function OptionRow({ draft, option, helpId, onDelete }: OptionRowProps) {
           {Object.entries(definition.extras).map(([key, extra]) => (
             <ExtraCell key={key} draft={draft} option={option} extraKey={key} extra={extra} helpId={helpId(key)} />
           ))}
+          {readout && <span className="flex min-w-0 items-center text-body text-muted-foreground tabular-nums max-sm:hidden">{readout.cell(option.id)}</span>}
           <RowDeleteButton label={label} disabled={adding} onClick={() => onDelete(option)} />
         </li>
       </ContextMenuTrigger>

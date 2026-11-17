@@ -10,6 +10,7 @@ import {
   NumberControl,
   PhoneControl,
   RichTextControl,
+  SalaryControl,
   SingleOptionControl,
   TextControl,
   UrlControl,
@@ -38,6 +39,7 @@ const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   singleOption: { Control: SingleOptionControl, saveOn: "change", wide: false, equals: sameJson },
   multiOption: { Control: MultiOptionControl, saveOn: "change", wide: false, equals: sameIds },
   relation: { Control: RelationControl, saveOn: "change", wide: false, equals: sameIds },
+  salary: { Control: SalaryControl, saveOn: "commit", placeholder: "Amount", wide: false, equals: sameJson },
 };
 
 export function webKindPart(field: FieldDefinition): WebKindPart<DeclaredFieldKind> {

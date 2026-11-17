@@ -1,4 +1,4 @@
-import { applyListState, visibleFields, type EntityRecord, type EntityType, entityTitle, type ListContext, type ListField, type ResolvedEntityType } from "@nextrole/shared";
+import { applyListState, visibleFields, type EntityRecord, type EntitySlug, type EntityType, entityTitle, type ListContext, type ListField, type ResolvedEntityType } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon, SearchXIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useRef } from "react";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { type DataTableColumn, DataTable, type TableGroup } from "../components/DataTable";
 import { EmptyState } from "../components/EmptyState";
 import { listedFields } from "../entities/fields/list-parts";
+import { entityLooks } from "../entities/look";
 import { useBelow } from "../hooks/use-below";
 import { newLabel, newPath, recordPath } from "../entities/paths";
 import { useOptionColors } from "../option-lists/colors";
@@ -19,15 +20,16 @@ import { useViewTabs } from "./ViewTabs";
 function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], shown: readonly string[]): DataTableColumn<EntityRecord>[] {
   const listed = listedFields(shown.flatMap((key) => type.fields.find((field) => field.key === key) ?? []));
   const sortable = new Set(fields.filter((field) => field.sortKey !== null).map((field) => field.key));
+  const facts: readonly string[] = entityLooks[type.slug as EntitySlug]?.stackedFacts ?? type.recordPage.facts;
   return listed.map(({ field, list: { Cell, minWidth } }) => ({
     id: field.key,
     header: field.label,
     minWidth,
     primary: field.key === type.titleField,
-    fact: type.recordPage.facts.includes(field.key),
+    fact: facts.includes(field.key),
     sortable: sortable.has(field.key),
     cell: (record, plain) =>
-      field.key === type.titleField ? entityTitle(type, record.values) : <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} />,
+      field.key === type.titleField ? entityTitle(type, record) : <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} />,
   }));
 }
 

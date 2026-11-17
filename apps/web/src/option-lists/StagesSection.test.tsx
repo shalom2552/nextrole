@@ -1,9 +1,10 @@
-import { type Option, optionLists, stagesList } from "@nextrole/shared";
+import { applicationType, emptyEntityValues, type Option, optionLists, stagesList } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { createQueryClient } from "../api/query-client";
+import { fakeEntitiesApi, testRecord } from "../entities/fake-api";
 import { useListChoices } from "./api";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
 
@@ -17,11 +18,14 @@ const stage = (n: number, name: string, category: string): Option => ({
 
 const stages = [stage(60, "Wishlist", "open"), stage(61, "Offer", "active"), stage(62, "Rejected", "lost")];
 
+const application = (n: number, stageId: string) => testRecord(n, { ...emptyEntityValues(applicationType), stage: stageId });
+const applications = [application(1, testId(61)), application(2, testId(61)), application(3, testId(60))];
+
 let api: ReturnType<typeof fakeOptionListsApi>;
 
 beforeEach(() => {
   api = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages) }, { [testId(61)]: 2 });
-  vi.stubGlobal("fetch", api.fetch);
+  vi.stubGlobal("fetch", fakeEntitiesApi({ records: { applications: structuredClone(applications) }, fallback: api.fetch }).fetch);
 });
 
 afterEach(() => {
@@ -103,4 +107,12 @@ test("Stages is not a list a custom field can pick, nor is the Palette", async (
   expect(offered).not.toContain(stagesList.slug);
   expect(offered).not.toContain("palette");
   expect(offered).toContain("locations");
+});
+
+test("each Stage shows how many Applications sit in it", async () => {
+  const section = await openStages();
+
+  expect(within(section).getAllByText("Applications", { exact: true })).toHaveLength(1);
+  const rows = [...section.querySelectorAll<HTMLElement>("[data-slot=option-row]")];
+  await waitFor(() => expect(rows.map((row) => row.querySelector("[data-slot=option-count]")?.textContent)).toEqual(["1 application", "2 applications", "0 applications"]));
 });

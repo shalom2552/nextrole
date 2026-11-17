@@ -18,6 +18,8 @@ _Kind: current. Cap: 80 lines._
 
 **Quiet**: Waiting on them because of an outgoing Interaction older than a set number of days; a pending Follow-up is not Quiet. (user) _Avoid_: Ghosted (that is a `lost` Stage, an outcome).
 
+**Work mode**: how an Application's job is worked: Onsite, Hybrid or Remote, from the Work modes Option list; a field of the Application. _Avoid_: Location type, Arrangement.
+
 **Interaction**: one dated touch with one or more Contacts and/or about one or more Applications or Organizations. Has a kind (message, call, meeting), a medium from an Option list (email, LinkedIn, WhatsApp, phone, in person, ...) and a direction (outgoing or incoming). Drives Waiting, Quiet and response stats; a Contact's last contact is derived from it. (user) _Avoid_: Touch, Activity, Message, Reply (an incoming message).
 
 **Interview step**: one step of an Application's hiring process (intro, technical, home assignment, HR, final, ...), added as it becomes known. Total count unknown unless entered. Belongs to the Application, never the Organization. (user) _Avoid_: Round, Stage (that is the pipeline column).

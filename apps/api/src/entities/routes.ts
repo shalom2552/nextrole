@@ -1,4 +1,14 @@
-import { changeLabel, type EntityRecord, entityTitle, isRecord, isUuid, parseEntityValues, type ResolvedEntityType } from "@nextrole/shared";
+import {
+  changeLabel,
+  duplicateValues,
+  type EntityRecord,
+  type EntityValues,
+  entityTitle,
+  isRecord,
+  isUuid,
+  parseEntityValues,
+  type ResolvedEntityType,
+} from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
 import type { Journal } from "../journal/journal.js";
@@ -38,16 +48,23 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return { store, record };
   }
 
-  function label(how: "added" | "edited" | "deleted", store: EntityStore, record: Pick<EntityRecord, "values">) {
-    return changeLabel[how](store.type.labels.singular.toLowerCase(), entityTitle(store.type, record.values));
+  type Named = Pick<EntityRecord, "values" | "related">;
+
+  function label(how: "added" | "edited" | "deleted", store: EntityStore, record: Named) {
+    return changeLabel[how](store.type.labels.singular.toLowerCase(), entityTitle(store.type, record));
   }
 
   // A page saves one value at a time, so its undo step names that value.
-  function editLabel(type: ResolvedEntityType, store: EntityStore, before: EntityRecord, after: Pick<EntityRecord, "values">, keys: string[]) {
+  function editLabel(type: ResolvedEntityType, store: EntityStore, before: EntityRecord, after: Named, keys: string[]) {
     const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
     if (!field) return label("edited", store, after);
-    const [was, now] = [entityTitle(type, before.values), entityTitle(type, after.values)];
+    const [was, now] = [entityTitle(type, before), entityTitle(type, after)];
     return was === now ? changeLabel.changed({ text: field.label, user: field.custom !== null }, now) : changeLabel.renamed(was, now);
+  }
+
+  // A record's title may be another record's (a relation), so the label reads it before the write.
+  async function create(store: EntityStore, values: EntityValues) {
+    return journal.record(label("added", store, await store.describe(db, values)), (tx) => store.create(tx, values));
   }
 
   return async (app: FastifyInstance) => {
@@ -63,8 +80,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       if (namesGoneField(type, request.body)) throw new FieldGone();
       const parsed = parseEntityValues(type, request.body, "create");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      const values = parsed.value;
-      return journal.record(label("added", store, { values }), (tx) => store.create(tx, values));
+      return create(store, parsed.value);
     });
 
     app.get<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request, reply) => {
@@ -81,7 +97,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const parsed = parseEntityValues(type, request.body, "update");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       const values = parsed.value;
-      const next = { values: { ...record.values, ...values } };
+      const next = await store.describe(db, { ...record.values, ...values });
       return journal.record(editLabel(type, store, record, next, Object.keys(values)), (tx) => store.update(tx, record.id, values));
     });
 
@@ -97,7 +113,19 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
 
     app.get<{ Params: RecordParams }>("/api/entities/:slug/:id/references", async (request, reply) => {
       const found = await findRecord(request.params, reply);
-      return found ? { count: await found.store.references(db, found.record.id) } : reply;
+      return found ? found.store.references(db, found.record.id) : reply;
+    });
+
+    // A new record with the record's own values; its reset fields take their create default, and link rows stay.
+    app.post<{ Params: RecordParams }>("/api/entities/:slug/:id/duplicate", async (request, reply) => {
+      const found = await findRecord(request.params, reply);
+      if (!found) return reply;
+      const { store, record } = found;
+      if (!store.type.duplicate) return reply.code(404).send({ message: `${store.type.labels.plural} cannot be duplicated.` });
+      const type = await store.resolve(db);
+      const parsed = parseEntityValues(type, duplicateValues(type, record.values), "create");
+      if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
+      return create(store, parsed.value);
     });
   };
 }

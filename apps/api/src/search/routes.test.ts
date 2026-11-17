@@ -176,6 +176,24 @@ test("limit defaults to 20 and is capped at 50", async () => {
   expect(await search("?q=org&limit=500")).toHaveLength(50);
 });
 
+test("offset skips that many hits, so a picker can page through every record", async () => {
+  await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.insert(organizations).values(Array.from({ length: 60 }, (_, index) => ({ name: `Org ${String(index).padStart(2, "0")}` })) as never);
+  });
+
+  const page = await search("?q=org&limit=20&offset=50");
+  expect(page.map((hit) => hit.record.values.name)).toEqual(Array.from({ length: 10 }, (_, index) => `Org ${50 + index}`));
+  expect(await search("?offset=0&limit=1")).toHaveLength(1);
+});
+
+test("an offset that is not a whole number is refused", async () => {
+  for (const offset of ["-1", "abc", "2.5"]) {
+    const response = await request("GET", `/api/search?q=a&offset=${offset}`);
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ message: "offset must be a whole number from 0." });
+  }
+});
+
 test("a limit that is not a positive whole number is refused", async () => {
   for (const limit of ["0", "-1", "abc", "2.5"]) {
     const response = await request("GET", `/api/search?q=a&limit=${limit}`);
@@ -207,7 +225,7 @@ test("an Organization matches on its Location's name", async () => {
 });
 
 test("a repeated q, types or limit is refused with a message", async () => {
-  for (const query of ["q=a&q=b", "types=contacts&types=organizations", "limit=1&limit=2"]) {
+  for (const query of ["q=a&q=b", "types=contacts&types=organizations", "limit=1&limit=2", "offset=1&offset=2"]) {
     const response = await request("GET", `/api/search?${query}`);
     expect(response.statusCode).toBe(400);
     expect(response.json().message).toEqual(expect.any(String));

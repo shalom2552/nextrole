@@ -1,5 +1,6 @@
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
 import type { EntityRecord } from "../fields/entity-values.js";
+import { yearlySalary } from "../fields/salary.js";
 import { isEmptyValue } from "../fields/values.js";
 import type { Option } from "../option-lists/definition.js";
 import type { OptionListRef } from "../option-lists/registry.js";
@@ -32,6 +33,10 @@ interface ListKind<K extends DeclaredFieldKind> {
   sortKey: Reader<K, SortKey | null> | null;
   sortable?: (field: FieldOfKind<K>) => boolean;
   filter: FilterType | null;
+  // What a filter compares, when not the stored value.
+  filterValue?: Reader<K, unknown>;
+  // Said under the filter's box when what it compares is not what the cell shows.
+  filterHint?: string;
   options?: (field: FieldOfKind<K>, context: ListContext) => readonly Option[];
   grouping: ((field: FieldOfKind<K>) => ListGrouping) | null;
   column: boolean;
@@ -142,6 +147,7 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
     grouping: null,
     column: true,
   },
+  salary: { text: null, sortKey: yearlySalary, filter: "number", filterValue: yearlySalary, filterHint: "Per year: a monthly salary counts 12 times.", grouping: null, column: true },
 };
 
 export function listKindOf(field: FieldDefinition): ListKind<DeclaredFieldKind> {

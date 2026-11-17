@@ -1,4 +1,4 @@
-import type { EntityLabels } from "@nextrole/shared";
+import { countText, type EntityLabels } from "@nextrole/shared";
 import { PlusIcon } from "lucide-react";
 import type { Ref } from "react";
 import { type Action, Actions } from "../components/Actions";
@@ -33,7 +33,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
       <DisplayButton {...button} />
     </>
   );
-  const countText = matched !== undefined && `${matched} ${(matched === 1 ? labels.singular : labels.plural).toLowerCase()}`;
+  const matchedText = matched !== undefined && countText(matched, labels);
   // Mounted at every width: the chips must stay mounted to move focus on as the last one leaves.
   const chips = <FilterChips {...controls} />;
 
@@ -49,7 +49,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
         {chips}
         <div className="flex items-center justify-between gap-buttons">
           <span aria-live="polite" className="min-h-lh text-count text-faint">
-            {countText}
+            {matchedText}
           </span>
           {views?.actions}
         </div>
@@ -68,7 +68,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
         <div className="w-list-search">{search}</div>
         {menus}
         <span aria-live="polite" className="ml-auto text-count text-faint">
-          {countText}
+          {matchedText}
         </span>
       </div>
       {chips}

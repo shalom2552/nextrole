@@ -2,7 +2,7 @@ import { type CustomFieldDefinition, type EntityRecord, type FieldDefinition, re
 import { and, ilike, or, type SQL, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import { kindPart } from "../entities/kinds.js";
-import { type EntityRegistration, titleColumn } from "../entities/registration.js";
+import type { EntityRegistration } from "../entities/registration.js";
 import type { EntityStore } from "../entities/store.js";
 import type { JournalDb } from "../journal/journal.js";
 import { type ListsContext, optionSource } from "../option-lists/parts.js";
@@ -19,6 +19,7 @@ interface SearchQuery {
   term: string;
   types: readonly string[];
   limit: number;
+  offset: number;
 }
 
 export interface SearchStore {
@@ -44,7 +45,7 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
 
   const parts = linkable.map(({ registration }) => {
     const { type } = registration;
-    const title = titleColumn(registration);
+    const title = registration.title();
     const others = type.searchable
       .filter((key) => key !== type.titleField)
       .map((key) => {
@@ -92,11 +93,11 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
   return {
     types: linkable.map(({ registration }) => registration.type.slug),
 
-    async search(db, { term, types, limit }) {
+    async search(db, { term, types, limit, offset }) {
       const selects = rankedIds(term, types, term ? await readDefinitions(db) : []);
       if (selects.length === 0) return [];
       const { rows } = await db.execute<{ type: string; id: string }>(
-        sql`${sql.join(selects, sql` union all `)} order by rank, sort, position, id limit ${limit}`,
+        sql`${sql.join(selects, sql` union all `)} order by rank, sort, position, id limit ${limit} offset ${offset}`,
       );
       const records = new Map<string, EntityRecord>();
       for (const slug of new Set(rows.map((row) => row.type))) {

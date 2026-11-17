@@ -1,5 +1,6 @@
 import type {
   EntityRecord,
+  EntityReferences,
   EntitySlug,
   EntityType,
   EntityValues,
@@ -9,8 +10,17 @@ import type {
   RelatedRecord,
   ResolvedField,
 } from "@nextrole/shared";
-import { emptyFieldValue, isEmptyValue, isUuid, mentionTargets, parseFieldValue, resolveEntityType, type RichTextDoc } from "@nextrole/shared";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import {
+  emptyFieldValue,
+  initialListOf,
+  isEmptyValue,
+  isUuid,
+  mentionTargets,
+  parseFieldValue,
+  resolveEntityType,
+  type RichTextDoc,
+} from "@nextrole/shared";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import { merged } from "../custom-fields/values-sql.js";
 import type { References } from "../db/references.js";
@@ -18,10 +28,10 @@ import { updateChanged } from "../db/update.js";
 import { Refusal } from "../errors.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
 import { mentions } from "../mentions/table.js";
-import { builtInOptions, holdOptions, type ListsContext, optionSource } from "../option-lists/parts.js";
+import { builtInOptions, holdOptions, type ListsContext, optionSource, startingOption } from "../option-lists/parts.js";
 import { kindPart, type Row, sideTableKinds } from "./kinds.js";
 import type { Relations } from "./relations.js";
-import { type EntityRegistration, titleColumn } from "./registration.js";
+import type { Dependent, EntityRegistration } from "./registration.js";
 import type { OptionLinkTable } from "./table.js";
 
 // Writes from a stale page: the record is gone, an option it picks was deleted, a record a relation value names is gone
@@ -64,8 +74,10 @@ export interface EntityStore {
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
   remove: (tx: JournalTx, id: string) => Promise<void>;
-  // Other records pointing at this one; its own option links are part of it and do not count.
-  references: (db: JournalDb, id: string) => Promise<number>;
+  // What deleting it does to other records; its own option links are part of it and do not count.
+  references: (db: JournalDb, id: string) => Promise<EntityReferences>;
+  // The values with `related` naming the records their relation values point at, for a label written before the write.
+  describe: (db: JournalReader, values: EntityValues) => Promise<Pick<EntityRecord, "values" | "related">>;
 }
 
 interface RelationTargets {
@@ -79,21 +91,24 @@ interface CustomValues {
   targets: RelationTargets[];
 }
 
+// `references` leaves out the dependents' foreign keys: those records are deleted with this one, not changed.
 interface StoreContext extends ListsContext {
   references: References;
   relations: Relations;
+  dependents: readonly Dependent[];
 }
 
 export function createEntityStore(
   registration: EntityRegistration,
-  { lists, references, relations }: StoreContext,
+  { lists, references, relations, dependents }: StoreContext,
 ): EntityStore {
   const { type, table, optionLinks } = registration;
   const columnFields = type.fields.filter((field) => !sideTableKinds.has(field.kind));
   const linkFields = type.fields.filter((field): field is FieldOfKind<"multiOption"> => field.kind === "multiOption");
   const richTextFields = type.fields.filter((field) => field.kind === "richText");
+  const relationFields = type.fields.filter((field): field is FieldOfKind<"relation"> => field.kind === "relation");
   const builtInKeys = new Set(type.fields.map((field) => field.key));
-  const title = titleColumn(registration);
+  const title = registration.title();
 
   function linkTable(field: FieldDefinition): OptionLinkTable {
     const link = optionLinks.get(field.key);
@@ -154,7 +169,7 @@ export function createEntityStore(
   // Names the records relation values point at. A value naming a record that is gone or of another type (written
   // outside the app) reads as empty.
   async function attachRelated(db: JournalReader, records: EntityRecord[], custom: readonly ResolvedField[]) {
-    const fields = custom.filter((field): field is ResolvedField & FieldOfKind<"relation"> => field.kind === "relation");
+    const fields = [...relationFields, ...custom.filter((field): field is ResolvedField & FieldOfKind<"relation"> => field.kind === "relation")];
     if (fields.length === 0) return;
     const idsOf = (record: EntityRecord, field: FieldOfKind<"relation">) => {
       const value = record.values[field.key];
@@ -236,7 +251,11 @@ export function createEntityStore(
   async function holdBeforeRow(tx: JournalTx, values: EntityValues): Promise<CustomValues | null> {
     const custom = await customValues(tx, values);
     await holdBuiltInOptions(tx, values);
-    for (const { target, ids } of custom?.targets ?? []) {
+    const builtIn = relationFields.flatMap((field) => {
+      const value = values[field.key];
+      return Object.hasOwn(values, field.key) && typeof value === "string" ? [{ target: field.target as EntitySlug, ids: [value] }] : [];
+    });
+    for (const { target, ids } of [...builtIn, ...(custom?.targets ?? [])]) {
       if (!(await relations.hold(tx, target, ids))) throw new RelationGone();
     }
     return custom;
@@ -250,6 +269,19 @@ export function createEntityStore(
 
   async function holdBuiltInOptions(tx: JournalTx, values: EntityValues) {
     for (const field of type.fields) if (Object.hasOwn(values, field.key)) await holdPicked(tx, field, values[field.key]);
+  }
+
+  // A required field a create leaves empty starts on its list's initial option.
+  async function withInitial(tx: JournalTx, values: EntityValues): Promise<EntityValues> {
+    const filled = { ...values };
+    for (const field of type.fields) {
+      const definition = initialListOf(field);
+      if (!definition || !isEmptyValue(filled[field.key])) continue;
+      const id = await startingOption(tx, lists, definition);
+      if (!id) throw new Refusal(400, `${field.label} is required.`, { [field.key]: `${field.label} is required.` });
+      filled[field.key] = id;
+    }
+    return filled;
   }
 
   function columnValues(values: EntityValues): Row {
@@ -321,7 +353,8 @@ export function createEntityStore(
       return toRecords(db, rows);
     },
 
-    async create(tx, values) {
+    async create(tx, given) {
+      const values = await withInitial(tx, given);
       const custom = await holdBeforeRow(tx, values);
       // Column values depend on the type's fields, so Drizzle cannot type them; parseEntityValues checked them.
       const [row] = (await tx
@@ -350,16 +383,39 @@ export function createEntityStore(
 
     async remove(tx, id) {
       const pointing = await relations.pointingAt(tx, type.slug as EntitySlug);
+      const dependentPointing = [];
+      for (const dependent of dependents) dependentPointing.push(await relations.pointingAt(tx, dependent.registration.type.slug as EntitySlug));
       // Two deletes whose records point at each other would each wait for the other's row, so they queue here.
-      if (pointing.length > 0) await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('relation_strip'))`);
-      // The row before its mention rows, as a notes save takes them.
+      if ([pointing, ...dependentPointing].some((fields) => fields.length > 0)) {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('relation_strip'))`);
+      }
+      // Its own row first, as the delete would take it, so no record joins its dependents before they are read.
+      if (dependents.length > 0) await tx.select({ id: table.id }).from(table).where(eq(table.id, id)).for("update");
+      const going: { id: string; pointing: (typeof pointing)[number][] }[] = [];
+      for (const [index, { registration: dependent, column }] of dependents.entries()) {
+        const rows = await tx.select({ id: dependent.table.id }).from(dependent.table).where(eq(column, id)).orderBy(asc(dependent.table.id));
+        for (const row of rows) going.push({ id: row.id as string, pointing: dependentPointing[index] ?? [] });
+      }
+      // The row (and the dependents its delete takes with it) before their mention rows, as a notes save takes them.
       await tx.delete(table).where(eq(table.id, id));
-      await tx.delete(mentions).where(eq(mentions.fromId, id));
+      await tx.delete(mentions).where(inArray(mentions.fromId, [id, ...going.map((record) => record.id)]));
       await relations.strip(tx, pointing, id);
+      for (const record of going) await relations.strip(tx, record.pointing, record.id);
     },
 
     async references(db, id) {
-      return (await references.count(db, table, id)) + (await relations.count(db, type.slug as EntitySlug, id));
+      const deleted: EntityReferences["deleted"] = [];
+      for (const { registration: dependent, column } of dependents) {
+        const [row] = await db.select({ count: count() }).from(dependent.table).where(eq(column, id));
+        if (row && row.count > 0) deleted.push({ type: dependent.type.slug as EntitySlug, count: row.count });
+      }
+      return { removedFrom: (await references.count(db, table, id)) + (await relations.count(db, type.slug as EntitySlug, id)), deleted };
+    },
+
+    async describe(db, values) {
+      const record: EntityRecord = { id: "", createdAt: "", updatedAt: "", values: { ...values } };
+      await attachRelated(db, [record], customOf(await resolve(db)));
+      return { values: { ...values }, ...(record.related && { related: record.related }) };
     },
   };
 }

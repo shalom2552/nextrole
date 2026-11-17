@@ -1,9 +1,11 @@
 import {
   defaultListState,
   type EntityRecord,
+  type EntityReferences,
   type EntitySlug,
   type EntityType,
   emptyEntityValues,
+  entityTypeOf,
   entityTypes,
   type Option,
   optionLists,
@@ -49,7 +51,11 @@ const bootcamp = testRecord(2, { name: "Bootcamp", kind: course.id, location: nu
 
 let api: ReturnType<typeof fakeEntitiesApi>;
 
-function setup(organizations: EntityRecord[] = [acme, bootcamp], references: Record<string, number> = {}, customFields: CustomFieldListing[] = []) {
+function setup(
+  organizations: EntityRecord[] = [acme, bootcamp],
+  references: Record<string, Partial<EntityReferences>> = {},
+  customFields: CustomFieldListing[] = [],
+) {
   const lists = fakeOptionListsApi(optionLists, {
     palette: structuredClone(testPalette),
     "organization-kinds": structuredClone(kinds),
@@ -117,6 +123,20 @@ function shownText(element: Element): string {
   for (const hidden of copy.querySelectorAll("[aria-hidden]")) hidden.remove();
   return copy.textContent ?? "";
 }
+
+type TitledRow = readonly [n: number, title: string, values: Record<string, unknown>];
+
+// Records of a type with the given titles. A type titled by a relation gets the records it names too, titled so.
+function titledRecords(type: EntityType, rows: readonly TitledRow[]): Record<string, EntityRecord[]> {
+  const title = type.fields.find((field) => field.key === type.titleField);
+  const own = (n: number, values: Record<string, unknown>) => testRecord(n, { ...emptyEntityValues(type), ...values });
+  if (title?.kind !== "relation") return { [type.slug]: rows.map(([n, name, values]) => own(n, { [type.titleField]: name, ...values })) };
+  const target = entityTypeOf(title.target) as EntityType;
+  const named = rows.map(([n, name]) => testRecord(n + 300, { ...emptyEntityValues(target), [target.titleField]: name }));
+  return { [target.slug]: named, [type.slug]: rows.map(([n, , values], index) => own(n, { [type.titleField]: named[index]?.id, ...values })) };
+}
+
+const titleLabel = (type: EntityType) => type.fields.find((field) => field.key === type.titleField)?.label ?? type.titleField;
 
 async function pickOption(label: string, name: string) {
   fireEvent.click(screen.getByRole("combobox", { name: label }));
@@ -1160,7 +1180,7 @@ test("a new toast replaces the last one", async () => {
 });
 
 test("Delete says how many records point at the Organization", async () => {
-  setup([acme], { [acme.id]: 2 });
+  setup([acme], { [acme.id]: { removedFrom: 2 } });
   await openAcme();
 
   await deleteFromMenu();
@@ -1175,6 +1195,17 @@ test("Delete says how many records point at the Organization", async () => {
 
   await screen.findByRole("heading", { level: 1, name: "Organizations" });
   expect(api.writes).toHaveLength(1);
+});
+
+test("Delete names the records that go with the Organization, beside those it is removed from", async () => {
+  setup([acme], { [acme.id]: { removedFrom: 1, deleted: [{ type: "applications", count: 3 }] } });
+  await openAcme();
+
+  await deleteFromMenu();
+
+  const confirm = await screen.findByRole("alertdialog", { name: 'Delete “Acme”?' });
+  expect(within(confirm).getByText(/3 applications/)).toBeDefined();
+  expect(within(confirm).getByText(/1 record\b/)).toBeDefined();
 });
 
 test("a record that no longer exists says so and links back to the list", async () => {
@@ -1443,7 +1474,7 @@ test("a single relation shows its record, picks another by search and clears", a
   await openAcme();
 
   const trigger = await screen.findByRole("button", { name: "Partner" });
-  expect(trigger.textContent).toBe("Set partner");
+  expect(trigger.textContent).toBe("Empty");
   fireEvent.click(trigger);
   fireEvent.click(await screen.findByRole("option", { name: /Bootcamp/ }));
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { [partner.id]: bootcamp.id } }]));
@@ -1487,20 +1518,22 @@ test("the list shows a relation's titles", async () => {
 });
 
 describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%s list search and sort", (plural, type: EntityType) => {
+  const titleHeader = titleLabel(type);
   // A column past the title whose order differs from the titles', with one record left empty.
   const sortColumns: Record<string, { key: string; header: string; low: unknown; high: unknown }> = {
     organizations: { key: "kind", header: "Kind", low: employer.id, high: course.id },
     contacts: { key: "email", header: "Email", low: "a@example.com", high: "b@example.com" },
+    // Compared by the year: a monthly 8,000 is more than a yearly 90,000.
+    applications: { key: "salary", header: "Salary", low: { amount: 90000, period: "year" }, high: { amount: 8000, period: "month" } },
   };
   const column = sortColumns[type.slug];
   if (!column) throw new Error(`Give ${type.slug} a sort column here.`);
-  const named = (n: number, name: string, other: unknown = null) =>
-    testRecord(n, { ...emptyEntityValues(type), [type.titleField]: name, [column.key]: other });
-  const records = [named(41, "Beta Labs", column.high), named(42, "Alpha Works"), named(43, "Gamma Labs", column.low)];
+  const named = (n: number, name: string, other: unknown = null): TitledRow => [n, name, { [column.key]: other }];
+  const records = titledRecords(type, [named(41, "Beta Labs", column.high), named(42, "Alpha Works"), named(43, "Gamma Labs", column.low)]);
 
   beforeEach(() => {
     const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "organization-kinds": structuredClone(kinds), locations: structuredClone(places) });
-    api = fakeEntitiesApi({ records: { [type.slug]: structuredClone(records) }, fallback: fakeViewsApi([], lists.fetch).fetch });
+    api = fakeEntitiesApi({ records: structuredClone(records), fallback: fakeViewsApi([], lists.fetch).fetch });
     vi.stubGlobal("fetch", fakeCustomFieldsApi([], api.fetch).fetch);
   });
 
@@ -1568,19 +1601,19 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 
   test("a header sorts by its column, and a second press flips it", async () => {
     await openTypeList();
-    const header = screen.getByRole("columnheader", { name: "Name" });
+    const header = screen.getByRole("columnheader", { name: titleHeader });
     expect(header.getAttribute("aria-sort")).toBe("ascending");
 
-    fireEvent.click(within(header).getByRole("button", { name: "Name" }));
+    fireEvent.click(within(header).getByRole("button", { name: titleHeader }));
 
     await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs", "Alpha Works"]));
-    expect(screen.getByRole("columnheader", { name: "Name" }).getAttribute("aria-sort")).toBe("descending");
+    expect(screen.getByRole("columnheader", { name: titleHeader }).getAttribute("aria-sort")).toBe("descending");
   });
 
   test("Back from a record finds the list as it was left", async () => {
     await openTypeList();
     search("labs");
-    fireEvent.click(within(screen.getByRole("columnheader", { name: "Name" })).getByRole("button", { name: "Name" }));
+    fireEvent.click(within(screen.getByRole("columnheader", { name: titleHeader })).getByRole("button", { name: titleHeader }));
     await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs"]));
 
     fireEvent.click(screen.getByRole("link", { name: "Beta Labs" }));
@@ -1599,7 +1632,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 
     await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs", "Alpha Works"]));
     expect(header(column.header).getAttribute("aria-sort")).toBe("ascending");
-    expect(header("Name").getAttribute("aria-sort")).toBeNull();
+    expect(header(titleHeader).getAttribute("aria-sort")).toBeNull();
 
     sortByHeader(column.header);
 
@@ -1632,14 +1665,14 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 
     await screen.findByRole("link", { name: "Alpha Works" });
     expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]);
-    expect(header("Name").getAttribute("aria-sort")).toBe("ascending");
+    expect(header(titleHeader).getAttribute("aria-sort")).toBe("ascending");
     expect(screen.getByRole("button", { name: "Display" })).toBeDefined();
   });
 
   test("a reload finds the list as it was left", async () => {
     await openTypeList();
     search("labs");
-    sortByHeader("Name");
+    sortByHeader(titleHeader);
     await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs"]));
 
     cleanup();
@@ -1647,7 +1680,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 
     await screen.findByRole("heading", { level: 1, name: plural });
     await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs"]));
-    expect(header("Name").getAttribute("aria-sort")).toBe("descending");
+    expect(header(titleHeader).getAttribute("aria-sort")).toBe("descending");
     expect((screen.getByRole("textbox", { name: "Search" }) as HTMLTextAreaElement).value).toBe("labs");
   });
 });
@@ -1660,15 +1693,14 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   ];
   const entityType = type.slug as EntitySlug;
   const score = testCustomField(51, { entityType, label: "Score", kind: "number", min: null, max: null });
-  const stage = testCustomField(52, { entityType, label: "Stage", kind: "list", list: stageList, several: false });
+  const stage = testCustomField(52, { entityType, label: "Funding", kind: "list", list: stageList, several: false });
   const founded = testCustomField(53, { entityType, label: "Founded", kind: "date", time: false });
   const met = testCustomField(54, { entityType, label: "Met", kind: "date", time: true });
   const rounds = testCustomField(55, { entityType, label: "Rounds", kind: "list", list: stageList, several: true });
   const remote = testCustomField(56, { entityType, label: "Remote", kind: "checkbox" });
-  const named = (n: number, name: string, values: Record<string, unknown> = {}) =>
-    testRecord(n, { ...emptyEntityValues(type), [type.titleField]: name, ...values });
+  const named = (n: number, name: string, values: Record<string, unknown> = {}): TitledRow => [n, name, values];
   // Times at midday UTC, so each falls on the same day in every zone the tests may run in.
-  const records = [
+  const records = titledRecords(type, [
     named(61, "Alpha Works", {
       [score.id]: 10,
       [stage.id]: seed.id,
@@ -1686,7 +1718,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
       [remote.id]: false,
     }),
     named(63, "Gamma Labs"),
-  ];
+  ]);
   let fieldsApi: ReturnType<typeof fakeCustomFieldsApi>;
 
   beforeEach(() => {
@@ -1697,7 +1729,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
       [stageList]: [structuredClone(seed), structuredClone(seriesA)],
     });
     lists.userLists.push({ id: stageList, title: "Stages" });
-    api = fakeEntitiesApi({ records: { [type.slug]: structuredClone(records) }, fallback: fakeViewsApi([], lists.fetch).fetch });
+    api = fakeEntitiesApi({ records: structuredClone(records), fallback: fakeViewsApi([], lists.fetch).fetch });
     fieldsApi = fakeCustomFieldsApi([score, stage, founded, met, rounds, remote], api.fetch);
     vi.stubGlobal("fetch", fieldsApi.fetch);
   });
@@ -1732,8 +1764,8 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     expect(screen.getByText(count(2))).toBeDefined();
 
     fireEvent.click(within(screen.getByRole("dialog", { name: "Filter" })).getByRole("button", { name: "Back" }));
-    fireEvent.click(await screen.findByRole("option", { name: /^Stage/ }));
-    fireEvent.click(within(screen.getByRole("listbox", { name: "Stage" })).getByRole("option", { name: "Series A" }));
+    fireEvent.click(await screen.findByRole("option", { name: /^Funding/ }));
+    fireEvent.click(within(screen.getByRole("listbox", { name: "Funding" })).getByRole("option", { name: "Series A" }));
     await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
     closeFilterMenu();
   }
@@ -1748,7 +1780,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   async function groupByStage() {
     fireEvent.click(screen.getByRole("button", { name: /^Display/ }));
     fireEvent.click(screen.getByRole("button", { name: "No grouping" }));
-    fireEvent.click(screen.getByRole("option", { name: "Stage" }));
+    fireEvent.click(screen.getByRole("option", { name: "Funding" }));
     fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Display" })).toBeNull());
   }
@@ -1761,13 +1793,13 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     expect(screen.getByText(count(1))).toBeDefined();
     expect(screen.getByRole("button", { name: "Filter, 2 active" })).toBeDefined();
     const chips = within(screen.getByRole("list", { name: "Filters" }));
-    expect(chips.getAllByRole("button", { name: /^(Score|Stage):/ }).map((chip) => chip.textContent)).toEqual(["Score: over 5", "Stage: Series A"]);
+    expect(chips.getAllByRole("button", { name: /^(Score|Funding):/ }).map((chip) => chip.textContent)).toEqual(["Score: over 5", "Funding: Series A"]);
     expect(JSON.parse(param("filters") ?? "null")).toEqual([
       { field: score.id, type: "number", op: "gt", value: 5 },
       { field: stage.id, type: "options", ids: [seriesA.id] },
     ]);
 
-    fireEvent.click(chips.getByRole("button", { name: "Remove Stage filter" }));
+    fireEvent.click(chips.getByRole("button", { name: "Remove Funding filter" }));
     await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs"]));
     expect(screen.getByText(count(2))).toBeDefined();
   });
@@ -1837,9 +1869,9 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 
     await groupByStage();
 
-    await waitFor(() => expect(bands()).toEqual(["Seed1", "Series A1", "No Stage1"]));
+    await waitFor(() => expect(bands()).toEqual(["Seed1", "Series A1", "No Funding1"]));
     expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]);
-    expect(screen.getByRole("button", { name: "Display, grouped by Stage" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Display, grouped by Funding" })).toBeDefined();
     expect(param("group")).toBe(stage.id);
     expect(screen.getByText(count(3))).toBeDefined();
   });
@@ -1936,6 +1968,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 });
 
 describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%s list columns", (plural, type: EntityType) => {
+  const titleHeader = titleLabel(type);
   const stageList = testId(600);
   const [seed, seriesA] = ["Seed", "Series A"].map((name, index) => ({ id: testId(610 + index), name, position: index, color: "gray", extras: {} })) as [
     Option,
@@ -1943,14 +1976,13 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   ];
   const entityType = type.slug as EntitySlug;
   const score = testCustomField(61, { entityType, label: "Score", kind: "number", min: null, max: null, showInTable: true });
-  const stage = testCustomField(62, { entityType, label: "Stage", kind: "list", list: stageList, several: false });
-  const named = (n: number, name: string, values: Record<string, unknown> = {}) =>
-    testRecord(n, { ...emptyEntityValues(type), [type.titleField]: name, ...values });
-  const records = [
+  const stage = testCustomField(62, { entityType, label: "Funding", kind: "list", list: stageList, several: false });
+  const named = (n: number, name: string, values: Record<string, unknown> = {}): TitledRow => [n, name, values];
+  const records = titledRecords(type, [
     named(71, "Alpha Works", { [score.id]: 10, [stage.id]: seed.id }),
     named(72, "Beta Labs", { [score.id]: 50, [stage.id]: seriesA.id }),
     named(73, "Gamma Labs"),
-  ];
+  ]);
   const builtIns = type.fields.filter((field) => field.kind !== "richText");
   const builtInKeys = builtIns.filter((field) => field.key !== type.titleField).map((field) => field.key);
   const defaultHeaders = [...builtIns.map((field) => field.label), "Score"];
@@ -1963,7 +1995,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
       [stageList]: [structuredClone(seed), structuredClone(seriesA)],
     });
     lists.userLists.push({ id: stageList, title: "Stages" });
-    api = fakeEntitiesApi({ records: { [type.slug]: structuredClone(records) }, fallback: fakeViewsApi([], lists.fetch).fetch });
+    api = fakeEntitiesApi({ records: structuredClone(records), fallback: fakeViewsApi([], lists.fetch).fetch });
     vi.stubGlobal("fetch", fakeCustomFieldsApi([score, stage], api.fetch).fetch);
   });
 
@@ -1993,11 +2025,11 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     await openTypeList();
     expect(headers()).toEqual(defaultHeaders);
 
-    await toggleColumn("Stage");
-    await waitFor(() => expect(headers()).toEqual([...defaultHeaders, "Stage"]));
+    await toggleColumn("Funding");
+    await waitFor(() => expect(headers()).toEqual([...defaultHeaders, "Funding"]));
     fireEvent.click(within(screen.getByRole("group", { name: "Columns" })).getByRole("checkbox", { name: "Score" }));
 
-    await waitFor(() => expect(headers()).toEqual([...builtIns.map((field) => field.label), "Stage"]));
+    await waitFor(() => expect(headers()).toEqual([...builtIns.map((field) => field.label), "Funding"]));
     expect(colsParam()).toEqual([...builtInKeys, stage.id]);
     expect(screen.getByRole("button", { name: `Display, ${builtIns.length + 1} of ${builtIns.length + 2} columns shown` })).toBeDefined();
 
@@ -2009,7 +2041,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   test("a cols param shows those columns after the title, and one naming a deleted field is dropped", async () => {
     await openTypeList(`cols=${json([stage.id, testId(999)])}`);
 
-    expect(headers()).toEqual(["Name", "Stage"]);
+    expect(headers()).toEqual([titleHeader, "Funding"]);
     expect(screen.getByRole("button", { name: `Display, 2 of ${builtIns.length + 2} columns shown` })).toBeDefined();
   });
 
@@ -2029,7 +2061,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     const filters = [{ field: score.id, type: "number", op: "gt", value: 5 }];
     await openTypeList(`sort=${json({ field: score.id, direction: "desc" })}&filters=${json(filters)}&group=${json(stage.id)}&cols=${json([])}`);
 
-    expect(headers()).toEqual(["Name"]);
+    expect(headers()).toEqual([titleHeader]);
     expect(titles()).toEqual(["Alpha Works", "Beta Labs"]);
     expect(screen.queryAllByRole("rowheader").map((band) => band.textContent)).toEqual(["Seed1", "Series A1"]);
     expect(screen.getByRole("button", { name: "Filter, 1 active" })).toBeDefined();
@@ -2037,6 +2069,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 });
 
 describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%s list saved views", (plural, type: EntityType) => {
+  const titleHeader = titleLabel(type);
   const stageList = testId(700);
   const [seed, seriesA] = ["Seed", "Series A"].map((name, index) => ({ id: testId(710 + index), name, position: index, color: "gray", extras: {} })) as [
     Option,
@@ -2044,15 +2077,14 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   ];
   const entityType = type.slug as EntitySlug;
   const score = testCustomField(81, { entityType, label: "Score", kind: "number", min: null, max: null, showInTable: true });
-  const stage = testCustomField(82, { entityType, label: "Stage", kind: "list", list: stageList, several: false });
-  const named = (n: number, name: string, values: Record<string, unknown> = {}) =>
-    testRecord(n, { ...emptyEntityValues(type), [type.titleField]: name, ...values });
-  const records = [
+  const stage = testCustomField(82, { entityType, label: "Funding", kind: "list", list: stageList, several: false });
+  const named = (n: number, name: string, values: Record<string, unknown> = {}): TitledRow => [n, name, values];
+  const records = titledRecords(type, [
     named(91, "Alpha Works", { [score.id]: 10, [stage.id]: seed.id }),
     named(92, "Beta Labs", { [score.id]: 50, [stage.id]: seriesA.id }),
     named(93, "Gamma Labs", { [score.id]: 70 }),
     named(94, "Delta Labs"),
-  ];
+  ]);
   const all = ["Alpha Works", "Beta Labs", "Delta Labs", "Gamma Labs"];
   const builtIns = type.fields.filter((field) => field.kind !== "richText").map((field) => field.label);
   const json = (value: unknown) => encodeURIComponent(JSON.stringify(value));
@@ -2087,7 +2119,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
       }
       return response;
     };
-    api = fakeEntitiesApi({ records: { [type.slug]: structuredClone(records) }, fallback: (url, init) => fetchViews(url, init) });
+    api = fakeEntitiesApi({ records: structuredClone(records), fallback: (url, init) => fetchViews(url, init) });
     vi.stubGlobal("fetch", fakeCustomFieldsApi([score, stage], api.fetch).fetch);
   }
 
@@ -2141,8 +2173,8 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 
   function expectSettingsShown() {
     expect(titles()).toEqual(["Beta Labs", "Gamma Labs"]);
-    expect(bands()).toEqual(["Series A1", "No Stage1"]);
-    expect(headers()).toEqual(["Name", "Stage"]);
+    expect(bands()).toEqual(["Series A1", "No Funding1"]);
+    expect(headers()).toEqual([titleHeader, "Funding"]);
     expect(box("Search").value).toBe("labs");
     expect(screen.getByRole("button", { name: "Filter, 1 active" })).toBeDefined();
   }
@@ -2184,7 +2216,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Delta Labs", "Gamma Labs"]));
     expect(unsaved("Mine")).toBe(false);
 
-    fireEvent.click(within(screen.getByRole("columnheader", { name: "Name" })).getByRole("button", { name: "Name" }));
+    fireEvent.click(within(screen.getByRole("columnheader", { name: titleHeader })).getByRole("button", { name: titleHeader }));
     await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Delta Labs", "Beta Labs"]));
     expect(unsaved("Mine")).toBe(true);
 
@@ -2275,7 +2307,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     await openTypeList(`view=${stale.id}`);
 
     await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Delta Labs", "Gamma Labs"]));
-    expect(headers()).toEqual(["Name", "Stage"]);
+    expect(headers()).toEqual([titleHeader, "Funding"]);
     expect(bands()).toEqual([]);
     expect(selected()).toBe("Stale");
     expect(unsaved("Stale")).toBe(false);

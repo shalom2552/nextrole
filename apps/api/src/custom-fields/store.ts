@@ -17,7 +17,7 @@ import { and, asc, eq, max, type SQL, sql } from "drizzle-orm";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
 import { updateChanged } from "../db/update.js";
 import { Refusal } from "../errors.js";
-import { type EntityRegistration, recordsTable, registrationOf, titleColumn } from "../entities/registration.js";
+import { type EntityRegistration, recordsTable, registrationOf } from "../entities/registration.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { type ApiOptionListPart, optionSource } from "../option-lists/parts.js";
 import { customFieldDefinitions as table } from "./table.js";
@@ -146,7 +146,7 @@ export function createCustomFieldStore(
     if (settings.kind === "relation") {
       const target = registration(settings.target);
       const records = target.table;
-      const title = titleColumn(target);
+      const title = target.title();
       return db.select({ id: records.id, name: title }).from(records).orderBy(asc(title), asc(records.id)) as Promise<ConvertOption[]>;
     }
     if (settings.kind !== "list" || isNewList(settings.list)) return [];
@@ -172,7 +172,7 @@ export function createCustomFieldStore(
   async function stored(db: JournalReader, current: CustomFieldDefinition) {
     const owner = registration(current.entityType);
     const records = owner.table;
-    const title = titleColumn(owner);
+    const title = owner.title();
     return (await db
       .select({ id: records.id, title, value: storedValue(current.id) })
       .from(records)

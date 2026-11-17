@@ -86,9 +86,11 @@ function sorted(records: readonly EntityRecord[], sort: ListSort, fields: readon
   return keyed.map(({ record }) => record);
 }
 
-function filtered(records: readonly EntityRecord[], filters: readonly ListFilter[]) {
+function filtered(records: readonly EntityRecord[], filters: readonly ListFilter[], fields: readonly ListField[], context: ListContext) {
   if (filters.length === 0) return records;
-  return records.filter((record) => filters.every((filter) => matchesFilter(filter, record.values[filter.field])));
+  // Resolving dropped every filter on a field the list does not have, so each has its reader.
+  const readers = filters.map((filter) => fields.find((field) => field.key === filter.field)?.filterValue);
+  return records.filter((record) => filters.every((filter, index) => matchesFilter(filter, readers[index]?.(record, context))));
 }
 
 function cleanFilter(filter: ListFilter, field: ListField | undefined, context: ListContext): ListFilter | null {
@@ -123,7 +125,7 @@ export function applyListState(
 ): ListResult {
   // Resolved here as well, so a state read before the fields were known never sorts by a fallback of its own.
   const { search, filters, sort, group } = resolveListState(state, fields, context);
-  const shown = sorted(filtered(searched(records, search, fields, context), filters), sort, fields, context);
+  const shown = sorted(filtered(searched(records, search, fields, context), filters, fields, context), sort, fields, context);
   const grouping = group === null ? null : (fields.find((field) => field.key === group)?.grouping ?? null);
   const groups = groupRecords(shown, grouping, context);
   return { total: records.length, records: grouping ? [...new Set(groups.flatMap((one) => one.rows))] : shown, groups };

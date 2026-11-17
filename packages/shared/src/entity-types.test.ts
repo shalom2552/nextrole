@@ -140,7 +140,7 @@ test("rich-text fields take neither a role nor a list", () => {
   expect(type.fields).toHaveLength(4);
 });
 
-test("only date fields take a time, and a built-in field cannot be a relation", () => {
+test("only date fields take a time", () => {
   const type = defineEntityType({
     ...shapeBase,
     titleField: "roleTitle",
@@ -149,12 +149,59 @@ test("only date fields take a time, and a built-in field cannot be a relation", 
       { key: "appliedAt", label: "Applied at", kind: "date", time: true },
       // @ts-expect-error a time on a non-date field
       { key: "salary", label: "Salary", kind: "number", time: true },
-      // @ts-expect-error a relation is custom only
+    ],
+    searchable: ["roleTitle"],
+    recordPage: { facts: [] },
+  });
+
+  expect(type.fields).toHaveLength(3);
+});
+
+test("a built-in relation points at one record, and may be the title", () => {
+  const type = defineEntityType({
+    ...shapeBase,
+    titleField: "employer",
+    fields: [
       { key: "employer", label: "Employer", kind: "relation", target: "organizations", several: false },
+      { key: "referrer", label: "Referrer", kind: "relation", target: "contacts", several: false },
+      // @ts-expect-error a built-in relation holds one record; several would need a link table
+      { key: "people", label: "People", kind: "relation", target: "contacts", several: true },
+      // @ts-expect-error a relation names its target
+      { key: "other", label: "Other", kind: "relation", several: false },
+    ],
+    searchable: ["employer"],
+    recordPage: { facts: [] },
+  });
+
+  expect(type.fields).toHaveLength(4);
+});
+
+test("a salary takes no settings, and any field may be required", () => {
+  const type = defineEntityType({
+    ...shapeBase,
+    titleField: "roleTitle",
+    fields: [
+      { key: "roleTitle", label: "Role title", kind: "text" },
+      { key: "salary", label: "Salary", kind: "salary" },
+      { key: "stage", label: "Stage", kind: "singleOption", list: "stages", required: true },
+      // @ts-expect-error a salary has no bounds
+      { key: "pay", label: "Pay", kind: "salary", min: 0 },
     ],
     searchable: ["roleTitle"],
     recordPage: { facts: [] },
   });
 
   expect(type.fields).toHaveLength(4);
+});
+
+test("a duplicate resets only declared fields", () => {
+  defineEntityType({
+    ...shapeBase,
+    titleField: "roleTitle",
+    fields: [{ key: "roleTitle", label: "Role title", kind: "text" }],
+    searchable: ["roleTitle"],
+    recordPage: { facts: [] },
+    // @ts-expect-error a reset field not among the fields
+    duplicate: { reset: ["stage"] },
+  });
 });

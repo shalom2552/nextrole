@@ -1,0 +1,53 @@
+import { expect, test } from "vitest";
+import { salaryPeriods } from "../fixed-lists.js";
+import { isSalaryPeriod, maxSalaryAmount, parseSalary, yearlySalary } from "./salary.js";
+
+test("a salary is an amount and a period, or nothing", () => {
+  expect(parseSalary("Salary", { amount: 90000, period: "year" })).toEqual({ ok: true, value: { amount: 90000, period: "year" } });
+  expect(parseSalary("Salary", { amount: 7500.5, period: "month" })).toEqual({ ok: true, value: { amount: 7500.5, period: "month" } });
+  expect(parseSalary("Salary", null)).toEqual({ ok: true, value: null });
+  expect(parseSalary("Salary", undefined)).toEqual({ ok: true, value: null });
+});
+
+test.each([
+  ["a number alone", 90000],
+  ["an amount with no period", { amount: 90000 }],
+  ["a period with no amount", { period: "year" }],
+  ["a stray key", { amount: 1, period: "year", currency: "EUR" }],
+  ["a list", [90000, "year"]],
+])("a salary refuses %s", (_case, input) => {
+  expect(parseSalary("Salary", input)).toMatchObject({ ok: false, message: expect.stringMatching(/^Salary /) });
+});
+
+test("the amount is a number of 0 or more", () => {
+  for (const amount of ["90000", Number.NaN, Number.POSITIVE_INFINITY, null]) {
+    expect(parseSalary("Salary", { amount, period: "year" })).toEqual({ ok: false, message: "Salary must be a number." });
+  }
+  expect(parseSalary("Salary", { amount: -1, period: "year" })).toEqual({ ok: false, message: "Salary must be at least 0." });
+  expect(parseSalary("Salary", { amount: 0, period: "year" })).toMatchObject({ ok: true });
+});
+
+test("the amount has a sane top, so a slip of the keyboard is caught at the field", () => {
+  expect(parseSalary("Salary", { amount: maxSalaryAmount, period: "month" })).toMatchObject({ ok: true });
+  expect(parseSalary("Salary", { amount: maxSalaryAmount + 1, period: "year" })).toEqual({ ok: false, message: expect.stringMatching(/^Salary must be at most /) });
+  expect(parseSalary("Salary", { amount: 12345678901234, period: "month" })).toMatchObject({ ok: false });
+});
+
+test("a period is told apart from anything else", () => {
+  expect(isSalaryPeriod("month")).toBe(true);
+  expect(isSalaryPeriod("week")).toBe(false);
+  expect(isSalaryPeriod(undefined)).toBe(false);
+});
+
+test("the period is one of the fixed salary periods", () => {
+  expect(salaryPeriods.values.map((entry) => entry.value)).toEqual(["year", "month"]);
+  expect(parseSalary("Salary", { amount: 1, period: "week" })).toEqual({ ok: false, message: "Salary must be per year or per month." });
+});
+
+test("the yearly value counts a month twelve times", () => {
+  expect(yearlySalary({ amount: 90000, period: "year" })).toBe(90000);
+  expect(yearlySalary({ amount: 7500, period: "month" })).toBe(90000);
+  expect(yearlySalary(null)).toBeNull();
+  expect(yearlySalary({ amount: "1", period: "month" })).toBeNull();
+  expect(yearlySalary({ amount: 1, period: "week" })).toBeNull();
+});

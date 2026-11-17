@@ -8,7 +8,7 @@ import { baseColumns } from "./columns.js";
 export { customFieldDefinitions } from "../custom-fields/table.js";
 export { changeRows, changes } from "../journal/tables.js";
 export { contactOrganizationLinks } from "../links/contact-organizations/table.js";
-export { contactKinds, locations, organizationKinds, roles, stages } from "../option-lists/parts.js";
+export { contactKinds, locations, organizationKinds, roles, stages, workModes } from "../option-lists/parts.js";
 export { mentions } from "../mentions/table.js";
 export { palette } from "../option-lists/palette.js";
 export { userListOptions, userLists } from "../option-lists/user-tables.js";
@@ -23,3 +23,5 @@ export const settings = pgTable(
 export const organizations = apiEntityParts.organizations.table;
 
 export const contacts = apiEntityParts.contacts.table;
+
+export const applications = apiEntityParts.applications.table;

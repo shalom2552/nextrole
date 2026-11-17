@@ -1,4 +1,4 @@
-import type { DeclaredFieldKind, FieldOfKind, RelatedRecord } from "@nextrole/shared";
+import { type DeclaredFieldKind, type FieldOfKind, parseSalary, type RelatedRecord, salaryPeriods } from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,6 +28,15 @@ export function TextCell({ value }: FieldCellProps<"text" | "longText">) {
 
 export function NumberCell({ value }: FieldCellProps<"number">) {
   return typeof value === "number" ? value.toLocaleString() : null;
+}
+
+export function SalaryCell({ field, value }: FieldCellProps<"salary">) {
+  const parsed = parseSalary(field.label, value);
+  if (!parsed.ok || !parsed.value) return null;
+  const { amount, period } = parsed.value;
+  const per = salaryPeriods.values.find((entry) => entry.value === period)?.label.toLowerCase();
+  const shown = `${amount.toLocaleString()} ${per}`;
+  return <span title={shown}>{shown}</span>;
 }
 
 export function DateCell({ field, value }: FieldCellProps<"date">) {

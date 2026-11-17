@@ -14,11 +14,12 @@ import { useSaveEntityField } from "./EntityInlineField";
 import { EntityRecordSkeleton, EntityRecordView } from "./EntityRecordView";
 import { listParent } from "./paths";
 import { useDeleteEntityAction } from "./use-delete-entity-action";
+import { useDuplicateEntityAction } from "./use-duplicate-entity-action";
 import { LoadError } from "../components/LoadError";
 
 export type Related = (record: EntityRecord) => ReactNode;
 
-export function EntityDetailPage({ type: builtIn, icon, related }: { type: EntityType; icon: LucideIcon; related?: Related }) {
+export function EntityDetailPage({ type: builtIn, icon, cards, related }: { type: EntityType; icon: LucideIcon; cards?: Related; related?: Related }) {
   const { type, fields } = useResolvedType(builtIn);
   const { id } = useParams({ strict: false }) as { id: string };
   const query = useEntity(type, id);
@@ -36,7 +37,7 @@ export function EntityDetailPage({ type: builtIn, icon, related }: { type: Entit
   }
   if (!record) return <EntityRecordSkeleton type={type} icon={icon} />;
 
-  return <RecordPage key={record.id} type={type} icon={icon} record={record} current={current} related={related} />;
+  return <RecordPage key={record.id} type={type} icon={icon} record={record} current={current} cards={cards} related={related} />;
 }
 
 function missingTitle(type: EntityType, error: Error) {
@@ -61,20 +62,22 @@ interface RecordPageProps {
   icon: LucideIcon;
   record: EntityRecord;
   current: boolean;
+  cards?: Related;
   related?: Related;
 }
 
-function RecordPage({ type, icon, record, current, related }: RecordPageProps) {
+function RecordPage({ type, icon, record, current, cards, related }: RecordPageProps) {
   const remove = useDeleteEntityAction(type, record);
+  const duplicate = useDuplicateEntityAction(type, record);
   const save = useSaveEntityField(type, record.id);
 
   return (
     <EntityRecordView
       type={type}
       icon={icon}
-      title={entityTitle(type, record.values)}
+      title={entityTitle(type, record)}
       values={record.values}
-      actions={[{ ...remove.action, inMenu: true }]}
+      actions={[...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
       fieldsPath={fieldsPagePath(type.slug)}
       onSave={save}
       recordId={record.id}
@@ -87,6 +90,7 @@ function RecordPage({ type, icon, record, current, related }: RecordPageProps) {
         </>
       }
     >
+      {cards?.(record)}
       {remove.confirm}
     </EntityRecordView>
   );

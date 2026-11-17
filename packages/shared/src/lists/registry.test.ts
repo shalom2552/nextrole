@@ -60,7 +60,14 @@ const sampleValues: Record<string, [unknown, unknown]> = {
   singleOption: [uuid(901), uuid(902)],
   multiOption: [[uuid(901)], [uuid(902), uuid(901)]],
   relation: [uuid(801), uuid(802)],
+  salary: [{ amount: 1, period: "year" }, { amount: 1, period: "month" }],
 };
+
+// Every kind is declared somewhere, built-in only kinds by the type that has them.
+test("the types cover every field kind", () => {
+  const kinds = entityTypes.flatMap((entityType) => resolveEntityType(entityType, customFields(entityType.slug)).fields.map((field) => field.kind));
+  expect(new Set(kinds)).toEqual(new Set(Object.keys(sampleValues)));
+});
 
 function sampleOf(field: ResolvedField, n: 0 | 1): unknown {
   const value = sampleValues[field.kind]?.[n];
@@ -86,8 +93,8 @@ describe.each(entityTypes)("$slug", (entityType) => {
     related: { [uuid(801)]: { id: uuid(801), title: "Dana" }, [uuid(802)]: { id: uuid(802), title: "Eli" } },
   }));
 
-  test("covers every field kind", () => {
-    expect(new Set(type.fields.map((field) => field.kind)).size).toBe(Object.keys(sampleValues).length);
+  test("has a sample of every field kind", () => {
+    for (const field of type.fields) expect(sampleValues, field.kind).toHaveProperty(field.kind);
   });
 
   test("every searchable key has text", () => {

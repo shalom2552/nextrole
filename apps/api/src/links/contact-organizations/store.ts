@@ -77,7 +77,7 @@ export function createContactOrganizationLinkStore(sides: Record<LinkSideName, E
     const records = await store.getMany(db, [...new Set(ids)]);
     const subtitleOf = await subtitles(db, store, records);
     return new Map(
-      records.map((record) => [record.id, { id: record.id, title: entityTitle(store.type, record.values), subtitle: subtitleOf.get(record.id) ?? null }]),
+      records.map((record) => [record.id, { id: record.id, title: entityTitle(store.type, record), subtitle: subtitleOf.get(record.id) ?? null }]),
     );
   }
 

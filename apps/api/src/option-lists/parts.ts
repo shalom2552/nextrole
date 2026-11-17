@@ -1,16 +1,28 @@
-import { contactKindsList, locationsList, type OptionListParts, optionLists, organizationKindsList, rolesList, stagesList } from "@nextrole/shared";
+import {
+  contactKindsList,
+  initialOption,
+  locationsList,
+  type OptionListDefinition,
+  type OptionListParts,
+  optionLists,
+  organizationKindsList,
+  rolesList,
+  stagesList,
+  workModesList,
+} from "@nextrole/shared";
 import { and, asc, eq, inArray, type SQL } from "drizzle-orm";
-import type { JournalTx } from "../journal/journal.js";
+import type { JournalReader, JournalTx } from "../journal/journal.js";
 import type { OptionListRegistration, OptionTable } from "./store.js";
 import { userListOptions } from "./user-tables.js";
 import { palette } from "./palette.js";
-import { optionListTable } from "./table.js";
+import { optionListTable, optionOf } from "./table.js";
 
 export const organizationKinds = optionListTable(organizationKindsList, palette);
 export const contactKinds = optionListTable(contactKindsList, palette);
 export const locations = optionListTable(locationsList, palette);
 export const roles = optionListTable(rolesList, palette);
 export const stages = optionListTable(stagesList, palette);
+export const workModes = optionListTable(workModesList, palette);
 
 export interface ApiOptionListPart {
   table: OptionTable;
@@ -27,6 +39,7 @@ export const apiOptionListParts: OptionListParts<ApiOptionListPart> = {
   locations: { table: locations },
   roles: { table: roles },
   stages: { table: stages },
+  "work-modes": { table: workModes },
 };
 
 export const optionListRegistrations: readonly OptionListRegistration[] = optionLists.map((definition) => ({
@@ -61,4 +74,13 @@ export async function holdOptions(tx: JournalTx, lists: Lists, ref: string, ids:
     .orderBy(asc(table.id))
     .for("key share");
   return found.length === new Set(ids).size;
+}
+
+// The option a required field starts on when a create leaves it empty (see `initial` on the list).
+export async function startingOption(db: JournalReader, lists: Lists, definition: OptionListDefinition): Promise<string | undefined> {
+  const rows = (await db.select().from(builtInOptions(lists, definition.slug))) as Record<string, unknown>[];
+  return initialOption(
+    definition,
+    rows.map((row) => optionOf(definition, row)),
+  )?.id;
 }

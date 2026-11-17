@@ -12,14 +12,18 @@ export type FieldKind =
   | "phone"
   | "singleOption"
   | "multiOption"
-  | "relation";
+  | "relation"
+  | "salary";
 
 export type DateRole = "start" | "end" | "due";
 
+// `required` fields are never empty (the title always is one): a create that leaves one empty is refused unless its
+// list starts records on an option (`initial`), and an update cannot clear it.
 interface FieldBase<Key extends string> {
   key: Key;
   label: string;
   placeholder?: string;
+  required?: true;
 }
 
 type OptionFieldKind = "singleOption" | "multiOption";
@@ -36,8 +40,8 @@ interface NoKindSettings {
 
 type SettingsFor<Allowed> = Omit<NoKindSettings, keyof Allowed> & Allowed;
 
-// A relation field points at records of one type (`target` is an entity slug) and is custom only: `defineEntityType`
-// refuses it, since a built-in relation would need columns and a delete rule of its own.
+// A relation field points at records of one type (`target` is an entity slug). A built-in one holds a single record
+// (see defineEntityType); several would need a link table.
 // Built-in fields name a built-in list (`List` = OptionListSlug, see defineEntityType); custom ones may name a user list.
 export type FieldDefinition<Key extends string = string, List extends OptionListRef = OptionListRef> =
   | (FieldBase<Key> & SettingsFor<{ kind: "date"; role?: DateRole; time?: boolean }>)
@@ -47,6 +51,10 @@ export type FieldDefinition<Key extends string = string, List extends OptionList
   | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean }>)
   | (FieldBase<Key> &
       SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation"> }>);
+
+type BuiltInField<Key extends string> =
+  | Exclude<FieldDefinition<Key, OptionListSlug>, { kind: "relation" }>
+  | (FieldDefinition<Key, OptionListSlug> & { kind: "relation"; several: false });
 
 // The kinds a field can be declared with; every per-kind part covers exactly these.
 export type DeclaredFieldKind = FieldDefinition["kind"];
@@ -70,6 +78,7 @@ export interface RecordPagePlacement<Key extends string = string> {
   notes?: Key;
 }
 
+// `duplicate` lets a record be copied into a new one; the fields in `reset` take their create default instead.
 export interface EntityType<Slug extends string = string, Key extends string = string> {
   slug: Slug;
   labels: EntityLabels;
@@ -78,12 +87,21 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   searchable: readonly NoInfer<Key>[];
   recordPage: RecordPagePlacement<NoInfer<Key>>;
   capabilities: EntityCapabilities;
+  duplicate?: { reset: readonly NoInfer<Key>[] };
 }
 
 export function defineEntityType<const Slug extends string, const Key extends string>(
-  type: EntityType<Slug, Key> & { fields: readonly Exclude<FieldDefinition<Key, OptionListSlug>, { kind: "relation" }>[] },
+  type: EntityType<Slug, Key> & { fields: readonly BuiltInField<Key>[] },
 ): EntityType<Slug, Key> {
   return type;
+}
+
+export function titleFieldOf(type: EntityType): FieldDefinition | undefined {
+  return type.fields.find((field) => field.key === type.titleField);
+}
+
+export function isRequiredField(type: EntityType, field: FieldDefinition): boolean {
+  return field.required === true || field.key === type.titleField;
 }
 
 export type EntitySlugOf<Types extends readonly EntityType[]> = Types[number]["slug"];

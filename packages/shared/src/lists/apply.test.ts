@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { organizationType } from "../entities/organizations.js";
+import { defineEntityType } from "../entity-types.js";
 import { type CustomFieldDefinition, resolveEntityType } from "../fields/custom-fields.js";
 import type { EntityRecord } from "../fields/entity-values.js";
 import type { Option } from "../option-lists/definition.js";
@@ -154,4 +155,48 @@ test("resolve drops an ungroupable group and unknown or columnless columns", () 
 test("resolve returns the same state when nothing is dropped", () => {
   const clean = state({ sort: { field: "score", direction: "desc" }, columns: ["kind"] });
   expect(resolveListState(clean, fields, context)).toBe(clean);
+});
+
+const jobs = resolveEntityType(
+  defineEntityType({
+    slug: "jobs",
+    labels: { singular: "Job", plural: "Jobs" },
+    titleField: "name",
+    fields: [
+      { key: "name", label: "Name", kind: "text" },
+      { key: "salary", label: "Salary", kind: "salary" },
+    ],
+    searchable: ["name"],
+    recordPage: { facts: [] },
+    capabilities: { taggable: true, linkable: true, inNav: true },
+  }),
+  [],
+);
+const jobFields = listFieldsOf(jobs);
+const jobNames = (records: readonly EntityRecord[], patch: Partial<ListState>) =>
+  applyListState(records, { ...defaultListState(jobs), ...patch }, jobFields, context).records.map((found) => found.values.name);
+
+test("a salary sorts by its yearly value, empties last both ways", () => {
+  const records = [
+    record("Empty B"),
+    record("Monthly 10k", { salary: { amount: 10000, period: "month" } }),
+    record("Empty A", { salary: null }),
+    record("Yearly 100k", { salary: { amount: 100000, period: "year" } }),
+    record("Monthly 5k", { salary: { amount: 5000, period: "month" } }),
+  ];
+  const by = (direction: SortDirection) => jobNames(records, { sort: { field: "salary", direction } });
+  expect(by("asc")).toEqual(["Monthly 5k", "Yearly 100k", "Monthly 10k", "Empty A", "Empty B"]);
+  expect(by("desc")).toEqual(["Monthly 10k", "Yearly 100k", "Monthly 5k", "Empty A", "Empty B"]);
+});
+
+test("a salary filter compares the yearly value", () => {
+  const records = [
+    record("Monthly 10k", { salary: { amount: 10000, period: "month" } }),
+    record("Yearly 100k", { salary: { amount: 100000, period: "year" } }),
+    record("Empty"),
+  ];
+  const over = (value: number) => jobNames(records, { filters: [{ field: "salary", type: "number", op: "gt", value }] });
+  expect(over(110000)).toEqual(["Monthly 10k"]);
+  expect(over(50000)).toEqual(["Monthly 10k", "Yearly 100k"]);
+  expect(jobNames(records, { filters: [{ field: "salary", type: "number", op: "eq", value: 120000 }] })).toEqual(["Monthly 10k"]);
 });

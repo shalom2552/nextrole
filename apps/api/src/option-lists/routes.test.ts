@@ -3,17 +3,29 @@ import { asc, eq, sql } from "drizzle-orm";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { baseColumns } from "../db/columns.js";
-import { contactKinds, contactOrganizationLinks, contacts, customFieldDefinitions, locations, organizationKinds, organizations, roles, stages } from "../db/schema.js";
+import {
+  applications,
+  contactKinds,
+  contactOrganizationLinks,
+  contacts,
+  customFieldDefinitions,
+  locations,
+  organizationKinds,
+  organizations,
+  roles,
+  stages,
+  workModes as seededWorkModes,
+} from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
 import { optionListTable } from "./table.js";
 import { palette } from "./palette.js";
 
 const workModes = defineOptionList({
-  slug: "work-modes",
-  title: "Work modes",
+  slug: "desk-modes",
+  title: "Desk modes",
   hint: "",
-  labels: { singular: "Work mode", plural: "Work modes" },
+  labels: { singular: "Desk mode", plural: "Desk modes" },
   color: "palette",
   extras: defineSettings({ onSite: { kind: "boolean", label: "On site", default: false } }),
 });
@@ -49,7 +61,9 @@ beforeEach(async () => {
     await tx.delete(contactKinds);
     await tx.update(contactOrganizationLinks).set({ roleId: null });
     await tx.delete(roles);
+    await tx.delete(applications);
     await tx.delete(stages);
+    await tx.delete(seededWorkModes);
     await tx.delete(palette);
     await tx.insert(palette).values(seededPalette.map(({ id, name, position, color }) => ({ id, name, position, color })));
   });
@@ -74,7 +88,7 @@ function add(slug: string, name: string) {
 }
 
 async function addMode(name: string): Promise<Option> {
-  return (await add("work-modes", name)).json().data;
+  return (await add("desk-modes", name)).json().data;
 }
 
 function color(name: string): Option {
@@ -131,20 +145,20 @@ test("a save is named by what it deletes, else by the one thing it changed, else
   const office = await addMode("Office");
   const hybrid = await addMode("Hybrid");
 
-  const renamed = await save("work-modes", [{ ...remote, name: "Away" }, office, hybrid]);
+  const renamed = await save("desk-modes", [{ ...remote, name: "Away" }, office, hybrid]);
   expect(renamed.json().change.label).toMatch(/^“Remote” renamed .*“Away”/);
-  const onSite = await save("work-modes", [{ ...remote, name: "Away" }, { ...office, extras: { onSite: true } }, hybrid]);
+  const onSite = await save("desk-modes", [{ ...remote, name: "Away" }, { ...office, extras: { onSite: true } }, hybrid]);
   expect(onSite.json().change.label).toMatch(/^On site of “Office”/);
-  const reordered = await save("work-modes", [hybrid, { ...remote, name: "Away" }, { ...office, extras: { onSite: true } }]);
-  expect(reordered.json().change.label).toMatch(/Work modes.* reordered/);
-  const both = await save("work-modes", [hybrid, { ...remote, name: "Gone" }, { ...office, extras: { onSite: false } }]);
-  expect(both.json().change.label).toMatch(/Work modes.* edited/);
+  const reordered = await save("desk-modes", [hybrid, { ...remote, name: "Away" }, { ...office, extras: { onSite: true } }]);
+  expect(reordered.json().change.label).toMatch(/Desk modes.* reordered/);
+  const both = await save("desk-modes", [hybrid, { ...remote, name: "Gone" }, { ...office, extras: { onSite: false } }]);
+  expect(both.json().change.label).toMatch(/Desk modes.* edited/);
 
-  const one = await save("work-modes", [{ ...remote, name: "Gone" }, { ...office, extras: { onSite: false } }], { deleted: [hybrid.id] });
-  expect(one.json().change.label).toMatch(/^Work mode “Hybrid”.* deleted/);
+  const one = await save("desk-modes", [{ ...remote, name: "Gone" }, { ...office, extras: { onSite: false } }], { deleted: [hybrid.id] });
+  expect(one.json().change.label).toMatch(/^Desk mode “Hybrid”.* deleted/);
 
-  const two = await save("work-modes", [], { deleted: [remote.id, office.id] });
-  expect(two.json().change.label).toMatch(/^2 work modes .*deleted/);
+  const two = await save("desk-modes", [], { deleted: [remote.id, office.id] });
+  expect(two.json().change.label).toMatch(/^2 desk modes .*deleted/);
 });
 
 test("two options can swap names in one save", async () => {
@@ -181,20 +195,20 @@ test("a save that leaves out an option added since is refused", async () => {
   const remote = await addMode("Remote");
   await addMode("Office");
 
-  const response = await save("work-modes", [remote]);
+  const response = await save("desk-modes", [remote]);
 
   expect(response.statusCode).toBe(409);
-  expect(response.json()).toEqual({ message: "Some work modes were added since this list was loaded. Reload and try again." });
-  expect((await list("work-modes")).map((option) => option.name)).toEqual(["Remote", "Office"]);
+  expect(response.json()).toEqual({ message: "Some desk modes were added since this list was loaded. Reload and try again." });
+  expect((await list("desk-modes")).map((option) => option.name)).toEqual(["Remote", "Office"]);
 });
 
 test("a quick-add appends the option with the next Palette color and default extras", async () => {
-  const response = await add("work-modes", " Remote ");
+  const response = await add("desk-modes", " Remote ");
 
   expect(response.statusCode).toBe(200);
   expect(response.json()).toMatchObject({
     data: { name: "Remote", color: color("Gray").id, position: 0, extras: { onSite: false } },
-    change: { label: expect.stringMatching(/^“Remote” added .*Work modes/) },
+    change: { label: expect.stringMatching(/^“Remote” added .*Desk modes/) },
   });
   expect(await addMode("Office")).toMatchObject({ color: color("Red").id, position: 1 });
 });
@@ -202,10 +216,10 @@ test("a quick-add appends the option with the next Palette color and default ext
 test("a quick-add of an existing name is refused, ignoring case", async () => {
   await addMode("Remote");
 
-  const response = await add("work-modes", "remote");
+  const response = await add("desk-modes", "remote");
 
   expect(response.statusCode).toBe(409);
-  expect(response.json()).toEqual({ message: 'A work mode named “remote” exists.' });
+  expect(response.json()).toEqual({ message: 'A desk mode named “remote” exists.' });
 });
 
 test("usages count the records that use an option", async () => {
@@ -213,7 +227,7 @@ test("usages count the records that use an option", async () => {
   await addJob("A", remote.id);
   await addJob("B", remote.id);
 
-  const response = await testApp.app.inject({ method: "GET", url: `/api/option-lists/work-modes/${remote.id}/usages` });
+  const response = await testApp.app.inject({ method: "GET", url: `/api/option-lists/desk-modes/${remote.id}/usages` });
 
   expect(response.json()).toEqual({ count: 2, clearable: true });
 });
@@ -223,11 +237,11 @@ test("deleting an option in use needs a replacement, which takes its records", a
   const office = await addMode("Office");
   await addJob("A", remote.id);
 
-  const refused = await save("work-modes", [office], { deleted: [remote.id] });
+  const refused = await save("desk-modes", [office], { deleted: [remote.id] });
   expect(refused.statusCode).toBe(409);
-  expect(refused.json()).toEqual({ message: 'Work mode “Remote” is used by 1 record. Choose what replaces it.' });
+  expect(refused.json()).toEqual({ message: 'Desk mode “Remote” is used by 1 record. Choose what replaces it.' });
 
-  const response = await save("work-modes", [office], { deleted: [remote.id], replacements: { [remote.id]: office.id } });
+  const response = await save("desk-modes", [office], { deleted: [remote.id], replacements: { [remote.id]: office.id } });
   expect(response.statusCode).toBe(200);
   expect(response.json().data.map((option: Option) => option.name)).toEqual(["Office"]);
   expect(await testApp.database.db.select({ title: jobs.title, modeId: jobs.modeId }).from(jobs).orderBy(asc(jobs.title))).toEqual([
@@ -245,13 +259,13 @@ test("deleting a Palette color in use recolors its options", async () => {
   });
 
   expect(response.statusCode).toBe(200);
-  expect(await list("work-modes")).toEqual([{ ...remote, color: color("Blue").id }]);
+  expect(await list("desk-modes")).toEqual([{ ...remote, color: color("Blue").id }]);
 });
 
 test("a list option must use a color that is in the Palette", async () => {
   const remote = await addMode("Remote");
 
-  const response = await save("work-modes", [{ ...remote, color: "0190a1b2-0000-7000-8000-000000000001" }]);
+  const response = await save("desk-modes", [{ ...remote, color: "0190a1b2-0000-7000-8000-000000000001" }]);
 
   expect(response.statusCode).toBe(409);
   expect(response.json()).toEqual({ message: "A color was deleted from the Palette since this list was loaded. Reload and try again." });
@@ -328,7 +342,7 @@ test("deleting an option in use can clear it from its records instead", async ()
   await addJob("A", remote.id);
   await addJob("B", office.id);
 
-  const response = await save("work-modes", [office], { deleted: [remote.id], cleared: [remote.id] });
+  const response = await save("desk-modes", [office], { deleted: [remote.id], cleared: [remote.id] });
 
   expect(response.statusCode).toBe(200);
   expect(await testApp.database.db.select({ title: jobs.title, modeId: jobs.modeId }).from(jobs).orderBy(asc(jobs.title))).toEqual([
@@ -345,10 +359,10 @@ test("a cleared option must be deleted and not replaced", async () => {
   const remote = await addMode("Remote");
   const office = await addMode("Office");
 
-  const kept = await save("work-modes", [remote, office], { cleared: [remote.id] });
+  const kept = await save("desk-modes", [remote, office], { cleared: [remote.id] });
   expect(kept.statusCode).toBe(400);
 
-  const both = await save("work-modes", [office], { deleted: [remote.id], cleared: [remote.id], replacements: { [remote.id]: office.id } });
+  const both = await save("desk-modes", [office], { deleted: [remote.id], cleared: [remote.id], replacements: { [remote.id]: office.id } });
   expect(both.statusCode).toBe(400);
 });
 
@@ -378,27 +392,27 @@ test("clearing drops the option from custom values, single and multi, and undo r
 });
 
 test("a quick-add without a name is refused and adds nothing", async () => {
-  const response = await add("work-modes", "  ");
+  const response = await add("desk-modes", "  ");
 
   expect(response.statusCode).toBe(400);
   expect(response.json().message).toEqual(expect.any(String));
-  expect(await list("work-modes")).toEqual([]);
+  expect(await list("desk-modes")).toEqual([]);
 });
 
 test("usages of an id that is not an option id, or on an unknown list, are not found", async () => {
   const usages = (slug: string, id: string) => testApp.app.inject({ method: "GET", url: `/api/option-lists/${slug}/${id}/usages` });
 
-  expect((await usages("work-modes", "nope")).statusCode).toBe(404);
+  expect((await usages("desk-modes", "nope")).statusCode).toBe(404);
   expect((await usages("moods", "0190a1b2-0000-7000-8000-000000000001")).statusCode).toBe(404);
 });
 
 test("a quick-add with an empty Palette is refused", async () => {
   await withoutJournal(testApp.database.db, (tx) => tx.delete(palette));
 
-  const response = await add("work-modes", "Remote");
+  const response = await add("desk-modes", "Remote");
 
   expect(response.statusCode).toBe(409);
-  expect(await list("work-modes")).toEqual([]);
+  expect(await list("desk-modes")).toEqual([]);
 });
 
 test("a Palette color can't be cleared from options, since every option needs one", async () => {
@@ -420,21 +434,21 @@ test("a save picking a Palette color deleted meanwhile is refused, not a server 
   const response = await whileHeld(
     testApp.database.db,
     (tx) => tx.delete(palette).where(eq(palette.id, last.id)),
-    () => save("work-modes", [{ name: "Remote", color: last.id, extras: { onSite: false } }]),
+    () => save("desk-modes", [{ name: "Remote", color: last.id, extras: { onSite: false } }]),
   );
 
   expect(response.statusCode).toBe(409);
-  expect(await list("work-modes")).toEqual([]);
+  expect(await list("desk-modes")).toEqual([]);
 });
 
 test("a list save waits for a Palette save that recolors its options instead of deadlocking with it", async () => {
   const [first, second] = seededPalette as [Option, Option];
-  const remote = (await add("work-modes", "Remote")).json().data as Option;
+  const remote = (await add("desk-modes", "Remote")).json().data as Option;
 
   const response = await whileHeld(
     testApp.database.db,
     (tx) => tx.select().from(palette).for("update"),
-    () => save("work-modes", [{ ...remote, name: "Hybrid", color: second.id }]),
+    () => save("desk-modes", [{ ...remote, name: "Hybrid", color: second.id }]),
     (tx) => tx.update(modes).set({ color: first.id }).where(eq(modes.id, remote.id)),
   );
 
@@ -453,7 +467,7 @@ test("a quick-add while a Palette save holds a color waits its turn instead of d
       await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
       await tx.select().from(palette).where(eq(palette.id, ids[0] as string)).for("update");
     },
-    () => add("work-modes", "Remote"),
+    () => add("desk-modes", "Remote"),
     (tx) => tx.select().from(palette).where(eq(palette.id, ids.at(-1) as string)).for("update"),
   );
 
@@ -461,7 +475,7 @@ test("a quick-add while a Palette save holds a color waits its turn instead of d
 });
 
 test("a NUL in an option name is dropped", async () => {
-  const response = await add("work-modes", `Re${String.fromCharCode(0)}mote`);
+  const response = await add("desk-modes", `Re${String.fromCharCode(0)}mote`);
 
   expect(response.statusCode, response.body).toBe(200);
   expect(response.json().data.name).toBe("Remote");

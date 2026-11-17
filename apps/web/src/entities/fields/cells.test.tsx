@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { fakeOptionListsApi, testId, testPalette } from "../../option-lists/fake-api";
-import { CheckboxCell, OptionCell } from "./cells";
+import { CheckboxCell, OptionCell, SalaryCell } from "./cells";
 
 const kind: Option = { id: testId(10), name: "Employer", position: 0, color: testPalette[0]?.id as string, extras: {} };
 const field = { key: "kind", label: "Kind", kind: "singleOption", list: "organization-kinds" } as const;
@@ -75,4 +75,18 @@ test("a set option whose list failed to load says so, not an empty cell", async 
   renderCellWith(async () => Response.json({ message: "Down." }, { status: 500 }));
   await waitFor(() => expect(document.querySelector("[aria-busy=true]")).toBeNull());
   expect(document.body.textContent).not.toBe("");
+});
+
+const salary = { key: "salary", label: "Salary", kind: "salary" } as const;
+
+test("a salary shows its amount and its period", () => {
+  render(<SalaryCell field={salary} value={{ amount: 85000, period: "year" }} />);
+
+  expect(document.body.textContent).toMatch(/85,000.*year/);
+});
+
+test("an empty salary shows nothing", () => {
+  render(<SalaryCell field={salary} value={null} />);
+
+  expect(document.body.textContent).toBe("");
 });

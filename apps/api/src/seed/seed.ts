@@ -1,4 +1,6 @@
 // Dev seed: fills an empty database with made-up data through the running api, so validation and the change journal run as for any user write.
+import type { SalaryPeriod } from "@nextrole/shared";
+
 const base = process.env.SEED_API_URL ?? "http://api:3000";
 
 type Json = Record<string, unknown>;
@@ -98,6 +100,30 @@ const links: [number, number, string][] = [
   [18, 2, "Recruiter"], [19, 7, "Engineer"], [1, 6, "Founder"], [15, 10, "Team lead"],
 ];
 
+// organization index, role (null: left blank), Stage, location, work mode, salary (amount and period, or none)
+const applications: [number, string | null, string, string | null, string | null, [number, SalaryPeriod] | null][] = [
+  [0, "Senior Backend Engineer", "Interviewing", "New York", "Hybrid", [165000, "year"]],
+  [1, "Staff Engineer", "Offer", "Toronto", "Remote", [210000, "year"]],
+  [1, "Engineering Manager", "Applied", "Toronto", "Onsite", null],
+  [2, "Data Engineer", "Screening", "Amsterdam", "Hybrid", [6800, "month"]],
+  [4, "Platform Engineer", "Rejected", "Berlin", "Onsite", [7200, "month"]],
+  [5, "Frontend Engineer", "Wishlist", "Remote", "Remote", null],
+  [6, "Robotics Software Engineer", "Applied", "New York", "Onsite", [150000, "year"]],
+  [7, "Senior Full Stack Engineer", "Accepted", "Remote", "Remote", [175000, "year"]],
+  [11, "Payments Engineer", "Interviewing", "New York", "Hybrid", [14000, "month"]],
+  [11, null, "Wishlist", null, null, null],
+  [12, "Backend Engineer", "Ghosted", "Toronto", "Hybrid", null],
+  [13, "Site Reliability Engineer", "Withdrawn", "Berlin", "Remote", [95000, "year"]],
+  [0, "Tech Lead", "Declined", "New York", "Onsite", [190000, "year"]],
+  [2, "Analytics Engineer", "Wishlist", "Amsterdam", null, null],
+  [4, "Developer Advocate", "Screening", "Berlin", "Remote", [5900, "month"]],
+  [6, "Embedded Engineer", "Rejected", null, "Onsite", null],
+  [7, "Security Engineer", "Applied", "Remote", "Remote", [160000, "year"]],
+  [12, "Mobile Engineer", "Offer", "Toronto", "Hybrid", [11500, "month"]],
+  [13, "Infrastructure Engineer", "Interviewing", "Berlin", "Hybrid", [120000, "year"]],
+  [5, "Design Engineer with an unusually long title for testing how rows wrap on a phone", "Applied", "London", "Remote", [8000, "month"]],
+];
+
 const paragraph = (...content: Json[]) => ({ type: "paragraph", content });
 const text = (value: string) => ({ type: "text", text: value });
 const mention = (type: "contacts" | "organizations", id: string, label: string) => ({
@@ -107,7 +133,7 @@ const mention = (type: "contacts" | "organizations", id: string, label: string) 
 const note = (...paragraphs: Json[]) => ({ type: "doc", content: paragraphs });
 
 async function main() {
-  for (const slug of ["organizations", "contacts"]) {
+  for (const slug of ["organizations", "contacts", "applications"]) {
     const rows = await call<unknown[]>("GET", `/api/entities/${slug}`);
     if (rows.length > 0) throw new Error(`Refusing to seed: ${slug} already has records.`);
   }
@@ -253,9 +279,28 @@ async function main() {
     });
   }
 
+  const stages = await optionIds("stages", []);
+  const workModes = await optionIds("work-modes", []);
+  const applicationIds: string[] = [];
+  for (const [index, [organization, role, stage, location, workMode, salary]] of applications.entries()) {
+    const slug = organizations[organization]?.[3] as string;
+    const values: Json = {
+      organization: orgIds[organization],
+      ...(role !== null && { role }),
+      stage: pick(stages, stage),
+      ...(location !== null && { location: pick(locations, location) }),
+      ...(workMode !== null && { workMode: pick(workModes, workMode) }),
+      ...(salary !== null && { salary: { amount: salary[0], period: salary[1] } }),
+      ...(index % 3 !== 2 && { posting: `https://careers.${slug}.example.com/jobs/${1000 + index}` }),
+    };
+    applicationIds.push((await written<Record_>("POST", "/api/entities/applications", values)).id);
+  }
+
   const c = (i: number) => mention("contacts", contactIds[i] as string, contacts[i]?.[0] as string);
   const o = (i: number) => mention("organizations", orgIds[i] as string, organizations[i]?.[0] as string);
   const notes: [type: string, id: string, doc: Json][] = [
+    ["applications", applicationIds[0] as string, note(paragraph(text("Referred by "), c(1), text(". Second round is a system design call.")))],
+    ["applications", applicationIds[8] as string, note(paragraph(text("Asked "), c(16), text(" about the team before the onsite.")))],
     ["organizations", orgIds[3] as string, note(paragraph(text("Agency run by "), c(0), text(". Placed two friends last year. Also works with "), o(8), text(".")))],
     ["organizations", orgIds[0] as string, note(paragraph(text("Small team, fast process. "), c(1), text(" runs hiring and answers within a day.")))],
     ["contacts", contactIds[0] as string, note(paragraph(text("Met at a meetup. Sends roles from "), o(3), text(" and "), o(5), text(".")))],
@@ -279,7 +324,7 @@ async function main() {
   ];
   for (const [entityType, name, state] of views) await written("POST", "/api/views", { entityType, name, state });
 
-  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${links.length} links, ${notes.length} notes, ${Object.keys(orgFields).length + Object.keys(contactFields).length} custom fields, ${views.length} views.`);
+  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${notes.length} notes, ${Object.keys(orgFields).length + Object.keys(contactFields).length} custom fields, ${views.length} views.`);
 }
 
 main().catch((error) => {

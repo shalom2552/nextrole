@@ -88,7 +88,7 @@ test("typing asks the server and shows only its matches", async () => {
 
   await waitFor(() => expect(within(list).queryByRole("option", { name: /Acme/ })).toBeNull());
   expect(within(list).getByRole("option", { name: /Globex/ })).toBeDefined();
-  expect(api.fetch).toHaveBeenCalledWith("/api/search?q=glob&types=organizations", expect.anything());
+  expect(api.fetch).toHaveBeenCalledWith("/api/search?q=glob&types=organizations&limit=20&offset=0", expect.anything());
 });
 
 test("a new title is offered as a Create row last, which hands the title over", async () => {

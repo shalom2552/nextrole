@@ -8,12 +8,13 @@ interface SearchParams {
   q?: string;
   types?: string;
   limit?: string;
+  offset?: string;
 }
 
 export function searchRoutes(db: Db, store: SearchStore) {
   return async (app: FastifyInstance) => {
-    app.get<{ Querystring: SearchParams }>("/api/search", { schema: queryOf("q", "types", "limit") }, async (request, reply) => {
-      const { q = "", types = "", limit } = request.query;
+    app.get<{ Querystring: SearchParams }>("/api/search", { schema: queryOf("q", "types", "limit", "offset") }, async (request, reply) => {
+      const { q = "", types = "", limit, offset = "0" } = request.query;
 
       const named = types
         .split(",")
@@ -26,11 +27,13 @@ export function searchRoutes(db: Db, store: SearchStore) {
       if (count < 1) {
         return reply.code(400).send({ message: "limit must be a whole number from 1." });
       }
+      if (!/^\d+$/.test(offset)) return reply.code(400).send({ message: "offset must be a whole number from 0." });
 
       return store.search(db, {
         term: cleanText(q),
         types: named.length > 0 ? named : store.types,
         limit: Math.min(count, maxLimit),
+        offset: Math.min(Number(offset), Number.MAX_SAFE_INTEGER),
       });
     });
   };

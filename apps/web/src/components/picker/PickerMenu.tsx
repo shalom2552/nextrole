@@ -1,5 +1,5 @@
 import { Command as CommandPrimitive } from "cmdk";
-import { type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
+import { ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
@@ -81,6 +81,16 @@ export function PickerRetry({ touch, onRetry }: { touch: boolean; onRetry: () =>
     <CommandItem forceMount value="retry" onSelect={onRetry} className={pickerItem(touch)}>
       <RotateCwIcon className="size-icon opacity-menu-icon" />
       <span className="min-w-0 truncate">Retry</span>
+    </CommandItem>
+  );
+}
+
+// The list holds a page of choices at a time; this fetches the next onto its end and keeps the menu open.
+export function PickerMore({ touch, loading, onMore }: { touch: boolean; loading: boolean; onMore: () => void }) {
+  return (
+    <CommandItem forceMount value="more" onSelect={onMore} aria-disabled={loading || undefined} className={pickerItem(touch)}>
+      <ChevronsDownIcon className="size-icon opacity-menu-icon" />
+      <span className="min-w-0 truncate">{loading ? "Loading…" : "Show more"}</span>
     </CommandItem>
   );
 }

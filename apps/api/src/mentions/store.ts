@@ -16,7 +16,7 @@ export function createMentionStore(entities: readonly EntityStore[]): MentionSto
       for (const store of entities) {
         const ids = rows.filter((row) => row.fromType === store.type.slug).map((row) => row.fromId);
         for (const record of await store.getMany(db, ids)) {
-          found.push({ type: store.type.slug, id: record.id, title: entityTitle(store.type, record.values) });
+          found.push({ type: store.type.slug, id: record.id, title: entityTitle(store.type, record) });
         }
       }
       return found.sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()) || a.id.localeCompare(b.id));

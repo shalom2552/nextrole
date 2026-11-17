@@ -1,7 +1,7 @@
-import type { Option, OptionListDefinition } from "@nextrole/shared";
+import { type Option, type OptionListDefinition, optionGroups } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { useState } from "react";
-import { CommandItem } from "@/components/ui/command";
+import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { showErrorToast } from "../undo/undo";
 import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
@@ -35,6 +35,8 @@ interface PickerBase {
 
 interface SinglePickerProps extends PickerBase {
   multiple?: false;
+  // Never empty once saved, so None is no choice.
+  required?: boolean;
   value: string | null;
   onChange: (value: string | null) => void;
 }
@@ -104,6 +106,10 @@ export function OptionPicker(props: OptionPickerProps) {
   );
 }
 
+// A heading over each group's rows (a Stage's category), set as a menu's note so the rows keep their own edges.
+const groupLook =
+  "p-0 **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:pt-picker-item-y **:[[cmdk-group-heading]]:pb-0 **:[[cmdk-group-heading]]:text-menu-note **:[[cmdk-group-heading]]:text-faint";
+
 type PickerMenuProps = OptionPickerProps & {
   options: Option[];
   list: ReturnType<typeof useOptionList>;
@@ -125,6 +131,20 @@ function PickerMenu(props: PickerMenuProps) {
   const known = list.data !== undefined;
   const failure = loadFailure(list);
   const canCreate = known && typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
+  const groups = optionGroups(definition, options);
+
+  const optionItem = (option: Option) => (
+    <CommandItem
+      key={option.id}
+      value={option.id}
+      keywords={[option.name]}
+      data-checked={selected.includes(option.id)}
+      onSelect={() => choose(option.id)}
+      className={item}
+    >
+      <span className="min-w-0 truncate">{option.name}</span>
+    </CommandItem>
+  );
 
   function choose(id: string | null) {
     if (props.multiple) {
@@ -152,7 +172,8 @@ function PickerMenu(props: PickerMenuProps) {
   }
 
   return (
-    <PickerCommand filter={matchesName}>
+    // Opens on the current choice, scrolled to it, so a long list's later value (a closed Stage) is in view.
+    <PickerCommand filter={matchesName} defaultValue={props.multiple ? undefined : (props.value ?? undefined)}>
       <PickerSearch
         value={search}
         onValueChange={setSearch}
@@ -166,23 +187,20 @@ function PickerMenu(props: PickerMenuProps) {
         {known && !canCreate && <PickerEmpty />}
         {!known && !failure && <PickerLoading label="Loading…" />}
         {failure && <PickerRetry touch={touch} onRetry={() => void list.refetch()} />}
-        {!props.multiple && search === "" && (
+        {!props.multiple && !props.required && search === "" && (
           <CommandItem value="none" data-checked={props.value === null} onSelect={() => choose(null)} className={item}>
             <span className="min-w-0 truncate text-faint">None</span>
           </CommandItem>
         )}
-        {options.map((option) => (
-          <CommandItem
-            key={option.id}
-            value={option.id}
-            keywords={[option.name]}
-            data-checked={selected.includes(option.id)}
-            onSelect={() => choose(option.id)}
-            className={item}
-          >
-            <span className="min-w-0 truncate">{option.name}</span>
-          </CommandItem>
-        ))}
+        {groups
+          ? groups
+              .filter((group) => group.options.length > 0)
+              .map((group) => (
+                <CommandGroup key={group.value} heading={group.label} className={groupLook}>
+                  {group.options.map(optionItem)}
+                </CommandGroup>
+              ))
+          : options.map(optionItem)}
         {canCreate && <PickerCreateItem label={`Create “${typed}”`} touch={touch} disabled={addOption.isPending} onSelect={create} />}
       </PickerList>
       <PickerFooterAction label="Edit list" icon={SlidersHorizontalIcon} touch={touch} onSelect={edit} />

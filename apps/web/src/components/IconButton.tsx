@@ -11,19 +11,20 @@ type IconButtonProps = Omit<ComponentProps<typeof Button>, "children" | "aria-la
   tooltip?: string;
   icon: LucideIcon;
   to?: string;
+  search?: Record<string, string>;
   tone?: "muted" | "default";
   // Drawn after the icon: a count, or a dot that says the control holds a setting. Part of the one button, so focus
   // stays on it as the badge comes and goes.
   badge?: ReactNode;
 };
 
-export function IconButton({ label, tooltip = label, icon: Icon, to, tone = "muted", badge, variant = "ghost", size = "icon-xs", className, ...props }: IconButtonProps) {
+export function IconButton({ label, tooltip = label, icon: Icon, to, search, tone = "muted", badge, variant = "ghost", size = "icon-xs", className, ...props }: IconButtonProps) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button variant={variant} size={size} aria-label={label} className={cn("shrink-0", tone === "muted" && "text-muted-foreground", className)} asChild={to !== undefined} {...props}>
           {to !== undefined ? (
-            <Link to={to}>
+            <Link to={to} search={search}>
               <Icon />
             </Link>
           ) : (

@@ -121,7 +121,11 @@ test("Used by lists each field as a row that opens it", async () => {
   const sheet = await screen.findByRole("dialog", { name: "Locations" });
   const usedBy = within(sheet).getByRole("region", { name: /^Used by/ });
 
-  expect(within(usedBy).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/fields/organizations/location", `/fields/organizations/${testId(900)}`]);
+  expect(within(usedBy).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+    "/fields/organizations/location",
+    "/fields/applications/location",
+    `/fields/organizations/${testId(900)}`,
+  ]);
 });
 
 test("Used by says when the fields failed to load, rather than that no field uses the list", async () => {

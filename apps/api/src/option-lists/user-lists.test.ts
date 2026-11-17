@@ -59,17 +59,17 @@ async function customOf(id: string) {
 const allLists = async (): Promise<UserOptionList[]> => (await inject("GET", "/api/option-lists")).json();
 
 test("a list is created, renamed and given its color switch, each one undoable change", async () => {
-  const created = await inject("POST", "/api/option-lists", { title: " Work modes " });
+  const created = await inject("POST", "/api/option-lists", { title: " Team sizes " });
   expect(created.json()).toMatchObject({
-    data: { title: "Work modes" },
-    change: { label: expect.stringMatching(/^List “Work modes”.* added/) },
+    data: { title: "Team sizes" },
+    change: { label: expect.stringMatching(/^List “Team sizes”.* added/) },
   });
   const { id } = created.json().data;
-  const renamed = await inject("PATCH", `/api/option-lists/${id}`, { title: "Modes" });
-  expect(renamed.json()).toMatchObject({ data: { id, title: "Modes" } });
-  expect(await allLists()).toEqual([{ id, title: "Modes" }]);
+  const renamed = await inject("PATCH", `/api/option-lists/${id}`, { title: "Sizes" });
+  expect(renamed.json()).toMatchObject({ data: { id, title: "Sizes" } });
+  expect(await allLists()).toEqual([{ id, title: "Sizes" }]);
   await undo(renamed.json().change.id);
-  expect(await allLists()).toMatchObject([{ title: "Work modes" }]);
+  expect(await allLists()).toMatchObject([{ title: "Team sizes" }]);
   await undo(created.json().change.id);
   expect(await allLists()).toEqual([]);
 });

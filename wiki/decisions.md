@@ -8,12 +8,13 @@ Each entry says what is in force, why, and what was turned down. How a thing is 
 Date: 2026-11-10 · Status: accepted
 - Why: referrals often have no specific opening yet; a role title and link on the Application covers the rest. One referral mapped to two openings is two Applications. (user)
 - Rejected: Role as its own entity, because it only pays off for roles never applied to or applied to twice.
+- An Application is named by its Organization, the role under it, since the role may be blank. In force (the #17 run; the user had not answered). Rejected: the role as the name.
 
 ## D3 Pipeline Stages are user-editable, each mapped to a fixed Stage category
 Date: 2026-11-10 · Status: accepted
 - Why: columns can be added, renamed, reordered and colored from the UI, while stats and waiting logic read the fixed category and survive renames. (user)
 - Rejected: a hardcoded status enum, because every new column would need a code change.
-- A Stage's category is picked per row from the four; only the four categories are fixed, with no editor anywhere. (user, 2026-11-17)
+- A Stage's category is picked per row from the four; only the four categories are fixed, with no editor anywhere. (user, 2026-11-17) The Stages list keeps at least one `open` Stage, checked in shared when the list is saved, so a new Application always has a first Stage. In force (the #17 run; the user had not answered). Rejected: allowing none, because new Applications would start in a later category.
 
 ## D4 Stack: TypeScript end to end, React SPA, Fastify, PostgreSQL, one Docker stack on the tailnet
 Date: 2026-11-11 · Status: accepted
@@ -50,6 +51,8 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-11 · Status: accepted
 - Generic links serve Tasks, Blocks and Tags only, because they cannot enforce integrity or cascade. Every table has a UUID v7 id, so ids stay unique across types for links, mentions and export. Rejected: serial ids. (user)
 - Interactions link many-to-many to Contacts, Applications and Organizations: a panel call has two people, a recruiter can pitch two roles. (user)
+- A built-in single relation is a foreign key column (required: NOT NULL and cascade; optional: set null); custom relations stay JSONB (D72). In force (the #17 run; the user had not answered).
+- Deleting an Organization deletes its Applications after a confirm that says how many; Undo brings them back. In force (the #17 run; the user had not answered). Rejected: refusing until they are moved.
 
 ## D13 Option lists share one shape, each in its own table; colors come from an editable Palette
 Date: 2026-11-11 · Status: accepted
@@ -70,10 +73,6 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-11 · Status: accepted
 - A Follow-up overrides the latest Interaction. Logging an Interaction offers clear (default), keep or move for the subject's Follow-up. (user)
 - Rejected: a Thread entity grouped by hand (an extra chore); a per-Interaction "awaiting reply" flag (cannot express Waiting on me). (user)
-
-## D17 One editable calendar component for all dated items
-Date: 2026-11-11 · Status: accepted
-- The Workspace Calendar and an entity list's Calendar view are one component; dated items come from the registry, so a new dated type needs no Calendar change. (user)
 
 ## D18 Notes are one rich-text field per record, stored as editor JSON with a mentions table
 Date: 2026-11-11 · Status: accepted
@@ -106,6 +105,7 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-11 · Status: accepted
 - Each field kind has one parser, one storage part, one control and cell; one api and one set of pages serve every type. Kinds ship complete. (user)
 - Rejected: hand-written table, routes and pages per entity; kinds added by the ticket that first uses them. (user)
+- Salary is an amount per month or per year, no currency, compared by yearly value. In force (the #17 run; the user had not answered).
 
 ## D35 Record lists use one `DataTable` on `@tanstack/react-table`
 Date: 2026-11-12 · Status: accepted
@@ -115,6 +115,7 @@ Date: 2026-11-12 · Status: accepted
 
 ## D51 The Planner is a Workspace page for planning the week; the Calendar stays the only place time is edited
 Date: 2026-11-12 · Status: accepted
+- The Workspace Calendar and an entity list's Calendar view are one component; dated items come from the registry, so a new dated type needs no Calendar change. (user)
 - Week Target progress is the sum of the week's Block Targets. Why: in the design reference the two sources disagree and nothing reconciles them. (user)
 - Rejected: Planner parts only as Dashboard Widgets; dropping the week plan. (user)
 

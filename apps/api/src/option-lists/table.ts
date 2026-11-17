@@ -1,4 +1,4 @@
-import type { OptionListDefinition } from "@nextrole/shared";
+import type { Option, OptionListDefinition } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { integer, type PgColumn, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, foreignKeyIndexes, oneOf } from "../db/columns.js";
@@ -48,4 +48,14 @@ function selectChecks(tableName: string, definition: OptionListDefinition, colum
     if (extra.kind !== "select" || !column) return [];
     return [oneOf(tableName, column, extra.options.map((option) => option.value))];
   });
+}
+
+export function optionOf(definition: OptionListDefinition, row: Record<string, unknown>): Option {
+  return {
+    id: row.id as string,
+    name: row.name as string,
+    position: row.position as number,
+    color: row.color as string,
+    extras: Object.fromEntries(Object.keys(definition.extras).map((key) => [key, row[key]])),
+  };
 }

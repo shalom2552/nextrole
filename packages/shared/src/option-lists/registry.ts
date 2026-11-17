@@ -1,4 +1,4 @@
-import { stageCategories } from "../fixed-lists.js";
+import { type StageCategory, stageCategories } from "../fixed-lists.js";
 import { defineSettings } from "../settings/settings.js";
 import { defineOptionList, type OptionListDefinition } from "./definition.js";
 
@@ -49,6 +49,11 @@ export const rolesList = defineOptionList({
   extras: {},
 });
 
+const openCategory: StageCategory = "open";
+
+const isOpen = (option: { extras: Record<string, unknown> }) => option.extras.category === openCategory;
+
+// New Applications start in the first open Stage, so the list must always keep one.
 export const stagesList = defineOptionList({
   slug: "stages",
   title: "Stages",
@@ -56,6 +61,9 @@ export const stagesList = defineOptionList({
   color: "palette",
   colored: true,
   ownSection: true,
+  initial: (options) => options.find(isOpen),
+  rule: (options) => (options.some(isOpen) ? null : "Keep at least one open stage."),
+  pickerGroups: "category",
   extras: defineSettings({
     category: {
       kind: "select",
@@ -67,6 +75,16 @@ export const stagesList = defineOptionList({
   }),
 });
 
+export const workModesList = defineOptionList({
+  slug: "work-modes",
+  title: "Work modes",
+  hint: "Onsite, hybrid, remote.",
+  labels: { singular: "Work mode", plural: "Work modes" },
+  color: "palette",
+  owner: "applications",
+  extras: {},
+});
+
 // A list joins with the ticket that builds its entity.
 export const optionLists = [
   paletteList,
@@ -75,6 +93,7 @@ export const optionLists = [
   locationsList,
   rolesList,
   stagesList,
+  workModesList,
 ] as const satisfies readonly OptionListDefinition[];
 
 // Built-in users of a list that are not entity fields. `entityType` is the record type whose fields page covers it.

@@ -20,7 +20,7 @@ import { createReferences } from "./db/references.js";
 import { entityRegistrations } from "./entities/parts.js";
 import { entityRoutes } from "./entities/routes.js";
 import { createRelations } from "./entities/relations.js";
-import { type EntityRegistration, registrationOf } from "./entities/registration.js";
+import { dependentsOf, type EntityRegistration, registrationOf } from "./entities/registration.js";
 import { createEntityStore } from "./entities/store.js";
 import { contactOrganizationLinkRoutes } from "./links/contact-organizations/routes.js";
 import { createContactOrganizationLinkStore } from "./links/contact-organizations/store.js";
@@ -76,10 +76,15 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(journalRoutes(journal));
   const entityParts = parts.entities.map((registration) => {
     const ownTables = new Set<PgTable>(registration.ownTables);
+    const dependents = dependentsOf(parts.entities, registration.type.slug);
     const store = createEntityStore(registration, {
       lists: apiOptionListParts,
-      references: createReferences(parts.tables.filter((table) => !ownTables.has(table))),
+      references: createReferences(
+        parts.tables.filter((table) => !ownTables.has(table)),
+        dependents.map(({ column }) => column),
+      ),
       relations,
+      dependents,
     });
     return { registration, store };
   });

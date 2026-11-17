@@ -16,7 +16,7 @@ interface HitRowProps {
 
 export function HitRow({ value, type, record, className, onSelect }: HitRowProps) {
   const Icon = entityIcon(type);
-  const title = entityTitle(type, record.values);
+  const title = entityTitle(type, record);
   return (
     <CommandItem value={value} onSelect={onSelect} className={className}>
       <Icon className="size-icon opacity-menu-icon" aria-hidden />

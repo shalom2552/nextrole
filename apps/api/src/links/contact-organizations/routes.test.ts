@@ -183,7 +183,7 @@ test("deleting a link removes it; undo brings it back", async () => {
 
 test("a link counts as a reference, and deleting either side takes its links in the same change", async () => {
   const { dana, acme } = await pair();
-  const references = async (slug: string, id: string) => (await request("GET", `/api/entities/${slug}/${id}/references`)).json().count;
+  const references = async (slug: string, id: string) => (await request("GET", `/api/entities/${slug}/${id}/references`)).json().removedFrom;
   expect(await references("contacts", dana.id)).toBe(0);
   const { data } = await link({ contactId: dana.id, organizationId: acme.id });
   expect(await references("contacts", dana.id)).toBe(1);

@@ -11,6 +11,9 @@ export interface OptionListLabels {
 // `owner` is the slug of the entity type the list belongs to; a list with none is shared by every type.
 // `colored` lists show each option in its Palette color; the rest show plain text and keep the stored color.
 // `ownSection` lists have their own settings section, so they stay off the Lists index and custom field list choices.
+// `initial` picks, from the options in list order, the one a required field starts on (see initialOption).
+// `rule` refuses a save that would leave the list unusable, in words; `parseOptionListSave` runs it.
+// `pickerGroups` names a select extra the picker groups options under, in that select's order (see optionGroups).
 export interface OptionListDefinition<Slug extends string = string, Color extends ColorSource = ColorSource> {
   slug: Slug;
   title: string;
@@ -21,6 +24,9 @@ export interface OptionListDefinition<Slug extends string = string, Color extend
   extras: SettingDefinitions;
   colored?: boolean;
   ownSection?: true;
+  initial?: (options: readonly Option[]) => Option | undefined;
+  rule?: (options: readonly OptionDraft[]) => string | null;
+  pickerGroups?: string;
 }
 
 export function defineOptionList<const Slug extends string, const Color extends ColorSource>(
@@ -53,4 +59,24 @@ export interface OptionListSave {
   deleted: string[];
   replacements: Record<string, string>;
   cleared?: string[];
+}
+
+const byPosition = (a: Option, b: Option) => a.position - b.position;
+
+export function initialOption(definition: OptionListDefinition, options: readonly Option[]): Option | undefined {
+  return definition.initial?.(options.toSorted(byPosition));
+}
+
+export interface OptionGroup {
+  value: string;
+  label: string;
+  options: Option[];
+}
+
+export function optionGroups(definition: OptionListDefinition, options: readonly Option[]): OptionGroup[] | null {
+  const key = definition.pickerGroups;
+  const extra = key === undefined ? undefined : definition.extras[key];
+  if (key === undefined || extra?.kind !== "select") return null;
+  const sorted = options.toSorted(byPosition);
+  return extra.options.map(({ value, label }) => ({ value, label, options: sorted.filter((option) => option.extras[key] === value) }));
 }

@@ -1,11 +1,24 @@
-import { type EntityType, type EntityValues, emptyEntityValues, type FieldErrors, parseEntityValues, type ResolvedEntityType } from "@nextrole/shared";
-import { useNavigate } from "@tanstack/react-router";
+import {
+  type EntityRecord,
+  type EntityType,
+  type EntityValues,
+  emptyEntityValues,
+  entityTitle,
+  entityTypeOf,
+  type FieldErrors,
+  initialListOf,
+  initialOption,
+  parseEntityValues,
+  type ResolvedEntityType,
+} from "@nextrole/shared";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Check, type LucideIcon, X } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useResolvedType } from "../custom-fields/api";
-import { useCreateEntity } from "./api";
+import { useCreateEntity, useEntities } from "./api";
 import { EntityRecordSkeleton, EntityRecordView, fieldControlId } from "./EntityRecordView";
 import { checkEntityField, type SaveField } from "./EntityInlineField";
+import { sameJson } from "./fields/equals";
 import { sameFieldValue } from "./fields/kinds";
 import { listParent, listPath, newLabel, recordPath } from "./paths";
 import { recordPageFields } from "./record-page";
@@ -13,6 +26,7 @@ import { ApiError } from "../api/client";
 import { loadFailure } from "../api/query-client";
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
+import { useOptionLists } from "../option-lists/api";
 import { showErrorToast } from "../undo/undo";
 
 // The form waits for the type's custom fields, so none (a required one least of all) is missing from it.
@@ -31,8 +45,8 @@ export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon:
 }
 
 function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideIcon }) {
-  const empty = useMemo(() => emptyEntityValues(type), [type]);
-  const draft = useEntityDraft(type, empty);
+  const start = useDraftStart(type);
+  const draft = useEntityDraft(type, start.values);
   const create = useCreateEntity(type);
   const navigate = useNavigate();
   const idPrefix = useId();
@@ -82,6 +96,7 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
       values={draft.shown}
       errors={draft.errors}
       namePlaceholder={newLabel(type)}
+      relatedRecords={start.related}
       actions={[
         { label: "Save", icon: Check, primary: true, disabled: create.isPending, onClick: save },
         { label: "Cancel", icon: X, onClick: () => navigate({ to: listPath(type) }) },
@@ -89,6 +104,48 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
       onSave={editField}
     />
   );
+}
+
+// A draft starts as the api would fill a create: a required choice on its list's initial option. A single relation the
+// address names (`?organization=<id>`, from a record's section) starts set once that record is found.
+function useDraftStart(type: ResolvedEntityType): { values: EntityValues; related: EntityRecord["related"] } {
+  const search: Record<string, unknown> = useSearch({ strict: false });
+  const initials = useMemo(
+    () => type.fields.flatMap((field) => {
+      const definition = initialListOf(field);
+      return definition ? [{ key: field.key, definition }] : [];
+    }),
+    [type],
+  );
+  const lists = useOptionLists(useMemo(() => initials.map(({ definition }) => definition), [initials]));
+  const named = type.fields.flatMap((field) => {
+    const id = search[field.key];
+    const target = field.kind === "relation" && !field.several ? entityTypeOf(field.target) : undefined;
+    return target && typeof id === "string" ? [{ key: field.key, type: target, id }] : [];
+  });
+  const records = useEntities(named);
+
+  const values = emptyEntityValues(type);
+  const related: NonNullable<EntityRecord["related"]> = {};
+  initials.forEach(({ key, definition }, index) => {
+    const options = lists[index]?.data;
+    values[key] = (options && initialOption(definition, options)?.id) ?? null;
+  });
+  named.forEach(({ key, type: target }, index) => {
+    const record = records[index]?.data;
+    if (!record) return;
+    values[key] = record.id;
+    related[record.id] = { id: record.id, title: entityTitle(target, record) };
+  });
+  return useSameContent({ values, related });
+}
+
+// The same object while its content stays the same, so the fields see no new value on every render.
+function useSameContent<T>(value: T): T {
+  const [kept, setKept] = useState(value);
+  if (sameJson(kept, value)) return kept;
+  setKept(value);
+  return value;
 }
 
 function useEntityDraft(type: EntityType, values: EntityValues) {

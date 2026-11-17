@@ -893,6 +893,11 @@
     height: var(--spacing-picker-chevron);
     color: currentColor;
 }
+
+/* A salary's period follows its amount's box, so its fill keeps clear of that box instead of reaching back under it. */
+[data-slot="inline-field"] [data-slot="salary-input"] [data-slot="select-trigger"] {
+    margin-left: 0;
+}
 [data-slot="select-content"] {
     min-width: var(--spacing-picker-menu);
     padding: var(--spacing-menu-pad);
@@ -955,6 +960,12 @@
     gap: var(--spacing-icon-label);
     padding: var(--spacing-picker-item-y) var(--spacing-picker-item-x);
     border-radius: var(--radius-item);
+}
+/* A finger tall on a phone, as a picker's rows are there. */
+@variant max-md {
+    :is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"]) {
+        min-height: var(--spacing-picker-item-phone);
+    }
 }
 :is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"])[data-variant="destructive"]:focus {
     background-color: var(--accent);
@@ -1059,7 +1070,7 @@ tbody [data-slot="table-row"]:not([data-state="selected"]) {
 }
 
 /* In a record's Details a typed value starts where a choice's value does, under the same edge; its box reaches past it. */
-[data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="contact-input"], [data-slot="date-input"]) {
+[data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="contact-input"], [data-slot="date-input"], [data-slot="salary-input"]) {
     margin-left: calc(-1 * var(--spacing-input-x) - var(--spacing-hairline));
 }
 [data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="line-input"], [data-slot="textarea"], [data-slot="contact-input"]) {
@@ -1080,6 +1091,28 @@ tbody [data-slot="table-row"]:not([data-state="selected"]) {
     line-height: var(--text-record-title--line-height);
     font-weight: var(--text-record-title--font-weight);
     letter-spacing: var(--text-record-title--letter-spacing);
+}
+/* A name picked from records (an Application's Organization) reads at the same size on one line, cut short with the
+   full name on hover: beside the tile and the actions a phone leaves it about 150px, and a long word broke mid-word.
+   Like a fact it shows no chevron, which would cost the name width, and its open button sits beside it. */
+[data-slot="record-name"] [data-slot="relation-input"] {
+    align-items: flex-start;
+}
+[data-slot="record-name"] [data-slot="relation-input"] [data-slot="option-picker-trigger"] svg {
+    display: none;
+}
+[data-slot="record-name"] [data-slot="option-picker-trigger"] {
+    height: auto;
+    padding-block: var(--spacing-picker-item-y);
+    margin-block: calc(-1 * var(--spacing-picker-item-y));
+    font-size: var(--text-record-title);
+    line-height: var(--text-record-title--line-height);
+    font-weight: var(--text-record-title--font-weight);
+    letter-spacing: var(--text-record-title--letter-spacing);
+}
+/* The placeholder is the app's own short words, so it may wrap by word as an empty typed name does. */
+[data-slot="record-name"] [data-slot="option-picker-trigger"] > [data-placeholder] {
+    white-space: normal;
 }
 /* A name edited as a sheet's title (`ListTitleField`) reads at the title's size, its text where a plain title's sits. Its
    box reaches past the text on the left only, so its focus ring keeps clear of the Close button. */
@@ -1153,6 +1186,18 @@ tbody [data-slot="table-row"]:not([data-state="selected"]) {
     [data-slot="record-facts"] [data-slot="contact-input"] {
         max-width: 100%;
         margin-inline: 0;
+    }
+}
+/* On a phone a typed value in Details or on the facts line is as tall as its finger-tall row, so a tap anywhere across
+   the row's height lands in it, as a choice's does through its `::after`, which a text box cannot have. */
+@variant max-md {
+    :is([data-slot="record-properties"], [data-slot="record-facts"]) [data-slot="inline-field"] [data-slot="input"] {
+        height: var(--spacing-button-hit);
+    }
+    :is([data-slot="record-properties"], [data-slot="record-facts"]) [data-slot="inline-field"] [data-slot="line-input"] {
+        height: auto;
+        min-height: var(--spacing-button-hit);
+        padding-block: calc((var(--spacing-button-hit) - 1lh) / 2 - var(--spacing-hairline));
     }
 }
 @media (hover: hover) {

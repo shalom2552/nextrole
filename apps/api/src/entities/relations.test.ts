@@ -188,7 +188,7 @@ test("references count the records whose relation values hold the record, not th
   await create("organizations", { name: "Beta", [people]: [ada.id] });
   await create("organizations", { name: "Gamma" });
   const count = async () => (await inject("GET", `/api/entities/contacts/${ada.id}/references`)).json();
-  expect(await count()).toEqual({ count: 2 });
+  expect(await count()).toEqual({ removedFrom: 2, deleted: [] });
 });
 
 test("a value naming a record that is gone reads as empty", async () => {

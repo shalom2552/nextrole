@@ -28,6 +28,8 @@ interface ComparisonProps<Op extends string> {
   // Per box, what is wrong with its text when it does not read; absent when it reads or is empty.
   errors: Partial<Record<Box, string>>;
   name: string;
+  // Under the boxes, and read with each.
+  hint?: string;
   touch: boolean;
   onDraft: (draft: ComparisonDraft<Op>) => void;
   // A component defined once, not per render, or the box would remount and drop focus on every key.
@@ -35,7 +37,7 @@ interface ComparisonProps<Op extends string> {
 }
 
 // A condition, then one box or a range's two under it, each on its own line so a date box fits at any width.
-export function Comparison<Op extends string>({ ops, range, upper, draft, errors, name, touch, onDraft, Input }: ComparisonProps<Op>) {
+export function Comparison<Op extends string>({ ops, range, upper, draft, errors, name, hint, touch, onDraft, Input }: ComparisonProps<Op>) {
   const id = useId();
   // An error waits until its box is left, so a value half typed ("-") is not called wrong while it is typed.
   const [left, setLeft] = useState<ReadonlySet<Box>>(new Set());
@@ -59,7 +61,7 @@ export function Comparison<Op extends string>({ ops, range, upper, draft, errors
           value={draft[which]}
           touch={touch}
           invalid={error !== undefined}
-          describedBy={error === undefined ? undefined : `${boxId}-error`}
+          describedBy={[error === undefined ? undefined : `${boxId}-error`, hint === undefined ? undefined : `${id}-hint`].filter(Boolean).join(" ") || undefined}
           onChange={(text) => {
             setLeft((current) => without(current, which));
             onDraft({ ...draft, [which]: text });
@@ -96,6 +98,11 @@ export function Comparison<Op extends string>({ ops, range, upper, draft, errors
           `${name}-value`,
           ops.find((op) => op.value === draft.op)?.label,
         )
+      )}
+      {hint !== undefined && (
+        <p id={`${id}-hint`} className="text-help text-muted-foreground">
+          {hint}
+        </p>
       )}
     </div>
   );

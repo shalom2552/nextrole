@@ -1,0 +1,19 @@
+import type { EntityRecord, EntityType } from "@nextrole/shared";
+import { useNavigate } from "@tanstack/react-router";
+import { CopyIcon } from "lucide-react";
+import type { Action } from "../components/Actions";
+import { useDuplicateEntity } from "./api";
+import { recordPath } from "./paths";
+
+export function useDuplicateEntityAction(type: EntityType, record: EntityRecord): Action | null {
+  const navigate = useNavigate();
+  const duplicate = useDuplicateEntity(type);
+  if (!type.duplicate) return null;
+  return {
+    label: "Duplicate",
+    icon: CopyIcon,
+    disabled: duplicate.isPending,
+    // A failure toasts through `errorToast`.
+    onClick: () => void duplicate.mutateAsync(record.id).then(({ data }) => navigate({ to: recordPath(type, data.id) }), () => {}),
+  };
+}

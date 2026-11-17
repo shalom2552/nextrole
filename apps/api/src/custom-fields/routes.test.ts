@@ -325,7 +325,7 @@ test("a field create waiting on another create of its type holds nothing yet, so
       (tx) => tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('custom_field_definitions:organizations'))`),
       () => inject("POST", "/api/custom-fields", { entityType: "organizations", label: "Mode", kind: "list", list: modes }),
       async () => {
-        renamed = await inject("PATCH", `/api/option-lists/${modes}`, { title: "Work modes" });
+        renamed = await inject("PATCH", `/api/option-lists/${modes}`, { title: "Mode list" });
       },
     );
 

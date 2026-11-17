@@ -34,7 +34,7 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
   const highlighted = values.includes(active) ? active : (values[0] ?? "");
 
   function pick(hit: RecordHit) {
-    const attrs: MentionNodeAttrs & { type: string } = { id: hit.record.id, type: hit.type, label: entityTitle(typeOf(hit), hit.record.values) };
+    const attrs: MentionNodeAttrs & { type: string } = { id: hit.record.id, type: hit.type, label: entityTitle(typeOf(hit), hit.record) };
     command(attrs);
   }
 

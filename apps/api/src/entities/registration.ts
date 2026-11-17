@@ -1,4 +1,4 @@
-import type { EntityType } from "@nextrole/shared";
+import { type EntityType, isRequiredField } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { getTableConfig, type PgColumn } from "drizzle-orm/pg-core";
 import type { EntityTables } from "./table.js";
@@ -14,13 +14,21 @@ export function registrationOf<T extends { type: EntityType }>(entities: readonl
   return found;
 }
 
-export function titleColumn({ type, table }: EntityRegistration): PgColumn {
-  const title = table[type.titleField];
-  if (!title) throw new Error(`${type.slug} has no column for its title field`);
-  return title;
-}
-
 // The records table by name, for raw SQL that must leave `updatedAt` alone.
 export function recordsTable({ table }: EntityRegistration) {
   return sql.identifier(getTableConfig(table).name);
+}
+
+// Records deleted with a record of `slug`: those whose required built-in relation points at it (its foreign key cascades).
+export interface Dependent {
+  registration: EntityRegistration;
+  column: PgColumn;
+}
+
+export function dependentsOf(entities: readonly EntityRegistration[], slug: string): Dependent[] {
+  return entities.flatMap((registration) =>
+    registration.type.fields
+      .filter((field) => field.kind === "relation" && field.target === slug && isRequiredField(registration.type, field))
+      .map((field) => ({ registration, column: registration.table[field.key] as PgColumn })),
+  );
 }

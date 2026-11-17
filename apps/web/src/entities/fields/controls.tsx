@@ -1,9 +1,13 @@
 import {
   type DeclaredFieldKind,
   type FieldOfKind,
+  isRecord,
+  isSalaryPeriod,
   parseFieldValue,
   type RelatedRecord,
   type RichTextDoc,
+  type SalaryPeriod,
+  salaryPeriods,
 } from "@nextrole/shared";
 import { ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -11,6 +15,7 @@ import { type ChangeEvent, type ReactElement, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../../components/IconButton";
@@ -29,6 +34,8 @@ interface FieldControlProps<K extends DeclaredFieldKind> {
   invalid: boolean;
   placeholder?: string;
   describedBy?: string;
+  // Never empty once saved: a picker offers no way to clear it.
+  required?: boolean;
   inPlace?: boolean;
   recordId?: string;
   related?: Record<string, RelatedRecord>;
@@ -101,6 +108,55 @@ export function NumberControl({ id, name, value, invalid, placeholder, described
       aria-describedby={describedBy}
       onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
     />
+  );
+}
+
+const firstPeriod = salaryPeriods.values[0]?.value as SalaryPeriod;
+
+// One value of two parts: the amount saves as typed values do (Enter or leaving), the period as it is picked. With no
+// amount there is no salary to hold a period, so a period picked then waits here for the amount typed next.
+export function SalaryControl({ id, name, field, value, invalid, placeholder, describedBy, onChange, onCommit }: FieldControlProps<"salary">) {
+  const salary = isRecord(value) ? value : {};
+  const amount = typeof salary.amount === "number" && !Number.isNaN(salary.amount) ? salary.amount : null;
+  const [waiting, setWaiting] = useState<SalaryPeriod>(() => (isSalaryPeriod(salary.period) ? salary.period : firstPeriod));
+  const period = isSalaryPeriod(salary.period) ? salary.period : waiting;
+
+  function typeAmount(text: string) {
+    setWaiting(period);
+    onChange(text === "" ? null : { amount: Number(text), period });
+  }
+
+  function pickPeriod(next: SalaryPeriod) {
+    setWaiting(next);
+    if (amount !== null) void (onCommit ?? onChange)({ amount, period: next });
+  }
+
+  return (
+    <div data-slot="salary-input" className="flex min-w-0 items-center gap-inline">
+      <Input
+        id={id}
+        name={name}
+        {...nativeInput.number}
+        className="w-input-number min-w-0"
+        value={amount === null ? "" : String(amount)}
+        placeholder={placeholder}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        onChange={(event) => typeAmount(event.target.value)}
+      />
+      <Select value={period} onValueChange={(next) => pickPeriod(next as SalaryPeriod)}>
+        <SelectTrigger aria-label={`${field.label} period`} className="shrink-0">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper" align="start">
+          {salaryPeriods.values.map((entry) => (
+            <SelectItem key={entry.value} value={entry.value}>
+              {entry.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
 
@@ -225,7 +281,7 @@ export function PhoneControl(props: FieldControlProps<"phone">) {
   return <ContactInput {...props} native={nativeInput.phone} icon={PhoneIcon} linkName={(_, number) => `Call ${number}`} />;
 }
 
-export function SingleOptionControl({ id, field, value, placeholder, describedBy, onChange }: FieldControlProps<"singleOption">) {
+export function SingleOptionControl({ id, field, value, placeholder, describedBy, required, onChange }: FieldControlProps<"singleOption">) {
   const definition = useListDefinition(field.list);
   return (
     <OptionPicker
@@ -234,6 +290,7 @@ export function SingleOptionControl({ id, field, value, placeholder, describedBy
       label={field.label}
       placeholder={placeholder}
       describedBy={describedBy}
+      required={required}
       value={typeof value === "string" ? value : null}
       onChange={onChange}
     />

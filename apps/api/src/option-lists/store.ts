@@ -17,7 +17,7 @@ import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js"
 import { inIdOrder } from "../db/lock-order.js";
 import type { References } from "../db/references.js";
 import { Refusal } from "../errors.js";
-import { optionNameUnique } from "./table.js";
+import { optionNameUnique, optionOf } from "./table.js";
 
 export type OptionTable = PgTable & { id: PgColumn; name: PgColumn; position: PgColumn; color: PgColumn };
 
@@ -65,19 +65,10 @@ export function createOptionListStore(
   { definition, table, scope }: OptionListRegistration,
   { palette, references, entities }: StoreContext,
 ): OptionListStore {
-  const extraKeys = Object.keys(definition.extras);
   const inList = scope ? eq(scope.column, scope.id) : undefined;
   const plural = definition.labels.plural.toLowerCase();
 
-  function toOption(row: Row): Option {
-    return {
-      id: row.id,
-      name: row.name,
-      position: row.position,
-      color: row.color,
-      extras: Object.fromEntries(extraKeys.map((key) => [key, row[key]])),
-    };
-  }
+  const toOption = (row: Row): Option => optionOf(definition, row);
 
   function values(draft: OptionDraft, position: number): Values {
     return { name: draft.name, position, color: draft.color, ...draft.extras };

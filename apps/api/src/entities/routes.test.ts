@@ -160,11 +160,11 @@ test("deleting an Organization removes it; undo brings it back", async () => {
 test("references count other records pointing at an Organization, not its own kind", async () => {
   const acme = await create({ name: "Acme", kind: kindId("Employer") });
   const references = () => request("GET", `/api/entities/organizations/${acme.id}/references`);
-  expect((await references()).json()).toEqual({ count: 0 });
+  expect((await references()).json()).toEqual({ removedFrom: 0, deleted: [] });
 
   await withoutJournal(testApp.database.db, (tx) => tx.insert(badges).values({ label: "Partner", organizationId: acme.id }));
 
-  expect((await references()).json()).toEqual({ count: 1 });
+  expect((await references()).json()).toEqual({ removedFrom: 1, deleted: [] });
 });
 
 test("a kind deleted since the page loaded is refused", async () => {

@@ -260,6 +260,20 @@
       "when": 1794867250240,
       "tag": "0036_stages_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1794895404771,
+      "tag": "0037_applications",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1794895413836,
+      "tag": "0038_work_modes_seed",
+      "breakpoints": true
     }
   ]
 }

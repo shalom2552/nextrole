@@ -147,3 +147,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-17] work | #16 closing decisions
 - User: no can-employ flag, any Organization can employ; Stage category stays per row. decisions D3, D28, glossary, index Open, `docs/vision.md` updated.
+
+## [2026-11-17] work | #17 Applications (on `feat/applications`)
+- decisions D1, D3, D12, D32 (agent choices, user not yet asked), D51 (took D17); D17 dropped to stay at cap, no references; glossary: Work mode.
+- gotchas: fixture list slugs, bare Drizzle columns, entity-types import cycle, tap-area checks (four older pairs merged to stay at cap); index Open: Stages question answered, #17 questions added.

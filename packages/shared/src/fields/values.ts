@@ -2,6 +2,7 @@ import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-
 import { isUuid } from "../ids.js";
 import { cleanText, fail, ok, type ParseResult, tooLong } from "../parse.js";
 import { parseRichText } from "../rich-text/rich-text.js";
+import { parseSalary } from "./salary.js";
 
 // The stored values that mean nothing is there: no text, an unchecked box, no options or records. The api's SQL
 // counts filled values from this list too.
@@ -131,6 +132,7 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
     if (new Set(input).size !== input.length) return fail(`${field.label} has the same record twice.`);
     return ok(input);
   },
+  salary: (field, input) => parseSalary(field.label, input),
 };
 
 // A rich-text field reads into `RichText` (document and derived text); every other kind into its wire value.

@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, type FieldDefinition, parseEntityValues } from "@nextrole/shared";
+import { type EntityRecord, type EntityType, type FieldDefinition, isRequiredField, parseEntityValues } from "@nextrole/shared";
 import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
 import { recordCopyPrefix, useUpdateEntity } from "./api";
@@ -63,6 +63,7 @@ export function EntityInlineField({ type, id, recordId, current = false, related
           invalid={control.invalid}
           describedBy={control.describedBy}
           placeholder={placeholder}
+          required={isRequiredField(type, field)}
           inPlace
           recordId={recordId}
           related={related}

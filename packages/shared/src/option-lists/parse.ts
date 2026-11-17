@@ -96,6 +96,8 @@ function parseSave(definition: OptionListDefinition, input: unknown): OptionList
     if (!deleted.includes(id)) throw new Invalid("Only a deleted option can be cleared.");
     if (replacements[id]) throw new Invalid("An option is either replaced or cleared.");
   }
+  const broken = definition.rule?.(options);
+  if (broken) throw new Invalid(broken);
   return cleared.length > 0 ? { options, deleted, replacements, cleared } : { options, deleted, replacements };
 }
 
@@ -138,6 +140,10 @@ export function extrasDefaults(definition: OptionListDefinition): Record<string,
   return Object.fromEntries(Object.entries(definition.extras).map(([key, extra]) => [key, extra.default]));
 }
 
+export function countText(count: number, labels: { singular: string; plural: string }): string {
+  return `${count} ${(count === 1 ? labels.singular : labels.plural).toLowerCase()}`;
+}
+
 export function usageText(count: number): string {
-  return count === 1 ? "1 record" : `${count} records`;
+  return countText(count, { singular: "record", plural: "records" });
 }

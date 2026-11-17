@@ -1,5 +1,5 @@
-import type { EntityType } from "@nextrole/shared";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { applicationType, type EntityType } from "@nextrole/shared";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -97,4 +97,64 @@ test("clearing a date in place saves at once", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Clear Applied" }));
 
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ key: "applied" }), null);
+});
+
+const salary = applicationType.fields.find((field) => field.key === "salary") as (typeof applicationType.fields)[number];
+
+function renderSalary(value: unknown) {
+  const onSave = vi.fn(async () => null);
+  render(
+    <TooltipProvider>
+      <label htmlFor="salary">Salary</label>
+      <EntityInlineField type={applicationType} id="salary" field={salary} value={value} onSave={onSave} />
+    </TooltipProvider>,
+    { wrapper: WithQueries },
+  );
+  return onSave;
+}
+
+function typeAmount(text: string) {
+  const amount = screen.getByLabelText("Salary");
+  act(() => amount.focus());
+  fireEvent.change(amount, { target: { value: text } });
+}
+
+test("a salary's amount saves on Enter with its period", async () => {
+  const onSave = renderSalary({ amount: 85000, period: "year" });
+
+  typeAmount("90000");
+  expect(onSave).not.toHaveBeenCalled();
+  fireEvent.keyDown(screen.getByLabelText("Salary"), { key: "Enter" });
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(salary, { amount: 90000, period: "year" }));
+});
+
+test("a salary's period saves as it is picked", async () => {
+  const onSave = renderSalary({ amount: 7000, period: "year" });
+
+  fireEvent.click(screen.getByRole("combobox", { name: "Salary period" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Per month" }));
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(salary, { amount: 7000, period: "month" }));
+});
+
+test("an empty salary keeps the period picked for the amount typed next, and saves nothing until then", async () => {
+  const onSave = renderSalary(null);
+
+  fireEvent.click(screen.getByRole("combobox", { name: "Salary period" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Per month" }));
+  expect(onSave).not.toHaveBeenCalled();
+  typeAmount("7000");
+  fireEvent.keyDown(screen.getByLabelText("Salary"), { key: "Enter" });
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(salary, { amount: 7000, period: "month" }));
+});
+
+test("emptying a salary's amount saves no salary", async () => {
+  const onSave = renderSalary({ amount: 7000, period: "month" });
+
+  typeAmount("");
+  fireEvent.keyDown(screen.getByLabelText("Salary"), { key: "Enter" });
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(salary, null));
 });

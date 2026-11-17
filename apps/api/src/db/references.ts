@@ -38,13 +38,13 @@ function uniqueKeys(table: PgTable): string[][] {
   ];
 }
 
-function referencesTo(tables: readonly PgTable[], target: PgTable): Reference[] {
+function referencesTo(tables: readonly PgTable[], target: PgTable, ignore: ReadonlySet<PgColumn>): Reference[] {
   return tables.flatMap((table) => {
     const config = getTableConfig(table);
     const keys = uniqueKeys(table);
     return config.foreignKeys
       .map((foreignKey) => foreignKey.reference())
-      .filter((reference) => reference.foreignTable === target && reference.columns.length === 1)
+      .filter((reference) => reference.foreignTable === target && reference.columns.length === 1 && !ignore.has(reference.columns[0] as PgColumn))
       .map((reference) => {
         const column = (reference.columns[0] as PgColumn).name;
         return {
@@ -57,12 +57,15 @@ function referencesTo(tables: readonly PgTable[], target: PgTable): Reference[] 
   });
 }
 
-export function createReferences(tables: readonly PgTable[]): References {
+// An `ignore` column's rows are left out: a delete takes them with it (an Organization's Applications), so the caller
+// counts them apart instead of as rows the record is removed from.
+export function createReferences(tables: readonly PgTable[], ignore: readonly PgColumn[] = []): References {
+  const ignored = new Set(ignore);
   const cache = new Map<PgTable, Reference[]>();
   const references = (target: PgTable) => {
     let found = cache.get(target);
     if (!found) {
-      found = referencesTo(tables, target);
+      found = referencesTo(tables, target, ignored);
       cache.set(target, found);
     }
     return found;

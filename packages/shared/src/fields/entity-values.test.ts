@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { defineEntityType } from "../entity-types.js";
+import { defineEntityType, isRequiredField } from "../entity-types.js";
 import { tooLong } from "../parse.js";
-import { parseEntityValues, recordSubtitle } from "./entity-values.js";
+import { duplicateValues, entityTitle, parseEntityValues, recordSubtitle } from "./entity-values.js";
 import { fieldTextLimits } from "./values.js";
 
 const people = defineEntityType({
@@ -157,4 +157,59 @@ test("a record's subtitle is its first record-page fact, or none when that is em
   expect(recordSubtitle(withFacts, { colors: [red] })).toEqual({ field: colors, value: [red] });
   expect(recordSubtitle(withFacts, { colors: [], bio: "Hi" })).toBeNull();
   expect(recordSubtitle(people, { colors: [red] })).toBeNull();
+});
+
+const org = "0190a1b2-0000-7000-8000-0000000000f1";
+const stage = "0190a1b2-0000-7000-8000-0000000000f2";
+const city = "0190a1b2-0000-7000-8000-0000000000f3";
+
+const jobs = defineEntityType({
+  slug: "jobs",
+  labels: { singular: "Job", plural: "Jobs" },
+  titleField: "employer",
+  fields: [
+    { key: "employer", label: "Employer", kind: "relation", target: "organizations", several: false },
+    { key: "role", label: "Role", kind: "text" },
+    { key: "stage", label: "Stage", kind: "singleOption", list: "stages", required: true },
+    { key: "city", label: "City", kind: "singleOption", list: "locations", required: true },
+  ],
+  searchable: ["employer", "role"],
+  recordPage: { facts: ["role"] },
+  capabilities: { taggable: true, linkable: true, inNav: true },
+  duplicate: { reset: ["stage"] },
+});
+
+test("a required field is refused empty on create, unless its list starts it on an option", () => {
+  expect(parseEntityValues(jobs, { employer: org, city }, "create")).toEqual({
+    ok: true,
+    value: { employer: org, role: null, stage: null, city },
+  });
+  expect(parseEntityValues(jobs, { employer: org }, "create")).toMatchObject({ ok: false, errors: { city: "City is required." } });
+  expect(parseEntityValues(jobs, { city }, "create")).toMatchObject({ ok: false, errors: { employer: "Employer is required." } });
+});
+
+test("a required field cannot be cleared on update, even when its list starts it on an option", () => {
+  expect(parseEntityValues(jobs, { stage: null }, "update")).toMatchObject({ ok: false, errors: { stage: "Stage is required." } });
+  expect(parseEntityValues(jobs, { city: "" }, "update")).toMatchObject({ ok: false, errors: { city: "City is required." } });
+  expect(parseEntityValues(jobs, { employer: null }, "update")).toMatchObject({ ok: false, errors: { employer: "Employer is required." } });
+  expect(parseEntityValues(jobs, { stage }, "update")).toEqual({ ok: true, value: { stage } });
+});
+
+test("the title, and only a field marked required, is required", () => {
+  const [employer, role, stageField] = jobs.fields;
+  expect([employer, role, stageField].map((field) => field && isRequiredField(jobs, field))).toEqual([true, false, true]);
+});
+
+test("a record titled by a relation reads its title from the related record", () => {
+  const related = { [org]: { id: org, title: "Halcyon Payments" } };
+  expect(entityTitle(jobs, { values: { employer: org, role: "Backend" }, related })).toBe("Halcyon Payments");
+  expect(entityTitle(jobs, { values: { employer: org } })).toBe("");
+  expect(entityTitle(people, { values: { name: "Noa" } })).toBe("Noa");
+});
+
+test("a duplicate leaves out the fields its type resets, so they take their create default", () => {
+  const values = { employer: org, role: "Backend", stage, city };
+  expect(duplicateValues(jobs, values)).toEqual({ employer: org, role: "Backend", city });
+  expect(duplicateValues(people, { name: "Noa" })).toEqual({ name: "Noa" });
+  expect(values).toEqual({ employer: org, role: "Backend", stage, city });
 });

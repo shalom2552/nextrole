@@ -1,4 +1,21 @@
-import { changeLabel, quote, type ContactOrganizationLink, type EntityRecord, type LinkRole, type EntityType, emptyEntityValues, entityTitle, entityTypeOf, entityTypes } from "@nextrole/shared";
+import {
+  changeLabel,
+  quote,
+  type ContactOrganizationLink,
+  type EntityRecord,
+  type EntityReferences,
+  type LinkRole,
+  type EntityType,
+  duplicateValues,
+  emptyEntityValues,
+  entityTitle,
+  entityTypeOf,
+  titleFieldOf,
+  entityTypes,
+  initialListOf,
+  initialOption,
+  type Option,
+} from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
 
@@ -12,19 +29,44 @@ interface FakeEntitiesApi {
   writes: { method: string; url: string; body: unknown }[];
 }
 
+type Records = Record<string, EntityRecord[]>;
+
+// A title held by a relation is read from the record it names, as the real api does.
+function titleIn(records: Records, type: EntityType, record: EntityRecord): string {
+  const field = titleFieldOf(type);
+  if (field?.kind !== "relation") return entityTitle(type, record);
+  const id = record.values[type.titleField];
+  const target = entityTypeOf(field.target);
+  const named = (records[field.target] ?? []).find((other) => other.id === id);
+  return target && named ? titleIn(records, target, named) : "";
+}
+
 // The records a record's values name by id, the way the real api fills `related`.
-function withRelated(record: EntityRecord, records: Record<string, EntityRecord[]>): EntityRecord {
+function withRelated(record: EntityRecord, records: Records): EntityRecord {
   const all = new Map(Object.entries(records).flatMap(([slug, list]) => list.map((other) => [other.id, { slug, record: other }] as const)));
   const related: NonNullable<EntityRecord["related"]> = {};
   for (const value of Object.values(record.values)) {
     for (const id of Array.isArray(value) ? value : [value]) {
       const found = typeof id === "string" ? all.get(id) : undefined;
       const type = found && entityTypeOf(found.slug);
-      if (found && type) related[id as string] = { id: found.record.id, title: entityTitle(type, found.record.values) };
+      if (found && type) related[id as string] = { id: found.record.id, title: titleIn(records, type, found.record) };
     }
   }
   const { related: _, ...rest } = record;
   return Object.keys(related).length > 0 ? { ...rest, related } : rest;
+}
+
+// A reset field starts where a create starts it: a required option on its list's first `initial` option, read through
+// the option lists api as the real api reads its table.
+async function startingValues(type: EntityType, lists: Fetch): Promise<EntityRecord["values"]> {
+  const values: EntityRecord["values"] = {};
+  for (const field of type.fields) {
+    const definition = initialListOf(field);
+    if (!definition) continue;
+    const options: Option[] = await (await lists(`/api/option-lists/${definition.slug}`)).json();
+    values[field.key] = initialOption(definition, options)?.id ?? null;
+  }
+  return values;
 }
 
 export function testRecord(n: number, values: EntityRecord["values"]): EntityRecord {
@@ -32,9 +74,9 @@ export function testRecord(n: number, values: EntityRecord["values"]): EntityRec
 }
 
 interface FakeEntitiesOptions {
-  records: Record<string, EntityRecord[]>;
+  records: Records;
   fallback: Fetch;
-  references?: Record<string, number>;
+  references?: Record<string, Partial<EntityReferences>>;
   links?: ContactOrganizationLink[];
   roles?: LinkRole[];
 }
@@ -50,9 +92,9 @@ export function fakeEntitiesApi({ records, fallback, references = {}, links = []
     if (url.startsWith("/api/search?")) return search(records, new URLSearchParams(url.slice("/api/search?".length)));
     if (url.startsWith("/api/mentions?")) return Response.json([]);
     if (url.startsWith(linksUrl)) return linkRoute(api, url, init, () => nextId++, nextChangeId);
-    const match = url.match(/^\/api\/entities\/([^/]+)(?:\/([^/]+))?(\/references)?$/);
+    const match = url.match(/^\/api\/entities\/([^/]+)(?:\/([^/]+))?(\/references|\/duplicate)?$/);
     if (!match) return fallback(url, init);
-    const [, slug = "", id, referencesPath] = match;
+    const [, slug = "", id, subPath] = match;
     const method = init?.method ?? "GET";
     const list = records[slug] ?? [];
     const type = entityTypeOf(slug);
@@ -60,7 +102,7 @@ export function fakeEntitiesApi({ records, fallback, references = {}, links = []
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     const change = (how: "added" | "edited" | "deleted", record: EntityRecord) => ({
       id: nextChangeId(),
-      label: changeLabel[how](type.labels.singular.toLowerCase(), entityTitle(type, record.values)),
+      label: changeLabel[how](type.labels.singular.toLowerCase(), titleIn(records, type, record)),
     });
     if (method !== "GET") writes.push({ method, url, body });
 
@@ -73,7 +115,13 @@ export function fakeEntitiesApi({ records, fallback, references = {}, links = []
     }
     const record = list.find((candidate) => candidate.id === id);
     if (!record) return Response.json({ message: `There is no such ${type.labels.singular}.` }, { status: 404 });
-    if (referencesPath) return Response.json({ count: references[id] ?? 0 });
+    if (subPath === "/duplicate") {
+      if (!type.duplicate) return Response.json({ message: `${type.labels.plural} cannot be duplicated.` }, { status: 404 });
+      const copy = testRecord(nextId++, { ...emptyEntityValues(type), ...(await startingValues(type, fallback)), ...duplicateValues(type, record.values) });
+      records[slug] = [...list, copy];
+      return Response.json({ data: withRelated(copy, records), change: change("added", copy) });
+    }
+    if (subPath === "/references") return Response.json({ removedFrom: 0, deleted: [], ...references[id] } satisfies EntityReferences);
     if (method === "GET") return Response.json(withRelated(record, records));
     if (method === "PATCH") {
       const updated = { ...record, values: { ...record.values, ...body } };
@@ -102,7 +150,7 @@ function linkRoute(api: FakeEntitiesApi, url: string, init: RequestInit | undefi
   const find = (side: LinkSideName, id: string) => (records[linkSides[side]] ?? []).find((record) => record.id === id);
   const titleOf = (side: LinkSideName, id: string) => {
     const record = find(side, id);
-    return record ? entityTitle(sideType(side), record.values) : "";
+    return record ? titleIn(records, sideType(side), record) : "";
   };
   const roleOf = (id: string | null | undefined) => api.roles.find((role) => role.id === id) ?? null;
   const written = <T extends ContactOrganizationLink>(how: "linked" | "unlinked" | "role", link: T) => {
@@ -158,15 +206,17 @@ function linkRoute(api: FakeEntitiesApi, url: string, init: RequestInit | undefi
 }
 
 // Title only, exact match first, then by title; the real ranking is tested in the api.
-function search(records: Record<string, EntityRecord[]>, params: URLSearchParams): Response {
+function search(records: Records, params: URLSearchParams): Response {
   const term = (params.get("q") ?? "").trim().toLowerCase();
   const named = (params.get("types") ?? "").split(",").filter((slug) => slug !== "");
   const types = entityTypes.filter((type) => type.capabilities.linkable && (named.length === 0 || named.includes(type.slug)));
   const hits = types.flatMap((type) =>
-    (records[type.slug] ?? []).map((record) => ({ type: type.slug, record, title: entityTitle(type, record.values).toLowerCase() })),
+    (records[type.slug] ?? []).map((record) => ({ type: type.slug, record: withRelated(record, records), title: titleIn(records, type, record).toLowerCase() })),
   );
   const found = hits
     .filter((hit) => hit.title.includes(term))
     .sort((a, b) => Number(b.title === term) - Number(a.title === term) || a.title.localeCompare(b.title));
-  return Response.json(found.map(({ type, record }) => ({ type, record })));
+  const offset = Number(params.get("offset") ?? 0);
+  const limit = Number(params.get("limit") ?? 20);
+  return Response.json(found.slice(offset, offset + limit).map(({ type, record }) => ({ type, record })));
 }

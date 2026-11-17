@@ -47,8 +47,20 @@ export const interactionDirections = defineFixedList({
   ],
 });
 
-export const fixedLists = [stageCategories, interactionKinds, interactionDirections] as const satisfies readonly FixedList[];
+// The first is the period a new salary starts with.
+export const salaryPeriods = defineFixedList({
+  slug: "salary-periods",
+  title: "Salary periods",
+  why: "A salary is an amount per one of these; sorting and filtering compare its yearly value.",
+  values: [
+    { value: "year", label: "Per year" },
+    { value: "month", label: "Per month" },
+  ],
+});
+
+export const fixedLists = [stageCategories, interactionKinds, interactionDirections, salaryPeriods] as const satisfies readonly FixedList[];
 
 export type StageCategory = (typeof stageCategories.values)[number]["value"];
 export type InteractionKind = (typeof interactionKinds.values)[number]["value"];
 export type InteractionDirection = (typeof interactionDirections.values)[number]["value"];
+export type SalaryPeriod = (typeof salaryPeriods.values)[number]["value"];

@@ -1,5 +1,5 @@
-import { type EntityRecord, type EntityType, type EntityValues, entityTitle, type Written } from "@nextrole/shared";
-import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type EntityRecord, type EntityReferences, type EntityType, type EntityValues, entityTitle, type Written } from "@nextrole/shared";
+import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { useReadSinceMount } from "../api/query-client";
@@ -37,6 +37,13 @@ export function useEntity(type: EntityType, id: string) {
   });
 }
 
+// One result per record, in the order given; shares each record's cache with useEntity.
+export function useEntities(records: readonly { type: EntityType; id: string }[]) {
+  return useQueries({
+    queries: records.map(({ type, id }) => ({ queryKey: recordKey(type, id), queryFn: () => apiRequest<EntityRecord>(recordApiPath(type, id)) })),
+  });
+}
+
 // True once the server answered the record since its page opened, so what shows is no older than that.
 export const useEntityReadSincePageOpened = (type: EntityType, id: string) => useReadSinceMount(recordKey(type, id));
 
@@ -56,12 +63,21 @@ function cacheRecord(queryClient: QueryClient, type: EntityType, record: EntityR
   };
   queryClient.setQueryData<EntityRecord>(recordKey(type, record.id), onto);
   const row = queryClient.getQueryData<EntityRecord[]>(listKey(type))?.find((cached) => cached.id === record.id);
-  putRow(queryClient, listKey(type), onto(row), (a, b) => byTitle(entityTitle(type, a.values), entityTitle(type, b.values)) || (a.id < b.id ? -1 : 1));
+  putRow(queryClient, listKey(type), onto(row), (a, b) => byTitle(entityTitle(type, a), entityTitle(type, b)) || (a.id < b.id ? -1 : 1));
 }
 
 export function useCreateEntity(type: EntityType) {
   return useUndoableMutation({
     mutationFn: (values: EntityValues) => apiRequest<Written<EntityRecord>>(typePath(type), { method: "POST", body: values }),
+    cache: (queryClient, record) => cacheRecord(queryClient, type, record),
+    refetch: entityWrites,
+  });
+}
+
+export function useDuplicateEntity(type: EntityType) {
+  return useUndoableMutation({
+    mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(`${recordApiPath(type, id)}/duplicate`, { method: "POST", body: {} }),
+    errorToast: "Couldn't duplicate it.",
     cache: (queryClient, record) => cacheRecord(queryClient, type, record),
     refetch: entityWrites,
   });
@@ -98,7 +114,6 @@ export function useDeleteEntity(type: EntityType, onDeleted: () => Promise<unkno
   });
 }
 
-export async function fetchEntityReferences(type: EntityType, id: string): Promise<number> {
-  const { count } = await apiRequest<{ count: number }>(`${recordApiPath(type, id)}/references`);
-  return count;
+export function fetchEntityReferences(type: EntityType, id: string): Promise<EntityReferences> {
+  return apiRequest<EntityReferences>(`${recordApiPath(type, id)}/references`);
 }

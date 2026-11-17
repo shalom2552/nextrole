@@ -25,7 +25,7 @@ export function PickerTrigger({ text, placeholder, loading = false, className, .
       )}
       {...props}
     >
-      {loading ? <Skeleton className="h-line flex-1" /> : <span className={cn("min-w-0 truncate", !text && "text-faint")}>{text || placeholder}</span>}
+      {loading ? <Skeleton className="h-line flex-1" /> : <span data-placeholder={!text || undefined} className={cn("min-w-0 truncate", !text && "text-faint")}>{text || placeholder}</span>}
       <ChevronDownIcon className="size-picker-chevron shrink-0" />
     </button>
   );

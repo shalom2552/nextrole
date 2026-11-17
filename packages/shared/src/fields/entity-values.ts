@@ -1,5 +1,8 @@
-import type { EntityType, FieldDefinition } from "../entity-types.js";
+import { type EntityType, type FieldDefinition, isRequiredField, titleFieldOf } from "../entity-types.js";
+import type { OptionListDefinition } from "../option-lists/definition.js";
+import { isBuiltInList, optionListDefinition } from "../option-lists/registry.js";
 import { type FieldsResult, failFields, isRecord } from "../parse.js";
+import type { EntitySlug } from "../registry.js";
 import { emptyFieldValue, isEmptyValue, parseFieldValue } from "./values.js";
 
 export type EntityValues = Record<string, unknown>;
@@ -24,8 +27,30 @@ export function emptyEntityValues(type: EntityType): EntityValues {
   return Object.fromEntries(type.fields.map((field) => [field.key, emptyFieldValue(field)]));
 }
 
-export function entityTitle(type: EntityType, values: EntityValues): string {
-  return String(values[type.titleField] ?? "");
+export interface EntityReferences {
+  removedFrom: number;
+  deleted: { type: EntitySlug; count: number }[];
+}
+
+// A title held by a relation is the related record's title.
+export function entityTitle(type: EntityType, record: Pick<EntityRecord, "values" | "related">): string {
+  const value = record.values[type.titleField];
+  const field = titleFieldOf(type);
+  if (field?.kind === "relation") return typeof value === "string" ? (record.related?.[value]?.title ?? "") : "";
+  return String(value ?? "");
+}
+
+// The built-in list whose `initial` option a required field takes when a create leaves it empty.
+export function initialListOf(field: FieldDefinition): OptionListDefinition | undefined {
+  if (field.kind !== "singleOption" || !field.required || !isBuiltInList(field.list)) return undefined;
+  const definition = optionListDefinition(field.list);
+  return definition.initial ? definition : undefined;
+}
+
+// A copy's create body: every value but the type's reset fields, which a create then fills with their default.
+export function duplicateValues(type: EntityType, values: EntityValues): EntityValues {
+  const reset: readonly string[] = type.duplicate?.reset ?? [];
+  return Object.fromEntries(Object.entries(values).filter(([key]) => !reset.includes(key)));
 }
 
 export interface RecordSubtitle {
@@ -43,7 +68,8 @@ export function recordSubtitle(type: EntityType, values: EntityValues): RecordSu
   return isEmptyValue(value) ? null : { field, value };
 }
 
-// "create" fills fields left out with their empty value; "update" holds only the fields named.
+// "create" fills fields left out with their empty value; "update" holds only the fields named. A required field left
+// empty on create is kept empty only when it starts on its list's initial option, which the api fills in.
 export type EntityWriteMode = "create" | "update";
 
 export function parseEntityValues(type: EntityType, input: unknown, mode: EntityWriteMode): FieldsResult<EntityValues> {
@@ -54,8 +80,9 @@ export function parseEntityValues(type: EntityType, input: unknown, mode: Entity
   for (const field of type.fields) {
     if (mode === "update" && !Object.hasOwn(input, field.key)) continue;
     const parsed = parseFieldValue(field, input[field.key]);
+    const missing = parsed.ok && isRequiredField(type, field) && isEmptyValue(parsed.value) && !(mode === "create" && initialListOf(field));
     if (!parsed.ok) errors[field.key] = parsed.message;
-    else if (field.key === type.titleField && parsed.value === null) errors[field.key] = `${field.label} is required.`;
+    else if (missing) errors[field.key] = `${field.label} is required.`;
     else value[field.key] = parsed.value;
   }
   for (const key of Object.keys(input)) {

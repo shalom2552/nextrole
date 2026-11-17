@@ -1,15 +1,27 @@
-import type { DeclaredFieldKind, FieldDefinition, FieldOfKind, RichText } from "@nextrole/shared";
+import { type DeclaredFieldKind, type FieldDefinition, type FieldOfKind, type RichText, type Salary, salaryPeriods } from "@nextrole/shared";
 import { ilike, type SQL, sql } from "drizzle-orm";
-import { boolean, date, doublePrecision, type PgColumn, type PgColumnBuilderBase, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { snakeCase } from "../db/columns.js";
+import {
+  boolean,
+  check,
+  date,
+  doublePrecision,
+  type PgColumn,
+  type PgColumnBuilderBase,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { oneOf, snakeCase } from "../db/columns.js";
 import { builtInOptions, type ListsContext } from "../option-lists/parts.js";
 import { richTextColumns, richTextTextKey, richTextValues } from "../rich-text/columns.js";
-import type { EntityTables } from "./table.js";
+import type { EntityTables, EntityTablesOf } from "./table.js";
 
 export type Row = Record<string, unknown>;
 
 interface KindContext extends ListsContext {
   required: boolean;
+  // Another type's tables by slug, read lazily: a relation column's foreign key needs its target's table.
+  records: EntityTablesOf;
 }
 
 interface MatchContext extends ListsContext {
@@ -23,7 +35,10 @@ interface KindPart<K extends DeclaredFieldKind> {
   write: (field: FieldOfKind<K>, value: unknown) => Row;
   read: (field: FieldOfKind<K>, row: Row) => unknown;
   match: Match<K> | null;
+  checks?: (field: FieldOfKind<K>, tableName: string, columns: Record<string, PgColumn>) => ReturnType<typeof check>[];
 }
+
+const salaryKeys = (field: FieldDefinition) => ({ amount: `${field.key}Amount`, period: `${field.key}Period` });
 
 function column(tables: EntityTables, key: string): PgColumn {
   const found = tables.table[key];
@@ -74,9 +89,10 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
   },
   checkbox: { columns: (field) => ({ [field.key]: boolean(snakeCase(field.key)).notNull().default(false) }), ...asIs, match: null },
   singleOption: {
-    columns: (field, { lists }) => ({
-      [field.key]: uuid(`${snakeCase(field.key)}_id`).references(() => builtInOptions(lists, field.list).id),
-    }),
+    columns: (field, { lists, required }) => {
+      const column = uuid(`${snakeCase(field.key)}_id`).references(() => builtInOptions(lists, field.list).id);
+      return { [field.key]: required ? column.notNull() : column };
+    },
     ...asIs,
     match: (field, { tables, lists }, pattern) => {
       const options = builtInOptions(lists, field.list);
@@ -94,12 +110,44 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
       return sql`exists (select 1 from ${link} join ${options} on ${options.id} = ${link.optionId} where ${link.recordId} = ${tables.table.id} and ${ilike(options.name, pattern)})`;
     },
   },
-  // Custom only: the record ids sit in its `custom` JSONB, so a type has no column to declare (see `Relations`).
+  // A built-in relation is a foreign key to its target; a required one goes with the record it points at, an optional one
+  // is cleared. Custom ones keep their ids in the `custom` JSONB (see `Relations`), so this part never sees them.
   relation: {
-    columns: () => ({}),
-    write: () => ({}),
-    read: (field, row) => row[field.key] ?? (field.several ? [] : null),
+    columns: (field, { required, records }) => {
+      const column = uuid(`${snakeCase(field.key)}_id`).references(() => records(field.target).table.id, {
+        onDelete: required ? "cascade" : "set null",
+      });
+      return { [field.key]: required ? column.notNull() : column };
+    },
+    ...asIs,
     match: null,
+  },
+  salary: {
+    columns: (field) => ({
+      [salaryKeys(field).amount]: doublePrecision(`${snakeCase(field.key)}_amount`),
+      [salaryKeys(field).period]: text(`${snakeCase(field.key)}_period`),
+    }),
+    write: (field, value) => {
+      const salary = value as Salary | null;
+      return { [salaryKeys(field).amount]: salary?.amount ?? null, [salaryKeys(field).period]: salary?.period ?? null };
+    },
+    read: (field, row) => {
+      const amount = row[salaryKeys(field).amount];
+      return amount === null || amount === undefined ? null : { amount, period: row[salaryKeys(field).period] };
+    },
+    match: null,
+    checks: (field, tableName, columns) => {
+      const amount = columns[salaryKeys(field).amount] as PgColumn;
+      const period = columns[salaryKeys(field).period] as PgColumn;
+      return [
+        oneOf(
+          tableName,
+          period,
+          salaryPeriods.values.map((entry) => entry.value),
+        ),
+        check(`${tableName}_${snakeCase(field.key)}_pair`, sql`(${amount} IS NULL) = (${period} IS NULL)`),
+      ];
+    },
   },
 };
 
