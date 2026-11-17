@@ -201,6 +201,38 @@ test("the menu lists the options by name, the chosen ones checked, then the Edit
   expect(screen.getByRole("combobox", { name: "Work modes" }).textContent).toBe("Office");
 });
 
+const coloredModes = { ...workModes, colored: true };
+
+function ColoredPicker() {
+  const [value, setValue] = useState<string | null>(testId(11));
+  return <OptionPicker definition={coloredModes} label="Colored mode" value={value} onChange={setValue} />;
+}
+
+function ColoredAndPlain() {
+  return (
+    <>
+      <ColoredPicker />
+      <SinglePicker />
+    </>
+  );
+}
+
+test("a colored list shows each option's dot in the menu and the chosen one's in the box; a plain list shows none", async () => {
+  renderInApp(ColoredAndPlain);
+
+  const box = await screen.findByRole("combobox", { name: "Colored mode" });
+  await waitFor(() => expect(box.querySelector("[data-slot=color-dot]")).not.toBeNull());
+  expect(box.textContent).toBe("Office");
+  const list = await open("Colored mode");
+  const options = await within(list).findAllByRole("option", { name: /Remote|Office/ });
+  expect(options.map((option) => option.querySelector("[data-slot=color-dot]") !== null)).toEqual([true, true]);
+  fireEvent.keyDown(list, { key: "Escape" });
+
+  await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+  const plain = await open("Work mode");
+  expect(plain.querySelector("[data-slot=color-dot]")).toBeNull();
+});
+
 test("a short list also has the search field, so a choice can be created", async () => {
   renderInApp(SinglePicker);
 

@@ -5,6 +5,7 @@ import { loadFailure } from "../api/query-client";
 import { LoadError } from "../components/LoadError";
 import { PageSection } from "../components/Page";
 import { useEntityList } from "../entities/api";
+import { entityIcon } from "../entities/look";
 import { OptionListEditor } from "./OptionListEditor";
 import type { OptionReadout } from "./OptionListRows";
 
@@ -28,6 +29,7 @@ export function StagesSection() {
   // A failed count shows its failure under the rows, never a 0 in each.
   const readout: OptionReadout = {
     header: plural,
+    icon: entityIcon(applicationType),
     cell: (id) => {
       if (failure) return null;
       if (!counts) return <Skeleton aria-busy="true" className="h-loading-line w-loading-line" />;

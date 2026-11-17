@@ -23,6 +23,8 @@ import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { loadFailure } from "../api/query-client";
 import { optionsNotLoaded, useAddOption, useOptionList } from "./api";
+import { useOptionHex } from "./colors";
+import { ColorDot } from "./OptionBadge";
 import { OptionListDialogView } from "./OptionListEditor";
 
 interface PickerBase {
@@ -63,10 +65,10 @@ export function OptionPicker(props: OptionPickerProps) {
   // A set value whose list has not loaded shows that, not the empty placeholder, so it never reads as missing.
   const unnamed = selected.length > 0 && list.data === undefined;
   const failure = loadFailure(list);
-  const names = options
-    .filter((option) => selected.includes(option.id))
-    .map((option) => option.name)
-    .join(", ");
+  const chosen = options.filter((option) => selected.includes(option.id));
+  const names = chosen.map((option) => option.name).join(", ");
+  const hexOf = useOptionHex(definition);
+  const dotHex = chosen.length === 1 && chosen[0] ? hexOf(chosen[0].color) : undefined;
 
   const menu = (inSheet: boolean) => (
     <PickerMenu {...props} options={options} list={list} touch={touch} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />
@@ -89,6 +91,7 @@ export function OptionPicker(props: OptionPickerProps) {
       text={names}
       placeholder={unnamed && failure ? optionsNotLoaded : placeholder}
       loading={unnamed && !failure}
+      leading={dotHex && <ColorDot hex={dotHex} className="size-option-dot" />}
       className={className}
     />
   );
@@ -133,6 +136,7 @@ function PickerMenu(props: PickerMenuProps) {
   const failure = loadFailure(list);
   const canCreate = known && typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
   const groups = optionGroups(definition, options);
+  const hexOf = useOptionHex(definition);
 
   const optionItem = (option: Option) => (
     <CommandItem
@@ -143,6 +147,7 @@ function PickerMenu(props: PickerMenuProps) {
       onSelect={() => choose(option.id)}
       className={item}
     >
+      {hexOf(option.color) && <ColorDot hex={hexOf(option.color)} className="size-option-dot" />}
       <PickerItemName name={option.name} />
     </CommandItem>
   );

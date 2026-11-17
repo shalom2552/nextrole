@@ -1528,6 +1528,8 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   };
   const column = sortColumns[type.slug];
   if (!column) throw new Error(`Give ${type.slug} a sort column here.`);
+  // Applications open on the most recently updated; these records share one update time, so they still read A to Z.
+  const opensOnTitle = type.list?.sort === undefined;
   const named = (n: number, name: string, other: unknown = null): TitledRow => [n, name, { [column.key]: other }];
   const records = titledRecords(type, [named(41, "Beta Labs", column.high), named(42, "Alpha Works"), named(43, "Gamma Labs", column.low)]);
 
@@ -1599,12 +1601,17 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     expect(document.activeElement).toBe(box("Search"));
   });
 
+  // A list that opens on another order takes two presses: A to Z, then Z to A.
+  function sortTitleDescending() {
+    if (!opensOnTitle) sortByHeader(titleHeader);
+    sortByHeader(titleHeader);
+  }
+
   test("a header sorts by its column, and a second press flips it", async () => {
     await openTypeList();
-    const header = screen.getByRole("columnheader", { name: titleHeader });
-    expect(header.getAttribute("aria-sort")).toBe("ascending");
+    expect(header(titleHeader).getAttribute("aria-sort")).toBe(opensOnTitle ? "ascending" : null);
 
-    fireEvent.click(within(header).getByRole("button", { name: titleHeader }));
+    sortTitleDescending();
 
     await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs", "Alpha Works"]));
     expect(screen.getByRole("columnheader", { name: titleHeader }).getAttribute("aria-sort")).toBe("descending");
@@ -1613,7 +1620,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   test("Back from a record finds the list as it was left", async () => {
     await openTypeList();
     search("labs");
-    fireEvent.click(within(screen.getByRole("columnheader", { name: titleHeader })).getByRole("button", { name: titleHeader }));
+    sortTitleDescending();
     await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs"]));
 
     fireEvent.click(screen.getByRole("link", { name: "Beta Labs" }));
@@ -1648,7 +1655,8 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     fireEvent.click(await screen.findByRole("button", { name: /^Sort by/ }));
     const option = await screen.findByRole("option", { name: column.header });
     fireEvent.click(option);
-    fireEvent.click(screen.getByRole("button", { name: "Ascending" }));
+    // A list that opened on another order turns to A to Z only once the URL has the new field.
+    fireEvent.click(await screen.findByRole("button", { name: "Ascending" }));
 
     await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Gamma Labs", "Alpha Works"]));
     expect(sortParam()).toEqual({ field: column.key, direction: "desc" });
@@ -1659,20 +1667,20 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     ["a field the type lacks", JSON.stringify({ field: "gone", direction: "desc" })],
     ["a field that does not sort", JSON.stringify({ field: "notes", direction: "desc" })],
     ["no sort at all", "sideways"],
-  ])("a sort param naming %s falls back to the title, A to Z", async (_case, param) => {
+  ])("a sort param naming %s falls back to the order the list opens on", async (_case, param) => {
     window.history.replaceState(null, "", `/${type.slug}?sort=${encodeURIComponent(param)}`);
     render(<App />);
 
     await screen.findByRole("link", { name: "Alpha Works" });
     expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]);
-    expect(header(titleHeader).getAttribute("aria-sort")).toBe("ascending");
+    expect(header(titleHeader).getAttribute("aria-sort")).toBe(opensOnTitle ? "ascending" : null);
     expect(screen.getByRole("button", { name: "Display" })).toBeDefined();
   });
 
   test("a reload finds the list as it was left", async () => {
     await openTypeList();
     search("labs");
-    sortByHeader(titleHeader);
+    sortTitleDescending();
     await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs"]));
 
     cleanup();
@@ -1983,7 +1991,9 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     named(72, "Beta Labs", { [score.id]: 50, [stage.id]: seriesA.id }),
     named(73, "Gamma Labs"),
   ]);
-  const builtIns = type.fields.filter((field) => field.kind !== "richText");
+  const listed = type.fields.filter((field) => field.kind !== "richText");
+  const hidden: readonly string[] = type.list?.hiddenColumns ?? [];
+  const builtIns = listed.filter((field) => !hidden.includes(field.key));
   const builtInKeys = builtIns.filter((field) => field.key !== type.titleField).map((field) => field.key);
   const defaultHeaders = [...builtIns.map((field) => field.label), "Score"];
 
@@ -2031,7 +2041,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 
     await waitFor(() => expect(headers()).toEqual([...builtIns.map((field) => field.label), "Funding"]));
     expect(colsParam()).toEqual([...builtInKeys, stage.id]);
-    expect(screen.getByRole("button", { name: `Display, ${builtIns.length + 1} of ${builtIns.length + 2} columns shown` })).toBeDefined();
+    expect(screen.getByRole("button", { name: `Display, ${builtIns.length + 1} of ${listed.length + 2} columns shown` })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Reset columns" }));
     await waitFor(() => expect(headers()).toEqual(defaultHeaders));
@@ -2042,7 +2052,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     await openTypeList(`cols=${json([stage.id, testId(999)])}`);
 
     expect(headers()).toEqual([titleHeader, "Funding"]);
-    expect(screen.getByRole("button", { name: `Display, 2 of ${builtIns.length + 2} columns shown` })).toBeDefined();
+    expect(screen.getByRole("button", { name: `Display, 2 of ${listed.length + 2} columns shown` })).toBeDefined();
   });
 
   test("on a phone a stacked row shows only the shown columns", async () => {
@@ -2086,7 +2096,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     named(94, "Delta Labs"),
   ]);
   const all = ["Alpha Works", "Beta Labs", "Delta Labs", "Gamma Labs"];
-  const builtIns = type.fields.filter((field) => field.kind !== "richText").map((field) => field.label);
+  const builtIns = type.fields.filter((field) => field.kind !== "richText" && !type.list?.hiddenColumns?.some((key) => key === field.key)).map((field) => field.label);
   const json = (value: unknown) => encodeURIComponent(JSON.stringify(value));
   const viewOf = (n: number, name: string, state: Partial<SavedView["state"]> = {}) =>
     testView(n, { name, entityType, state: { ...defaultListState(type), ...state } });
@@ -2210,7 +2220,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   });
 
   test("a change to a view marks it unsaved; Save writes it into the view, and Save as new view makes another", async () => {
-    const mine = viewOf(1, "Mine", { search: "labs" });
+    const mine = viewOf(1, "Mine", { search: "labs", sort: { field: type.titleField, direction: "asc" } });
     serve([mine]);
     await openTypeList(`view=${mine.id}`);
     await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Delta Labs", "Gamma Labs"]));

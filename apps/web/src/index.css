@@ -287,6 +287,8 @@
     /* A stacked list row (below `md`): its padding and the gap between its lines and columns. */
     --spacing-stacked-y: 0.625rem;
     --spacing-stacked-gap: 0.75rem;
+    /* The widest a stacked row's right-hand value (a Stage) keeps when the name beside it is long. */
+    --spacing-stacked-fact: 12rem;
     /* A one-line cell or row line. */
     --spacing-line: 1.5rem;
     /* A line of a stacked row, tighter than a table cell so a phone shows more rows, yet tall enough for 16px text. */
@@ -352,6 +354,9 @@
     --spacing-chip-x: 0.5rem;
     --radius-chip: 999px;
     --spacing-dot: 1rem;
+    /* A colored option's value (a Stage), as the design draws it everywhere: a small dot of its color, then its name. */
+    --spacing-option-dot: 0.5rem;
+    --spacing-option-dot-gap: 0.5rem;
     /* A swatch in the Palette picker. */
     --spacing-swatch: 2rem;
     --spacing-swatch-dot: 1.25rem;
@@ -377,7 +382,8 @@
     --radius-control: var(--radius);
     /* An option picker (`OptionPicker`): its box and the search field atop its menu, height and side padding, and the
        box's chevron; the menu's least and greatest width (it follows its box between them), its padding (and the gap
-       under the search), its list's greatest height (seven and a half rows, so the cut row shows it scrolls) and corner;
+       under the search), its list's greatest height (thirteen and a half rows, so the ten default Stages and their four headings show
+       without scrolling, and a longer list's cut row shows it scrolls) and corner;
        a row's least height, padding and corner, which the box and search share; a row's least height in the phone's sheet. */
     --spacing-picker: var(--spacing-input);
     --spacing-picker-x: 0.625rem;
@@ -388,7 +394,7 @@
     --spacing-relation-picker: 17.5rem;
     --spacing-record-menu: 14.375rem;
     --spacing-menu-pad: 0.25rem;
-    --spacing-picker-list: calc(var(--spacing-picker-item) * 5.5);
+    --spacing-picker-list: calc(var(--spacing-picker-item) * 13.5);
     --radius-menu: 0.625rem;
     --spacing-picker-item: 1.875rem;
     --spacing-picker-item-phone: 2.75rem;
@@ -515,11 +521,9 @@
     --opacity-disabled: 50%;
     /* An icon leading a menu row, a little quieter than its label. */
     --opacity-menu-icon: 75%;
-    /* An Option list row: the name's least width and its badge preview's column, the same in every list so names end
-       in one place (a colored list on `sm` and up only). Under the rows, the add input's padding above and below and its
+    /* An Option list row: the name's least width. Under the rows, the add input's padding above and below and its
        greatest width. */
     --spacing-option-name-min: 6rem;
-    --spacing-option-badge: 9rem;
     --spacing-option-add-y: 0.5rem;
     --spacing-option-add: 15rem;
     /* An icon button in an option row (move, color, delete): the page bar's icon button, a finger's size on a phone. */
@@ -858,6 +862,19 @@
     }
 }
 
+/* The same for a list that scrolls up and down (a picker's), since its scrollbar is hidden. */
+@utility scroll-fade-y {
+    --fade-start: 0px;
+    --fade-end: 0px;
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    &[data-more~="start"] {
+        --fade-start: var(--spacing-scroll-fade);
+    }
+    &[data-more~="end"] {
+        --fade-end: var(--spacing-scroll-fade);
+    }
+}
+
 /* A date box's own picker and icon follow the theme. */
 .dark :is(input[type="date"], input[type="datetime-local"]) {
     color-scheme: dark;
@@ -1013,6 +1030,19 @@ tbody [data-slot="table-row"]:not([data-state="selected"]) {
 }
 [data-more~="start"] th[data-pinned] {
     box-shadow: var(--shadow-table-head), var(--shadow-pin-edge);
+}
+/* A table with more columns past its right edge fades out there, so it says it scrolls sideways before anyone tries;
+   drawn over the table and its sticky header, clear of the table's own scrollbars (`DataTable` measures them). */
+[data-slot="table-frame"][data-more~="end"]::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: var(--table-gutter-x, 0px);
+    bottom: var(--table-gutter-y, 0px);
+    z-index: 20;
+    width: var(--spacing-scroll-fade);
+    background-image: linear-gradient(to right, transparent, var(--background));
+    pointer-events: none;
 }
 
 /* A checkbox is a bordered square that fills with the accent when checked, and a switch a pill whose knob slides; both

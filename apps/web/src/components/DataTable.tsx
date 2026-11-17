@@ -2,7 +2,7 @@ import type { ListGroup, ListSort, SortDirection } from "@nextrole/shared";
 import { type ColumnDef, type RowData, tableFeatures, useTable } from "@tanstack/react-table";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon, type LucideIcon } from "lucide-react";
-import { Fragment, type MouseEvent, type ReactNode, type UIEvent, useId, useMemo, useState } from "react";
+import { Fragment, type MouseEvent, type ReactNode, type UIEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
@@ -41,6 +41,8 @@ export interface DataTableProps<Row> {
   toolbar?: ReactNode;
   sort?: ListSort;
   onSort?: (column: string) => void;
+  // A stacked row's second line on the right, in place of a second fact column.
+  note?: (row: Row) => ReactNode;
 }
 
 const oneLine = "h-line leading-(--spacing-line)";
@@ -51,16 +53,36 @@ const stackedSecondary = 3;
 
 const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 
+// A stacked row's right side gives way in proportion, but never below its first value (up to a cap), so a long name
+// cannot squeeze a short Stage. Its second line breaks anywhere, so it adds nothing to that floor and still ends in "…".
+const stackedValueLine = cn(stackedLine, "max-w-stacked-fact");
+const stackedNoteLine = "h-stacked-line line-clamp-1 break-all text-ellipsis leading-(--spacing-stacked-line)";
+
 // Registered once: the list toolkit adds sorting, filtering and grouping here.
 const features = tableFeatures({});
 
-export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, toolbar, sort, onSort }: DataTableProps<Row>) {
+export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, toolbar, sort, onSort, note }: DataTableProps<Row>) {
   const stacked = useBelow("md");
   const primary = columns.find((column) => column.primary) ?? columns[0];
   const [more, setMore] = useState("");
+  const frame = useRef<HTMLDivElement>(null);
+  // Measured on each render and resize too, not only on scroll, so a table wider than its frame says so before it is
+  // scrolled. The gutters keep the edge's fade clear of the table's own scrollbars.
+  const measure = useCallback(() => {
+    const box = frame.current?.querySelector<HTMLElement>("[data-slot=table-container]");
+    if (box) {
+      frame.current?.style.setProperty("--table-gutter-x", `${box.offsetWidth - box.clientWidth}px`);
+      frame.current?.style.setProperty("--table-gutter-y", `${box.offsetHeight - box.clientHeight}px`);
+    }
+    setMore(box ? scrollEdges(box) : "");
+  }, []);
+  useLayoutEffect(measure);
+  useEffect(() => {
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [measure]);
   const scrolled = (event: UIEvent<HTMLElement>) => {
-    const box = event.target as HTMLElement;
-    if (box.dataset.slot === "table-container") setMore(scrollEdges(box));
+    if ((event.target as HTMLElement).dataset.slot === "table-container") measure();
   };
 
   return (
@@ -69,11 +91,14 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
     <div className="flex flex-col md:min-h-0 md:flex-1">
       {toolbar && <div className="border-b px-page">{toolbar}</div>}
       {/* The scroll padding keeps a row that takes focus clear of the sticky header row. `data-more` draws the
-          pinned title column's edge (`index.css`); scroll does not bubble, so it is caught on the way down. */}
+          pinned title column's edge and the fade at the right edge (`index.css`); scroll does not bubble, so it is
+          caught on the way down. */}
       <div
+        ref={frame}
+        data-slot="table-frame"
         data-more={more || undefined}
         onScrollCapture={scrolled}
-        className="md:flex md:min-h-0 md:flex-1 md:flex-col *:data-[slot=table-container]:scroll-pt-table-head"
+        className="relative md:flex md:min-h-0 md:flex-1 md:flex-col *:data-[slot=table-container]:scroll-pt-table-head"
       >
         <Loaded
           query={groups}
@@ -90,7 +115,7 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
             const drawn = groups.filter((group) => group.rows.length > 0);
             const rowsProps = { groups: drawn, primary, columns, rowId, rowLink };
             const none = drawn.length === 0;
-            if (stacked) return none ? empty : <StackedRows {...rowsProps} />;
+            if (stacked) return none ? empty : <StackedRows {...rowsProps} note={note} />;
             // The header stays, as the design draws it, so a search that matches nothing leaves the columns in place.
             return (
               <>
@@ -279,7 +304,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns, rowId, rowLi
   );
 }
 
-function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink }: RowsProps<Row>) {
+function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, note }: RowsProps<Row> & { note: ((row: Row) => ReactNode) | undefined }) {
   const others = columns.filter((column) => column !== primary);
   const flagged = others.filter((column) => column.fact);
   const [subtitle, fact, fact2] = flagged.length
@@ -290,28 +315,32 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
 
   const list = (rows: readonly Row[], name?: string) => (
     <ul aria-labelledby={name} className="divide-y border-b">
-      {rows.map((row) => (
-        // Each side is as wide as its text; when they meet, both give way in proportion, so a short name leaves a long
-        // email its room and neither is cut while the row has space.
-        <li
-          key={rowId(row)}
-          className="flex cursor-pointer items-center gap-x-stacked-gap px-page py-stacked-y transition-colors hover:bg-row-hover"
-          {...openRow(row)}
-        >
-          <div className="flex min-w-0 flex-auto flex-col">
-            <Link to={rowLink(row)} className={cn("text-row-title", stackedLine)}>
-              {primary?.cell(row)}
-            </Link>
-            {subtitle && <div className={cn("text-caption text-muted-foreground", stackedLine)}>{subtitle.cell(row, true)}</div>}
-          </div>
-          {fact && (
-            <div className="flex min-w-0 flex-initial flex-col text-right text-caption text-muted-foreground">
-              <div className={stackedLine}>{fact.cell(row, true)}</div>
-              {fact2 && <div className={stackedLine}>{fact2.cell(row, true)}</div>}
+      {rows.map((row) => {
+        const second = note ? note(row) : fact2?.cell(row, true);
+        return (
+          // Each side is as wide as its text; when they meet, both give way in proportion, so a short name leaves a long
+          // email its room and neither is cut while the row has space.
+          <li
+            key={rowId(row)}
+            className="flex cursor-pointer items-center gap-x-stacked-gap px-page py-stacked-y transition-colors hover:bg-row-hover"
+            {...openRow(row)}
+          >
+            <div className="flex min-w-0 flex-auto flex-col">
+              <Link to={rowLink(row)} className={cn("text-row-title", stackedLine)}>
+                {primary?.cell(row)}
+              </Link>
+              {subtitle && <div className={cn("text-caption text-muted-foreground", stackedLine)}>{subtitle.cell(row, true)}</div>}
             </div>
-          )}
-        </li>
-      ))}
+            {(fact || second) && (
+              // As the design: the first line reads as a value beside the name, the second as a caption.
+              <div className="flex min-w-min flex-initial flex-col text-right">
+                {fact && <div className={cn("ml-auto text-body", stackedValueLine)}>{fact.cell(row, true)}</div>}
+                {second && <div className={cn("text-caption text-muted-foreground", stackedNoteLine)}>{second}</div>}
+              </div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 

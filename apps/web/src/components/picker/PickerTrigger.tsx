@@ -1,5 +1,5 @@
 import { ChevronDownIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -9,10 +9,12 @@ type PickerTriggerProps = Omit<ComponentProps<"button">, "children" | "type" | "
   placeholder: string;
   // A value is set but its name has not loaded: an empty look would read as no value.
   loading?: boolean;
+  // Drawn before the text while a value is shown (a colored option's dot).
+  leading?: ReactNode;
 };
 
 // The box every picker opens from. Its slot is what `index.css` restyles for a value edited in place.
-export function PickerTrigger({ text, placeholder, loading = false, className, ...props }: PickerTriggerProps) {
+export function PickerTrigger({ text, placeholder, loading = false, leading, className, ...props }: PickerTriggerProps) {
   return (
     <button
       type="button"
@@ -25,7 +27,16 @@ export function PickerTrigger({ text, placeholder, loading = false, className, .
       )}
       {...props}
     >
-      {loading ? <Skeleton className="h-line flex-1" /> : <span data-placeholder={!text || undefined} className={cn("min-w-0 truncate", !text && "text-faint")}>{text || placeholder}</span>}
+      {loading ? (
+        <Skeleton className="h-line flex-1" />
+      ) : (
+        <span className="flex min-w-0 items-center gap-option-dot-gap">
+          {text && leading}
+          <span data-placeholder={!text || undefined} className={cn("min-w-0 truncate", !text && "text-faint")}>
+            {text || placeholder}
+          </span>
+        </span>
+      )}
       <ChevronDownIcon className="size-picker-chevron shrink-0" />
     </button>
   );

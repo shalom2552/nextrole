@@ -13,7 +13,7 @@ const listSpy = vi.hoisted(() => ({ colored: false }));
 
 vi.mock("../../option-lists/colors", async (original) => {
   const colors = await original<typeof import("../../option-lists/colors")>();
-  return { ...colors, isColored: () => listSpy.colored };
+  return { ...colors, isColored: () => listSpy.colored, useOptionHex: () => () => (listSpy.colored ? "#3b82f6" : undefined) };
 });
 
 afterEach(() => {
@@ -39,9 +39,11 @@ test("an option of a list with its color off shows as plain text", async () => {
   expect((await screen.findByText("Employer")).className).not.toContain("bg-option-tint");
 });
 
-test("an option of a colored list shows as a badge", async () => {
+test("an option of a colored list shows as its color's dot and its name, not a filled badge", async () => {
   renderCell(true);
-  await waitFor(() => expect(document.querySelector(".bg-option-tint")).not.toBeNull());
+  const name = await screen.findByText("Employer");
+  await waitFor(() => expect(name.closest("[data-slot=color-option]")?.querySelector("[data-slot=color-dot]")).not.toBeNull());
+  expect(document.querySelector(".bg-option-tint")).toBeNull();
 });
 
 test("a colored list in plain mode shows text", async () => {

@@ -47,11 +47,12 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
           <IconButton label={create.label} icon={PlusIcon} to={create.to} variant="default" tone="default" size="icon" className="size-input" />
         </div>
         {chips}
-        <div className="flex items-center justify-between gap-buttons">
-          <span aria-live="polite" className="min-h-lh text-count text-faint">
+        {/* The count at the right, as the design's phone list and the desktop toolbar have it. */}
+        <div className="flex items-center gap-buttons">
+          {views?.actions}
+          <span aria-live="polite" className="ml-auto min-h-lh text-count text-faint">
             {matchedText}
           </span>
-          {views?.actions}
         </div>
       </div>
     );

@@ -22,4 +22,7 @@ export const applicationType = defineEntityType({
   recordPage: { facts: ["role", "location"], notes: "notes" },
   capabilities: { taggable: true, linkable: true, inNav: true },
   duplicate: { reset: ["stage"] },
+  // Recent activity first, as the design opens; the two least read columns stay off so Organization and Role read in
+  // full on a wide screen.
+  list: { sort: { field: "updatedAt", direction: "desc" }, hiddenColumns: ["referringOrganization", "posting"] },
 });

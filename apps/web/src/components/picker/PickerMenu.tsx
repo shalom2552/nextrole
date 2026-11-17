@@ -1,6 +1,6 @@
 import { Command as CommandPrimitive } from "cmdk";
 import { ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../../api/client";
@@ -44,10 +44,39 @@ interface PickerListProps {
   children: ReactNode;
 }
 
-// A popover's list scrolls past a few rows unless it is short and fixed (`capped={false}`); a sheet's fills the sheet.
+// Which ends of a list scrolling up and down have more past them, for its `data-more`; a rounded pixel does not count.
+function verticalEdges(box: HTMLElement) {
+  const end = box.scrollHeight - box.clientHeight - box.scrollTop;
+  return [box.scrollTop > 1 && "start", end > 1 && "end"].filter(Boolean).join(" ");
+}
+
+// A popover's list scrolls past a dozen rows unless it is short and fixed (`capped={false}`); a sheet's fills the sheet.
+// Its scrollbar is hidden, so an end with more past it fades out (`scroll-fade-y`).
 export function PickerList({ label, touch, capped = true, children }: PickerListProps) {
+  const list = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState("");
+  const measure = () => {
+    if (list.current) setMore(verticalEdges(list.current));
+  };
+  // Rows come and go with the search, and a sheet or popover grows into place, so measure after each render and resize.
+  useLayoutEffect(measure);
+  useEffect(() => {
+    const box = list.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (list.current) setMore(verticalEdges(list.current));
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <CommandList label={label} className={cn("min-h-0 scroll-py-0", capped && !touch && "max-h-picker-list")}>
+    <CommandList
+      ref={list}
+      label={label}
+      data-more={more || undefined}
+      onScroll={measure}
+      className={cn("min-h-0 scroll-py-0 scroll-fade-y", capped && !touch && "max-h-picker-list")}
+    >
       {children}
     </CommandList>
   );

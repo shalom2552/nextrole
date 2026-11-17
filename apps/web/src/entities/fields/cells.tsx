@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { loadFailure } from "../../api/query-client";
 import { optionsNotLoaded, useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
-import { BadgeLine } from "../../option-lists/OptionBadge";
+import { BadgeLine, ColorOption } from "../../option-lists/OptionBadge";
 import { formatDay } from "./day";
 import { idsOf } from "./equals";
 import { contactHref, linkLabel } from "./href";
@@ -76,7 +76,7 @@ export function ContactCell({ field, value, plain }: FieldCellProps<"email" | "p
   );
 }
 
-// A badge exists to carry a color, so a list with its color off is plain text. A set value whose list is not in shows
+// A color shows as a dot before the name, as the design draws a Stage, so a list with its color off is plain text. A set value whose list is not in shows
 // that it is loading or failed, never an empty cell, as the record page's picker does.
 export function OptionCell({ field, value, plain }: FieldCellProps<"singleOption" | "multiOption">) {
   const definition = useListDefinition(field.list);
@@ -90,7 +90,9 @@ export function OptionCell({ field, value, plain }: FieldCellProps<"singleOption
   }
   const chosen = options.data.filter((option) => ids.includes(option.id));
   if (plain || !isColored(definition)) return chosen.map((option) => option.name).join(", ");
-  return <BadgeLine items={chosen.map((option) => ({ id: option.id, name: option.name, hex: hexOf(option.color) }))} />;
+  const [only] = chosen;
+  if (chosen.length === 1 && only) return <ColorOption name={only.name} hex={hexOf(only.color)} />;
+  return <BadgeLine dots items={chosen.map((option) => ({ id: option.id, name: option.name, hex: hexOf(option.color) }))} />;
 }
 
 export function RelationCell({ value, related, plain }: FieldCellProps<"relation">) {

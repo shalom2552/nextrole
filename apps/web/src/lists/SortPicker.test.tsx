@@ -10,6 +10,10 @@ import type { ListChange } from "./use-list-state";
 
 const fields = listFieldsOf(resolveEntityType(organizationType, []));
 
+const recent = { field: "updatedAt", direction: "desc" } as const;
+// As a type whose list opens on its most recently updated records marks it.
+const recentFirst = fields.map((field) => (field.key === "updatedAt" ? { ...field, opensOn: "desc" as const } : field));
+
 const desktopWidth = window.innerWidth;
 
 afterEach(() => {
@@ -49,14 +53,14 @@ async function openPanel() {
   return within(await screen.findByRole("dialog", { name: "Display" }));
 }
 
-test("the Sort box opens a list of only the fields that sort, the current one checked", async () => {
+test("the Sort box opens a list of only the fields that sort, then Updated, the current one checked", async () => {
   renderDisplay();
   const panel = await openPanel();
   fireEvent.click(panel.getByRole("button", { name: "Sort by Name" }));
 
   const options = within(panel.getByRole("listbox", { name: "Sort by" })).getAllByRole("option");
-  expect(options.map((option) => option.textContent)).toEqual(["Name", "Kind", "Location"]);
-  expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
+  expect(options.map((option) => option.textContent)).toEqual(["Name", "Kind", "Location", "Updated"]);
+  expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(["true", "false", "false", "false"]);
 });
 
 test("a field choice keeps the direction, goes back to the panel, and shows in the Sort box", async () => {
@@ -68,6 +72,18 @@ test("a field choice keeps the direction, goes back to the panel, and shows in t
   expect(state().sort).toEqual({ field: "kind", direction: "desc" });
   expect(panel.getByRole("button", { name: "Sort by Kind" }).textContent).toBe("Kind");
   expect(screen.getByRole("button", { name: "Display, sorted by Kind descending" })).toBeDefined();
+});
+
+test("leaving the order a list opens on starts the new field A to Z; going back takes its own direction again", async () => {
+  const { state } = renderDisplay({ initial: { sort: recent }, listFields: recentFirst });
+  const panel = await openPanel();
+  fireEvent.click(panel.getByRole("button", { name: "Sort by Updated" }));
+  fireEvent.click(panel.getByRole("option", { name: "Name" }));
+  expect(state().sort).toEqual({ field: "name", direction: "asc" });
+
+  fireEvent.click(panel.getByRole("button", { name: "Sort by Name" }));
+  fireEvent.click(panel.getByRole("option", { name: "Updated" }));
+  expect(state().sort).toEqual(recent);
 });
 
 test("the direction button says which way the list runs and flips it", async () => {
@@ -98,4 +114,12 @@ test("changed words the sort only when it is not the title, A to Z", () => {
   expect(sortChanged({ ...state, sort: { field: "name", direction: "desc" } }, fields)).toBe("sorted by Name descending");
   expect(sortChanged({ ...state, sort: { field: "kind", direction: "asc" } }, fields)).toBe("sorted by Kind");
   expect(sortChanged(state, [])).toBeNull();
+});
+
+test("a list that opens on another order words the sort only when it differs from that one", () => {
+  const recent = { field: "updatedAt", direction: "desc" } as const;
+  const state = { ...defaultListState(organizationType), sort: recent };
+  expect(sortChanged(state, recentFirst)).toBeNull();
+  expect(sortChanged({ ...state, sort: { field: "name", direction: "asc" } }, recentFirst)).toBe("sorted by Name");
+  expect(sortChanged({ ...state, sort: { field: "updatedAt", direction: "asc" } }, recentFirst)).toBe("sorted by Updated");
 });

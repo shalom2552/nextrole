@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { applicationType } from "../entities/applications.js";
 import { organizationType } from "../entities/organizations.js";
 import { defaultListState, isSameSetting, listStateKeys, listStateLimits, listStateReaders, parseListState, readListSetting } from "./state.js";
 
@@ -168,4 +169,8 @@ test("settings match by value, not by object", () => {
   expect(isSameSetting(["kind"], { 0: "kind" })).toBe(false);
   expect(isSameSetting([], null)).toBe(false);
   expect(isSameSetting({ a: undefined }, { b: undefined })).toBe(false);
+});
+
+test("a type can open its list on another order: Applications on the most recently updated", () => {
+  expect(defaultListState(applicationType).sort).toEqual({ field: "updatedAt", direction: "desc" });
 });

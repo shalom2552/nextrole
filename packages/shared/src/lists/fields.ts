@@ -3,6 +3,7 @@ import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.
 import type { Option } from "../option-lists/definition.js";
 import type { FilterType } from "./filters.js";
 import { type ListContext, type ListGrouping, listKindOf, type SortKey } from "./kinds.js";
+import type { ListSort, SortDirection } from "./state.js";
 
 export interface ListField {
   key: string;
@@ -18,10 +19,32 @@ export interface ListField {
   options: ((context: ListContext) => readonly Option[]) | null;
   grouping: ListGrouping | null;
   column: boolean;
+  // Left out of the default columns (`EntityType.list`), still offered.
+  hidden?: true;
+  // The field the list opens sorted by, and which way, when it is not the title A to Z (`EntityType.list`).
+  opensOn?: SortDirection;
 }
 
+// Not a field: when a record last changed, to sort by.
+export const updatedKey = "updatedAt";
+
+const updated: ListField = {
+  key: updatedKey,
+  label: "Updated",
+  field: null,
+  title: false,
+  text: null,
+  sortKey: (record) => Date.parse(record.updatedAt) || null,
+  filter: null,
+  filterValue: (record) => record.updatedAt,
+  options: null,
+  grouping: null,
+  column: false,
+};
+
 export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
-  return type.fields.map((field): ListField => {
+  const hidden: readonly string[] = type.list?.hiddenColumns ?? [];
+  const fields = type.fields.map((field): ListField => {
     const kind = listKindOf(field);
     const { text, sortKey, filterValue, options } = kind;
     const sortable = sortKey !== null && (kind.sortable?.(field) ?? true);
@@ -40,6 +63,17 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
       options: options ? (context) => options(field, context) : null,
       grouping: kind.grouping?.(field) ?? null,
       column: kind.column,
+      ...(hidden.includes(field.key) && { hidden: true as const }),
     };
   });
+  const opens = type.list?.sort;
+  return [...fields, updated].map((field) => (field.key === opens?.field ? { ...field, opensOn: opens.direction } : field));
+}
+
+// The order a list opens on and falls back to: the field marked `opensOn`, else the title A to Z.
+export function openingSort(fields: readonly ListField[]): ListSort | null {
+  const marked = fields.find((field) => field.opensOn);
+  if (marked?.opensOn) return { field: marked.key, direction: marked.opensOn };
+  const title = fields.find((field) => field.title);
+  return title ? { field: title.key, direction: "asc" } : null;
 }

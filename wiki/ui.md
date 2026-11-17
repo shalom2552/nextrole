@@ -63,7 +63,7 @@ What this app settled where the standards leave a choice.
 - **The current view's tab** (same): pressing it again opens its menu, marked by a chevron, plus a dot while changed; there is no separate menu button, because a 22px dot is a poor phone target and a button inside a tablist is invalid ARIA.
 - **Columns** (same): shown per view, in field order with the title first, no reordering; a hidden column leaves the phone's stacked rows too; a view whose chosen columns were all deleted shows the title column, and "Reset columns" restores the default.
 - **Waiting and touch**: a button waiting on a write stays focusable (`aria-disabled`) and swaps its icon for a spinner; tooltips open only where the device can hover.
-- **Option lists**: options show as plain text; color badges only where a list's logic needs color (Stages, Tags). (user)
+- **Option lists**: options show as plain text; color only where a list's logic needs it (Stages, Tags). (user) A colored value is its color's dot before its name, as the design draws a Stage in every place (`ColorOption`), not a tinted pill; the design's phone list rows show the name alone. The design wins over the earlier "color badges" here for the 2026-11-17 polish run (user).
 - **Same everywhere**: one name per thing across screens; one shared piece per pattern ([ui-catalog](ui-catalog.md)); a fix to a pattern goes to every place that has it.
 
 ## Self-check

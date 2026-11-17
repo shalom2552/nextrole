@@ -29,7 +29,7 @@ export function defaultListState(type: EntityType): ListState {
   return {
     search: "",
     filters: [],
-    sort: { field: type.titleField, direction: "asc" },
+    sort: type.list?.sort ?? { field: type.titleField, direction: "asc" },
     group: null,
     viewType: "table",
     columns: null,

@@ -116,3 +116,12 @@ test("each Stage shows how many Applications sit in it", async () => {
   const rows = [...section.querySelectorAll<HTMLElement>("[data-slot=option-row]")];
   await waitFor(() => expect(rows.map((row) => row.querySelector("[data-slot=option-count]")?.textContent)).toEqual(["1 application", "2 applications", "0 applications"]));
 });
+
+test("on a phone each Stage keeps its count, and no row repeats its name in a badge", async () => {
+  const section = await openStages();
+
+  const row = section.querySelector<HTMLElement>("[data-slot=option-row]") as HTMLElement;
+  await waitFor(() => expect(row.querySelector("[data-slot=option-count]")).not.toBeNull());
+  expect(row.querySelector("[data-slot=option-count]")?.parentElement?.className).not.toContain("max-sm:hidden");
+  expect(within(row).queryAllByText("Wishlist").filter((element) => element.tagName !== "TEXTAREA")).toEqual([]);
+});

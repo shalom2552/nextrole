@@ -13,6 +13,7 @@ import { OptionCell } from "../entities/fields/cells";
 import { newLabel, newPath } from "../entities/paths";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
 import { useListDefinition, useOptionList } from "../option-lists/api";
+import { applicationOrigin } from "./origin";
 
 const optionField = (key: string) => applicationType.fields.find((field) => field.key === key) as FieldOfKind<"singleOption">;
 const stageField = optionField("stage");
@@ -59,11 +60,6 @@ export function ApplicationsSection({ id }: { id: string }) {
   const applications = useApplicationsOf("organization", id);
   const sources = useOptionList(useListDefinition(sourceField.list)).data;
   const title = applicationType.labels.plural;
-  const origin = (record: EntityRecord) => {
-    const source = sources?.find((option) => option.id === record.values.source)?.name;
-    const referrer = typeof record.values.referrer === "string" ? record.related?.[record.values.referrer]?.title : undefined;
-    return [source, referrer].filter(Boolean).join(" · ") || undefined;
-  };
   return (
     // An empty card says so in words; a 0 beside them says it twice.
     <TitledCard title={title} level={2} count={applications.rows?.length || undefined} flush={(applications.rows?.length ?? 0) > 0}>
@@ -76,7 +72,7 @@ export function ApplicationsSection({ id }: { id: string }) {
             type={applicationType}
             id={record.id}
             title={roleOf(record) ?? entityTitle(applicationType, record)}
-            subtitle={origin(record)}
+            subtitle={applicationOrigin(record, sources)}
             avatar={false}
             trailing={stageOf(record)}
             inCard

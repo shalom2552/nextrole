@@ -73,6 +73,7 @@ test("the list names each Application by its Organization, with its role, Stage 
   const headers = within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent);
   expect(headers.slice(0, 3)).toEqual(["Organization", "Role", "Stage"]);
   expect(headers).toContain("Salary");
+  expect(headers).not.toContain("Referring organization");
   const row = within(rows[1] as HTMLElement);
   expect(row.getByRole("link", { name: "Acme" }).getAttribute("href")).toBe(`/applications/${backend.id}`);
   expect(row.getByText("Backend Engineer")).toBeDefined();
@@ -300,6 +301,15 @@ test("on a phone a row shows the role under the Organization and the Stage on th
   await waitFor(() => expect(right?.textContent).toBe("Applied"));
 });
 
+test("the list opens on the most recently updated Application first", async () => {
+  setup([backend, { ...elsewhere, updatedAt: "2026-11-12T09:00:00.000Z" }]);
+  await openAddress("/applications");
+
+  await screen.findByRole("link", { name: "Bootcamp" });
+  const names = screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("link")[0]?.textContent);
+  expect(names).toEqual(["Bootcamp", "Acme"]);
+});
+
 function setupPeople(links: LinkOf[], applications: EntityRecord[] = [backend, elsewhere]) {
   const lists = fakeOptionListsApi(optionLists, {
     palette: structuredClone(testPalette),
@@ -402,6 +412,16 @@ test("an Organization's Application row shows its Source and who referred it und
   const section = await screen.findByRole("region", { name: "Applications" });
   const row = await within(section).findByRole("link", { name: /Platform Engineer/ });
   await waitFor(() => expect(row.textContent).toMatch(/^Platform EngineerReferral · Lena HartmannApplied/));
+});
+
+test("on a phone a row shows its Source and who referred it under the Stage", async () => {
+  window.innerWidth = 360;
+  setupPeople([], [{ ...referred, values: { ...referred.values, source: referral.id } }]);
+  await openAddress("/applications");
+
+  const row = (await screen.findByRole("link", { name: "Acme" })).closest("li") as HTMLElement;
+  const right = row.children[1] as HTMLElement;
+  await waitFor(() => expect([...right.children].map((line) => line.textContent)).toEqual(["Applied", "Referral · Lena Hartmann"]));
 });
 
 test("a record that referred nothing says so", async () => {

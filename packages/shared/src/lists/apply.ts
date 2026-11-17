@@ -1,5 +1,5 @@
 import type { EntityRecord } from "../fields/entity-values.js";
-import type { ListField } from "./fields.js";
+import { type ListField, openingSort } from "./fields.js";
 import { type ListFilter, matchesFilter } from "./filters.js";
 import { groupRecords, type ListGroup } from "./groups.js";
 import type { ListContext, SortKey } from "./kinds.js";
@@ -107,10 +107,10 @@ function cleanFilter(filter: ListFilter, field: ListField | undefined, context: 
 // a caller can memoize on it.
 export function resolveListState(state: ListState, fields: readonly ListField[], context: ListContext): ListState {
   const fieldOf = (key: string) => fields.find((field) => field.key === key);
-  const title = titleOf(fields);
   const cleaned = state.filters.flatMap((filter) => cleanFilter(filter, fieldOf(filter.field), context) ?? []);
   const filters = cleaned.length === state.filters.length && cleaned.every((filter, index) => filter === state.filters[index]) ? state.filters : cleaned;
-  const sort = fieldOf(state.sort.field)?.sortKey || !title ? state.sort : { field: title.key, direction: "asc" as const };
+  const opening = openingSort(fields);
+  const sort = fieldOf(state.sort.field)?.sortKey || !opening ? state.sort : opening;
   const group = state.group !== null && fieldOf(state.group)?.grouping ? state.group : null;
   const columns = state.columns?.filter((key) => fieldOf(key)?.column) ?? null;
   if (filters === state.filters && sort === state.sort && group === state.group && isSameSetting(columns, state.columns)) return state;

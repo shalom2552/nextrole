@@ -31,7 +31,8 @@ export const settingDefinitions = defineSettings({
     kind: "swatch",
     label: "Accent color",
     swatches: [
-      { value: "white", label: "White", color: { dark: "oklch(0.922 0 0)" } },
+      // White on a white page would read as a secondary button, so the light theme's "white" is its near-black ink.
+      { value: "white", label: "White", color: { dark: "oklch(0.922 0 0)", light: "oklch(0.205 0 0)" } },
       { value: "blue", label: "Blue", color: { dark: "oklch(0.7 0.14 255)" } },
       { value: "purple", label: "Purple", color: { dark: "oklch(0.7 0.14 295)" } },
       { value: "pink", label: "Pink", color: { dark: "oklch(0.74 0.14 350)" } },

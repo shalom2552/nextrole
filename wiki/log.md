@@ -165,3 +165,6 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-17] work | Record header and linked rows polish
 - ui: record actions in the page bar, facts in one row on phones, card rows ruled off, press fill (user asked); index Open: closed the record actions question; ui-catalog: ApplicationsSection.
+
+## [2026-11-17] work | Stage and colored option look
+- ui: Option lists line, a colored value is a dot and its name (the design won over "color badges" for the polish run).

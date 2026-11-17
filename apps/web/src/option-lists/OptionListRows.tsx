@@ -1,5 +1,5 @@
 import type { OptionListDefinition, SettingDefinition } from "@nextrole/shared";
-import { ListIcon, PaletteIcon, Trash2Icon } from "lucide-react";
+import { ListIcon, type LucideIcon, PaletteIcon, Trash2Icon } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,23 +17,21 @@ import { controlByKind, saveOnByKind } from "../settings/controls/controls";
 import type { ControlProps } from "../settings/controls/types";
 import { DeleteOptionDialog } from "./DeleteOptionDialog";
 import { ColorInput } from "./ColorInput";
-import { OptionBadge } from "./OptionBadge";
 import { PalettePicker } from "./PalettePicker";
 import type { OptionListDraft, OptionRow as OptionRowData } from "./use-option-list-draft";
 import { ErrorText } from "../components/ErrorText";
 import { Loaded } from "../components/LoadError";
 
 // The tracks after the extras: the readout, if any, then the delete button. Headers are placed counting from the
-// grid's end, so they line up whether or not the badge column is there.
+// grid's end, so they line up whether or not the color column is there.
 const tracksAfterExtras = (readout: boolean) => (readout ? ["auto", "auto"] : ["auto"]);
 
-function gridColumns(definition: OptionListDefinition, colored: boolean, badge: boolean, readout: boolean): string {
+function gridColumns(definition: OptionListDefinition, colored: boolean, readout: boolean): string {
   const extras = Object.keys(definition.extras).length;
   return [
     "auto",
     ...(colored ? ["auto"] : []),
     "minmax(var(--spacing-option-name-min), 1fr)",
-    ...(badge ? ["var(--spacing-option-badge)"] : []),
     ...Array(extras).fill("auto"),
     ...tracksAfterExtras(readout),
   ].join(" ");
@@ -42,10 +40,11 @@ function gridColumns(definition: OptionListDefinition, colored: boolean, badge: 
 // Grid lines count from -1 at the end; a track's start line is one before the line it ends on.
 const fromEnd = (tracksAfter: number) => -(tracksAfter + 2);
 
-// A column the rows show but do not edit (how many Applications sit in each Stage), after the extras. A phone leaves it
-// out: with it a Stage row no longer fits 360 wide.
+// A column the rows show but do not edit (how many Applications sit in each Stage), after the extras. Below `sm` its
+// header is its icon, since the word would widen the column past what a 360 wide row can spare.
 export interface OptionReadout {
   header: string;
+  icon: LucideIcon;
   cell: (optionId: string) => ReactNode;
 }
 
@@ -93,23 +92,22 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
           ) : (
             <div className="-my-focus-ring overflow-x-auto py-focus-ring">
               <div
-                className="grid min-w-min grid-cols-(--option-grid) gap-x-option-columns max-sm:grid-cols-(--option-grid-phone)"
-                style={
-                  {
-                    "--option-grid": gridColumns(definition, draft.colored, draft.colored, readout !== undefined),
-                    // A phone has no badge preview, and an empty track would still cost a gap.
-                    "--option-grid-phone": gridColumns(definition, draft.colored, false, readout !== undefined),
-                  } as CSSProperties
-                }
+                className="grid min-w-min grid-cols-(--option-grid) gap-x-option-columns"
+                style={{ "--option-grid": gridColumns(definition, draft.colored, readout !== undefined) } as CSSProperties}
               >
                 {(extras.length > 0 || readout) && (
                   <div className={cn(row, "text-field-label text-faint")}>
+                    {/* Past the move handle and, in a colored list, the color. */}
+                    <span aria-hidden className="justify-self-start" style={{ gridColumnStart: draft.colored ? 3 : 2 }}>
+                      Name
+                    </span>
                     {extras.map(([key, extra], index) => (
                       <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={fromEnd(extras.length - 1 - index + tracksAfterExtras(readout !== undefined).length)} />
                     ))}
                     {readout && (
-                      <span aria-hidden className="justify-self-start whitespace-nowrap max-sm:hidden" style={{ gridColumnStart: fromEnd(1) }}>
-                        {readout.header}
+                      <span aria-hidden className="justify-self-start whitespace-nowrap" style={{ gridColumnStart: fromEnd(1) }}>
+                        <span className="max-sm:hidden">{readout.header}</span>
+                        <readout.icon className="size-icon sm:hidden" />
                       </span>
                     )}
                   </div>
@@ -258,15 +256,10 @@ function OptionRow({ draft, option, helpId, readout, onDelete }: OptionRowProps)
               />
             )}
           </InlineField>
-          {draft.colored && (
-            <span className="flex min-w-0 justify-end max-sm:hidden">
-              <OptionBadge aria-hidden name={option.name} hex={draft.hexOf(option.color)} className="min-w-0 shrink" />
-            </span>
-          )}
           {Object.entries(definition.extras).map(([key, extra]) => (
             <ExtraCell key={key} draft={draft} option={option} extraKey={key} extra={extra} helpId={helpId(key)} />
           ))}
-          {readout && <span className="flex min-w-0 items-center text-body text-muted-foreground tabular-nums max-sm:hidden">{readout.cell(option.id)}</span>}
+          {readout && <span className="flex min-w-0 items-center text-body text-muted-foreground tabular-nums">{readout.cell(option.id)}</span>}
           <RowDeleteButton label={label} disabled={adding} onClick={() => onDelete(option)} />
         </li>
       </ContextMenuTrigger>

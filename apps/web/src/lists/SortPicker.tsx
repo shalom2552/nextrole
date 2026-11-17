@@ -1,5 +1,6 @@
-import type { ListField, ListState } from "@nextrole/shared";
+import { type ListField, type ListSort, type ListState, openingSort } from "@nextrole/shared";
 import { sortDirectionFaces } from "../components/DataTable";
+import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
 import { CheckList } from "./CheckList";
 import type { ListControls, PanelPickerProps } from "./list-controls";
@@ -9,16 +10,17 @@ const sortField = ({ sort }: ListState, fields: readonly ListField[]) => fields.
 
 export const sortLabel = (state: ListState, fields: readonly ListField[]) => sortField(state, fields)?.label;
 
-// A list's default sort is its title, A to Z.
+// Against the order the list opens on: its title, A to Z, unless the type says otherwise.
 export function sortChanged(state: ListState, fields: readonly ListField[]): string | null {
   const field = sortField(state, fields);
   const { direction } = state.sort;
-  if (!field || (field.title && direction === "asc")) return null;
+  const opening = openingSort(fields);
+  if (!field || (field.key === opening?.field && direction === opening.direction)) return null;
   return `sorted by ${field.label}${direction === "desc" ? " descending" : ""}`;
 }
 
 // Its arrow is the column header's, so it says which way the list runs.
-export function SortDirection({ state: { sort }, onChange }: Pick<ListControls, "state" | "onChange">) {
+export function SortDirection({ state: { sort }, onChange, className }: Pick<ListControls, "state" | "onChange"> & { className?: string | undefined }) {
   const { label, icon } = sortDirectionFaces[sort.direction];
   return (
     <IconButton
@@ -26,10 +28,20 @@ export function SortDirection({ state: { sort }, onChange }: Pick<ListControls, 
       icon={icon}
       variant="outline"
       tone="default"
-      className="size-picker"
+      className={cn("size-picker", className)}
       onClick={() => onChange((state) => ({ sort: { ...state.sort, direction: state.sort.direction === "asc" ? "desc" : "asc" } }))}
     />
   );
+}
+
+// The direction carries over to another field, but not out of or into the order the list opens on: newest first
+// would otherwise turn a name sort Z to A.
+function nextSort(sort: ListSort, field: string, fields: readonly ListField[]): ListSort {
+  const opensOn = fields.find((candidate) => candidate.opensOn)?.key;
+  const opening = openingSort(fields);
+  if (opensOn && opening && field === opensOn) return opening;
+  if (opensOn && sort.field === opensOn) return { field, direction: "asc" };
+  return { ...sort, field };
 }
 
 // One choice, so it goes back to the panel once it is made.
@@ -42,7 +54,7 @@ export function SortPicker({ fields, state: { sort }, onChange, touch, close }: 
       choices={choices}
       checked={sort.field}
       onSelect={(key) => {
-        onChange((state) => ({ sort: { ...state.sort, field: key } }));
+        onChange((state) => ({ sort: nextSort(state.sort, key, fields) }));
         close();
       }}
       touch={touch}

@@ -2,7 +2,7 @@ import { countText, type OptionListDefinition, optionUsers } from "@nextrole/sha
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { OptionBadge } from "./OptionBadge";
+import { ColorOption } from "./OptionBadge";
 
 export interface ReplacementCandidate {
   id: string;
@@ -63,7 +63,7 @@ export function DeleteOptionDialog({ definition, name, usages, clearable, candid
             )}
             {candidates.map((candidate) => (
               <SelectItem key={candidate.id} value={candidate.id}>
-                <OptionBadge name={candidate.name} hex={candidate.hex} />
+                <ColorOption name={candidate.name} hex={candidate.hex} />
               </SelectItem>
             ))}
           </SelectContent>

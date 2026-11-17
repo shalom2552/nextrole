@@ -114,7 +114,8 @@ describe.each(entityTypes)("$slug", (entityType) => {
   test("applyListState searches and sorts by every sortable field", () => {
     const state = defaultListState(type);
     expect(applyListState(records, { ...state, search: "a" }, fields, context).total).toBe(3);
-    for (const field of fields.filter((candidate) => candidate.sortKey)) {
+    // Updated is set on every record, so it has no empty to put last.
+    for (const field of fields.filter((candidate) => candidate.sortKey && candidate.field)) {
       for (const direction of ["asc", "desc"] as const) {
         const result = applyListState(records, { ...state, sort: { field: field.key, direction } }, fields, context);
         expect(result.records, field.key).toHaveLength(3);

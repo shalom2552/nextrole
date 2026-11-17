@@ -88,6 +88,9 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   recordPage: RecordPagePlacement<NoInfer<Key>>;
   capabilities: EntityCapabilities;
   duplicate?: { reset: readonly NoInfer<Key>[] };
+  // How its list opens on All when that is not by title A to Z with every built-in column. The sort may name a list
+  // field that is no field of the type (`updatedAt`).
+  list?: { sort?: { field: string; direction: "asc" | "desc" }; hiddenColumns?: readonly NoInfer<Key>[] };
 }
 
 export function defineEntityType<const Slug extends string, const Key extends string>(

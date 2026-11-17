@@ -82,6 +82,8 @@ function DisplayPanel({ touch, ...controls }: ListControls & { touch: boolean })
   const sort = sortLabel(state, fields);
   const group = groupLabel(state, fields);
   const label = "pl-picker-item-x text-field-label text-faint";
+  // A finger tall on a phone, as the sheet's menu rows are.
+  const tall = touch && "h-button-hit";
 
   return (
     <SubViews<DisplayPicker>
@@ -96,8 +98,8 @@ function DisplayPanel({ touch, ...controls }: ListControls & { touch: boolean })
               <span aria-hidden className={label}>
                 Sort
               </span>
-              <PickerTrigger {...box("sort")} aria-label={sort === undefined ? "Sort" : `Sort by ${sort}`} text={sort} placeholder="" />
-              <SortDirection {...controls} />
+              <PickerTrigger {...box("sort")} aria-label={sort === undefined ? "Sort" : `Sort by ${sort}`} text={sort} placeholder="" className={tall || undefined} />
+              <SortDirection {...controls} className={touch ? "size-button-hit" : undefined} />
               <span aria-hidden className={label}>
                 Group
               </span>
@@ -106,7 +108,7 @@ function DisplayPanel({ touch, ...controls }: ListControls & { touch: boolean })
                 aria-label={group === undefined ? noGrouping : `Group by ${group}`}
                 text={group ?? noGrouping}
                 placeholder={noGrouping}
-                className="col-span-2"
+                className={cn("col-span-2", tall)}
               />
             </div>
             <MenuRule />
