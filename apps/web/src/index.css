@@ -1157,6 +1157,14 @@ tbody [data-slot="table-cell"] > div:empty::before {
     font-weight: var(--text-record-title--font-weight);
     letter-spacing: var(--text-record-title--letter-spacing);
 }
+/* On a phone the name sits in its finger-tall row from a fixed top, not centered, so its first line sits at one height however
+   many lines it wraps to, and the menu beside it (`RecordLayout`) lines up with that line. */
+@variant max-md {
+    [data-slot="record-name"] > [data-slot="record-fact"] {
+        align-items: flex-start;
+        padding-top: calc((var(--spacing-button-hit) - var(--spacing-record-name)) / 2);
+    }
+}
 /* A name picked from records (an Application's Organization) reads at the same size and wraps by word, up to three lines
    as a phone's dialog titles do, since touch has no hover to show a cut name. Like a fact it shows no chevron, which would
    cost the name width, and its open button sits right after the name's text, over the box's padding. */
@@ -1233,6 +1241,14 @@ tbody [data-slot="table-cell"] > div:empty::before {
     line-height: var(--text-body--line-height);
     font-weight: var(--text-body--font-weight);
     color: var(--foreground);
+}
+/* A typed fact wraps by word, so a long one (an Application's Role) reads in full on a phone, where nothing else shows it.
+   It stays one value: Enter and pasted breaks are handled in LineInput. */
+[data-slot="record-facts"] [data-slot="line-input"] {
+    height: auto;
+    min-height: var(--spacing-choice);
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
 }
 [data-slot="record-facts"] [data-slot="contact-input"] > :is([data-slot="input"], [data-slot="line-input"]) {
     flex: 0 1 auto;

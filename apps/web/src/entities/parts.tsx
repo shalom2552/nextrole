@@ -1,6 +1,6 @@
 import { contactApplicationsLink, contactOrganizationsLink, type EntityParts, type EntityType, entityTypes } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
-import { ApplicationsSection, ApplicationStage, NewApplicationButton, ReferredApplicationsSection } from "../applications/ApplicationsSection";
+import { ApplicationsSection, ApplicationStage, NewApplicationButton } from "../applications/ApplicationsSection";
 import { LinksSection } from "../links/LinksSection";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { EntityDetailPage, type Related } from "./EntityDetailPage";
@@ -21,12 +21,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     icon: entityLooks.organizations.icon,
     action: (record) => <NewApplicationButton id={record.id} />,
     cards: (record) => <ApplicationsSection id={record.id} />,
-    related: (record) => (
-      <>
-        <LinksSection link={contactOrganizationsLink} of={{ organization: record.id }} />
-        <ReferredApplicationsSection field="referringOrganization" id={record.id} />
-      </>
-    ),
+    related: (record) => <LinksSection link={contactOrganizationsLink} of={{ organization: record.id }} />,
   },
   contacts: {
     icon: entityLooks.contacts.icon,
@@ -34,7 +29,6 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
       <>
         <LinksSection link={contactOrganizationsLink} of={{ contact: record.id }} />
         <LinksSection link={contactApplicationsLink} of={{ contact: record.id }} detail="record" trailing={(row) => <ApplicationStage values={row.other.values} />} />
-        <ReferredApplicationsSection field="referrer" id={record.id} />
       </>
     ),
   },

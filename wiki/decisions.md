@@ -51,7 +51,7 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-11 · Status: accepted
 - Generic links serve Tasks, Blocks and Tags only, because they cannot enforce integrity or cascade. Every table has a UUID v7 id, so ids stay unique across types for links, mentions and export. Rejected: serial ids. (user)
 - Interactions link many-to-many to Contacts, Applications and Organizations: a panel call has two people, a recruiter can pitch two roles. (user)
-- A built-in single relation is a foreign key column (required: NOT NULL and cascade; optional: set null); custom relations stay JSONB (D72). An Application's Source is three optional columns (channel, referring Contact, referring Organization), labeled "Source", "Referred by", "Referring organization"; deleting a referrer clears the field and keeps the Application. In force (the #17 and #18 runs; the user had not answered).
+- A built-in single relation is a foreign key column (required: NOT NULL and cascade; optional: set null); custom relations stay JSONB (D72). An Application's Source and referrers are custom fields (D68). In force (the #17 and #18 runs; the user had not answered).
 - Deleting an Organization deletes its Applications after a confirm that says how many; Undo brings them back. A record the delete itself deletes is not also counted as "removed from". In force (the #17 run; the user had not answered). Rejected: refusing until they are moved.
 - People on an Application are a link row between Contact and Application with a role from the built-in Hiring roles list, not Roles: a part in one hiring is not a job at an Organization. In force (the #67 run; the user had not answered). Rejected: reusing Roles, because its options mean jobs.
 
@@ -137,8 +137,8 @@ Date: 2026-11-15 · Status: accepted
 
 ## D68 Built-in fields are the core only; users make their own lists
 Date: 2026-11-15 · Status: accepted
-- Built-ins: Organization Name, Kind, Location and About; Contact Name, Kind, Email, Phone and About. Everything else is a custom field (2026-11-15, reversing the wider set). Email and Phone stay fixed as the conventional phone-book shape; LinkedIn and websites are plain URL custom fields. (user)
-- Contact Kind became built-in again on 2026-11-16, one kind per contact from the Contact kinds list, so it can sit under the name as Organization Kind does. (user)
+- Built-ins: Organization Name, Kind, Location and About; Contact Name, Kind, Email, Phone and About. Everything else is a custom field (2026-11-15, reversing the wider set). Email and Phone stay fixed as the conventional phone-book shape; LinkedIn and websites are plain URL custom fields. (user) Contact Kind became built-in again on 2026-11-16, one kind per contact from the Contact kinds list, so it can sit under the name as Organization Kind does. (user)
+- An Application's built-ins are Organization, Role, Stage and Notes. Location, Work mode, Salary, Source, Referred by, Referring organization and Posting are preinstalled custom fields the user can rename, retype, reorder or delete, so he can represent records the way he wants. Salary is a custom field type on any record type. A fresh install may ship fields that are not built in; doing it for every type is issue #90. Replaces the Source columns of D12. (user, 2026-11-18)
 - Fields & lists starts from the record type, as every mature CRM checked does. (user) Deleting a list a field uses is blocked and names the fields.
 
 ## D72 Relation fields keep record ids in the record's JSONB and strip them when a record is deleted

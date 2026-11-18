@@ -91,9 +91,9 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   // A text field whose value goes before the title wherever a record is named on its own (a toast, a sheet title, a
   // row's Edit button), for a type whose title two records can share: an Application is "Engineer, Acme".
   nameLead?: NoInfer<Key>;
-  // How its list opens on All when that is not by title A to Z with every built-in column. The sort may name a list
-  // field that is no field of the type (`updatedAt`).
-  list?: { sort?: { field: string; direction: "asc" | "desc" }; hiddenColumns?: readonly NoInfer<Key>[] };
+  // How its list opens on All when that is not by title A to Z. The sort may name a list field that is no field of the
+  // type (`updatedAt`).
+  list?: { sort?: { field: string; direction: "asc" | "desc" } };
 }
 
 export function defineEntityType<const Slug extends string, const Key extends string>(

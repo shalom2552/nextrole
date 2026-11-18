@@ -1,5 +1,5 @@
 import { type CustomFieldDefinition, type EntitySlug, isRecord } from "@nextrole/shared";
-import { asc, inArray, sql } from "drizzle-orm";
+import { asc, inArray, type SQL, sql } from "drizzle-orm";
 import { getTableConfig, type PgColumn } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
 import { customFieldDefinitions } from "../custom-fields/table.js";
@@ -20,6 +20,7 @@ export interface Relations {
   // Locks the definitions; call it before deleting a record of the type.
   pointingAt: (tx: JournalTx, target: EntitySlug) => Promise<RelationField[]>;
   count: (db: JournalReader, target: EntitySlug, id: string, going?: readonly PgColumn[]) => Promise<number>;
+  holding: (db: JournalReader, target: string, id: string) => Promise<{ type: EntitySlug; id: string }[]>;
   strip: (tx: JournalTx, fields: readonly RelationField[], id: string) => Promise<void>;
   // The records a journaled row's relation values name, for undo to hold.
   named: NamedRows;
@@ -29,6 +30,20 @@ const definitionsTable = getTableConfig(customFieldDefinitions).name;
 
 export function createRelations(entities: readonly EntityRegistration[]): Relations {
   const registration = (slug: string) => registrationOf(entities, slug);
+
+  // Per relation field pointing at the type, the rows of its records holding the id, the record itself left out.
+  async function holders(db: JournalReader, target: string, id: string, select: SQL, going: readonly PgColumn[] = []) {
+    const fields = (await readDefinitions(db)).filter((field): field is RelationField => field.kind === "relation" && field.target === target);
+    const found: { type: EntitySlug; rows: unknown[] }[] = [];
+    for (const field of fields) {
+      const owner = registration(field.entityType);
+      const rows = await db.execute(
+        sql`SELECT ${select} FROM ${recordsTable(owner)} WHERE id <> ${id} AND ${holds(field.id, id)}${staying(going, getTableConfig(owner.table).name, id)}`,
+      );
+      found.push({ type: field.entityType, rows: rows.rows });
+    }
+    return found;
+  }
 
   return {
     async titles(db, target, ids) {
@@ -60,17 +75,13 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
     },
 
     async count(db, target, id, going = []) {
-      const fields = (await readDefinitions(db)).filter((field): field is RelationField => field.kind === "relation" && field.target === target);
-      let total = 0;
-      for (const field of fields) {
-        const owner = registration(field.entityType);
-        const records = recordsTable(owner);
-        const rows = await db.execute(
-          sql`SELECT count(*)::int AS n FROM ${records} WHERE id <> ${id} AND ${holds(field.id, id)}${staying(going, getTableConfig(owner.table).name, id)}`,
-        );
-        total += Number((rows.rows[0] as { n: number }).n);
-      }
-      return total;
+      const found = await holders(db, target, id, sql`count(*)::int AS n`, going);
+      return found.reduce((total, { rows }) => total + Number((rows[0] as { n: number }).n), 0);
+    },
+
+    async holding(db, target, id) {
+      const found = await holders(db, target, id, sql`id`);
+      return found.flatMap(({ type, rows }) => (rows as { id: string }[]).map((row) => ({ type, id: row.id })));
     },
 
     // Field definitions as the change leaves them: a change that turns a field into a relation brings back its values.

@@ -174,3 +174,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-18] work | Record menu moves to the name line
 - ui: the more menu left the page bar for the right end of the name's line; reverses the 2026-11-17 bar rule.
+
+## [2026-11-18] work | Application core fields
+- decisions: D68 now lists an Application's four built-ins and the preinstalled custom fields (user), Salary as a custom type, #90; D12 points to it for Source.
+- ui, ui-catalog, glossary, gotchas: Referred applications gone, Mentioned in lists relation holders, Work mode and Source no longer built in, drizzle CASCADE trap; index Open: Source line and relation filter items reworded, vision.md drift added.

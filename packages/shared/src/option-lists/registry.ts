@@ -75,26 +75,6 @@ export const stagesList = defineOptionList({
   }),
 });
 
-export const workModesList = defineOptionList({
-  slug: "work-modes",
-  title: "Work modes",
-  hint: "Onsite, hybrid, remote.",
-  labels: { singular: "Work mode", plural: "Work modes" },
-  color: "palette",
-  owner: "applications",
-  extras: {},
-});
-
-export const sourceChannelsList = defineOptionList({
-  slug: "source-channels",
-  title: "Source channels",
-  hint: "Where an application came from.",
-  labels: { singular: "Source channel", plural: "Source channels" },
-  color: "palette",
-  owner: "applications",
-  extras: {},
-});
-
 export const hiringRolesList = defineOptionList({
   slug: "hiring-roles",
   title: "Hiring roles",
@@ -113,9 +93,7 @@ export const optionLists = [
   locationsList,
   rolesList,
   stagesList,
-  workModesList,
   hiringRolesList,
-  sourceChannelsList,
 ] as const satisfies readonly OptionListDefinition[];
 
 export type OptionListSlug = (typeof optionLists)[number]["slug"];

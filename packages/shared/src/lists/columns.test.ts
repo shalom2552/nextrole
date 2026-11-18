@@ -1,5 +1,4 @@
 import { expect, test } from "vitest";
-import { applicationType } from "../entities/applications.js";
 import { organizationType } from "../entities/organizations.js";
 import { type CustomFieldDefinition, resolveEntityType } from "../fields/custom-fields.js";
 import { resolveListState } from "./apply.js";
@@ -60,12 +59,4 @@ test("a list naming the default set reads as the default", () => {
   expect(isDefaultColumns(["location", "kind", "score"], fields)).toBe(true);
   expect(isDefaultColumns(["kind"], fields)).toBe(false);
   expect(isDefaultColumns(null, fields)).toBe(true);
-});
-
-test("a type can leave built-ins out of its default columns; they stay offered", () => {
-  const fields = listFieldsOf(resolveEntityType(applicationType, []));
-  const shown = visibleFields(null, fields).map((field) => field.key);
-  expect(shown).not.toContain("referringOrganization");
-  expect(shown).toContain("source");
-  expect(columnFields(fields).map((field) => field.key)).toContain("referringOrganization");
 });

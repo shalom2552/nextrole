@@ -74,13 +74,6 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   // list again, in a loop.
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
   const phone = useBelow("md");
-  const stackedNote = entityLooks[builtIn.slug as EntitySlug]?.stackedNote;
-  const context = data?.context;
-  const note = useMemo(() => {
-    if (!stackedNote || !context) return undefined;
-    const shown = new Set(shownKeys.split("\n"));
-    return (record: EntityRecord) => stackedNote(record, context, (key) => shown.has(key));
-  }, [stackedNote, context, shownKeys]);
   const searchBox = useRef<HTMLTextAreaElement>(null);
 
   function sortBy(column: string) {
@@ -108,7 +101,6 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
       errorTitle={`Couldn't load ${plural}`}
       sort={state.sort}
       onSort={sortBy}
-      note={note}
       groupedBy={state.group}
       toolbar={
         <ListToolbar

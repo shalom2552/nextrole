@@ -20,7 +20,7 @@ _Kind: current. Cap: 80 lines._
 
 **Hiring role**: a Contact's part in one Application's hiring (recruiter, hiring manager, interviewer, ...), from the Hiring roles Option list; set on the link between them, not on the Contact. _Avoid_: Role (that is a Contact's job at an Organization, from the Roles list).
 
-**Work mode**: how an Application's job is worked: Onsite, Hybrid or Remote, from the Work modes Option list; a field of the Application. _Avoid_: Location type, Arrangement.
+**Work mode**: how an Application's job is worked (Onsite, Hybrid, Remote). A preinstalled custom field on Applications with an ordinary Work modes list, not built in. _Avoid_: Location type, Arrangement.
 
 **Interaction**: one dated touch with one or more Contacts and/or about one or more Applications or Organizations. Has a kind (message, call, meeting), a medium from an Option list (email, LinkedIn, WhatsApp, phone, in person, ...) and a direction (outgoing or incoming). Drives Waiting, Quiet and response stats; a Contact's last contact is derived from it. (user) _Avoid_: Touch, Activity, Message, Reply (an incoming message).
 
@@ -44,9 +44,9 @@ _Kind: current. Cap: 80 lines._
 
 **Project**: one of the user's own projects, kept as a reference to link and pitch: description, links, tags, Documents, talking points. Not managed: no status, to-dos or progress. (user) _Avoid_: Portfolio item.
 
-**Source**: how an Application came about: a channel from an Option list (referral, LinkedIn, academy, agency, direct, meetup, ...) plus optionally the referring Contact and/or Organization. (user) _Avoid_: Channel (that is one part of a Source), Origin.
+**Source**: how an Application came about: a channel (referral, LinkedIn, agency, ...) plus optionally the referring Contact and/or Organization. Not built in: preinstalled custom fields on Applications (Source, Referred by, Referring organization) over an ordinary Source channels list. (user, 2026-11-18) _Avoid_: Origin.
 
-**Option list**: a user-editable list of values a field picks from (Stages, Source channels, Organization kinds, Contact kinds, Interaction mediums, ...): add, rename, reorder, color, quick-add from any picker. (user) _Avoid_: Enum (fixed in code), Lookup, Dropdown.
+**Option list**: a user-editable list of values a field picks from (Stages, Work modes, Source channels, Organization kinds, Contact kinds, Interaction mediums, ...): add, rename, reorder, color, quick-add from any picker. (user) _Avoid_: Enum (fixed in code), Lookup, Dropdown.
 
 **Fixed list**: a set of values the app's logic reads (Stage categories, Interaction kinds and directions), declared in code and shown read-only under Built-in on Fields & lists. _Avoid_: Option list (the user edits those), Enum.
 

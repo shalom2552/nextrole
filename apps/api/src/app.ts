@@ -99,7 +99,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(optionListRoutes(database.db, optionLists, userLists, journal));
   app.register(entityRoutes(database.db, entities, journal));
   for (const store of links) app.register(linkRoutes(database.db, store, journal));
-  app.register(mentionRoutes(database.db, createMentionStore(entities, createSubtitles({ lists: apiOptionListParts }))));
+  app.register(mentionRoutes(database.db, createMentionStore(entities, relations, createSubtitles({ lists: apiOptionListParts }))));
   app.register(searchRoutes(database.db, createSearchStore(entityParts, { lists: apiOptionListParts })));
 
   return app;

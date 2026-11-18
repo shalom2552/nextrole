@@ -8,9 +8,7 @@ import {
   optionLists,
   organizationKindsList,
   rolesList,
-  sourceChannelsList,
   stagesList,
-  workModesList,
 } from "@nextrole/shared";
 import { and, asc, eq, inArray, type SQL } from "drizzle-orm";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
@@ -24,8 +22,6 @@ export const contactKinds = optionListTable(contactKindsList, palette);
 export const locations = optionListTable(locationsList, palette);
 export const roles = optionListTable(rolesList, palette);
 export const stages = optionListTable(stagesList, palette);
-export const workModes = optionListTable(workModesList, palette);
-export const sourceChannels = optionListTable(sourceChannelsList, palette);
 export const hiringRoles = optionListTable(hiringRolesList, palette);
 
 export interface ApiOptionListPart {
@@ -43,9 +39,7 @@ export const apiOptionListParts: OptionListParts<ApiOptionListPart> = {
   locations: { table: locations },
   roles: { table: roles },
   stages: { table: stages },
-  "work-modes": { table: workModes },
   "hiring-roles": { table: hiringRoles },
-  "source-channels": { table: sourceChannels },
 };
 
 export const optionListRegistrations: readonly OptionListRegistration[] = optionLists.map((definition) => ({

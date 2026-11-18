@@ -41,8 +41,6 @@ export interface DataTableProps<Row> {
   toolbar?: ReactNode;
   sort?: ListSort;
   onSort?: (column: string) => void;
-  // A stacked row's second line on the right, in place of a second fact column.
-  note?: (row: Row) => ReactNode;
   // The field the groups are of: the band names it, so its column and value are left out of the rows.
   groupedBy?: string | null;
 }
@@ -58,16 +56,12 @@ const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 // A stacked row's right side gives way in proportion, but never below its first value (up to a cap), so a long name
 // cannot squeeze a short Stage. Its second line breaks anywhere, so it adds nothing to that floor and still ends in "…".
 const stackedValueLine = cn(stackedLine, "max-w-stacked-fact");
-const stackedNoteLine = "h-stacked-line line-clamp-1 text-ellipsis leading-(--spacing-stacked-line) [overflow-wrap:anywhere]";
-
-// Wrapping falls back to any character only when a word does not fit, so a cut lands between words; the dot is glued to
-// the name after it, so a line never ends on the separator.
-const gluedNote = (note: ReactNode) => (typeof note === "string" ? note.replaceAll(" · ", " ·\u00a0") : note);
+const stackedSecondLine = "h-stacked-line line-clamp-1 text-ellipsis leading-(--spacing-stacked-line) [overflow-wrap:anywhere]";
 
 // Registered once: the list toolkit adds sorting, filtering and grouping here.
 const features = tableFeatures({});
 
-export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, toolbar, sort, onSort, note, groupedBy }: DataTableProps<Row>) {
+export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, toolbar, sort, onSort, groupedBy }: DataTableProps<Row>) {
   const stacked = useBelow("md");
   const primary = columns.find((column) => column.primary) ?? columns[0];
   const [more, setMore] = useState("");
@@ -121,7 +115,7 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
             const drawn = groups.filter((group) => group.rows.length > 0);
             const rowsProps = { groups: drawn, primary, columns, rowId, rowLink, groupedBy: drawn.some((group) => group.label !== null) ? groupedBy : null };
             const none = drawn.length === 0;
-            if (stacked) return none ? empty : <StackedRows {...rowsProps} note={note} />;
+            if (stacked) return none ? empty : <StackedRows {...rowsProps} />;
             // The header stays, as the design draws it, so a search that matches nothing leaves the columns in place.
             return (
               <>
@@ -312,7 +306,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   );
 }
 
-function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, note, groupedBy }: RowsProps<Row> & { note: ((row: Row) => ReactNode) | undefined }) {
+function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, groupedBy }: RowsProps<Row>) {
   const others = columns.filter((column) => column !== primary);
   const flagged = others.filter((column) => column.fact);
   // Left out after the pick, so a grouped fact does not hand its place to a column that was not meant for it.
@@ -325,7 +319,7 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
   const list = (rows: readonly Row[], name?: string) => (
     <ul aria-labelledby={name} className="divide-y border-b">
       {rows.map((row) => {
-        const second = note ? gluedNote(note(row)) : fact2?.cell(row, true);
+        const second = fact2?.cell(row, true);
         return (
           // Each side is as wide as its text; when they meet, both give way in proportion, so a short name leaves a long
           // email its room and neither is cut while the row has space.
@@ -344,7 +338,7 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
               // As the design: the first line reads as a value beside the name, the second as a caption.
               <div className="flex min-w-min flex-initial flex-col text-right">
                 {fact && <div className={cn("ml-auto text-body", stackedValueLine)}>{fact.cell(row, true)}</div>}
-                {second && <div className={cn("text-caption text-muted-foreground", stackedNoteLine)}>{second}</div>}
+                {second && <div className={cn("text-caption text-muted-foreground", stackedSecondLine)}>{second}</div>}
               </div>
             )}
           </li>

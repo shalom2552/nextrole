@@ -5,9 +5,9 @@ export function columnFields(fields: readonly ListField[]): readonly ListField[]
   return [...listable.filter((field) => field.title), ...listable.filter((field) => !field.title)];
 }
 
-const shownByDefault = (field: ListField) => field.title || (!field.hidden && (field.field?.custom?.showInTable ?? true));
+const shownByDefault = (field: ListField) => field.title || (field.field?.custom?.showInTable ?? true);
 
-// Null is the default set: built-ins the type does not hide plus custom fields with "Show in table". The title always shows.
+// Null is the default set: built-ins plus custom fields with "Show in table". The title always shows.
 export function visibleFields(columns: readonly string[] | null, fields: readonly ListField[]): readonly ListField[] {
   return columnFields(fields).filter((field) => (columns === null ? shownByDefault(field) : field.title || columns.includes(field.key)));
 }

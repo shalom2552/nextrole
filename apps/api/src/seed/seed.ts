@@ -1,5 +1,5 @@
 // Dev seed: fills an empty database with made-up data through the running api, so validation and the change journal run as for any user write.
-import type { SalaryPeriod } from "@nextrole/shared";
+import type { CustomFieldDefinition, SalaryPeriod } from "@nextrole/shared";
 
 const base = process.env.SEED_API_URL ?? "http://api:3000";
 
@@ -289,8 +289,29 @@ async function main() {
   }
 
   const stages = await optionIds("stages", []);
-  const workModes = await optionIds("work-modes", []);
-  const channels = await optionIds("source-channels", []);
+  // A fresh install brings these fields; the seed fills them, never makes second copies.
+  const preinstalled = await call<CustomFieldDefinition[]>("GET", "/api/custom-fields?entityType=applications");
+  const applicationField = (label: string) => {
+    const found = preinstalled.find((definition) => definition.label === label);
+    if (!found) throw new Error(`no Application field ${label}`);
+    return found;
+  };
+  const listField = (label: string) => {
+    const found = applicationField(label);
+    if (found.kind !== "list") throw new Error(`Application field ${label} is not a list`);
+    return found;
+  };
+  const appFields = {
+    location: applicationField("Location").id,
+    workMode: listField("Work mode"),
+    salary: applicationField("Salary").id,
+    source: listField("Source"),
+    referrer: applicationField("Referred by").id,
+    referringOrganization: applicationField("Referring organization").id,
+    posting: applicationField("Posting").id,
+  };
+  const workModes = await optionIds(appFields.workMode.list, []);
+  const channels = await optionIds(appFields.source.list, []);
   const applicationIds: string[] = [];
   for (const [index, [organization, role, stage, location, workMode, salary, source, referrer, referringOrganization]] of applications.entries()) {
     const slug = organizations[organization]?.[3] as string;
@@ -298,13 +319,13 @@ async function main() {
       organization: orgIds[organization],
       ...(role !== null && { role }),
       stage: pick(stages, stage),
-      ...(location !== null && { location: pick(locations, location) }),
-      ...(workMode !== null && { workMode: pick(workModes, workMode) }),
-      ...(salary !== null && { salary: { amount: salary[0], period: salary[1] } }),
-      ...(source !== undefined && { source: pick(channels, source) }),
-      ...(referrer != null && { referrer: contactIds[referrer] }),
-      ...(referringOrganization !== undefined && { referringOrganization: orgIds[referringOrganization] }),
-      ...(index % 3 !== 2 && { posting: `https://careers.${slug}.example.com/jobs/${1000 + index}` }),
+      ...(location !== null && { [appFields.location]: pick(locations, location) }),
+      ...(workMode !== null && { [appFields.workMode.id]: pick(workModes, workMode) }),
+      ...(salary !== null && { [appFields.salary]: { amount: salary[0], period: salary[1] } }),
+      ...(source !== undefined && { [appFields.source.id]: pick(channels, source) }),
+      ...(referrer != null && { [appFields.referrer]: contactIds[referrer] }),
+      ...(referringOrganization !== undefined && { [appFields.referringOrganization]: orgIds[referringOrganization] }),
+      ...(index % 3 !== 2 && { [appFields.posting]: `https://careers.${slug}.example.com/jobs/${1000 + index}` }),
     };
     applicationIds.push((await written<Record_>("POST", "/api/entities/applications", values)).id);
   }

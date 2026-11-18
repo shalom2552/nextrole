@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
 import { applicationType } from "../entities/applications.js";
 import { contactType } from "../entities/contacts.js";
-import { workModesList } from "../option-lists/registry.js";
+import { locationsList } from "../option-lists/registry.js";
 import { contactApplicationsLink } from "./contact-applications.js";
 import { contactOrganizationsLink } from "./contact-organizations.js";
 import { defineLink, linkRowOnSide, linkSideNames, otherLinkSide, parseLinkEdit, parseNewLink } from "./links.js";
 import { linkUsersOfLists, links, optionUsers } from "./registry.js";
 
-const fixture = defineLink({ slug: "person-openings", sides: { person: contactType, opening: applicationType }, roleList: workModesList });
+const fixture = defineLink({ slug: "person-openings", sides: { person: contactType, opening: applicationType }, roleList: locationsList });
 
 const personId = "11111111-1111-4111-8111-111111111111";
 const openingId = "22222222-2222-4222-8222-222222222222";
@@ -29,8 +29,8 @@ test("a create reads each side by its own keys and the role from the link's list
     value: { person: { name: "Ada" }, opening: { id: openingId }, roleId: null },
   });
   expect(parseNewLink(fixture, { personId })).toEqual({ ok: false, message: expect.stringMatching(/^Application\b/) });
-  expect(parseNewLink(fixture, { personId, openingId, roleId: "Remote" })).toEqual({ ok: false, message: expect.stringMatching(/^Work mode\b/) });
-  expect(parseLinkEdit(fixture, { roleId: 3 })).toEqual({ ok: false, message: expect.stringMatching(/^Work mode\b/) });
+  expect(parseNewLink(fixture, { personId, openingId, roleId: "Remote" })).toEqual({ ok: false, message: expect.stringMatching(/^Location\b/) });
+  expect(parseLinkEdit(fixture, { roleId: 3 })).toEqual({ ok: false, message: expect.stringMatching(/^Location\b/) });
   expect(parseLinkEdit(fixture, { roleId })).toEqual({ ok: true, value: { roleId } });
 });
 
@@ -56,7 +56,7 @@ test("each registered link's role list names its use for the list's Used by", ()
   expect(links).toContain(contactOrganizationsLink);
   expect(new Set(links.map((link) => link.slug)).size).toBe(links.length);
   expect(linkUsersOfLists(links)).toContainEqual({ list: "roles", group: "Contacts", label: "Organization role" });
-  expect(linkUsersOfLists([fixture])).toEqual([{ list: "work-modes", group: "Contacts", label: "Application role" }]);
+  expect(linkUsersOfLists([fixture])).toEqual([{ list: "locations", group: "Contacts", label: "Application role" }]);
 });
 
 test("an option of a link's role list is used by links, any other by records", () => {

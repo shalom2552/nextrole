@@ -19,8 +19,6 @@ export interface ListField {
   options: ((context: ListContext) => readonly Option[]) | null;
   grouping: ListGrouping | null;
   column: boolean;
-  // Left out of the default columns (`EntityType.list`), still offered.
-  hidden?: true;
   // The field the list opens sorted by, and which way, when it is not the title A to Z (`EntityType.list`).
   opensOn?: SortDirection;
 }
@@ -43,7 +41,6 @@ const updated: ListField = {
 };
 
 export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
-  const hidden: readonly string[] = type.list?.hiddenColumns ?? [];
   const fields = type.fields.map((field): ListField => {
     const kind = listKindOf(field);
     const { text, sortKey, filterValue, options } = kind;
@@ -63,7 +60,6 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
       options: options ? (context) => options(field, context) : null,
       grouping: kind.grouping?.(field) ?? null,
       column: kind.column,
-      ...(hidden.includes(field.key) && { hidden: true as const }),
     };
   });
   const opens = type.list?.sort;

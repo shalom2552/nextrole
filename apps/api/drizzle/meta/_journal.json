@@ -309,6 +309,13 @@
       "when": 1794981076872,
       "tag": "0043_salary_custom_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1794983359099,
+      "tag": "0044_core_application_fields",
+      "breakpoints": true
     }
   ]
 }

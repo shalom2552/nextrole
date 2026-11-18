@@ -2,7 +2,7 @@ import { applicationType, contactApplicationsLink, contactType, type EntityRecor
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
-import { fakeCustomFieldsApi } from "../custom-fields/fake-api";
+import { fakeCustomFieldsApi, testCustomField } from "../custom-fields/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
 import { fakeEntitiesApi, testRecord } from "./fake-api";
@@ -24,6 +24,12 @@ const stages = [
 ];
 const [, applied, wishlist] = stages as [Option, Option, Option];
 
+// As a fresh install brings them: an Application's other fields are custom fields.
+const location = testCustomField(0, { entityType: "applications", label: "Location", kind: "list", list: "locations", several: false, showInTable: true });
+const salary = testCustomField(2, { entityType: "applications", label: "Salary", kind: "salary", showInTable: true });
+const referredBy = testCustomField(4, { entityType: "applications", label: "Referred by", kind: "relation", target: "contacts", several: false, showInTable: true });
+const preinstalled = [location, salary, referredBy];
+
 const organization = (n: number, name: string) => testRecord(n, { ...emptyEntityValues(organizationType), name });
 const acme = organization(1, "Acme");
 const bootcamp = organization(2, "Bootcamp");
@@ -32,7 +38,7 @@ const backend = testRecord(3, {
   organization: acme.id,
   role: "Backend Engineer",
   stage: applied.id,
-  salary: { amount: 85000, period: "year" },
+  [salary.id]: { amount: 85000, period: "year" },
 });
 
 const elsewhere = testRecord(4, { ...emptyEntityValues(applicationType), organization: bootcamp.id, role: "Data Engineer", stage: wishlist.id });
@@ -45,7 +51,7 @@ function setup(applications: EntityRecord[] = [backend]) {
     records: { organizations: structuredClone([acme, bootcamp]), applications: structuredClone(applications) },
     fallback: fakeViewsApi([], lists.fetch).fetch,
   });
-  vi.stubGlobal("fetch", fakeCustomFieldsApi([], api.fetch).fetch);
+  vi.stubGlobal("fetch", fakeCustomFieldsApi(structuredClone(preinstalled), api.fetch).fetch);
 }
 
 beforeEach(() => setup());
@@ -73,7 +79,6 @@ test("the list names each Application by its Organization, with its role, Stage 
   const headers = within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent);
   expect(headers.slice(0, 3)).toEqual(["Organization", "Role", "Stage"]);
   expect(headers).toContain("Salary");
-  expect(headers).not.toContain("Referring organization");
   const row = within(rows[1] as HTMLElement);
   expect(row.getByRole("link", { name: "Acme" }).getAttribute("href")).toBe(`/applications/${backend.id}`);
   expect(row.getByText("Backend Engineer")).toBeDefined();
@@ -119,7 +124,7 @@ test("the Organization picker reaches past its first page of Organizations with 
     records: { organizations: structuredClone([acme, ...many]), applications: structuredClone([backend]) },
     fallback: fakeViewsApi([], lists.fetch).fetch,
   });
-  vi.stubGlobal("fetch", fakeCustomFieldsApi([], api.fetch).fetch);
+  vi.stubGlobal("fetch", fakeCustomFieldsApi(structuredClone(preinstalled), api.fetch).fetch);
   await openAddress(`/applications/${backend.id}`);
   await screen.findByRole("heading", { level: 1, name: "Acme" });
 
@@ -258,7 +263,7 @@ test("Duplicate makes a copy in the first open Stage and opens it", async () => 
   expect(api.writes).toEqual([{ method: "POST", url: `/api/entities/applications/${backend.id}/duplicate`, body: {} }]);
   const copy = api.records.applications?.find((record) => record.id !== backend.id);
   expect(window.location.pathname).toBe(`/applications/${copy?.id}`);
-  expect(copy?.values).toMatchObject({ organization: acme.id, role: "Backend Engineer", stage: wishlist.id, salary: { amount: 85000, period: "year" } });
+  expect(copy?.values).toMatchObject({ organization: acme.id, role: "Backend Engineer", stage: wishlist.id, [salary.id]: { amount: 85000, period: "year" } });
   await waitFor(() => expect(screen.getByRole("combobox", { name: "Stage" }).textContent).toBe("Wishlist"));
 });
 
@@ -317,7 +322,6 @@ function setupPeople(links: LinkOf[], applications: EntityRecord[] = [backend, e
     palette: structuredClone(testPalette),
     stages: structuredClone(stages),
     "hiring-roles": [recruiter],
-    "source-channels": [referral],
   });
   api = fakeEntitiesApi({
     records: { organizations: structuredClone([acme, bootcamp]), applications: structuredClone(applications), contacts: [lena] },
@@ -326,12 +330,11 @@ function setupPeople(links: LinkOf[], applications: EntityRecord[] = [backend, e
     links,
     roles: [{ id: recruiter.id, name: recruiter.name }],
   });
-  vi.stubGlobal("fetch", fakeCustomFieldsApi([], api.fetch).fetch);
+  vi.stubGlobal("fetch", fakeCustomFieldsApi(structuredClone(preinstalled), api.fetch).fetch);
 }
 
 const lena = testRecord(5, { ...emptyEntityValues(contactType), name: "Lena Hartmann" });
 const recruiter: Option = { id: testId(30), name: "Recruiter", position: 0, color: testPalette[0]?.id as string, extras: {} };
-const referral: Option = { id: testId(31), name: "Referral", position: 0, color: testPalette[0]?.id as string, extras: {} };
 const lenaOnBackend = { id: testId(40), contactId: lena.id, applicationId: backend.id, role: { id: recruiter.id, name: recruiter.name } } as LinkOf;
 
 test("an Application's page lists its People with their roles in the panel", async () => {
@@ -381,80 +384,6 @@ test("a Contact's Application rows show their Stage from the link rows, so a fai
   expect(within(applications).getByRole("button", { name: /Edit .*Backend Engineer.*Acme/ })).toBeDefined();
 });
 
-const referred = testRecord(6, {
-  ...emptyEntityValues(applicationType),
-  organization: acme.id,
-  role: "Platform Engineer",
-  stage: applied.id,
-  referrer: lena.id,
-  referringOrganization: bootcamp.id,
-});
-
-test("a Contact's page lists the Applications they referred by Organization, with role and Stage, apart from their own", async () => {
-  setupPeople([lenaOnBackend], [backend, elsewhere, referred]);
-  await openAddress(`/contacts/${lena.id}`);
-
-  const section = await screen.findByRole("region", { name: "Referred applications" });
-  const row = await within(section).findByRole("link", { name: /Acme/ });
-  expect(row.getAttribute("href")).toBe(`/applications/${referred.id}`);
-  expect(row.textContent).toMatch(/^Acme.*Platform Engineer.*Applied$/);
-  expect(within(section).queryByText("Backend Engineer")).toBeNull();
-  expect(within(screen.getByRole("region", { name: "Applications" })).queryByText("Platform Engineer")).toBeNull();
-});
-
-test("+ on a Contact's referred Applications opens the New page with Referred by set to them", async () => {
-  setupPeople([], [referred]);
-  await openAddress(`/contacts/${lena.id}`);
-
-  const section = await screen.findByRole("region", { name: "Referred applications" });
-  fireEvent.click(within(section).getByRole("link", { name: "Add referred application" }));
-
-  await screen.findByRole("heading", { level: 1, name: "New application" });
-  await waitFor(() => expect(screen.getByRole("button", { name: "Referred by" }).textContent).toBe("Lena Hartmann"));
-});
-
-test("an Organization that refers lists those Applications apart from its own", async () => {
-  setupPeople([], [elsewhere, referred]);
-  await openAddress(`/organizations/${bootcamp.id}`);
-
-  const own = await screen.findByRole("region", { name: "Applications" });
-  await within(own).findByText("Data Engineer");
-  expect(within(own).queryByText("Platform Engineer")).toBeNull();
-  const section = screen.getByRole("region", { name: "Referred applications" });
-  const row = await within(section).findByRole("link", { name: /Acme/ });
-  expect(row.getAttribute("href")).toBe(`/applications/${referred.id}`);
-  expect(within(section).getByRole("link", { name: "Add referred application" }).getAttribute("href")).toBe(`/applications/new?referringOrganization=${bootcamp.id}`);
-});
-
-test("an Organization's Application row shows its Source and who referred it under the role", async () => {
-  setupPeople([], [{ ...referred, values: { ...referred.values, source: referral.id } }]);
-  await openAddress(`/organizations/${acme.id}`);
-
-  const section = await screen.findByRole("region", { name: "Applications" });
-  const row = await within(section).findByRole("link", { name: /Platform Engineer/ });
-  await waitFor(() => expect(row.textContent).toMatch(/^Platform EngineerReferral · Lena HartmannApplied/));
-});
-
-test("on a phone a row shows its Source and who referred it under the Stage", async () => {
-  window.innerWidth = 360;
-  setupPeople([], [{ ...referred, values: { ...referred.values, source: referral.id } }]);
-  await openAddress("/applications");
-
-  const row = (await screen.findByRole("link", { name: "Acme" })).closest("li") as HTMLElement;
-  const right = row.children[1] as HTMLElement;
-  await waitFor(() => expect([...right.children].map((line) => line.textContent)).toEqual(["Applied", "Referral ·\u00a0Lena Hartmann"]));
-});
-
-test("a record that referred nothing shows its title and add button alone", async () => {
-  setupPeople([], [backend]);
-  await openAddress(`/organizations/${acme.id}`);
-
-  const section = await screen.findByRole("region", { name: "Referred applications" });
-  await waitFor(() => expect(within(section).queryByRole("status")).toBeNull());
-  expect(within(section).queryAllByRole("listitem")).toHaveLength(0);
-  expect(within(section).queryByRole("paragraph")).toBeNull();
-});
-
 test("the New page's name slot asks for an Organization, not a free name", async () => {
   await openNewPage();
 
@@ -465,10 +394,10 @@ test("an empty choice in Details reads None, the word its picker offers to clear
   await openAddress(`/applications/${backend.id}`);
   await screen.findByRole("heading", { level: 1, name: "Acme" });
 
-  const source = screen.getByRole("combobox", { name: "Source" });
-  expect(source.textContent).toBe("None");
+  const place = screen.getByRole("combobox", { name: "Location" });
+  expect(place.textContent).toBe("None");
   expect(screen.getByRole("button", { name: "Referred by" }).textContent).toBe("None");
-  fireEvent.click(source);
+  fireEvent.click(place);
   expect(await screen.findByRole("option", { name: "None" })).toBeDefined();
 });
 

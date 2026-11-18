@@ -1,4 +1,4 @@
-import { applicationType, contactType, type EntityType, resolveEntityType } from "@nextrole/shared";
+import { applicationType, type EntityType, resolveEntityType } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
@@ -99,9 +99,11 @@ test("clearing a date in place saves at once", async () => {
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ key: "applied" }), null);
 });
 
-const salary = applicationType.fields.find((field) => field.key === "salary") as (typeof applicationType.fields)[number];
+const salaryField = { id: "0190a1b2-0000-7000-8000-000000000001", entityType: "applications", label: "Salary", kind: "salary", position: 0, showInTable: true } as const;
+const salaryType = resolveEntityType(applicationType, [salaryField]);
+const salary = salaryType.fields.find((field) => field.key === salaryField.id) as EntityType["fields"][number];
 
-function renderSalary(value: unknown, type: EntityType = applicationType, field: EntityType["fields"][number] = salary) {
+function renderSalary(value: unknown, type: EntityType = salaryType, field: EntityType["fields"][number] = salary) {
   const onSave = vi.fn(async () => null);
   render(
     <TooltipProvider>
@@ -167,16 +169,4 @@ test("emptying a salary's amount saves no salary", async () => {
   fireEvent.keyDown(screen.getByLabelText("Salary"), { key: "Enter" });
 
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(salary, null));
-});
-
-test("a custom salary field on a Contact edits and saves as the built-in one does", async () => {
-  const pay = { id: "0190a1b2-0000-7000-8000-000000000001", entityType: "contacts", label: "Pay", kind: "salary", position: 0, showInTable: false } as const;
-  const type = resolveEntityType(contactType, [pay]);
-  const field = type.fields.find((candidate) => candidate.key === pay.id) as EntityType["fields"][number];
-  const onSave = renderSalary({ amount: 85000, period: "year" }, type, field);
-
-  typeAmount("90000");
-  fireEvent.keyDown(screen.getByLabelText("Salary"), { key: "Enter" });
-
-  await waitFor(() => expect(onSave).toHaveBeenCalledWith(field, { amount: 90000, period: "year" }));
 });

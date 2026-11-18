@@ -1,4 +1,4 @@
-import type { EntityRecord, MentionedBy } from "@nextrole/shared";
+import type { CustomFieldDefinition, EntityRecord, MentionedBy } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, mentions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -61,10 +61,32 @@ test("create records the mentions, sorted by title ignoring case", async () => {
   ]);
 });
 
-test("a mention carries its record's subtitle, so an Application's row shows its role", async () => {
+test("a mention names an Application by its role and Organization, so the role is not repeated under it", async () => {
   const acme = await create("organizations", { name: "Acme" });
   await create("applications", { organization: acme.id, role: "Engineer", notes: notes(acme) });
-  expect(await mentionedBy(acme.id)).toEqual([{ type: "applications", id: expect.any(String), title: "Acme", subtitle: "Engineer" }]);
+  expect(await mentionedBy(acme.id)).toEqual([{ type: "applications", id: expect.any(String), title: "Engineer, Acme", subtitle: null }]);
+});
+
+test("a record a relation field names lists the record holding it, once even when also mentioned, until the value goes", async () => {
+  const fields: CustomFieldDefinition[] = (await request("GET", "/api/custom-fields?entityType=applications")).json();
+  const field = (label: string) => fields.find((definition) => definition.label === label)?.id as string;
+  const acme = await create("organizations", { name: "Acme" });
+  const harbor = await create("organizations", { name: "Harbor" });
+  const dana = await create("contacts", { name: "Dana" });
+  const application = await create("applications", {
+    organization: acme.id,
+    role: "Engineer",
+    [field("Referred by")]: dana.id,
+    [field("Referring organization")]: harbor.id,
+    notes: notes(harbor),
+  });
+  const row = { type: "applications", id: application.id, title: "Engineer, Acme", subtitle: null };
+
+  expect(await mentionedBy(dana.id)).toEqual([row]);
+  expect(await mentionedBy(harbor.id)).toEqual([row]);
+
+  await request("PATCH", `/api/entities/applications/${application.id}`, { [field("Referred by")]: null });
+  expect(await mentionedBy(dana.id)).toEqual([]);
 });
 
 test("update adds and removes mentions by diff", async () => {
@@ -92,6 +114,14 @@ test("a record mentioning itself is skipped", async () => {
   await request("PATCH", `/api/entities/organizations/${acme.id}`, { notes: notes(acme) });
 
   expect(await mentionedBy(acme.id)).toEqual([]);
+});
+
+test("a record whose relation field names itself is skipped", async () => {
+  const field = (await request("POST", "/api/custom-fields", { entityType: "contacts", label: "Mentor", kind: "relation", target: "contacts", several: false })).json().data;
+  const dana = await create("contacts", { name: "Dana" });
+  await request("PATCH", `/api/entities/contacts/${dana.id}`, { [field.id]: dana.id });
+
+  expect(await mentionedBy(dana.id)).toEqual([]);
 });
 
 test("deleting the source removes its mentions, and undo restores them", async () => {

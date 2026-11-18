@@ -336,11 +336,3 @@ test("the grouped field's value is left out of a stacked row", async () => {
   const row = (await screen.findAllByRole("listitem"))[0] as HTMLElement;
   expect(row.textContent).toBe("AdaLondon");
 });
-
-test("a stacked row's note never cuts at a separator: the dot stays with the name after it", async () => {
-  window.innerWidth = 400;
-  renderTable({ note: () => "Referral · Hana Ito" });
-
-  const row = (await screen.findAllByRole("listitem"))[0] as HTMLElement;
-  expect(row.textContent).toContain("Referral · Hana Ito");
-});

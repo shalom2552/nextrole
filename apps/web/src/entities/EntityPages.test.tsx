@@ -1526,8 +1526,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   const sortColumns: Record<string, { key: string; header: string; low: unknown; high: unknown }> = {
     organizations: { key: "kind", header: "Kind", low: employer.id, high: course.id },
     contacts: { key: "email", header: "Email", low: "a@example.com", high: "b@example.com" },
-    // Compared by the year: a monthly 8,000 is more than a yearly 90,000.
-    applications: { key: "salary", header: "Salary", low: { amount: 90000, period: "year" }, high: { amount: 8000, period: "month" } },
+    applications: { key: "role", header: "Role", low: "Analyst", high: "Writer" },
   };
   const column = sortColumns[type.slug];
   if (!column) throw new Error(`Give ${type.slug} a sort column here.`);
@@ -1994,9 +1993,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     named(72, "Beta Labs", { [score.id]: 50, [stage.id]: seriesA.id }),
     named(73, "Gamma Labs"),
   ]);
-  const listed = type.fields.filter((field) => field.kind !== "richText");
-  const hidden: readonly string[] = type.list?.hiddenColumns ?? [];
-  const builtIns = listed.filter((field) => !hidden.includes(field.key));
+  const builtIns = type.fields.filter((field) => field.kind !== "richText");
   const builtInKeys = builtIns.filter((field) => field.key !== type.titleField).map((field) => field.key);
   const defaultHeaders = [...builtIns.map((field) => field.label), "Score"];
 
@@ -2044,7 +2041,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
 
     await waitFor(() => expect(headers()).toEqual([...builtIns.map((field) => field.label), "Funding"]));
     expect(colsParam()).toEqual([...builtInKeys, stage.id]);
-    expect(screen.getByRole("button", { name: `Display, ${builtIns.length + 1} of ${listed.length + 2} columns shown` })).toBeDefined();
+    expect(screen.getByRole("button", { name: `Display, ${builtIns.length + 1} of ${builtIns.length + 2} columns shown` })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Reset columns" }));
     await waitFor(() => expect(headers()).toEqual(defaultHeaders));
@@ -2055,7 +2052,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     await openTypeList(`cols=${json([stage.id, testId(999)])}`);
 
     expect(headers()).toEqual([titleHeader, "Funding"]);
-    expect(screen.getByRole("button", { name: `Display, 2 of ${listed.length + 2} columns shown` })).toBeDefined();
+    expect(screen.getByRole("button", { name: `Display, 2 of ${builtIns.length + 2} columns shown` })).toBeDefined();
   });
 
   test("on a phone a stacked row shows only the shown columns", async () => {
@@ -2099,7 +2096,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     named(94, "Delta Labs"),
   ]);
   const all = ["Alpha Works", "Beta Labs", "Delta Labs", "Gamma Labs"];
-  const builtIns = type.fields.filter((field) => field.kind !== "richText" && !type.list?.hiddenColumns?.some((key) => key === field.key)).map((field) => field.label);
+  const builtIns = type.fields.filter((field) => field.kind !== "richText").map((field) => field.label);
   const json = (value: unknown) => encodeURIComponent(JSON.stringify(value));
   const viewOf = (n: number, name: string, state: Partial<SavedView["state"]> = {}) =>
     testView(n, { name, entityType, state: { ...defaultListState(type), ...state } });

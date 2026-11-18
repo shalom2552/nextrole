@@ -123,7 +123,6 @@ test("Used by lists each field as a row that opens it", async () => {
 
   expect(within(usedBy).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
     "/fields/organizations/location",
-    "/fields/applications/location",
     `/fields/organizations/${testId(900)}`,
   ]);
 });
@@ -139,18 +138,6 @@ test("Hiring roles opens from Lists in the shared editor, used by the people on 
   const usedBy = within(sheet).getByRole("region", { name: /^Used by/ });
   expect(await within(usedBy).findByText("Application role")).toBeDefined();
   expect(within(usedBy).getByText("Contacts")).toBeDefined();
-});
-
-test("Source channels opens from Lists in the shared editor, used by an Application's Source", async () => {
-  const section = await openLists();
-  fireEvent.click(within(section).getByRole("link", { name: /^Source channels/ }));
-
-  const sheet = await screen.findByRole("dialog", { name: "Source channels" });
-  expect(window.location.pathname).toBe("/fields/lists/source-channels");
-  expect(within(sheet).getByRole("img", { name: "Built-in list" })).toBeDefined();
-  expect(within(sheet).getByRole("textbox", { name: "New source channel" })).toBeDefined();
-  const usedBy = within(sheet).getByRole("region", { name: /^Used by/ });
-  expect(within(usedBy).getAllByRole("link").map((link) => link.getAttribute("href"))).toContain("/fields/applications/source");
 });
 
 test("deleting a Hiring role in use counts the links that hold it, not records", async () => {
