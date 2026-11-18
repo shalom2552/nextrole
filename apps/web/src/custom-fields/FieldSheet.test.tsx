@@ -128,14 +128,12 @@ test("the Show in table switch saves at once", async () => {
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ showInTable: true })]));
 });
 
-test("deleting a field with values asks first, then closes the sheet and offers Undo", async () => {
+test("deleting a field with values does not ask, since Undo brings back the field and its values: it closes the sheet and offers Undo", async () => {
   const sheet = await openSheet("Salary range");
 
   fireEvent.click(within(sheet).getByRole("button", { name: "Delete field" }));
-  const confirm = await screen.findByRole("alertdialog", { name: /Salary range/ });
-  expect(confirm.textContent).toMatch(/\b4\b/);
-  fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
 
+  expect(screen.queryByRole("alertdialog")).toBeNull();
   const toast = (await screen.findByText(/^Field “Salary range”.* deleted/)).closest("li") as HTMLElement;
   fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
   expect(screen.queryByRole("dialog")).toBeNull();

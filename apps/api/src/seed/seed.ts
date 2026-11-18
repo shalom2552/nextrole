@@ -44,8 +44,6 @@ const pick = (map: Map<string, string>, name: string): string => {
 
 const organizationKindNames = ["Employer", "Agency", "Startup", "Community", "Course"];
 const locationNames = ["New York", "Toronto", "Amsterdam", "Berlin", "London", "Remote"];
-const sizeNames = ["1-10", "11-50", "51-200", "201-500", "501-1,000", "1,001-5,000", "5,000+"];
-const industryNames = ["Software", "Finance", "Healthcare", "Education", "Retail", "Manufacturing", "Consulting", "Media", "Government", "Nonprofit", "Telecom", "Energy"];
 const seniorityNames = ["Junior", "Mid", "Senior", "Staff", "Principal", "Director"];
 const skillNames = ["TypeScript", "Python", "Go", "Rust", "SQL", "Kubernetes", "Design systems", "Data science", "Hiring", "Mentoring"];
 const contactKindNames =["Friend", "Recruiter", "HR", "Engineer", "Hiring manager"];
@@ -152,26 +150,45 @@ async function main() {
   const locations = await optionIds("locations", locationNames);
   const roles = await optionIds("roles", roleNames);
 
+  // A fresh install brings starter fields on every record type; the seed fills them, never makes second copies.
+  const starter = async (entityType: string) => {
+    const definitions = await call<CustomFieldDefinition[]>("GET", `/api/custom-fields?entityType=${entityType}`);
+    const byLabel = (label: string) => {
+      const found = definitions.find((definition) => definition.label === label);
+      if (!found) throw new Error(`no ${entityType} field ${label}`);
+      return found;
+    };
+    const list = (label: string) => {
+      const found = byLabel(label);
+      if (found.kind !== "list") throw new Error(`${entityType} field ${label} is not a list`);
+      return found;
+    };
+    return { field: byLabel, list };
+  };
+  const orgStarter = await starter("organizations");
+  const contactStarter = await starter("contacts");
+  const appStarter = await starter("applications");
+  const listOptions = async (list: string) => [...(await optionIds(list, [])).values()];
+
   // Lists the user would make: only the core lists are built in.
   const userList = async (title: string, names: readonly string[]) => {
     const { id } = await written<Record_>("POST", "/api/option-lists", { title });
     return { id, options: await optionIds(id, names) };
   };
-  const sizes = await userList("Company sizes", sizeNames);
-  const industries = await userList("Industries", industryNames);
   const seniority = await userList("Seniority", seniorityNames);
 
+  // The seed's own fields, beside the starter ones, to stress the UI with every kind.
   const field = (entityType: string, definition: Json) =>
     written<Record_ & { list?: string }>("POST", "/api/custom-fields", { entityType, ...definition });
 
   const orgFields = {
-    industry: await field("organizations", { label: "Industry", kind: "list", list: industries.id, several: false, showInTable: true }),
-    size: await field("organizations", { label: "Size", kind: "list", list: sizes.id, several: false }),
-    website: await field("organizations", { label: "Website", kind: "url", showInTable: true }),
-    linkedin: await field("organizations", { label: "LinkedIn page", kind: "url" }),
+    industry: orgStarter.list("Industry"),
+    size: orgStarter.list("Size"),
+    website: orgStarter.field("Website"),
+    linkedin: orgStarter.field("LinkedIn"),
+    careers: orgStarter.field("Careers page"),
+    hiring: orgStarter.field("Hiring now"),
     summary: await field("organizations", { label: "Summary", kind: "longText" }),
-    hiring: await field("organizations", { label: "Hiring now", kind: "checkbox", showInTable: true }),
-    careers: await field("organizations", { label: "Careers page", kind: "url" }),
     hr: await field("organizations", { label: "HR email", kind: "email" }),
     switchboard: await field("organizations", { label: "Switchboard", kind: "phone" }),
     founded: await field("organizations", { label: "Founded", kind: "date", time: false }),
@@ -181,19 +198,21 @@ async function main() {
     parent: await field("organizations", { label: "Parent company", kind: "relation", target: "organizations", several: false }),
     keyContacts: await field("organizations", { label: "Key contacts", kind: "relation", target: "contacts", several: true, showInTable: true }),
   };
+  const industries = await listOptions(orgFields.industry.list);
+  const sizes = await listOptions(orgFields.size.list);
   const contactFields = {
-    location: await field("contacts", { label: "Location", kind: "list", list: "locations", several: false, showInTable: true }),
-    linkedin: await field("contacts", { label: "LinkedIn", kind: "url" }),
-    website: await field("contacts", { label: "Website", kind: "url" }),
+    title: contactStarter.field("Job title"),
+    location: contactStarter.field("Location"),
+    linkedin: contactStarter.field("LinkedIn"),
+    website: contactStarter.field("Website"),
+    lastTalked: contactStarter.field("Last talked"),
+    warm: contactStarter.field("Warm intro"),
     birthday: await field("contacts", { label: "Birthday", kind: "date", time: false }),
-    lastTalked: await field("contacts", { label: "Last talked", kind: "date", time: true, showInTable: true }),
-    warm: await field("contacts", { label: "Warm intro", kind: "checkbox", showInTable: true }),
     rating: await field("contacts", { label: "Closeness", kind: "number", min: 1, max: 5 }),
     blog: await field("contacts", { label: "Blog", kind: "url" }),
     backup: await field("contacts", { label: "Backup email", kind: "email" }),
     mobile: await field("contacts", { label: "Mobile", kind: "phone" }),
     bio: await field("contacts", { label: "Bio", kind: "longText" }),
-    title: await field("contacts", { label: "Job title", kind: "text" }),
     usualRole: await field("contacts", { label: "Usual role", kind: "list", list: "roles", several: false }),
     cities: await field("contacts", { label: "Cities", kind: "list", list: "locations", several: true }),
     seniority: await field("contacts", { label: "Seniority", kind: "list", list: seniority.id, several: false, showInTable: true }),
@@ -209,8 +228,8 @@ async function main() {
       name,
       kind: pick(orgKinds, kind),
       location: pick(locations, location),
-      [orgFields.size.id]: [...sizes.options.values()][index % sizes.options.size],
-      [orgFields.industry.id]: [...industries.options.values()][index % industries.options.size],
+      [orgFields.size.id]: sizes[index % sizes.length],
+      [orgFields.industry.id]: industries[index % industries.length],
       [orgFields.website.id]: `https://www.${slug}.example.com`,
       [orgFields.linkedin.id]: `https://www.linkedin.com/company/${slug}-example`,
     };
@@ -289,26 +308,14 @@ async function main() {
   }
 
   const stages = await optionIds("stages", []);
-  // A fresh install brings these fields; the seed fills them, never makes second copies.
-  const preinstalled = await call<CustomFieldDefinition[]>("GET", "/api/custom-fields?entityType=applications");
-  const applicationField = (label: string) => {
-    const found = preinstalled.find((definition) => definition.label === label);
-    if (!found) throw new Error(`no Application field ${label}`);
-    return found;
-  };
-  const listField = (label: string) => {
-    const found = applicationField(label);
-    if (found.kind !== "list") throw new Error(`Application field ${label} is not a list`);
-    return found;
-  };
   const appFields = {
-    location: applicationField("Location").id,
-    workMode: listField("Work mode"),
-    salary: applicationField("Salary").id,
-    source: listField("Source"),
-    referrer: applicationField("Referred by").id,
-    referringOrganization: applicationField("Referring organization").id,
-    posting: applicationField("Posting").id,
+    location: appStarter.field("Location"),
+    workMode: appStarter.list("Work mode"),
+    salary: appStarter.field("Salary"),
+    source: appStarter.list("Source"),
+    referrer: appStarter.field("Referred by"),
+    referringOrganization: appStarter.field("Referring organization"),
+    posting: appStarter.field("Posting"),
   };
   const workModes = await optionIds(appFields.workMode.list, []);
   const channels = await optionIds(appFields.source.list, []);
@@ -319,13 +326,13 @@ async function main() {
       organization: orgIds[organization],
       ...(role !== null && { role }),
       stage: pick(stages, stage),
-      ...(location !== null && { [appFields.location]: pick(locations, location) }),
+      ...(location !== null && { [appFields.location.id]: pick(locations, location) }),
       ...(workMode !== null && { [appFields.workMode.id]: pick(workModes, workMode) }),
-      ...(salary !== null && { [appFields.salary]: { amount: salary[0], period: salary[1] } }),
+      ...(salary !== null && { [appFields.salary.id]: { amount: salary[0], period: salary[1] } }),
       ...(source !== undefined && { [appFields.source.id]: pick(channels, source) }),
-      ...(referrer != null && { [appFields.referrer]: contactIds[referrer] }),
-      ...(referringOrganization !== undefined && { [appFields.referringOrganization]: orgIds[referringOrganization] }),
-      ...(index % 3 !== 2 && { [appFields.posting]: `https://careers.${slug}.example.com/jobs/${1000 + index}` }),
+      ...(referrer != null && { [appFields.referrer.id]: contactIds[referrer] }),
+      ...(referringOrganization !== undefined && { [appFields.referringOrganization.id]: orgIds[referringOrganization] }),
+      ...(index % 3 !== 2 && { [appFields.posting.id]: `https://careers.${slug}.example.com/jobs/${1000 + index}` }),
     };
     applicationIds.push((await written<Record_>("POST", "/api/entities/applications", values)).id);
   }

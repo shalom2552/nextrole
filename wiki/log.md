@@ -186,3 +186,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-18] work | Settings and Fields & lists redesign
 - ui: new Config pages bullet, Hints rule, 14px phone help, accent dropdown (user: modern, organized, shared components). ui-catalog: RowGroup and stale rows fixed, new tokens. index Open: redesign questions.
 - engineering: the user wants an extra pass after each task for small UI bugs, drift and critique; plans and tickets are guidance (user).
+
+## [2026-11-18] work | Starter fields (#90)
+- decisions: D68 bullet (declared once, installed in migrate, `installed_starter_fields`). glossary: Starter field (Work mode term dropped for room). ui: field delete without confirm, empty date color.
+- gotchas: entity_type check, seed by label, date box flex-basis, migrate installs starters; two merged, TZ bullet dropped. index Open: #90 questions, #17 and #19 merged. roadmap #90 checked.

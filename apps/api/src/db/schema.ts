@@ -6,7 +6,7 @@ import { settingColumns } from "../settings/columns.js";
 import { baseColumns } from "./columns.js";
 
 export { applicationStageHistory } from "../entities/parts.js";
-export { customFieldDefinitions } from "../custom-fields/table.js";
+export { customFieldDefinitions, installedStarterFields } from "../custom-fields/table.js";
 export { changeRows, changes } from "../journal/tables.js";
 export { contactApplicationLinks, contactOrganizationLinks } from "../links/parts.js";
 export { contactKinds, hiringRoles, locations, organizationKinds, roles, stages } from "../option-lists/parts.js";

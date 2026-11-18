@@ -2,7 +2,9 @@ import { fileURLToPath } from "node:url";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate as applyMigrations } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
+import { installStarterFields } from "../custom-fields/starter-fields.js";
 import { requireEnv } from "../env.js";
+import type { Refusal } from "../errors.js";
 import { installJournal, unjournaledSetting } from "../journal/install.js";
 import { journaledTables } from "./journaled-tables.js";
 import * as schema from "./schema.js";
@@ -33,7 +35,8 @@ export type Db = NodePgDatabase<typeof schema>;
 export interface Database {
   db: Db;
   isUp: () => Promise<boolean>;
-  migrate: () => Promise<void>;
+  // Starter fields install here too, so every database has them, test ones included.
+  migrate: () => Promise<{ starterFieldsRefused: Refusal | null }>;
   onConnectionError: (listener: (error: Error) => void) => void;
   close: () => Promise<void>;
 }
@@ -73,6 +76,7 @@ export function createDatabase(
         const migrator = drizzle({ client });
         await applyMigrations(migrator, { migrationsFolder });
         await installJournal(migrator, journaledTables);
+        return { starterFieldsRefused: await installStarterFields(migrator) };
       } finally {
         await client.end();
       }

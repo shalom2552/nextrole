@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, LockIcon, Trash2Icon } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "../components/ConfirmDialog";
 import { InlineField } from "../components/InlineField";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
@@ -106,7 +105,6 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
 export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType; fieldId: string | null; onClose: () => void }) {
   const list = useCustomFields(type);
   const remove = useDeleteCustomField(type);
-  const [confirming, setConfirming] = useState(false);
   const [shown, setShown] = useState<CustomFieldListing | null>(null);
 
   const live = list.data?.find((field) => field.id === fieldId) ?? null;
@@ -115,7 +113,6 @@ export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType;
 
   function erase() {
     if (!field) return;
-    setConfirming(false);
     onClose();
     remove.mutate(field.id);
   }
@@ -123,23 +120,13 @@ export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType;
   const gone = fieldId !== null && list.isSuccess && !live;
 
   return (
-    <>
-      <ResponsiveDialog key={field?.id} side open={fieldId !== null} onOpenChange={(open) => !open && onClose()} title={field?.label ?? "Field"} autoFocus={false}>
-        {field && !gone ? (
-          <FieldSheetBody type={type} field={field} onDelete={() => (field.filled > 0 ? setConfirming(true) : erase())} />
-        ) : (
-          <FieldGoneView onClose={onClose} />
-        )}
-      </ResponsiveDialog>
-      <ConfirmDialog
-        open={confirming}
-        title={`Delete “${field?.label ?? "field"}”?`}
-        body={`Its values on ${field?.filled ?? 0} ${(field?.filled ?? 0) === 1 ? "record" : "records"} will be deleted too.`}
-        confirmLabel="Delete"
-        onConfirm={erase}
-        onCancel={() => setConfirming(false)}
-      />
-    </>
+    <ResponsiveDialog key={field?.id} side open={fieldId !== null} onOpenChange={(open) => !open && onClose()} title={field?.label ?? "Field"} autoFocus={false}>
+      {field && !gone ? (
+        <FieldSheetBody type={type} field={field} onDelete={erase} />
+      ) : (
+        <FieldGoneView onClose={onClose} />
+      )}
+    </ResponsiveDialog>
   );
 }
 

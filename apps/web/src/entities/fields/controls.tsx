@@ -198,6 +198,7 @@ export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy,
       className="w-input-datetime"
       max={max && localDateTime(max)}
       value={localDateTime(value)}
+      data-empty={localDateTime(value) === "" || undefined}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       onChange={(event) => onChange(fromLocalDateTime(event.target.value))}
@@ -214,7 +215,8 @@ export function DateControl({ id, name, field, value, invalid, describedBy, onCh
     input.current?.focus();
   }
   return (
-    <div data-slot="date-input" className="flex min-w-0 items-center gap-inline">
+    // A time cut short (09:30 without AM) is wrong, not short: Clear goes under it when both do not fit.
+    <div data-slot="date-input" data-time={field.time || undefined} className={cn("flex min-w-0 items-center gap-inline", field.time && "flex-wrap")}>
       {field.time ? (
         <DateTimeInput ref={input} id={id} name={name} value={value} invalid={invalid} describedBy={describedBy} onChange={onChange} />
       ) : (
@@ -225,6 +227,7 @@ export function DateControl({ id, name, field, value, invalid, describedBy, onCh
           type="date"
           className="w-input-date"
           value={shown}
+          data-empty={shown === "" || undefined}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
           onChange={(event) => onChange(fromText(event.target.value))}

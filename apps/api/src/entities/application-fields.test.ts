@@ -1,4 +1,4 @@
-import type { CustomFieldDefinition, Option, UserOptionList } from "@nextrole/shared";
+import type { CustomFieldDefinition, Option } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type MigratedRun, migratedBefore } from "../db/test-database.js";
 import { createTestApp, type TestApp } from "../test-app.js";
@@ -20,24 +20,6 @@ async function request<T>(method: "GET" | "POST", url: string, payload?: object)
 }
 
 const fields = () => request<CustomFieldDefinition[]>("GET", "/api/custom-fields?entityType=applications");
-
-test("a fresh install gives Applications seven custom fields, in order, the first five shown in the table", async () => {
-  const lists = await request<UserOptionList[]>("GET", "/api/option-lists");
-  const listId = (title: string) => lists.find((list) => list.title === title)?.id;
-
-  expect((await fields()).map(({ label, kind, showInTable, ...rest }) => ({ label, kind, showInTable, ...("list" in rest && { list: rest.list }), ...("target" in rest && { target: rest.target }) }))).toEqual([
-    { label: "Location", kind: "list", showInTable: true, list: "locations" },
-    { label: "Work mode", kind: "list", showInTable: true, list: listId("Work modes") },
-    { label: "Salary", kind: "salary", showInTable: true },
-    { label: "Source", kind: "list", showInTable: true, list: listId("Source channels") },
-    { label: "Referred by", kind: "relation", showInTable: true, target: "contacts" },
-    { label: "Referring organization", kind: "relation", showInTable: false, target: "organizations" },
-    { label: "Posting", kind: "url", showInTable: false },
-  ]);
-  const names = async (title: string) => (await request<Option[]>("GET", `/api/option-lists/${listId(title)}`)).map((option) => option.name);
-  expect(await names("Work modes")).toEqual(["Onsite", "Hybrid", "Remote"]);
-  expect(await names("Source channels")).toEqual(["Referral", "LinkedIn", "Academy", "Agency", "Direct", "Meetup"]);
-});
 
 test("an Application holds its Salary, Source and Referred by in the preinstalled fields", async () => {
   const byLabel = new Map((await fields()).map((field) => [field.label, field]));

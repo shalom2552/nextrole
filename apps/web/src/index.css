@@ -417,7 +417,8 @@
     /* A setting's number is as wide as its digits, but never narrower than this. */
     --spacing-input-digits-min: 2.5rem;
     --spacing-input-date: 12rem;
-    --spacing-input-datetime: 16rem;
+    /* In em, so a date with a time and its picker icon fit at the desktop's text size and a phone's. */
+    --spacing-input-datetime: 14.75em;
     --spacing-input-choice: 12rem;
     /* A form's text input's height (a picker box and a list's add input too) and corner (an input group's too); a text
        area's least height and padding. */
@@ -909,6 +910,11 @@
     color-scheme: light;
 }
 
+/* An empty date box's "mm/dd/yyyy" is a placeholder, so it takes the placeholder's color until typed in. */
+:is(input[type="date"], input[type="datetime-local"])[data-empty]:not(:focus) {
+    color: var(--faint);
+}
+
 /* A date in place, with or without a time, reads as its value as the text around it does: the picker icon shows while
    pointed at or focused, so it never cuts a time short at rest, and on a touch screen not at all, where a tap anywhere on
    the box opens the picker. Clear shows once the date is focused, and on a touch screen always. */
@@ -919,6 +925,11 @@
     /* Hidden, not removed, so the box keeps its width when focus brings Clear back. */
     [data-slot="inline-field"]:not(:focus-within) [data-slot="date-input"] > button {
         visibility: hidden;
+    }
+    /* A date with a time leaves no room for Clear in a narrow panel, so Clear wraps under it: removed at rest, so no
+       empty line shows. */
+    [data-slot="inline-field"]:not(:focus-within) [data-slot="date-input"][data-time] > button {
+        display: none;
     }
 }
 @media (hover: none) {
@@ -1346,6 +1357,10 @@ tbody [data-slot="table-cell"] > div:empty::before {
     flex: 1 1 0;
     width: auto;
     min-width: 0;
+}
+/* A date with a time keeps room for its text and picker icon, so in a narrow panel Clear goes under it instead. */
+[data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="date-input"][data-time] > [data-slot="input"] {
+    flex-basis: var(--spacing-input-datetime);
 }
 
 /* In Details a picked value (a record, an option) wraps by word to a second line instead of cutting short, as its label

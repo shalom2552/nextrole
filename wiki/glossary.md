@@ -24,8 +24,6 @@ _Kind: current. Cap: 80 lines._
 
 **Hiring role**: a Contact's part in one Application's hiring (recruiter, hiring manager, interviewer, ...), from the Hiring roles Option list; set on the link between them, not on the Contact. _Avoid_: Role (that is a Contact's job at an Organization, from the Roles list).
 
-**Work mode**: how an Application's job is worked (Onsite, Hybrid, Remote). A preinstalled custom field on Applications with an ordinary Work modes list, not built in. _Avoid_: Location type, Arrangement.
-
 **Interaction**: one dated touch with one or more Contacts and/or about one or more Applications or Organizations. Has a kind (message, call, meeting), a medium from an Option list (email, LinkedIn, WhatsApp, phone, in person, ...) and a direction (outgoing or incoming). Drives Waiting, Quiet and response stats; a Contact's last contact is derived from it. (user) _Avoid_: Touch, Activity, Message, Reply (an incoming message).
 
 **Interview step**: one step of an Application's hiring process (intro, technical, home assignment, HR, final, ...), added as it becomes known. Total count unknown unless entered. Belongs to the Application, never the Organization. (user) _Avoid_: Round, Stage (that is the pipeline column).
@@ -49,6 +47,8 @@ _Kind: current. Cap: 80 lines._
 **Project**: one of the user's own projects, kept as a reference to link and pitch: description, links, tags, Documents, talking points. Not managed: no status, to-dos or progress. (user) _Avoid_: Portfolio item.
 
 **Source**: how an Application came about: a channel (referral, LinkedIn, agency, ...) plus optionally the referring Contact and/or Organization. Not built in: preinstalled custom fields on Applications (Source, Referred by, Referring organization) over an ordinary Source channels list. (user, 2026-11-18) _Avoid_: Origin.
+
+**Starter field**: a custom field a fresh install brings to a record type, declared in `starterFields` (`packages/shared`). Ordinary in every way: rename, retype, reorder or delete it. _Avoid_: preset, default field, preinstalled field.
 
 **Option list**: a user-editable list of values a field picks from (Stages, Work modes, Source channels, Organization kinds, Contact kinds, Interaction mediums, ...): add, rename, reorder, color, quick-add from any picker. (user) _Avoid_: Enum (fixed in code), Lookup, Dropdown.
 

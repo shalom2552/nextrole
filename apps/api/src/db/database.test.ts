@@ -67,7 +67,7 @@ test("a later migration can seed rows into a journaled table", async () => {
   await writeFile(join(folder, `${tag}.sql`), 'INSERT INTO "settings" DEFAULT VALUES ON CONFLICT DO NOTHING;');
   const seeding = createDatabase(testDatabase.config, { migrationsFolder: folder });
 
-  await expect(seeding.migrate()).resolves.toBeUndefined();
+  await expect(seeding.migrate()).resolves.toEqual({ starterFieldsRefused: null });
 
   await seeding.close();
 });

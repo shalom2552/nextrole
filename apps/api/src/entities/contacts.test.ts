@@ -31,7 +31,7 @@ test("creating a Contact stores every field and is one undoable change", async (
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json() as { data: EntityRecord; change: { id: string; label: string } };
   expect(change).toEqual({ id: expect.any(String), label: expect.stringMatching(/^Contact “Dana Levi”.* added/) });
-  expect(data.values).toEqual({ ...values, kind: null });
+  expect(data.values).toMatchObject({ ...values, kind: null });
   expect((await request("GET", `/api/entities/contacts/${data.id}`)).json()).toEqual(data);
 
   await request("POST", `/api/changes/${change.id}/undo`);

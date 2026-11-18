@@ -26,3 +26,17 @@ export const customFieldDefinitions = pgTable(
     oneOf("custom_field_definitions", table.kind, customFieldKinds),
   ],
 );
+
+// The starter fields already installed, by declared key: one made once is never made again, even when deleted.
+export const installedStarterFields = pgTable(
+  "installed_starter_fields",
+  {
+    ...baseColumns(),
+    entityType: text("entity_type").notNull(),
+    key: text("key").notNull(),
+  },
+  (table) => [
+    uniqueIndex("installed_starter_fields_key").on(table.entityType, table.key),
+    oneOf("installed_starter_fields", table.entityType, entityTypes.map((type) => type.slug)),
+  ],
+);

@@ -58,11 +58,11 @@ export interface CustomFieldStore {
   lock: (tx: JournalTx, id: string) => Promise<CustomFieldDefinition | undefined>;
   withFilled: (db: JournalReader, definitions: readonly CustomFieldDefinition[]) => Promise<FilledField[]>;
   // `listRef` makes or holds a list field's list; it runs after the type's create lock, in the lock order.
-  create: (
+  create: <List extends ListChoice>(
     tx: JournalTx,
     entityType: EntitySlug,
-    draft: CustomFieldDraft<ListChoice>,
-    listRef: (list: ListChoice) => Promise<OptionListRef>,
+    draft: CustomFieldDraft<List>,
+    listRef: (list: List) => Promise<OptionListRef>,
   ) => Promise<CustomFieldDefinition>;
   update: (tx: JournalTx, next: CustomFieldDefinition) => Promise<CustomFieldDefinition>;
   losses: (

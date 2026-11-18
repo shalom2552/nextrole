@@ -10,18 +10,17 @@ import { apiOptionListParts, optionListRegistrations } from "./option-lists/part
 import { optionListRoutes } from "./option-lists/routes.js";
 import { createOptionListStore, type OptionListRegistration } from "./option-lists/store.js";
 import { palette } from "./option-lists/palette.js";
-import { createUserListStore } from "./option-lists/user-lists.js";
 import { userListOptions, userLists as userListTable } from "./option-lists/user-tables.js";
 import { customFieldRoutes } from "./custom-fields/routes.js";
-import { createCustomFieldStore } from "./custom-fields/store.js";
 import { customFieldDefinitions } from "./custom-fields/table.js";
 import { lockOrder } from "./db/lock-order.js";
 import { createReferences } from "./db/references.js";
-import { applicationStageHistory, entityRegistrations } from "./entities/parts.js";
+import { entityRegistrations } from "./entities/parts.js";
 import { entityRoutes } from "./entities/routes.js";
 import { createRelations } from "./entities/relations.js";
 import { dependentsOf, type EntityRegistration, registrationOf } from "./entities/registration.js";
 import { createEntityStore } from "./entities/store.js";
+import { createFieldStores } from "./field-stores.js";
 import { createSubtitles } from "./entities/subtitles.js";
 import { type LinkRegistration, linkRegistrations } from "./links/parts.js";
 import { linkRoutes } from "./links/routes.js";
@@ -74,11 +73,9 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
     records: parts.entities.map(({ table }) => table),
   });
   const journal = createJournal(database.db, { tables: parts.tables, named: relations.named, lockRank, violations: viewViolations });
-  // An Application counts once for a Stage, whether it holds it now or only in its history.
-  const references = createReferences(parts.tables, [], [applicationStageHistory.applicationId]);
+  const { references, customFields, userLists } = createFieldStores(parts);
   const stageHistory = createStageHistoryStore({ now, settings: settings.read });
   const optionLists = parts.optionLists.map((registration) => createOptionListStore(registration, { palette, references, entities: parts.entities }));
-  const userLists = createUserListStore({ palette, references, entities: parts.entities });
 
   app.register(settingsRoutes(settings, journal));
   app.register(journalRoutes(journal));
@@ -100,7 +97,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   const entities = entityParts.map(({ store }) => store);
   const links = parts.links.map(({ link, table }) => createLinkStore(link, table, entities, { lists: apiOptionListParts }));
 
-  app.register(customFieldRoutes(database.db, createCustomFieldStore(parts.entities, apiOptionListParts), userLists, journal));
+  app.register(customFieldRoutes(database.db, customFields, userLists, journal));
   app.register(viewRoutes(database.db, createViewStore(), journal));
   app.register(optionListRoutes(database.db, optionLists, userLists, journal));
   app.register(entityRoutes(database.db, entities, journal));
