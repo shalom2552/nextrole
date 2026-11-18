@@ -43,6 +43,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #67 People on an Application
 - [x] #18 Source channels and Application Source
 - [ ] #19 Stage history
+- [ ] #90 Preinstalled custom fields for every record type
 - [ ] #73 Bulk actions
 - [ ] #20 Kanban view type and Pipeline
 - [ ] #21 Interactions
