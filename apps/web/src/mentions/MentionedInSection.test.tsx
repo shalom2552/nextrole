@@ -29,8 +29,8 @@ afterEach(() => {
 
 test("lists the records that mention it, with their type", async () => {
   const fetch = renderSection([
-    { type: "contacts", id: testId(2), title: "Ada Lovelace" },
-    { type: "organizations", id: testId(3), title: "Acme" },
+    { type: "contacts", id: testId(2), title: "Ada Lovelace", via: [] },
+    { type: "organizations", id: testId(3), title: "Acme", via: [] },
   ]);
   const region = await screen.findByRole("region", { name: "Mentioned in" });
 
@@ -40,15 +40,23 @@ test("lists the records that mention it, with their type", async () => {
 });
 
 test("a row adds its record's subtitle, so two Applications at one Organization tell apart, with no other load", async () => {
-  const fetch = renderSection([{ type: "applications", id: testId(3), title: "Acme", subtitle: "Staff Engineer" }]);
+  const fetch = renderSection([{ type: "applications", id: testId(3), title: "Acme", subtitle: "Staff Engineer", via: [] }]);
 
   const row = await screen.findByRole("link", { name: /Acme/ });
   expect(row.textContent).toContain("Staff Engineer");
   expect(fetch.mock.calls.map(([url]) => url)).toEqual([`/api/mentions?to=${testId(1)}`]);
 });
 
+test("a row there through a relation field names the field in place of its type", async () => {
+  renderSection([{ type: "applications", id: testId(3), title: "Acme", subtitle: "Staff Engineer", via: ["Referred by"] }]);
+
+  const row = await screen.findByRole("link", { name: /Acme/ });
+  expect(row.textContent).toContain("Referred by");
+  expect(row.textContent).not.toContain("Application");
+});
+
 test("a row opens the mentioning record", async () => {
-  renderSection([{ type: "organizations", id: testId(3), title: "Acme" }]);
+  renderSection([{ type: "organizations", id: testId(3), title: "Acme", via: [] }]);
   fireEvent.click(await screen.findByRole("link", { name: /Acme/ }));
 
   await waitFor(() => expect(history.location.pathname).toBe(`/organizations/${testId(3)}`));

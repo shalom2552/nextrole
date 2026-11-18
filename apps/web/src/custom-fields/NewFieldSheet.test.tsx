@@ -59,6 +59,8 @@ test("Add field opens a sheet asking name and kind, Text picked", async () => {
   const options = await screen.findAllByRole("option");
   expect(options.some((option) => option.getAttribute("data-checked") === "true" && option.textContent === "Text")).toBe(true);
   expect(screen.getByRole("option", { name: "Relation" })).toBeDefined();
+  const names = options.map((option) => option.textContent);
+  expect(names.indexOf("Salary")).toBe(names.indexOf("Number") + 1);
 });
 
 test("a name is required and capped", async () => {

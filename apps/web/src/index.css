@@ -940,10 +940,13 @@
     color: currentColor;
 }
 
-/* A salary's period follows its amount's box, so its fill keeps clear of that box instead of reaching back under it, and
-   reads quieter than the amount, so the two read as one value. */
+/* A salary's period follows its amount's box, so its fill keeps clear of that box instead of reaching back under it. It
+   reads as part of the value once an amount is set, and as faint as the placeholder beside it only while there is none,
+   so a set salary never looks half empty. */
 [data-slot="inline-field"] [data-slot="salary-input"] [data-slot="select-trigger"] {
     margin-left: 0;
+}
+[data-slot="inline-field"] [data-slot="salary-input"]:where([data-empty]) [data-slot="select-trigger"] {
     color: var(--faint);
 }
 [data-slot="select-content"] {
@@ -1165,24 +1168,47 @@ tbody [data-slot="table-cell"] > div:empty::before {
         padding-top: calc((var(--spacing-button-hit) - var(--spacing-record-name)) / 2);
     }
 }
-/* A name picked from records (an Application's Organization) reads at the same size and wraps by word, up to three lines
-   as a phone's dialog titles do, since touch has no hover to show a cut name. Like a fact it shows no chevron, which would
-   cost the name width, and its open button sits right after the name's text, over the box's padding. */
+/* A name picked from records (an Application's Organization) reads at the same size and wraps by word in full, as a
+   typed name does, since touch has no hover to show a cut name. Like a fact it shows no chevron, which would cost the
+   name width. Its open button sits right after the last word, wrapped or not: the text's end mark (`PickerTrigger`)
+   keeps the button's width free on the last line and the button is placed over it, since a link cannot sit inside the
+   picker's own button. A browser without anchor positioning keeps the button beside the name, over the box's padding. */
 [data-slot="record-name"] [data-slot="relation-input"] {
+    --record-name-open: calc(var(--spacing) * 6);
     align-items: center;
     gap: 0;
+    @variant max-md {
+        --record-name-open: var(--spacing-button-touch);
+    }
 }
-[data-slot="record-name"] [data-slot="relation-input"] > :is(a, button):last-child {
+[data-slot="record-name"] [data-slot="relation-input"] > a {
     margin-left: calc(-1 * var(--spacing-choice-x) - var(--spacing-inline));
     @variant md {
         margin-left: calc(-1 * var(--spacing-choice-x));
     }
 }
+@supports (anchor-name: --a) {
+    [data-slot="record-name"] [data-slot="relation-input"] {
+        position: relative;
+        anchor-scope: --record-name-end;
+    }
+    [data-slot="record-name"] [data-slot="picker-text-end"] {
+        anchor-name: --record-name-end;
+        padding-right: var(--record-name-open);
+    }
+    [data-slot="record-name"] [data-slot="relation-input"] > a {
+        position: absolute;
+        position-anchor: --record-name-end;
+        left: anchor(left);
+        top: calc(anchor(center) - var(--record-name-open) / 2);
+        width: var(--record-name-open);
+        height: var(--record-name-open);
+        margin-left: 0;
+    }
+}
 [data-slot="record-name"] [data-slot="option-picker-trigger"] > span > span:last-child {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
     white-space: normal;
+    overflow: visible;
     overflow-wrap: break-word;
 }
 [data-slot="record-name"] [data-slot="relation-input"] [data-slot="option-picker-trigger"] svg {
@@ -1196,10 +1222,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
     line-height: var(--text-record-title--line-height);
     font-weight: var(--text-record-title--font-weight);
     letter-spacing: var(--text-record-title--letter-spacing);
-}
-/* The placeholder is the app's own short words, so it may wrap by word as an empty typed name does. */
-[data-slot="record-name"] [data-slot="option-picker-trigger"] > [data-placeholder] {
-    white-space: normal;
 }
 /* A name edited as a sheet's title (`ListTitleField`) reads at the title's size, its text where a plain title's sits. Its
    box reaches past the text on the left only, so its focus ring keeps clear of the Close button. */
@@ -1225,9 +1247,11 @@ tbody [data-slot="table-cell"] > div:empty::before {
 [data-slot="record-facts"] [data-slot="option-picker-trigger"] svg {
     display: none;
 }
+/* The box reaches past its text on both sides, but never past the line's right end, so a wrapped fact's box and focus
+   ring stay inside the page's gutter. */
 [data-slot="record-facts"] :is([data-slot="input"], [data-slot="line-input"], [data-slot="contact-input"]) {
     width: fit-content;
-    max-width: calc(100% + 2 * var(--spacing-fact-x) + 2 * var(--spacing-hairline));
+    max-width: calc(100% + var(--spacing-fact-x) + var(--spacing-hairline));
     height: var(--spacing-choice);
     margin-inline: calc(-1 * var(--spacing-fact-x) - var(--spacing-hairline));
 }

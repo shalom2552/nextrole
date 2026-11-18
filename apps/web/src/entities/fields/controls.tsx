@@ -133,7 +133,7 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
   }
 
   return (
-    <div data-slot="salary-input" className="flex min-w-0 items-center gap-inline">
+    <div data-slot="salary-input" data-empty={amount === null || undefined} className="flex min-w-0 items-center gap-inline">
       <Input
         id={id}
         name={name}

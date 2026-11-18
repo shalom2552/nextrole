@@ -20,7 +20,7 @@ export interface Relations {
   // Locks the definitions; call it before deleting a record of the type.
   pointingAt: (tx: JournalTx, target: EntitySlug) => Promise<RelationField[]>;
   count: (db: JournalReader, target: EntitySlug, id: string, going?: readonly PgColumn[]) => Promise<number>;
-  holding: (db: JournalReader, target: string, id: string) => Promise<{ type: EntitySlug; id: string }[]>;
+  holding: (db: JournalReader, target: string, id: string) => Promise<{ type: EntitySlug; id: string; field: string }[]>;
   strip: (tx: JournalTx, fields: readonly RelationField[], id: string) => Promise<void>;
   // The records a journaled row's relation values name, for undo to hold.
   named: NamedRows;
@@ -34,13 +34,13 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
   // Per relation field pointing at the type, the rows of its records holding the id, the record itself left out.
   async function holders(db: JournalReader, target: string, id: string, select: SQL, going: readonly PgColumn[] = []) {
     const fields = (await readDefinitions(db)).filter((field): field is RelationField => field.kind === "relation" && field.target === target);
-    const found: { type: EntitySlug; rows: unknown[] }[] = [];
+    const found: { type: EntitySlug; field: RelationField; rows: unknown[] }[] = [];
     for (const field of fields) {
       const owner = registration(field.entityType);
       const rows = await db.execute(
         sql`SELECT ${select} FROM ${recordsTable(owner)} WHERE id <> ${id} AND ${holds(field.id, id)}${staying(going, getTableConfig(owner.table).name, id)}`,
       );
-      found.push({ type: field.entityType, rows: rows.rows });
+      found.push({ type: field.entityType, field, rows: rows.rows });
     }
     return found;
   }
@@ -81,7 +81,7 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
 
     async holding(db, target, id) {
       const found = await holders(db, target, id, sql`id`);
-      return found.flatMap(({ type, rows }) => (rows as { id: string }[]).map((row) => ({ type, id: row.id })));
+      return found.flatMap(({ type, field, rows }) => (rows as { id: string }[]).map((row) => ({ type, id: row.id, field: field.label })));
     },
 
     // Field definitions as the change leaves them: a change that turns a field into a relation brings back its values.

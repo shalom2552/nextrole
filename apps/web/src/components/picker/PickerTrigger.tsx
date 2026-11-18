@@ -34,6 +34,8 @@ export function PickerTrigger({ text, placeholder, loading = false, leading, cla
           {text && leading}
           <span data-placeholder={!text || undefined} className={cn("min-w-0 truncate", !text && "text-faint")}>
             {text || placeholder}
+            {/* Where the text ends, for a button placed right after it (`index.css`, the record name's open arrow). */}
+            {text && <span data-slot="picker-text-end" aria-hidden />}
           </span>
         </span>
       )}

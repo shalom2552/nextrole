@@ -28,6 +28,7 @@ import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { useOptionLists } from "../option-lists/api";
 import { showErrorToast } from "../undo/undo";
+import { canHover } from "@/lib/can-hover";
 
 // The form waits for the type's custom fields, so none (a required one least of all) is missing from it.
 export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon: LucideIcon }) {
@@ -53,8 +54,13 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
   const name = recordPageFields(type).name;
   const nameId = fieldControlId(idPrefix, name);
 
-  // Naming the record is the task here, so the name takes focus (and a phone's keyboard) as the page opens.
-  useEffect(() => document.getElementById(nameId)?.focus(), [nameId]);
+  // Naming the record is the task here, so the name takes focus (and a phone's keyboard) as the page opens. A name picked
+  // from records (a button) opens no keyboard, and on touch its focus ring would show before any tap, so it waits there.
+  useEffect(() => {
+    const control = document.getElementById(nameId);
+    if (control instanceof HTMLButtonElement && !canHover()) return;
+    control?.focus();
+  }, [nameId]);
 
   // Focus goes to the first field Save refused, so the keyboard and a screen reader land on the reason.
   function refuse(errors: FieldErrors) {

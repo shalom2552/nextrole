@@ -1,5 +1,5 @@
 import { applicationType, contactApplicationsLink, contactType, type EntityRecord, emptyEntityValues, type LinkOf, type Option, optionLists, organizationType } from "@nextrole/shared";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { fakeCustomFieldsApi, testCustomField } from "../custom-fields/fake-api";
@@ -96,6 +96,17 @@ test("a record's page names it by its Organization, with the role under it, and 
   expect(screen.queryByRole("button", { name: "Clear Organization" })).toBeNull();
 });
 
+test("Stage is the header's first fact, ahead of the role, and not in Details", async () => {
+  await openAddress(`/applications/${backend.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Acme" });
+
+  const stagePicker = await screen.findByRole("combobox", { name: "Stage" });
+  await waitFor(() => expect(stagePicker.textContent).toBe("Applied"));
+  const role = screen.getByRole("textbox", { name: "Role" });
+  expect(stagePicker.compareDocumentPosition(role) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "Details" })).queryByText("Stage")).toBeNull();
+});
+
 test("a required choice offers no None", async () => {
   await openAddress(`/applications/${backend.id}`);
   await screen.findByRole("heading", { level: 1, name: "Acme" });
@@ -174,6 +185,22 @@ test("the New page asks nothing on leaving when only its starting Stage is set",
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
   expect(await screen.findByRole("heading", { level: 1, name: "Applications" })).toBeDefined();
+});
+
+test("the New page focuses its Organization picker where the device can point, and not on touch, where a ring would show before any tap", async () => {
+  await openNewPage();
+  await waitFor(() => expect(document.activeElement).toBe(organizationPicker()));
+  cleanup();
+
+  const matchMedia = window.matchMedia;
+  window.matchMedia = (query: string) => ({ ...matchMedia(query), matches: query === "(any-hover: hover)" ? false : matchMedia(query).matches });
+  try {
+    await openNewPage();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(document.activeElement).not.toBe(organizationPicker());
+  } finally {
+    window.matchMedia = matchMedia;
+  }
 });
 
 test("Save without an Organization says it is needed there, focuses it and sends nothing", async () => {

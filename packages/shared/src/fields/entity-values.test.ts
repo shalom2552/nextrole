@@ -159,6 +159,12 @@ test("a record's subtitle is its first record-page fact, or none when that is em
   expect(recordSubtitle(people, { colors: [red] })).toBeNull();
 });
 
+test("a type whose name has a lead takes it as the subtitle, whatever its facts", () => {
+  const led = { ...people, nameLead: "bio" as const, recordPage: { facts: ["colors"] } };
+  const bio = people.fields.find((field) => field.key === "bio");
+  expect(recordSubtitle(led, { colors: [red], bio: "Hi" })).toEqual({ field: bio, value: "Hi" });
+});
+
 const org = "0190a1b2-0000-7000-8000-0000000000f1";
 const stage = "0190a1b2-0000-7000-8000-0000000000f2";
 const city = "0190a1b2-0000-7000-8000-0000000000f3";

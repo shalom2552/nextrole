@@ -70,10 +70,11 @@ export interface RecordSubtitle {
   value: unknown;
 }
 
-// The line under a record's title where it is listed as a pick or a link: its first record-page fact. Each app turns
-// the value into text its own way (option names, formatting), so only the field and value are shared.
+// The line under a record's title where it is listed as a pick or a link: its name's lead (an Application's role, which
+// tells two at one Organization apart), else its first record-page fact. Each app turns the value into text its own way
+// (option names, formatting), so only the field and value are shared.
 export function recordSubtitle(type: EntityType, values: EntityValues): RecordSubtitle | null {
-  const key = type.recordPage.facts[0];
+  const key = type.nameLead ?? type.recordPage.facts[0];
   const field = type.fields.find((candidate) => candidate.key === key);
   if (!field) return null;
   const value = values[field.key];

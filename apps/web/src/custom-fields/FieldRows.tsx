@@ -20,8 +20,9 @@ import { Loaded } from "../components/LoadError";
 export type OpenedField = FieldDefinition | CustomFieldListing;
 
 
+// On a phone the type goes under the name, since a column beside it left the type a few letters wide.
 const grid =
-  "grid grid-cols-[auto_fit-content(60%)_minmax(0,1fr)_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto_auto_auto]";
+  "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto_auto_auto]";
 const row = cn(ruledRow, "relative max-md:min-h-picker-item-phone aria-[current=true]:bg-muted");
 // The open button spans the row's columns so its marks, which sit above the overlay for their tooltips, still open the row.
 const open = "grid grid-cols-subgrid items-center text-left outline-none after:absolute after:inset-0 focus-visible:after:rounded-control focus-visible:after:ring-3 focus-visible:after:ring-ring/50";
@@ -67,8 +68,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
         <ul className="col-span-full grid grid-cols-subgrid">
           {type.fields.map((field) => (
             <li key={field.key} aria-current={field.key === selected || undefined} className={row}>
-              <OpenButton label={field.label} mark={<IconMark label="Built-in" tip="Built-in field" icon={LockIcon} className="relative z-10 size-option-handle" />} onClick={() => onOpen(field)}>
-                <span className={kindText}>{builtInKindText(field)}</span>
+              <OpenButton label={field.label} kind={builtInKindText(field)} mark={<IconMark label="Built-in" tip="Built-in field" icon={LockIcon} className="relative z-10 size-option-handle" />} onClick={() => onOpen(field)}>
                 <span aria-hidden className="max-md:hidden" />
                 {listPart(field) ? shownInTable : <span aria-hidden className="max-md:hidden" />}
               </OpenButton>
@@ -102,18 +102,21 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
   );
 }
 
-function OpenButton({ label, mark, onClick, children }: { label: string; mark?: ReactNode; onClick: () => void; children: ReactNode }) {
+function OpenButton({ label, kind, mark, onClick, children }: { label: string; kind: string; mark?: ReactNode; onClick: () => void; children: ReactNode }) {
   const id = useId();
   return (
     <button
       type="button"
       aria-labelledby={`${id}-label`}
-      aria-describedby={mark ? `${id}-mark ${id}-details` : `${id}-details`}
+      aria-describedby={mark ? `${id}-mark ${id}-kind ${id}-details` : `${id}-kind ${id}-details`}
       className={cn(open, mark ? "col-span-full" : "col-[2/-1]")}
       onClick={onClick}
     >
       {mark && <span id={`${id}-mark`} className="contents">{mark}</span>}
-      <span id={`${id}-label`} className="min-w-0 truncate text-body">{label}</span>
+      <span className="flex min-w-0 flex-col md:contents">
+        <span id={`${id}-label`} className="min-w-0 truncate text-body">{label}</span>
+        <span id={`${id}-kind`} className={kindText}>{kind}</span>
+      </span>
       <span id={`${id}-details`} className="contents">{children}</span>
       <ChevronRightIcon aria-hidden className="size-icon text-faint" />
     </button>
@@ -128,8 +131,7 @@ function CustomRow({ field, selected, onOpen }: { field: CustomFieldListing; sel
   return (
     <li {...rowProps} data-row aria-current={selected || undefined} className={cn(row, "bg-card", isDragging && "z-10 rounded-control shadow-md")}>
       <span className="relative z-10">{handle}</span>
-      <OpenButton label={field.label} onClick={() => onOpen(field)}>
-        <span className={kindText}>{customKindText(field, listTitle)}</span>
+      <OpenButton label={field.label} kind={customKindText(field, listTitle)} onClick={() => onOpen(field)}>
         <span className="whitespace-nowrap text-field-label text-muted-foreground max-md:hidden">{field.filled} filled</span>
         {field.showInTable ? shownInTable : <span aria-hidden className="max-md:hidden" />}
       </OpenButton>

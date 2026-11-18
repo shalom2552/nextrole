@@ -28,7 +28,14 @@ export function MentionedInSection({ id }: { id: string }) {
     <RecordSection title={title}>
       <ul className="flex flex-col">
         {rows.map((row) => (
-          <LinkedRecordRow key={row.id} type={row.type} id={row.id} title={row.title} subtitle={row.type.labels.singular} note={row.subtitle ?? undefined} />
+          <LinkedRecordRow
+            key={row.id}
+            type={row.type}
+            id={row.id}
+            title={row.title}
+            subtitle={row.via.length > 0 ? row.via.join(", ") : row.type.labels.singular}
+            note={row.subtitle ?? undefined}
+          />
         ))}
       </ul>
     </RecordSection>

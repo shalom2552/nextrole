@@ -55,19 +55,19 @@ test("create records the mentions, sorted by title ignoring case", async () => {
   await create("contacts", { name: "Zed", notes: notes(acme) });
 
   expect(await mentionedBy(acme.id)).toEqual([
-    { type: "organizations", id: expect.any(String), title: "Beta", subtitle: null },
-    { type: "contacts", id: expect.any(String), title: "dana", subtitle: null },
-    { type: "contacts", id: expect.any(String), title: "Zed", subtitle: null },
+    { type: "organizations", id: expect.any(String), title: "Beta", subtitle: null, via: [] },
+    { type: "contacts", id: expect.any(String), title: "dana", subtitle: null, via: [] },
+    { type: "contacts", id: expect.any(String), title: "Zed", subtitle: null, via: [] },
   ]);
 });
 
-test("a mention names an Application by its role and Organization, so the role is not repeated under it", async () => {
+test("a mention names an Application by its Organization with its role under it, as its link rows do", async () => {
   const acme = await create("organizations", { name: "Acme" });
   await create("applications", { organization: acme.id, role: "Engineer", notes: notes(acme) });
-  expect(await mentionedBy(acme.id)).toEqual([{ type: "applications", id: expect.any(String), title: "Engineer, Acme", subtitle: null }]);
+  expect(await mentionedBy(acme.id)).toEqual([{ type: "applications", id: expect.any(String), title: "Acme", subtitle: "Engineer", via: [] }]);
 });
 
-test("a record a relation field names lists the record holding it, once even when also mentioned, until the value goes", async () => {
+test("a record a relation field names lists the record holding it with the field's label, once even when also mentioned, until the value goes", async () => {
   const fields: CustomFieldDefinition[] = (await request("GET", "/api/custom-fields?entityType=applications")).json();
   const field = (label: string) => fields.find((definition) => definition.label === label)?.id as string;
   const acme = await create("organizations", { name: "Acme" });
@@ -80,10 +80,10 @@ test("a record a relation field names lists the record holding it, once even whe
     [field("Referring organization")]: harbor.id,
     notes: notes(harbor),
   });
-  const row = { type: "applications", id: application.id, title: "Engineer, Acme", subtitle: null };
+  const row = { type: "applications", id: application.id, title: "Acme", subtitle: "Engineer" };
 
-  expect(await mentionedBy(dana.id)).toEqual([row]);
-  expect(await mentionedBy(harbor.id)).toEqual([row]);
+  expect(await mentionedBy(dana.id)).toEqual([{ ...row, via: ["Referred by"] }]);
+  expect(await mentionedBy(harbor.id)).toEqual([{ ...row, via: ["Referring organization"] }]);
 
   await request("PATCH", `/api/entities/applications/${application.id}`, { [field("Referred by")]: null });
   expect(await mentionedBy(dana.id)).toEqual([]);
