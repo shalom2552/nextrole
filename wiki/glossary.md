@@ -12,6 +12,10 @@ _Kind: current. Cap: 80 lines._
 
 **Stage category**: the fixed meaning behind every Stage: `open` (not applied yet, e.g. Wishlist), `active` (applied through offer), `won` (accepted), `lost` (rejected, ghosted, withdrawn, declined). Stats and waiting logic read the category, never the Stage name. (user)
 
+**Stage history**: the dated list of Stages an Application has been in, newest first, shown in its panel; an **entry** is one Stage and when the Application entered it. The Application's Stage is the newest entry's (decisions D74). _Avoid_: Activity, Timeline, Status history.
+
+**Merge quick Stage changes**: the setting (`stageGraceMinutes` in code) that makes a Stage change soon after the last one correct that entry instead of adding one. _Avoid_: Stage change grace, Stage fix window.
+
 **Waiting on me / Waiting on them**: who must act next in a thread: an Application in an `open` or `active` Stage, or a Contact's personal thread (Interactions with them not about any Application). Derived from the latest Interaction's direction, overridden by a Follow-up. (user) _Avoid_: Ball in court.
 
 **Follow-up**: a date, optionally with a time and a short note, on an Application or Contact, to act on it then. Before it the thread is Waiting on them, from it Waiting on me. (user) _Avoid_: Reminder, Snooze, Task (a Task is a to-do).

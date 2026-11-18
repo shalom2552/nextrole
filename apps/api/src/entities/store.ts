@@ -4,6 +4,7 @@ import type {
   EntitySlug,
   EntityType,
   EntityValues,
+  EntityWriteMode,
   FieldDefinition,
   FieldOfKind,
   ResolvedEntityType,
@@ -91,16 +92,21 @@ interface CustomValues {
   targets: RelationTargets[];
 }
 
+// Runs in the write's transaction after every create and update, however the write was reached, so what a type keeps
+// in step with its records (an Application's Stage history) cannot be skipped.
+export type AfterWrite = (tx: JournalTx, record: EntityRecord, values: EntityValues, mode: EntityWriteMode) => Promise<void>;
+
 // `references` leaves out the dependents' foreign keys: those records are deleted with this one, not changed.
 interface StoreContext extends ListsContext {
   references: References;
   relations: Relations;
   dependents: readonly Dependent[];
+  afterWrite?: AfterWrite;
 }
 
 export function createEntityStore(
   registration: EntityRegistration,
-  { lists, references, relations, dependents }: StoreContext,
+  { lists, references, relations, dependents, afterWrite }: StoreContext,
 ): EntityStore {
   const { type, table, optionLinks } = registration;
   const columnFields = type.fields.filter((field) => !sideTableKinds.has(field.kind));
@@ -365,6 +371,7 @@ export function createEntityStore(
       await writeLinks(tx, id, values);
       const record = await mustGet(tx, id);
       await writeMentions(tx, id, record, values);
+      await afterWrite?.(tx, record, values, "create");
       return record;
     },
 
@@ -378,6 +385,7 @@ export function createEntityStore(
       if ((await writeLinks(tx, id, values)) && !written) await tx.update(table).set({ updatedAt: sql`now()` } as never).where(eq(table.id, id));
       const record = await mustGet(tx, id);
       await writeMentions(tx, id, record, values);
+      await afterWrite?.(tx, record, values, "update");
       return record;
     },
 

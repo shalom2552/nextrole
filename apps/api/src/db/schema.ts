@@ -5,6 +5,7 @@ import { apiEntityParts } from "../entities/parts.js";
 import { settingColumns } from "../settings/columns.js";
 import { baseColumns } from "./columns.js";
 
+export { applicationStageHistory } from "../entities/parts.js";
 export { customFieldDefinitions } from "../custom-fields/table.js";
 export { changeRows, changes } from "../journal/tables.js";
 export { contactApplicationLinks, contactOrganizationLinks } from "../links/parts.js";

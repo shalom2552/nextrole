@@ -1,4 +1,4 @@
-import { applicationType, type EntityRecord, type EntityValues, entityTitle, type FieldOfKind, nameLead } from "@nextrole/shared";
+import { applicationStageField as stageField, applicationType, type EntityRecord, type EntityValues, entityTitle, nameLead } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,6 @@ import { OptionCell } from "../entities/fields/cells";
 import { newLabel, newPath } from "../entities/paths";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
 
-const stageField = applicationType.fields.find((field) => field.key === "stage") as FieldOfKind<"singleOption">;
 
 const roleOf = (record: EntityRecord) => nameLead(applicationType, record.values);
 
@@ -36,7 +35,7 @@ export function ApplicationsSection({ id }: { id: string }) {
   const title = applicationType.labels.plural;
   return (
     // An empty card says so in words; a 0 beside them says it twice.
-    <TitledCard title={title} level={2} count={rows?.length || undefined} flush={(rows?.length ?? 0) > 0}>
+    <TitledCard title={title} count={rows?.length || undefined} flush={(rows?.length ?? 0) > 0}>
       <Loaded query={list} title={`Couldn't load ${title.toLowerCase()}`} inline loading={<Skeleton role="status" aria-label="Loading" className="h-loading-row w-full" />}>
         {() =>
           rows && rows.length > 0 ? (

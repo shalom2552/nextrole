@@ -1,13 +1,6 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { CustomFieldDefinition, Option, UserOptionList } from "@nextrole/shared";
-import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { createDatabase } from "../db/database.js";
-import { createTestDatabase, type TestDatabase } from "../db/test-database.js";
-import { unjournaledSetting } from "../journal/install.js";
+import { type MigratedRun, migratedBefore } from "../db/test-database.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 
 let testApp: TestApp;
@@ -61,42 +54,7 @@ test("an Application holds its Salary, Source and Referred by in the preinstalle
 });
 
 // The migration that made them moves what the old columns held, so it runs on a database that has them.
-type Row = pg.QueryResult["rows"][number];
-
-async function beforeTheMove(run: (one: (query: string, values?: unknown[]) => Promise<Row>, client: pg.Client, migrate: () => Promise<void>) => Promise<void>) {
-  const database: TestDatabase = await createTestDatabase();
-  const folder = await mkdtemp(join(tmpdir(), "migrations-"));
-  try {
-    await cp(fileURLToPath(new URL("../../drizzle", import.meta.url)), folder, { recursive: true });
-    const journalPath = join(folder, "meta", "_journal.json");
-    const journal = JSON.parse(await readFile(journalPath, "utf8"));
-    journal.entries = journal.entries.filter((entry: { tag: string }) => entry.tag < "0044");
-    await writeFile(journalPath, JSON.stringify(journal));
-    const before = createDatabase(database.config, { migrationsFolder: folder });
-    await before.migrate();
-    await before.close();
-
-    const client = new pg.Client({ ...database.config, options: `-c ${unjournaledSetting}=on` });
-    await client.connect();
-    try {
-      const one = async (query: string, values: unknown[] = []): Promise<Row> => (await client.query(query, values)).rows[0];
-      const migrate = async () => {
-        const after = createDatabase(database.config);
-        try {
-          await after.migrate();
-        } finally {
-          await after.close();
-        }
-      };
-      await run(one, client, migrate);
-    } finally {
-      await client.end();
-    }
-  } finally {
-    await rm(folder, { recursive: true });
-    await database.drop();
-  }
-}
+const beforeTheMove = (run: MigratedRun) => migratedBefore("0044", run);
 
 test("the move copies each Application's values into its custom fields and points saved views at them", async () => {
   await beforeTheMove(async (one, client, migrate) => {

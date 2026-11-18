@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { FieldRows, type OpenedField } from "../custom-fields/FieldRows";
 import { BuiltInFieldSheet, CustomFieldSheet } from "../custom-fields/FieldSheet";
 import { Page, PageSection } from "../components/Page";
+import { RowGroup } from "../components/RowGroup";
 import { SegmentedNav } from "../components/SegmentedNav";
 import { FixedListsSection } from "../fixed-lists/FixedListsSection";
 import { OptionListEditor } from "./OptionListEditor";
@@ -43,9 +44,10 @@ function TypeSection({ type }: { type: EntityType }) {
     });
   const close = () => (openedHere ? router.history.back() : navigate({ to: fieldsPagePath(type.slug), replace: true, resetScroll: false }));
   return (
-    <PageSection id="fields" title="Fields" description="Fields on every record of a type.">
-      <SegmentedNav label="Record types" items={typeLinks} />
-      <FieldRows type={type} selected={opened} onOpen={(field) => void open(field)} />
+    <PageSection id="fields" title="Fields">
+      <RowGroup control={<SegmentedNav label="Record types" items={typeLinks} />}>
+        <FieldRows type={type} selected={opened} onOpen={(field) => void open(field)} />
+      </RowGroup>
       <CustomFieldSheet type={type} fieldId={customId} onClose={() => void close()} />
       <BuiltInFieldSheet field={builtIn} onClose={() => void close()} />
     </PageSection>

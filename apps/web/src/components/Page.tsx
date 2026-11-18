@@ -193,9 +193,14 @@ export function PageSection({ id, title, description, children }: PageSectionPro
         <h2 id={headingId} className="text-section-title">
           {title}
         </h2>
-        {description && <p className="max-w-prose text-help text-muted-foreground">{description}</p>}
+        {description && <SectionDescription>{description}</SectionDescription>}
       </div>
       {children}
     </section>
   );
+}
+
+// The one line under a section's title (or a list sheet's) that says what the title cannot.
+export function SectionDescription({ children }: { children: ReactNode }) {
+  return <p className="max-w-prose text-help text-muted-foreground">{children}</p>;
 }

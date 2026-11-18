@@ -125,3 +125,16 @@ test("on a phone each Stage keeps its count, and no row repeats its name in a ba
   expect(row.querySelector("[data-slot=option-count]")?.parentElement?.className).not.toContain("max-sm:hidden");
   expect(within(row).queryAllByText("Wishlist").filter((element) => element.tagName !== "TEXTAREA")).toEqual([]);
 });
+
+test("when the counts fail to load, the card says so under its rows, with Retry", async () => {
+  const entities = fakeEntitiesApi({ records: { applications: structuredClone(applications) }, fallback: api.fetch }).fetch;
+  vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
+    input.endsWith("/api/entities/applications") ? Promise.resolve(Response.json({ error: "Nope" }, { status: 400 })) : entities(input, init),
+  );
+  const section = await openStages();
+
+  const alert = await within(section).findByRole("alert");
+  const card = section.querySelector("[data-slot=card]") as HTMLElement;
+  expect(card.contains(alert)).toBe(true);
+  expect(within(alert).getByRole("button", { name: "Retry" })).toBeDefined();
+});

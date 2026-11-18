@@ -64,16 +64,18 @@ export function optionSource(lists: Lists, ref: string): { table: OptionTable; s
 
 // Holds picked options until the write ends, so none is deleted under it; false when one is gone already. A write takes
 // this before it locks its own row: an option save holds the options, then moves the records off the one it deletes.
-export async function holdOptions(tx: JournalTx, lists: Lists, ref: string, ids: readonly string[]): Promise<boolean> {
-  if (ids.length === 0) return true;
+// "all" holds every option of the list, for a write that learns which one it ends on only after it writes.
+export async function holdOptions(tx: JournalTx, lists: Lists, ref: string, ids: readonly string[], hold: "picked" | "all" = "picked"): Promise<boolean> {
+  if (ids.length === 0 && hold === "picked") return true;
   const { table, scope } = optionSource(lists, ref);
   const found = await tx
     .select({ id: table.id })
     .from(table)
-    .where(and(inArray(table.id, [...ids]), scope))
+    .where(and(hold === "picked" ? inArray(table.id, [...ids]) : undefined, scope))
     .orderBy(asc(table.id))
     .for("key share");
-  return found.length === new Set(ids).size;
+  const held = new Set(found.map((row) => row.id));
+  return ids.every((id) => held.has(id));
 }
 
 // The option a required field starts on when a create leaves it empty (see `initial` on the list).

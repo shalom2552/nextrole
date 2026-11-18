@@ -26,7 +26,7 @@ export function StagesSection() {
     return byStage;
   }, [applications.data]);
 
-  // A failed count shows its failure under the rows, never a 0 in each.
+  // A failed count shows its failure in the card under the rows, never a 0 in each.
   const readout: OptionReadout = {
     header: plural,
     icon: entityIcon(applicationType),
@@ -46,9 +46,12 @@ export function StagesSection() {
   };
 
   return (
-    <PageSection id="stages" title="Stages" description={`An application's steps, in order. The category decides whether it is ${categories}.`}>
-      <OptionListEditor definition={stagesList} untitled readout={readout} />
-      {failure && <LoadError inline title={`Couldn't load ${plural.toLowerCase()}`} error={failure} onRetry={() => void applications.refetch()} />}
+    <PageSection id="stages" title="Stages" description={`An Application's steps, in order. The category is what the pipeline counts a Stage as: ${categories}.`}>
+      <OptionListEditor definition={stagesList} readout={readout}>
+        {failure && (
+          <LoadError inline title={`Couldn't load ${plural.toLowerCase()}`} error={failure} onRetry={() => void applications.refetch()} className="px-card pb-option-add-y" />
+        )}
+      </OptionListEditor>
     </PageSection>
   );
 }

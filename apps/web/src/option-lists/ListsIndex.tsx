@@ -10,6 +10,7 @@ import { LinkRows } from "../components/LinkRows";
 import { LoadError } from "../components/LoadError";
 import { loadFailure } from "../api/query-client";
 import { PageSection } from "../components/Page";
+import { RowGroup } from "../components/RowGroup";
 import { inputName, nativeInput } from "../components/native-input";
 import { useListDefinitions, useOptionLists } from "./api";
 import { ListSheet } from "./ListSheet";
@@ -31,7 +32,11 @@ export function ListsIndex() {
   const { definitions, userLists } = useListDefinitions();
   const lists = useOptionLists(definitions);
   const needle = query.trim().toLowerCase();
-  const userListsFailure = loadFailure(userLists);
+  // One failure stands for the whole index: a list missing or a count left out would read as fewer lists or options.
+  const failures = [userLists, ...lists].flatMap((load) => {
+    const failure = loadFailure(load);
+    return failure ? [{ failure, retry: load.refetch }] : [];
+  });
 
   // A list whose options are not in has no count to show, and none of its options can match.
   const rows = definitions.flatMap((definition, index) => {
@@ -39,10 +44,6 @@ export function ListsIndex() {
     const matches = needle ? (options ?? []).filter((option) => option.name.toLowerCase().includes(needle)) : [];
     if (needle && !definition.title.toLowerCase().includes(needle) && matches.length === 0) return [];
     return [{ definition, count: options?.length }];
-  });
-  const failed = lists.flatMap((list, index) => {
-    const failure = loadFailure(list);
-    return failure ? [{ title: definitions[index]?.title, failure, retry: list.refetch }] : [];
   });
 
   const router = useRouter();
@@ -61,52 +62,56 @@ export function ListsIndex() {
 
   return (
     <PageSection id="lists" title="Lists" description="Choices for list fields. A rename shows on every record.">
-      <LineInput
-        id={searchId}
-        {...nativeInput.text}
-        name={inputName("lists", "search")}
-        aria-label="Search lists and options"
-        placeholder="Search lists and options"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
-      {userListsFailure && <LoadError title="Couldn't load your lists" error={userListsFailure} onRetry={() => void userLists.refetch()} />}
-      {failed.length > 0 && (
-        <LoadError
-          title={failed.length === 1 ? `Couldn't load ${failed[0]?.title}` : "Couldn't load some lists"}
-          error={failed[0]?.failure}
-          onRetry={() => {
-            for (const { retry } of failed) void retry();
-          }}
-        />
-      )}
-      {rows.length === 0 ? (
-        lists.some((list) => list.isPending) || (userLists.data === undefined && !userListsFailure) ? (
-          <Skeleton className="h-loading-list" />
+      <RowGroup
+        control={
+          <LineInput
+            id={searchId}
+            {...nativeInput.text}
+            name={inputName("lists", "search")}
+            aria-label="Search"
+            placeholder="Search"
+            className="max-md:[--spacing-input:var(--spacing-button-hit)]"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        }
+      >
+        {failures[0] ? (
+          <LoadError
+            title="Couldn't load lists"
+            error={failures[0].failure}
+            onRetry={() => {
+              for (const { retry } of failures) void retry();
+            }}
+          />
+        ) : rows.length === 0 ? (
+          lists.some((list) => list.isPending) || userLists.data === undefined ? (
+            <Skeleton className="h-loading-list" />
+          ) : (
+            <EmptyState
+              icon={ListIcon}
+              title={needle ? "No lists found" : "No lists yet"}
+              description={needle ? `No list or option matches “${query.trim()}”.` : "Lists hold the choices for list fields."}
+            >
+              <Button variant="outline" onClick={() => setCreating(true)}>
+                New list
+              </Button>
+            </EmptyState>
+          )
         ) : (
-          <EmptyState
-            icon={ListIcon}
-            title={needle ? "No lists found" : "No lists yet"}
-            description={needle ? `No list or option matches “${query.trim()}”.` : "Lists hold the choices for list fields."}
-          >
-            <Button variant="outline" onClick={() => setCreating(true)}>
-              New list
-            </Button>
-          </EmptyState>
-        )
-      ) : (
-        <LinkRows
-          rows={rows.map(({ definition, count }) => ({
-            key: definition.slug,
-            to: listPagePath(definition.slug),
-            label: definition.title,
-            note: count === undefined ? undefined : String(count),
-            // Switching to another list replaces the open one's history entry, so closing still steps back over a single entry.
-            link: { state: { listSheet: slug === undefined || openedHere }, replace: slug !== undefined, resetScroll: false },
-          }))}
-          add={{ label: "New list", onClick: () => setCreating(true) }}
-        />
-      )}
+          <LinkRows
+            rows={rows.map(({ definition, count }) => ({
+              key: definition.slug,
+              to: listPagePath(definition.slug),
+              label: definition.title,
+              note: count === undefined ? undefined : String(count),
+              // Switching to another list replaces the open one's history entry, so closing still steps back over a single entry.
+              link: { state: { listSheet: slug === undefined || openedHere }, replace: slug !== undefined, resetScroll: false },
+            }))}
+            add={{ label: "New list", onClick: () => setCreating(true) }}
+          />
+        )}
+      </RowGroup>
       <ListSheet listRef={known ? (slug ?? null) : null} onClose={() => void close()} />
       <NewListDialog
         open={creating}

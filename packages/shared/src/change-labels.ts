@@ -30,6 +30,10 @@ export const changeLabel = {
   renamed: (was: string, now: string) => `${quote(was)} renamed to ${quote(now)}`,
   // A value of something named: "Kind of “Acme” changed", "“Founded” of “Acme” changed", "Color of “Red” changed".
   changed: (what: LabelName, of: string) => `${capital(named(what))} of ${quote(of)} changed`,
+  // A part of something named, added or gone: "Stage history entry of “Acme” deleted".
+  partOf: (what: LabelName, of: string, how: "added" | "deleted") => `${capital(named(what))} of ${quote(of)} ${how}`,
+  // A value of something named, with its new value: "Stage of “Engineer, Acme” is now “Screening”".
+  nowIs: (what: LabelName, of: string, to: string) => `${capital(named(what))} of ${quote(of)} is now ${quote(to)}`,
   // A setting of something named, with its new value: "“Referrer”: Links to Organizations", "“Tags”: Allow multiple off".
   set: (what: LabelName, of: string, to: string) => `${quote(of)}: ${named(what)} ${to}`,
   // Something with no one name: "Accent color changed", "Organization fields reordered", "“Sizes” reordered".

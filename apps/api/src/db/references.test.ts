@@ -1,4 +1,4 @@
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import pg from "pg";
@@ -43,6 +43,15 @@ const personModes = pgTable(
   },
   (table) => [unique("person_modes_unique").on(table.personId, table.modeId)],
 );
+const jobSteps = pgTable("job_steps", {
+  ...baseColumns(),
+  jobId: uuid("job_id")
+    .notNull()
+    .references(() => jobs.id, { onDelete: "cascade" }),
+  modeId: uuid("mode_id")
+    .notNull()
+    .references(() => modes.id),
+});
 const tables = [modes, otherList, jobs, jobModes, people, personModes];
 
 let testDatabase: TestDatabase;
@@ -57,7 +66,7 @@ beforeAll(async () => {
   testDatabase = await createTestDatabase();
   pool = new pg.Pool(testDatabase.config);
   db = drizzle({ client: pool });
-  await createSchemaTables((statement) => pool.query(statement), {}, { modes, otherList, jobs, jobModes, people, personModes });
+  await createSchemaTables((statement) => pool.query(statement), {}, { modes, otherList, jobs, jobModes, people, personModes, jobSteps });
   usages = createReferences(tables);
 });
 
@@ -67,6 +76,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  await db.delete(jobSteps);
   await db.delete(personModes);
   await db.delete(people);
   await db.delete(jobModes);
@@ -163,4 +173,26 @@ test("clearing empties the columns that pointed at the option", async () => {
     { title: "A", modeId: null, fallbackModeId: null },
     { title: "B", modeId: hybrid, fallbackModeId: null },
   ]);
+});
+
+test("rows that belong to a record count as that record, once, whether or not it also holds the option itself", async () => {
+  const owned = createReferences([jobSteps, ...tables], [], [jobSteps.jobId]);
+  const [holding, past, unrelated] = await db.insert(jobs).values([{ title: "A", modeId: remote }, { title: "B", modeId: office }, { title: "C" }]).returning();
+  if (!holding || !past || !unrelated) throw new Error("no rows");
+  await db.insert(jobSteps).values([
+    { jobId: holding.id, modeId: remote },
+    { jobId: holding.id, modeId: remote },
+    { jobId: past.id, modeId: remote },
+    { jobId: past.id, modeId: remote },
+    { jobId: past.id, modeId: office },
+  ]);
+
+  expect(await owned.count(db, modes, remote)).toBe(2);
+  expect(await owned.count(db, modes, office)).toBe(1);
+
+  await owned.move(db, modes, remote, hybrid);
+
+  expect(await owned.count(db, modes, remote)).toBe(0);
+  expect(await owned.count(db, modes, hybrid)).toBe(2);
+  expect(await db.select().from(jobSteps).where(eq(jobSteps.modeId, hybrid))).toHaveLength(4);
 });

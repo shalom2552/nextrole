@@ -87,7 +87,7 @@ interface UndoableMutationOptions<Data, Variables> {
   undoable?: boolean | ((variables: Variables) => boolean);
   // Names the change in the toast; null shows no toast, undefined keeps the api's label. A value edited in place shows
   // itself, so its write passes null; Undo's toast still names it from the api's label.
-  toastLabel?: (variables: Variables) => string | null | undefined;
+  toastLabel?: (variables: Variables, data: Data) => string | null | undefined;
   // Toasts a failure, in these words when the api gave none. For writes sent with no one waiting on the answer (the
   // sheet or row that sent it may be gone by then); a caller that awaits the write shows its failure itself.
   errorToast?: string;
@@ -113,7 +113,7 @@ export function useUndoableMutation<Data, Variables>({
         ? queryClient.cancelQueries()
         : Promise.all(refetch.map((queryKey) => queryClient.cancelQueries({ queryKey }))));
       cache(queryClient, data, variables);
-      const named = toastLabel?.(variables);
+      const named = toastLabel?.(variables, data);
       if (change && named !== null) {
         const offersUndo = typeof undoable === "function" ? undoable(variables) : undoable;
         showToast(

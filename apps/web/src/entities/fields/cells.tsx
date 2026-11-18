@@ -7,7 +7,7 @@ import { loadFailure } from "../../api/query-client";
 import { optionsNotLoaded, useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
 import { BadgeLine, ColorOption } from "../../option-lists/OptionBadge";
-import { formatDay } from "./day";
+import { formatDay, formatInstant } from "./day";
 import { idsOf } from "./equals";
 import { contactHref, linkLabel, linkText } from "./href";
 
@@ -40,7 +40,7 @@ export function SalaryCell({ field, value }: FieldCellProps<"salary">) {
 
 export function DateCell({ field, value }: FieldCellProps<"date">) {
   if (typeof value !== "string") return null;
-  if (field.time) return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  if (field.time) return formatInstant(value);
   return formatDay(value);
 }
 

@@ -1,4 +1,4 @@
-import { defineSettings } from "@nextrole/shared";
+import { defineSettings, parseSettingsPatch } from "@nextrole/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
@@ -151,37 +151,67 @@ test("more choices than fit side by side go in a menu", async () => {
   await waitFor(() => expect(onSave).toHaveBeenCalledWith({ startPage: String(segmentedMax) }));
 });
 
-test("a number outside the range is not saved and the box goes back on leaving", async () => {
+const outOfRange = parseSettingsPatch(definitions, { quietDays: 91 });
+const rangeError = outOfRange.ok ? "" : (outOfRange.errors.quietDays as string);
+
+test("a number outside the range keeps what was typed, says why and saves nothing", async () => {
   const onSave = renderRows();
 
-  typeQuietDays("0");
-  expect(quietDays().value).toBe("0");
+  typeQuietDays("91");
   fireEvent.keyDown(quietDays(), { key: "Enter" });
 
-  await waitFor(() => expect(quietDays().value).toBe("14"));
+  expect(await screen.findByText(rangeError)).toBeDefined();
+  expect(quietDays().value).toBe("91");
+  expect(quietDays().getAttribute("aria-invalid")).toBe("true");
   expect(onSave).not.toHaveBeenCalled();
 });
 
-test.each(["12a", "-", "1e", " ", "1.5"])("typing %j keeps the text, saves nothing, and reverts on leaving", async (typed) => {
+test.each(["12a", "-", "1e", "", "1.5"])("leaving %j keeps the text, says why and saves nothing", async (typed) => {
   const onSave = renderRows();
 
   typeQuietDays(typed);
-  expect(quietDays().value).toBe(typed);
   quietDays().blur();
 
-  await waitFor(() => expect(quietDays().value).toBe("14"));
+  expect(await screen.findByText(rangeError)).toBeDefined();
+  expect(quietDays().value).toBe(typed);
   expect(onSave).not.toHaveBeenCalled();
 });
 
-test("an invalid draft does not undo the last valid number", async () => {
+test("the error stays while the number is still refused, and Enter keeps the field", async () => {
+  renderRows();
+  typeQuietDays("91");
+  fireEvent.keyDown(quietDays(), { key: "Enter" });
+  await screen.findByText(rangeError);
+
+  fireEvent.change(quietDays(), { target: { value: "95" } });
+  expect(screen.getByText(rangeError)).toBeDefined();
+  fireEvent.keyDown(quietDays(), { key: "Enter" });
+
+  expect(document.activeElement).toBe(quietDays());
+  fireEvent.change(quietDays(), { target: { value: "30" } });
+  expect(screen.queryByText(rangeError)).toBeNull();
+});
+
+test("fixing the number saves it and the error goes", async () => {
   const onSave = renderRows();
+  typeQuietDays("91");
+  quietDays().blur();
+  await screen.findByText(rangeError);
 
   typeQuietDays("30");
-  typeQuietDays("30x");
-  expect(quietDays().value).toBe("30x");
   quietDays().blur();
 
   await waitFor(() => expect(onSave).toHaveBeenCalledWith({ quietDays: 30 }));
+  expect(screen.queryByText(rangeError)).toBeNull();
+});
+
+test("Escape puts the saved number back", () => {
+  renderRows();
+
+  typeQuietDays("12a");
+  fireEvent.keyDown(quietDays(), { key: "Escape" });
+
+  expect(quietDays().value).toBe("14");
 });
 
 test("the number keyboard is asked for", () => {
@@ -218,38 +248,57 @@ function renderSwatches(onSave = vi.fn(async (_patch: object) => {})) {
   return onSave;
 }
 
-test("swatches are a radio group named by the setting, one radio per color, the saved one checked", () => {
+const tint = () => screen.getByRole("combobox", { name: "Tint" });
+
+test("the color shows as a menu with the saved color's dot and name", () => {
   renderSwatches();
 
-  const group = screen.getByRole("radiogroup", { name: "Tint" });
-  const radios = within(group).getAllByRole("radio");
-  expect(radios.map((radio) => radio.getAttribute("aria-label"))).toEqual(["White", "Blue", "Red"]);
-  expect(screen.getByRole("radio", { name: "Blue" }).getAttribute("aria-checked")).toBe("true");
-  expect(screen.getByRole("radio", { name: "White" }).getAttribute("aria-checked")).toBe("false");
+  expect(tint().textContent).toBe("Blue");
+  const dot = tint().querySelector<HTMLElement>("[data-slot=color-dot]");
+  expect(dot?.style.getPropertyValue("--option-color")).toBe("oklch(0.7 0.14 255)");
 });
 
-test("each swatch shows its own color", () => {
+test("the menu lists each color with its own dot, the saved one checked", async () => {
   renderSwatches();
 
-  const dot = screen.getByRole("radio", { name: "Red" }).firstElementChild as HTMLElement;
-  expect(dot.style.getPropertyValue("--primary")).toBe("oklch(0.68 0.17 25)");
+  fireEvent.click(tint());
+
+  const options = await screen.findAllByRole("option");
+  expect(options.map((option) => option.textContent)).toEqual(["White", "Blue", "Red"]);
+  expect(options.map((option) => option.getAttribute("data-checked"))).toEqual(["false", "true", "false"]);
+  const red = options[2]?.querySelector<HTMLElement>("[data-slot=color-dot]");
+  expect(red?.style.getPropertyValue("--option-color")).toBe("oklch(0.68 0.17 25)");
 });
 
-test("a picked swatch saves its key at once", async () => {
+test("a picked color saves its key at once and closes the menu", async () => {
   const onSave = renderSwatches();
 
-  fireEvent.click(screen.getByRole("radio", { name: "Red" }));
+  fireEvent.click(tint());
+  fireEvent.click(await screen.findByRole("option", { name: "Red" }));
 
   await waitFor(() => expect(onSave).toHaveBeenCalledWith({ tint: "red" }));
+  await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
 });
 
-test("arrow keys move the choice and save it", async () => {
-  const onSave = renderSwatches();
+test("on a phone the colors open in a sheet titled by the setting", async () => {
+  const desktopWidth = window.innerWidth;
+  window.innerWidth = 400;
+  try {
+    const onSave = renderSwatches();
 
-  const blue = screen.getByRole("radio", { name: "Blue" });
-  blue.focus();
-  fireEvent.keyDown(blue, { key: "ArrowRight" });
+    fireEvent.click(tint());
 
-  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ tint: "red" }));
-  expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Red" }));
+    const sheet = await screen.findByRole("dialog", { name: "Tint" });
+    fireEvent.click(within(sheet).getByRole("option", { name: "White" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ tint: "white" }));
+  } finally {
+    window.innerWidth = desktopWidth;
+  }
+});
+
+test("a setting's description shows under its name and describes its control", () => {
+  renderRows();
+
+  const help = screen.getByText(definitions.quietDays.description as string);
+  expect(quietDays().getAttribute("aria-describedby")?.split(" ")).toContain(help.id);
 });

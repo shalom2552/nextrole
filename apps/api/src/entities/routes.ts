@@ -60,7 +60,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
     if (!field) return label("edited", store, after);
     const [was, now] = [entityTitle(type, before), entityTitle(type, after)];
-    return was === now ? changeLabel.changed({ text: field.label, user: field.custom !== null }, now) : changeLabel.renamed(was, now);
+    return was === now ? changeLabel.changed({ text: field.label, user: field.custom !== null }, recordName(type, after)) : changeLabel.renamed(was, now);
   }
 
   // A record's title may be another record's (a relation), so the label reads it before the write.

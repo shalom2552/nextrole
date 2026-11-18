@@ -5,6 +5,7 @@ import { ApiError, errorMessage } from "../api/client";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from "../components/ResponsiveDialog";
+import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
 import { type CustomFieldListing, useCreateCustomField } from "./api";
 import { ChoiceField } from "./ChoiceField";
@@ -81,98 +82,100 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
       <form
         id={formId}
         noValidate
-        className="flex flex-col"
+        className="flex flex-col gap-label"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
-        <SettingRow label={customFieldSettingLabels.label} htmlFor={nameId} grow>
-          <LineInput
-            id={nameId}
-            {...nativeInput.text}
-            name={inputName(type.slug, "new-custom-field")}
-            autoFocus
-            maxLength={maxCustomFieldLabelLength}
-            value={label}
-            aria-invalid={errors.name ? true : undefined}
-            aria-describedby={errors.name ? nameError : undefined}
-            className="text-right"
-            onChange={(event) => {
-              setLabel(event.target.value);
-              setErrors({});
-            }}
-          />
-          {errors.name && (
-            <ErrorText id={nameError} className="mt-label">{errors.name}</ErrorText>
-          )}
-        </SettingRow>
-        <SettingRow label={customFieldSettingLabels.kind} htmlFor={typeId}>
-          <ChoiceField<CustomFieldKind>
-            id={typeId}
-            label={customFieldSettingLabels.kind}
-            value={kind}
-            placeholder={customFieldKindLabels[kind]}
-            choices={kindChoices}
-            onSave={(next) => {
-              setKind(next);
-              setErrors({});
-              return null;
-            }}
-          />
-        </SettingRow>
-        {kind === "list" && (
-          <SettingRow label={customFieldSettingLabels.list} htmlFor={listId}>
-            <ListPicker
-              id={listId}
-              value={list}
-              fieldName={label}
-              error={errors.list}
+        <RowGroup>
+          <SettingRow label={customFieldSettingLabels.label} htmlFor={nameId} grow>
+            <LineInput
+              id={nameId}
+              {...nativeInput.text}
+              name={inputName(type.slug, "new-custom-field")}
+              autoFocus
+              maxLength={maxCustomFieldLabelLength}
+              value={label}
+              aria-invalid={errors.name ? true : undefined}
+              aria-describedby={errors.name ? nameError : undefined}
+              className="text-right"
+              onChange={(event) => {
+                setLabel(event.target.value);
+                setErrors({});
+              }}
+            />
+            {errors.name && (
+              <ErrorText id={nameError} className="mt-label">{errors.name}</ErrorText>
+            )}
+          </SettingRow>
+          <SettingRow label={customFieldSettingLabels.kind} htmlFor={typeId}>
+            <ChoiceField<CustomFieldKind>
+              id={typeId}
+              label={customFieldSettingLabels.kind}
+              value={kind}
+              placeholder={customFieldKindLabels[kind]}
+              choices={kindChoices}
               onSave={(next) => {
-                setPicked(next);
+                setKind(next);
                 setErrors({});
                 return null;
               }}
             />
           </SettingRow>
-        )}
-        {kind === "list" && isNewList(list) && (
-          <SettingRow label="List name" htmlFor={listNameId} grow>
-            <LineInput
-              id={listNameId}
-              {...nativeInput.text}
-              name={inputName(type.slug, "new-list-name")}
-              maxLength={maxListTitleLength}
-              value={list.new}
-              className="text-right"
-              onChange={(event) => {
-                setPicked({ new: event.target.value });
-                setErrors({});
+          {kind === "list" && (
+            <SettingRow label={customFieldSettingLabels.list} htmlFor={listId}>
+              <ListPicker
+                id={listId}
+                value={list}
+                fieldName={label}
+                error={errors.list}
+                onSave={(next) => {
+                  setPicked(next);
+                  setErrors({});
+                  return null;
+                }}
+              />
+            </SettingRow>
+          )}
+          {kind === "list" && isNewList(list) && (
+            <SettingRow label="List name" htmlFor={listNameId} grow>
+              <LineInput
+                id={listNameId}
+                {...nativeInput.text}
+                name={inputName(type.slug, "new-list-name")}
+                maxLength={maxListTitleLength}
+                value={list.new}
+                className="text-right"
+                onChange={(event) => {
+                  setPicked({ new: event.target.value });
+                  setErrors({});
+                }}
+              />
+            </SettingRow>
+          )}
+          {kind === "relation" && (
+            <LinksToRow
+              value={target}
+              onSave={(next) => {
+                setTarget(next);
+                return null;
               }}
             />
-          </SettingRow>
-        )}
-        {kind === "relation" && (
-          <LinksToRow
-            value={target}
-            onSave={(next) => {
-              setTarget(next);
-              return null;
-            }}
-          />
-        )}
-        {(kind === "list" || kind === "relation") && (
-          <SwitchRow
-            label={customFieldSettingLabels.several}
-            value={several}
-            onSave={async (next) => {
-              setSeveral(next);
-              return null;
-            }}
-          />
-        )}
+          )}
+          {(kind === "list" || kind === "relation") && (
+            <SwitchRow
+              label={customFieldSettingLabels.several}
+              value={several}
+              onSave={async (next) => {
+                setSeveral(next);
+                return null;
+              }}
+            />
+          )}
+        </RowGroup>
         {errors.form && (
-          <ErrorText className="pt-option-row-y">{errors.form}</ErrorText>
+          <ErrorText>{errors.form}</ErrorText>
         )}
       </form>
     </DialogViewBody>

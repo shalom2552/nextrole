@@ -1,4 +1,4 @@
-import { optionLists } from "@nextrole/shared";
+import { optionLists, organizationKindsList } from "@nextrole/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
@@ -55,9 +55,23 @@ test("the index has one row per list but the Palette, A to Z, user lists too, ea
   expect(within(section).queryByRole("img", { name: "Built-in list" })).toBeNull();
 });
 
+test("each row is a card row, so its focus outline is drawn inside the card's clipped edge", async () => {
+  const section = await openLists();
+
+  for (const link of within(section).getAllByRole("link")) expect(link.parentElement?.getAttribute("data-slot")).toBe("card-row");
+});
+
+test("a built-in list's sheet says what the list holds, under its title", async () => {
+  const section = await openLists();
+  fireEvent.click(within(section).getByRole("link", { name: /^Organization kinds/ }));
+
+  const sheet = await screen.findByRole("dialog", { name: "Organization kinds" });
+  expect(within(sheet).getByText(organizationKindsList.hint as string)).toBeDefined();
+});
+
 test("search finds lists by name and by option name", async () => {
   const section = await openLists();
-  const search = within(section).getByRole("textbox", { name: "Search lists and options" });
+  const search = within(section).getByRole("textbox", { name: "Search" });
 
   fireEvent.change(search, { target: { value: "organ" } });
   expect(rowNames(section)).toEqual(["Organization kinds"]);
@@ -72,7 +86,7 @@ test("search finds lists by name and by option name", async () => {
 
 test("New list from a search that found nothing starts with the search as its name, and the search clears after", async () => {
   const section = await openLists();
-  const search = within(section).getByRole("textbox", { name: "Search lists and options" });
+  const search = within(section).getByRole("textbox", { name: "Search" });
   fireEvent.change(search, { target: { value: "Offers " } });
   fireEvent.click(within(section).getByRole("button", { name: "New list" }));
 
@@ -234,7 +248,7 @@ test("New list refuses a name a built-in list has", async () => {
 
 test("opening and closing a sheet keeps the page, so its search stays", async () => {
   const section = await openLists();
-  fireEvent.change(within(section).getByRole("textbox", { name: "Search lists and options" }), { target: { value: "loc" } });
+  fireEvent.change(within(section).getByRole("textbox", { name: "Search" }), { target: { value: "loc" } });
   fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
   const sheet = await screen.findByRole("dialog", { name: "Locations" });
 
@@ -242,7 +256,7 @@ test("opening and closing a sheet keeps the page, so its search stays", async ()
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(screen.getByRole("region", { name: "Lists" })).toBe(section);
-  expect(within(section).getByRole("textbox", { name: "Search lists and options" })).toHaveProperty("value", "loc");
+  expect(within(section).getByRole("textbox", { name: "Search" })).toHaveProperty("value", "loc");
 });
 
 test("Back after closing a sheet opened from the index leaves the index, and Back with a sheet open closes it", async () => {
@@ -353,15 +367,18 @@ test("when the user's lists fail to load, the index says so, and a user list's a
   expect(window.location.pathname).toBe(`/fields/lists/${seniority}`);
 });
 
-test("a list whose options fail to load shows no count and says so with Retry", async () => {
+test("a list whose options fail to load shows one error for the index, with Retry, and no partial list", async () => {
   let fail = true;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
     fail && url === "/api/option-lists/locations" ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 }) : custom.fetch(url, init),
   );
-  const section = await openLists();
+  window.history.replaceState(null, "", "/fields/lists");
+  render(<App />);
+  const section = await screen.findByRole("region", { name: "Lists" });
 
-  const alert = await within(section).findByRole("alert");
-  expect(within(section).getByRole("link", { name: /^Locations/ }).textContent).toBe("Locations");
+  const alert = await within(section).findByRole("alert", undefined, { timeout: 3000 });
+  expect(within(section).getAllByRole("alert")).toHaveLength(1);
+  expect(within(section).queryAllByRole("link")).toHaveLength(0);
 
   fail = false;
   fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));

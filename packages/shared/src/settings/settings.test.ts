@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { defineSettings, parseSettingsPatch } from "./settings.js";
+import { defineSettings, parseSettingsPatch, settingDefinitions } from "./settings.js";
 
 const definitions = defineSettings({
   quietDays: { kind: "integer", label: "Quiet after", unit: { one: "day", other: "days" }, min: 1, max: 90, default: 14 },
@@ -101,4 +101,13 @@ test("a swatch setting with a default outside its swatches is rejected when defi
       tint: { kind: "swatch", label: "Tint", swatches: [{ value: "white", label: "White", color: { dark: "white" } }], default: "red" },
     }),
   ).toThrow("setting tint has an invalid default: Tint must be one of its colors.");
+});
+
+test("merging quick Stage changes takes whole minutes from 0 to 60", () => {
+  for (const value of [0, 5, 60]) {
+    expect(parseSettingsPatch(settingDefinitions, { stageGraceMinutes: value })).toEqual({ ok: true, value: { stageGraceMinutes: value } });
+  }
+  for (const value of [-1, 61, 2.5]) {
+    expect(parseSettingsPatch(settingDefinitions, { stageGraceMinutes: value })).toMatchObject({ ok: false, errors: { stageGraceMinutes: expect.any(String) } });
+  }
 });

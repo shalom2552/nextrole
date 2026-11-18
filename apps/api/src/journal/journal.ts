@@ -19,7 +19,8 @@ export type UndoResult =
   | { ok: false; reason: "not_found" | "already_undone" | "conflict"; message: string };
 
 export interface Journal {
-  record: <T>(label: string, write: (tx: JournalTx) => Promise<T>) => Promise<Written<T>>;
+  // A label that depends on what the write did (a Stage it moved to) is read from the written data, inside the write.
+  record: <T>(label: string | ((tx: JournalTx, data: T) => Promise<string>), write: (tx: JournalTx) => Promise<T>) => Promise<Written<T>>;
   undo: (changeId: string) => Promise<UndoResult>;
   undoLatest: () => Promise<UndoResult>;
   redoLatest: () => Promise<UndoResult>;
@@ -264,11 +265,16 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
   return {
     async record(label, write) {
       return db.transaction(async (tx) => {
-        const [change] = await tx.insert(changes).values({ label }).returning();
+        const [change] = await tx
+          .insert(changes)
+          .values({ label: typeof label === "string" ? label : "" })
+          .returning();
         if (!change) throw new Error("change was not created");
         await setLocal(tx, changeIdSetting, change.id);
         const data = await write(tx);
         await setLocal(tx, changeIdSetting, "");
+        const text = typeof label === "string" ? label : await label(tx, data);
+        if (text !== change.label) await tx.update(changes).set({ label: text }).where(eq(changes.id, change.id));
 
         // An undo locks its change before anything else, so waiting on one here, last, would be a deadlock; the next
         // write drops it.
@@ -279,7 +285,7 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
           await tx.delete(changes).where(eq(changes.id, change.id));
           return { data, change: null };
         }
-        return { data, change: { id: change.id, label: change.label } };
+        return { data, change: { id: change.id, label: text } };
       });
     },
 

@@ -34,3 +34,4 @@ export * from "./option-lists/parse.js";
 export * from "./option-lists/registry.js";
 export * from "./rich-text/rich-text.js";
 export * from "./option-lists/user-lists.js";
+export * from "./stage-history.js";

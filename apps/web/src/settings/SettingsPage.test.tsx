@@ -11,7 +11,7 @@ interface Change {
 }
 
 function fakeApi() {
-  const state = { accentColor: "white" };
+  const state = { accentColor: "white", stageGraceMinutes: 5 };
   const journal: Change[] = [];
   const undone: (Change & { after: string })[] = [];
   const requests: string[] = [];
@@ -68,15 +68,16 @@ afterEach(() => {
 async function openSettings() {
   render(<App />);
   fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
-  await screen.findByRole("radiogroup", { name: "Accent color" });
+  await screen.findByRole("combobox", { name: "Accent color" });
 }
 
 async function save(color: string) {
-  fireEvent.click(await screen.findByRole("radio", { name: color }));
+  fireEvent.click(await screen.findByRole("combobox", { name: "Accent color" }));
+  fireEvent.click(await screen.findByRole("option", { name: color }));
   await waitFor(() => expect(api.requests).toContain("PATCH /api/settings"));
 }
 
-const accent = () => screen.getAllByRole("radio").find((radio) => radio.getAttribute("aria-checked") === "true")?.getAttribute("aria-label");
+const accent = () => screen.getByRole("combobox", { name: "Accent color" }).textContent;
 
 test("Settings opens from the sidebar on its first section, one section per view", async () => {
   render(<App />);
@@ -89,7 +90,18 @@ test("Settings opens from the sidebar on its first section, one section per view
   expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
 });
 
-test("every setting but the lists' color switches appears in exactly one section", async () => {
+test("General holds the settings in titled groups, each a region named by its title", async () => {
+  await openSettings();
+
+  const section = screen.getByRole("region", { name: "General" });
+  const appearance = within(section).getByRole("region", { name: "Appearance" });
+  const pipeline = within(section).getByRole("region", { name: "Pipeline" });
+  expect(within(appearance).getByRole("combobox", { name: settingDefinitions.accentColor.label })).toBeDefined();
+  expect(within(appearance).getByRole("radiogroup", { name: settingDefinitions.reduceMotion.label })).toBeDefined();
+  expect(within(pipeline).getByRole("textbox", { name: settingDefinitions.stageGraceMinutes.label })).toBeDefined();
+});
+
+test("every setting appears in exactly one section", async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
   const shown: string[] = [];
@@ -97,7 +109,7 @@ test("every setting but the lists' color switches appears in exactly one section
   for (const section of settingsLayout) {
     fireEvent.click(within(await screen.findByRole("navigation", { name: "Settings sections" })).getByRole("link", { name: section.title }));
     await screen.findByRole("heading", { level: 2, name: section.title });
-    for (const key of section.keys) {
+    for (const key of section.groups.flatMap((group) => group.keys)) {
       expect(await screen.findAllByLabelText(settingDefinitions[key].label)).toHaveLength(1);
       shown.push(key);
     }
@@ -169,4 +181,20 @@ test("on a phone the bare address opens the first section, and the section tabs"
   expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeDefined();
   expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeDefined();
   vi.unstubAllGlobals();
+});
+
+test("merging quick Stage changes saves in minutes, with its help once", async () => {
+  window.history.replaceState(null, "", "/settings/general");
+  render(<App />);
+
+  const definition = settingDefinitions.stageGraceMinutes;
+  const box = (await screen.findByRole("textbox", { name: definition.label })) as HTMLTextAreaElement;
+  await waitFor(() => expect(box.value).toBe("5"));
+  expect(screen.getAllByText(definition.description as string)).toHaveLength(1);
+  expect(within(box.closest("[data-slot=field]") as HTMLElement).getByText(definition.unit?.other as string)).toBeDefined();
+  box.focus();
+  fireEvent.change(box, { target: { value: "0" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+
+  await waitFor(() => expect(api.requests).toContain("PATCH /api/settings"));
 });

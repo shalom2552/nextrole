@@ -144,6 +144,10 @@
     --text-group--font-weight: 600;
     /* A list's view tab, the size of the buttons in its row as in the design, and the current one, heavier as the
        design marks it. Their line leaves room for descenders, which a cut-off name would clip. */
+    /* A section's sibling views (`SegmentedNav`): a step under the rows they switch, on a phone too. */
+    --text-segment-nav: var(--text-step-2);
+    --text-segment-nav--line-height: 1rem;
+    --text-segment-nav--font-weight: 500;
     --text-view-tab: var(--text-step-2);
     --text-view-tab--line-height: 1.25rem;
     --text-view-tab--font-weight: 500;
@@ -173,17 +177,20 @@
     /* An icon and its label inside a control (a nav entry, a picker row). */
     --spacing-icon-label: 0.5rem;
     /* An Option list row (`OptionListRows`): the gap between its columns, its least height, and its own padding above
-       and below, at its start (the add input's too) and at its end (rows run edge to edge, ruled apart). */
+       and below, and at its ends (rows run edge to edge, ruled apart). */
     --spacing-option-columns: 0.625rem;
-    /* A setting's row on Settings: the gap between its name and its control, and its least height. */
+    /* A setting's row on Settings: the gap between its name and its control, its least height, and the room above and
+       below its name and help in a card of rows. */
     --spacing-setting-columns: 0.625rem;
     --spacing-setting-row: 2.625rem;
+    --spacing-setting-row-y: 0.625rem;
     /* A setting's name keeps at least this beside a control that may not fit beside it, or the control goes under it. */
     --spacing-setting-label: 8rem;
     --spacing-option-row: 2.625rem;
     --spacing-option-row-y: 0.25rem;
-    --spacing-option-row-x: 0.75rem;
-    --spacing-option-row-end: 0.625rem;
+    /* Set in so an icon button at a row's end (move, delete; its glyph 1rem) draws its icon on the card's text edge, where
+       a setting's name and a link row's text start: 8px, on a phone 5px, which is also as far as its tap area reaches. */
+    --spacing-option-row-x: calc(var(--spacing-card) - (var(--spacing-option-handle) - 1rem) / 2);
 
     /* The hairline border of cards, inputs and panels: what an offset that cancels a border is made of. */
     --spacing-hairline: 1px;
@@ -297,10 +304,8 @@
     --spacing-message-y: 2.5rem;
     /* The icon above an empty, error or not-found message. */
     --spacing-empty-icon: 1.5rem;
-    /* A card's header row; with a hint after the title it grows to fit, padded above and below, the hint `card-hint`
-       from the title (and under it, once wrapped). */
+    /* A titled card's header row, and its count's gap after the title. */
     --spacing-card-header: 2.625rem;
-    --spacing-card-header-y: 0.625rem;
     --spacing-card-hint: 0.5rem;
     /* A record's page (`Page` `record`): its main column, as wide as the room up to `record-main`, and its panel, beside
        it once the main panel is `record-panel-beside` wide, else below it: the panel's width, padding at the sides, top
@@ -360,6 +365,8 @@
     --spacing-dot: 1rem;
     /* A colored option's value (a Stage), as the design draws it everywhere: a small dot of its color, then its name. */
     --spacing-option-dot: 0.5rem;
+    /* The accent setting's dot, big enough to preview the color it picks. */
+    --spacing-accent-dot: 0.875rem;
     --spacing-option-dot-gap: 0.5rem;
     /* A swatch in the Palette picker. */
     --spacing-swatch: 2rem;
@@ -367,13 +374,6 @@
     --spacing-swatch-gap: 0.25rem;
     /* The check on the chosen swatch. */
     --spacing-swatch-check: 0.75rem;
-    /* An accent swatch in Settings: its color dot, the gap and ring around the chosen one, the space between swatches.
-       The swatch is the dot plus its ring, so its edge lines up with other row controls. */
-    --spacing-accent-swatch-dot: 1.5rem;
-    --spacing-accent-swatch-gap: 0.125rem;
-    --spacing-accent-swatch-ring: 0.125rem;
-    --spacing-accent-swatch: calc(var(--spacing-accent-swatch-dot) + 2 * (var(--spacing-accent-swatch-gap) + var(--spacing-accent-swatch-ring)));
-    --spacing-accent-swatches: 0.375rem;
     /* A button's height, side padding and icon-to-label gap; below `md`, an icon button's least size, for a finger. */
     --spacing-button: 1.75rem;
     --spacing-button-x: 0.625rem;
@@ -585,25 +585,45 @@
         --text-button: var(--text-step-phone-body);
         --text-count: var(--text-step-phone-label);
         --text-group: var(--text-step-phone-label);
+        --text-segment-nav: var(--text-step-phone-label);
         --text-view-tab: var(--text-step-phone-body);
         --text-view-tab-current: var(--text-step-phone-body);
         --text-toast: var(--text-step-phone-body);
         --text-caption: var(--text-step-3);
         --text-field-label: var(--text-step-phone-label);
+        --text-help: var(--text-step-phone-label);
         --spacing-input: 2.5rem;
         --spacing-property-label: 6.25rem;
         --spacing-option-handle: var(--spacing-button-touch);
         /* A name gives way first on a narrow phone, so a row with a color and a menu (a Stage) still fits one line. */
         --spacing-option-name-min: 4.5rem;
         --spacing-setting-row: var(--spacing-picker-item-phone);
+        /* A setting's name gives way, wrapping, before its control drops under it. */
+        --spacing-setting-label: 6rem;
         --spacing-segment-choice: var(--spacing-button-touch);
         --spacing-option-row: var(--spacing-picker-item-phone);
         --spacing-toast-offset: calc(var(--spacing-tab-bar-clear) + 0.75rem);
     }
 }
 
-/* On a phone an option list's rows give their name the room: gaps and ends shrink to the 5px a 34px button's 44px tap
-   area reaches past it, so tap areas touch but never overlap; the color sits twice that from the handle, both buttons.
+/* A setting row's error line runs under the whole row from the label's edge, so the control keeps its width and place
+   while it shows: the boxes around the control step aside (`display: contents`) and the line wraps to its own row. A
+   control that takes the row's room (`grow`) is wide already, so its error stays under it. */
+[data-setting-row]:has([data-setting-control]:not([data-grow]) [role="alert"]) {
+    flex-wrap: wrap;
+}
+:is([data-setting-control]:not([data-grow]):has([role="alert"]), [data-setting-control]:not([data-grow]) > :has(> [role="alert"])) {
+    display: contents;
+}
+[data-setting-control]:not([data-grow]) [role="alert"] {
+    order: 1;
+    flex-basis: 100%;
+    text-align: start;
+}
+
+/* On a phone an option list's rows give their name the room: gaps shrink to the 5px a 34px button's 44px tap area
+   reaches past it (the ends already are, `--spacing-option-row-x`), so tap areas touch but never overlap; the color
+   sits twice that from the handle, both buttons.
    A menu's fill reaches past its value by the same 5px on both sides, into the gaps, so it meets its neighbors' boxes.
    Text sits closer inside a name's box and before a menu's chevron. Together these fit a 12-letter name at 360 wide.
    The add input's indents are restated here, as the ones on :root were worked out from :root's values. */
@@ -613,11 +633,14 @@
         --spacing-choice-gap: 0.25rem;
         --spacing-choice-x: 0.3125rem;
         --spacing-option-columns: 0.3125rem;
-        --spacing-option-row-x: 0.3125rem;
-        --spacing-option-row-end: 0.3125rem;
         --spacing-option-add-x: calc(var(--spacing-option-row-x) + var(--spacing-option-handle) + var(--spacing-option-columns));
         --spacing-option-add-colored-x: calc(var(--spacing-option-add-x) + var(--spacing-option-handle) + 2 * var(--spacing-option-columns));
     }
+}
+
+/* The add box reads as an add row's words until it is pressed, so its placeholder takes their color. */
+[data-slot="option-add"] [data-slot="line-input"]::placeholder {
+    color: var(--muted-foreground);
 }
 
 /* A config page's panel sits closer to the edges once its rail moves above it, as there is less room. The page's
@@ -1308,6 +1331,16 @@ tbody [data-slot="table-cell"] > div:empty::before {
         margin-block: calc((var(--spacing-choice) - var(--spacing-button-hit)) / 2);
     }
 }
+/* On a phone an option's name box and the add box are as tall as their finger-tall row, as a typed value in Details is,
+   reaching past their line into the row's padding. */
+@variant max-md {
+    :is([data-slot="option-row"], [data-slot="option-add"]) [data-slot="inline-field"] [data-slot="line-input"] {
+        height: auto;
+        min-height: var(--spacing-button-hit);
+        padding-block: calc((var(--spacing-button-hit) - 1lh) / 2 - var(--spacing-hairline));
+        margin-block: calc((var(--spacing-choice) - var(--spacing-button-hit)) / 2);
+    }
+}
 /* In Details a date's box takes its row's width, as a typed value's does, so a time is not cut short. */
 [data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="date-input"] > [data-slot="input"] {
     flex: 1 1 0;
@@ -1350,28 +1383,13 @@ tbody [data-slot="table-cell"] > div:empty::before {
     border-radius: var(--radius-chip);
 }
 /* A row in a card's flush body reaches the card's clipped edges, so its focus outline sits just inside it. */
-[data-slot="card-row"] > a:focus-visible {
+:is([data-slot="card-row"] > a, button[data-slot="add-row"]):focus-visible {
     outline-offset: calc(-1 * var(--spacing-focus-outline));
 }
 
 /* Icons draw at the design's weight. Zero specificity, so a rule that sets a weight on purpose (the checks) wins. */
 :where(svg.lucide) {
     stroke-width: var(--stroke-icon);
-}
-
-/* An accent swatch's ring sits on its dot as an outline, so the gap shows whatever is behind it: the chosen one in the
-   text color, a hovered one in its own color. Keyboard focus outlines the whole swatch, as on any control. */
-[data-slot="accent-swatch-dot"] {
-    outline: var(--spacing-accent-swatch-ring) solid transparent;
-    outline-offset: var(--spacing-accent-swatch-gap);
-}
-@media (hover: hover) {
-    [data-slot="accent-swatch"]:hover > [data-slot="accent-swatch-dot"] {
-        outline-color: var(--primary);
-    }
-}
-[data-slot="accent-swatch"][data-state="checked"] > [data-slot="accent-swatch-dot"] {
-    outline-color: var(--foreground);
 }
 
 /* While typing on a touch screen the page shrinks to the space above the keyboard (`interactive-widget` in index.html), and
@@ -1715,10 +1733,8 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --sidebar-ring: var(--ring);
 }
 
-/* Every accent color derives from `--primary`, so an accent set on <html> works, and so does one set on a
-   `data-accent` element (a swatch showing its own color). */
-:root,
-[data-accent] {
+/* Every accent color derives from `--primary`, so the accent set on <html> recolors them all. */
+:root {
     /* Text on an accent fill is near-black or near-white, whichever reads better; both hold the same contrast at about
        oklch L 0.578. */
     --primary-foreground: oklch(from var(--primary) calc(0.205 + 0.78 * clamp(0, (0.578 - l) * 1000, 1)) 0 0);
@@ -1780,8 +1796,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --on-destructive: #ffffff;
 }
 
-.dark,
-.dark [data-accent] {
+.dark {
     /* Accent text stays light enough to read on the dark page, however dark the accent. */
     --primary-ink: oklch(from var(--primary) max(l, 0.75) c h);
     --primary-tint: oklch(from var(--primary-ink) l c h / 0.15);

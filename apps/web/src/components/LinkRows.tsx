@@ -1,7 +1,7 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { AddRow, RowsCard } from "./RowsCard";
+import { AddRow } from "./RowsCard";
 
 export interface LinkRow {
   key: string;
@@ -18,40 +18,34 @@ interface LinkRowsProps {
 
 const rowClasses = "flex min-h-option-row items-center gap-nav-gap px-card text-body";
 
-// One-line rows that each open something, the open one filled. For a card of them, `LinkRows`.
-export function LinkRowList({ rows }: { rows: readonly LinkRow[] }) {
-  return (
-    <ul>
-      {rows.map((row) => {
-        const content = (
-          <>
-            <span className="min-w-0 flex-1 truncate">{row.label}</span>
-            {row.note !== undefined && <span className="shrink-0 text-help text-muted-foreground">{row.note}</span>}
-          </>
-        );
-        return (
-          <li key={row.key} className="border-b last:border-b-0">
-            {row.to === undefined ? (
-              <div className={rowClasses}>{content}</div>
-            ) : (
-              <Link to={row.to} {...row.link} className={cn(rowClasses, "outline-none hover:bg-row-hover aria-[current=page]:bg-muted")}>
-                {content}
-                <ChevronRightIcon aria-hidden className="size-icon shrink-0 text-faint" />
-              </Link>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-// A card of link rows, ending with the action that adds a row.
+// One-line rows that each open something, the open one filled, for a card of rows (`RowGroup`); `add` ends them with
+// the row that adds one.
 export function LinkRows({ rows, add }: LinkRowsProps) {
   return (
-    <RowsCard>
-      <LinkRowList rows={rows} />
+    <>
+      <ul>
+        {rows.map((row) => {
+          const content = (
+            <>
+              <span className="min-w-0 flex-1 truncate">{row.label}</span>
+              {row.note !== undefined && <span className="shrink-0 text-help text-muted-foreground">{row.note}</span>}
+            </>
+          );
+          return (
+            <li key={row.key} data-slot="card-row" className="border-b last:border-b-0">
+              {row.to === undefined ? (
+                <div className={rowClasses}>{content}</div>
+              ) : (
+                <Link to={row.to} {...row.link} className={cn(rowClasses, "outline-none hover:bg-row-hover aria-[current=page]:bg-muted")}>
+                  {content}
+                  <ChevronRightIcon aria-hidden className="size-icon shrink-0 text-faint" />
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ul>
       {add && <AddRow label={add.label} onClick={add.onClick} className="gap-nav-gap border-t px-card" />}
-    </RowsCard>
+    </>
   );
 }

@@ -8,6 +8,7 @@ import { InlineField } from "../components/InlineField";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
+import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
 import { type CustomFieldListing, previewCustomField, useCustomFields, useDeleteCustomField, usePatchCustomField } from "./api";
 import { ChoiceField } from "./ChoiceField";
@@ -66,7 +67,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
         </Button>
       }
     >
-      <div className="flex flex-col">
+      <RowGroup>
         <SettingRow label={customFieldSettingLabels.label} htmlFor={nameId} grow>
           <InlineField id={nameId} value={field.label} onSave={(label) => save({ label })} className="w-full">
             {(control) => (
@@ -96,7 +97,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
         </SettingRow>
         <FieldSettings field={field} onSetting={save} />
         <SwitchRow label={customFieldSettingLabels.showInTable} value={field.showInTable} onSave={(showInTable) => save({ showInTable })} />
-      </div>
+      </RowGroup>
     </DialogViewBody>
   );
 }
@@ -152,25 +153,27 @@ export function BuiltInFieldSheet({ field, onClose }: { field: FieldDefinition |
     <ResponsiveDialog key={current?.key} side open={field !== null} onOpenChange={(open) => !open && onClose()} title={current?.label ?? "Field"} autoFocus={false}>
       {current && (
         <DialogViewBody>
-          <div className="flex flex-col">
-            <p className="flex items-start gap-icon-label border-b py-option-row-y text-body text-muted-foreground">
+          <div className="flex flex-col gap-cards">
+            <p className="flex items-start gap-icon-label text-body text-muted-foreground">
               <LockIcon aria-hidden className="mt-0.5 size-icon shrink-0 text-faint" />
               Built-in field. It can't be changed or deleted.
             </p>
-            <SettingRow label={customFieldSettingLabels.kind}>
-              <span className="text-body text-muted-foreground">{builtInTypeLabel(current)}</span>
-            </SettingRow>
-            {listSlug && (
-              <SettingRow label={customFieldSettingLabels.list}>
-                <Link
-                  to={listPagePath(listSlug)}
-                  className="inline-flex h-choice items-center gap-icon-label rounded-item text-body outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  <span className="min-w-0 truncate">{listTitles[listSlug] ?? listSlug}</span>
-                  <ChevronRightIcon aria-hidden className="size-icon shrink-0 text-faint" />
-                </Link>
+            <RowGroup>
+              <SettingRow label={customFieldSettingLabels.kind}>
+                <span className="text-body text-muted-foreground">{builtInTypeLabel(current)}</span>
               </SettingRow>
-            )}
+              {listSlug && (
+                <SettingRow label={customFieldSettingLabels.list}>
+                  <Link
+                    to={listPagePath(listSlug)}
+                    className="inline-flex h-choice items-center gap-icon-label rounded-item text-body outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    <span className="min-w-0 truncate">{listTitles[listSlug] ?? listSlug}</span>
+                    <ChevronRightIcon aria-hidden className="size-icon shrink-0 text-faint" />
+                  </Link>
+                </SettingRow>
+              )}
+            </RowGroup>
           </div>
         </DialogViewBody>
       )}

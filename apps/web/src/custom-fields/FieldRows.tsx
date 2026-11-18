@@ -4,7 +4,7 @@ import type { EntityType, FieldDefinition } from "@nextrole/shared";
 import { ChevronRightIcon, Columns3Icon, LockIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { IconMark } from "../components/IconMark";
-import { AddRow, RowsCard } from "../components/RowsCard";
+import { AddRow } from "../components/RowsCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ruledRow, SortableRows, useSortableRow } from "../components/SortableRows";
@@ -23,7 +23,8 @@ export type OpenedField = FieldDefinition | CustomFieldListing;
 // On a phone the type goes under the name, since a column beside it left the type a few letters wide.
 const grid =
   "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto_auto_auto]";
-const row = cn(ruledRow, "relative max-md:min-h-picker-item-phone aria-[current=true]:bg-muted");
+// Ends on a chevron, a plain icon, so the card's own inset puts it on the same edge as text.
+const row = cn(ruledRow, "pr-card relative max-md:min-h-picker-item-phone aria-[current=true]:bg-muted");
 // The open button spans the row's columns so its marks, which sit above the overlay for their tooltips, still open the row.
 const open = "grid grid-cols-subgrid items-center text-left outline-none after:absolute after:inset-0 focus-visible:after:rounded-control focus-visible:after:ring-3 focus-visible:after:ring-ring/50";
 const kindText = "min-w-0 truncate text-field-label text-muted-foreground";
@@ -63,7 +64,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
   }
 
   return (
-    <RowsCard>
+    <>
       <div className={grid}>
         <ul className="col-span-full grid grid-cols-subgrid">
           {type.fields.map((field) => (
@@ -85,7 +86,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
           )}
         </Loaded>
       </div>
-      <AddRow label="Add field" onClick={() => setAdding(true)} className="gap-option-columns pr-option-row-end pl-option-row-x" iconClassName="size-option-handle" />
+      <AddRow label="Add field" onClick={() => setAdding(true)} className="gap-option-columns pr-card pl-option-row-x" iconClassName="size-option-handle" />
       <NewFieldSheet
         type={type}
         open={adding}
@@ -96,9 +97,9 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
         }}
       />
       {error && (
-        <ErrorText className="px-option-row-x pb-option-add-y">{error}</ErrorText>
+        <ErrorText className="px-card pb-option-add-y">{error}</ErrorText>
       )}
-    </RowsCard>
+    </>
   );
 }
 

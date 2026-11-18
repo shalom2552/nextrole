@@ -8,7 +8,7 @@ import { createQueryClient } from "../api/query-client";
 import { UndoProvider } from "../undo/undo";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
 import { OptionListEditor } from "./OptionListEditor";
-import { Page } from "../components/Page";
+import { Page, PageSection } from "../components/Page";
 
 const workModes = defineOptionList({
   slug: "work-modes",
@@ -44,7 +44,9 @@ function renderEditor(client: QueryClient = createQueryClient()) {
     routeTree: createRootRoute({
       component: () => (
         <Page title="Lists" layout="collection">
-          <OptionListEditor definition={workModes} />
+          <PageSection id="work-modes" title="Work modes">
+            <OptionListEditor definition={workModes} />
+          </PageSection>
         </Page>
       ),
     }),
@@ -69,12 +71,12 @@ test("an extra's label shows once, as its column's header, not on every row", as
   expect(within(card).getAllByText("On site")).toHaveLength(1);
 });
 
-test("the card's header shows the list's hint after its title", async () => {
-  const card = await renderEditor();
+test("the rows' card has no title of its own, as its section's title names the list", async () => {
+  const section = await renderEditor();
+  await within(section).findAllByRole("textbox", { name: "Name" });
 
-  const title = within(card).getByRole("heading", { name: "Work modes" });
-  const hint = within(card).getByText("Where the work happens.");
-  expect(title.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(section).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Work modes"]);
+  expect(section.querySelectorAll("[data-slot=card]")).toHaveLength(1);
 });
 
 test("a row's move handle sits before its name, delete stays last", async () => {
@@ -216,22 +218,13 @@ test("moving a row by keyboard announces its name and place, never its id", asyn
   expect(said.join(" ")).not.toContain(testId(10));
 });
 
-test("where the device cannot hover, a column header is plain text, not a button that opens a tip", async () => {
-  const matchMedia = window.matchMedia;
-  vi.spyOn(window, "matchMedia").mockImplementation((query) => {
-    const list = matchMedia(query);
-    return query === "(any-hover: hover)" ? { ...list, matches: false } : list;
-  });
+test("a column header is plain text with no tip, its description read with each row's control", async () => {
   const card = await renderEditor();
   await within(card).findAllByRole("textbox", { name: "Name" });
 
   expect(within(card).queryByRole("button", { name: "On site" })).toBeNull();
-  expect(within(card).getByText("On site")).toBeTruthy();
-  expect(within(card).getByRole("switch", { name: "On site: Remote" }).getAttribute("aria-describedby")).toBeTruthy();
-});
-
-test("where the device hovers, a column header with a description is a button for its tip", async () => {
-  const card = await renderEditor();
-
-  expect(await within(card).findByRole("button", { name: "On site" })).toBeTruthy();
+  const described = within(card).getByRole("switch", { name: "On site: Remote" }).getAttribute("aria-describedby")?.split(" ") ?? [];
+  const description = workModes.extras.onSite?.description;
+  expect(description).toBeTruthy();
+  expect(described.map((id) => document.getElementById(id)?.textContent)).toContain(description);
 });

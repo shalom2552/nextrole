@@ -5,8 +5,8 @@ import { GripVerticalIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { Button } from "@/components/ui/button";
 
-export const ruledRow =
-  "col-span-full grid min-h-option-row grid-cols-subgrid items-center border-b py-option-row-y pr-option-row-end pl-option-row-x";
+// Set in so the icon buttons at its ends (move, delete) draw their icons on the card's text edge (`--spacing-option-row-x`).
+export const ruledRow = "col-span-full grid min-h-option-row grid-cols-subgrid items-center border-b px-option-row-x py-option-row-y";
 
 // Rows only reorder, so a drag never moves one sideways (which would scroll the list's frame and shift the other rows).
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });

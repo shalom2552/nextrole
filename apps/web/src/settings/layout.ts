@@ -1,18 +1,29 @@
 import type { SettingKey } from "@nextrole/shared";
-import { type LucideIcon, PaletteIcon } from "lucide-react";
+import { type LucideIcon, SettingsIcon } from "lucide-react";
+
+export interface SettingsGroupLayout {
+  // A section with one group leaves it untitled, as the section's own title names it.
+  title?: string;
+  keys: readonly [SettingKey, ...SettingKey[]];
+}
 
 export interface SettingsSectionLayout {
   id: string;
   title: string;
+  // Only where it says what the title cannot.
+  description?: string;
   icon: LucideIcon;
-  keys: readonly SettingKey[];
+  groups: readonly [SettingsGroupLayout, ...SettingsGroupLayout[]];
 }
 
 export const settingsLayout: readonly [SettingsSectionLayout, ...SettingsSectionLayout[]] = [
   {
-    id: "appearance",
-    title: "Appearance",
-    icon: PaletteIcon,
-    keys: ["accentColor", "reduceMotion"],
+    id: "general",
+    title: "General",
+    icon: SettingsIcon,
+    groups: [
+      { title: "Appearance", keys: ["accentColor", "reduceMotion"] },
+      { title: "Pipeline", keys: ["stageGraceMinutes"] },
+    ],
   },
 ];

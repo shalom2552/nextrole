@@ -1,9 +1,8 @@
 import type { OptionListDefinition, SettingDefinition } from "@nextrole/shared";
-import { ListIcon, type LucideIcon, PaletteIcon, Trash2Icon } from "lucide-react";
+import { ListIcon, type LucideIcon, PaletteIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { canHover } from "@/lib/can-hover";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "../components/EmptyState";
@@ -120,7 +119,7 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
           )}
           <AddOption draft={draft} />
           {draft.error && (
-            <ErrorText className="px-option-row-x pb-option-add-y">{draft.error}</ErrorText>
+            <ErrorText className="px-card pb-option-add-y">{draft.error}</ErrorText>
           )}
           {draft.deleting && (
             <DeleteOptionDialog
@@ -145,36 +144,19 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
 // A menu's value starts at its column's edge, under its header; a switch sits in its column's middle.
 const startsAtEdge = (extra: SettingDefinition) => extra.kind === "select";
 
-// A tip never opens where the device cannot hover (`TooltipTrigger`), so there the header is plain text; each control still names the description.
+// The extra's description is read with each row's control; on screen the section's description carries it, since a tip
+// on the header never opens on touch.
 function ExtraHeader({ extra, helpId, column }: { extra: SettingDefinition; helpId: string; column: number }) {
-  const place = { gridColumnStart: column };
-  const align = startsAtEdge(extra) ? "justify-self-start" : "justify-self-center";
-  const help = extra.description ? (
-    <span id={helpId} className="sr-only">
-      {extra.description}
-    </span>
-  ) : null;
-  if (!extra.description || !canHover()) {
-    return (
-      <>
-        <span className={cn(align, "whitespace-nowrap")} style={place}>
-          {extra.label}
-        </span>
-        {help}
-      </>
-    );
-  }
   return (
     <>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button type="button" className={cn(align, "cursor-help whitespace-nowrap")} style={place}>
-            {extra.label}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent>{extra.description}</TooltipContent>
-      </Tooltip>
-      {help}
+      <span className={cn(startsAtEdge(extra) ? "justify-self-start" : "justify-self-center", "whitespace-nowrap")} style={{ gridColumnStart: column }}>
+        {extra.label}
+      </span>
+      {extra.description && (
+        <span id={helpId} className="sr-only">
+          {extra.description}
+        </span>
+      )}
     </>
   );
 }
@@ -353,27 +335,37 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
   }
 
   return (
-    // While it holds text, Escape clears it rather than closing a dialog around it.
-    <div data-slot="option-add" className={cn("py-option-add-y pr-option-row-x", draft.colored ? "pl-option-add-colored-x" : "pl-option-add-x")} data-editing={name ? "" : undefined}>
-      <LineInput
-        {...nativeInput.text}
-        enterKeyHint="enter"
-        name={inputName(draft.definition.slug, "new-option")}
-        aria-label={`New ${singular}`}
-        placeholder={`Add ${singular}`}
-        value={name}
-        disabled={!draft.list.data}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        className="max-w-option-add"
-        onChange={(event) => {
-          setName(event.target.value);
-          setError(null);
-        }}
-        onKeyDown={onKeyDown}
-      />
+    // While it holds text, Escape clears it rather than closing a dialog around it. It reads as the add row of a card
+    // that adds through a sheet (`AddRow`): a plus in the handle column and its words on the names' edge.
+    <div
+      data-slot="option-add"
+      className={cn("relative flex min-h-option-row flex-col justify-center pr-option-row-x", draft.colored ? "pl-option-add-colored-x" : "pl-option-add-x")}
+      data-editing={name ? "" : undefined}
+    >
+      <span aria-hidden className="absolute top-0 left-option-row-x grid h-option-row w-option-handle place-items-center text-muted-foreground">
+        <PlusIcon className="size-icon" />
+      </span>
+      <div data-slot="inline-field">
+        <LineInput
+          {...nativeInput.text}
+          enterKeyHint="enter"
+          name={inputName(draft.definition.slug, "new-option")}
+          aria-label={`New ${singular}`}
+          placeholder={`Add ${singular}`}
+          value={name}
+          disabled={!draft.list.data}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          className="max-w-option-add"
+          onChange={(event) => {
+            setName(event.target.value);
+            setError(null);
+          }}
+          onKeyDown={onKeyDown}
+        />
+      </div>
       {error && (
-        <ErrorText id={errorId} className="mt-label">{error}</ErrorText>
+        <ErrorText id={errorId} className="pb-option-add-y">{error}</ErrorText>
       )}
     </div>
   );

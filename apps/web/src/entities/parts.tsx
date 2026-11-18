@@ -1,6 +1,7 @@
 import { contactApplicationsLink, contactOrganizationsLink, type EntityParts, type EntityType, entityTypes } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { ApplicationsSection, ApplicationStage, NewApplicationButton } from "../applications/ApplicationsSection";
+import { StageHistorySection } from "../applications/StageHistorySection";
 import { LinksSection } from "../links/LinksSection";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { EntityDetailPage, type Related } from "./EntityDetailPage";
@@ -34,7 +35,12 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   },
   applications: {
     icon: entityLooks.applications.icon,
-    related: (record) => <LinksSection link={contactApplicationsLink} of={{ application: record.id }} title="People" thing="person" />,
+    related: (record) => (
+      <>
+        <StageHistorySection applicationId={record.id} />
+        <LinksSection link={contactApplicationsLink} of={{ application: record.id }} title="People" thing="person" />
+      </>
+    ),
   },
 };
 

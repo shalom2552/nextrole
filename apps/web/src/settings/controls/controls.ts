@@ -26,5 +26,5 @@ export const layoutByKind: { [K in SettingKind]: SettingRowLayout } = {
   integer: "inline",
   boolean: "inline",
   select: "wrap",
-  swatch: "stack",
+  swatch: "inline",
 };

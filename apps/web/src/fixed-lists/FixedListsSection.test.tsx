@@ -7,20 +7,28 @@ function renderSection(lists?: readonly FixedList[]) {
   render(<FixedListsSection lists={lists} />);
 }
 
-test("each fixed list is a card with its values and why line", () => {
+function row(title: string): HTMLElement {
+  return screen.getByRole("list", { name: title }).closest("[data-slot=field]") as HTMLElement;
+}
+
+test("each fixed list is a row of one card, with its values and why line", () => {
   renderSection();
 
   expect(screen.getByRole("heading", { name: "Built-in" })).toBeTruthy();
+  const cards = document.querySelectorAll("[data-slot=card]");
+  expect(cards).toHaveLength(1);
   for (const list of fixedLists) {
-    const card = screen.getByRole("region", { name: list.title });
-    for (const entry of list.values) expect(within(card).getByText(entry.label)).toBeTruthy();
-    expect(within(card).getByText(list.why)).toBeTruthy();
+    const values = screen.getByRole("list", { name: list.title });
+    for (const entry of list.values) expect(within(values).getByText(entry.label)).toBeTruthy();
+    expect(within(row(list.title)).getByText(list.why)).toBeTruthy();
+    expect(cards[0]?.contains(values)).toBe(true);
   }
 });
 
-test("the lock is decorative, as the section title already says Built-in", () => {
+test("the rows carry no group titles of their own, as the section title already says Built-in", () => {
   renderSection();
 
+  expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Built-in"]);
   expect(screen.queryAllByRole("img")).toEqual([]);
 });
 
@@ -36,7 +44,6 @@ test("a newly declared list shows with no other change", () => {
   };
   renderSection([...fixedLists, targets]);
 
-  const card = screen.getByRole("region", { name: "Target metrics" });
-  expect(within(card).getByText("Follow-ups")).toBeTruthy();
-  expect(within(card).getByText("Counted from what you log.")).toBeTruthy();
+  expect(within(screen.getByRole("list", { name: "Target metrics" })).getByText("Follow-ups")).toBeTruthy();
+  expect(within(row("Target metrics")).getByText("Counted from what you log.")).toBeTruthy();
 });

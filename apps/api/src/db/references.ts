@@ -1,4 +1,4 @@
-import { is, SQL, sql } from "drizzle-orm";
+import { is, SQL, type SQLWrapper, sql } from "drizzle-orm";
 import { getTableConfig, type PgColumn, type PgTable } from "drizzle-orm/pg-core";
 import { inIdOrder } from "./lock-order.js";
 import type { JournalDb } from "../journal/journal.js";
@@ -20,6 +20,20 @@ interface Reference {
   column: string;
   nullable: boolean;
   uniqueWith: string[][];
+  owner?: Owner;
+}
+
+interface Owner {
+  column: string;
+  table: string;
+}
+
+function ownerOf(table: PgTable, owned: ReadonlySet<PgColumn>): Owner | undefined {
+  const reference = getTableConfig(table)
+    .foreignKeys.map((foreignKey) => foreignKey.reference())
+    .find((candidate) => candidate.columns.length === 1 && owned.has(candidate.columns[0] as PgColumn));
+  if (!reference) return undefined;
+  return { column: (reference.columns[0] as PgColumn).name, table: getTableConfig(reference.foreignTable).name };
 }
 
 // Partial unique indexes and expression indexes are not modeled: a conflict there fails the move.
@@ -38,10 +52,12 @@ function uniqueKeys(table: PgTable): string[][] {
   ];
 }
 
-function referencesTo(tables: readonly PgTable[], target: PgTable, ignore: ReadonlySet<PgColumn>): Reference[] {
-  return tables.flatMap((table) => {
+// Rows that belong to a record come last, so a move locks the records before their rows, as a record's delete does.
+function referencesTo(tables: readonly PgTable[], target: PgTable, ignore: ReadonlySet<PgColumn>, owned: ReadonlySet<PgColumn>): Reference[] {
+  const found = tables.flatMap((table) => {
     const config = getTableConfig(table);
     const keys = uniqueKeys(table);
+    const owner = ownerOf(table, owned);
     return config.foreignKeys
       .map((foreignKey) => foreignKey.reference())
       .filter((reference) => reference.foreignTable === target && reference.columns.length === 1 && !ignore.has(reference.columns[0] as PgColumn))
@@ -52,9 +68,11 @@ function referencesTo(tables: readonly PgTable[], target: PgTable, ignore: Reado
           column,
           nullable: !(reference.columns[0] as PgColumn).notNull,
           uniqueWith: keys.filter((key) => key.includes(column)).map((key) => key.filter((name) => name !== column)),
+          ...(owner && { owner }),
         };
       });
   });
+  return [...found.filter((reference) => !reference.owner), ...found.filter((reference) => reference.owner)];
 }
 
 // A row of `table` whose `going` column also holds `id` goes with the delete, so it is not one the record is removed from.
@@ -64,15 +82,31 @@ export function staying(going: readonly PgColumn[], table: string, id: string): 
   );
 }
 
+function countOwners(owner: Owner, all: readonly Reference[], table: SQLWrapper, where: SQL, id: string): SQL {
+  const ownerColumn = sql`${table}.${sql.identifier(owner.column)}`;
+  const holding = all.filter((reference) => !reference.owner && reference.table === owner.table);
+  const records = sql.identifier(owner.table);
+  const counted = holding.length
+    ? sql` AND NOT EXISTS (SELECT 1 FROM ${records} WHERE ${records}.id = ${ownerColumn} AND (${sql.join(
+        holding.map((reference) => sql`${records}.${sql.identifier(reference.column)} = ${id}`),
+        sql` OR `,
+      )}))`
+    : sql``;
+  return sql`SELECT count(DISTINCT ${ownerColumn})::int AS count FROM ${table} WHERE ${where}${counted}`;
+}
+
 // An `ignore` column's rows are left out: a delete takes them with it (an Organization's Applications), so the caller
-// counts them apart instead of as rows the record is removed from.
-export function createReferences(tables: readonly PgTable[], ignore: readonly PgColumn[] = []): References {
+// counts them apart instead of as rows the record is removed from. An `owned` column names the record each row of its
+// table belongs to (an Application's Stage history): those rows count as their records, each once, and not again when
+// the record holds the target itself.
+export function createReferences(tables: readonly PgTable[], ignore: readonly PgColumn[] = [], owned: readonly PgColumn[] = []): References {
   const ignored = new Set(ignore);
+  const ownedColumns = new Set(owned);
   const cache = new Map<PgTable, Reference[]>();
   const references = (target: PgTable) => {
     let found = cache.get(target);
     if (!found) {
-      found = referencesTo(tables, target, ignored);
+      found = referencesTo(tables, target, ignored, ownedColumns);
       cache.set(target, found);
     }
     return found;
@@ -90,10 +124,13 @@ export function createReferences(tables: readonly PgTable[], ignore: readonly Pg
     },
 
     async count(db, target, id) {
+      const all = references(target);
       let total = 0;
-      for (const reference of references(target)) {
+      for (const reference of all) {
+        const table = sql.identifier(reference.table);
+        const where = sql`${table}.${sql.identifier(reference.column)} = ${id}${staying(ignore, reference.table, id)}`;
         const result = await db.execute<{ count: number }>(
-          sql`SELECT count(*)::int AS count FROM ${sql.identifier(reference.table)} WHERE ${sql.identifier(reference.column)} = ${id}${staying(ignore, reference.table, id)}`,
+          reference.owner ? countOwners(reference.owner, all, table, where, id) : sql`SELECT count(*)::int AS count FROM ${table} WHERE ${where}`,
         );
         total += result.rows[0]?.count ?? 0;
       }

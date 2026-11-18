@@ -26,7 +26,7 @@ export function SegmentedNav({ label, items }: SegmentedNavProps) {
                 to={item.to}
                 aria-current={current ? "page" : undefined}
                 data-slot="segmented-choice"
-                className={cn(segmentedChoice, segmentedScrollChoice, current && segmentedCurrent)}
+                className={cn(segmentedChoice, segmentedScrollChoice, "text-segment-nav", current && segmentedCurrent)}
               >
                 {item.label}
               </Link>

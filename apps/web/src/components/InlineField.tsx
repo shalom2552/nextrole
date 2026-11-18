@@ -254,6 +254,9 @@ export function InlineField<T>({
       const refusal = check?.(latest.current.value) ?? null;
       if (refusal) return setError(refusal);
     }
+    // Leaving the field drops a phone's keyboard. A date box brings none, and leaving it in a dialog dropped focus out
+    // of the dialog, so it saves where it is.
+    if (event.target instanceof HTMLInputElement && event.target.type.startsWith("date")) return void commit();
     event.target.blur();
   }
 

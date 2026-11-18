@@ -22,11 +22,6 @@ Date: 2026-11-11 · Status: accepted
 - One stack for building and daily use, reached on the tailnet through a Tailscale sidecar so changes can be tested from the phone; app ports bound to 127.0.0.1. (user) Its state is an external volume: lost state means a new certificate per restart, and an earlier setup hit the 5 per hostname per week limit (as of 2026-05-25).
 - Rejected: Next.js (SSR buys nothing behind a tailnet); SvelteKit (thinner ecosystem); Mantine and MUI (generic look); Hono and tRPC (Fastify is more mature, handles uploads); FastAPI (two languages duplicate types); SQLite (stats, pg_trgm and JSONB favor PostgreSQL); Prisma and Kysely (Drizzle keeps the schema in TypeScript); separate dev and prod stacks for now.
 
-## D5 Lint with Biome; test with Vitest, Testing Library and jsdom
-Date: 2026-11-11 · Status: accepted
-- Why: the repo is on TypeScript 7 and typescript-eslint supports only below 6.1 (as of 2026-11-11); Vitest reuses Vite's transform and runs both apps with one runner.
-- Rejected: ESLint (the gap above); oxlint (the user picked Biome); happy-dom (jsdom is more complete); node:test for the api (two runners). (user)
-
 ## D6 Migrations run in the api on start; credentials live in a gitignored `.env`; the data volume is external
 Date: 2026-11-11 · Status: accepted
 - Why: a new migration lands on the next reload with no extra step; the one stack holds real data, so its password stays out of git and `docker compose down -v` cannot delete the volume. (user)
@@ -36,11 +31,6 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-11 · Status: accepted
 - Why: a maintained image already does scheduled dumps with retention and a health check; a host folder is visible and easy to copy offsite. (user)
 - Rejected: an own script with supercronic; restic (still an option for offsite copies); a scheduler inside `api`.
-
-## D8 Routes are code-based, built from the Workspace and entity type lists
-Date: 2026-11-11 · Status: accepted
-- Why: every URL and its page are traceable in one file; about 10 fixed pages, the rest come from the entity type list. (user)
-- Rejected: TanStack file-based routing, because it adds a generated route tree and a Vite plugin for little gain at this size. (user)
 
 ## D11 One entity-type registry in `packages/shared` describes every type; api and web extend it by slug
 Date: 2026-11-11 · Status: accepted
@@ -148,3 +138,11 @@ Date: 2026-11-15 · Status: accepted
 ## D73 Saved views are rows of their own, storing the whole list state as saved
 Date: 2026-11-16 · Status: accepted
 - In force (the #15 run; the user had not answered): one journaled table, one row per view per entity type, name unique per type whatever its case or Unicode form. "All" is the default state in code, not a row. A row keeps the state as saved, including parts naming fields or options since deleted, because Undo of the delete brings them back; the api checks only the state's shape and bounds, never that its fields exist. `columns: null` means the default set, so a view that chose its columns does not pick up a field shown in the table later. A stored view never fails to open and a read never rewrites the row: unknown keys are ignored, an unreadable setting takes its default, one bad filter or column is dropped alone, so a later version that can read the part again still finds it. Rejected: checking fields on write (stale parts could not come back with Undo); migrating a row when read (loses what a later version could read).
+
+## D74 An Application's Stage is its newest Stage history entry
+Date: 2026-11-18 · Status: accepted
+- Each Application has Stage history: dated entries, each a Stage. Its Stage always equals the newest entry's, so a manual add, edit or delete that changes which entry is newest moves the Stage; the last entry cannot be deleted; a duplicate starts its own history. Entries are written by the entity store's `afterWrite` hook, so create, update and duplicate all record. Chosen under the user's "go with what you think best".
+- A Stage change through the record within the "Merge quick Stage changes" time of the newest entry replaces that entry's Stage and keeps its time; changing back to the Stage before removes it; exactly at the time adds one; 0 turns it off. Manual entries ignore it. Why: a misclick should not leave a step.
+- A Stage counts as used by an Application holding it now or only in its history, once per Application (`owned` references); deleting a used Stage asks for a replacement, which history entries move to.
+- Journal labels are built by a callback after the write, since the Stage a write ends on is known only then.
+- Rejected: refusing two entries in a row with the same Stage, because delete would then need merge rules; merging only entries a Stage change made, because it is the same "changed again within the time" rule.

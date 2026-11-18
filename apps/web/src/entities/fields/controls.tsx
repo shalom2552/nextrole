@@ -11,7 +11,7 @@ import {
 } from "@nextrole/shared";
 import { ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { type ChangeEvent, type ReactElement, useRef, useState } from "react";
+import { type ChangeEvent, type ReactElement, type Ref, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -168,11 +168,41 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
 const pad = (part: number) => String(part).padStart(2, "0");
 
 // datetime-local works in local time without a zone; the value is an ISO instant.
-function localDateTime(value: unknown): string {
+export function localDateTime(value: unknown): string {
   if (typeof value !== "string") return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export const fromLocalDateTime = (text: string): string | null => (text === "" ? null : new Date(text).toISOString());
+
+interface DateTimeInputProps {
+  ref?: Ref<HTMLInputElement>;
+  id: string;
+  name: string;
+  value: unknown;
+  max?: string;
+  invalid: boolean;
+  describedBy?: string;
+  onChange: (value: string | null) => void;
+}
+
+export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy, onChange }: DateTimeInputProps) {
+  return (
+    <Input
+      ref={ref}
+      id={id}
+      name={name}
+      type="datetime-local"
+      className="w-input-datetime"
+      max={max && localDateTime(max)}
+      value={localDateTime(value)}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
+      onChange={(event) => onChange(fromLocalDateTime(event.target.value))}
+    />
+  );
 }
 
 export function DateControl({ id, name, field, value, invalid, describedBy, onChange, onCommit }: FieldControlProps<"date">) {
@@ -185,20 +215,21 @@ export function DateControl({ id, name, field, value, invalid, describedBy, onCh
   }
   return (
     <div data-slot="date-input" className="flex min-w-0 items-center gap-inline">
-      <Input
-        ref={input}
-        id={id}
-        name={name}
-        type={field.time ? "datetime-local" : "date"}
-        className={field.time ? "w-input-datetime" : "w-input-date"}
-        value={shown}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        onChange={(event) => {
-          const text = event.target.value;
-          onChange(text === "" ? null : field.time ? new Date(text).toISOString() : text);
-        }}
-      />
+      {field.time ? (
+        <DateTimeInput ref={input} id={id} name={name} value={value} invalid={invalid} describedBy={describedBy} onChange={onChange} />
+      ) : (
+        <Input
+          ref={input}
+          id={id}
+          name={name}
+          type="date"
+          className="w-input-date"
+          value={shown}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
+          onChange={(event) => onChange(fromText(event.target.value))}
+        />
+      )}
       {shown !== "" && (
         <IconButton label={`Clear ${field.label}`} tooltip="Clear" icon={XIcon} onClick={clear} />
       )}

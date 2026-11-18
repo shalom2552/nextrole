@@ -178,3 +178,11 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-18] work | Application core fields
 - decisions: D68 now lists an Application's four built-ins and the preinstalled custom fields (user), Salary as a custom type, #90; D12 points to it for Source.
 - ui, ui-catalog, glossary, gotchas: Referred applications gone, Mentioned in lists relation holders, Work mode and Source no longer built in, drizzle CASCADE trap; index Open: Source line and relation filter items reworded, vision.md drift added.
+
+## [2026-11-18] work | Stage history (#19)
+- decisions: D74 (Stage is the newest entry, merge time, usage, label callback); dropped D5 and D8 for room. glossary: Stage history, Merge quick Stage changes.
+- gotchas: Stage lock, `installJournal` in older-migration tests, anchor positioning fallback, TZ in tests. index Open: label callback half done, #19 questions. ui: pick-only exception, in-place edit toast, row as edit button.
+
+## [2026-11-18] work | Settings and Fields & lists redesign
+- ui: new Config pages bullet, Hints rule, 14px phone help, accent dropdown (user: modern, organized, shared components). ui-catalog: RowGroup and stale rows fixed, new tokens. index Open: redesign questions.
+- engineering: the user wants an extra pass after each task for small UI bugs, drift and critique; plans and tickets are guidance (user).

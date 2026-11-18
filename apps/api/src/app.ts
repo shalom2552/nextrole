@@ -1,3 +1,4 @@
+import { applicationType } from "@nextrole/shared";
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { PgTable } from "drizzle-orm/pg-core";
 import type { Database } from "./db/database.js";
@@ -16,10 +17,10 @@ import { createCustomFieldStore } from "./custom-fields/store.js";
 import { customFieldDefinitions } from "./custom-fields/table.js";
 import { lockOrder } from "./db/lock-order.js";
 import { createReferences } from "./db/references.js";
-import { entityRegistrations } from "./entities/parts.js";
+import { applicationStageHistory, entityRegistrations } from "./entities/parts.js";
 import { entityRoutes } from "./entities/routes.js";
 import { createRelations } from "./entities/relations.js";
-import { dependentsOf, type EntityRegistration } from "./entities/registration.js";
+import { dependentsOf, type EntityRegistration, registrationOf } from "./entities/registration.js";
 import { createEntityStore } from "./entities/store.js";
 import { createSubtitles } from "./entities/subtitles.js";
 import { type LinkRegistration, linkRegistrations } from "./links/parts.js";
@@ -32,6 +33,8 @@ import { secure } from "./security.js";
 import { createSearchStore } from "./search/store.js";
 import { settingsRoutes } from "./settings/routes.js";
 import { createSettingsStore } from "./settings/store.js";
+import { stageHistoryRoutes } from "./stage-history/routes.js";
+import { createStageHistoryStore } from "./stage-history/store.js";
 import { viewRoutes } from "./views/routes.js";
 import { createViewStore, viewViolations } from "./views/store.js";
 
@@ -49,7 +52,7 @@ export const appParts: AppParts = {
   links: linkRegistrations,
 };
 
-export function buildApp(database: Database, options: FastifyServerOptions = {}, parts: AppParts = appParts) {
+export function buildApp(database: Database, options: FastifyServerOptions = {}, parts: AppParts = appParts, now: () => Date = () => new Date()) {
   const app = Fastify(options);
   answerErrors(app);
   secure(app);
@@ -71,7 +74,9 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
     records: parts.entities.map(({ table }) => table),
   });
   const journal = createJournal(database.db, { tables: parts.tables, named: relations.named, lockRank, violations: viewViolations });
-  const references = createReferences(parts.tables);
+  // An Application counts once for a Stage, whether it holds it now or only in its history.
+  const references = createReferences(parts.tables, [], [applicationStageHistory.applicationId]);
+  const stageHistory = createStageHistoryStore({ now, settings: settings.read });
   const optionLists = parts.optionLists.map((registration) => createOptionListStore(registration, { palette, references, entities: parts.entities }));
   const userLists = createUserListStore({ palette, references, entities: parts.entities });
 
@@ -88,6 +93,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
       ),
       relations,
       dependents,
+      ...(registration.type.slug === applicationType.slug && { afterWrite: stageHistory.afterWrite }),
     });
     return { registration, store };
   });
@@ -98,6 +104,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(viewRoutes(database.db, createViewStore(), journal));
   app.register(optionListRoutes(database.db, optionLists, userLists, journal));
   app.register(entityRoutes(database.db, entities, journal));
+  app.register(stageHistoryRoutes(database.db, stageHistory, registrationOf(entities, applicationType.slug), journal));
   for (const store of links) app.register(linkRoutes(database.db, store, journal));
   app.register(mentionRoutes(database.db, createMentionStore(entities, relations, createSubtitles({ lists: apiOptionListParts }))));
   app.register(searchRoutes(database.db, createSearchStore(entityParts, { lists: apiOptionListParts })));

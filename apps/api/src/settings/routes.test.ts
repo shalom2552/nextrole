@@ -3,6 +3,7 @@ import { createTestApp, type TestApp } from "../test-app.js";
 
 const otherDefaults = {
   reduceMotion: "system",
+  stageGraceMinutes: 5,
 };
 
 let testApp: TestApp;

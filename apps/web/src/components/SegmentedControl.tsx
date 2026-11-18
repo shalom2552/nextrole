@@ -65,7 +65,8 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
           key={option.value}
           value={option.value}
           data-slot="segmented-choice"
-          className={cn(segmentedChoice, "data-[state=checked]:text-foreground")}
+          // On a phone the track is a finger tall, as the boxes beside it in a settings card are.
+          className={cn(segmentedChoice, "data-[state=checked]:text-foreground max-md:h-segment-touch")}
         >
           {index === chosen && (
             // Behind every label, the one it slides past too. A transparent border, so the chosen one still shows where

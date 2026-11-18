@@ -54,7 +54,7 @@ export const entityWrites = [entitiesKey, customFieldsKey];
 // A record as written: the api answers a create or edit with the record as its GET reads it. Two edits of one record
 // may answer out of order, so an edit's answer gives only the values it `sent`; the rest stay as cached, where a
 // later edit's answer may already be.
-function cacheRecord(queryClient: QueryClient, type: EntityType, record: EntityRecord, sent?: EntityValues) {
+export function cacheRecord(queryClient: QueryClient, type: EntityType, record: EntityRecord, sent?: EntityValues) {
   const onto = (cached: EntityRecord | undefined): EntityRecord => {
     if (!cached || !sent) return record;
     const values = { ...cached.values };

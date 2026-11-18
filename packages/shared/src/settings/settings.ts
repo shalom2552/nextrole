@@ -46,12 +46,22 @@ export const settingDefinitions = defineSettings({
   reduceMotion: {
     kind: "select",
     label: "Reduce motion",
+    description: "System follows your device's setting.",
     options: [
       { value: "system", label: "System" },
       { value: "on", label: "On" },
       { value: "off", label: "Off" },
     ],
     default: "system",
+  },
+  stageGraceMinutes: {
+    kind: "integer",
+    label: "Merge quick Stage changes",
+    description: "Changing the Stage again within this time replaces the last history entry. 0 turns it off.",
+    unit: { one: "minute", other: "minutes" },
+    min: 0,
+    max: 60,
+    default: 5,
   },
 });
 

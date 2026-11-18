@@ -37,7 +37,7 @@ async function openColors() {
   const tabs = await openFields();
   fireEvent.click(within(tabs).getByRole("link", { name: "Colors" }));
   await screen.findByDisplayValue("Gray");
-  return screen.getByRole("region", { name: "Palette" });
+  return screen.getByRole("region", { name: "Colors" });
 }
 
 const names = (card: HTMLElement) =>

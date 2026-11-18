@@ -1,20 +1,19 @@
 import type { OptionListDefinition } from "@nextrole/shared";
+import type { ReactNode } from "react";
 import { DialogViewBody } from "../components/ResponsiveDialog";
-import { RowsCard } from "../components/RowsCard";
-import { TitledCard } from "../components/TitledCard";
+import { RowGroup } from "../components/RowGroup";
 import { OptionListRows, type OptionReadout } from "./OptionListRows";
 import { type OptionListDraft, useOptionListDraft } from "./use-option-list-draft";
 
-// `untitled` for a section whose own title already names the list.
-export function OptionListEditor({ definition, untitled = false, readout }: { definition: OptionListDefinition; untitled?: boolean; readout?: OptionReadout }) {
+// A list with its own page section (the Palette, Stages): the section's title names it, so the card has none. `children`
+// go in the card under the rows.
+export function OptionListEditor({ definition, readout, children }: { definition: OptionListDefinition; readout?: OptionReadout; children?: ReactNode }) {
   const draft = useOptionListDraft(definition);
-  const rows = <OptionListRows draft={draft} readout={readout} />;
-
-  if (untitled) return <RowsCard>{rows}</RowsCard>;
   return (
-    <TitledCard title={definition.title} hint={definition.hint} level={3} flush>
-      {rows}
-    </TitledCard>
+    <RowGroup>
+      <OptionListRows draft={draft} readout={readout} />
+      {children}
+    </RowGroup>
   );
 }
 
@@ -23,16 +22,16 @@ export function OptionListDialogView({ definition }: { definition: OptionListDef
 
   return (
     <DialogViewBody>
-      <OptionsCard draft={draft} />
+      <OptionsGroup draft={draft} />
     </DialogViewBody>
   );
 }
 
-// A list's options as its sheet shows them, in an "Options" card with their count, wherever the list opens.
-export function OptionsCard({ draft }: { draft: OptionListDraft }) {
+// A list's options as its sheet shows them, in an "Options" group, wherever the list opens.
+export function OptionsGroup({ draft }: { draft: OptionListDraft }) {
   return (
-    <TitledCard title="Options" level={3} count={draft.rows.length} flush>
+    <RowGroup title="Options">
       <OptionListRows draft={draft} />
-    </TitledCard>
+    </RowGroup>
   );
 }

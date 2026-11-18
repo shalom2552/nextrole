@@ -88,19 +88,33 @@ export type EntityWriteMode = "create" | "update";
 export function parseEntityValues(type: EntityType, input: unknown, mode: EntityWriteMode): FieldsResult<EntityValues> {
   if (!isRecord(input)) return { ok: false, message: "A record must be an object.", errors: {} };
 
+  const { value, errors } = parseFields(type.fields, input, mode, (field) => isRequiredField(type, field) && !(mode === "create" && initialListOf(field)));
+  return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value };
+}
+
+export interface ParsedFields {
+  value: EntityValues;
+  errors: Record<string, string>;
+}
+
+// Errors are returned, not failed, so a caller can add its own checks before it answers.
+export function parseFields(
+  fields: readonly FieldDefinition[],
+  input: Record<string, unknown>,
+  mode: EntityWriteMode,
+  required: (field: FieldDefinition) => boolean,
+): ParsedFields {
   const value: EntityValues = {};
   const errors: Record<string, string> = {};
-  for (const field of type.fields) {
+  for (const field of fields) {
     if (mode === "update" && !Object.hasOwn(input, field.key)) continue;
     const parsed = parseFieldValue(field, input[field.key]);
-    const missing = parsed.ok && isRequiredField(type, field) && isEmptyValue(parsed.value) && !(mode === "create" && initialListOf(field));
     if (!parsed.ok) errors[field.key] = parsed.message;
-    else if (missing) errors[field.key] = `${field.label} is required.`;
+    else if (required(field) && isEmptyValue(parsed.value)) errors[field.key] = `${field.label} is required.`;
     else value[field.key] = parsed.value;
   }
   for (const key of Object.keys(input)) {
-    if (!type.fields.some((field) => field.key === key)) errors[key] = `Unknown field: ${key}.`;
+    if (!fields.some((field) => field.key === key)) errors[key] = `Unknown field: ${key}.`;
   }
-
-  return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value };
+  return { value, errors };
 }

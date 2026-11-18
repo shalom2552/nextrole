@@ -1,6 +1,7 @@
 import { settingDefinitions } from "@nextrole/shared";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Page, PageSection } from "../components/Page";
+import { RowGroup } from "../components/RowGroup";
 import { useSettings, useUpdateSettings } from "./api";
 import { type SettingsSectionLayout, settingsLayout } from "./layout";
 import { SettingsRows } from "./SettingsRows";
@@ -23,9 +24,15 @@ export function SettingsPage({ section }: { section: SettingsSectionLayout }) {
 
   return (
     <Page title="Settings" layout="config" nav={settingsNav}>
-      <PageSection id={section.id} title={section.title}>
+      <PageSection id={section.id} title={section.title} description={section.description}>
         <Loaded query={settings} title="Couldn't load settings" loading={<Skeleton className="h-loading-card" />}>
-          {(values) => <SettingsRows definitions={settingDefinitions} keys={section.keys} values={values} onSave={(patch) => update.mutateAsync(patch)} />}
+          {(values) =>
+            section.groups.map((group, index) => (
+              <RowGroup key={group.title ?? index} title={group.title}>
+                <SettingsRows definitions={settingDefinitions} keys={group.keys} values={values} onSave={(patch) => update.mutateAsync(patch)} />
+              </RowGroup>
+            ))
+          }
         </Loaded>
       </PageSection>
     </Page>

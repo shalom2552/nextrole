@@ -1,4 +1,5 @@
 import {
+  applicationStageField,
   changeLabel,
   quote,
   contactOrganizationsLink,
@@ -26,6 +27,10 @@ import {
   type Option,
   recordName,
   recordSubtitle,
+  applicationType,
+  parseStageHistoryEntry,
+  type StageHistoryEntry,
+  stageHistoryEntryName,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
@@ -38,6 +43,8 @@ interface FakeEntitiesApi {
   links: LinkOf[];
   roles: LinkRole[];
   writes: { method: string; url: string; body: unknown }[];
+  // Each Application's entries, newest first; one at its Stage and creation time until a write adds more.
+  stageHistory: Record<string, StageHistoryEntry[]>;
 }
 
 type Records = Record<string, EntityRecord[]>;
@@ -95,6 +102,7 @@ interface FakeEntitiesOptions {
   link?: LinkDefinition;
   links?: LinkOf[];
   roles?: LinkRole[];
+  stageHistory?: Record<string, StageHistoryEntry[]>;
 }
 
 export function fakeEntitiesApi({
@@ -104,8 +112,9 @@ export function fakeEntitiesApi({
   link = contactOrganizationsLink,
   links = [],
   roles = [],
+  stageHistory = {},
 }: FakeEntitiesOptions): FakeEntitiesApi {
-  const api: FakeEntitiesApi = { fetch: vi.fn(), records, links, roles, writes: [] };
+  const api: FakeEntitiesApi = { fetch: vi.fn(), records, links, roles, writes: [], stageHistory };
   const { writes } = api;
   const stores = new Map<string, LinkStore>([...registeredLinks, link].map((each) => [each.slug, each.slug === link.slug ? api : { links: [], roles: [] }]));
   let nextId = 500;
@@ -119,6 +128,8 @@ export function fakeEntitiesApi({
     if (linked) {
       return linkRoute(api, stores.get(linked.slug) as LinkStore, linked, url, init, () => nextId++, nextChangeId);
     }
+    const history = url.match(/^\/api\/entities\/applications\/([^/]+)\/stage-history(?:\/([^/]+))?$/);
+    if (history) return stageHistoryRoute(api, history[1] as string, history[2], init, () => nextId++, nextChangeId);
     const match = url.match(/^\/api\/entities\/([^/]+)(?:\/([^/]+))?(\/references|\/duplicate)?$/);
     if (!match) return fallback(url, init);
     const [, slug = "", id, subPath] = match;
@@ -152,6 +163,11 @@ export function fakeEntitiesApi({
     if (method === "GET") return Response.json(withRelated(record, records));
     if (method === "PATCH") {
       const updated = { ...record, values: { ...record.values, ...body } };
+      // No grace window here: every Stage change adds an entry. The api's tests cover the window.
+      if (type === applicationType && "stage" in body && body.stage !== record.values.stage) {
+        const entries = historyOf(api, record);
+        entries.unshift({ id: testId(nextId++), stageId: body.stage, enteredAt: new Date().toISOString() });
+      }
       records[slug] = list.map((candidate) => (candidate.id === id ? updated : candidate));
       return Response.json({ data: withRelated(updated, records), change: change("edited", updated) });
     }
@@ -161,6 +177,49 @@ export function fakeEntitiesApi({
 
   api.fetch = fetch;
   return api;
+}
+
+function historyOf(api: FakeEntitiesApi, application: EntityRecord): StageHistoryEntry[] {
+  api.stageHistory[application.id] ??= [{ id: `${application.id}-first`, stageId: String(application.values.stage), enteredAt: application.createdAt }];
+  return api.stageHistory[application.id] as StageHistoryEntry[];
+}
+
+const newestFirst = (a: StageHistoryEntry, b: StageHistoryEntry) => b.enteredAt.localeCompare(a.enteredAt) || b.id.localeCompare(a.id);
+
+function stageHistoryRoute(api: FakeEntitiesApi, applicationId: string, entryId: string | undefined, init: RequestInit | undefined, nextNumber: () => number, changeId: () => string): Response {
+  const method = init?.method ?? "GET";
+  const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+  const list = api.records[applicationType.slug] ?? [];
+  const application = list.find((record) => record.id === applicationId);
+  if (!application) return Response.json({ message: "There is no such Application." }, { status: 404 });
+  const entries = historyOf(api, application);
+  if (method === "GET") return Response.json(entries);
+  api.writes.push({ method, url: `/api/entities/applications/${applicationId}/stage-history${entryId ? `/${entryId}` : ""}`, body });
+
+  const entry = entries.find((candidate) => candidate.id === entryId);
+  if (method !== "POST" && !entry) return Response.json({ message: "This Stage history entry was deleted. Reload the page." }, { status: 404 });
+  if (method === "DELETE") {
+    if (entries.length === 1) return Response.json({ message: "An Application always has a Stage, so its only Stage history entry can't be deleted." }, { status: 409 });
+    entries.splice(entries.indexOf(entry as StageHistoryEntry), 1);
+  } else {
+    const parsed = method === "POST" ? parseStageHistoryEntry(body, "create", new Date()) : parseStageHistoryEntry(body, "update", new Date());
+    if (!parsed.ok) return Response.json({ message: parsed.message, errors: parsed.errors }, { status: 400 });
+    if (entry) Object.assign(entry, parsed.value);
+    else entries.push({ id: testId(nextNumber()), ...(parsed.value as Omit<StageHistoryEntry, "id">) });
+  }
+  entries.sort(newestFirst);
+  const synced = { ...application, values: { ...application.values, stage: entries[0]?.stageId ?? null } };
+  api.records[applicationType.slug] = list.map((record) => (record.id === applicationId ? synced : record));
+  // The real label names the Stage; the fake has no option names, so it gives the id.
+  const name = nameIn(api.records, applicationType, synced);
+  const entryName = { text: stageHistoryEntryName, user: false };
+  const label =
+    synced.values.stage !== application.values.stage
+      ? changeLabel.nowIs({ text: applicationStageField.label, user: false }, name, String(synced.values.stage))
+      : method === "PATCH"
+        ? changeLabel.changed(entryName, name)
+        : changeLabel.partOf(entryName, name, method === "POST" ? "added" : "deleted");
+  return Response.json({ data: { entries, record: withRelated(synced, api.records) }, change: { id: changeId(), label } });
 }
 
 // A text subtitle only; the real one, option names too, is tested in the api.

@@ -1,38 +1,62 @@
 import type { SwatchSetting } from "@nextrole/shared";
-import { RadioGroup } from "radix-ui";
-import type { CSSProperties } from "react";
+import { useState } from "react";
+import { CommandItem } from "@/components/ui/command";
+import { PickerCommand, PickerList, pickerItem } from "../../components/picker/PickerMenu";
+import { PickerSurface, usePickerSheet } from "../../components/picker/PickerSurface";
+import { PickerTrigger } from "../../components/picker/PickerTrigger";
+import { ColorDot } from "../../option-lists/OptionBadge";
 import { swatchColor } from "../accent";
 import type { ControlProps } from "./types";
 
 export function SwatchControl({ id, definition, value, invalid, describedBy, onChange }: ControlProps<SwatchSetting>) {
+  const [open, setOpen] = useState(false);
+  const { touch } = usePickerSheet();
+  const current = definition.swatches.find((swatch) => swatch.value === value);
+
   return (
-    <RadioGroup.Root
-      id={id}
-      value={value}
-      onValueChange={onChange}
-      aria-label={definition.label}
-      aria-invalid={invalid || undefined}
-      aria-describedby={describedBy}
-      orientation="horizontal"
-      className="flex flex-wrap gap-accent-swatches max-md:grid max-md:grid-cols-[repeat(4,var(--spacing-button-hit))] max-md:justify-between max-md:gap-0"
+    <PickerSurface
+      open={open}
+      onOpenChange={setOpen}
+      title={definition.label}
+      slot="option-picker"
+      align="end"
+      trigger={
+        <PickerTrigger
+          role="combobox"
+          id={id}
+          aria-label={definition.label}
+          aria-expanded={open}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
+          text={current?.label}
+          placeholder={definition.label}
+          leading={current && <ColorDot hex={swatchColor(current)} className="size-accent-dot" />}
+          className="w-auto"
+        />
+      }
     >
-      {definition.swatches.map((swatch) => (
-        <RadioGroup.Item
-          key={swatch.value}
-          value={swatch.value}
-          aria-label={swatch.label}
-          title={swatch.label}
-          data-slot="accent-swatch"
-          className="flex size-accent-swatch items-center justify-center rounded-full max-md:size-button-hit"
-        >
-          <span
-            data-slot="accent-swatch-dot"
-            data-accent=""
-            style={{ "--primary": swatchColor(swatch) } as CSSProperties}
-            className="size-accent-swatch-dot rounded-full bg-primary"
-          />
-        </RadioGroup.Item>
-      ))}
-    </RadioGroup.Root>
+      {() => (
+        // Opens on the current color, so arrows and Enter start from it.
+        <PickerCommand defaultValue={value}>
+          <PickerList label={definition.label} touch={touch} capped={false}>
+            {definition.swatches.map((swatch) => (
+              <CommandItem
+                key={swatch.value}
+                value={swatch.value}
+                data-checked={swatch.value === value}
+                onSelect={() => {
+                  setOpen(false);
+                  onChange(swatch.value);
+                }}
+                className={pickerItem(touch)}
+              >
+                <ColorDot hex={swatchColor(swatch)} className="size-option-dot" />
+                <span className="min-w-0 truncate">{swatch.label}</span>
+              </CommandItem>
+            ))}
+          </PickerList>
+        </PickerCommand>
+      )}
+    </PickerSurface>
   );
 }

@@ -34,6 +34,8 @@ interface PickerBase {
   placeholder?: string;
   id?: string;
   describedBy?: string;
+  // Picks from the list as it is: no create row, no "Edit list" (a Stage history fix is no place to make a Stage).
+  pickOnly?: boolean;
   className?: string;
 }
 
@@ -125,7 +127,7 @@ type PickerMenuProps = OptionPickerProps & {
 };
 
 function PickerMenu(props: PickerMenuProps) {
-  const { definition, label, options, list, touch, close, onEdit } = props;
+  const { definition, label, pickOnly = false, options, list, touch, close, onEdit } = props;
   const addOption = useAddOption(definition);
   const stack = useDialogStack();
   const [search, setSearch] = useState("");
@@ -135,7 +137,7 @@ function PickerMenu(props: PickerMenuProps) {
   const typed = search.trim();
   const known = list.data !== undefined;
   const failure = loadFailure(list);
-  const canCreate = known && typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
+  const canCreate = !pickOnly && known && typed !== "" && !options.some((option) => option.name.toLowerCase() === typed.toLowerCase());
   const groups = optionGroups(definition, options);
   const hexOf = useOptionHex(definition);
 
@@ -189,7 +191,7 @@ function PickerMenu(props: PickerMenuProps) {
         onValueChange={setSearch}
         name={inputName(definition.slug, "search")}
         label={`Search ${label}`}
-        placeholder="Search or create"
+        placeholder={pickOnly ? "Search" : "Search or create"}
         touch={touch}
       />
       {failure && <PickerError error={failure} fallback={`Couldn't load ${definition.labels.plural.toLowerCase()}.`} />}
@@ -211,7 +213,7 @@ function PickerMenu(props: PickerMenuProps) {
           : options.map(optionItem)}
         {canCreate && <PickerCreateItem label={`Create “${typed}”`} touch={touch} disabled={addOption.isPending} onSelect={create} />}
       </PickerList>
-      <PickerFooterAction label="Edit list" icon={SlidersHorizontalIcon} touch={touch} onSelect={edit} />
+      {!pickOnly && <PickerFooterAction label="Edit list" icon={SlidersHorizontalIcon} touch={touch} onSelect={edit} />}
     </PickerCommand>
   );
 }

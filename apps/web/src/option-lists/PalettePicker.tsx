@@ -37,7 +37,7 @@ export function PalettePicker({ value, label, disabled, onChange, ref }: Palette
           <ColorDot hex={current?.color} className="size-dot" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-swatch-gap">
+      <PopoverContent aria-label={label} align="start" className="w-auto p-swatch-gap">
         <Loaded
           query={palette}
           title="Couldn't load colors"

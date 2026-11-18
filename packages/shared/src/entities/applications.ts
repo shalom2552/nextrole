@@ -1,4 +1,13 @@
-import { defineEntityType } from "../entity-types.js";
+import { defineEntityType, type FieldOfKind } from "../entity-types.js";
+
+// Exported on its own, so code that needs its list reads it with its kind and no cast.
+export const applicationStageField = {
+  key: "stage",
+  label: "Stage",
+  kind: "singleOption",
+  list: "stages",
+  required: true,
+} as const satisfies FieldOfKind<"singleOption">;
 
 // Named by its Organization, which always exists, since the role may be left blank.
 export const applicationType = defineEntityType({
@@ -8,7 +17,7 @@ export const applicationType = defineEntityType({
   fields: [
     { key: "organization", label: "Organization", kind: "relation", target: "organizations", several: false },
     { key: "role", label: "Role", kind: "text" },
-    { key: "stage", label: "Stage", kind: "singleOption", list: "stages", required: true },
+    applicationStageField,
     { key: "notes", label: "Notes", kind: "richText", placeholder: "Add a note" },
   ],
   searchable: ["organization", "role", "notes"],

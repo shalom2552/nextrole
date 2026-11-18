@@ -3,16 +3,20 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db/database.js";
 import { settings } from "../db/schema.js";
 import { updateChanged } from "../db/update.js";
-import { type JournalTx, withoutJournal } from "../journal/journal.js";
+import { type JournalReader, type JournalTx, withoutJournal } from "../journal/journal.js";
 
 export interface SettingsStore {
   get: () => Promise<Settings>;
+  // Reads inside a write's transaction, which must not create the row; with no row yet, every setting is its default.
+  read: (db: JournalReader) => Promise<Settings>;
   update: (tx: JournalTx, patch: SettingsPatch) => Promise<Settings>;
 }
 
 function toSettings(row: typeof settings.$inferSelect): Settings {
   return Object.fromEntries(Object.keys(settingDefinitions).map((key) => [key, row[key as keyof typeof row]])) as Settings;
 }
+
+const defaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default])) as Settings;
 
 export function createSettingsStore(db: Db): SettingsStore {
   async function ensureRow() {
@@ -27,6 +31,10 @@ export function createSettingsStore(db: Db): SettingsStore {
   return {
     async get() {
       return toSettings(await ensureRow());
+    },
+    async read(reader) {
+      const [row] = await reader.select().from(settings);
+      return row ? toSettings(row) : defaults;
     },
     async update(tx, patch) {
       const row = await ensureRow();

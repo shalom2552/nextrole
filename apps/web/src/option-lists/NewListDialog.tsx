@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from "../components/ResponsiveDialog";
+import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
 import { useCreateList } from "./api";
 import { errorMessage } from "../api/client";
@@ -67,26 +68,28 @@ function NewListView({ onCreated, initialName = "" }: Pick<NewListDialogProps, "
           void submit();
         }}
       >
-        <SettingRow label="Name" htmlFor={nameId} grow>
-          <LineInput
-            id={nameId}
-            {...nativeInput.text}
-            name={inputName("lists", "new-list")}
-            autoFocus
-            maxLength={maxListTitleLength}
-            value={name}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : undefined}
-            className="text-right"
-            onChange={(event) => {
-              setName(event.target.value);
-              setError(null);
-            }}
-          />
-          {error && (
-            <ErrorText id={errorId} className="mt-label">{error}</ErrorText>
-          )}
-        </SettingRow>
+        <RowGroup>
+          <SettingRow label="Name" htmlFor={nameId} grow>
+            <LineInput
+              id={nameId}
+              {...nativeInput.text}
+              name={inputName("lists", "new-list")}
+              autoFocus
+              maxLength={maxListTitleLength}
+              value={name}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? errorId : undefined}
+              className="text-right"
+              onChange={(event) => {
+                setName(event.target.value);
+                setError(null);
+              }}
+            />
+            {error && (
+              <ErrorText id={errorId} className="mt-label">{error}</ErrorText>
+            )}
+          </SettingRow>
+        </RowGroup>
       </form>
     </DialogViewBody>
   );
