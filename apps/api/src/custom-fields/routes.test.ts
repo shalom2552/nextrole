@@ -144,6 +144,23 @@ test("a kind change converts every value in one change without touching updatedA
   expect((await inject("GET", "/api/custom-fields")).json()[0]).toMatchObject({ kind: "text" });
 });
 
+test("a salary field stores an amount and period in custom, and converts to and from a number", async () => {
+  const pay = await create("organizations", "Pay", { kind: "salary" });
+  const created = await inject("POST", "/api/entities/organizations", { name: "Acme", [pay.id]: { amount: 7000, period: "month" } });
+  expect(created.statusCode).toBe(200);
+  const { id } = created.json().data;
+  expect((await customOf(id)).custom).toEqual({ [pay.id]: { amount: 7000, period: "month" } });
+  expect((await inject("GET", `/api/entities/organizations/${id}`)).json().values[pay.id]).toEqual({ amount: 7000, period: "month" });
+  expect((await inject("PATCH", `/api/entities/organizations/${id}`, { [pay.id]: { amount: 7000, period: "week" } })).statusCode).toBe(400);
+
+  const preview = await inject("POST", `/api/custom-fields/${pay.id}/preview`, { kind: "number" });
+  expect(preview.json().lost).toEqual([{ id, title: "Acme", value: "per month" }]);
+  expect((await patchAsPreviewed(pay.id, { kind: "number" })).statusCode).toBe(200);
+  expect((await customOf(id)).custom).toEqual({ [pay.id]: 7000 });
+  expect((await patchAsPreviewed(pay.id, { kind: "salary" })).statusCode).toBe(200);
+  expect((await customOf(id)).custom).toEqual({ [pay.id]: { amount: 7000, period: "year" } });
+});
+
 test("a narrower number range drops values outside it", async () => {
   const score = await create("organizations", "Score", { kind: "number" });
   const low = await addOrganization("Low", { [score.id]: 2 });

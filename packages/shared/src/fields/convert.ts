@@ -1,5 +1,6 @@
 import { type CustomFieldDefinition, type CustomFieldSettings, customFieldOf, type ListChoice } from "./custom-fields.js";
 import { maxOptionNameLength } from "../option-lists/parse.js";
+import { parseSalary, type Salary, salaryText } from "./salary.js";
 import { datePattern, isEmptyValue, parseFieldValue } from "./values.js";
 
 export interface ConvertOption {
@@ -96,6 +97,10 @@ export function valueText(value: unknown, settings: CustomFieldSettings, options
     }
     case "relation":
       return relationTitles(value, options).join(", ");
+    case "salary": {
+      const salary = parseSalary("", value);
+      return salary.ok && salary.value ? salaryText(salary.value, "en-US") : "";
+    }
     default:
       return typeof value === "string" ? value : JSON.stringify(value);
   }
@@ -187,6 +192,9 @@ function convertRelation(
   return { value: ids[0] ?? null, lost: lost(ids.slice(1)) };
 }
 
+// A Number has no period, so a number turns into a salary per year, and a salary into its amount.
+const kept = (next: unknown, whole: () => string): Conversion => (next === undefined ? { value: null, lost: whole() } : { value: next, lost: null });
+
 // Converts one stored value from a field's current kind and settings to new ones.
 // `to` may name a list not made yet; `context.to` then holds the options it will start with.
 export function convertValue(value: unknown, from: CustomFieldSettings, to: CustomFieldSettings<ListChoice>, context: ConvertContext): Conversion {
@@ -195,6 +203,12 @@ export function convertValue(value: unknown, from: CustomFieldSettings, to: Cust
   if (from.kind === "relation" && to.kind === "relation") return convertRelation(value, from, to, context.from);
   if (to.kind === "relation") return { value: null, lost: whole() };
   if (to.kind === "list") return toList(value, from, to, context);
+  if (from.kind === "number" && to.kind === "salary") return kept(parsed(to, { amount: value, period: "year" }), whole);
+  if (from.kind === "salary" && to.kind === "number") {
+    const { amount, period } = value as Salary;
+    const next = kept(parsed(to, amount), whole);
+    return next.value === null || period === "year" ? next : { ...next, lost: whole().replace(/^\S+ /, "") };
+  }
   const sameShape = from.kind === to.kind && !(from.kind === "date" && to.kind === "date" && from.time !== to.time);
   const next = sameShape ? parsed(to, value) : fromText(whole(), to, context.timeZone);
   if (next === undefined) return { value: null, lost: whole() };

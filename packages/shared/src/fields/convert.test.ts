@@ -18,6 +18,7 @@ const otherSingle: CustomFieldSettings = { kind: "list", list: "organization-kin
 const relation: CustomFieldSettings = { kind: "relation", target: "contacts", several: false };
 const relations: CustomFieldSettings = { kind: "relation", target: "contacts", several: true };
 const orgRelation: CustomFieldSettings = { kind: "relation", target: "organizations", several: false };
+const salary: CustomFieldSettings = { kind: "salary" };
 
 const ada = { id: "c-ada", name: "Ada" };
 const grace = { id: "c-grace", name: "Grace" };
@@ -92,6 +93,15 @@ test.each([
   ["relations to the same count stay", [ada.id], relations, relations, kept([ada.id])],
   ["relation to another record type clears", ada.id, relation, orgRelation, lostAll("Ada")],
   ["several relations to another record type clear", [ada.id, grace.id], relations, orgRelation, lostAll("Ada, Grace")],
+  ["number to salary is per year", 165000, number, salary, kept({ amount: 165000, period: "year" })],
+  ["negative number to salary", -5, number, salary, lostAll("-5")],
+  ["yearly salary to number keeps the amount", { amount: 165000, period: "year" }, salary, number, kept(165000)],
+  ["monthly salary to number keeps the amount and reports the period lost", { amount: 7000, period: "month" }, salary, number, { value: 7000, lost: "per month" }],
+  ["salary to number out of range", { amount: 9, period: "year" }, salary, oneToFive, lostAll("9 per year")],
+  ["salary to text reads as the cell does", { amount: 165000, period: "year" }, salary, text, kept("165,000 per year")],
+  ["salary to date", { amount: 1, period: "year" }, salary, date, lostAll("1 per year")],
+  ["text to salary", "165000", text, salary, lostAll("165000")],
+  ["salary stays as is", { amount: 7000, period: "month" }, salary, salary, kept({ amount: 7000, period: "month" })],
   ["an empty value stays empty", null, text, number, kept(null)],
 ] as const)("%s", (_name, value, from, to, expected) => {
   expect(convertValue(value, from, to, context(from, to))).toEqual(expected);

@@ -30,6 +30,11 @@ export function parseSalary(label: string, input: unknown): ParseResult<Salary |
   return ok({ amount, period });
 }
 
+const salaryPeriodWords = (period: SalaryPeriod) => salaryPeriods.values.find((entry) => entry.value === period)?.label.toLowerCase() ?? "";
+
+// "165,000 per year"; `locales` left out reads in the runtime's own, which the api and web may not share.
+export const salaryText = ({ amount, period }: Salary, locales?: string) => `${amount.toLocaleString(locales)} ${salaryPeriodWords(period)}`;
+
 // What sorting and filtering compare: the amount over a year. Anything that is not a salary reads as empty.
 export function yearlySalary(value: unknown): number | null {
   const parsed = parseSalary("", value);

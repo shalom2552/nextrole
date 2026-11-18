@@ -82,6 +82,17 @@ test("picking a kind creates that kind", async () => {
   await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ label: "Headcount", kind: "number" })]));
 });
 
+test("Salary is a type to pick", async () => {
+  const sheet = await openNewSheet();
+
+  fireEvent.change(within(sheet).getByLabelText("Name"), { target: { value: "Pay" } });
+  fireEvent.click(within(sheet).getByRole("combobox", { name: "Type" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Salary" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: "Create field" }));
+
+  await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ label: "Pay", kind: "salary" })]));
+});
+
 test("a Select field defaults to a new list named after the field, made on save", async () => {
   const sheet = await openNewSheet();
 

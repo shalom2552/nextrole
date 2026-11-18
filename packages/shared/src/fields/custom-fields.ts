@@ -16,6 +16,7 @@ export const customFieldKinds = [
   "phone",
   "list",
   "relation",
+  "salary",
 ] as const;
 
 export type CustomFieldKind = (typeof customFieldKinds)[number];
@@ -32,6 +33,7 @@ export const customFieldKindLabels: Record<CustomFieldKind, string> = {
   phone: "Phone",
   list: "Select",
   relation: "Relation",
+  salary: "Salary",
 };
 
 export const customFieldSettingLabels = {
@@ -58,7 +60,7 @@ export function isNewList(list: ListChoice): list is NewList {
 }
 
 export type CustomFieldSettings<List extends ListChoice = OptionListRef> =
-  | { kind: "text" | "longText" | "checkbox" | "url" | "email" | "phone" }
+  | { kind: "text" | "longText" | "checkbox" | "url" | "email" | "phone" | "salary" }
   | { kind: "number"; min: number | null; max: number | null }
   | { kind: "date"; time: boolean }
   | { kind: "list"; list: List; several: boolean }
@@ -91,6 +93,7 @@ const settingKeys: { readonly [K in CustomFieldKind]: readonly string[] } = {
   url: [],
   email: [],
   phone: [],
+  salary: [],
   number: ["min", "max"],
   date: ["time"],
   list: ["list", "several"],

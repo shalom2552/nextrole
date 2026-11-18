@@ -194,6 +194,19 @@ test("a resolved type validates custom values by id, with their range", () => {
   });
 });
 
+test("a salary field has no settings and resolves to the salary kind, parsed as a built-in salary is", () => {
+  expect(create({ label: "Pay", kind: "salary" })).toEqual({ ok: true, value: { label: "Pay", showInTable: false, kind: "salary" } });
+  expect(create({ label: "Pay", kind: "salary", min: 1 })).toMatchObject({ ok: false, errors: { min: "Unknown setting: min." } });
+  const pay = field(3, { label: "Pay", kind: "salary" });
+  const resolved = resolveEntityType(organizationType, [pay]);
+  expect(resolved.fields.at(-1)).toMatchObject({ key: pay.id, label: "Pay", kind: "salary" });
+  expect(parseEntityValues(resolved, { [pay.id]: { amount: 165000, period: "year" } }, "update")).toEqual({
+    ok: true,
+    value: { [pay.id]: { amount: 165000, period: "year" } },
+  });
+  expect(parseEntityValues(resolved, { [pay.id]: { amount: 1, period: "week" } }, "update")).toMatchObject({ ok: false });
+});
+
 test("a NUL in a field name is dropped", () => {
   expect(create({ label: `Work${String.fromCharCode(0)} mode`, kind: "text" })).toMatchObject({ ok: true, value: { label: "Work mode" } });
 });
