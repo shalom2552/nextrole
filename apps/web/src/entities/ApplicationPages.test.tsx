@@ -228,12 +228,14 @@ test("an Organization's page lists its own Applications with role and Stage, and
   await waitFor(() => expect(organizationPicker().textContent).toBe("Acme"));
 });
 
-test("a record's more menu sits in the page bar beside its title, on a phone too", async () => {
+test("a record's more menu sits on its name's line, not in the page bar, on a phone too", async () => {
   window.innerWidth = 360;
   await openAddress(`/organizations/${acme.id}`);
 
   const bar = (await screen.findByRole("heading", { level: 1, name: "Acme" })).closest("header") as HTMLElement;
-  fireEvent.pointerDown(within(bar).getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false });
+  expect(within(bar).queryByRole("button", { name: "More actions" })).toBeNull();
+  const nameLine = document.querySelector("[data-slot=record-name]")?.parentElement as HTMLElement;
+  fireEvent.pointerDown(within(nameLine).getByRole("button", { name: "More actions" }), { button: 0, ctrlKey: false });
   expect(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Delete organization" })).toBeDefined();
 });
 

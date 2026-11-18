@@ -86,7 +86,7 @@ function RecordPage({ type, icon, record, current, action, cards, related }: Rec
       icon={icon}
       title={entityTitle(type, record)}
       values={record.values}
-      actions={[...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
+      menu={[...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
       fieldsPath={fieldsPagePath(type.slug)}
       headerAction={action?.(record)}
       onSave={save}

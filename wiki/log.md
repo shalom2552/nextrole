@@ -171,3 +171,6 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-17] work | Record pages polish F1
 - ui: `recordName` names an Application everywhere, typed facts read as choices, picked names and Details values wrap, empty panel sections, notes box, one focus ring; index Open: dropped the stale Stages count clause.
+
+## [2026-11-18] work | Record menu moves to the name line
+- ui: the more menu left the page bar for the right end of the name's line; reverses the 2026-11-17 bar rule.

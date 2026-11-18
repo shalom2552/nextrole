@@ -85,11 +85,21 @@ test("a panel section is a region named by its title, with its control beside it
   expect(within(section).getByText("No organizations yet.")).toBeDefined();
 });
 
-test("the header's own action comes after the name and facts, before the notes", () => {
-  render(<RecordLayout icon={Building2} name={<p>Name</p>} facts={<p>Fact</p>} action={<button type="button">New application</button>} notes={<p>Notes</p>} />);
+test("the menu and the header's own action sit with the name, before the facts and notes", () => {
+  render(
+    <RecordLayout
+      icon={Building2}
+      name={<p>Name</p>}
+      facts={<p>Fact</p>}
+      action={<button type="button">New application</button>}
+      menu={<button type="button">More actions</button>}
+      notes={<p>Notes</p>}
+    />,
+  );
 
   const order = [...document.querySelectorAll("p, button")].map((part) => part.textContent);
-  expect(order).toEqual(["Name", "Fact", "New application", "Notes"]);
+  expect(order).toEqual(["Name", "New application", "More actions", "Fact", "Notes"]);
+  expect(document.querySelector("[data-slot=record-facts]")?.parentElement).toBe(document.querySelector("[data-slot=record-name]")?.parentElement);
 });
 
 test("a typed fact is marked so a dot parts it from the typed fact before; a choice is not", () => {

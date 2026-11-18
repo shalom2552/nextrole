@@ -2,7 +2,7 @@ import type { EntityRecord, EntityType, EntityValues, FieldDefinition } from "@n
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Action } from "../components/Actions";
+import { type Action, Actions } from "../components/Actions";
 import { Page } from "../components/Page";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../components/RecordLayout";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
@@ -17,7 +17,8 @@ interface EntityRecordViewProps {
   icon: LucideIcon;
   title: string;
   values: EntityValues;
-  actions: readonly Action[];
+  actions?: readonly Action[];
+  menu?: readonly Action[];
   fieldsPath?: string;
   onSave: SaveField;
   errors?: Partial<Record<string, string>>;
@@ -86,6 +87,7 @@ export function EntityRecordView({
   title,
   values,
   actions,
+  menu,
   fieldsPath,
   onSave,
   errors = {},
@@ -158,6 +160,7 @@ export function EntityRecordView({
         name={fact(name, namePlaceholder)}
         facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
         action={headerAction}
+        menu={menu && <Actions actions={menu} />}
         notes={notes && inline(notes, notes.placeholder ?? notes.label)}
       />
       {children}

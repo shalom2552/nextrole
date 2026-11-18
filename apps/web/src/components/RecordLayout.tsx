@@ -11,15 +11,18 @@ interface RecordLayoutProps {
   name: ReactNode;
   facts?: ReactNode;
   action?: ReactNode;
+  // The record's more menu, at the right end of the name's line.
+  menu?: ReactNode;
   notes?: ReactNode;
   children?: ReactNode;
 }
 
-// The record's actions go in the page bar (`Page` `actions`), as the design shows, so the name keeps the header's width.
-export function RecordLayout({ icon: Icon, initials, name, facts, action, notes, children }: RecordLayoutProps) {
+// The menu is a fixed-size cell beside the name, not beside the column, so the facts keep the full width under it. The
+// type's own action sits left of the menu from `md`; on a phone it takes its own line under the facts.
+export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, notes, children }: RecordLayoutProps) {
   return (
     <div className="flex min-w-0 flex-col gap-cards">
-      <div className="flex min-w-0 flex-wrap items-start gap-x-tile-gap gap-y-header-action">
+      <div className="flex min-w-0 items-start gap-x-tile-gap">
         {initials ? (
           <span aria-hidden className="flex size-tile shrink-0 items-center justify-center rounded-full bg-primary-tint text-page-title text-primary-ink">
             {initials}
@@ -29,15 +32,18 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, notes,
             <Icon className="size-tile-icon" />
           </span>
         )}
-        <div className="flex min-w-0 flex-1 flex-col gap-record-facts">
-          <div data-slot="record-name">{name}</div>
+        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-buttons gap-y-record-facts md:grid-cols-[minmax(0,1fr)_auto_auto]">
+          <div data-slot="record-name" className="col-start-1 row-start-1 min-w-0">
+            {name}
+          </div>
+          {action && <div className="col-span-full row-start-3 pt-header-action md:col-span-1 md:col-start-2 md:row-start-1 md:pt-0">{action}</div>}
+          {menu && <div className="col-start-2 row-start-1 md:col-start-3">{menu}</div>}
           {facts && (
-            <div data-slot="record-facts" className="flex flex-wrap items-start gap-x-fact-gap max-md:items-center">
+            <div data-slot="record-facts" className="col-span-full row-start-2 flex flex-wrap items-start gap-x-fact-gap max-md:items-center">
               {facts}
             </div>
           )}
         </div>
-        {action && <div className="flex shrink-0 max-md:basis-full">{action}</div>}
       </div>
       {notes}
       {children}
