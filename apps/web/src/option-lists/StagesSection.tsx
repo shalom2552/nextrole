@@ -1,18 +1,14 @@
-import { applicationType, copy, count as countOf, list, stageCategories, stagesList } from "@nextrole/shared";
+import { applicationType, copy, count as countOf, stagesList } from "@nextrole/shared";
 import { useMemo } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { loadFailure } from "../api/query-client";
 import { LoadError } from "../components/LoadError";
 import { PageSection } from "../components/Page";
 import { useEntityList } from "../entities/api";
+import { listDescription } from "./api";
 import { entityIcon } from "../entities/look";
 import { OptionListEditor } from "./OptionListEditor";
 import type { OptionReadout } from "./OptionListRows";
-
-const categories = list(
-  stageCategories.values.map((category) => copy.optionLists.fixed.stageCategories.sentence[category.value]),
-  "or",
-);
 
 const { labels } = applicationType;
 
@@ -49,7 +45,7 @@ export function StagesSection() {
   };
 
   return (
-    <PageSection id="stages" title={copy.optionLists.stages.title} description={copy.optionLists.stages.description(categories)}>
+    <PageSection id="stages" title={copy.optionLists.stages.title} description={listDescription(stagesList)}>
       <OptionListEditor definition={stagesList} readout={readout} addLabel={copy.optionLists.stages.addLabel}>
         {failure && (
           <LoadError inline title={copy.common.loadError(labels.title.many)} error={failure} onRetry={() => void applications.refetch()} className="px-card pb-option-add-y" />

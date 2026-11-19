@@ -8,7 +8,7 @@ import { IconMark } from "../components/IconMark";
 import { LinkRows } from "../components/LinkRows";
 import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
-import { useDeleteList, useListDefinition } from "./api";
+import { listDescription, useDeleteList, useListDefinition } from "./api";
 import { ListTitleField } from "./ListEditView";
 import { OptionsGroup } from "./OptionListEditor";
 import { listUsage } from "./usage";
@@ -39,7 +39,7 @@ export function ListSheet({ listRef, onClose }: ListSheetProps) {
       onOpenChange={(open) => !open && onClose()}
       title={definition.title || copy.optionLists.sheet.fallbackTitle}
       heading={current && !builtIn ? <ListTitleField listRef={current} /> : undefined}
-      description={builtIn ? definition.hint : copy.optionLists.sheet.description}
+      description={listDescription(definition)}
       autoFocus={false}
       titleIcon={builtIn ? <IconMark label={copy.optionLists.sheet.builtInLabel} icon={LockIcon} /> : undefined}
     >

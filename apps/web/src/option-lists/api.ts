@@ -1,6 +1,7 @@
 import {
   copy,
   isBuiltInList,
+  list,
   type Option,
   type OptionListDefinition,
   type OptionListRef,
@@ -9,6 +10,8 @@ import {
   optionListDefinition,
   optionLists,
   paletteList,
+  stageCategories,
+  stagesList,
   type UserOptionList,
   type UserOptionListDraft,
   type UserOptionListPatch,
@@ -24,6 +27,17 @@ import { userListsKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
 
 const optionListsKey = ["option-lists"];
+
+const stageCategoryWords = list(
+  stageCategories.values.map((category) => copy.optionLists.fixed.stageCategories.sentence[category.value]),
+  "or",
+);
+
+// One description per list, the same wherever it opens: its section, its sheet, or a picker's Edit List.
+export function listDescription(definition: OptionListDefinition): string | undefined {
+  if (definition.slug === stagesList.slug) return copy.optionLists.stages.description(stageCategoryWords);
+  return isBuiltInList(definition.slug) ? definition.hint : copy.optionLists.sheet.description;
+}
 
 function listPath(definition: OptionListDefinition): string {
   return `/api/option-lists/${definition.slug}`;

@@ -6,7 +6,7 @@ import { inputName, nativeInput } from "../components/native-input";
 import { SettingRow } from "../components/SettingRow";
 import { useDialogStack } from "../components/ResponsiveDialog";
 import { ListEditView, ListTitleField } from "../option-lists/ListEditView";
-import { useListTitle } from "../option-lists/api";
+import { listDescription, useListDefinition, useListTitle } from "../option-lists/api";
 import type { CustomFieldListing } from "./api";
 import { LinksToRow } from "./KindFields";
 import { ListPicker } from "./ListPicker";
@@ -86,6 +86,7 @@ function ListRows({ field, onSetting }: { field: CustomFieldListing & { kind: "l
   const id = useId();
   const stack = useDialogStack();
   const listTitle = useListTitle();
+  const listDefinition = useListDefinition(field.list);
   return (
     <>
       <SettingRow label={customFieldSettingLabels.list} htmlFor={id}>
@@ -101,6 +102,7 @@ function ListRows({ field, onSetting }: { field: CustomFieldListing & { kind: "l
                   onSelect: () =>
                     stack.push({
                       title: listTitle(field.list),
+                      description: listDescription(listDefinition),
                       heading: isBuiltInList(field.list) ? undefined : <ListTitleField listRef={field.list} />,
                       content: <ListEditView listRef={field.list} />,
                     }),

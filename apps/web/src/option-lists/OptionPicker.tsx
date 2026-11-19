@@ -24,7 +24,7 @@ import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurfac
 import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { loadFailure } from "../api/query-client";
-import { optionsNotLoaded, useAddOption, useOptionList } from "./api";
+import { listDescription, optionsNotLoaded, useAddOption, useOptionList } from "./api";
 import { useOptionHex } from "./colors";
 import { ColorDot } from "./OptionBadge";
 import { OptionListDialogView } from "./OptionListEditor";
@@ -86,7 +86,7 @@ export function OptionPicker(props: OptionPickerProps) {
   // Inside a dialog, the editor is pushed on top of the form, which keeps its draft; elsewhere it opens in its own.
   function openEditor() {
     setOpen(false);
-    if (stack) stack.push({ title: definition.title, content: <OptionListDialogView definition={definition} /> });
+    if (stack) stack.push({ title: definition.title, description: listDescription(definition), content: <OptionListDialogView definition={definition} /> });
     else setEditing(true);
   }
 
@@ -111,7 +111,7 @@ export function OptionPicker(props: OptionPickerProps) {
         {menu}
       </PickerSurface>
       {!stack && !sheet && (
-        <ResponsiveDialog open={editing} onOpenChange={setEditing} title={definition.title}>
+        <ResponsiveDialog open={editing} onOpenChange={setEditing} title={definition.title} description={listDescription(definition)}>
           <OptionListDialogView definition={definition} />
         </ResponsiveDialog>
       )}
@@ -195,7 +195,7 @@ function PickerMenu(props: PickerMenuProps) {
 
   function edit() {
     if (onEdit) onEdit();
-    else stack?.push({ title: definition.title, content: <OptionListDialogView definition={definition} /> });
+    else stack?.push({ title: definition.title, description: listDescription(definition), content: <OptionListDialogView definition={definition} /> });
   }
 
   return (
