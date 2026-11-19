@@ -9,12 +9,14 @@ import { chromium, devices } from "playwright";
 
 const [size, out, only = ""] = process.argv.slice(2);
 const BASE = "http://nextrole-perf-web:5174";
-const RUNS = 5;
+// Fewer runs (PERF_RUNS) only where a size makes 5 too slow; the report says how many each median took.
+const RUNS = Number(process.env.PERF_RUNS || 5);
 const desktop = only === "desktop";
 const profile = desktop
   ? { viewport: { width: 1440, height: 900 } }
   : { viewport: { width: 412, height: 915 }, deviceScaleFactor: devices["Pixel 7"].deviceScaleFactor, isMobile: true, hasTouch: true, userAgent: devices["Pixel 7"].userAgent };
-const throttling = desktop ? null : { cpu: 6, latency: 150, down: (1.6 * 1e6) / 8, up: (750 * 1e3) / 8 };
+// PERF_THROTTLE=0 keeps the phone layout (flows need it) without throttling, for request counts only.
+const throttling = desktop || process.env.PERF_THROTTLE === "0" ? null : { cpu: 6, latency: 150, down: (1.6 * 1e6) / 8, up: (750 * 1e3) / 8 };
 
 // Runs in every page before its own scripts. A screen is ready when its real content is on screen: rows, a record with
 // its details, a config page, and no skeleton or busy control left anywhere in it.
@@ -46,7 +48,12 @@ function instrument() {
   const check = () => {
     if (perf.readyAt === null && perf.ready()) {
       perf.readyAt = -1;
-      requestAnimationFrame(() => (perf.readyAt = performance.now()));
+      // The DOM is counted in the ready frame: a dev page can reload itself after ready (new dependencies optimized, a
+      // service worker update), and a later count read the next document's shell (76 elements on full lists).
+      requestAnimationFrame(() => {
+        perf.readyAt = performance.now();
+        perf.readyDom = document.getElementsByTagName("*").length;
+      });
     }
     const flow = perf.flow;
     if (flow && flow.t0 !== null && flow.doneAt === null && !flow.pending && flow.done()) {
@@ -191,24 +198,28 @@ async function watchNetwork(context, page) {
   return net;
 }
 
+// A screen that never gets ready fails its sample after this long (PERF_READY_MS, default 3 minutes).
+const readyLimit = Number(process.env.PERF_READY_MS || 180000);
+
 async function loadScreen(session, path) {
   const { page, net } = session;
   net.reset();
   await page.goto(BASE + path, { waitUntil: "commit" });
-  await page.waitForFunction(() => window.__perf?.readyAt > 0, null, { timeout: 180000, polling: 100 });
+  const origin = await (await page.waitForFunction(() => window.__perf?.readyAt > 0 && performance.timeOrigin, null, { timeout: readyLimit, polling: 100 })).jsonValue();
   await net.idle();
-  const perf = await page.evaluate(() => {
+  const perf = await page.evaluate((origin) => {
     const p = window.__perf;
+    if (performance.timeOrigin !== origin) throw new Error("the page reloaded itself after ready");
     const before = p.longtasks.filter((t) => t.start < p.readyAt);
     return {
       readyMs: p.readyAt,
       longTaskMs: before.reduce((t, x) => t + x.duration, 0),
       blockingMs: before.reduce((t, x) => t + Math.max(0, x.duration - 50), 0),
-      domNodes: document.getElementsByTagName("*").length,
+      domNodes: p.readyDom,
       // When each api read started and ended, so chains (a read that waits for another) show.
       apiTimeline: p.fetches.filter((f) => f.url.includes("/api/")).map((f) => `${Math.round(f.start)}-${Math.round(f.end ?? -1)} ${f.method} ${f.url.replace(location.origin, "")}`),
     };
-  });
+  }, origin);
   return { ...perf, ...net.summary() };
 }
 
@@ -262,23 +273,32 @@ async function screens() {
   ];
 }
 
-const results = { measure: "web", size, profile: desktop ? "desktop 1440x900, no throttling" : "phone 412x915, CPU 6x, Slow 4G", base: BASE, runs: RUNS, screens: [], flows: [], errors: [] };
+const results = { measure: "web", size, profile: desktop ? "desktop 1440x900, no throttling" : throttling ? "phone 412x915, CPU 6x, Slow 4G" : "phone 412x915, no throttling", base: BASE, runs: RUNS, screens: [], flows: [], errors: [] };
 const load = () => readFileSync("/proc/loadavg", "utf8").trim();
 results.loadAtStart = load();
 const mode = (await (await fetch(`${BASE}/`)).text()).includes("/@vite/client") ? "dev" : "prod";
 results.build = mode;
-const want = (label) => ["", "desktop", "screens", "flows"].includes(only) || label.includes(only.replace(/^flows:/, ""));
+// Several filters may be given comma-separated: "flows:<name part>" picks flows, any other a screen ("=<label>" exactly).
+const filters = only.split(",");
+const flowFilters = filters.filter((f) => f.startsWith("flows")).map((f) => f.replace(/^flows:?/, ""));
+const screenFilters = filters.filter((f) => !f.startsWith("flows"));
+const screensWanted = only === "" || screenFilters.length > 0;
+const flowsWanted = only === "" || flowFilters.length > 0;
+const matches = (label, list) => list.some((f) => ["", "desktop", "screens"].includes(f) || (f.startsWith("=") ? label === f.slice(1) : label.includes(f)));
+const want = (label) => only === "" || matches(label, flowFilters);
+const wantScreen = (label) => only === "" || matches(label, screenFilters);
 
 // Cold loads (a fresh profile each) for every screen on a production build. On the dev server every screen loads the
 // same module graph (no route is split off), about 2 minutes each under the profile, so dev cold loads cover the
 // startup screen, a list and a record only.
 const coldInDev = ["/ (startup, Dashboard)", "/applications", "/applications/:id"];
-if (!only.startsWith("flows")) {
-  const all = (await screens()).filter((screen) => want(screen.label ?? screen.path));
+if (screensWanted) {
+  const all = (await screens()).filter((screen) => wantScreen(screen.label ?? screen.path));
   const cold = new Map();
   for (const screen of all) {
     const label = screen.label ?? screen.path;
     if (mode === "dev" && !desktop && !coldInDev.includes(label)) continue;
+    if (process.env.PERF_COLD === "0") continue;
     const samples = [];
     for (let i = 0; i < RUNS; i++) {
       await quiet();
@@ -376,11 +396,11 @@ async function flow(session, name, { setup, act, done, watch, runs = RUNS, settl
 
 async function goto(session, path) {
   await session.page.goto(BASE + path, { waitUntil: "commit" });
-  await session.page.waitForFunction(() => window.__perf?.readyAt > 0, null, { timeout: 180000, polling: 100 });
+  await session.page.waitForFunction(() => window.__perf?.readyAt > 0, null, { timeout: readyLimit, polling: 100 });
   await session.net.idle(500);
 }
 
-if (only === "" || only.startsWith("flows")) {
+if (flowsWanted) {
   const session = await open();
   const { page } = session;
   const tap = (locator) => locator.click();

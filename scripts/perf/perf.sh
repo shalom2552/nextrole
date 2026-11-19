@@ -86,7 +86,7 @@ case "${1:-}" in
     out=$(abs "$3")
     wait_idle
     # shellcheck disable=SC2046
-    flock "$lock" docker compose run --rm --no-deps $(out_mount "$out") -e PERF_MAX_LOAD browser node scripts/perf/web.mjs "$2" "$out" "${4:-}"
+    flock "$lock" docker compose run --rm --no-deps $(out_mount "$out") -e PERF_MAX_LOAD -e PERF_READY_MS -e PERF_RUNS -e PERF_COLD -e PERF_THROTTLE browser node scripts/perf/web.mjs "$2" "$out" "${4:-}"
     ;;
   bundle)
     out=$(abs "$2")
