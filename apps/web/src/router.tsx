@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { createRootRoute, createRoute, createRouter, type RouterHistory, redirect } from "@tanstack/react-router";
 import { installLayers } from "./components/history-layers";
 import { installTrail } from "./components/history-trail";
@@ -20,8 +21,8 @@ interface AppRouterOptions {
 export function createAppRouter({ entityNav = defaultEntityNav, entityPages = defaultEntityPages, history }: AppRouterOptions = {}) {
   const nav: Nav = {
     sections: [
-      { label: "Workspace", items: workspacePages },
-      { label: "Collections", items: entityNav },
+      { label: copy.app.nav.workspace, items: workspacePages },
+      { label: copy.app.nav.collections, items: entityNav },
     ],
     footer: footerPages,
   };

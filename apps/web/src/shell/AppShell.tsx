@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { BriefcaseBusinessIcon } from "lucide-react";
 import { type CSSProperties, useId, useRef, useState } from "react";
@@ -67,7 +68,7 @@ export function AppShell({ nav }: AppShellProps) {
           className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-inset focus-visible:left-inset focus-visible:z-50"
           onClick={() => (content.current?.querySelector<HTMLElement>(mainColumnSelector) ?? content.current)?.focus()}
         >
-          Skip to content
+          {copy.app.nav.skipToContent}
         </Button>
         {level !== "phone" && (
           <Sidebar variant="inset" collapsible="icon" className="data-[side=left]:left-safe-left p-0 group-data-[collapsible=icon]:w-sidebar-icon">

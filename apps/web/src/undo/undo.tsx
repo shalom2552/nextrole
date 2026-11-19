@@ -1,4 +1,4 @@
-import { type ChangeSummary, moveLabel, type Written } from "@nextrole/shared";
+import { type ChangeSummary, copy, moveLabel, type Written } from "@nextrole/shared";
 import { type QueryClient, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { type ExternalToast, toast } from "sonner";
@@ -115,7 +115,7 @@ function useUndo() {
       showToast("undone" in moved ? moveLabel.undone(moved.undone.label) : moveLabel.redone(moved.redone.label));
       await refetchAfterMove(queryClient);
     },
-    onError: (error) => showErrorToast(error, "Couldn't undo."),
+    onError: (error) => showErrorToast(error, copy.app.undo.error),
   });
 }
 
@@ -178,7 +178,7 @@ export function useUndoableMutation<Data, Variables>({
                       undo.mutate({ kind: "change", id: change.id });
                     }}
                   >
-                    Undo
+                    {copy.app.undo.button}
                   </Button>
                 ),
                 duration: undoToastDuration,

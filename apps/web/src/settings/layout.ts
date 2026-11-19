@@ -1,4 +1,4 @@
-import type { SettingKey } from "@nextrole/shared";
+import { copy, type SettingKey } from "@nextrole/shared";
 import { type LucideIcon, SettingsIcon } from "lucide-react";
 
 export interface SettingsGroupLayout {
@@ -19,11 +19,11 @@ export interface SettingsSectionLayout {
 export const settingsLayout: readonly [SettingsSectionLayout, ...SettingsSectionLayout[]] = [
   {
     id: "general",
-    title: "General",
+    title: copy.app.settings.general,
     icon: SettingsIcon,
     groups: [
-      { title: "Appearance", keys: ["accentColor", "reduceMotion"] },
-      { title: "Pipeline", keys: ["stageGraceMinutes"] },
+      { title: copy.app.settings.appearance, keys: ["accentColor", "reduceMotion"] },
+      { title: copy.app.settings.pipeline, keys: ["stageGraceMinutes"] },
     ],
   },
 ];

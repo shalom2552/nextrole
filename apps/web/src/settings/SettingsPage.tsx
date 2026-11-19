@@ -1,4 +1,4 @@
-import { settingDefinitions } from "@nextrole/shared";
+import { copy, settingDefinitions } from "@nextrole/shared";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Page, PageSection } from "../components/Page";
 import { RowGroup } from "../components/RowGroup";
@@ -14,7 +14,7 @@ export function settingsSectionPath(section: SettingsSectionLayout): string {
 }
 
 const settingsNav = {
-  label: "Settings sections",
+  label: copy.app.settings.sectionsLabel,
   items: settingsLayout.map((section) => ({ label: section.title, icon: section.icon, to: settingsSectionPath(section) })),
 };
 
@@ -23,9 +23,9 @@ export function SettingsPage({ section }: { section: SettingsSectionLayout }) {
   const update = useUpdateSettings();
 
   return (
-    <Page title="Settings" layout="config" nav={settingsNav}>
+    <Page title={copy.app.settings.title} layout="config" nav={settingsNav}>
       <PageSection id={section.id} title={section.title} description={section.description}>
-        <Loaded query={settings} title="Couldn't load settings" loading={<Skeleton className="h-loading-card" />}>
+        <Loaded query={settings} title={copy.app.settings.loadError} loading={<Skeleton className="h-loading-card" />}>
           {(values) =>
             section.groups.map((group, index) => (
               <RowGroup key={group.title ?? index} title={group.title}>
