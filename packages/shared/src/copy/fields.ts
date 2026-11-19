@@ -87,7 +87,7 @@ export const fields = {
 
   salary: {
     amountAndPeriod: (label: string) => `${label} must be an amount and a period.`,
-    // `words` are the period names, lowercased by the caller (they are a fixed list's labels), joined with "or".
+    // `words` are the period names in running text, joined with "or".
     period: (label: string, words: string) => `${label} must be ${words}.`,
   },
 
@@ -105,7 +105,7 @@ export const fields = {
     saveLabel: common.save,
     changeTypeLabel: `Change ${terms.fieldType.title.one}`,
     // The count is in the view's body.
-    changeAndClear: (_cleared: number) => "Change",
+    changeAndClear: "Change",
     newType: `New ${terms.fieldType.title.one}`,
     checking: "Checking…",
     checkError: `Couldn’t Check ${value.title.many}`,
@@ -123,8 +123,6 @@ export const fields = {
     fallbackTitle: field.title.one,
     builtInLabel: terms.builtIn.title,
     builtInField: `${terms.builtIn.title} ${field.title.one}`,
-    // Retired: the icon's tooltip is `builtInField`, and what it meant is `builtInDescription`.
-    builtInTooltip: `${terms.builtIn.title} ${field.title.one}`,
     // A custom field's sheet: `type` is the record type it belongs to.
     description: (type: Noun) => `Changes apply to every ${type.sentence.one}.`,
     builtInDescription: `A ${terms.builtIn.sentence} ${field.sentence.one} can’t be changed or deleted.`,
@@ -147,5 +145,5 @@ export const fields = {
     create: common.add,
   },
 
-  deleteError: `Couldn’t delete the ${field.sentence.one}.`,
+  deleteError: (label: string) => `Couldn’t delete ${quote(label)}.`,
 } as const;

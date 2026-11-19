@@ -62,7 +62,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
   const lost = preview.data ?? [];
   const count = lost.length;
   const ready = preview.isSuccess && !save.isPending;
-  const confirmLabel = fixed ? (count > 0 ? copy.fields.convert.changeAndClear(count) : copy.fields.convert.saveLabel) : count > 0 ? copy.fields.convert.changeAndClear(count) : copy.fields.convert.changeTypeLabel;
+  const confirmLabel = fixed ? (count > 0 ? copy.fields.convert.changeAndClear : copy.fields.convert.saveLabel) : count > 0 ? copy.fields.convert.changeAndClear : copy.fields.convert.changeTypeLabel;
 
   async function confirm() {
     if (!patch) return;
@@ -141,16 +141,19 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
           <p className="text-body">{kind === "list" && list && isNewList(list) && field.filled > 0 ? copy.fields.convert.becomeOptions : copy.fields.convert.nothingLost}</p>
         )}
         {preview.isSuccess && count > 0 && (
-          <RowGroup title={copy.fields.convert.clearedTitle(count)}>
-            <ul aria-label={copy.fields.convert.clearedLabel}>
-              {lost.map((loss) => (
-                <CardRow key={loss.id} as="li" className="justify-between text-body">
-                  <span className="min-w-0 truncate">{loss.title}</span>
-                  <span className="min-w-0 truncate text-muted-foreground">{loss.value}</span>
-                </CardRow>
-              ))}
-            </ul>
-          </RowGroup>
+          <>
+            <p className="text-body">{copy.fields.convert.clearedTitle(count)}</p>
+            <RowGroup>
+              <ul aria-label={copy.fields.convert.clearedLabel}>
+                {lost.map((loss) => (
+                  <CardRow key={loss.id} as="li" className="justify-between text-body">
+                    <span className="min-w-0 truncate">{loss.title}</span>
+                    <span className="min-w-0 truncate text-muted-foreground">{loss.value}</span>
+                  </CardRow>
+                ))}
+              </ul>
+            </RowGroup>
+          </>
         )}
         {failure && <ErrorText>{failure}</ErrorText>}
       </div>

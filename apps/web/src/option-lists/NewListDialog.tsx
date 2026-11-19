@@ -21,7 +21,7 @@ interface NewListDialogProps {
 
 export function NewListDialog({ open, onClose, onCreated, initialName }: NewListDialogProps) {
   return (
-    <ResponsiveDialog open={open} onOpenChange={(next) => !next && onClose()} title={text.title}>
+    <ResponsiveDialog open={open} onOpenChange={(next) => !next && onClose()} title={text.title} description={text.description}>
       <NewListView onCreated={onCreated} initialName={initialName} />
     </ResponsiveDialog>
   );

@@ -6,7 +6,6 @@ import { useAllCustomFields } from "../custom-fields/api";
 import { CardRow } from "../components/CardRow";
 import { IconMark } from "../components/IconMark";
 import { LinkRows } from "../components/LinkRows";
-import { SectionDescription } from "../components/Page";
 import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
 import { useDeleteList, useListDefinition } from "./api";
@@ -40,6 +39,7 @@ export function ListSheet({ listRef, onClose }: ListSheetProps) {
       onOpenChange={(open) => !open && onClose()}
       title={definition.title || copy.optionLists.sheet.fallbackTitle}
       heading={current && !builtIn ? <ListTitleField listRef={current} /> : undefined}
+      description={builtIn ? definition.hint : copy.optionLists.sheet.description}
       autoFocus={false}
       titleIcon={builtIn ? <IconMark label={copy.optionLists.sheet.builtInLabel} icon={LockIcon} /> : undefined}
     >
@@ -77,7 +77,6 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
   return (
     <DialogViewBody footer={footer} note={refusal && <ErrorText>{refusal}</ErrorText>}>
       <div className="flex flex-col gap-cards">
-        {definition.hint && <SectionDescription>{definition.hint}</SectionDescription>}
         <OptionsGroup draft={draft} />
         <RowGroup title={copy.optionLists.sheet.usedByTitle}>
           <Loaded

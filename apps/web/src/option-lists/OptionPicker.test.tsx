@@ -268,7 +268,7 @@ test("a single picker offers None first, checked while nothing is chosen, and ch
   fireEvent.click(within(list).getByRole("option", { name: copy.common.none }));
 
   expect(screen.queryByRole("listbox")).toBeNull();
-  expect(screen.getByRole("combobox", { name: "Work mode" }).textContent).toBe(copy.optionLists.picker.placeholder("work mode"));
+  expect(screen.getByRole("combobox", { name: "Work mode" }).textContent).toBe(copy.common.none);
 });
 
 test("None hides while a search has text", async () => {
@@ -413,5 +413,5 @@ test("a set value never reads as empty while its list loads or after it failed",
   act(() => answer(Response.json({ message: copy.common.unexpectedError }, { status: 500 })));
   await waitFor(() => expect(trigger.getAttribute("aria-busy")).toBeNull());
   expect(trigger.textContent).not.toBe("");
-  expect(trigger.textContent).not.toContain(copy.optionLists.picker.placeholder("work mode"));
+  expect(trigger.textContent).not.toContain(copy.common.none);
 });

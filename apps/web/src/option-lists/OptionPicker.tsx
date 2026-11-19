@@ -62,7 +62,7 @@ interface MultiPickerProps extends PickerBase {
 type OptionPickerProps = SinglePickerProps | MultiPickerProps;
 
 export function OptionPicker(props: OptionPickerProps) {
-  const { definition, label, placeholder = text.placeholder(props.label.toLowerCase()), id, describedBy, className } = props;
+  const { definition, label, placeholder = copy.common.none, id, describedBy, className } = props;
   const list = useOptionList(definition);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -189,7 +189,7 @@ function PickerMenu(props: PickerMenuProps) {
       setSearch("");
       choose(data.id);
     } catch (failure) {
-      showErrorToast(failure, text.addError);
+      showErrorToast(failure, text.addError(typed));
     }
   }
 

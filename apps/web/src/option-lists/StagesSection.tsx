@@ -10,7 +10,7 @@ import { OptionListEditor } from "./OptionListEditor";
 import type { OptionReadout } from "./OptionListRows";
 
 const categories = list(
-  stageCategories.values.map((category) => category.label.toLowerCase()),
+  stageCategories.values.map((category) => copy.optionLists.fixed.stageCategories.sentence[category.value]),
   "or",
 );
 
@@ -52,7 +52,7 @@ export function StagesSection() {
     <PageSection id="stages" title={copy.optionLists.stages.title} description={copy.optionLists.stages.description(categories)}>
       <OptionListEditor definition={stagesList} readout={readout} addLabel={copy.optionLists.stages.addLabel}>
         {failure && (
-          <LoadError inline title={copy.common.loadError(labels.sentence.many)} error={failure} onRetry={() => void applications.refetch()} className="px-card pb-option-add-y" />
+          <LoadError inline title={copy.common.loadError(labels.title.many)} error={failure} onRetry={() => void applications.refetch()} className="px-card pb-option-add-y" />
         )}
       </OptionListEditor>
     </PageSection>

@@ -59,6 +59,7 @@ test("Fields & lists has Fields, Stages, Lists, Colors and Built-in, and opens F
   const types = screen.getByRole("navigation", { name: copy.optionLists.page.recordTypesLabel });
   expect(within(types).getByRole("link", { name: copy.terms.organization.title.many }).getAttribute("aria-current")).toBe("page");
   expect(await screen.findByRole("button", { name: copy.records.fields.name })).toBeDefined();
+  expect(screen.getByText(copy.optionLists.fields.description)).toBeDefined();
 });
 
 test("a record type's page lists every field, built-in first", async () => {

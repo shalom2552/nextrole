@@ -29,7 +29,7 @@ function BoundRow({ field, bound, onSetting }: { field: CustomFieldListing & { k
   const save = (value: number | null) => boundError(value) ?? onSetting({ [bound]: value });
 
   return (
-    <SettingRow label={name} htmlFor={id}>
+    <SettingRow label={name} htmlFor={id} description={copy.fields.settingDescriptions[bound]}>
       <InlineField id={id} value={field[bound]} check={boundError} onSave={save}>
         {(control) => (
           <LineInput
@@ -65,7 +65,7 @@ export function FieldSettings({ field, onSetting }: FieldSettingsProps) {
       return (
         <>
           <LinksToRow value={field.target} onSave={(target) => onSetting({ target })} />
-          <SwitchRow label={customFieldSettingLabels.several} value={field.several} onSave={(several) => onSetting({ several })} />
+          <SwitchRow label={customFieldSettingLabels.several} description={copy.fields.settingDescriptions.several} value={field.several} onSave={(several) => onSetting({ several })} />
         </>
       );
     case "number":
@@ -109,7 +109,7 @@ function ListRows({ field, onSetting }: { field: CustomFieldListing & { kind: "l
           }
         />
       </SettingRow>
-      <SwitchRow label={customFieldSettingLabels.several} value={field.several} onSave={(several) => onSetting({ several })} />
+      <SwitchRow label={customFieldSettingLabels.several} description={copy.fields.settingDescriptions.several} value={field.several} onSave={(several) => onSetting({ several })} />
     </>
   );
 }

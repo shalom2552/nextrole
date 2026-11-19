@@ -122,9 +122,8 @@ export const optionLists = {
   },
 
   picker: {
-    placeholder: (_label: string) => common.none,
     notLoaded: "Not loaded",
-    addError: `Couldn’t add the ${terms.option.sentence.one}.`,
+    addError: (typed: string) => `Couldn’t add ${quote(typed)}.`,
     searchLabel: (label: string) => `Search ${label}`,
     search: common.search,
     searchOrCreate: "Search or add",
@@ -151,6 +150,8 @@ export const optionLists = {
       active: "Active",
       won: "Won",
       lost: "Lost",
+      // The names in running text ("counts as open, active, won or lost").
+      sentence: { open: "open", active: "active", won: "won", lost: "lost" },
     },
     interactionKinds: {
       title: `${terms.interaction.title.one} Kinds`,
@@ -170,6 +171,8 @@ export const optionLists = {
       why: "A salary is an amount per one of these. Sorting and filtering compare yearly amounts.",
       year: "Per Year",
       month: "Per Month",
+      // The periods in running text ("165,000 per year").
+      sentence: { year: "per year", month: "per month" },
     },
   },
 

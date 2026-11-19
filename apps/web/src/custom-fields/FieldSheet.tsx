@@ -95,7 +95,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
           />
         </SettingRow>
         <FieldSettings field={field} onSetting={save} />
-        <SwitchRow label={customFieldSettingLabels.showInTable} value={field.showInTable} onSave={(showInTable) => save({ showInTable })} />
+        <SwitchRow label={customFieldSettingLabels.showInTable} description={copy.fields.settingDescriptions.showInTable} value={field.showInTable} onSave={(showInTable) => save({ showInTable })} />
       </RowGroup>
     </DialogViewBody>
   );
@@ -104,12 +104,12 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
 // The sheet follows the live definition by id, so a rename or settings change shows at once.
 export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType; fieldId: string | null; onClose: () => void }) {
   const list = useCustomFields(type);
-  const remove = useDeleteCustomField(type);
   const [shown, setShown] = useState<CustomFieldListing | null>(null);
 
   const live = list.data?.find((field) => field.id === fieldId) ?? null;
   if (live && live !== shown) setShown(live);
   const field = live ?? shown;
+  const remove = useDeleteCustomField(type, field?.label ?? "");
 
   function erase() {
     if (!field) return;
@@ -120,7 +120,7 @@ export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType;
   const gone = fieldId !== null && list.isSuccess && !live;
 
   return (
-    <ResponsiveDialog key={field?.id} side routed open={fieldId !== null} onOpenChange={(open) => !open && onClose()} title={field?.label ?? copy.fields.sheet.fallbackTitle} autoFocus={false}>
+    <ResponsiveDialog key={field?.id} side routed open={fieldId !== null} onOpenChange={(open) => !open && onClose()} title={field?.label ?? copy.fields.sheet.fallbackTitle} description={copy.fields.sheet.description(type.labels)} autoFocus={false}>
       {field && !gone ? (
         <FieldSheetBody type={type} field={field} onDelete={erase} />
       ) : (
@@ -145,7 +145,8 @@ export function BuiltInFieldSheet({ field, onClose }: { field: FieldDefinition |
       onOpenChange={(open) => !open && onClose()}
       title={current?.label ?? copy.fields.sheet.fallbackTitle}
       autoFocus={false}
-      titleIcon={<IconMark label={copy.fields.sheet.builtInField} tip={copy.fields.sheet.builtInTooltip} icon={LockIcon} />}
+      description={copy.fields.sheet.builtInDescription}
+      titleIcon={<IconMark label={copy.fields.sheet.builtInField} icon={LockIcon} />}
     >
       {current && (
         <DialogViewBody>

@@ -23,7 +23,7 @@ interface NewFieldSheetProps {
 
 export function NewFieldSheet({ type, open, onClose, onCreated }: NewFieldSheetProps) {
   return (
-    <ResponsiveDialog open={open} onOpenChange={(next) => !next && onClose()} title={copy.fields.newField.title}>
+    <ResponsiveDialog open={open} onOpenChange={(next) => !next && onClose()} title={copy.fields.newField.title} description={copy.fields.newField.description}>
       <NewFieldView type={type} onCreated={onCreated} />
     </ResponsiveDialog>
   );
@@ -164,6 +164,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
           {(kind === "list" || kind === "relation") && (
             <SwitchRow
               label={customFieldSettingLabels.several}
+              description={copy.fields.settingDescriptions.several}
               value={several}
               onSave={async (next) => {
                 setSeveral(next);

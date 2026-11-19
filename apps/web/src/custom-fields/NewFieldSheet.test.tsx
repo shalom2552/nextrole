@@ -52,6 +52,7 @@ const posts = () => api.fetch.mock.calls.filter(([, init]) => init?.method === "
 test("New field opens a sheet asking name and kind, Text picked", async () => {
   const sheet = await openNewSheet();
 
+  expect(within(sheet).getByText(copy.fields.newField.description)).toBeDefined();
   expect(document.activeElement).toBe(within(sheet).getByLabelText(copy.fields.settings.label));
   const type = within(sheet).getByRole("combobox", { name: copy.fields.settings.kind });
   expect(type.textContent).toContain(copy.fields.types.text);

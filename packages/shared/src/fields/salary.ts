@@ -14,8 +14,7 @@ export const isSalaryPeriod = (value: unknown): value is SalaryPeriod => salaryP
 // Room for a year's pay in a currency with small units (ten billion dong is a senior engineer's), but not for a key held down.
 export const maxSalaryAmount = 10_000_000_000;
 
-// Lowercased in code because the labels are a fixed list's, not terms.
-const periodWords = salaryPeriods.values.map((entry) => entry.label.toLowerCase()).join(" or ");
+const periodWords = salaryPeriods.values.map((entry) => copy.optionLists.fixed.salaryPeriods.sentence[entry.value]).join(" or ");
 
 // An amount and its period come together or not at all, so a value is never half a salary.
 export function parseSalary(label: string, input: unknown): ParseResult<Salary | null> {
@@ -32,7 +31,7 @@ export function parseSalary(label: string, input: unknown): ParseResult<Salary |
   return ok({ amount, period });
 }
 
-const salaryPeriodWords = (period: SalaryPeriod) => salaryPeriods.values.find((entry) => entry.value === period)?.label.toLowerCase() ?? "";
+const salaryPeriodWords = (period: SalaryPeriod) => copy.optionLists.fixed.salaryPeriods.sentence[period];
 
 // "165,000 per year"; `locales` left out reads in the runtime's own, which the api and web may not share.
 export const salaryText = ({ amount, period }: Salary, locales?: string) => `${amount.toLocaleString(locales)} ${salaryPeriodWords(period)}`;

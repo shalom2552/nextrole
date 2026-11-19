@@ -153,7 +153,7 @@ test("Hiring roles opens from Lists in the shared editor, used by the people on 
   expect(within(sheet).getByRole("img", { name: copy.optionLists.sheet.builtInLabel })).toBeDefined();
   expect(within(sheet).getByRole("textbox", { name: copy.optionLists.options.addLabel })).toBeDefined();
   const usedBy = within(sheet).getByRole("region", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
-  expect(await within(usedBy).findByText(copy.records.links.roleLabel(applicationType.labels))).toBeDefined();
+  expect(await within(usedBy).findByText(copy.records.links.roleLabel(copy.terms.hiringRole, applicationType.labels))).toBeDefined();
   expect(within(usedBy).getByText(copy.terms.contact.title.many)).toBeDefined();
 });
 
@@ -187,6 +187,7 @@ test("a user list renames by pressing its name and shows in the title", async ()
   await openLists(`/fields/lists/${seniority}`);
   const sheet = await screen.findByRole("dialog", { name: "Seniority" });
   expect(within(sheet).queryByRole("img", { name: copy.optionLists.sheet.builtInLabel })).toBeNull();
+  expect(within(sheet).getByText(copy.optionLists.sheet.description)).toBeDefined();
 
   const name = within(sheet).getByRole("textbox", { name: copy.optionLists.sheet.nameLabel }) as HTMLTextAreaElement;
   name.focus();
@@ -230,6 +231,7 @@ test("New list asks for a name only, then opens the new list's sheet", async () 
 
   const dialog = await screen.findByRole("dialog", { name: copy.optionLists.newList.title });
   expect(within(dialog).getAllByRole("textbox")).toHaveLength(1);
+  expect(within(dialog).getByText(copy.optionLists.newList.description)).toBeDefined();
   fireEvent.change(within(dialog).getByRole("textbox", { name: copy.optionLists.name }), { target: { value: "Offers" } });
   fireEvent.click(within(dialog).getByRole("button", { name: copy.optionLists.newList.createButton }));
 

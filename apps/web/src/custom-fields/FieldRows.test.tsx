@@ -52,7 +52,7 @@ const names = () => screen.getAllByRole("listitem").filter((item) => item.tagNam
 test("built-in fields come first, locked, then the custom ones in order, with no header row", async () => {
   await renderRows();
 
-  expect(names()).toEqual([copy.records.fields.name, copy.terms.kind.title.one, copy.terms.location.title.one, copy.terms.about.title, "Salary range", "Excitement", "Work mode"]);
+  expect(names()).toEqual([copy.records.fields.name, copy.terms.kind.title.one, copy.terms.location.title.one, copy.terms.notes.title, "Salary range", "Excitement", "Work mode"]);
   expect(screen.getAllByRole("img", { name: copy.fields.sheet.builtInLabel })).toHaveLength(organizations.fields.length);
   expect(screen.getAllByRole("button", { name: new RegExp(`^${move("")}`) })).toHaveLength(3);
   expect(screen.queryByText(copy.terms.value.title.many)).toBeNull();
