@@ -60,9 +60,7 @@ export const terms = {
   value: { title: { one: "Value", many: "Values" }, sentence: { one: "value", many: "values" } },
   list: { title: { one: "List", many: "Lists" }, sentence: { one: "list", many: "lists" } },
   // The field type that picks from a list, named as the Type menu shows it, capital included, in sentences too.
-  // To become "List". As "List" a field sheet shows the word twice, as the type and as the List row's label, so
-  // FieldSheet.test.tsx must first look for the type within its Type row.
-  select: { title: "Select", sentence: "Select" },
+  select: { title: "List", sentence: "List" },
   option: { title: { one: "Option", many: "Options" }, sentence: { one: "option", many: "options" } },
   // The built-in list of colors and its section, named as a place, so capitalized in sentences too.
   palette: { title: "Colors", sentence: "Colors" },
