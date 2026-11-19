@@ -1,4 +1,13 @@
-import { changeLabel, copy, type CustomFieldDefinition, isBuiltInList, type CustomFieldDraft, type CustomFieldLoss, type UserOptionList } from "@nextrole/shared";
+import {
+  changeLabel,
+  copy,
+  type CustomFieldDefinition,
+  type CustomFieldDraft,
+  type CustomFieldLoss,
+  entityTypeOf,
+  isBuiltInList,
+  type UserOptionList,
+} from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
 import type { CustomFieldListing } from "./api";
@@ -46,7 +55,10 @@ export function fakeCustomFieldsApi(definitions: CustomFieldListing[], fallback:
     if (method === "PUT" && id === "order") {
       const ids = body.ids as string[];
       api.definitions = api.definitions.map((definition) => ({ ...definition, position: ids.includes(definition.id) ? ids.indexOf(definition.id) : definition.position }));
-      return Response.json({ data: api.definitions.filter((definition) => definition.entityType === body.entityType), change: change(changeLabel.changedWhole({ text: copy.terms.field.title.many, user: false }, "reordered")) });
+      const type = entityTypeOf(body.entityType);
+      if (!type) return Response.json({ message: copy.server.pickRecordTypeError }, { status: 400 });
+      const label = changeLabel.changedWhole({ text: copy.changes.typeFields(type.labels), user: false }, "reordered");
+      return Response.json({ data: api.definitions.filter((definition) => definition.entityType === body.entityType), change: change(label) });
     }
     const current = api.definitions.find((definition) => definition.id === id);
     if (!current) return Response.json({ message: copy.server.fields.notFoundError }, { status: 404 });

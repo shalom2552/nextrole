@@ -1,4 +1,18 @@
-import { changeLabel, copy, listName, listTitleTaken, optionNameTaken, type Option, type OptionListDefinition, type OptionListSave, type OptionUsers, type UserOptionList, userListDefinition } from "@nextrole/shared";
+import {
+  changeLabel,
+  copy,
+  listName,
+  listTitleTaken,
+  optionNameTaken,
+  type Option,
+  type OptionListDefinition,
+  type OptionListSave,
+  type OptionUsers,
+  type SettingKey,
+  settingDefinitions,
+  type UserOptionList,
+  userListDefinition,
+} from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 
 export function testId(n: number): string {
@@ -41,8 +55,11 @@ export function fakeOptionListsApi(
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     if (url === "/api/settings") {
-      if (method === "PATCH") Object.assign(settings, JSON.parse(String(init?.body)));
-      return Response.json(method === "PATCH" ? { data: settings, change: change(changeLabel.changedWhole({ text: "Setting", user: false }, "changed")) } : settings);
+      if (method !== "PATCH") return Response.json(settings);
+      const patch = JSON.parse(String(init?.body));
+      Object.assign(settings, patch);
+      const labels = (Object.keys(patch) as SettingKey[]).map((key) => settingDefinitions[key].label);
+      return Response.json({ data: settings, change: change(changeLabel.changedWhole({ text: labels.join(", "), user: false }, "changed")) });
     }
     const usageMatch = url.match(/^\/api\/option-lists\/([^/]+)\/([^/]+)\/usages$/);
     if (method === "GET" && usageMatch) {
