@@ -46,10 +46,10 @@ export function fakeCustomFieldsApi(definitions: CustomFieldListing[], fallback:
     if (method === "PUT" && id === "order") {
       const ids = body.ids as string[];
       api.definitions = api.definitions.map((definition) => ({ ...definition, position: ids.includes(definition.id) ? ids.indexOf(definition.id) : definition.position }));
-      return Response.json({ data: api.definitions.filter((definition) => definition.entityType === body.entityType), change: change(changeLabel.changedWhole({ text: "Fields", user: false }, "reordered")) });
+      return Response.json({ data: api.definitions.filter((definition) => definition.entityType === body.entityType), change: change(changeLabel.changedWhole({ text: copy.terms.field.title.many, user: false }, "reordered")) });
     }
     const current = api.definitions.find((definition) => definition.id === id);
-    if (!current) return Response.json({ message: "There is no such field." }, { status: 404 });
+    if (!current) return Response.json({ message: copy.server.fields.notFoundError }, { status: 404 });
     if (method === "PATCH") {
       if (api.refuse) return Response.json({ message: api.refuse.message }, { status: api.refuse.status });
       const { timeZone: _, lost: __, ...patch } = body;

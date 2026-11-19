@@ -1,4 +1,4 @@
-import { entityTypes, maxCustomFieldLabelLength, optionLists } from "@nextrole/shared";
+import { copy, entityTypes, maxCustomFieldLabelLength, optionLists } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -43,8 +43,8 @@ async function openNewSheet() {
       </UndoProvider>
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "New field" }));
-  return screen.findByRole("dialog", { name: "New field" });
+  fireEvent.click(await screen.findByRole("button", { name: copy.fields.newField.title }));
+  return screen.findByRole("dialog", { name: copy.fields.newField.title });
 }
 
 const posts = () => api.fetch.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(String(init?.body)));
@@ -52,34 +52,34 @@ const posts = () => api.fetch.mock.calls.filter(([, init]) => init?.method === "
 test("New field opens a sheet asking name and kind, Text picked", async () => {
   const sheet = await openNewSheet();
 
-  expect(document.activeElement).toBe(within(sheet).getByLabelText("Name"));
-  const type = within(sheet).getByRole("combobox", { name: "Type" });
-  expect(type.textContent).toContain("Text");
+  expect(document.activeElement).toBe(within(sheet).getByLabelText(copy.fields.settings.label));
+  const type = within(sheet).getByRole("combobox", { name: copy.fields.settings.kind });
+  expect(type.textContent).toContain(copy.fields.types.text);
   fireEvent.click(type);
   const options = await screen.findAllByRole("option");
-  expect(options.some((option) => option.getAttribute("data-checked") === "true" && option.textContent === "Text")).toBe(true);
-  expect(screen.getByRole("option", { name: "Relation" })).toBeDefined();
+  expect(options.some((option) => option.getAttribute("data-checked") === "true" && option.textContent === copy.fields.types.text)).toBe(true);
+  expect(screen.getByRole("option", { name: copy.fields.types.relation })).toBeDefined();
   const names = options.map((option) => option.textContent);
-  expect(names.indexOf("Salary")).toBe(names.indexOf("Number") + 1);
+  expect(names.indexOf(copy.fields.types.salary)).toBe(names.indexOf(copy.fields.types.number) + 1);
 });
 
 test("a name is required and capped", async () => {
   const sheet = await openNewSheet();
 
-  fireEvent.click(within(sheet).getByRole("button", { name: "Create field" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.newField.create }));
   expect(await within(sheet).findByRole("alert")).toBeDefined();
-  expect(within(sheet).getByLabelText("Name").getAttribute("aria-invalid")).toBe("true");
+  expect(within(sheet).getByLabelText(copy.fields.settings.label).getAttribute("aria-invalid")).toBe("true");
   expect(posts()).toEqual([]);
-  expect(within(sheet).getByLabelText("Name").getAttribute("maxlength")).toBe(String(maxCustomFieldLabelLength));
+  expect(within(sheet).getByLabelText(copy.fields.settings.label).getAttribute("maxlength")).toBe(String(maxCustomFieldLabelLength));
 });
 
 test("picking a kind creates that kind", async () => {
   const sheet = await openNewSheet();
 
-  fireEvent.change(within(sheet).getByLabelText("Name"), { target: { value: "Headcount" } });
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Type" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Number" }));
-  fireEvent.click(within(sheet).getByRole("button", { name: "Create field" }));
+  fireEvent.change(within(sheet).getByLabelText(copy.fields.settings.label), { target: { value: "Headcount" } });
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.kind }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.fields.types.number }));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.newField.create }));
 
   await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ label: "Headcount", kind: "number" })]));
 });
@@ -87,10 +87,10 @@ test("picking a kind creates that kind", async () => {
 test("Salary is a type to pick", async () => {
   const sheet = await openNewSheet();
 
-  fireEvent.change(within(sheet).getByLabelText("Name"), { target: { value: "Pay" } });
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Type" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Salary" }));
-  fireEvent.click(within(sheet).getByRole("button", { name: "Create field" }));
+  fireEvent.change(within(sheet).getByLabelText(copy.fields.settings.label), { target: { value: "Pay" } });
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.kind }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.fields.types.salary }));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.newField.create }));
 
   await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ label: "Pay", kind: "salary" })]));
 });
@@ -98,15 +98,15 @@ test("Salary is a type to pick", async () => {
 test("a Select field defaults to a new list named after the field, made on save", async () => {
   const sheet = await openNewSheet();
 
-  fireEvent.change(within(sheet).getByLabelText("Name"), { target: { value: "Stage" } });
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Type" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Select" }));
+  fireEvent.change(within(sheet).getByLabelText(copy.fields.settings.label), { target: { value: "Stage" } });
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.kind }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.fields.types.list }));
 
-  expect(within(sheet).getByRole("combobox", { name: "List" }).textContent).toBe("New list");
-  expect((within(sheet).getByLabelText("List name") as HTMLTextAreaElement).value).toBe("Stage");
+  expect(within(sheet).getByRole("combobox", { name: copy.fields.settings.list }).textContent).toBe(copy.fields.list.newTitle);
+  expect((within(sheet).getByLabelText(copy.fields.list.nameLabel) as HTMLTextAreaElement).value).toBe("Stage");
   expect(posts()).toEqual([]);
-  fireEvent.change(within(sheet).getByLabelText("List name"), { target: { value: "Pipeline steps" } });
-  fireEvent.click(within(sheet).getByRole("button", { name: "Create field" }));
+  fireEvent.change(within(sheet).getByLabelText(copy.fields.list.nameLabel), { target: { value: "Pipeline steps" } });
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.newField.create }));
 
   await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ label: "Stage", kind: "list", list: { new: "Pipeline steps" } })]));
 });
@@ -114,13 +114,13 @@ test("a Select field defaults to a new list named after the field, made on save"
 test("choosing an existing list instead makes no new list", async () => {
   const sheet = await openNewSheet();
 
-  fireEvent.change(within(sheet).getByLabelText("Name"), { target: { value: "Stage" } });
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Type" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Select" }));
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "List" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Locations" }));
-  expect(within(sheet).queryByLabelText("List name")).toBeNull();
-  fireEvent.click(within(sheet).getByRole("button", { name: "Create field" }));
+  fireEvent.change(within(sheet).getByLabelText(copy.fields.settings.label), { target: { value: "Stage" } });
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.kind }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.fields.types.list }));
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.list }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.terms.location.title.many }));
+  expect(within(sheet).queryByLabelText(copy.fields.list.nameLabel)).toBeNull();
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.newField.create }));
 
   await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ label: "Stage", kind: "list", list: "locations" })]));
 });
@@ -128,14 +128,14 @@ test("choosing an existing list instead makes no new list", async () => {
 test("a Select field can allow multiple from the start", async () => {
   const sheet = await openNewSheet();
 
-  expect(within(sheet).queryByRole("switch", { name: "Allow multiple" })).toBeNull();
-  fireEvent.change(within(sheet).getByLabelText("Name"), { target: { value: "Where" } });
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Type" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Select" }));
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "List" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Locations" }));
-  fireEvent.click(within(sheet).getByRole("switch", { name: "Allow multiple" }));
-  fireEvent.click(within(sheet).getByRole("button", { name: "Create field" }));
+  expect(within(sheet).queryByRole("switch", { name: copy.fields.settings.several })).toBeNull();
+  fireEvent.change(within(sheet).getByLabelText(copy.fields.settings.label), { target: { value: "Where" } });
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.kind }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.fields.types.list }));
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.list }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.terms.location.title.many }));
+  fireEvent.click(within(sheet).getByRole("switch", { name: copy.fields.settings.several }));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.newField.create }));
 
   await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ kind: "list", list: "locations", several: true })]));
 });
@@ -143,26 +143,26 @@ test("a Select field can allow multiple from the start", async () => {
 test("creating closes the sheet and opens the new field's sheet", async () => {
   const sheet = await openNewSheet();
 
-  fireEvent.change(within(sheet).getByLabelText("Name"), { target: { value: "Source" } });
-  fireEvent.click(within(sheet).getByRole("button", { name: "Create field" }));
+  fireEvent.change(within(sheet).getByLabelText(copy.fields.settings.label), { target: { value: "Source" } });
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.newField.create }));
 
   const field = await screen.findByRole("dialog", { name: "Source" });
-  expect(within(field).getByLabelText("Name")).toHaveProperty("value", "Source");
-  expect(screen.queryByRole("dialog", { name: "New field" })).toBeNull();
+  expect(within(field).getByLabelText(copy.fields.settings.label)).toHaveProperty("value", "Source");
+  expect(screen.queryByRole("dialog", { name: copy.fields.newField.title })).toBeNull();
 });
 
 test("a Relation field asks what it links to and creates with that target", async () => {
   const sheet = await openNewSheet();
 
-  fireEvent.change(within(sheet).getByLabelText("Name"), { target: { value: "Referrer" } });
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Type" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Relation" }));
-  expect(within(sheet).getByRole("combobox", { name: "Links to" }).textContent).toBe("Contacts");
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Links to" }));
-  expect(await screen.findByRole("option", { name: "Organizations" })).toBeDefined();
-  fireEvent.click(screen.getByRole("option", { name: "Contacts" }));
-  fireEvent.click(within(sheet).getByRole("switch", { name: "Allow multiple" }));
-  fireEvent.click(within(sheet).getByRole("button", { name: "Create field" }));
+  fireEvent.change(within(sheet).getByLabelText(copy.fields.settings.label), { target: { value: "Referrer" } });
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.kind }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.fields.types.relation }));
+  expect(within(sheet).getByRole("combobox", { name: copy.fields.settings.target }).textContent).toBe(copy.terms.contact.title.many);
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.target }));
+  expect(await screen.findByRole("option", { name: copy.terms.organization.title.many })).toBeDefined();
+  fireEvent.click(screen.getByRole("option", { name: copy.terms.contact.title.many }));
+  fireEvent.click(within(sheet).getByRole("switch", { name: copy.fields.settings.several }));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.newField.create }));
 
   await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ label: "Referrer", kind: "relation", target: "contacts", several: true })]));
 });
