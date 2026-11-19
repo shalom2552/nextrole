@@ -209,3 +209,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-19] work | Bulk actions (#73)
 - docs/agents/development.md: the three bulk routes, `bulkLimit`, the partial failure rule, lock order for a delete of several. ui: Bulk actions and the phone row exception, the choices all the coordinator's. ui-catalog: bulk bar, selection, registry, delete confirm hook, `--control-edge`.
 - tech-debt: Checkbox edit, bulk set per record, bulk delete in the deadlock entry, `removedFrom` for a set. bugs B97, B98. index Open: #73 questions.
+
+## [2026-11-19] work | UI writing rules (Apple voice)
+- ui-writing: new page with the voice, capitals, patterns, descriptions, where text lives and fit (user). Server refusals keep their own exact wording (user).
+- ui: "Formats" keeps only the behavior rules and points at ui-writing; Fields & Lists, Built-In and List field renamed. index: ui-writing row.

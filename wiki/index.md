@@ -24,7 +24,8 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 | [log](log.md) | history | you need what happened when |
 | [engineering](engineering.md) | current | before planning, writing or reviewing code |
 | [glossary](glossary.md) | current | naming anything in the domain, or reading/writing product docs |
-| [ui](ui.md) | current | building, reviewing or briefing any UI work, or writing UI text |
+| [ui](ui.md) | current | building, reviewing or briefing any UI work |
+| [ui-writing](ui-writing.md) | current | writing or reviewing any text a user sees or hears |
 | [ui-catalog](ui-catalog.md) | current | building or refactoring UI; creating a reusable component or token |
 | [decisions](decisions.md) | history | changing the domain model or a settled design choice |
 | [tech-debt](tech-debt.md) | current | before a change near a listed shortcut; when paying one off |
