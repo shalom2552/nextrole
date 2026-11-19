@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import * as React from "react"
 import { cn } from "cn"
 import { Dialog as SheetPrimitive } from "radix-ui"
@@ -75,7 +76,7 @@ function SheetContent({
             >
               <XIcon
               />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{copy.common.close}</span>
             </Button>
           </SheetPrimitive.Close>
         )}

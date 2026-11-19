@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { ArrowLeftIcon, XIcon } from "lucide-react";
 import { createPortal, flushSync } from "react-dom";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -252,7 +253,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
   const header = (
     <div className="flex min-w-0 flex-1 items-center gap-buttons">
       {pushed.length > 0 && (
-        <Button ref={focusOnMount} variant="ghost" size="icon" data-edge="start" aria-label="Back" onClick={() => request("back")}>
+        <Button ref={focusOnMount} variant="ghost" size="icon" data-edge="start" aria-label={copy.common.back} onClick={() => request("back")}>
           <ArrowLeftIcon />
         </Button>
       )}
@@ -300,7 +301,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
           >
             <div className="flex h-dialog-head shrink-0 items-center justify-between gap-buttons border-b px-dialog-x">
               {header}
-              <IconButton label="Close" icon={XIcon} size="icon" data-edge="end" onClick={() => dismiss(false)} />
+              <IconButton label={copy.common.close} icon={XIcon} size="icon" data-edge="end" onClick={() => dismiss(false)} />
             </div>
             {content}
           </section>,

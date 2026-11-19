@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 interface DiscardChangesDialogProps {
@@ -10,10 +11,10 @@ export function DiscardChangesDialog({ open, onKeepEditing, onDiscard }: Discard
   return (
     <ConfirmDialog
       open={open}
-      title="Discard unsaved changes?"
-      body="Your edits haven't been saved."
-      confirmLabel="Discard"
-      cancelLabel="Keep editing"
+      title={copy.common.components.discardChanges.title}
+      body={copy.common.components.discardChanges.confirmBody}
+      confirmLabel={copy.common.components.discardChanges.confirmButton}
+      cancelLabel={copy.common.components.discardChanges.cancelButton}
       purpose="discard"
       cancelToField
       onConfirm={onDiscard}

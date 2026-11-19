@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Children, type ReactNode, useId } from "react";
@@ -119,7 +120,7 @@ export function RecordProperties({ title, fieldsPath, children }: RecordProperti
           <Button asChild variant="ghost" size="sm" data-edge="end" className="text-muted-foreground max-md:text-field-label">
             <Link to={fieldsPath}>
               <SlidersHorizontalIcon data-icon="inline-start" />
-              Fields
+              {copy.terms.field.title.many}
             </Link>
           </Button>
         )
@@ -132,7 +133,7 @@ export function RecordProperties({ title, fieldsPath, children }: RecordProperti
           {children}
         </div>
       ) : (
-        <RecordSectionEmpty>No fields yet.</RecordSectionEmpty>
+        <RecordSectionEmpty>{copy.common.components.record.noFields}</RecordSectionEmpty>
       )}
     </RecordSection>
   );

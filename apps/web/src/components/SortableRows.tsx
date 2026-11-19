@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { type Active, type Announcements, closestCenter, DndContext, type DragEndEvent, KeyboardSensor, type Modifier, type Over, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -18,20 +19,20 @@ const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 // "Picked up" before it is read, so that first one says nothing.
 function announcements(ids: readonly string[], starting: { current: boolean }): Announcements {
   const name = (row: Active) => String(row.data.current?.label ?? "");
-  const place = (row: Active | Over) => `position ${ids.indexOf(String(row.id)) + 1} of ${ids.length}`;
+  const place = (row: Active | Over) => copy.common.components.sortable.position(ids.indexOf(String(row.id)) + 1, ids.length);
   return {
     onDragStart: ({ active }) => {
       starting.current = true;
-      return `Picked up ${name(active)}, ${place(active)}.`;
+      return copy.common.components.sortable.pickedUp(name(active), place(active));
     },
     onDragOver: ({ active, over }) => {
       const first = starting.current;
       starting.current = false;
       if (!over || (first && over.id === active.id)) return undefined;
-      return `${name(active)} moved to ${place(over)}.`;
+      return copy.common.components.sortable.moved(name(active), place(over));
     },
-    onDragEnd: ({ active, over }) => (over ? `${name(active)} dropped at ${place(over)}.` : `${name(active)} dropped.`),
-    onDragCancel: ({ active }) => `Move cancelled. ${name(active)} is back at ${place(active)}.`,
+    onDragEnd: ({ active, over }) => (over ? copy.common.components.sortable.droppedAt(name(active), place(over)) : copy.common.components.sortable.dropped(name(active))),
+    onDragCancel: ({ active }) => copy.common.components.sortable.cancelled(name(active), place(active)),
   };
 }
 
@@ -60,7 +61,7 @@ export function useSortableRow(id: string, label: string, disabled = false) {
       variant="ghost"
       size="icon-sm"
       className="cursor-grab touch-none text-muted-foreground row-idle:opacity-idle"
-      aria-label={`Move ${label}`}
+      aria-label={copy.common.components.sortable.move(label)}
       disabled={disabled}
       {...attributes}
       {...listeners}

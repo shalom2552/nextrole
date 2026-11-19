@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { Trash2Icon } from "lucide-react";
 import { IconButton } from "./IconButton";
 
@@ -10,8 +11,8 @@ interface RowDeleteButtonProps {
 export function RowDeleteButton({ label, disabled, onClick }: RowDeleteButtonProps) {
   return (
     <IconButton
-      label={`Delete ${label}`}
-      tooltip="Delete"
+      label={copy.common.components.rowDelete.label(label)}
+      tooltip={copy.common.delete}
       icon={Trash2Icon}
       size="icon-sm"
       tone="default"

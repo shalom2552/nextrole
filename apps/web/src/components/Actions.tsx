@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useState } from "react";
@@ -52,7 +53,7 @@ export function MoreMenu({ actions }: { actions: readonly Action[] }) {
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" aria-label="More actions">
+        <Button variant="outline" size="icon" aria-label={copy.common.moreActions}>
           <EllipsisIcon />
         </Button>
       </DropdownMenuTrigger>

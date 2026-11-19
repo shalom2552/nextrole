@@ -114,7 +114,7 @@ const note = "px-picker-item-x py-picker-x text-left text-menu-note text-faint";
 
 // Only once the choices are known: while they load or after they failed, "No matches" (and a Create row) would be a
 // guess, and creating on it can duplicate a record that exists.
-export function PickerEmpty({ children = "No matches" }: { children?: ReactNode }) {
+export function PickerEmpty({ children = copy.common.noMatches }: { children?: ReactNode }) {
   return <CommandEmpty className={note}>{children}</CommandEmpty>;
 }
 
@@ -140,7 +140,7 @@ export function PickerRetry({ touch, onRetry }: { touch: boolean; onRetry: () =>
   return (
     <CommandItem forceMount value="retry" onSelect={onRetry} className={pickerItem(touch)}>
       <RotateCwIcon className="size-icon opacity-menu-icon" />
-      <span className="min-w-0 truncate">Retry</span>
+      <span className="min-w-0 truncate">{copy.common.retry}</span>
     </CommandItem>
   );
 }
@@ -150,7 +150,7 @@ export function PickerMore({ touch, loading, onMore }: { touch: boolean; loading
   return (
     <CommandItem forceMount value="more" onSelect={onMore} aria-disabled={loading || undefined} className={pickerItem(touch)}>
       <ChevronsDownIcon className="size-icon opacity-menu-icon" />
-      <span className="min-w-0 truncate">{loading ? "Loading…" : "Show more"}</span>
+      <span className="min-w-0 truncate">{loading ? copy.common.loading : copy.common.components.picker.showMore}</span>
     </CommandItem>
   );
 }

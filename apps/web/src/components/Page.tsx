@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon, ChevronRightIcon, CloudOffIcon, LoaderCircleIcon } from "lucide-react";
 import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, useState } from "react";
@@ -178,13 +179,13 @@ function PageStatus() {
       {saving ? (
         <>
           <LoaderCircleIcon aria-hidden className="size-icon animate-spin" />
-          Saving…
+          {copy.common.components.pageStatus.saving}
         </>
       ) : (
         failed && (
           <>
             <CloudOffIcon aria-hidden className="size-icon" />
-            {online ? "Couldn't refresh" : "Offline"}
+            {online ? copy.common.components.pageStatus.refreshError : copy.common.components.pageStatus.offline}
           </>
         )
       )}
@@ -197,7 +198,7 @@ function BackButton({ parent }: { parent: PageParent }) {
   const canGoBack = useCanGoBack();
   return (
     <IconButton
-      label="Back"
+      label={copy.common.back}
       icon={ArrowLeftIcon}
       size="icon"
       data-edge="start"

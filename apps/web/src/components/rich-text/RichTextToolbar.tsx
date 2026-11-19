@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import type { ChainedCommands, Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { Bold, Italic, List, ListOrdered, type LucideIcon, Quote, Strikethrough } from "lucide-react";
@@ -13,12 +14,12 @@ interface Action {
 
 // Everything else in the schema is reached by markdown shortcuts ("# ", "```", "---").
 const actions: readonly Action[] = [
-  { label: "Bold", icon: Bold, type: "bold", toggle: (chain) => chain.toggleBold() },
-  { label: "Italic", icon: Italic, type: "italic", toggle: (chain) => chain.toggleItalic() },
-  { label: "Strikethrough", icon: Strikethrough, type: "strike", toggle: (chain) => chain.toggleStrike() },
-  { label: "Bullet list", icon: List, type: "bulletList", toggle: (chain) => chain.toggleBulletList() },
-  { label: "Numbered list", icon: ListOrdered, type: "orderedList", toggle: (chain) => chain.toggleOrderedList() },
-  { label: "Quote", icon: Quote, type: "blockquote", toggle: (chain) => chain.toggleBlockquote() },
+  { label: copy.common.components.richText.bold, icon: Bold, type: "bold", toggle: (chain) => chain.toggleBold() },
+  { label: copy.common.components.richText.italic, icon: Italic, type: "italic", toggle: (chain) => chain.toggleItalic() },
+  { label: copy.common.components.richText.strikethrough, icon: Strikethrough, type: "strike", toggle: (chain) => chain.toggleStrike() },
+  { label: copy.common.components.richText.bulletList, icon: List, type: "bulletList", toggle: (chain) => chain.toggleBulletList() },
+  { label: copy.common.components.richText.numberedList, icon: ListOrdered, type: "orderedList", toggle: (chain) => chain.toggleOrderedList() },
+  { label: copy.common.components.richText.quote, icon: Quote, type: "blockquote", toggle: (chain) => chain.toggleBlockquote() },
 ];
 
 // The stock Toggle marks "on" with the hover color, which barely shows on the input's tint. Off reads muted, on reads
@@ -34,7 +35,7 @@ export function RichTextToolbar({ editor }: { editor: Editor }) {
 
   return (
     <TooltipProvider>
-      <div role="toolbar" aria-label="Formatting" className="flex gap-toolbar-gap overflow-x-auto border-b border-input p-toolbar">
+      <div role="toolbar" aria-label={copy.common.components.richText.toolbar} className="flex gap-toolbar-gap overflow-x-auto border-b border-input p-toolbar">
         {actions.map((action, index) => (
           <Tooltip key={action.type}>
             <TooltipTrigger asChild>

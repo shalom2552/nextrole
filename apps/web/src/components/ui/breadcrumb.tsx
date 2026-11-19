@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import * as React from "react"
 import { cn } from "cn"
 import { Slot } from "radix-ui"
@@ -105,7 +106,7 @@ function BreadcrumbEllipsis({
     >
       <MoreHorizontalIcon
       />
-      <span className="sr-only">More</span>
+      <span className="sr-only">{copy.common.components.breadcrumb.more}</span>
     </span>
   )
 }
