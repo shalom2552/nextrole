@@ -1,4 +1,4 @@
-import { somethingWentWrong } from "@nextrole/shared";
+import { copy } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "./app.js";
@@ -152,5 +152,5 @@ test("a body over Fastify's 1 MiB limit is refused before any route reads it, sa
 
   expect(response.statusCode).toBe(413);
   expectPlainMessage(response.json());
-  expect(response.json()).not.toEqual({ message: somethingWentWrong });
+  expect(response.json()).not.toEqual({ message: copy.common.unexpectedError });
 });

@@ -1,4 +1,5 @@
 import {
+  copy,
   extrasDefaults,
   newColorHex,
   nextColor,
@@ -7,7 +8,6 @@ import {
   type OptionListDefinition,
   type OptionListSave,
   type OptionUsers,
-  optionUsersText,
 } from "@nextrole/shared";
 import { and, asc, count, eq, getTableName, inArray, max, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
@@ -68,7 +68,7 @@ export function createOptionListStore(
   { palette, references, entities, linkTables }: StoreContext,
 ): OptionListStore {
   const inList = scope ? eq(scope.column, scope.id) : undefined;
-  const plural = definition.labels.plural.toLowerCase();
+  const plural = definition.labels.sentence.many;
 
   const toOption = (row: Row): Option => optionOf(definition, row);
 
@@ -183,7 +183,7 @@ export function createOptionListStore(
     for (const row of deleted) {
       if (cleared.includes(row.id)) {
         if (!references.clearable(table)) {
-          throw new Refusal(409, `${definition.labels.singular} “${row.name}” can't be cleared from records. Choose what replaces it.`);
+          throw new Refusal(409, `${definition.labels.title.one} “${row.name}” can't be cleared from records. Choose what replaces it.`);
         }
         await references.clear(tx, table, row.id);
         await clearCustom(tx, row.id);
@@ -192,7 +192,7 @@ export function createOptionListStore(
       const users = await usersOf(tx, row.id);
       const replacement = replacements[row.id];
       if (users.records + users.links > 0 && !replacement) {
-        throw new Refusal(409, `${definition.labels.singular} “${row.name}” is used by ${optionUsersText(users)}. Choose what replaces it.`);
+        throw new Refusal(409, `${definition.labels.title.one} “${row.name}” is used by ${copy.common.optionUsers(users)}. Choose what replaces it.`);
       }
       if (replacement) {
         await references.move(tx, table, row.id, replacement);

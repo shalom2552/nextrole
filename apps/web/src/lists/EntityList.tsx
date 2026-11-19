@@ -82,7 +82,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
     [type, columnFields, shownKeys],
   );
   const labels = builtIn.labels;
-  const plural = labels.plural.toLowerCase();
+  const plural = labels.sentence.many;
   // A new rowLink rebuilds the table's cells, which remounts them; their option list reads then refetch and render the
   // list again, in a loop.
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
@@ -146,7 +146,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
             </Button>
           </EmptyState>
         ) : (
-          <EmptyState icon={PlusIcon} title={`No ${plural} yet`} description={`${labels.plural} you add show up here.`}>
+          <EmptyState icon={PlusIcon} title={`No ${plural} yet`} description={`${labels.title.many} you add show up here.`}>
             <Button asChild>
               <Link to={newPath(builtIn)}>
                 <PlusIcon />

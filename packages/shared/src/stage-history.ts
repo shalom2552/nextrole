@@ -1,3 +1,4 @@
+import { terms } from "./copy/terms.js";
 import { applicationStageField } from "./entities/applications.js";
 import type { FieldDefinition } from "./entity-types.js";
 import { type EntityRecord, type EntityWriteMode, parseFields } from "./fields/entity-values.js";
@@ -17,9 +18,7 @@ export interface StageHistoryWritten {
   record: EntityRecord;
 }
 
-export const stageHistoryTitle = "Stage history";
-export const stageHistoryEntryName = "Stage history entry";
-export const stageHistoryLabels = { stageId: "Stage", enteredAt: "Date" } as const;
+export const stageHistoryLabels = { stageId: terms.stage.title.one, enteredAt: "Date" } as const;
 
 const fields: readonly FieldDefinition[] = [
   { key: "stageId", label: stageHistoryLabels.stageId, kind: "singleOption", list: applicationStageField.list, required: true },

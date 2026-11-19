@@ -6,7 +6,7 @@ export function listPath(type: EntityType): string {
 }
 
 export function listParent(type: EntityType): PageParent {
-  return { to: listPath(type), label: type.labels.plural };
+  return { to: listPath(type), label: type.labels.title.many };
 }
 
 export function newPath(type: EntityType): string {
@@ -14,7 +14,7 @@ export function newPath(type: EntityType): string {
 }
 
 export function newLabel(type: EntityType): string {
-  return `New ${type.labels.singular.toLowerCase()}`;
+  return `New ${type.labels.sentence.one}`;
 }
 
 export function recordPath(type: EntityType, id: string): string {

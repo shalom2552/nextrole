@@ -1617,7 +1617,7 @@ test("the list shows a relation's titles", async () => {
   expect(within(rows[1] as HTMLElement).getAllByText("Bootcamp").length).toBeGreaterThan(0);
 });
 
-describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%s list search and sort", (plural, type: EntityType) => {
+describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const))("%s list search and sort", (plural, type: EntityType) => {
   const titleHeader = titleLabel(type);
   // A column past the title whose order differs from the titles', with one record left empty.
   const sortColumns: Record<string, { key: string; header: string; low: unknown; high: unknown }> = {
@@ -1798,7 +1798,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   });
 });
 
-describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%s list filter and group", (plural, type: EntityType) => {
+describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const))("%s list filter and group", (plural, type: EntityType) => {
   const stageList = testId(500);
   const [seed, seriesA] = ["Seed", "Series A"].map((name, index) => ({ id: testId(510 + index), name, position: index, color: "gray", extras: {} })) as [
     Option,
@@ -1861,7 +1861,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
       return cell ? [cell.textContent] : [];
     });
   const bands = () => screen.queryAllByRole("rowheader").map((band) => band.textContent);
-  const count = (n: number) => `${n} ${(n === 1 ? type.labels.singular : plural).toLowerCase()}`;
+  const count = (n: number) => `${n} ${(n === 1 ? type.labels.title.one : plural).toLowerCase()}`;
   const param = (key: string) => new URLSearchParams(window.location.search).get(key);
 
   async function openFilterField(label: string) {
@@ -2081,7 +2081,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   });
 });
 
-describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%s list columns", (plural, type: EntityType) => {
+describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const))("%s list columns", (plural, type: EntityType) => {
   const titleHeader = titleLabel(type);
   const stageList = testId(600);
   const [seed, seriesA] = ["Seed", "Series A"].map((name, index) => ({ id: testId(610 + index), name, position: index, color: "gray", extras: {} })) as [
@@ -2182,7 +2182,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   });
 });
 
-describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%s list saved views", (plural, type: EntityType) => {
+describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const))("%s list saved views", (plural, type: EntityType) => {
   const titleHeader = titleLabel(type);
   const stageList = testId(700);
   const [seed, seriesA] = ["Seed", "Series A"].map((name, index) => ({ id: testId(710 + index), name, position: index, color: "gray", extras: {} })) as [

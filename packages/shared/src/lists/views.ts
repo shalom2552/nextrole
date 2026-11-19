@@ -1,3 +1,5 @@
+import { common } from "../copy/common.js";
+import { terms } from "../copy/terms.js";
 import type { EntityType } from "../entity-types.js";
 import { cleanText, type FieldsResult, fail, failFields, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import { entityTypeOf, pickRecordType } from "../registry.js";
@@ -22,7 +24,7 @@ export type SavedViewPatch = Partial<Pick<SavedViewDraft, "name" | "state">>;
 
 export const viewNameLimit = 60;
 
-export const viewNameTaken = "A view with this name exists.";
+export const viewNameTaken = common.nameTakenError(terms.view);
 // At the name field, where it also says what to do; the undo refusal keeps the fact alone.
 export const viewNameTakenAtField = `${viewNameTaken} Choose another name.`;
 

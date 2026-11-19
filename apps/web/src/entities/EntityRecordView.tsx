@@ -48,8 +48,8 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
   const { facts, notes, card } = recordPageFields(type);
   return (
     <Page
-      title={type.labels.singular}
-      documentTitle={type.labels.plural}
+      title={type.labels.title.one}
+      documentTitle={type.labels.title.many}
       layout="record"
       parent={listParent(type)}
       panel={

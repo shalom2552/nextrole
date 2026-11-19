@@ -1,3 +1,4 @@
+export * from "./copy/index.js";
 export * from "./mentions.js";
 export * from "./bulk.js";
 export * from "./entities/applications.js";
@@ -29,7 +30,6 @@ export * from "./settings/settings.js";
 export * from "./change-labels.js";
 export * from "./changes.js";
 export * from "./ids.js";
-export * from "./messages.js";
 export * from "./parse.js";
 export * from "./option-lists/definition.js";
 export * from "./option-lists/parse.js";

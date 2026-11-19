@@ -1,3 +1,4 @@
+import { article } from "../copy/format.js";
 import { isUuid } from "../ids.js";
 import { cleanText, fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import { settingValueError } from "../settings/kinds.js";
@@ -14,14 +15,13 @@ class Invalid extends Error {}
 
 function parseName(definition: OptionListDefinition, value: unknown): string {
   const name = typeof value === "string" ? cleanText(value) : "";
-  const singular = definition.labels.singular.toLowerCase();
-  if (!name) throw new Invalid(`Every ${singular} needs a name.`);
-  if (name.length > maxOptionNameLength) throw new Invalid(tooLong(`${definition.labels.singular} names`, maxOptionNameLength));
+  if (!name) throw new Invalid(`Every ${definition.labels.sentence.one} needs a name.`);
+  if (name.length > maxOptionNameLength) throw new Invalid(tooLong(`${definition.labels.title.one} names`, maxOptionNameLength));
   return name;
 }
 
 function optionLabel(definition: OptionListDefinition, name: string): string {
-  return `${definition.labels.singular} “${name}”`;
+  return `${definition.labels.title.one} “${name}”`;
 }
 
 function parseColor(definition: OptionListDefinition, name: string, value: unknown): string {
@@ -80,7 +80,7 @@ function parseSave(definition: OptionListDefinition, input: unknown): OptionList
       ids.add(option.id);
     }
     const key = option.name.toLowerCase();
-    if (names.has(key)) throw new Invalid(`There are two ${definition.labels.plural.toLowerCase()} named “${key}”.`);
+    if (names.has(key)) throw new Invalid(`There are two ${definition.labels.sentence.many} named “${key}”.`);
     names.add(key);
   }
   if (deleted.some((id) => ids.has(id))) throw new Invalid("An option can't both stay and be deleted.");
@@ -114,12 +114,10 @@ export function parseOptionListSave(definition: OptionListDefinition, input: unk
   return attempt(() => parseSave(definition, input));
 }
 
-const article = (word: string) => (/^[aeiou]/i.test(word) ? "An" : "A");
-
 // Names match without case, as the api's unique index on lower(name) does.
 export function optionNameTaken(definition: OptionListDefinition, name: string): string {
-  const singular = definition.labels.singular.toLowerCase();
-  return `${article(singular)} ${singular} named “${name}” exists.`;
+  const singular = definition.labels.sentence.one;
+  return `${article(singular, { start: true })} ${singular} named “${name}” exists.`;
 }
 
 // A new option's name; `taken` holds the names the list already has, when known.
@@ -140,21 +138,8 @@ export function extrasDefaults(definition: OptionListDefinition): Record<string,
   return Object.fromEntries(Object.entries(definition.extras).map(([key, extra]) => [key, extra.default]));
 }
 
-export function countText(count: number, labels: { singular: string; plural: string }): string {
-  return `${count} ${(count === 1 ? labels.singular : labels.plural).toLowerCase()}`;
-}
-
-export function usageText(count: number): string {
-  return countText(count, { singular: "record", plural: "records" });
-}
-
 // Records hold an option in a field; a link holds it as its role. One list can serve both (Roles).
 export interface OptionUsers {
   records: number;
   links: number;
-}
-
-export function optionUsersText({ records, links }: OptionUsers): string {
-  const named = [records > 0 || links === 0 ? usageText(records) : "", links > 0 ? countText(links, { singular: "link", plural: "links" }) : ""];
-  return named.filter(Boolean).join(" and ");
 }

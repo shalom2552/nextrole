@@ -59,7 +59,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
   const fieldName = (field: ResolvedField) => ({ text: field.label, user: field.custom !== null });
 
   async function label(how: "added" | "edited" | "deleted" | "duplicated", store: EntityStore, record: Named) {
-    return changeLabel[how](store.type.labels.singular.toLowerCase(), await store.oneLine(db, record));
+    return changeLabel[how](store.type.labels, await store.oneLine(db, record));
   }
 
   // A page saves one value at a time, so its undo step names that value.
@@ -90,11 +90,10 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     const [only] = written;
     if (written.length === 1 && only) {
       const name = await store.oneLine(tx, only);
-      if (!field) return changeLabel.edited(type.labels.singular.toLowerCase(), name);
+      if (!field) return changeLabel.edited(type.labels, name);
       return typeof to === "string" ? changeLabel.nowIs(fieldName(field), name, to) : changeLabel.changed(fieldName(field), name);
     }
-    const things = type.labels.plural.toLowerCase();
-    return field && to !== undefined ? changeLabel.changedCount(fieldName(field), written.length, things, to) : changeLabel.editedCount(written.length, things);
+    return field && to !== undefined ? changeLabel.changedCount(fieldName(field), written.length, type.labels, to) : changeLabel.editedCount(written.length, type.labels);
   }
 
   // A record's title may be another record's (a relation), so the label reads it before the write.
@@ -153,12 +152,11 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       if (!store) return reply;
       const ids = parseBulkIds(request.body);
       if (!ids.ok) return reply.code(400).send({ message: ids.message });
-      const { singular, plural } = store.type.labels;
       return journal.record(
         async (tx, removed: EntityRecord[]) =>
           removed.length === 1 && removed[0]
-            ? changeLabel.deleted(singular.toLowerCase(), await store.oneLine(tx, removed[0]))
-            : changeLabel.deletedCount(removed.length, plural.toLowerCase()),
+            ? changeLabel.deleted(store.type.labels, await store.oneLine(tx, removed[0]))
+            : changeLabel.deletedCount(removed.length, store.type.labels),
         async (tx) => {
           const records = await store.getMany(tx, ids.value);
           const removed = new Set(await store.remove(tx, ids.value));
@@ -213,7 +211,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const found = await findRecord(request.params, reply);
       if (!found) return reply;
       const { store, record } = found;
-      if (!store.type.duplicate) return reply.code(404).send({ message: `${store.type.labels.plural} cannot be duplicated.` });
+      if (!store.type.duplicate) return reply.code(404).send({ message: `${store.type.labels.title.many} cannot be duplicated.` });
       const type = await store.resolve(db);
       const parsed = parseEntityValues(type, duplicateValues(type, record.values), "create");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });

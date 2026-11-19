@@ -30,8 +30,6 @@ export function otherLinkSide<Side extends string>(link: LinkDefinition<string, 
   return side === first ? second : first;
 }
 
-export const linkRoleWord = (link: LinkDefinition): string => link.roleList.labels.singular.toLowerCase();
-
 export function linkSideType(link: LinkDefinition, side: string): EntityType {
   const type = link.sides[side];
   if (!type) throw new Error(`link ${link.slug} has no ${side} side`);
@@ -73,11 +71,11 @@ export function linkRowOnSide<Side extends string>(link: LinkDefinition<string, 
 
 function parseRoleId(list: OptionListDefinition, input: unknown): ParseResult<string | null> {
   if (input === undefined || input === null || input === "") return ok(null);
-  return isUuid(input) ? ok(input) : fail(`${list.labels.singular} must be one of its options.`);
+  return isUuid(input) ? ok(input) : fail(`${list.labels.title.one} must be one of its options.`);
 }
 
 function parseSide(type: EntityType, id: unknown, created: unknown): ParseResult<LinkSide> {
-  const label = type.labels.singular;
+  const label = type.labels.title.one;
   if (created === undefined) return isUuid(id) ? ok({ id }) : fail(`${label} is required.`);
   if (id !== undefined) return fail(`${label} must be an existing or a new record, not both.`);
   if (!namedByText(type)) return fail(`${label} must be an existing record.`);

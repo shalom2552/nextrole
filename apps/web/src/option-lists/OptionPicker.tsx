@@ -206,7 +206,7 @@ function PickerMenu(props: PickerMenuProps) {
         label={`Search ${label}`}
         placeholder={pickOnly ? "Search" : "Search or create"}
       />
-      {failure && <PickerError error={failure} fallback={`Couldn't load ${definition.labels.plural.toLowerCase()}.`} />}
+      {failure && <PickerError error={failure} fallback={`Couldn't load ${definition.labels.sentence.many}.`} />}
       <PickerList label={label} touch={touch}>
         {known && !canCreate && <PickerEmpty />}
         {!known && !failure && <PickerLoading label="Loading…" />}

@@ -5,7 +5,7 @@ import type { EntityParts } from "./registry.js";
 const fixtureTypes = [
   defineEntityType({
     slug: "organizations",
-    labels: { singular: "Organization", plural: "Organizations" },
+    labels: { title: { one: "Organization", many: "Organizations" }, sentence: { one: "organization", many: "organizations" } },
     titleField: "name",
     fields: [{ key: "name", label: "Name", kind: "text" }],
     searchable: ["name"],
@@ -14,7 +14,7 @@ const fixtureTypes = [
   }),
   defineEntityType({
     slug: "contacts",
-    labels: { singular: "Contact", plural: "Contacts" },
+    labels: { title: { one: "Contact", many: "Contacts" }, sentence: { one: "contact", many: "contacts" } },
     titleField: "name",
     fields: [{ key: "name", label: "Name", kind: "text" }],
     searchable: ["name"],
@@ -38,7 +38,7 @@ test("parts must cover every entity type, and only those", () => {
 
 const shapeBase = {
   slug: "applications",
-  labels: { singular: "Application", plural: "Applications" },
+  labels: { title: { one: "Application", many: "Applications" }, sentence: { one: "application", many: "applications" } },
   capabilities: { taggable: true, linkable: true, inNav: true },
 } as const;
 

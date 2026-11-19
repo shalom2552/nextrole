@@ -1,12 +1,8 @@
+import type { Noun } from "../copy/terms.js";
 import type { SettingDefinitions } from "../settings/settings.js";
 
 // "palette": each option picks a Palette color. "own": the list is the Palette, each option holds its hex.
 export type ColorSource = "palette" | "own";
-
-export interface OptionListLabels {
-  singular: string;
-  plural: string;
-}
 
 // `owner` is the slug of the entity type the list belongs to; a list with none is shared by every type.
 // `colored` lists show each option in its Palette color; the rest show plain text and keep the stored color.
@@ -18,7 +14,7 @@ export interface OptionListDefinition<Slug extends string = string, Color extend
   slug: Slug;
   title: string;
   hint?: string;
-  labels: OptionListLabels;
+  labels: Noun;
   color: Color;
   owner?: string;
   extras: SettingDefinitions;

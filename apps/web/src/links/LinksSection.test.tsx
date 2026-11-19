@@ -1,4 +1,4 @@
-import { contactApplicationsLink, type LinkedFrom, type LinkOf, type Option, optionLists } from "@nextrole/shared";
+import { contactApplicationsLink, copy, type LinkedFrom, type Noun, type LinkOf, type Option, optionLists } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -39,7 +39,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderSection(of: LinkedFrom<Side>, props: { title?: string; detail?: LinkRowDetail; thing?: string } = {}) {
+function renderSection(of: LinkedFrom<Side>, props: { noun?: Noun; detail?: LinkRowDetail } = {}) {
   const router = createRouter({
     routeTree: createRootRoute({ component: () => <LinksSection link={contactApplicationsLink} of={of} {...props} /> }),
     history: createMemoryHistory(),
@@ -58,7 +58,7 @@ function renderSection(of: LinkedFrom<Side>, props: { title?: string; detail?: L
 const section = (name: string) => screen.findByRole("region", { name });
 
 test("an Application's section, titled as placed, lists each Contact with their role", async () => {
-  renderSection({ application: backend.id }, { title: "People", thing: "person" });
+  renderSection({ application: backend.id }, { noun: copy.terms.person });
   const region = await section("People");
 
   const row = await within(region).findByRole("link", { name: /Lena Hartmann/ });
@@ -76,7 +76,7 @@ test("a Contact's section names each Application by its Organization, with its r
 });
 
 test("adding a Contact by name on an Application links it with the link's own keys, then offers its role", async () => {
-  renderSection({ application: backend.id }, { title: "People", thing: "person" });
+  renderSection({ application: backend.id }, { noun: copy.terms.person });
   const add = await screen.findByRole("button", { name: "Add person" });
   await waitFor(() => expect(add).toHaveProperty("disabled", false));
   fireEvent.click(add);
@@ -99,7 +99,7 @@ test("an Application, named by a relation, is only picked, never created by name
 });
 
 test("the edit dialog picks the role from the link's own list, and Remove offers Undo", async () => {
-  renderSection({ application: backend.id }, { title: "People", thing: "person" });
+  renderSection({ application: backend.id }, { noun: copy.terms.person });
   fireEvent.click(await screen.findByRole("button", { name: "Edit Lena Hartmann" }));
   const dialog = await screen.findByRole("dialog", { name: "Lena Hartmann" });
   fireEvent.click(within(dialog).getByRole("combobox", { name: "Hiring role" }));
@@ -122,7 +122,7 @@ test("a Contact's Application sheet is titled by its Organization and role, sinc
 
 test("a section with no rows shows its title and add button alone", async () => {
   api.links.length = 0;
-  renderSection({ application: backend.id }, { title: "People", thing: "person" });
+  renderSection({ application: backend.id }, { noun: copy.terms.person });
   const region = await section("People");
 
   await within(region).findByRole("button", { name: "Add person" });

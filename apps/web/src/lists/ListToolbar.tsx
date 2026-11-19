@@ -1,4 +1,4 @@
-import { countText, type EntityLabels } from "@nextrole/shared";
+import { count, type Noun } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import type { Ref } from "react";
@@ -15,7 +15,7 @@ import type { ViewTabsParts } from "./ViewTabs";
 export interface ListToolbarProps extends ListControls {
   // Records shown after search and filters; undefined until they load, so a failed load never reads as 0.
   matched: number | undefined;
-  labels: EntityLabels;
+  labels: Noun;
   // Search works while the list loads; the menus wait for its fields.
   loading: boolean;
   searchRef?: Ref<HTMLTextAreaElement>;
@@ -35,7 +35,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
       <DisplayButton {...button} />
     </>
   );
-  const matchedText = matched !== undefined && countText(matched, labels);
+  const matchedText = matched !== undefined && count(matched, labels.sentence);
   // Mounted at every width: the chips must stay mounted to move focus on as the last one leaves.
   const chips = <FilterChips {...controls} />;
 

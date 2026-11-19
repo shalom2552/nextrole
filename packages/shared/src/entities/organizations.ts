@@ -1,14 +1,15 @@
+import { terms } from "../copy/terms.js";
 import { defineEntityType } from "../entity-types.js";
 
 export const organizationType = defineEntityType({
   slug: "organizations",
-  labels: { singular: "Organization", plural: "Organizations" },
+  labels: terms.organization,
   titleField: "name",
   fields: [
     { key: "name", label: "Name", kind: "text" },
-    { key: "kind", label: "Kind", kind: "singleOption", list: "organization-kinds" },
-    { key: "location", label: "Location", kind: "singleOption", list: "locations" },
-    { key: "notes", label: "About", kind: "richText", placeholder: "Add a note" },
+    { key: "kind", label: terms.kind.title.one, kind: "singleOption", list: "organization-kinds" },
+    { key: "location", label: terms.location.title.one, kind: "singleOption", list: "locations" },
+    { key: "notes", label: terms.about.title, kind: "richText", placeholder: "Add a note" },
   ],
   searchable: ["name", "location", "notes"],
   recordPage: { facts: ["kind", "location"], notes: "notes" },

@@ -1,10 +1,11 @@
 import { expect, test } from "vitest";
 import { changeLabel, listName, moveLabel } from "./change-labels.js";
+import { terms } from "./copy/terms.js";
 import type { CustomFieldDefinition } from "./fields/custom-fields.js";
 
 test("a label leads with the thing, then what happened to it", () => {
-  expect(changeLabel.added("contact", "Amit Levi")).toMatch(/^Contact “Amit Levi” /);
-  expect(changeLabel.deleted("field", "Founded")).toMatch(/^Field “Founded” /);
+  expect(changeLabel.added(terms.contact, "Amit Levi")).toMatch(/^Contact “Amit Levi” /);
+  expect(changeLabel.deleted(terms.field, "Founded")).toMatch(/^Field “Founded” /);
   expect(changeLabel.changed({ text: "Kind", user: false }, "Acme")).toMatch(/^Kind of “Acme” /);
 });
 
@@ -25,7 +26,7 @@ test("a field's patch is named by what it changed, with the new value", () => {
 });
 
 test("a list save is named by the one thing it changed", () => {
-  const definition = { slug: "locations", title: "Locations", labels: { singular: "Location", plural: "Locations" }, color: "palette", extras: {} } as const;
+  const definition = { slug: "locations", title: "Locations", labels: { title: { one: "Location", many: "Locations" }, sentence: { one: "location", many: "locations" } }, color: "palette", extras: {} } as const;
   const before = [
     { id: "a", name: "Haifa", position: 0, color: "red", extras: {} },
     { id: "b", name: "Tel Aviv", position: 1, color: "blue", extras: {} },
@@ -44,17 +45,17 @@ test("a list save is named by the one thing it changed", () => {
 });
 
 test("each label names its thing in quotes and says what happened", () => {
-  expect(changeLabel.edited("contact", "Amit Levi")).toMatch(/^Contact “Amit Levi” .*edited/);
-  expect(changeLabel.deletedCount(3, "contacts")).toMatch(/^3 contacts /);
+  expect(changeLabel.edited(terms.contact, "Amit Levi")).toMatch(/^Contact “Amit Levi” .*edited/);
+  expect(changeLabel.deletedCount(3, terms.contact)).toMatch(/^3 contacts /);
   expect(changeLabel.linked("Amit Levi", "Acme")).toMatch(/^“Amit Levi” linked .*“Acme”/);
   expect(changeLabel.unlinked("Amit Levi", "Acme")).toMatch(/^“Amit Levi” unlinked .*“Acme”/);
-  expect(changeLabel.linkChanged("role", "Amit Levi", "Acme")).toMatch(/^Role of “Amit Levi” .*“Acme”/);
+  expect(changeLabel.linkChanged(terms.role, "Amit Levi", "Acme")).toMatch(/^Role of “Amit Levi” .*“Acme”/);
 });
 
 test("a bulk change names the value, how many records, and the new value", () => {
-  expect(changeLabel.changedCount({ text: "Stage", user: false }, 3, "applications", "Screening")).toMatch(/^Stage of 3 applications .*“Screening”$/);
-  expect(changeLabel.changedCount({ text: "Work mode", user: true }, 3, "applications", null)).toMatch(/^“Work mode” of 3 applications .*cleared$/);
-  expect(changeLabel.editedCount(3, "applications")).toMatch(/^3 applications .*edited$/);
+  expect(changeLabel.changedCount({ text: "Stage", user: false }, 3, terms.application, "Screening")).toMatch(/^Stage of 3 applications .*“Screening”$/);
+  expect(changeLabel.changedCount({ text: "Work mode", user: true }, 3, terms.application, null)).toMatch(/^“Work mode” of 3 applications .*cleared$/);
+  expect(changeLabel.editedCount(3, terms.application)).toMatch(/^3 applications .*edited$/);
 });
 
 test("a field's setting is named with its new value in the user's words", () => {
@@ -84,7 +85,7 @@ test("a list save that deletes several options counts them, and one that changes
   const definition = {
     slug: "stages",
     title: "Stages",
-    labels: { singular: "Stage", plural: "Stages" },
+    labels: { title: { one: "Stage", many: "Stages" }, sentence: { one: "stage", many: "stages" } },
     color: "palette",
     extras: { category: { kind: "select", label: "Category", options: [{ value: "open", label: "Open" }], default: "open" } },
   } as const;

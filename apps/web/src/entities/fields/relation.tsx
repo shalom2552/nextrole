@@ -45,7 +45,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
       const { data } = await create.mutateAsync({ [target.titleField]: title });
       take(toRelated(target, data));
     } catch (error) {
-      showErrorToast(error, `Couldn't create the ${target.labels.singular.toLowerCase()}.`);
+      showErrorToast(error, `Couldn't create the ${target.labels.sentence.one}.`);
     }
   }
   const onCreate = namedByText(target) ? (title: string) => void createNamed(title) : undefined;

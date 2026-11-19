@@ -1,14 +1,14 @@
 import { expect, test } from "vitest";
 import { defineSettings } from "../settings/settings.js";
 import { defineOptionList, initialOption, type Option, optionGroups } from "./definition.js";
-import { countText, extrasDefaults, nextColor, optionNameTaken, optionUsersText, parseOptionListSave, parseOptionName, usageText } from "./parse.js";
+import { extrasDefaults, nextColor, optionNameTaken, parseOptionListSave, parseOptionName } from "./parse.js";
 import { stagesList } from "./registry.js";
 
 const stages = defineOptionList({
   slug: "stages",
   title: "Stages",
   hint: "",
-  labels: { singular: "Stage", plural: "Stages" },
+  labels: { title: { one: "Stage", many: "Stages" }, sentence: { one: "stage", many: "stages" } },
   color: "palette",
   extras: defineSettings({
     category: {
@@ -27,7 +27,7 @@ const palette = defineOptionList({
   slug: "palette",
   title: "Palette",
   hint: "",
-  labels: { singular: "Color", plural: "Colors" },
+  labels: { title: { one: "Color", many: "Colors" }, sentence: { one: "color", many: "colors" } },
   color: "own",
   extras: {},
 });
@@ -148,7 +148,7 @@ test("a quick-add refuses a name the list has, whatever its case", () => {
 });
 
 test("the taken-name refusal names the option with a or an", () => {
-  const offices = { ...stages, labels: { singular: "Office", plural: "Offices" } };
+  const offices = { ...stages, labels: { title: { one: "Office", many: "Offices" }, sentence: { one: "office", many: "offices" } } };
   expect(optionNameTaken(stages, "applied")).toMatch(/^A stage .*applied/);
   expect(optionNameTaken(offices, "Paris")).toMatch(/^An office .*Paris/);
 });
@@ -163,23 +163,6 @@ test("new options take Palette colors in turn", () => {
 test("a new option's extras start at their defaults", () => {
   expect(extrasDefaults(stages)).toEqual({ category: "open" });
   expect(extrasDefaults(palette)).toEqual({});
-});
-
-test("usage is told in records", () => {
-  expect(usageText(1)).toBe("1 record");
-  expect(usageText(3)).toBe("3 records");
-});
-
-test("an option's users name records and links apart, as a list like Roles has both", () => {
-  expect(optionUsersText({ records: 2, links: 1 })).toBe("2 records and 1 link");
-  expect(optionUsersText({ records: 0, links: 3 })).toBe("3 links");
-  expect(optionUsersText({ records: 1, links: 0 })).toBe("1 record");
-});
-
-test("a count takes the word its number needs, in lower case", () => {
-  const labels = { singular: "Application", plural: "Applications" };
-  expect(countText(1, labels)).toBe("1 application");
-  expect(countText(0, labels)).toBe("0 applications");
 });
 
 test("a NUL in an option name is dropped", () => {

@@ -1,6 +1,7 @@
 import {
   applicationStageField,
   changeLabel,
+  copy,
   quote,
   contactOrganizationsLink,
   links as registeredLinks,
@@ -8,7 +9,6 @@ import {
   type LinkOf,
   linkIdKey,
   linkNewKey,
-  linkRoleWord,
   linkSideNames,
   linkSideType,
   otherLinkSide,
@@ -30,7 +30,6 @@ import {
   applicationType,
   parseStageHistoryEntry,
   type StageHistoryEntry,
-  stageHistoryEntryName,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
@@ -155,7 +154,7 @@ export function fakeEntitiesApi({
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     const change = (how: "added" | "edited" | "deleted" | "duplicated", record: EntityRecord) => ({
       id: nextChangeId(),
-      label: changeLabel[how](type.labels.singular.toLowerCase(), oneLineIn(api, type, record)),
+      label: changeLabel[how](type.labels, oneLineIn(api, type, record)),
     });
     if (method !== "GET") writes.push({ method, url, body });
 
@@ -168,9 +167,9 @@ export function fakeEntitiesApi({
       return Response.json({ data: withRelated(record, api), change: change("added", record) });
     }
     const record = list.find((candidate) => candidate.id === id);
-    if (!record) return Response.json({ message: `There is no such ${type.labels.singular}.` }, { status: 404 });
+    if (!record) return Response.json({ message: `There is no such ${type.labels.title.one}.` }, { status: 404 });
     if (subPath === "/duplicate") {
-      if (!type.duplicate) return Response.json({ message: `${type.labels.plural} cannot be duplicated.` }, { status: 404 });
+      if (!type.duplicate) return Response.json({ message: `${type.labels.title.many} cannot be duplicated.` }, { status: 404 });
       const copy = testRecord(nextId++, { ...emptyEntityValues(type), ...(await startingValues(type, fallback)), ...duplicateValues(type, record.values) });
       records[slug] = [...list, copy];
       return Response.json({ data: withRelated(copy, api), change: change("duplicated", copy) });
@@ -213,8 +212,8 @@ function bulkSet(api: FakeEntitiesApi, type: EntityType, { ids, values }: { ids:
 
 function countedLabel(api: FakeEntitiesApi, type: EntityType, records: readonly EntityRecord[], how: "edited" | "deleted"): string {
   const [one] = records;
-  if (records.length === 1 && one) return changeLabel[how](type.labels.singular.toLowerCase(), oneLineIn(api, type, one));
-  return changeLabel[how === "edited" ? "editedCount" : "deletedCount"](records.length, type.labels.plural.toLowerCase());
+  if (records.length === 1 && one) return changeLabel[how](type.labels, oneLineIn(api, type, one));
+  return changeLabel[how === "edited" ? "editedCount" : "deletedCount"](records.length, type.labels);
 }
 
 // The references of a set add up each record's; a record linked to two of the set counts twice, as the api counts it.
@@ -277,7 +276,7 @@ function stageHistoryRoute(api: FakeEntitiesApi, applicationId: string, entryId:
   api.records[applicationType.slug] = list.map((record) => (record.id === applicationId ? synced : record));
   // The real label names the Stage; the fake has no option names, so it gives the id.
   const name = oneLineIn(api, applicationType, synced);
-  const entryName = { text: stageHistoryEntryName, user: false };
+  const entryName = { text: copy.terms.stageHistoryEntry.title.one, user: false };
   const label =
     synced.values.stage !== application.values.stage
       ? changeLabel.nowIs({ text: applicationStageField.label, user: false }, name, String(synced.values.stage))
@@ -313,7 +312,7 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
   const roleOf = (id: string | null | undefined) => store.roles.find((role) => role.id === id) ?? null;
   const written = <T extends LinkOf>(how: "linked" | "unlinked" | "role", row: T) => {
     const [from, to] = [oneLineOf(first, idOf(row, first)), oneLineOf(second, idOf(row, second))];
-    const label = how === "role" ? changeLabel.linkChanged(linkRoleWord(link), from, to) : changeLabel[how](from, to);
+    const label = how === "role" ? changeLabel.linkChanged(link.roleList.labels, from, to) : changeLabel[how](from, to);
     return { data: row, change: { id: changeId(), label } };
   };
 
@@ -322,7 +321,7 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
     const side = params.has(first) ? first : second;
     const other = otherLinkSide(link, side);
     const id = params.get(side) ?? "";
-    if (!find(side, id)) return Response.json({ message: `There is no such ${linkSideType(link, side).labels.singular}.` }, { status: 404 });
+    if (!find(side, id)) return Response.json({ message: `There is no such ${linkSideType(link, side).labels.title.one}.` }, { status: 404 });
     const rows = store.links
       .filter((row) => idOf(row, side) === id)
       .map((row) => ({ ...row, other: end(other, row) }))

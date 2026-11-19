@@ -1,4 +1,4 @@
-import { countText, type Option } from "@nextrole/shared";
+import { copy, count as countOf, type Option } from "@nextrole/shared";
 import { useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { ListIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -23,7 +23,6 @@ declare module "@tanstack/history" {
   }
 }
 
-const optionLabels = { singular: "option", plural: "options" };
 
 export function ListsIndex() {
   const [creating, setCreating] = useState(false);
@@ -95,7 +94,7 @@ export function ListsIndex() {
               key: definition.slug,
               to: listPagePath(definition.slug),
               label: definition.title,
-              note: count === undefined ? undefined : countText(count, optionLabels),
+              note: count === undefined ? undefined : countOf(count, copy.terms.option.sentence),
               // Switching to another list replaces the open one's history entry, so closing still steps back over a single entry.
               link: { state: { listSheet: slug === undefined || openedHere }, replace: slug !== undefined, resetScroll: false },
             }))}

@@ -40,6 +40,6 @@ export function HitRow({ value, type, record, checked, mixed = true, className, 
 
 function Subtitle({ type, subtitle, mixed }: { type: EntityType; subtitle: RecordSubtitle | null; mixed: boolean }) {
   const Cell = subtitle && listPart(subtitle.field)?.Cell;
-  if (!subtitle || !Cell) return mixed ? type.labels.singular : null;
+  if (!subtitle || !Cell) return mixed ? type.labels.title.one : null;
   return <Cell field={subtitle.field} value={subtitle.value} plain />;
 }

@@ -1,3 +1,5 @@
+import { common } from "../copy/common.js";
+import { terms } from "../copy/terms.js";
 import { cleanText, fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import type { OptionListDefinition } from "./definition.js";
 import { optionLists } from "./registry.js";
@@ -16,13 +18,13 @@ export const maxListTitleLength = 80;
 
 const nameRequired = "Name is required.";
 
-export const listTitleTaken = "A list with this name exists.";
+export const listTitleTaken = common.nameTakenError(terms.list);
 
 export function userListDefinition(list: UserOptionList): OptionListDefinition {
   return {
     slug: list.id,
     title: list.title,
-    labels: { singular: "Option", plural: "Options" },
+    labels: terms.option,
     color: "palette",
     extras: {},
   };

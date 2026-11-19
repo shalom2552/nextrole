@@ -1,4 +1,4 @@
-import { countText } from "@nextrole/shared";
+import { count as countOf } from "@nextrole/shared";
 import { Trash2Icon } from "lucide-react";
 import { fetchBulkReferences, useBulkDeleteEntities } from "../../entities/api";
 import { useDeleteConfirm } from "../../entities/use-delete-confirm";
@@ -21,7 +21,7 @@ function DeleteControl({ type, records, done }: BulkActionProps) {
     alwaysAsk: true,
     count,
     subject: ids.join(),
-    title: name ? `Delete “${name}”?` : `Delete ${countText(count, type.labels)}?`,
+    title: name ? `Delete “${name}”?` : `Delete ${countOf(count, type.labels.sentence)}?`,
     confirmLabel: name ? "Delete" : `Delete ${count}`,
     failed,
     deleteNow: () => {

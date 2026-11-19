@@ -7,6 +7,7 @@ import {
   namedByText,
   otherLinkSide,
   type EntityType,
+  type Noun,
 } from "@nextrole/shared";
 import { PencilIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -31,18 +32,17 @@ export type LinkRowDetail = "role" | "record";
 interface LinksSectionProps<Side extends string> {
   link: LinkDefinition<string, Side>;
   of: LinkedFrom<Side>;
-  title?: string;
+  // What the section calls the records it lists, when not their type's name: an Application's Contacts are its People.
+  noun?: Noun;
   detail?: LinkRowDetail;
-  // The section's thing when "Add <type>" would not match its title ("People" adds a person).
-  thing?: string;
   trailing?: (row: LinkRowOf<Side>) => ReactNode;
 }
 
-export function LinksSection<Side extends string>({ link, of, title, detail = "role", thing, trailing }: LinksSectionProps<Side>) {
+export function LinksSection<Side extends string>({ link, of, noun, detail = "role", trailing }: LinksSectionProps<Side>) {
   const [side, id] = linkedSide(of);
   const otherSide = otherLinkSide(link, side);
   const type = linkSideType(link, otherSide);
-  const heading = title ?? type.labels.plural;
+  const names = noun ?? type.labels;
   const links = useLinks(link, of);
   const create = useCreateLink(link);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -53,11 +53,10 @@ export function LinksSection<Side extends string>({ link, of, title, detail = "r
     create.mutate({ [side]: { id }, [otherSide]: picked } as NewLink<Side>, { onSuccess: ({ data }) => setEditingId(data.id) });
   }
 
-  const singular = type.labels.singular.toLowerCase();
-  const addLabel = `Add ${thing ?? singular}`;
+  const addLabel = `Add ${names.sentence.one}`;
   return (
     <RecordSection
-      title={heading}
+      title={names.title.many}
       control={
         <RelationPicker
           types={[type]}
@@ -72,7 +71,7 @@ export function LinksSection<Side extends string>({ link, of, title, detail = "r
     >
       <Loaded
         query={links}
-        title={`Couldn't load ${heading.toLowerCase()}`}
+        title={`Couldn't load ${names.sentence.many}`}
         inline
         loading={<Skeleton role="status" aria-label="Loading" className="h-loading-row w-full" />}
       >
@@ -152,13 +151,13 @@ function EditLinkView({ link, row }: { link: LinkDefinition; row: LinkRowOf }) {
       }
     >
       {/* A setting row, as the Stage history entry sheet's, so the panel's sheets read alike. */}
-      <SettingRow label={list.labels.singular} htmlFor={id}>
+      <SettingRow label={list.labels.title.one} htmlFor={id}>
         <InlineField id={id} value={row.role?.id ?? null} saveOn="change" onSave={saveRole}>
           {(field) => (
             <OptionPicker
               definition={list}
               id={field.id}
-              label={list.labels.singular}
+              label={list.labels.title.one}
               describedBy={field.describedBy}
               value={field.value}
               onChange={field.onChange}

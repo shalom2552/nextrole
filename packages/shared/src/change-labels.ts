@@ -1,3 +1,5 @@
+import { count, quote } from "./copy/format.js";
+import { type Noun, terms } from "./copy/terms.js";
 import { type CustomFieldDefinition, customFieldKindLabels, customFieldSettingLabels, type ListChoice } from "./fields/custom-fields.js";
 import type { Option, OptionListDefinition, OptionListSave } from "./option-lists/definition.js";
 import { isBuiltInList, optionLists } from "./option-lists/registry.js";
@@ -14,38 +16,36 @@ export interface LabelName {
   user: boolean;
 }
 
-export const quote = (text: string) => `“${text}”`;
 export const named = (name: LabelName) => (name.user ? quote(name.text) : name.text);
 // A built-in list's title is the app's word; a list of the user's own is their text.
 export const listName = (definition: Pick<OptionListDefinition, "slug" | "title">): LabelName => ({ text: definition.title, user: !isBuiltInList(definition.slug) });
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const changeLabel = {
-  // `thing` is the kind of thing, lowercase ("contact", "list", "field", "work mode").
-  added: (thing: string, name: string) => `${capital(thing)} ${quote(name)} added`,
-  edited: (thing: string, name: string) => `${capital(thing)} ${quote(name)} edited`,
-  deleted: (thing: string, name: string) => `${capital(thing)} ${quote(name)} deleted`,
-  duplicated: (thing: string, name: string) => `${capital(thing)} ${quote(name)} duplicated`,
-  deletedCount: (count: number, things: string) => `${count} ${things} deleted`,
-  editedCount: (count: number, things: string) => `${count} ${things} edited`,
-  changedCount: (what: LabelName, count: number, things: string, to: string | null) =>
-    `${capital(named(what))} of ${count} ${things} ${to === null ? "cleared" : `is now ${quote(to)}`}`,
+  // An app word in a name (`LabelName` with `user: false`) is given in its title form, since a label starts with it.
+  added: (thing: Noun, name: string) => `${thing.title.one} ${quote(name)} added`,
+  edited: (thing: Noun, name: string) => `${thing.title.one} ${quote(name)} edited`,
+  deleted: (thing: Noun, name: string) => `${thing.title.one} ${quote(name)} deleted`,
+  duplicated: (thing: Noun, name: string) => `${thing.title.one} ${quote(name)} duplicated`,
+  deletedCount: (n: number, things: Noun) => `${count(n, things.sentence)} deleted`,
+  editedCount: (n: number, things: Noun) => `${count(n, things.sentence)} edited`,
+  changedCount: (what: LabelName, n: number, things: Noun, to: string | null) =>
+    `${named(what)} of ${count(n, things.sentence)} ${to === null ? "cleared" : `is now ${quote(to)}`}`,
   renamed: (was: string, now: string) => `${quote(was)} renamed to ${quote(now)}`,
   // A value of something named: "Kind of “Acme” changed", "“Founded” of “Acme” changed", "Color of “Red” changed".
-  changed: (what: LabelName, of: string) => `${capital(named(what))} of ${quote(of)} changed`,
+  changed: (what: LabelName, of: string) => `${named(what)} of ${quote(of)} changed`,
   // A part of something named, added or gone: "Stage history entry of “Acme” deleted".
-  partOf: (what: LabelName, of: string, how: "added" | "deleted") => `${capital(named(what))} of ${quote(of)} ${how}`,
+  partOf: (what: LabelName, of: string, how: "added" | "deleted") => `${named(what)} of ${quote(of)} ${how}`,
   // A value of something named, with its new value: "Stage of “Acme · Engineer” is now “Screening”".
-  nowIs: (what: LabelName, of: string, to: string) => `${capital(named(what))} of ${quote(of)} is now ${quote(to)}`,
+  nowIs: (what: LabelName, of: string, to: string) => `${named(what)} of ${quote(of)} is now ${quote(to)}`,
   // A setting of something named, with its new value: "“Referrer”: Links to Organizations", "“Tags”: Allow multiple off".
   set: (what: LabelName, of: string, to: string) => `${quote(of)}: ${named(what)} ${to}`,
   // Something with no one name: "Accent color changed", "Organization fields reordered", "“Sizes” reordered".
-  changedWhole: (what: LabelName, how: "changed" | "edited" | "reordered") => `${capital(named(what))} ${how}`,
+  changedWhole: (what: LabelName, how: "changed" | "edited" | "reordered") => `${named(what)} ${how}`,
   addedTo: (name: string, list: LabelName) => `${quote(name)} added to ${named(list)}`,
   isNow: (field: string, kind: string) => `${quote(field)} is now ${kind}`,
   linked: (from: string, to: string) => `${quote(from)} linked to ${quote(to)}`,
   unlinked: (from: string, to: string) => `${quote(from)} unlinked from ${quote(to)}`,
-  linkChanged: (what: string, from: string, to: string) => `${capital(what)} of ${quote(from)} at ${quote(to)} changed`,
+  linkChanged: (what: Noun, from: string, to: string) => `${what.title.one} of ${quote(from)} at ${quote(to)} changed`,
   fieldPatched,
   optionsSaved,
 };
@@ -59,7 +59,7 @@ function fieldPatched(current: CustomFieldDefinition<ListChoice>, next: CustomFi
   const setting = (Object.keys(customFieldSettingLabels) as (keyof typeof customFieldSettingLabels)[]).find(
     (key) => JSON.stringify(was?.[key]) !== JSON.stringify(now?.[key]),
   );
-  if (!setting) return changeLabel.edited("field", next.label);
+  if (!setting) return changeLabel.edited(terms.field, next.label);
   return changeLabel.set({ text: customFieldSettingLabels[setting], user: false }, next.label, settingValue(now?.[setting], userListTitle));
 }
 
@@ -72,16 +72,15 @@ function settingValue(value: unknown, userListTitle: (id: string) => string | un
   const builtIn = optionLists.find((list) => list.slug === value);
   if (builtIn) return builtIn.title;
   const type = entityTypeOf(value);
-  if (type) return type.labels.plural;
+  if (type) return type.labels.title.many;
   return quote(userListTitle(value) ?? value);
 }
 
 // Names what a whole-list save did: what it deleted, or the one rename, color, extra, addition or reorder it made.
 function optionsSaved(definition: OptionListDefinition, before: readonly Option[], save: OptionListSave): string {
-  const singular = definition.labels.singular.toLowerCase();
-  if (save.deleted.length > 1) return changeLabel.deletedCount(save.deleted.length, definition.labels.plural.toLowerCase());
+  if (save.deleted.length > 1) return changeLabel.deletedCount(save.deleted.length, definition.labels);
   const gone = save.deleted[0] && before.find((option) => option.id === save.deleted[0]);
-  if (gone) return changeLabel.deleted(singular, gone.name);
+  if (gone) return changeLabel.deleted(definition.labels, gone.name);
   const edits: string[] = [];
   for (const draft of save.options) {
     const was = before.find((option) => option.id === draft.id);
@@ -90,7 +89,7 @@ function optionsSaved(definition: OptionListDefinition, before: readonly Option[
       continue;
     }
     if (was.name !== draft.name) edits.push(changeLabel.renamed(was.name, draft.name));
-    if (was.color !== draft.color) edits.push(changeLabel.changed({ text: "color", user: false }, draft.name));
+    if (was.color !== draft.color) edits.push(changeLabel.changed({ text: terms.color.title.one, user: false }, draft.name));
     for (const [key, extra] of Object.entries(definition.extras)) {
       if (JSON.stringify(was.extras[key]) !== JSON.stringify(draft.extras[key])) edits.push(changeLabel.changed({ text: extra.label, user: false }, draft.name));
     }

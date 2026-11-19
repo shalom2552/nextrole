@@ -26,7 +26,7 @@ const workModes = defineOptionList({
   slug: "desk-modes",
   title: "Desk modes",
   hint: "",
-  labels: { singular: "Desk mode", plural: "Desk modes" },
+  labels: { title: { one: "Desk mode", many: "Desk modes" }, sentence: { one: "desk mode", many: "desk modes" } },
   color: "palette",
   extras: defineSettings({ onSite: { kind: "boolean", label: "On site", default: false } }),
 });

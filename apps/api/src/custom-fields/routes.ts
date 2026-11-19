@@ -1,5 +1,6 @@
 import {
   changeLabel,
+  copy,
   type CustomFieldDefinition,
   type EntitySlug,
   entityTypeOf,
@@ -106,7 +107,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       return refusing(async () => {
         const draft = parsed.value;
-        const written = await journal.record(changeLabel.added("field", draft.label), async (tx) =>
+        const written = await journal.record(changeLabel.added(copy.terms.field, draft.label), async (tx) =>
           store.create(tx, type.slug, draft, (list) => listRef(tx, list, async () => [])),
         );
         return { ...written, data: { ...written.data, filled: 0 } };
@@ -168,7 +169,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
         return reply.code(400).send({ message: "ids must be a list of field ids." });
       }
       return refusing(async () => {
-        const written = await journal.record(changeLabel.changedWhole({ text: `${type.labels.singular} fields`, user: false }, "reordered"), (tx) =>
+        const written = await journal.record(changeLabel.changedWhole({ text: `${type.labels.title.one} fields`, user: false }, "reordered"), (tx) =>
           store.reorder(tx, type.slug, ids as string[]),
         );
         return { ...written, data: await store.withFilled(db, written.data) };
@@ -179,7 +180,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       const current = await findDefinition(request.params, reply);
       if (!current) return reply;
       return refusing(async () => {
-        const written = await journal.record(changeLabel.deleted("field", current.label), (tx) => store.remove(tx, current.id));
+        const written = await journal.record(changeLabel.deleted(copy.terms.field, current.label), (tx) => store.remove(tx, current.id));
         return { ...written, data: current };
       });
     });

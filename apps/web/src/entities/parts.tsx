@@ -1,4 +1,4 @@
-import { contactApplicationsLink, contactOrganizationsLink, type EntityParts, type EntityType, entityTypes } from "@nextrole/shared";
+import { contactApplicationsLink, copy, contactOrganizationsLink, type EntityParts, type EntityType, entityTypes } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { ApplicationsSection, ApplicationStage, NewApplicationButton } from "../applications/ApplicationsSection";
 import { StageHistorySection } from "../applications/StageHistorySection";
@@ -22,7 +22,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     icon: entityLooks.organizations.icon,
     action: (record) => <NewApplicationButton id={record.id} />,
     cards: (record) => <ApplicationsSection id={record.id} />,
-    related: (record) => <LinksSection link={contactOrganizationsLink} of={{ organization: record.id }} title="People" thing="person" />,
+    related: (record) => <LinksSection link={contactOrganizationsLink} of={{ organization: record.id }} noun={copy.terms.person} />,
   },
   contacts: {
     icon: entityLooks.contacts.icon,
@@ -36,7 +36,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   applications: {
     icon: entityLooks.applications.icon,
     cards: (record) => <StageHistorySection applicationId={record.id} />,
-    related: (record) => <LinksSection link={contactApplicationsLink} of={{ application: record.id }} title="People" thing="person" />,
+    related: (record) => <LinksSection link={contactApplicationsLink} of={{ application: record.id }} noun={copy.terms.person} />,
   },
 };
 
@@ -46,7 +46,7 @@ export function entityNavItems<Slug extends string>(
 ): NavItem[] {
   return types
     .filter((type) => type.capabilities.inNav)
-    .map((type) => ({ path: listPath(type), label: type.labels.plural, icon: parts[type.slug].icon }));
+    .map((type) => ({ path: listPath(type), label: type.labels.title.many, icon: parts[type.slug].icon }));
 }
 
 export function entityPageRoutes<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): PageRoute[] {

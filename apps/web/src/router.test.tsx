@@ -33,7 +33,7 @@ function renderApp(entityNav: readonly NavItem[] = [], entityPages: readonly Pag
 function fixtureType<const Slug extends string>(slug: Slug, singular: string, plural: string, inNav: boolean) {
   return defineEntityType({
     slug,
-    labels: { singular, plural },
+    labels: { title: { one: singular, many: plural }, sentence: { one: singular.toLowerCase(), many: plural.toLowerCase() } },
     titleField: "name",
     fields: [{ key: "name", label: "Name", kind: "text" }],
     searchable: ["name"],

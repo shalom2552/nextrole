@@ -40,7 +40,7 @@ import type { OptionLinkTable } from "./table.js";
 
 // Writes from a stale page: the record is gone, an option it picks was deleted, a record a relation value names is gone
 // or is not of the field's target type, or a custom field it names was deleted or changed.
-export const noSuchRecord = (type: EntityType) => `There is no such ${type.labels.singular}.`;
+export const noSuchRecord = (type: EntityType) => `There is no such ${type.labels.title.one}.`;
 
 export class RecordGone extends Refusal {
   constructor(message: string) {

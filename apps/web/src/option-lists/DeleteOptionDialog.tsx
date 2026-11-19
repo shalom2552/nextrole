@@ -1,4 +1,4 @@
-import { type OptionListDefinition, type OptionUsers, optionUsersText } from "@nextrole/shared";
+import { copy, type OptionListDefinition, type OptionUsers } from "@nextrole/shared";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,10 +27,10 @@ const clearValue = "clear";
 
 export function DeleteOptionDialog({ definition, name, users, clearable, candidates, onConfirm, onCancel }: DeleteOptionDialogProps) {
   const [chosen, setChosen] = useState("");
-  const singular = definition.labels.singular.toLowerCase();
+  const singular = definition.labels.sentence.one;
   const hasChoice = candidates.length > 0 || clearable;
   const one = users.records + users.links === 1;
-  const counted = optionUsersText(users);
+  const counted = copy.common.optionUsers(users);
   const inUse = `${counted} ${one ? "uses" : "use"} it.`;
   const those = one ? `that ${users.links ? "link" : "record"}` : users.records && users.links ? "them" : `those ${users.links ? "links" : "records"}`;
 

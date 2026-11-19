@@ -98,7 +98,7 @@ export function createUserListStore(context: StoreContext): UserListStore {
       if (users.length > 0) {
         const names = users.map((field) => {
           const type = entityTypeOf(field.entityType);
-          return type ? `${field.label} (${type.labels.plural})` : field.label;
+          return type ? `${field.label} (${type.labels.title.many})` : field.label;
         });
         throw new Refusal(409, `Couldn’t delete “${list.title}”: used by ${names.join(", ")}.`);
       }

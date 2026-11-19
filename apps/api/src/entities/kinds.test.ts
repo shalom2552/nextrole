@@ -10,7 +10,7 @@ import { entityTables } from "./table.js";
 
 const eventType = defineEntityType({
   slug: "events",
-  labels: { singular: "Event", plural: "Events" },
+  labels: { title: { one: "Event", many: "Events" }, sentence: { one: "event", many: "events" } },
   titleField: "name",
   fields: [
     { key: "name", label: "Name", kind: "text" },

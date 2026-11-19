@@ -40,7 +40,7 @@ export function EntityDetailPage({ type: builtIn, icon, action, cards, related }
 
   if (failure) {
     return (
-      <Page title={isGone(failure) ? "Not found" : type.labels.singular} documentTitle={missingTitle(type, failure)} layout="record" parent={listParent(type)}>
+      <Page title={isGone(failure) ? "Not found" : type.labels.title.one} documentTitle={missingTitle(type, failure)} layout="record" parent={listParent(type)}>
         <RecordMissing type={type} error={failure} retry={() => void entity.refetch()} />
       </Page>
     );
@@ -52,20 +52,20 @@ export function EntityDetailPage({ type: builtIn, icon, action, cards, related }
 }
 
 function missingTitle(type: EntityType, error: Error) {
-  return isGone(error) ? `${type.labels.singular} not found` : `Couldn't load ${type.labels.singular.toLowerCase()}`;
+  return isGone(error) ? `${type.labels.title.one} not found` : `Couldn't load ${type.labels.sentence.one}`;
 }
 
 function RecordMissing({ type, error, retry }: { type: EntityType; error: Error; retry: () => void }) {
   if (isGone(error)) {
     return (
-      <EmptyState icon={FileQuestionIcon} title={`${type.labels.singular} not found`} description="It may have been deleted, or the link is wrong.">
+      <EmptyState icon={FileQuestionIcon} title={`${type.labels.title.one} not found`} description="It may have been deleted, or the link is wrong.">
         <Button variant="outline" asChild>
           <Link to={listParent(type).to}>Back to {listParent(type).label}</Link>
         </Button>
       </EmptyState>
     );
   }
-  return <LoadError title={`Couldn't load ${type.labels.singular.toLowerCase()}`} error={error} onRetry={retry} />;
+  return <LoadError title={`Couldn't load ${type.labels.sentence.one}`} error={error} onRetry={retry} />;
 }
 
 interface RecordPageProps {
@@ -91,7 +91,7 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
       // The bar is short, as the header under it gives the rest; the tab names the whole record, so two Applications at
       // one Organization tell apart.
       title={title}
-      documentTitle={`${oneLine} - ${type.labels.plural}`}
+      documentTitle={`${oneLine} - ${type.labels.title.many}`}
       values={record.values}
       menu={[...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
       fieldsPath={fieldsPagePath(type.slug)}

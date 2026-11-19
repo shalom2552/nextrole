@@ -1,11 +1,11 @@
 import {
   applicationStageField,
   changeLabel,
+  copy,
   type EntityRecord,
   isUuid,
   type StageHistoryEntry,
   type StageHistoryWritten,
-  stageHistoryEntryName,
 } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -40,7 +40,7 @@ export function stageHistoryRoutes(db: Db, store: StageHistoryStore, application
     return undefined;
   }
 
-  const entryName = { text: stageHistoryEntryName, user: false };
+  const entryName = { text: copy.terms.stageHistoryEntry.title.one, user: false };
   const stageName = { text: applicationStageField.label, user: false };
 
   // A write that moves the Application's Stage says so, as that is the part the user may not see coming.

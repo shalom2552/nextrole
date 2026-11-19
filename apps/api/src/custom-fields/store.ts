@@ -5,6 +5,8 @@ import {
   type CustomFieldLoss,
   type CustomFieldSettings,
   convertValue,
+  copy,
+  count,
   type EntitySlug,
   isBuiltInList,
   isNewList,
@@ -39,12 +41,11 @@ class OrderStale extends Refusal {
   }
 }
 
-const plural = (count: number) => (count === 1 ? "1 value" : `${count} values`);
 
 // What a change would clear differs from what the client was shown.
 class LossesChanged extends Refusal {
   constructor(lost: number) {
-    super(409, `Values changed. This change would now clear ${plural(lost)}. Review and try again.`);
+    super(409, `Values changed. This change would now clear ${count(lost, copy.terms.value.sentence)}. Review and try again.`);
   }
 }
 

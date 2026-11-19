@@ -6,7 +6,7 @@ import { fieldTextLimits } from "./values.js";
 
 const people = defineEntityType({
   slug: "people",
-  labels: { singular: "Person", plural: "People" },
+  labels: { title: { one: "Person", many: "People" }, sentence: { one: "person", many: "people" } },
   titleField: "name",
   fields: [
     { key: "name", label: "Name", kind: "text" },
@@ -183,7 +183,7 @@ const city = "0190a1b2-0000-7000-8000-0000000000f3";
 
 const jobs = defineEntityType({
   slug: "jobs",
-  labels: { singular: "Job", plural: "Jobs" },
+  labels: { title: { one: "Job", many: "Jobs" }, sentence: { one: "job", many: "jobs" } },
   titleField: "employer",
   fields: [
     { key: "employer", label: "Employer", kind: "relation", target: "organizations", several: false },

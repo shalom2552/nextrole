@@ -1,10 +1,10 @@
 import {
+  article,
   changeLabel,
   isUuid,
   type LinkOf,
   type LinkSide,
   linkIdKey,
-  linkRoleWord,
   linkSideNames,
   parseEntityValues,
   parseLinkEdit,
@@ -27,8 +27,6 @@ interface LinkParams {
 
 const recordGone = "A record was deleted since this page was loaded. Reload and try again.";
 
-const article = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
-
 type Titles = readonly [string, string];
 
 export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
@@ -36,7 +34,6 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
   const sideNames = linkSideNames(link);
   const url = `/api/links/${link.slug}`;
   const sideKeys = sideNames.map((side) => foreignKeyName(table, linkSideColumn(table, side)));
-  const roleWord = linkRoleWord(link);
 
   const sideStore = (side: string) => sides[side] as EntityStore;
 
@@ -120,7 +117,7 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
       const parsed = parseLinkEdit(link, request.body);
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message });
       const [first, second] = found.titles;
-      const label = changeLabel.linkChanged(roleWord, first, second);
+      const label = changeLabel.linkChanged(link.roleList.labels, first, second);
       return refusingStale(found.titles, () => journal.record(label, (tx) => store.update(tx, found.found.id, parsed.value)));
     });
 

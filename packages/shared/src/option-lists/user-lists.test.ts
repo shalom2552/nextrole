@@ -25,7 +25,7 @@ test("a user list reads as a Palette-colored list keyed by its id", () => {
   expect(userListDefinition({ id, title: "Modes" })).toEqual({
     slug: id,
     title: "Modes",
-    labels: { singular: "Option", plural: "Options" },
+    labels: { title: { one: "Option", many: "Options" }, sentence: { one: "option", many: "options" } },
     color: "palette",
     extras: {},
   });

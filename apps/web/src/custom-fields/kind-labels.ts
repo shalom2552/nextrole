@@ -5,7 +5,7 @@ export const listTitles: Record<string, string> = Object.fromEntries(optionLists
 
 export function customKindText(field: CustomFieldListing, listTitle: (ref: string) => string): string {
   if (field.kind === "list") return `Select: ${listTitle(field.list)}`;
-  if (field.kind === "relation") return `Relation: ${entityTypeOf(field.target)?.labels.plural ?? field.target}`;
+  if (field.kind === "relation") return `Relation: ${entityTypeOf(field.target)?.labels.title.many ?? field.target}`;
   return customFieldKindLabels[field.kind];
 }
 
@@ -15,7 +15,7 @@ export function builtInKindText(field: FieldDefinition): string {
     case "multiOption":
       return `Select: ${listTitles[field.list] ?? field.list}`;
     case "relation":
-      return `${customFieldKindLabels.relation}: ${entityTypeOf(field.target)?.labels.plural ?? field.target}`;
+      return `${customFieldKindLabels.relation}: ${entityTypeOf(field.target)?.labels.title.many ?? field.target}`;
     case "richText":
       return "Rich text";
     case "salary":

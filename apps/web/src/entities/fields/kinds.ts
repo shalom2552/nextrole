@@ -1,6 +1,5 @@
-import { type DeclaredFieldKind, type FieldDefinition, parseFieldValue } from "@nextrole/shared";
+import { copy, type DeclaredFieldKind, type FieldDefinition, parseFieldValue } from "@nextrole/shared";
 import type { InlineSaveOn } from "../../components/InlineField";
-import { noneLabel } from "../../components/picker/PickerMenu";
 import {
   CheckboxControl,
   DateControl,
@@ -28,7 +27,7 @@ interface WebKindPart<K extends DeclaredFieldKind> {
 }
 
 // An empty choice reads as the picker's own item that clears it, as the design's "None"; a box to type in reads "Empty".
-const noChoice = noneLabel;
+const noChoice = copy.common.none;
 
 const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   text: { Control: TextControl, saveOn: "commit", wide: false, equals: sameJson },

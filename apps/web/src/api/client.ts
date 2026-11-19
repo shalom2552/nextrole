@@ -1,4 +1,4 @@
-import { type FieldErrors, somethingWentWrong } from "@nextrole/shared";
+import { copy, type FieldErrors } from "@nextrole/shared";
 
 // Status 0: the request got no answer from the api (offline, unreachable, timed out).
 export class ApiError extends Error {
@@ -25,19 +25,14 @@ const requestTimeoutMs = 15_000;
 const keepaliveBudget = 60 * 1024;
 let keepaliveInFlight = 0;
 
-const offline = "You're offline. Check your connection and try again.";
-const unreachable = "Couldn't reach the server. Check your connection and try again.";
-const timedOut = "The server took too long to answer. Try again.";
-const serverDown = "The server isn't answering right now. Try again in a moment.";
-
 // Bad gateway, unavailable (the api's busy answer too) and gateway timeout pass with time; 505 and up do not.
 const isGateway = (status: number) => status >= 502 && status <= 504;
 
 // A transport failure (fetch rejects) or a gateway answer with no api body (the proxy's 502 or 504 while the api restarts).
 function noAnswer(status: number, cause?: unknown): ApiError {
-  if (cause instanceof DOMException && cause.name === "TimeoutError") return new ApiError(timedOut, 0);
-  if (status === 0) return new ApiError(typeof navigator !== "undefined" && !navigator.onLine ? offline : unreachable, 0);
-  return new ApiError(isGateway(status) ? serverDown : somethingWentWrong, status);
+  if (cause instanceof DOMException && cause.name === "TimeoutError") return new ApiError(copy.common.timedOutError, 0);
+  if (status === 0) return new ApiError(typeof navigator !== "undefined" && !navigator.onLine ? copy.common.offlineError : copy.common.unreachableError, 0);
+  return new ApiError(isGateway(status) ? copy.common.serverDownError : copy.common.unexpectedError, status);
 }
 
 function apiMessage(payload: unknown): { message: string; errors?: FieldErrors } | null {
@@ -86,6 +81,6 @@ export function isTransient(error: unknown): boolean {
 }
 
 // What to show for a failure: the api's own words, or `fallback` for anything else (a bug's message is never shown).
-export function errorMessage(error: unknown, fallback = "Couldn't save."): string {
+export function errorMessage(error: unknown, fallback: string = copy.common.saveError): string {
   return error instanceof ApiError ? error.message : fallback;
 }

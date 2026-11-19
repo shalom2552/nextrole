@@ -33,7 +33,7 @@ export function MentionedInSection({ id }: { id: string }) {
             type={row.type}
             id={row.id}
             title={row.title}
-            subtitle={row.via.length > 0 ? row.via.join(", ") : row.type.labels.singular}
+            subtitle={row.via.length > 0 ? row.via.join(", ") : row.type.labels.title.one}
             note={row.subtitle ?? undefined}
           />
         ))}

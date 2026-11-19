@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { Command as CommandPrimitive } from "cmdk";
 import { CheckIcon, ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -155,12 +156,10 @@ export function PickerMore({ touch, loading, onMore }: { touch: boolean; loading
 }
 
 // A single picker's way to clear its value, first in the list while nothing is searched; an empty value reads the same word.
-export const noneLabel = "None";
-
 export function PickerNoneItem({ touch, checked, onSelect }: { touch: boolean; checked: boolean; onSelect: () => void }) {
   return (
     <CommandItem value="none" data-checked={checked} onSelect={onSelect} className={pickerItem(touch)}>
-      <span className="min-w-0 truncate text-faint">{noneLabel}</span>
+      <span className="min-w-0 truncate text-faint">{copy.common.none}</span>
     </CommandItem>
   );
 }

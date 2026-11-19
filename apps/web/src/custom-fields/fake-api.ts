@@ -1,4 +1,4 @@
-import { changeLabel, type CustomFieldDefinition, isBuiltInList, type CustomFieldDraft, type CustomFieldLoss, type UserOptionList } from "@nextrole/shared";
+import { changeLabel, copy, type CustomFieldDefinition, isBuiltInList, type CustomFieldDraft, type CustomFieldLoss, type UserOptionList } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
 import type { CustomFieldListing } from "./api";
@@ -41,7 +41,7 @@ export function fakeCustomFieldsApi(definitions: CustomFieldListing[], fallback:
     if (method === "POST") {
       const created = { id: testId(nextId++), position: api.definitions.length, filled: 0, ...(body as CustomFieldDraft & { entityType: string }) } as CustomFieldListing;
       api.definitions = [...api.definitions, created];
-      return Response.json({ data: created, change: change(changeLabel.added("field", created.label)) });
+      return Response.json({ data: created, change: change(changeLabel.added(copy.terms.field, created.label)) });
     }
     if (method === "PUT" && id === "order") {
       const ids = body.ids as string[];
@@ -60,7 +60,7 @@ export function fakeCustomFieldsApi(definitions: CustomFieldListing[], fallback:
       return Response.json({ data: updated, change: change(changeLabel.fieldPatched(current, updated, (id) => userLists.find((list) => list.id === id)?.title)) });
     }
     api.definitions = api.definitions.filter((definition) => definition.id !== id);
-    return Response.json({ data: current, change: change(changeLabel.deleted("field", current.label)) });
+    return Response.json({ data: current, change: change(changeLabel.deleted(copy.terms.field, current.label)) });
   });
   return api;
 }

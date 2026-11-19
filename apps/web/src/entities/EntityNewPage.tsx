@@ -41,7 +41,7 @@ export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon:
   if (failure) {
     return (
       <Page title={newLabel(type)} layout="record" parent={listParent(type)}>
-        <LoadError title={`Couldn't load ${type.labels.singular.toLowerCase()} fields`} error={failure} onRetry={() => void fields.refetch()} />
+        <LoadError title={`Couldn't load ${type.labels.sentence.one} fields`} error={failure} onRetry={() => void fields.refetch()} />
       </Page>
     );
   }

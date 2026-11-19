@@ -1,5 +1,6 @@
 import {
   changeLabel,
+  copy,
   type EntityType,
   entityTypeOf,
   isSameSetting,
@@ -29,7 +30,7 @@ function patchLabel(current: SavedView, patch: SavedViewPatch): string {
   const renamed = patch.name !== undefined && patch.name !== current.name;
   const edited = patch.state !== undefined && !isSameSetting(patch.state, current.state);
   if (renamed && !edited) return changeLabel.renamed(current.name, patch.name as string);
-  return changeLabel.edited("view", renamed ? (patch.name as string) : current.name);
+  return changeLabel.edited(copy.terms.view, renamed ? (patch.name as string) : current.name);
 }
 
 // Only the shape of a view is checked: it may name fields and options that are gone, and the list drops those as it
@@ -52,7 +53,7 @@ export function viewRoutes(db: Db, store: ViewStore, journal: Journal) {
       const parsed = parseViewDraft(request.body);
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       const draft = parsed.value;
-      return refusing(() => journal.record(changeLabel.added("view", draft.name), (tx) => store.create(tx, draft)));
+      return refusing(() => journal.record(changeLabel.added(copy.terms.view, draft.name), (tx) => store.create(tx, draft)));
     });
 
     app.patch<{ Params: IdParams }>("/api/views/:id", async (request, reply) => {
@@ -68,7 +69,7 @@ export function viewRoutes(db: Db, store: ViewStore, journal: Journal) {
     app.delete<{ Params: IdParams }>("/api/views/:id", async (request, reply) => {
       const current = await findView(request.params, reply);
       if (!current) return reply;
-      return journal.record(changeLabel.deleted("view", current.name), (tx) => store.remove(tx, current.id));
+      return journal.record(changeLabel.deleted(copy.terms.view, current.name), (tx) => store.remove(tx, current.id));
     });
   };
 }

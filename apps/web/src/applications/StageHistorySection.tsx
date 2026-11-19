@@ -1,11 +1,11 @@
 import {
   applicationStageField as stageField,
+  copy,
   type FieldErrors,
   parseStageHistoryEntry,
   type StageHistoryEntry,
   type StageHistoryPatch,
   stageHistoryLabels,
-  stageHistoryTitle,
 } from "@nextrole/shared";
 import { PlusIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -59,13 +59,13 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
   return (
     // A card in the page, under the note: dated rows read in time order are the record's own story, not a field.
     <TitledCard
-      title={stageHistoryTitle}
+      title={copy.terms.stageHistory.title}
       control={<IconButton id={addId} label={addLabel} tooltip="Add entry" icon={PlusIcon} size="icon-sm" data-edge="end" onClick={() => setSheet({ kind: "add" })} />}
       flush={entries.length > 0}
     >
       <Loaded
         query={history}
-        title={`Couldn't load ${stageHistoryTitle.toLowerCase()}`}
+        title={`Couldn't load ${copy.terms.stageHistory.sentence}`}
         inline
         loading={<Skeleton role="status" aria-label="Loading" className="h-loading-row w-full" />}
       >

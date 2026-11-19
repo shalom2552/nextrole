@@ -1,5 +1,6 @@
 import {
   changeLabel,
+  copy,
   isUuid,
   listName,
   listTitleTaken,
@@ -58,7 +59,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
     app.post("/api/option-lists", async (request, reply) => {
       const draft = parseUserListCreate(request.body);
       if (!draft.ok) return reply.code(400).send({ message: draft.message });
-      return refusingTitle(() => journal.record(changeLabel.added("list", draft.value.title), (tx) => userLists.create(tx, draft.value)));
+      return refusingTitle(() => journal.record(changeLabel.added(copy.terms.list, draft.value.title), (tx) => userLists.create(tx, draft.value)));
     });
 
     app.patch<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {
@@ -68,14 +69,14 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
       if (!patch.ok) return reply.code(400).send({ message: patch.message });
       return refusingTitle(() =>
         journal.record(
-          patch.value.title !== undefined && patch.value.title !== list.title ? changeLabel.renamed(list.title, patch.value.title) : changeLabel.edited("list", list.title), (tx) => userLists.update(tx, list.id, patch.value)),
+          patch.value.title !== undefined && patch.value.title !== list.title ? changeLabel.renamed(list.title, patch.value.title) : changeLabel.edited(copy.terms.list, list.title), (tx) => userLists.update(tx, list.id, patch.value)),
       );
     });
 
     app.delete<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {
       const list = await findUserList(request.params.slug, reply, "deleted");
       if (!list) return reply;
-      return journal.record(changeLabel.deleted("list", list.title), (tx) => userLists.remove(tx, list.id));
+      return journal.record(changeLabel.deleted(copy.terms.list, list.title), (tx) => userLists.remove(tx, list.id));
     });
 
     app.get<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {

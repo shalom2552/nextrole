@@ -1,4 +1,4 @@
-import { changeLabel, listName, listTitleTaken, optionNameTaken, type Option, type OptionListDefinition, type OptionListSave, type OptionUsers, type UserOptionList, userListDefinition } from "@nextrole/shared";
+import { changeLabel, copy, listName, listTitleTaken, optionNameTaken, type Option, type OptionListDefinition, type OptionListSave, type OptionUsers, type UserOptionList, userListDefinition } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 
 export function testId(n: number): string {
@@ -59,7 +59,7 @@ export function fakeOptionListsApi(
       const created: UserOptionList = { id: testId(nextId++), title };
       userLists.push(created);
       lists[created.id] = [];
-      return Response.json({ data: created, change: change(changeLabel.added("list", title)) });
+      return Response.json({ data: created, change: change(changeLabel.added(copy.terms.list, title)) });
     }
 
     const listMatch = url.match(/^\/api\/option-lists\/([^/]+)$/);
@@ -67,13 +67,13 @@ export function fakeOptionListsApi(
     if (userList && method === "PATCH") {
       const was = userList.title;
       Object.assign(userList, JSON.parse(String(init?.body)));
-      const label = userList.title !== was ? changeLabel.renamed(was, userList.title) : changeLabel.edited("list", was);
+      const label = userList.title !== was ? changeLabel.renamed(was, userList.title) : changeLabel.edited(copy.terms.list, was);
       return Response.json({ data: userList, change: change(label) });
     }
     if (userList && method === "DELETE") {
       if (refusal.refuseDelete) return Response.json({ message: refusal.refuseDelete }, { status: 409 });
       userLists.splice(userLists.indexOf(userList), 1);
-      return Response.json({ data: userList, change: change(changeLabel.deleted("list", userList.title)) });
+      return Response.json({ data: userList, change: change(changeLabel.deleted(copy.terms.list, userList.title)) });
     }
     const definition = userList ? userListDefinition(userList) : definitions.find((list) => list.slug === listMatch?.[1]);
     if (!listMatch || !definition) return Response.json({ message: "not found" }, { status: 404 });

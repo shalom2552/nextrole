@@ -81,11 +81,11 @@ export function OptionListRows({ draft, readout, addLabel }: { draft: OptionList
   }, [draft.error]);
 
   return (
-    <Loaded query={list} title={`Couldn't load ${definition.labels.plural.toLowerCase()}`} loading={<Skeleton className="h-loading-list" />}>
+    <Loaded query={list} title={`Couldn't load ${definition.labels.sentence.many}`} loading={<Skeleton className="h-loading-list" />}>
       {() => (
         <div ref={root} data-slot="option-rows" tabIndex={-1} className="flex flex-col outline-none">
           {rows.length === 0 ? (
-            <EmptyState icon={ListIcon} title={`No ${definition.labels.plural.toLowerCase()} yet`} description={`${definition.labels.plural} you add show up here.`} />
+            <EmptyState icon={ListIcon} title={`No ${definition.labels.sentence.many} yet`} description={`${definition.labels.title.many} you add show up here.`} />
           ) : (
             <div className="-my-focus-ring overflow-x-auto py-focus-ring">
               <div

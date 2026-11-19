@@ -14,7 +14,7 @@ const workModes = defineOptionList({
   slug: "work-modes",
   title: "Work modes",
   hint: "",
-  labels: { singular: "Work mode", plural: "Work modes" },
+  labels: { title: { one: "Work mode", many: "Work modes" }, sentence: { one: "work mode", many: "work modes" } },
   color: "palette",
   extras: {},
 });
@@ -28,7 +28,7 @@ const cities = defineOptionList({
   slug: "cities",
   title: "Cities",
   hint: "",
-  labels: { singular: "City", plural: "Cities" },
+  labels: { title: { one: "City", many: "Cities" }, sentence: { one: "city", many: "cities" } },
   color: "palette",
   extras: {},
 });

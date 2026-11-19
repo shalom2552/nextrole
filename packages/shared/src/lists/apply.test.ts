@@ -160,7 +160,7 @@ test("resolve returns the same state when nothing is dropped", () => {
 const jobs = resolveEntityType(
   defineEntityType({
     slug: "jobs",
-    labels: { singular: "Job", plural: "Jobs" },
+    labels: { title: { one: "Job", many: "Jobs" }, sentence: { one: "job", many: "jobs" } },
     titleField: "name",
     fields: [
       { key: "name", label: "Name", kind: "text" },
