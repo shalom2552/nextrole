@@ -1,4 +1,4 @@
-import type { EntityRecord, EntityType, EntityValues, FieldDefinition } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -54,7 +54,7 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
       parent={listParent(type)}
       panel={
         // Before its custom fields load a type may have none to label yet, so bars stand in for a few.
-        <RecordProperties title="Details">
+        <RecordProperties title={copy.records.page.detailsTitle}>
           {card.length > 0
             ? card.map((field) => (
                 <RecordProperty key={field.key} label={field.label} wide={webKindPart(field).wide}>
@@ -70,7 +70,7 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
       }
     >
       <p role="status" className="sr-only">
-        Loading…
+        {copy.common.loading}
       </p>
       <RecordLayout
         icon={icon}
@@ -139,9 +139,9 @@ export function EntityRecordView({
   );
 
   const details = (card.length > 0 || fieldsPath !== undefined) && (
-    <RecordProperties title="Details" fieldsPath={fieldsPath}>
+    <RecordProperties title={copy.records.page.detailsTitle} fieldsPath={fieldsPath}>
       {card.map((field) => {
-        const { placeholder = "Empty", wide } = webKindPart(field);
+        const { placeholder = copy.records.fields.empty, wide } = webKindPart(field);
         return (
           <RecordProperty key={field.key} label={field.label} htmlFor={fieldControlId(idPrefix, field)} wide={wide}>
             {inline(field, placeholder)}

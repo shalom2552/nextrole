@@ -1,4 +1,5 @@
 import {
+  copy,
   type LinkDefinition,
   type LinkedFrom,
   type LinkOf,
@@ -56,7 +57,7 @@ export function useCreateLink<Side extends string>(link: LinkDefinition<string, 
           ...(roleId !== undefined && { roleId }),
         },
       }),
-    errorToast: "Couldn't link it.",
+    errorToast: copy.records.links.linkError,
     cache: (queryClient, written) => {
       for (const side of linkSideNames(link)) {
         putRow(queryClient, sideKey(link, side, (written as LinkWithSidesOf)[linkIdKey(side)] as string), linkRowOnSide(link, side, written), linkOrder);
@@ -79,7 +80,7 @@ export function useRemoveLink(link: LinkDefinition) {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<LinkOf>>(`${urlOf(link)}/${id}`, { method: "DELETE" }),
     undoable: true,
-    errorToast: "Couldn't remove it.",
+    errorToast: copy.records.links.removeError,
     cache: (queryClient, written) => dropRow(queryClient, linksKey(link), written.id),
     refetch: entityWrites,
   });

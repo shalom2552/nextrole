@@ -36,13 +36,13 @@ const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   number: { Control: NumberControl, saveOn: "commit", wide: false, equals: Object.is },
   date: { Control: DateControl, saveOn: "commit", wide: false, equals: sameJson },
   checkbox: { Control: CheckboxControl, saveOn: "change", wide: false, equals: Object.is },
-  url: { Control: UrlControl, saveOn: "commit", placeholder: "https://…", wide: false, equals: sameJson },
-  email: { Control: EmailControl, saveOn: "commit", placeholder: "name@example.com", wide: false, equals: sameJson },
-  phone: { Control: PhoneControl, saveOn: "commit", placeholder: "+1 555 000 0000", wide: false, equals: sameJson },
+  url: { Control: UrlControl, saveOn: "commit", placeholder: copy.records.fields.urlPlaceholder, wide: false, equals: sameJson },
+  email: { Control: EmailControl, saveOn: "commit", placeholder: copy.records.fields.emailPlaceholder, wide: false, equals: sameJson },
+  phone: { Control: PhoneControl, saveOn: "commit", placeholder: copy.records.fields.phonePlaceholder, wide: false, equals: sameJson },
   singleOption: { Control: SingleOptionControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameJson },
   multiOption: { Control: MultiOptionControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
   relation: { Control: RelationControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
-  salary: { Control: SalaryControl, saveOn: "commit", placeholder: "Amount", wide: false, equals: sameJson },
+  salary: { Control: SalaryControl, saveOn: "commit", placeholder: copy.records.fields.amountPlaceholder, wide: false, equals: sameJson },
 };
 
 export function webKindPart(field: FieldDefinition): WebKindPart<DeclaredFieldKind> {

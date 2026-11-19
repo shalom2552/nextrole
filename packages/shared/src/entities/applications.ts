@@ -1,3 +1,4 @@
+import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType, type FieldOfKind } from "../entity-types.js";
 
@@ -21,7 +22,7 @@ export const applicationType = defineEntityType({
     { key: "organization", label: terms.organization.title.one, kind: "relation", target: "organizations", several: false },
     applicationRoleField,
     applicationStageField,
-    { key: "notes", label: terms.notes.title, kind: "richText", placeholder: "Add a note" },
+    { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["organization", "role", "notes"],
   recordPage: { facts: ["stage", "role"], notes: "notes" },

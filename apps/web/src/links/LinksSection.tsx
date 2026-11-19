@@ -1,4 +1,5 @@
 import {
+  copy,
   type LinkDefinition,
   type LinkedFrom,
   type LinkRowOf,
@@ -53,7 +54,7 @@ export function LinksSection<Side extends string>({ link, of, noun, detail = "ro
     create.mutate({ [side]: { id }, [otherSide]: picked } as NewLink<Side>, { onSuccess: ({ data }) => setEditingId(data.id) });
   }
 
-  const addLabel = `Add ${names.sentence.one}`;
+  const addLabel = copy.records.links.add(names);
   return (
     <RecordSection
       title={names.title.many}
@@ -71,9 +72,9 @@ export function LinksSection<Side extends string>({ link, of, noun, detail = "ro
     >
       <Loaded
         query={links}
-        title={`Couldn't load ${names.sentence.many}`}
+        title={copy.common.loadError(names.sentence.many)}
         inline
-        loading={<Skeleton role="status" aria-label="Loading" className="h-loading-row w-full" />}
+        loading={<Skeleton role="status" aria-label={copy.common.loadingLabel} className="h-loading-row w-full" />}
       >
         {() =>
           rows.length > 0 && (
@@ -112,8 +113,8 @@ function LinkedRow({ type, row, detail, trailing, onEdit }: LinkedRowProps) {
       trailing={trailing}
       actions={
         <IconButton
-          label={`Edit ${row.other.oneLine}`}
-          tooltip="Edit"
+          label={copy.records.links.edit(row.other.oneLine)}
+          tooltip={copy.common.edit}
           icon={PencilIcon}
           size="icon-sm"
           data-edge="end"
@@ -146,7 +147,7 @@ function EditLinkView({ link, row }: { link: LinkDefinition; row: LinkRowOf }) {
     <DialogViewBody
       footer={
         <Button type="button" variant="destructive" onClick={unlink}>
-          Remove
+          {copy.common.remove}
         </Button>
       }
     >

@@ -1,4 +1,4 @@
-import { type EntityType, entityTypeOf, namedByText, type RelatedRecord } from "@nextrole/shared";
+import { copy, type EntityType, entityTypeOf, namedByText, type RelatedRecord } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { ExternalLinkIcon, XIcon } from "lucide-react";
 import { useState } from "react";
@@ -45,7 +45,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
       const { data } = await create.mutateAsync({ [target.titleField]: title });
       take(toRelated(target, data));
     } catch (error) {
-      showErrorToast(error, `Couldn't create the ${target.labels.sentence.one}.`);
+      showErrorToast(error, copy.records.relation.createError(target.labels));
     }
   }
   const onCreate = namedByText(target) ? (title: string) => void createNamed(title) : undefined;
@@ -69,12 +69,12 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
               aria-label={field.label}
               aria-describedby={describedBy}
               text={name}
-              placeholder={placeholder ?? `Set ${field.label.toLowerCase()}`}
+              placeholder={placeholder ?? copy.records.relation.setPlaceholder(field.label)}
               loading={current !== undefined && name === ""}
             />
           }
         />
-        {current && <IconButton label={`Open ${name}`} tooltip="Open" icon={ExternalLinkIcon} to={recordPath(target, current)} />}
+        {current && <IconButton label={copy.records.relation.open(name)} tooltip={copy.common.open} icon={ExternalLinkIcon} to={recordPath(target, current)} />}
       </div>
     );
   }
@@ -96,7 +96,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
             variant="ghost"
             size="icon-sm"
             className="size-chip shrink-0 text-option-ink"
-            aria-label={`Remove ${nameOf(recordId)}`}
+            aria-label={copy.records.relation.remove(nameOf(recordId))}
             data-hit-area="none"
             onClick={() => onChange(ids.filter((other) => other !== recordId))}
           >

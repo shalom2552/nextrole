@@ -1,4 +1,4 @@
-import type { EntityRecord, EntityType, RecordIdentity } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type RecordIdentity } from "@nextrole/shared";
 import { Link, useParams } from "@tanstack/react-router";
 import { FileQuestionIcon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,7 @@ export function EntityDetailPage({ type: builtIn, icon, action, cards, related }
 
   if (failure) {
     return (
-      <Page title={isGone(failure) ? "Not found" : type.labels.title.one} documentTitle={missingTitle(type, failure)} layout="record" parent={listParent(type)}>
+      <Page title={isGone(failure) ? copy.records.page.notFoundTitle : type.labels.title.one} documentTitle={missingTitle(type, failure)} layout="record" parent={listParent(type)}>
         <RecordMissing type={type} error={failure} retry={() => void entity.refetch()} />
       </Page>
     );
@@ -52,20 +52,20 @@ export function EntityDetailPage({ type: builtIn, icon, action, cards, related }
 }
 
 function missingTitle(type: EntityType, error: Error) {
-  return isGone(error) ? `${type.labels.title.one} not found` : `Couldn't load ${type.labels.sentence.one}`;
+  return isGone(error) ? copy.records.page.notFound(type.labels) : copy.common.loadError(type.labels.sentence.one);
 }
 
 function RecordMissing({ type, error, retry }: { type: EntityType; error: Error; retry: () => void }) {
   if (isGone(error)) {
     return (
-      <EmptyState icon={FileQuestionIcon} title={`${type.labels.title.one} not found`} description="It may have been deleted, or the link is wrong.">
+      <EmptyState icon={FileQuestionIcon} title={copy.records.page.notFound(type.labels)} description={copy.records.page.notFoundBody}>
         <Button variant="outline" asChild>
-          <Link to={listParent(type).to}>Back to {listParent(type).label}</Link>
+          <Link to={listParent(type).to}>{copy.records.page.backTo(listParent(type).label)}</Link>
         </Button>
       </EmptyState>
     );
   }
-  return <LoadError title={`Couldn't load ${type.labels.sentence.one}`} error={error} onRetry={retry} />;
+  return <LoadError title={copy.common.loadError(type.labels.sentence.one)} error={error} onRetry={retry} />;
 }
 
 interface RecordPageProps {

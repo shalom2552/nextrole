@@ -1,4 +1,5 @@
 import {
+  copy,
   type DeclaredFieldKind,
   type FieldOfKind,
   isRecord,
@@ -151,7 +152,7 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
         onChange={(event) => typeAmount(event.target.value)}
       />
       <Select value={period} onValueChange={(next) => pickPeriod(next as SalaryPeriod)}>
-        <SelectTrigger aria-label={`${field.label} period`} className="shrink-0">
+        <SelectTrigger aria-label={copy.records.fields.salaryPeriod(field.label)} className="shrink-0">
           <SelectValue />
         </SelectTrigger>
         <SelectContent position="popper" align="start">
@@ -247,7 +248,7 @@ export function DateControl({ id, name, field, value, invalid, describedBy, inPl
         />
       )}
       {shown !== "" && (
-        <IconButton label={`Clear ${field.label}`} tooltip="Clear" icon={XIcon} data-hit-area="none" className="absolute right-0" onClick={clear} />
+        <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.records.fields.clearTooltip} icon={XIcon} data-hit-area="none" className="absolute right-0" onClick={clear} />
       )}
     </div>
   );
@@ -326,15 +327,15 @@ function ContactInput({ id, name, field, value, invalid, placeholder, describedB
 }
 
 export function UrlControl(props: FieldControlProps<"url">) {
-  return <ContactInput {...props} native={nativeInput.url} icon={ExternalLinkIcon} linkName={(label) => `Open ${label}`} />;
+  return <ContactInput {...props} native={nativeInput.url} icon={ExternalLinkIcon} linkName={(label) => copy.records.fields.openLink(label)} />;
 }
 
 export function EmailControl(props: FieldControlProps<"email">) {
-  return <ContactInput {...props} native={nativeInput.email} icon={MailIcon} linkName={(_, address) => `Email ${address}`} />;
+  return <ContactInput {...props} native={nativeInput.email} icon={MailIcon} linkName={(_, address) => copy.records.fields.emailLink(address)} />;
 }
 
 export function PhoneControl(props: FieldControlProps<"phone">) {
-  return <ContactInput {...props} native={nativeInput.phone} icon={PhoneIcon} linkName={(_, number) => `Call ${number}`} />;
+  return <ContactInput {...props} native={nativeInput.phone} icon={PhoneIcon} linkName={(_, number) => copy.records.fields.callLink(number)} />;
 }
 
 export function SingleOptionControl({ id, field, value, placeholder, describedBy, required, onChange }: FieldControlProps<"singleOption">) {

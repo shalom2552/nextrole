@@ -1,4 +1,4 @@
-import { type BulkSet, type EntityRecord, type EntityReferences, type EntityType, type EntityValues, entityTitle, type Written } from "@nextrole/shared";
+import { type BulkSet, copy, type EntityRecord, type EntityReferences, type EntityType, type EntityValues, entityTitle, type Written } from "@nextrole/shared";
 import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
@@ -76,7 +76,7 @@ export function useCreateEntity(type: EntityType) {
 export function useDuplicateEntity(type: EntityType) {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(`${recordApiPath(type, id)}/duplicate`, { method: "POST", body: {} }),
-    errorToast: "Couldn't duplicate it.",
+    errorToast: copy.records.delete.duplicateError,
     cache: (queryClient, record) => cacheRecord(queryClient, type, record),
     refetch: entityWrites,
   });
@@ -134,7 +134,7 @@ export function useDeleteEntity(type: EntityType, onDeleted: () => Promise<unkno
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "DELETE" }),
     undoable: true,
-    errorToast: "Couldn't delete it.",
+    errorToast: copy.records.delete.error,
     cache: (queryClient, record) => dropDeleted(queryClient, type, record.id),
     onSuccess: async (record) => {
       await onDeleted();

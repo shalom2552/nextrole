@@ -1,4 +1,4 @@
-import type { EntityParts, EntitySlug, EntityType } from "@nextrole/shared";
+import { copy, type EntityParts, type EntitySlug, type EntityType } from "@nextrole/shared";
 import { BriefcaseBusiness, Building2, type LucideIcon, Users } from "lucide-react";
 
 interface EntityLook {
@@ -23,7 +23,7 @@ export const entityLooks: EntityParts<EntityLook> = {
     avatar: "icon",
     stackedFacts: ["stage"],
     columnWidths: { organization: 180, role: 200 },
-    noValue: { role: "No role" },
+    noValue: { role: copy.records.page.noRole },
   },
 };
 

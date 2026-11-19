@@ -1,11 +1,11 @@
-import { linkableTypeOf } from "@nextrole/shared";
+import { copy, linkableTypeOf } from "@nextrole/shared";
 import { loadFailure } from "../api/query-client";
 import { LoadError } from "../components/LoadError";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
 import { RecordSection } from "../components/RecordLayout";
 import { useMentionedIn } from "./api";
 
-const title = "Mentioned in";
+const title = copy.records.mentions.title;
 
 // Takes no room while it loads or when nothing mentions the record; a failed load shows, so it never reads as none.
 export function MentionedInSection({ id }: { id: string }) {
@@ -18,7 +18,7 @@ export function MentionedInSection({ id }: { id: string }) {
   if (failure) {
     return (
       <RecordSection title={title}>
-        <LoadError title="Couldn't load mentions" error={failure} onRetry={() => void mentions.refetch()} inline />
+        <LoadError title={copy.records.mentions.loadError} error={failure} onRetry={() => void mentions.refetch()} inline />
       </RecordSection>
     );
   }
