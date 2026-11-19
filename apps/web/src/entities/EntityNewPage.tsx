@@ -1,4 +1,5 @@
 import {
+  copy,
   type EntityRecord,
   type EntityType,
   type EntityValues,
@@ -41,7 +42,7 @@ export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon:
   if (failure) {
     return (
       <Page title={newLabel(type)} layout="record" parent={listParent(type)}>
-        <LoadError title={`Couldn't load ${type.labels.sentence.one} fields`} error={failure} onRetry={() => void fields.refetch()} />
+        <LoadError title={copy.records.page.loadFieldsError(type.labels)} error={failure} onRetry={() => void fields.refetch()} />
       </Page>
     );
   }
@@ -93,7 +94,7 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
     } catch (error) {
       // Every typed value stays; the api's reasons go to their fields when it gives them.
       if (error instanceof ApiError && error.errors && Object.keys(error.errors).length > 0) refuse(error.errors);
-      else showErrorToast(error, "Couldn't create it.");
+      else showErrorToast(error, copy.records.page.createError);
       return;
     }
     // The draft is saved, so the unsaved-changes guard has nothing to protect. The record takes the New page's place, so
@@ -104,10 +105,10 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
   const buttons = (
     <>
       <Button variant="outline" onClick={() => (canGoBack ? router.history.back() : navigate({ to: listPath(type), replace: true }))}>
-        Cancel
+        {copy.common.cancel}
       </Button>
       <Button disabled={create.isPending} onClick={() => void save()}>
-        Save
+        {copy.common.save}
       </Button>
     </>
   );

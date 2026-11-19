@@ -27,7 +27,7 @@ import { useListDefinition, useOptionList } from "../option-lists/api";
 import { OptionPicker } from "../option-lists/OptionPicker";
 import { useAddStageHistoryEntry, useDeleteStageHistoryEntry, useEditStageHistoryEntry, useStageHistory } from "./stage-history-api";
 
-const addLabel = "Add Stage history entry";
+const addLabel = copy.records.stageHistory.add;
 
 type OpenSheet = { kind: "add" } | { kind: "edit"; id: string };
 
@@ -60,14 +60,14 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
     // A card in the page, under the note: dated rows read in time order are the record's own story, not a field.
     <TitledCard
       title={copy.terms.stageHistory.title}
-      control={<IconButton id={addId} label={addLabel} tooltip="Add entry" icon={PlusIcon} size="icon-sm" data-edge="end" onClick={() => setSheet({ kind: "add" })} />}
+      control={<IconButton id={addId} label={addLabel} tooltip={copy.records.stageHistory.addTooltip} icon={PlusIcon} size="icon-sm" data-edge="end" onClick={() => setSheet({ kind: "add" })} />}
       flush={entries.length > 0}
     >
       <Loaded
         query={history}
-        title={`Couldn't load ${copy.terms.stageHistory.sentence}`}
+        title={copy.common.loadError(copy.terms.stageHistory.sentence)}
         inline
-        loading={<Skeleton role="status" aria-label="Loading" className="h-loading-row w-full" />}
+        loading={<Skeleton role="status" aria-label={copy.common.loadingLabel} className="h-loading-row w-full" />}
       >
         {() => (
           <ul className="flex flex-col">
@@ -84,10 +84,10 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
           </ul>
         )}
       </Loaded>
-      <ResponsiveDialog open={sheet?.kind === "add"} onOpenChange={close} title="Add entry">
+      <ResponsiveDialog open={sheet?.kind === "add"} onOpenChange={close} title={copy.records.stageHistory.addTitle}>
         <AddEntryView applicationId={applicationId} />
       </ResponsiveDialog>
-      <ResponsiveDialog open={editing !== undefined} onOpenChange={close} title="Edit entry" autoFocus={false}>
+      <ResponsiveDialog open={editing !== undefined} onOpenChange={close} title={copy.records.stageHistory.editTitle} autoFocus={false}>
         {editing && (
           <EditEntryView
             applicationId={applicationId}
@@ -115,7 +115,7 @@ function useMinuteClock(): Date {
 
 function timeInStage(entry: StageHistoryEntry, nextEnteredAt: string | undefined, now: Date): string {
   const length = formatDuration(new Date(entry.enteredAt), nextEnteredAt ? new Date(nextEnteredAt) : now);
-  return nextEnteredAt ? length : `${length} so far`;
+  return nextEnteredAt ? length : copy.records.stageHistory.soFar(length);
 }
 
 function useStageName(stageId: string): string | undefined {
@@ -142,7 +142,7 @@ function EntryRow({ id, entry, nextEnteredAt, now, onEdit }: EntryRowProps) {
       <button
         id={id}
         type="button"
-        aria-label={`Edit ${name ?? stageField.label}, ${day}, ${length}`}
+        aria-label={copy.records.stageHistory.editEntry(name ?? stageField.label, day, length)}
         className="flex min-w-0 flex-1 items-center gap-linked-row px-card py-linked-row-y text-left"
         onClick={onEdit}
       >
@@ -176,7 +176,7 @@ function StageInput(props: { id: string; value: string | null; describedBy: stri
       definition={definition}
       id={props.id}
       label={stageHistoryLabels.stageId}
-      placeholder={`Set ${stageHistoryLabels.stageId}`}
+      placeholder={copy.records.stageHistory.stagePlaceholder}
       required
       pickOnly
       describedBy={props.describedBy}
@@ -243,7 +243,7 @@ function AddEntryView({ applicationId }: { applicationId: string }) {
       view.close();
     } catch (failure) {
       if (failure instanceof ApiError && failure.errors && Object.keys(failure.errors).length > 0) setErrors(failure.errors);
-      else setRefusal(errorMessage(failure, "Couldn't add it."));
+      else setRefusal(errorMessage(failure, copy.records.stageHistory.addError));
     }
   }
 
@@ -253,10 +253,10 @@ function AddEntryView({ applicationId }: { applicationId: string }) {
       footer={
         <>
           <Button type="button" variant="outline" onClick={view.close}>
-            Cancel
+            {copy.common.cancel}
           </Button>
           <Button type="submit" form={formId} disabled={add.isPending}>
-            {add.isPending ? "Adding…" : "Add"}
+            {add.isPending ? copy.records.stageHistory.adding : copy.common.add}
           </Button>
         </>
       }
@@ -333,7 +333,7 @@ function EditEntryView({ applicationId, entry, currentStage, isNewest, isOnlyEnt
 
   return (
     <DialogViewBody
-      note={isOnlyEntry && <p id={noteId} className="text-caption text-muted-foreground">An Application always has a Stage, so its only entry can't be deleted.</p>}
+      note={isOnlyEntry && <p id={noteId} className="text-caption text-muted-foreground">{copy.records.stageHistory.onlyEntry}</p>}
       footer={
         // Focusable while it can't act, so its note is reached with it.
         <Button
@@ -344,13 +344,13 @@ function EditEntryView({ applicationId, entry, currentStage, isNewest, isOnlyEnt
           className="aria-disabled:opacity-disabled"
           onClick={deleteEntry}
         >
-          Delete
+          {copy.common.delete}
         </Button>
       }
     >
       <EntryRows
         ids={{ stage: stageId, date: dateId }}
-        stageHint={isNewest ? "This is the current Stage." : undefined}
+        stageHint={isNewest ? copy.records.stageHistory.currentStage : undefined}
         stage={
           <InlineField id={stageId} value={entry.stageId} saveOn="change" boxed onSave={(next: string) => save({ stageId: next })}>
             {(field) => <StageInput id={field.id} value={field.value} describedBy={field.describedBy} onChange={field.onChange} />}

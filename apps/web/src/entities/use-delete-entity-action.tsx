@@ -1,4 +1,4 @@
-import type { EntityRecord, EntityType } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType } from "@nextrole/shared";
 import { useRouter } from "@tanstack/react-router";
 import { Trash2Icon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -17,14 +17,14 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord, on
     alwaysAsk: false,
     count: 1,
     subject: record.id,
-    title: `Delete “${oneLine}”?`,
-    confirmLabel: "Delete",
-    failed: "Couldn't delete it.",
+    title: copy.records.delete.confirmTitle(oneLine),
+    confirmLabel: copy.common.delete,
+    failed: copy.records.delete.error,
     deleteNow: () => remove.mutate(record.id),
   });
 
   const action: Action = {
-    label: `Delete ${type.labels.sentence.one}`,
+    label: copy.records.delete.action(type.labels),
     icon: Trash2Icon,
     variant: "destructive",
     disabled: checking || remove.isPending,

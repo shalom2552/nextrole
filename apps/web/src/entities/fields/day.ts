@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 // A stored day is a calendar day, not an instant, so it is built in the local zone and reads as itself in every zone.
 export function formatDay(day: string): string {
   const [year, month, date] = day.split("-").map(Number) as [number, number, number];
@@ -27,5 +28,5 @@ export function formatDuration(from: Date, to: Date): string {
   const ms = to.getTime() - from.getTime();
   if (ms >= 3_600_000) return unitFormat("hour", Math.floor(ms / 3_600_000));
   if (ms >= 60_000) return unitFormat("minute", Math.floor(ms / 60_000));
-  return "Under a minute";
+  return copy.records.fields.underAMinute;
 }

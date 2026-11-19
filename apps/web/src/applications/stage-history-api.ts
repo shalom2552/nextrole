@@ -1,6 +1,7 @@
 import {
   applicationStageField,
   applicationType,
+  copy,
   type StageHistoryDraft,
   type StageHistoryEntry,
   type StageHistoryPatch,
@@ -56,7 +57,7 @@ export function useDeleteStageHistoryEntry(applicationId: string) {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<StageHistoryWritten>>(`${historyUrl(applicationId)}/${id}`, { method: "DELETE" }),
     undoable: true,
-    errorToast: "Couldn't delete it.",
+    errorToast: copy.records.stageHistory.deleteError,
     cache: (queryClient, written) => cacheWritten(queryClient, applicationId, written),
     refetch: entityWrites,
   });

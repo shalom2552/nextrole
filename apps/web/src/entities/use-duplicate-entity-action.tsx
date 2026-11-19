@@ -1,4 +1,4 @@
-import type { EntityRecord, EntityType } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { CopyIcon } from "lucide-react";
 import type { Action } from "../components/Actions";
@@ -10,7 +10,7 @@ export function useDuplicateEntityAction(type: EntityType, record: EntityRecord)
   const duplicate = useDuplicateEntity(type);
   if (!type.duplicate) return null;
   return {
-    label: `Duplicate ${type.labels.sentence.one}`,
+    label: copy.records.delete.duplicate(type.labels),
     icon: CopyIcon,
     disabled: duplicate.isPending,
     // A failure toasts through `errorToast`.

@@ -1,4 +1,4 @@
-import type { EntityType } from "@nextrole/shared";
+import { copy, type EntityType } from "@nextrole/shared";
 import type { PageParent } from "../components/Page";
 
 export function listPath(type: EntityType): string {
@@ -14,7 +14,7 @@ export function newPath(type: EntityType): string {
 }
 
 export function newLabel(type: EntityType): string {
-  return `New ${type.labels.sentence.one}`;
+  return copy.records.page.new(type.labels);
 }
 
 export function recordPath(type: EntityType, id: string): string {

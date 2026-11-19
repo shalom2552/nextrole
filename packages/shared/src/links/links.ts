@@ -1,3 +1,5 @@
+import { common } from "../copy/common.js";
+import { records } from "../copy/records.js";
 import { type EntityType, namedByText } from "../entity-types.js";
 import type { EntityValues, RelatedRecord } from "../fields/entity-values.js";
 import { fieldTextLimits, parseString } from "../fields/values.js";
@@ -71,22 +73,22 @@ export function linkRowOnSide<Side extends string>(link: LinkDefinition<string, 
 
 function parseRoleId(list: OptionListDefinition, input: unknown): ParseResult<string | null> {
   if (input === undefined || input === null || input === "") return ok(null);
-  return isUuid(input) ? ok(input) : fail(`${list.labels.title.one} must be one of its options.`);
+  return isUuid(input) ? ok(input) : fail(records.links.roleOptionError(list.labels));
 }
 
 function parseSide(type: EntityType, id: unknown, created: unknown): ParseResult<LinkSide> {
   const label = type.labels.title.one;
-  if (created === undefined) return isUuid(id) ? ok({ id }) : fail(`${label} is required.`);
-  if (id !== undefined) return fail(`${label} must be an existing or a new record, not both.`);
-  if (!namedByText(type)) return fail(`${label} must be an existing record.`);
-  if (!isRecord(created)) return fail(`${label} is required.`);
-  const name = parseString("Name", created.name, fieldTextLimits.text);
+  if (created === undefined) return isUuid(id) ? ok({ id }) : fail(common.requiredError(label));
+  if (id !== undefined) return fail(records.links.sideBothError(label));
+  if (!namedByText(type)) return fail(records.links.sideExistingError(label));
+  if (!isRecord(created)) return fail(common.requiredError(label));
+  const name = parseString(records.fields.name, created.name, fieldTextLimits.text);
   if (!name.ok) return name;
-  return name.value === null ? fail("Name is required.") : ok({ name: name.value });
+  return name.value === null ? fail(common.requiredError(records.fields.name)) : ok({ name: name.value });
 }
 
 export function parseNewLink<Side extends string>(link: LinkDefinition<string, Side>, input: unknown): ParseResult<LinkCreateOf<Side>> {
-  if (!isRecord(input)) return fail("A link must be an object.");
+  if (!isRecord(input)) return fail(records.links.notObjectError);
   const sides: Partial<Record<Side, LinkSide>> = {};
   for (const side of linkSideNames(link)) {
     const parsed = parseSide(link.sides[side], input[linkIdKey(side)], input[linkNewKey(side)]);
@@ -99,7 +101,7 @@ export function parseNewLink<Side extends string>(link: LinkDefinition<string, S
 }
 
 export function parseLinkEdit(link: LinkDefinition, input: unknown): ParseResult<LinkPatch> {
-  if (!isRecord(input)) return fail("A link must be an object.");
+  if (!isRecord(input)) return fail(records.links.notObjectError);
   if (!("roleId" in input)) return ok({});
   const roleId = parseRoleId(link.roleList, input.roleId);
   return roleId.ok ? ok({ roleId: roleId.value }) : roleId;

@@ -1,3 +1,4 @@
+import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType } from "../entity-types.js";
 
@@ -6,10 +7,10 @@ export const organizationType = defineEntityType({
   labels: terms.organization,
   titleField: "name",
   fields: [
-    { key: "name", label: "Name", kind: "text" },
+    { key: "name", label: records.fields.name, kind: "text" },
     { key: "kind", label: terms.kind.title.one, kind: "singleOption", list: "organization-kinds" },
     { key: "location", label: terms.location.title.one, kind: "singleOption", list: "locations" },
-    { key: "notes", label: terms.about.title, kind: "richText", placeholder: "Add a note" },
+    { key: "notes", label: terms.about.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["name", "location", "notes"],
   recordPage: { facts: ["kind", "location"], notes: "notes" },

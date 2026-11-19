@@ -1,4 +1,4 @@
-import { copy, count as countOf, type EntityReferences, entityTypeOf, list } from "@nextrole/shared";
+import { copy, count as countOf, type EntityReferences, entityTypeOf } from "@nextrole/shared";
 
 export function lossText({ removedFrom, deleted }: EntityReferences, count = 1): string | null {
   const one = count === 1;
@@ -10,9 +10,9 @@ export function lossText({ removedFrom, deleted }: EntityReferences, count = 1):
       return one && count === 1 ? labels.sentence.one : countOf(count, labels.sentence);
     });
   const sentences = [
-    going.length > 0 && `${one ? "Its" : "Their"} ${list(going, "and")} will be deleted too.`,
+    going.length > 0 && copy.records.delete.deletedToo(one, going),
     // For several records the api counts a record linked to two of them twice, so no number is given.
-    removedFrom > 0 && (one ? `It will also be removed from ${countOf(removedFrom, copy.terms.record.sentence)}.` : "They will also be removed from the records that link to them."),
+    removedFrom > 0 && (one ? copy.records.delete.removedFromOne(removedFrom) : copy.records.delete.removedFromMany),
   ];
   return sentences.filter(Boolean).join(" ") || null;
 }
