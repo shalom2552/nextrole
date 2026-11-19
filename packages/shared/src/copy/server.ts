@@ -91,7 +91,7 @@ export const server = {
   },
 
   stageHistory: {
-    entryGoneError: `This entry doesn’t exist. ${reloadPage}`,
-    lastEntryError: `${article(application.sentence.one, { start: true })} ${application.sentence.one} always has a ${stage.sentence.one}, so its only entry can’t be deleted.`,
+    entryGoneError: `This ${terms.stageHistoryEntry.sentence.one} doesn’t exist. ${reloadPage}`,
+    lastEntryError: `${article(application.sentence.one, { start: true })} ${application.sentence.one} always has a ${stage.sentence.one}, so its only ${terms.stageHistoryEntry.sentence.one} can’t be deleted.`,
   },
 } as const;
