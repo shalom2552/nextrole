@@ -70,7 +70,6 @@ export function ListsIndex() {
             name={inputName("lists", "search")}
             aria-label="Search"
             placeholder="Search"
-            className="max-md:[--spacing-input:var(--spacing-button-hit)]"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />

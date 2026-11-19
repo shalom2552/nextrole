@@ -89,7 +89,7 @@ export function FilterChips(controls: ListControls) {
             key={chip.field.key}
             style={colorStyle(undefined)}
             // On a phone narrower than the row by its fade, so scrolling to a chip shows its × clear of the fade.
-            className="flex h-filter-chip-target max-w-filter-chip shrink-0 items-center rounded-chip bg-option-tint text-foreground max-md:h-button-touch max-md:max-w-[calc(100%-var(--spacing-scroll-fade))]"
+            className="flex h-control-sm max-w-filter-chip shrink-0 items-center rounded-chip bg-option-tint text-foreground max-md:max-w-[calc(100%-var(--spacing-scroll-fade))]"
           >
             <PickerSurface
               open={editing?.field === chip.field.key}
@@ -105,7 +105,7 @@ export function FilterChips(controls: ListControls) {
                 // mute a ghost button's text.
                 <Button
                   variant="ghost"
-                  size="xs"
+                  size="sm"
                   data-chip-edit=""
                   title={text}
                   className="h-full min-w-0 shrink rounded-l-chip! rounded-r-none! pr-inline pl-chip-x text-button text-foreground!"
@@ -135,9 +135,9 @@ export function FilterChips(controls: ListControls) {
             </PickerSurface>
             <Button
               variant="ghost"
-              size="icon-xs"
+              size="icon-sm"
               aria-label={`Remove ${chip.field.label} filter`}
-              className="size-filter-chip-target rounded-l-none! rounded-r-chip! text-faint"
+              className="rounded-l-none! rounded-r-chip! text-faint"
               onClick={() => remove(chip, at)}
             >
               <XIcon />

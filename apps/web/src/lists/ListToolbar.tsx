@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import type { Ref } from "react";
 import { Button } from "@/components/ui/button";
-import { type Action, Actions } from "../components/Actions";
+import { type Action, ActionRow, Actions } from "../components/Actions";
 import { useBelow } from "../hooks/use-below";
 import { DisplayButton } from "./DisplayButton";
 import { FilterChips } from "./FilterChips";
@@ -41,21 +41,21 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
 
   if (phone) {
     return (
-      <div data-slot="list-toolbar" className="flex flex-col gap-rows py-list-toolbar-y">
+      <div data-slot="list-toolbar" className="flex flex-col gap-list-toolbar-rows py-list-toolbar-y">
         {views?.tabs}
-        <div className="flex items-center gap-buttons">
+        <ActionRow>
           <div className="min-w-0 flex-1">{search}</div>
           {menus}
           {create && (
             // The word shows where the search keeps room to type beside it; below that the plus stands alone, named.
-            <Button asChild aria-label={create.label} className="h-input w-input shrink-0 px-0 min-[25rem]:w-auto min-[25rem]:px-button-x">
+            <Button asChild aria-label={create.label} className="w-control shrink-0 px-0 min-[25rem]:w-auto min-[25rem]:px-button-x">
               <Link to={create.to}>
                 <PlusIcon />
                 <span className="hidden min-[25rem]:inline">New</span>
               </Link>
             </Button>
           )}
-        </div>
+        </ActionRow>
         {chips}
         {/* The count at the right, as the design's phone list and the desktop toolbar have it. */}
         <div className="flex items-center gap-buttons">
@@ -70,18 +70,18 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
 
   return (
     <div data-slot="list-toolbar" className="flex flex-col gap-list-toolbar-rows py-list-toolbar-y">
-      <div className="flex items-center gap-buttons">
+      <ActionRow>
         {views?.tabs}
         {views?.actions}
-        {create && <Actions actions={[{ ...create, icon: PlusIcon, primary: true }]} className="ml-auto md:[&_a]:h-input!" />}
-      </div>
-      <div className="flex items-center gap-buttons">
+        {create && <Actions actions={[{ ...create, icon: PlusIcon, primary: true }]} className="ml-auto" />}
+      </ActionRow>
+      <ActionRow>
         <div className="w-list-search">{search}</div>
         {menus}
         <span aria-live="polite" className="ml-auto text-count text-faint">
           {matchedText}
         </span>
-      </div>
+      </ActionRow>
       {chips}
     </div>
   );

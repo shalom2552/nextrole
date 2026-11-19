@@ -62,15 +62,22 @@ export function AppShell({ nav }: AppShellProps) {
         className="pr-safe-right pl-safe-left md:h-svh"
         style={sidebarWidths}
       >
-        <Button variant="outline" size="sm" className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-inset focus-visible:left-inset focus-visible:z-50" onClick={() => content.current?.focus()}>
+        <Button variant="outline" className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-inset focus-visible:left-inset focus-visible:z-50" onClick={() => content.current?.focus()}>
           Skip to content
         </Button>
         {level !== "phone" && (
           <Sidebar variant="inset" collapsible="icon" className="data-[side=left]:left-safe-left p-0 group-data-[collapsible=icon]:w-sidebar-icon">
-            <SidebarHeader className="h-sidebar-header flex-row items-center justify-between px-sidebar-x py-0 group-data-[collapsible=icon]:justify-center">
-              {(level === "rail" || expanded) && <Brand />}
-              {level === "full" && <SidebarTrigger className="text-muted-foreground" />}
+            {/* The header reaches as low as the page bar beside it, so the app's name centers on the page's title. The
+                rail has one head at every width: the app's mark, with the toggle under it while collapsed. */}
+            <SidebarHeader className="h-sidebar-header flex-row items-center justify-between px-sidebar-x pt-inset pb-0 group-data-[collapsible=icon]:justify-center">
+              <Brand />
+              {level === "full" && expanded && <SidebarTrigger className="text-muted-foreground" />}
             </SidebarHeader>
+            {level === "full" && !expanded && (
+              <div className="flex justify-center px-sidebar-x">
+                <SidebarTrigger className="text-muted-foreground" />
+              </div>
+            )}
             <SidebarContent>
               {nav.sections.map((section) => (
                 <NavGroup key={section.label} section={section} />

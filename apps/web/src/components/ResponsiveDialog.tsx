@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { useBelow } from "../hooks/use-below";
+import { ActionRow } from "./Actions";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { IconButton } from "./IconButton";
 import { focusFirst, pressedOpener, useReturnFocus } from "./return-focus";
@@ -48,16 +49,17 @@ export function useDialogDraft(dirty: boolean) {
   useEffect(() => view.markDirty("draft", dirty), [view, dirty]);
 }
 
-// `note` is footer text before the buttons (a count, a refusal); it lines up with the body's text, not the buttons' edge.
+// `note` is footer text before the buttons (a count, a refusal). Header, body and footer share one inset, so the note
+// and the last button sit on the body's edges.
 export function DialogViewBody({ footer, note, children }: { footer?: ReactNode; note?: ReactNode; children: ReactNode }) {
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto px-dialog-x py-dialog-y">{children}</div>
       {(footer || note) && (
-        <div className="flex shrink-0 justify-end gap-dialog-buttons border-t px-dialog-foot-x py-dialog-foot-y">
-          {note && <div className="mr-auto min-w-0 self-center pl-dialog-foot-note">{note}</div>}
+        <ActionRow className="shrink-0 justify-end border-t px-dialog-x py-dialog-foot-y">
+          {note && <div className="mr-auto min-w-0">{note}</div>}
           {footer}
-        </div>
+        </ActionRow>
       )}
     </>
   );
@@ -215,7 +217,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
   const header = (
     <div className="flex min-w-0 flex-1 items-center gap-buttons">
       {pushed.length > 0 && (
-        <Button ref={focusOnMount} variant="ghost" size="icon-sm" aria-label="Back" onClick={() => request("back")}>
+        <Button ref={focusOnMount} variant="ghost" size="icon" data-edge="start" aria-label="Back" onClick={() => request("back")}>
           <ArrowLeftIcon />
         </Button>
       )}
@@ -250,10 +252,10 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
       {dock ? (
         open &&
         createPortal(
-          <section ref={contentRef} aria-labelledby={titleId} className="sticky top-bar-clear flex h-side-panel-height flex-col">
-            <div className="flex h-dialog-head shrink-0 items-center justify-between gap-buttons border-b pr-dialog-close-inset pl-dialog-x">
+          <section ref={contentRef} data-slot="side-panel" aria-labelledby={titleId} className="sticky top-bar-clear flex h-side-panel-height flex-col">
+            <div className="flex h-dialog-head shrink-0 items-center justify-between gap-buttons border-b px-dialog-x">
               {header}
-              <IconButton label="Close" icon={XIcon} size="icon-sm" onClick={() => dismiss(false)} />
+              <IconButton label="Close" icon={XIcon} size="icon" data-edge="end" onClick={() => dismiss(false)} />
             </div>
             {content}
           </section>,

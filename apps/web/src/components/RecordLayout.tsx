@@ -80,7 +80,7 @@ export function RecordSection({ title, control, children }: RecordSectionProps) 
   const titleId = useId();
   return (
     <section aria-labelledby={titleId} className="flex min-w-0 flex-col gap-label">
-      <div className="flex min-h-button items-center justify-between gap-buttons">
+      <div className="flex min-h-control items-center justify-between gap-buttons">
         <h2 id={titleId} className="text-field-label text-faint">
           {title}
         </h2>
@@ -107,7 +107,7 @@ export function RecordProperties({ title, fieldsPath, children }: RecordProperti
       title={title}
       control={
         fieldsPath && (
-          <Button asChild variant="ghost" size="xs" className="text-muted-foreground max-md:text-field-label">
+          <Button asChild variant="ghost" size="sm" className="text-muted-foreground max-md:text-field-label">
             <Link to={fieldsPath}>
               <SlidersHorizontalIcon data-icon="inline-start" />
               Fields

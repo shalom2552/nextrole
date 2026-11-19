@@ -44,7 +44,7 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
         "min-h-setting-row items-center gap-setting-columns border-b py-option-row-y last:border-b-0 has-[>[data-slot=field-content]]:items-center",
         classes.row,
         error && "flex-wrap gap-y-0",
-        inCard && "px-card py-setting-row-y max-md:[--spacing-input:var(--spacing-button-hit)] max-md:[--spacing-picker:var(--spacing-button-hit)]",
+        inCard && "px-card py-setting-row-y",
         className,
       )}
     >

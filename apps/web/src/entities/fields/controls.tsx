@@ -262,7 +262,7 @@ interface LinkButtonProps {
 
 function LinkButton({ href, label, icon: Icon, newTab, className }: LinkButtonProps) {
   return (
-    <Button asChild variant="ghost" size="icon-xs" className={cn("shrink-0 text-muted-foreground", className)} aria-label={label}>
+    <Button asChild variant="ghost" size="icon-sm" className={cn("shrink-0 text-muted-foreground", className)} aria-label={label}>
       <a href={href} target={newTab ? "_blank" : undefined} rel="noreferrer">
         <Icon />
       </a>

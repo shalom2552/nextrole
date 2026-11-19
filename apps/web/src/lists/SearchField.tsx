@@ -89,7 +89,7 @@ export function SearchField({ value, onChange, ref }: SearchFieldProps) {
         onBlur={() => setTyped(null)}
         onKeyDown={keyDown}
       />
-      <div className="absolute inset-y-0 right-0 flex w-input items-center justify-center">
+      <div className="absolute inset-y-0 right-0 flex w-control items-center justify-center">
         {text !== "" ? (
           <IconButton label="Clear search" tooltip="Clear" icon={XIcon} onMouseDown={(event) => event.preventDefault()} onClick={clear} />
         ) : (

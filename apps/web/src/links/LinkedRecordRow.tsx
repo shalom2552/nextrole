@@ -26,7 +26,7 @@ export function LinkedRecordRow({ type, id, title, subtitle, note, avatar = true
       data-row
       className={cn(
         // Hover fills only where a pointer can hover, so a press fills it too, the one sign on a phone that a tap landed.
-        "flex min-h-linked-row-min min-w-0 items-center gap-linked-row transition-colors hover:bg-row-hover has-[>a:active]:bg-row-hover",
+        "flex min-h-linked-row-min min-w-0 items-center gap-linked-row transition-colors hover:bg-row-hover has-[>a:active]:bg-muted",
         inCard ? "border-b last:border-b-0" : "-mx-linked-row-x rounded-item px-linked-row-x",
       )}
     >

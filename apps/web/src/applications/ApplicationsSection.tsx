@@ -18,7 +18,7 @@ export const ApplicationStage = ({ values }: { values: EntityValues }) => <Optio
 
 export function NewApplicationButton({ id }: { id: string }) {
   return (
-    <Button asChild size="sm">
+    <Button asChild>
       <Link to={newPath(applicationType)} search={{ organization: id }}>
         <PlusIcon data-icon="inline-start" />
         {newLabel(applicationType)}

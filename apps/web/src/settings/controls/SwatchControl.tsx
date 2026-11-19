@@ -30,7 +30,7 @@ export function SwatchControl({ id, definition, value, invalid, describedBy, onC
           aria-describedby={describedBy}
           text={current?.label}
           placeholder={definition.label}
-          leading={current && <ColorDot hex={swatchColor(current)} className="size-accent-dot" />}
+          leading={current && <ColorDot hex={swatchColor(current)} className="size-dot" />}
           className="w-auto"
         />
       }

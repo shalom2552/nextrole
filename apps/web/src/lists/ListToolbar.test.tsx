@@ -124,14 +124,14 @@ test("on a phone the rows are the tabs; search, Filter, Display and New; the chi
 });
 
 test.each([
-  ["on a desktop", desktopWidth, "sm"],
-  ["on a phone", 400, "default"],
-])("%s New is a filled button linking to the new record's page", async (_case, width, size) => {
+  ["on a desktop", desktopWidth],
+  ["on a phone", 400],
+])("%s New is a filled control-size button linking to the new record's page", async (_case, width) => {
   renderToolbar({ width });
   const create = await screen.findByRole("link", { name: "New organization" });
   expect(create.getAttribute("href")).toBe("/organizations/new");
   expect(create.dataset.variant).toBe("default");
-  expect(create.dataset.size).toBe(size);
+  expect(create.dataset.size).toBe("default");
 });
 
 test.each([

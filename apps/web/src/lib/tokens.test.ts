@@ -10,6 +10,11 @@ const src = join(import.meta.dirname, "..");
 const literal =
   /(?<![\w-])(?:(?:p|m|gap|space|inset|top|right|bottom|left|w|h|size|basis|min-w|max-w|min-h|max-h)[xytrblse]?-(?!0(?![.\d]))\d[\d.]*|text-(?:xs|sm|base|lg|xl|[2-9]xl)|rounded(?:-[trbl]{1,2})?-(?:sm|md|lg|xl|[2-9]xl)|font-(?:thin|light|normal|medium|semibold|bold))(?![\w-])/g;
 
+// The same written as an arbitrary value (`h-[38px]`, `text-[0.8rem]`). One built from tokens (`w-[calc(...var())]`)
+// starts with a letter and passes.
+const arbitrary =
+  /(?<![\w-])-?(?:[pm][xytrblse]?|gap(?:-[xy])?|space-[xy]|inset(?:-[xy])?|top|right|bottom|left|w|h|size|basis|min-w|max-w|min-h|max-h|text|rounded(?:-[trbl]{1,2})?|leading|tracking)-\[\.?\d[^\]]*\]/g;
+
 // Each of these copies the look of a generated piece it must stay equal to, or nudges one glyph. Fix the cause before
 // adding a file here.
 const allowed: Record<string, readonly string[]> = {
@@ -27,10 +32,11 @@ function sources(dir: string): string[] {
   });
 }
 
-test("app code styles with tokens, never a literal size, type step, radius or weight", () => {
+test("app code styles with tokens, never a literal or arbitrary size, type step, radius or weight", () => {
   const found = sources(src).flatMap((path) => {
     const file = relative(src, path);
-    const classes = readFileSync(path, "utf8").match(literal) ?? [];
+    const text = readFileSync(path, "utf8");
+    const classes = [...(text.match(literal) ?? []), ...(text.match(arbitrary) ?? [])];
     return classes.filter((name) => !allowed[file]?.includes(name)).map((name) => `${file}: ${name}`);
   });
   expect(found).toEqual([]);

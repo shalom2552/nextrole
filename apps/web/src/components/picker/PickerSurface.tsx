@@ -36,7 +36,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
         <Slot.Root onClick={() => onOpenChange(true)}>{trigger}</Slot.Root>
         <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={title} autoFocus={false}>
           {/* A list inside scrolls on its own; content that does not shrink (the Display panel) scrolls the sheet. */}
-          <div data-slot={slot} className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-display-x pt-menu-pad pb-dialog-y", sheetRules, sheetLists)}>
+          <div data-slot={slot} className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-display-x pt-menu-pad pb-dialog-y [--picker-x:var(--spacing-display-x)]", sheetRules, sheetLists)}>
             {children(true)}
           </div>
         </ResponsiveDialog>
@@ -115,5 +115,5 @@ function focusList(content: HTMLElement) {
 // Radix takes the gap kept from the screen's edge in pixels, so it is read from the page's own padding.
 export function pageGutter(): number {
   const root = getComputedStyle(document.documentElement);
-  return (parseFloat(root.getPropertyValue("--spacing-page")) || 0) * (parseFloat(root.fontSize) || 0);
+  return (parseFloat(root.getPropertyValue("--spacing-edge")) || 0) * (parseFloat(root.fontSize) || 0);
 }

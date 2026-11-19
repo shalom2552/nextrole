@@ -36,13 +36,10 @@ export function FilterButton({ touch, disabled, ...controls }: FilterButtonProps
       variant="outline"
       size={badge ? "default" : "icon"}
       disabled={disabled}
-      // A default-size button's height is set unlayered in `index.css`; this one stays as tall as the icon buttons beside it.
-      className={badge ? "h-input!" : "size-input"}
       badge={badge}
     />
   ) : (
-    // As tall as the search box beside it; a default-size button's height is set unlayered in `index.css`.
-    <Button variant="outline" aria-label={name} disabled={disabled} className="h-input! min-w-0 max-w-full">
+    <Button variant="outline" aria-label={name} disabled={disabled} className="min-w-0 max-w-full">
       <FunnelIcon aria-hidden />
       <span className="truncate">{title}</span>
       {badge}
@@ -71,7 +68,6 @@ export function FilterEditor({ field, controls, touch, onBack, onRemoved }: Filt
   const remove = filter && (
     <Button
       variant="ghost"
-      size="sm"
       className="text-muted-foreground"
       onClick={() => {
         onChange(dropFilter(field.key));
@@ -114,7 +110,7 @@ function FilterBody({ touch, ...controls }: ListControls & { touch: boolean }) {
       list={(open) => (
         <PickerCommand filter={matchesName} value={active} onValueChange={setActive}>
           {filterable.length > searchPast && (
-            <PickerSearch value={search} onValueChange={setSearch} name={inputName("filters", "search")} label="Search fields" placeholder="Filter by…" touch={touch} />
+            <PickerSearch value={search} onValueChange={setSearch} name={inputName("filters", "search")} label="Search fields" placeholder="Filter by…" />
           )}
           <PickerList label={filterBy} touch={touch}>
             <PickerEmpty>{filterable.length === 0 ? "No fields to filter by" : undefined}</PickerEmpty>

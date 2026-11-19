@@ -18,7 +18,9 @@ type IconButtonProps = Omit<ComponentProps<typeof Button>, "children" | "aria-la
   badge?: ReactNode;
 };
 
-export function IconButton({ label, tooltip = label, icon: Icon, to, search, tone = "muted", badge, variant = "ghost", size = "icon-xs", className, ...props }: IconButtonProps) {
+// Small (`icon-sm`) unless it sits in a bar, toolbar or header (`icon`). Like any button it takes `data-edge` at a row's
+// start or end and `data-hit-area="none"` inside a value (`index.css`).
+export function IconButton({ label, tooltip = label, icon: Icon, to, search, tone = "muted", badge, variant = "ghost", size = "icon-sm", className, ...props }: IconButtonProps) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>

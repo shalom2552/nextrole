@@ -24,7 +24,7 @@ function OptionsFilter({ field, filter, context, touch, onChange }: FilterEditor
   return (
     <PickerCommand filter={matchesName}>
       {options.length > searchPast && (
-        <PickerSearch value={search} onValueChange={setSearch} name={inputName("filters", `${field.key}-search`)} label={`Search ${field.label}`} placeholder="Search" touch={touch} />
+        <PickerSearch value={search} onValueChange={setSearch} name={inputName("filters", `${field.key}-search`)} label={`Search ${field.label}`} placeholder="Search" />
       )}
       <PickerList label={field.label} touch={touch}>
         <PickerEmpty>{options.length === 0 ? "No options yet" : undefined}</PickerEmpty>

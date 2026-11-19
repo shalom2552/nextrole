@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
+import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -19,6 +20,13 @@ export type Action = ActionBase & ({ onClick: () => void; to?: never } | { to: s
 
 const visibleLimit = { narrow: 2, wide: 3 };
 
+// Every row of controls side by side (a page bar's or header's actions, a toolbar row, a dialog's footer): one center
+// line, one gap, at least a control tall. `data-action-row` marks it for browser layout checks, which hold its controls
+// to one center and, kind by kind, one height.
+export function ActionRow({ className, ...props }: ComponentProps<"div">) {
+  return <div data-action-row="" className={cn("flex min-h-control items-center gap-buttons", className)} {...props} />;
+}
+
 export function Actions({ actions, className }: { actions: readonly Action[]; className?: string }) {
   const narrow = useBelow("sm");
   const limit = narrow ? visibleLimit.narrow : visibleLimit.wide;
@@ -27,14 +35,14 @@ export function Actions({ actions, className }: { actions: readonly Action[]; cl
   const inMenu = actions.filter((action) => !shown.includes(action));
 
   return (
-    <div className={cn("flex shrink-0 items-center gap-buttons", className)}>
+    <ActionRow className={cn("shrink-0", className)}>
       {shown.map((action) => (
         <ActionButton key={action.label} action={action} labeled={!narrow && action.primary === true} />
       ))}
       {inMenu.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon-sm" aria-label="More actions">
+            <Button variant="outline" size="icon" aria-label="More actions">
               <EllipsisIcon />
             </Button>
           </DropdownMenuTrigger>
@@ -45,7 +53,7 @@ export function Actions({ actions, className }: { actions: readonly Action[]; cl
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-    </div>
+    </ActionRow>
   );
 }
 
@@ -60,7 +68,7 @@ function ActionButton({ action, labeled }: { action: Action; labeled: boolean })
   const button = (
     <Button
       variant={primary || variant === "destructive" ? variant : "outline"}
-      size={labeled ? "sm" : "icon-sm"}
+      size={labeled ? "default" : "icon"}
       disabled={disabled}
       aria-label={labeled ? undefined : label}
       onClick={action.onClick}

@@ -135,7 +135,7 @@ function EntryRow({ id, entry, nextEnteredAt, now, onEdit }: EntryRowProps) {
   const length = timeInStage(entry, nextEnteredAt, now);
   return (
     // Hover fills only where a pointer can hover, so a press fills it too, the one sign on a phone that a tap landed.
-    <li className="-mx-linked-row-x flex min-h-linked-row-min min-w-0 items-center rounded-item px-linked-row-x transition-colors hover:bg-row-hover has-[>button:active]:bg-row-hover">
+    <li className="-mx-linked-row-x flex min-h-linked-row-min min-w-0 items-center rounded-item px-linked-row-x transition-colors hover:bg-row-hover has-[>button:active]:bg-muted">
       <button
         id={id}
         type="button"

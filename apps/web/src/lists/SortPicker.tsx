@@ -1,6 +1,5 @@
 import { type ListField, type ListSort, type ListState, openingSort } from "@nextrole/shared";
 import { sortDirectionFaces } from "../components/DataTable";
-import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
 import { CheckList } from "./CheckList";
 import type { ListControls, PanelPickerProps } from "./list-controls";
@@ -20,15 +19,15 @@ export function sortChanged(state: ListState, fields: readonly ListField[]): str
 }
 
 // Its arrow is the column header's, so it says which way the list runs.
-export function SortDirection({ state: { sort }, onChange, className }: Pick<ListControls, "state" | "onChange"> & { className?: string | undefined }) {
+export function SortDirection({ state: { sort }, onChange }: Pick<ListControls, "state" | "onChange">) {
   const { label, icon } = sortDirectionFaces[sort.direction];
   return (
     <IconButton
       label={label}
       icon={icon}
       variant="outline"
+      size="icon"
       tone="default"
-      className={cn("size-picker", className)}
       onClick={() => onChange((state) => ({ sort: { ...state.sort, direction: state.sort.direction === "asc" ? "desc" : "asc" } }))}
     />
   );

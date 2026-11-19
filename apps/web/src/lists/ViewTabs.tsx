@@ -253,7 +253,6 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
           label="New view"
           icon={PlusIcon}
           aria-disabled={busy || undefined}
-          className="size-segment-choice max-md:size-segment-touch"
           onClick={() => void create()}
         />
       )}
@@ -276,16 +275,14 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
     actions: dirty ? (
       // On All the list cannot be saved over, so Save makes a new view.
       <div ref={actionsBox} className="flex shrink-0 items-center gap-buttons">
-        <Button variant="ghost" size="sm" aria-label="Reset changes" className={actionSize} onClick={reset}>
+        <Button variant="ghost" aria-label="Reset changes" onClick={reset}>
           Reset
         </Button>
         {saved !== undefined && (
           <Button
             variant="outline"
-            size="sm"
             aria-disabled={busy || undefined}
             aria-label={selected === null ? undefined : "Save changes"}
-            className={actionSize}
             onClick={() => void save()}
           >
             {busy && <LoaderCircleIcon aria-hidden className="animate-spin" />}
@@ -296,9 +293,6 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
     ) : null,
   };
 }
-
-// As tall as the tab track beside them; a finger tall on a phone. A small button's height is set unlayered in `index.css`.
-const actionSize = "h-input! max-md:h-button-hit!";
 
 // A name cut off at the tab's width shows in full on hover.
 function showCutName(event: PointerEvent<HTMLButtonElement>) {

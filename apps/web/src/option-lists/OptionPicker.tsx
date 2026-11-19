@@ -192,7 +192,6 @@ function PickerMenu(props: PickerMenuProps) {
         name={inputName(definition.slug, "search")}
         label={`Search ${label}`}
         placeholder={pickOnly ? "Search" : "Search or create"}
-        touch={touch}
       />
       {failure && <PickerError error={failure} fallback={`Couldn't load ${definition.labels.plural.toLowerCase()}.`} />}
       <PickerList label={label} touch={touch}>

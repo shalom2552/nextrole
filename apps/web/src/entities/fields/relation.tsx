@@ -87,7 +87,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
           </Link>
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             className="size-icon shrink-0 text-option-ink"
             aria-label={`Remove ${titleOf(recordId)}`}
             data-chip-remove=""

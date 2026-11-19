@@ -119,13 +119,13 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
       empty={
         result && result.total > 0 ? (
           <EmptyState icon={SearchXIcon} title="No matches" description={`No ${plural} match the ${hiding}.`}>
-            <Button size="sm" variant="outline" onClick={clearFilters}>
+            <Button variant="outline" onClick={clearFilters}>
               {`Clear ${hiding}`}
             </Button>
           </EmptyState>
         ) : (
           <EmptyState icon={PlusIcon} title={`No ${plural} yet`} description={`${labels.plural} you add show up here.`}>
-            <Button size="sm" asChild>
+            <Button asChild>
               <Link to={newPath(builtIn)}>
                 <PlusIcon />
                 {newLabel(builtIn)}

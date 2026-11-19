@@ -1,6 +1,5 @@
 import { Command as CommandPrimitive } from "cmdk";
 import type { CSSProperties, KeyboardEvent } from "react";
-import { cn } from "@/lib/utils";
 import { isComposing, LineInput } from "../LineInput";
 import { nativeInput } from "../native-input";
 
@@ -10,13 +9,13 @@ interface PickerSearchProps {
   name: string;
   label: string;
   placeholder: string;
-  touch: boolean;
 }
 
 // A text box in a picker is as tall as its rows.
-export const pickerBox = (touch: boolean) => ({ "--line-box": touch ? "var(--spacing-picker-item-phone)" : "var(--spacing-picker)" }) as CSSProperties;
+export const pickerBox = (touch: boolean) => ({ "--line-box": touch ? "var(--spacing-picker-item-phone)" : "var(--spacing-picker-item)" }) as CSSProperties;
 
-export function PickerSearch({ value, onValueChange, name, label, placeholder, touch }: PickerSearchProps) {
+// The menu's top row, not a box (`data-picker-search` in `index.css`).
+export function PickerSearch({ value, onValueChange, name, label, placeholder }: PickerSearchProps) {
   return (
     <CommandPrimitive.Input asChild value={value} onValueChange={onValueChange}>
       <LineInput
@@ -25,8 +24,8 @@ export function PickerSearch({ value, onValueChange, name, label, placeholder, t
         aria-label={label}
         placeholder={placeholder}
         onKeyDown={pickActive}
-        style={pickerBox(touch)}
-        className={cn("shrink-0 md:text-body", touch ? "m-menu-pad w-auto" : "mb-menu-pad")}
+        data-picker-search=""
+        className="shrink-0 md:text-body"
       />
     </CommandPrimitive.Input>
   );

@@ -8,9 +8,8 @@ interface SegmentedScrollerProps {
   children: ReactNode;
 }
 
-// A choice inside a `SegmentedScroller`: it keeps its width, and on a phone it is tall enough for the track around it to
-// be a finger tall.
-export const segmentedScrollChoice = "shrink-0 max-md:h-segment-touch";
+// A choice inside a `SegmentedScroller` keeps its width.
+export const segmentedScrollChoice = "shrink-0";
 
 // The part of a segmented track that scrolls sideways when its choices do not fit. The choices' tap areas reach over the
 // track's padding, on a phone over its border too, so they are a finger tall; the scroller clips, so it spans that far

@@ -15,7 +15,7 @@ export function SubViewHeader({ title, onBack, action }: SubViewHeaderProps) {
   return (
     <>
       <div className="flex shrink-0 items-center gap-buttons">
-        {onBack && <IconButton data-sub-view-back="" label="Back" icon={ArrowLeftIcon} size="icon-sm" onClick={onBack} />}
+        {onBack && <IconButton data-sub-view-back="" label="Back" icon={ArrowLeftIcon} size="icon" onClick={onBack} />}
         <span className={onBack ? "min-w-0 flex-1 truncate text-row-title" : "min-w-0 flex-1 truncate px-picker-item-x text-row-title"}>{title}</span>
         {action}
       </div>

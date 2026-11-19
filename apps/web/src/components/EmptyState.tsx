@@ -10,7 +10,7 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon: Icon, title, description, children }: EmptyStateProps) {
   return (
-    <div className="mx-auto flex max-w-column flex-col items-center gap-stacked-gap px-page py-message-y text-center">
+    <div className="mx-auto flex max-w-column flex-col items-center gap-stacked-gap px-edge py-message-y text-center">
       <Icon aria-hidden className="size-empty-icon text-faint" />
       <div className="flex flex-col gap-rows">
         <p className="text-row-title">{title}</p>

@@ -1,7 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useScrollEdges } from "./scroll-edges";
 
@@ -30,9 +29,8 @@ export function PageNav({ label, items, className }: PageNavProps) {
         {items.map((item) => {
           const current = [item.to, ...(item.under ?? [])].some((path) => pathname === path || pathname.startsWith(`${path}/`));
           const classes = cn(
-            buttonVariants({ variant: "ghost" }),
-            "h-nav-item shrink-0 gap-nav-gap rounded-item px-nav-item-x text-nav @rail-beside/main:w-full @rail-beside/main:justify-start",
-            current ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-row-hover",
+            "flex h-nav-item shrink-0 select-none items-center gap-nav-gap whitespace-nowrap rounded-item px-nav-item-x text-nav transition-colors [&_svg]:size-control-icon [&_svg]:shrink-0 @rail-beside/main:w-full",
+            current ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-row-hover hover:text-foreground active:bg-muted",
           );
           return (
             <li key={item.to}>

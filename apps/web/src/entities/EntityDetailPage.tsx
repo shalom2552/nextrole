@@ -56,7 +56,7 @@ function RecordMissing({ type, error, retry }: { type: EntityType; error: Error;
   if (isGone(error)) {
     return (
       <EmptyState icon={FileQuestionIcon} title={`${type.labels.singular} not found`} description="It may have been deleted, or the link is wrong.">
-        <Button variant="outline" size="sm" asChild>
+        <Button variant="outline" asChild>
           <Link to={listParent(type).to}>Back to {type.labels.plural.toLowerCase()}</Link>
         </Button>
       </EmptyState>

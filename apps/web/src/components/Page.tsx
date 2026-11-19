@@ -51,12 +51,7 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
   }, [title, documentTitle, parentLabel]);
   return (
     <>
-      <header
-        className={cn(
-          "sticky top-0 z-20 flex h-bar-clear shrink-0 pt-safe-top items-center gap-buttons border-b bg-background",
-          back ? "px-bar-x md:px-page" : "px-page",
-        )}
-      >
+      <header data-action-row="" className="sticky top-0 z-20 flex h-bar-clear shrink-0 items-center gap-buttons border-b bg-background px-edge pt-safe-top">
         {back && <BackButton parent={back} />}
         {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
         <div className="ml-auto flex shrink-0 items-center">
@@ -71,7 +66,7 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
         <div data-slot="config-page" className="flex w-full flex-1 flex-col @rail-beside/main:flex-row">
           <PageNav
             {...layout.nav}
-            className="sticky top-bar-clear z-10 shrink-0 bg-background px-bar-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:px-rail-x @rail-beside/main:py-rail-y"
+            className="sticky top-bar-clear z-10 shrink-0 bg-background px-rail-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:py-rail-y"
           />
           <ConfigPanel>{children}</ConfigPanel>
         </div>
@@ -89,13 +84,13 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
 function RecordColumns({ panel, children }: { panel?: ReactNode; children: ReactNode }) {
   return (
     <div className="grid flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] @record-panel-beside/main:grid-cols-[minmax(0,1fr)_var(--spacing-record-panel)] @record-panel-beside/main:grid-rows-1">
-      <div className="mx-auto flex w-full min-w-0 max-w-record-main flex-col gap-sections px-record-phone-x pt-record-phone-y pb-record-phone-bottom md:px-record-x md:pt-record-y md:pb-record-bottom">
+      <div className="mx-auto flex w-full min-w-0 max-w-record-main flex-col gap-sections px-edge pt-record-phone-y pb-record-phone-bottom md:pt-record-y md:pb-record-bottom">
         {children}
       </div>
       {panel && (
         <aside
           data-slot="record-panel"
-          className="flex min-w-0 flex-col gap-record-panel-gap border-t bg-panel-tint px-record-phone-x pt-record-panel-y pb-record-phone-bottom md:px-record-x md:pb-record-panel-bottom @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l @record-panel-beside/main:px-record-panel-x"
+          className="flex min-w-0 flex-col gap-cards border-t bg-panel-tint px-edge pt-record-panel-y pb-record-phone-bottom md:pb-record-panel-bottom @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l @record-panel-beside/main:px-record-panel-x"
         >
           {panel}
         </aside>
@@ -151,14 +146,20 @@ function BackButton({ parent }: { parent: PageParent }) {
   const navigate = useNavigate();
   const canGoBack = useCanGoBack();
   return (
-    <IconButton label="Back" icon={ArrowLeftIcon} size="icon-sm" onClick={() => (canGoBack ? router.history.back() : navigate({ to: parent.to }))} />
+    <IconButton
+      label="Back"
+      icon={ArrowLeftIcon}
+      size="icon"
+      data-edge="start"
+      onClick={() => (canGoBack ? router.history.back() : navigate({ to: parent.to }))}
+    />
   );
 }
 
 function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }) {
   return (
     <Breadcrumb className="min-w-0">
-      <BreadcrumbList className="flex-nowrap gap-inline text-nav">
+      <BreadcrumbList className="flex-nowrap gap-inline text-crumb">
         <BreadcrumbItem className="shrink-0">
           <BreadcrumbLink asChild className="text-muted-foreground">
             <Link to={parent.to}>{parent.label}</Link>

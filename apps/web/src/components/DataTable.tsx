@@ -89,7 +89,7 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
     // From `md` the list fills the page's frame and the table scrolls inside it both ways, so its sideways scrollbar
     // is on screen whatever the list's length; on a phone the page scrolls.
     <div className="flex flex-col md:min-h-0 md:flex-1">
-      {toolbar && <div className="border-b px-page">{toolbar}</div>}
+      {toolbar && <div className="border-b px-edge">{toolbar}</div>}
       {/* The scroll padding keeps a row that takes focus clear of the sticky header row. `data-more` draws the
           pinned title column's edge and the fade at the right edge (`index.css`); scroll does not bubble, so it is
           caught on the way down. */}
@@ -104,7 +104,7 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
           query={groups}
           title={errorTitle}
           loading={
-            <div role="status" aria-label="Loading" className="flex flex-col gap-rows px-page py-rows">
+            <div role="status" aria-label="Loading" className="flex flex-col gap-rows px-edge py-rows">
               <Skeleton className="h-loading-row w-full" />
               <Skeleton className="h-loading-row w-full" />
               <Skeleton className="h-loading-row w-full" />
@@ -161,7 +161,7 @@ interface RowsProps<Row> {
   groupedBy: string | null | undefined;
 }
 
-const cellPadding = "px-cell-x first:pl-page last:pr-page";
+const cellPadding = "px-cell-x first:pl-edge last:pr-edge";
 
 const band = "h-table-head bg-panel-tint";
 
@@ -274,7 +274,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
             <tr className={cn(index > 0 ? "border-y" : "border-b", band)}>
               <th colSpan={columns.length} scope="rowgroup" aria-labelledby={groupName(`${id}${index}`)} className={cn("py-0 text-start", cellPadding)}>
                 {/* The name stays in view while the table scrolls sideways. */}
-                <div className="sticky left-page flex w-fit max-w-full min-w-0 items-center gap-group-gap">
+                <div className="sticky left-edge flex w-fit max-w-full min-w-0 items-center gap-group-gap">
                   <GroupName id={`${id}${index}`} label={group.label} count={group.rows.length} color={group.color} />
                 </div>
               </th>
@@ -325,7 +325,7 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
           // email its room and neither is cut while the row has space.
           <li
             key={rowId(row)}
-            className="flex cursor-pointer items-center gap-x-stacked-gap px-page py-stacked-y transition-colors hover:bg-row-hover"
+            className="flex cursor-pointer items-center gap-x-stacked-gap px-edge py-stacked-y transition-colors hover:bg-row-hover active:bg-muted"
             {...openRow(row)}
           >
             <div className="flex min-w-0 flex-auto flex-col">
@@ -352,7 +352,7 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
       <Fragment key={group.key ?? ""}>{list(group.rows)}</Fragment>
     ) : (
       <Fragment key={group.key ?? ""}>
-        <div className={cn("flex items-center gap-group-gap border-b px-page", band)}>
+        <div className={cn("flex items-center gap-group-gap border-b px-edge", band)}>
           <GroupName id={`${id}${index}`} label={group.label} count={group.rows.length} color={group.color} />
         </div>
         {list(group.rows, groupName(`${id}${index}`))}

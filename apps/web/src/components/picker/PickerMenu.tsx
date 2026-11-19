@@ -32,8 +32,9 @@ export function matchesName(_value: string, search: string, keywords?: string[])
   return keywords?.some((keyword) => keyword.toLowerCase().includes(term)) ? 1 : 0;
 }
 
+// Unclipped, so its search row reaches the surface's edges; its list scrolls on its own.
 export function PickerCommand({ className, ...props }: ComponentProps<typeof Command>) {
-  return <Command className={cn("min-h-0 rounded-none! bg-transparent p-0", className)} {...props} />;
+  return <Command className={cn("min-h-0 overflow-visible rounded-none! bg-transparent p-0", className)} {...props} />;
 }
 
 interface PickerListProps {
