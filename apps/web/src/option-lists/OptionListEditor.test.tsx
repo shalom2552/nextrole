@@ -1,4 +1,4 @@
-import { defineOptionList, defineSettings, type Option, paletteList } from "@nextrole/shared";
+import { copy, defineOptionList, defineSettings, type Option, paletteList } from "@nextrole/shared";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -66,14 +66,14 @@ function renderEditor(client: QueryClient = createQueryClient()) {
 
 test("an extra's label shows once, as its column's header, not on every row", async () => {
   const card = await renderEditor();
-  await within(card).findAllByRole("textbox", { name: "Name" });
+  await within(card).findAllByRole("textbox", { name: copy.optionLists.name });
 
   expect(within(card).getAllByText("On site")).toHaveLength(1);
 });
 
 test("the rows' card has no title of its own, as its section's title names the list", async () => {
   const section = await renderEditor();
-  await within(section).findAllByRole("textbox", { name: "Name" });
+  await within(section).findAllByRole("textbox", { name: copy.optionLists.name });
 
   expect(within(section).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Work modes"]);
   expect(section.querySelectorAll("[data-slot=card]")).toHaveLength(1);
@@ -81,9 +81,9 @@ test("the rows' card has no title of its own, as its section's title names the l
 
 test("a row's move handle sits before its name, delete stays last", async () => {
   const card = await renderEditor();
-  const name = (await within(card).findAllByRole("textbox", { name: "Name" }))[0] as HTMLElement;
-  const handle = within(card).getByRole("button", { name: "Move Remote" });
-  const remove = within(card).getByRole("button", { name: "Delete Remote" });
+  const name = (await within(card).findAllByRole("textbox", { name: copy.optionLists.name }))[0] as HTMLElement;
+  const handle = within(card).getByRole("button", { name: copy.common.components.sortable.move("Remote") });
+  const remove = within(card).getByRole("button", { name: copy.common.components.rowDelete.label("Remote") });
 
   expect(handle.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(name.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -102,28 +102,28 @@ function previews(card: HTMLElement): number {
   return [...card.querySelectorAll("li span[aria-hidden=true]")].filter((badge) => badge.textContent === "Remote").length;
 }
 
-test("a list shows no color controls and no Color switch", async () => {
+test("a list shows no color controls and no color switch", async () => {
   const card = await renderEditor();
-  await within(card).findAllByRole("textbox", { name: "Name" });
+  await within(card).findAllByRole("textbox", { name: copy.optionLists.name });
 
-  expect(within(card).queryByRole("switch", { name: "Color" })).toBeNull();
-  expect(within(card).queryByRole("button", { name: "Color of Remote" })).toBeNull();
+  expect(within(card).queryByRole("switch", { name: copy.terms.color.title.one })).toBeNull();
+  expect(within(card).queryByRole("button", { name: copy.optionLists.colors.colorOf("Remote") })).toBeNull();
   expect(previews(card)).toBe(0);
 });
 
 test("a name being typed stays, with the rows, when a refetch of the list fails", async () => {
   const client = createQueryClient();
   const card = await renderEditor(client);
-  const name = (await within(card).findAllByRole("textbox", { name: "Name" }))[0] as HTMLInputElement;
+  const name = (await within(card).findAllByRole("textbox", { name: copy.optionLists.name }))[0] as HTMLInputElement;
   fireEvent.change(name, { target: { value: "Remote first" } });
 
-  api.fetch.mockImplementation(async () => Response.json({ message: "Something went wrong. Try again." }, { status: 500 }));
+  api.fetch.mockImplementation(async () => Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
   await act(() => client.refetchQueries());
   // The page bar says so once the failure has reached the screen.
   await waitFor(() => expect(within(screen.getByRole("banner")).getByRole("status").textContent).not.toBe(""));
 
   expect(within(card).queryByRole("alert")).toBeNull();
-  expect(within(card).getAllByRole("textbox", { name: "Name" })[0]).toBe(name);
+  expect(within(card).getAllByRole("textbox", { name: copy.optionLists.name })[0]).toBe(name);
   expect(name.value).toBe("Remote first");
 });
 
@@ -131,7 +131,7 @@ test("a list with no options shows its empty state, with no column headers over 
   api.lists["work-modes"] = [];
   const card = await renderEditor();
 
-  await within(card).findByText("No work modes yet");
+  await within(card).findByText(copy.optionLists.options.emptyTitle(workModes.labels));
   expect(within(card).queryByText("On site")).toBeNull();
 });
 
@@ -139,9 +139,9 @@ test("deleting the last option puts focus in the add box", async () => {
   api.lists["work-modes"] = [structuredClone(modes[0]) as Option];
   const card = await renderEditor();
 
-  fireEvent.click(await within(card).findByRole("button", { name: "Delete Remote" }));
+  fireEvent.click(await within(card).findByRole("button", { name: copy.common.components.rowDelete.label("Remote") }));
 
-  await within(card).findByText("No work modes yet");
+  await within(card).findByText(copy.optionLists.options.emptyTitle(workModes.labels));
   await waitFor(() => expect(document.activeElement).toBe(within(card).getByRole("textbox", { name: "Add option" })));
 });
 
@@ -154,9 +154,9 @@ test("deleting the last option on a touch device keeps focus off the add box", a
   api.lists["work-modes"] = [structuredClone(modes[0]) as Option];
   const card = await renderEditor();
 
-  fireEvent.click(await within(card).findByRole("button", { name: "Delete Remote" }));
+  fireEvent.click(await within(card).findByRole("button", { name: copy.common.components.rowDelete.label("Remote") }));
 
-  await within(card).findByText("No work modes yet");
+  await within(card).findByText(copy.optionLists.options.emptyTitle(workModes.labels));
   await waitFor(() => expect(card.contains(document.activeElement)).toBe(true));
   expect(document.activeElement).not.toBe(within(card).getByRole("textbox", { name: "Add option" }));
   expect((document.activeElement as HTMLElement).tagName).not.toBe("TEXTAREA");
@@ -164,7 +164,7 @@ test("deleting the last option on a touch device keeps focus off the add box", a
 
 test("Enter on a name the list refuses keeps focus in the box, with why", async () => {
   const card = await renderEditor();
-  const name = (await within(card).findAllByRole("textbox", { name: "Name" }))[1] as HTMLTextAreaElement;
+  const name = (await within(card).findAllByRole("textbox", { name: copy.optionLists.name }))[1] as HTMLTextAreaElement;
 
   for (const refused of ["remote", " "]) {
     name.focus();
@@ -179,7 +179,7 @@ test("Enter on a name the list refuses keeps focus in the box, with why", async 
 
 test("Enter on a new option the list refuses keeps focus in the add box", async () => {
   const card = await renderEditor();
-  await within(card).findAllByRole("textbox", { name: "Name" });
+  await within(card).findAllByRole("textbox", { name: copy.optionLists.name });
   const add = within(card).getByRole("textbox", { name: "Add option" });
 
   add.focus();
@@ -192,13 +192,13 @@ test("Enter on a new option the list refuses keeps focus in the add box", async 
 
 test("moving a row by keyboard announces its name and place, never its id", async () => {
   const card = await renderEditor();
-  await within(card).findAllByRole("textbox", { name: "Name" });
+  await within(card).findAllByRole("textbox", { name: copy.optionLists.name });
   // jsdom has no layout: each row gets a 40px slot so the keyboard drag has somewhere to move.
   const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const index = this.tagName === "LI" ? [...(this.parentElement?.children ?? [])].indexOf(this) : 0;
     return { x: 0, y: index * 40, top: index * 40, bottom: index * 40 + 40, left: 0, right: 200, width: 200, height: 40, toJSON: () => ({}) };
   });
-  const handle = within(card).getByRole("button", { name: "Move Remote" });
+  const handle = within(card).getByRole("button", { name: copy.common.components.sortable.move("Remote") });
   handle.focus();
   const said: string[] = [];
   const press = async (code: string) => {
@@ -212,15 +212,15 @@ test("moving a row by keyboard announces its name and place, never its id", asyn
   rect.mockRestore();
 
   expect(said[0]).toContain("Remote");
-  expect(said[0]).toContain("1 of 2");
-  expect(said[1]).toContain("2 of 2");
-  expect(said[2]).toContain("2 of 2");
+  expect(said[0]).toContain(copy.common.components.sortable.position(1, 2));
+  expect(said[1]).toContain(copy.common.components.sortable.position(2, 2));
+  expect(said[2]).toContain(copy.common.components.sortable.position(2, 2));
   expect(said.join(" ")).not.toContain(testId(10));
 });
 
 test("a column header is plain text with no tip, its description read with each row's control", async () => {
   const card = await renderEditor();
-  await within(card).findAllByRole("textbox", { name: "Name" });
+  await within(card).findAllByRole("textbox", { name: copy.optionLists.name });
 
   expect(within(card).queryByRole("button", { name: "On site" })).toBeNull();
   const described = within(card).getByRole("switch", { name: "On site: Remote" }).getAttribute("aria-describedby")?.split(" ") ?? [];

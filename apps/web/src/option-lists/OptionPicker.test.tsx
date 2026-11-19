@@ -1,4 +1,4 @@
-import { defineOptionList, type Option, paletteList } from "@nextrole/shared";
+import { changeLabel, copy, defineOptionList, listName, type Option, paletteList } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -104,10 +104,10 @@ test("a name not in a long list can be created on the spot and is selected", asy
   renderInApp(LongPicker);
 
   await open("City");
-  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "Hybrid" } });
-  fireEvent.click(await screen.findByRole("option", { name: "Create “Hybrid”" }));
+  fireEvent.change(screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate), { target: { value: "Hybrid" } });
+  fireEvent.click(await screen.findByRole("option", { name: copy.optionLists.picker.create("Hybrid") }));
 
-  expect(await screen.findByText(/^“Hybrid” added/)).toBeDefined();
+  expect(await screen.findByText(changeLabel.addedTo("Hybrid", listName(cities)))).toBeDefined();
   expect(api.lists.cities?.map((option) => option.name)).toEqual([...cityNames, "Hybrid"]);
   expect((await screen.findByRole("combobox", { name: "City" })).textContent).toContain("Hybrid");
 });
@@ -116,10 +116,10 @@ test("an existing name, in any case, is not offered for creation", async () => {
   renderInApp(LongPicker);
 
   await open("City");
-  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "remote" } });
+  fireEvent.change(screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate), { target: { value: "remote" } });
 
   expect(await screen.findByRole("option", { name: "Remote" })).toBeDefined();
-  expect(screen.queryByRole("option", { name: /^Create/ })).toBeNull();
+  expect(screen.queryByRole("option", { name: copy.optionLists.picker.create("remote") })).toBeNull();
   expect(screen.queryByRole("option", { name: "Office" })).toBeNull();
 });
 
@@ -127,11 +127,11 @@ test("search matches option names, not their ids", async () => {
   renderInApp(LongPicker);
 
   await open("City");
-  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "a1b2" } });
+  fireEvent.change(screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate), { target: { value: "a1b2" } });
 
   expect(screen.queryByRole("option", { name: "Remote" })).toBeNull();
   expect(screen.queryByRole("option", { name: "Office" })).toBeNull();
-  expect(await screen.findByRole("option", { name: "Create “a1b2”" })).toBeDefined();
+  expect(await screen.findByRole("option", { name: copy.optionLists.picker.create("a1b2") })).toBeDefined();
 });
 
 test("a multi option picker toggles options and stays open", async () => {
@@ -152,29 +152,29 @@ test("Edit list opens the list's editor in a dialog, with no Save button", async
   renderInApp(SinglePicker);
 
   await open("Work mode");
-  fireEvent.click(await screen.findByRole("button", { name: "Edit list" }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.optionLists.picker.editList }));
   const panel = await screen.findByRole("dialog", { name: "Work modes" });
-  expect(within(panel).queryByRole("button", { name: "Save" })).toBeNull();
-  expect(await within(panel).findAllByRole("textbox", { name: "Name" })).not.toHaveLength(0);
+  expect(within(panel).queryByRole("button", { name: copy.common.save })).toBeNull();
+  expect(await within(panel).findAllByRole("textbox", { name: copy.optionLists.name })).not.toHaveLength(0);
 });
 
 test("the Edit list row stays under the options while a search hides them all", async () => {
   renderInApp(LongPicker);
 
   await open("City");
-  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "zzz" } });
+  fireEvent.change(screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate), { target: { value: "zzz" } });
 
   expect(screen.queryByRole("option", { name: "Office" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Edit list" })).toBeDefined();
+  expect(screen.getByRole("button", { name: copy.optionLists.picker.editList })).toBeDefined();
 });
 
 test("Escape in a name being typed puts it back and keeps the editor's dialog open", async () => {
   renderInApp(SinglePicker);
 
   await open("Work mode");
-  fireEvent.click(await screen.findByRole("button", { name: "Edit list" }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.optionLists.picker.editList }));
   const panel = await screen.findByRole("dialog", { name: "Work modes" });
-  const name = (await within(panel).findAllByRole("textbox", { name: "Name" }))[0] as HTMLTextAreaElement;
+  const name = (await within(panel).findAllByRole("textbox", { name: copy.optionLists.name }))[0] as HTMLTextAreaElement;
   act(() => name.focus());
   fireEvent.change(name, { target: { value: "Remote first" } });
   fireEvent.keyDown(name, { key: "Escape" });
@@ -191,7 +191,7 @@ test("the menu lists the options by name, each with a check box, the chosen ones
   fireEvent.click(await within(list).findByRole("option", { name: "Office" }));
   const menu = list.closest("[data-slot=option-picker]") as HTMLElement;
   const options = within(menu).getAllByRole("option");
-  const edit = within(menu).getByRole("button", { name: "Edit list" });
+  const edit = within(menu).getByRole("button", { name: copy.optionLists.picker.editList });
 
   expect(options.map((option) => [option.textContent, option.getAttribute("aria-checked"), option.querySelector("[data-slot=checkbox]")?.getAttribute("data-state")])).toEqual([
     ["Remote", "false", "unchecked"],
@@ -237,21 +237,21 @@ test("a short list also has the search field, so a choice can be created", async
   renderInApp(SinglePicker);
 
   await open("Work mode");
-  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "Hybrid" } });
+  fireEvent.change(screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate), { target: { value: "Hybrid" } });
 
-  expect(await screen.findByRole("option", { name: "Create “Hybrid”" })).toBeDefined();
-  expect(screen.getByRole("button", { name: "Edit list" })).toBeDefined();
+  expect(await screen.findByRole("option", { name: copy.optionLists.picker.create("Hybrid") })).toBeDefined();
+  expect(screen.getByRole("button", { name: copy.optionLists.picker.editList })).toBeDefined();
 });
 
 test("the search field sits on top of the options", async () => {
   renderInApp(LongPicker);
 
   const list = await open("City");
-  const search = screen.getByPlaceholderText("Search or create");
+  const search = screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate);
 
   expect(search.compareDocumentPosition(within(list).getAllByRole("option")[0] as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.change(search, { target: { value: "Hybrid" } });
-  expect(await screen.findByRole("option", { name: "Create “Hybrid”" })).toBeDefined();
+  expect(await screen.findByRole("option", { name: copy.optionLists.picker.create("Hybrid") })).toBeDefined();
 });
 
 test("a single picker offers None first, checked while nothing is chosen, and choosing it clears the value", async () => {
@@ -259,26 +259,26 @@ test("a single picker offers None first, checked while nothing is chosen, and ch
 
   let list = await open("Work mode");
   const none = within(list).getAllByRole("option")[0] as HTMLElement;
-  expect(none.textContent).toBe("None");
+  expect(none.textContent).toBe(copy.common.none);
   expect(none.getAttribute("data-checked")).toBe("true");
   fireEvent.click(within(list).getByRole("option", { name: "Office" }));
 
   list = await open("Work mode");
-  expect(within(list).getByRole("option", { name: "None" }).getAttribute("data-checked")).toBe("false");
-  fireEvent.click(within(list).getByRole("option", { name: "None" }));
+  expect(within(list).getByRole("option", { name: copy.common.none }).getAttribute("data-checked")).toBe("false");
+  fireEvent.click(within(list).getByRole("option", { name: copy.common.none }));
 
   expect(screen.queryByRole("listbox")).toBeNull();
-  expect(screen.getByRole("combobox", { name: "Work mode" }).textContent).toBe("Set work mode");
+  expect(screen.getByRole("combobox", { name: "Work mode" }).textContent).toBe(copy.optionLists.picker.placeholder("work mode"));
 });
 
 test("None hides while a search has text", async () => {
   renderInApp(LongPicker);
 
   await open("City");
-  expect(screen.getByRole("option", { name: "None" })).toBeDefined();
-  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "o" } });
+  expect(screen.getByRole("option", { name: copy.common.none })).toBeDefined();
+  fireEvent.change(screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate), { target: { value: "o" } });
 
-  expect(screen.queryByRole("option", { name: "None" })).toBeNull();
+  expect(screen.queryByRole("option", { name: copy.common.none })).toBeNull();
 });
 
 test("a multi option picker has no None", async () => {
@@ -286,7 +286,7 @@ test("a multi option picker has no None", async () => {
 
   const list = await open("Work modes");
 
-  expect(within(list).queryByRole("option", { name: "None" })).toBeNull();
+  expect(within(list).queryByRole("option", { name: copy.common.none })).toBeNull();
 });
 
 test("on a phone the menu is a sheet, and Edit list pushes the editor onto it with a way back", async () => {
@@ -297,10 +297,10 @@ test("on a phone the menu is a sheet, and Edit list pushes the editor onto it wi
 
     fireEvent.click(await screen.findByRole("combobox", { name: "Work mode" }));
     const sheet = await screen.findByRole("dialog", { name: "Work mode" });
-    fireEvent.click(within(sheet).getByRole("button", { name: "Edit list" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: copy.optionLists.picker.editList }));
     expect(await screen.findByRole("dialog", { name: "Work modes" })).toBe(sheet);
 
-    fireEvent.click(within(sheet).getByRole("button", { name: "Back" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: copy.common.back }));
     expect(await screen.findByRole("dialog", { name: "Work mode" })).toBe(sheet);
     expect(within(sheet).getByRole("option", { name: "Remote" })).toBeDefined();
   } finally {
@@ -312,7 +312,7 @@ test("the search is a one-row textarea so Android Chrome shows no autofill butto
   renderInApp(LongPicker);
 
   await open("City");
-  const search = screen.getByPlaceholderText("Search or create");
+  const search = screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate);
 
   expect(search.tagName).toBe("TEXTAREA");
   expect(search.getAttribute("rows")).toBe("1");
@@ -326,7 +326,7 @@ test("pasted line breaks in the search become spaces", async () => {
   renderInApp(LongPicker);
 
   await open("City");
-  const search = screen.getByPlaceholderText("Search or create") as HTMLTextAreaElement;
+  const search = screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate) as HTMLTextAreaElement;
   fireEvent.change(search, { target: { value: "New\nYork" } });
 
   expect(search.value).toBe("New York");
@@ -351,7 +351,7 @@ test("arrow keys move the active option and Enter picks it without submitting a 
   renderInApp(() => <FormPicker onSubmit={submitted} />);
 
   await open("City");
-  const search = screen.getByPlaceholderText("Search or create");
+  const search = screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate);
   fireEvent.keyDown(search, { key: "ArrowDown" });
   const active = screen.getAllByRole("option").find((option) => option.getAttribute("aria-selected") === "true");
   fireEvent.keyDown(search, { key: "Enter" });
@@ -372,27 +372,27 @@ test("while its options load, the picker says so and offers no Create", async ()
   renderInApp(SinglePicker);
   const list = await open("Work mode");
 
-  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "Remote" } });
+  fireEvent.change(screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate), { target: { value: "Remote" } });
 
-  expect(within(list).getByText("Loading…")).toBeDefined();
-  expect(within(list).queryByRole("option", { name: /^Create/ })).toBeNull();
-  expect(within(list).queryByText("No matches")).toBeNull();
+  expect(within(list).getByText(copy.optionLists.picker.loading)).toBeDefined();
+  expect(within(list).queryByRole("option", { name: copy.optionLists.picker.create("Remote") })).toBeNull();
+  expect(within(list).queryByText(copy.common.noMatches)).toBeNull();
 });
 
 test("options that failed to load say why and offer Retry, never Create", async () => {
   let fail = true;
-  listAnswers(async () => (fail ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 }) : api.fetch("/api/option-lists/work-modes")));
+  listAnswers(async () => (fail ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : api.fetch("/api/option-lists/work-modes")));
   renderInApp(SinglePicker);
   const list = await open("Work mode");
-  fireEvent.change(screen.getByPlaceholderText("Search or create"), { target: { value: "Remote" } });
+  fireEvent.change(screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate), { target: { value: "Remote" } });
 
   // A listbox holds only options, so the reason sits above it.
   expect(await screen.findByRole("alert")).toBeDefined();
   expect(within(list).queryByRole("alert")).toBeNull();
-  expect(within(list).queryByRole("option", { name: /^Create/ })).toBeNull();
+  expect(within(list).queryByRole("option", { name: copy.optionLists.picker.create("Remote") })).toBeNull();
 
   fail = false;
-  fireEvent.click(within(list).getByRole("option", { name: "Retry" }));
+  fireEvent.click(within(list).getByRole("option", { name: copy.common.retry }));
   expect(await within(list).findByRole("option", { name: "Remote" })).toBeDefined();
 });
 
@@ -410,8 +410,8 @@ test("a set value never reads as empty while its list loads or after it failed",
   expect(trigger.getAttribute("aria-busy")).toBe("true");
   expect(trigger.textContent).toBe("");
 
-  act(() => answer(Response.json({ message: "Something went wrong. Try again." }, { status: 500 })));
+  act(() => answer(Response.json({ message: copy.common.unexpectedError }, { status: 500 })));
   await waitFor(() => expect(trigger.getAttribute("aria-busy")).toBeNull());
   expect(trigger.textContent).not.toBe("");
-  expect(trigger.textContent).not.toContain("Set");
+  expect(trigger.textContent).not.toContain(copy.optionLists.picker.placeholder("work mode"));
 });

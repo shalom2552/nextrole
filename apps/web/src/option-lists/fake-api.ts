@@ -42,7 +42,7 @@ export function fakeOptionListsApi(
     const method = init?.method ?? "GET";
     if (url === "/api/settings") {
       if (method === "PATCH") Object.assign(settings, JSON.parse(String(init?.body)));
-      return Response.json(method === "PATCH" ? { data: settings, change: change("Changed setting") } : settings);
+      return Response.json(method === "PATCH" ? { data: settings, change: change(changeLabel.changedWhole({ text: "Setting", user: false }, "changed")) } : settings);
     }
     const usageMatch = url.match(/^\/api\/option-lists\/([^/]+)\/([^/]+)\/usages$/);
     if (method === "GET" && usageMatch) {
@@ -76,7 +76,7 @@ export function fakeOptionListsApi(
       return Response.json({ data: userList, change: change(changeLabel.deleted(copy.terms.list, userList.title)) });
     }
     const definition = userList ? userListDefinition(userList) : definitions.find((list) => list.slug === listMatch?.[1]);
-    if (!listMatch || !definition) return Response.json({ message: "not found" }, { status: 404 });
+    if (!listMatch || !definition) return Response.json({ message: copy.common.notFoundError }, { status: 404 });
     const slug = definition.slug;
     const current = lists[slug] ?? [];
 
@@ -111,7 +111,7 @@ export function fakeOptionListsApi(
 
       return Response.json({ data: lists[slug], change: change(label) });
     }
-    return Response.json({ message: "not found" }, { status: 404 });
+    return Response.json({ message: copy.common.notFoundError }, { status: 404 });
   });
 
   return {

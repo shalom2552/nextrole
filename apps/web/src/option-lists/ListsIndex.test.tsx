@@ -1,4 +1,4 @@
-import { optionLists, organizationKindsList } from "@nextrole/shared";
+import { applicationType, copy, count, hiringRolesList, locationsList, optionLists, organizationKindsList } from "@nextrole/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
@@ -7,6 +7,9 @@ import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
 
 const option = (n: number, name: string, position: number) => ({ id: testId(n), name, position, color: testPalette[0]?.id as string, extras: {} });
 const seniority = testId(700);
+const kindsRow = new RegExp(`^${organizationKindsList.title}`);
+const locationsRow = new RegExp(`^${locationsList.title}`);
+const hiringRow = new RegExp(`^${hiringRolesList.title}`);
 
 let lists: ReturnType<typeof fakeOptionListsApi>;
 let custom: ReturnType<typeof fakeCustomFieldsApi>;
@@ -35,7 +38,7 @@ async function openLists(path = "/fields/lists") {
   window.history.replaceState(null, "", path);
   render(<App />);
   // An open sheet hides the page from the accessibility tree.
-  const section = await screen.findByRole("region", { name: "Lists", hidden: true }, { timeout: 3000 });
+  const section = await screen.findByRole("region", { name: copy.optionLists.index.title, hidden: true }, { timeout: 3000 });
   await within(section).findByRole("link", { name: /^Seniority/, hidden: true }, { timeout: 3000 });
   return section;
 }
@@ -50,9 +53,9 @@ test("the index has one row per list but the Palette, A to Z, user lists too, ea
 
   const expected = [...optionLists.filter((list) => !list.ownSection).map((list) => list.title), "Seniority"].toSorted((a, b) => a.localeCompare(b));
   expect(rowNames(section)).toEqual(expected);
-  const kinds = within(section).getByRole("link", { name: /^Organization kinds/ });
-  expect(kinds.textContent).toBe("Organization kinds2 options");
-  expect(within(section).queryByRole("img", { name: "Built-in list" })).toBeNull();
+  const kinds = within(section).getByRole("link", { name: kindsRow });
+  expect(kinds.textContent).toBe(`${organizationKindsList.title}${count(2, copy.terms.option.sentence)}`);
+  expect(within(section).queryByRole("img", { name: copy.optionLists.sheet.builtInLabel })).toBeNull();
 });
 
 test("each row is a card row, so its focus outline is drawn inside the card's clipped edge", async () => {
@@ -63,36 +66,36 @@ test("each row is a card row, so its focus outline is drawn inside the card's cl
 
 test("a built-in list's sheet says what the list holds, under its title", async () => {
   const section = await openLists();
-  fireEvent.click(within(section).getByRole("link", { name: /^Organization kinds/ }));
+  fireEvent.click(within(section).getByRole("link", { name: kindsRow }));
 
-  const sheet = await screen.findByRole("dialog", { name: "Organization kinds" });
+  const sheet = await screen.findByRole("dialog", { name: organizationKindsList.title });
   expect(within(sheet).getByText(organizationKindsList.hint as string)).toBeDefined();
 });
 
 test("search finds lists by name and by option name", async () => {
   const section = await openLists();
-  const search = within(section).getByRole("textbox", { name: "Search" });
+  const search = within(section).getByRole("textbox", { name: copy.lists.search.label });
 
-  fireEvent.change(search, { target: { value: "organ" } });
-  expect(rowNames(section)).toEqual(["Organization kinds"]);
+  fireEvent.change(search, { target: { value: organizationKindsList.title.slice(0, 5).toLowerCase() } });
+  expect(rowNames(section)).toEqual([organizationKindsList.title]);
 
   fireEvent.change(search, { target: { value: "berlin" } });
-  expect(rowNames(section)).toEqual(["Locations"]);
+  expect(rowNames(section)).toEqual([locationsList.title]);
 
   fireEvent.change(search, { target: { value: "zzz" } });
   expect(within(section).queryAllByRole("link")).toEqual([]);
-  expect(within(section).getByRole("button", { name: "New list" })).toBeDefined();
+  expect(within(section).getByRole("button", { name: copy.optionLists.newList.title })).toBeDefined();
 });
 
 test("New list from a search that found nothing starts with the search as its name, and the search clears after", async () => {
   const section = await openLists();
-  const search = within(section).getByRole("textbox", { name: "Search" });
+  const search = within(section).getByRole("textbox", { name: copy.lists.search.label });
   fireEvent.change(search, { target: { value: "Offers " } });
-  fireEvent.click(within(section).getByRole("button", { name: "New list" }));
+  fireEvent.click(within(section).getByRole("button", { name: copy.optionLists.newList.title }));
 
-  const dialog = await screen.findByRole("dialog", { name: "New list" });
-  expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveProperty("value", "Offers");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Create list" }));
+  const dialog = await screen.findByRole("dialog", { name: copy.optionLists.newList.title });
+  expect(within(dialog).getByRole("textbox", { name: copy.optionLists.name })).toHaveProperty("value", "Offers");
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.optionLists.newList.createButton }));
 
   expect(await screen.findByRole("dialog", { name: "Offers" })).toBeDefined();
   expect(search).toHaveProperty("value", "");
@@ -100,13 +103,13 @@ test("New list from a search that found nothing starts with the search as its na
 
 test("a built-in list opens in a sheet marked with a lock, offers no rename or delete, and keeps its options editable", async () => {
   const section = await openLists();
-  fireEvent.click(within(section).getByRole("link", { name: /^Organization kinds/ }));
+  fireEvent.click(within(section).getByRole("link", { name: kindsRow }));
 
-  const sheet = await screen.findByRole("dialog", { name: "Organization kinds" });
+  const sheet = await screen.findByRole("dialog", { name: organizationKindsList.title });
   expect(window.location.pathname).toBe("/fields/lists/organization-kinds");
-  expect(within(sheet).getByRole("img", { name: "Built-in list" })).toBeDefined();
-  expect(within(sheet).queryByRole("button", { name: "Delete list" })).toBeNull();
-  const box = within(sheet).getAllByRole("textbox", { name: "Name" })[0] as HTMLTextAreaElement;
+  expect(within(sheet).getByRole("img", { name: copy.optionLists.sheet.builtInLabel })).toBeDefined();
+  expect(within(sheet).queryByRole("button", { name: copy.optionLists.sheet.deleteButton })).toBeNull();
+  const box = within(sheet).getAllByRole("textbox", { name: copy.optionLists.name })[0] as HTMLTextAreaElement;
   box.focus();
   fireEvent.change(box, { target: { value: "Company" } });
   fireEvent.keyDown(box, { key: "Enter" });
@@ -115,7 +118,7 @@ test("a built-in list opens in a sheet marked with a lock, offers no rename or d
 
 test("closing the sheet returns to the index, and the list's address opens it", async () => {
   await openLists("/fields/lists/locations");
-  const sheet = await screen.findByRole("dialog", { name: "Locations" });
+  const sheet = await screen.findByRole("dialog", { name: locationsList.title });
 
   fireEvent.keyDown(sheet, { key: "Escape" });
 
@@ -132,8 +135,8 @@ test("an address naming no list opens the index", async () => {
 
 test("Used by lists each field as a row that opens it", async () => {
   await openLists("/fields/lists/locations");
-  const sheet = await screen.findByRole("dialog", { name: "Locations" });
-  const usedBy = within(sheet).getByRole("region", { name: /^Used by/ });
+  const sheet = await screen.findByRole("dialog", { name: locationsList.title });
+  const usedBy = within(sheet).getByRole("region", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
 
   expect(within(usedBy).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
     "/fields/organizations/location",
@@ -143,15 +146,15 @@ test("Used by lists each field as a row that opens it", async () => {
 
 test("Hiring roles opens from Lists in the shared editor, used by the people on Applications", async () => {
   const section = await openLists();
-  fireEvent.click(within(section).getByRole("link", { name: /^Hiring roles/ }));
+  fireEvent.click(within(section).getByRole("link", { name: hiringRow }));
 
-  const sheet = await screen.findByRole("dialog", { name: "Hiring roles" });
+  const sheet = await screen.findByRole("dialog", { name: hiringRolesList.title });
   expect(window.location.pathname).toBe("/fields/lists/hiring-roles");
-  expect(within(sheet).getByRole("img", { name: "Built-in list" })).toBeDefined();
-  expect(within(sheet).getByRole("textbox", { name: "Add option" })).toBeDefined();
-  const usedBy = within(sheet).getByRole("region", { name: /^Used by/ });
-  expect(await within(usedBy).findByText("Application role")).toBeDefined();
-  expect(within(usedBy).getByText("Contacts")).toBeDefined();
+  expect(within(sheet).getByRole("img", { name: copy.optionLists.sheet.builtInLabel })).toBeDefined();
+  expect(within(sheet).getByRole("textbox", { name: copy.optionLists.options.addLabel })).toBeDefined();
+  const usedBy = within(sheet).getByRole("region", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
+  expect(await within(usedBy).findByText(copy.records.links.roleLabel(applicationType.labels))).toBeDefined();
+  expect(within(usedBy).getByText(copy.terms.contact.title.many)).toBeDefined();
 });
 
 test("deleting a Hiring role in use counts the links that hold it, not records", async () => {
@@ -160,32 +163,32 @@ test("deleting a Hiring role in use counts the links that hold it, not records",
   lists.userLists.push({ id: seniority, title: "Seniority" });
   vi.stubGlobal("fetch", fakeCustomFieldsApi([], lists.fetch).fetch);
   await openLists("/fields/lists/hiring-roles");
-  const sheet = await screen.findByRole("dialog", { name: "Hiring roles" });
+  const sheet = await screen.findByRole("dialog", { name: hiringRolesList.title });
 
-  fireEvent.click(within(sheet).getByRole("button", { name: "Delete Recruiter" }));
-  const dialog = await screen.findByRole("alertdialog", { name: "Delete “Recruiter”?" });
-  expect(dialog.textContent).toMatch(/\b1 link\b/);
-  expect(dialog.textContent).not.toMatch(/record/);
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.common.components.rowDelete.label("Recruiter") }));
+  const dialog = await screen.findByRole("alertdialog", { name: copy.optionLists.deleteOption.confirmTitle("Recruiter") });
+  expect(dialog.textContent).toMatch(new RegExp(`\\b${count(1, copy.terms.link.sentence)}\\b`));
+  expect(dialog.textContent).not.toMatch(new RegExp(copy.terms.record.sentence.one));
 });
 
 test("Used by says when the fields failed to load, rather than that no field uses the list", async () => {
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    url.startsWith("/api/custom-fields") ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 }) : custom.fetch(url, init),
+    url.startsWith("/api/custom-fields") ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : custom.fetch(url, init),
   );
   await openLists("/fields/lists/locations");
-  const sheet = await screen.findByRole("dialog", { name: "Locations" });
-  const usedBy = within(sheet).getByRole("region", { name: /^Used by/ });
+  const sheet = await screen.findByRole("dialog", { name: locationsList.title });
+  const usedBy = within(sheet).getByRole("region", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
 
   expect(await within(usedBy).findByRole("alert")).toBeDefined();
-  expect(within(usedBy).queryByText("Not used by any field.")).toBeNull();
+  expect(within(usedBy).queryByText(copy.optionLists.sheet.unused)).toBeNull();
 });
 
 test("a user list renames by pressing its name and shows in the title", async () => {
   await openLists(`/fields/lists/${seniority}`);
   const sheet = await screen.findByRole("dialog", { name: "Seniority" });
-  expect(within(sheet).queryByRole("img", { name: "Built-in list" })).toBeNull();
+  expect(within(sheet).queryByRole("img", { name: copy.optionLists.sheet.builtInLabel })).toBeNull();
 
-  const name = within(sheet).getByRole("textbox", { name: "List name" }) as HTMLTextAreaElement;
+  const name = within(sheet).getByRole("textbox", { name: copy.optionLists.sheet.nameLabel }) as HTMLTextAreaElement;
   name.focus();
   fireEvent.change(name, { target: { value: "Pipeline" } });
   fireEvent.keyDown(name, { key: "Enter" });
@@ -197,11 +200,11 @@ test("a user list renames by pressing its name and shows in the title", async ()
 test("deleting an unused user list closes the sheet and removes the row", async () => {
   const section = await openLists(`/fields/lists/${seniority}`);
   const sheet = await screen.findByRole("dialog", { name: "Seniority" });
-  expect(within(within(sheet).getByRole("region", { name: /^Used by/ })).queryAllByRole("link")).toEqual([]);
+  expect(within(within(sheet).getByRole("region", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) })).queryAllByRole("link")).toEqual([]);
   const optionReads = () => lists.fetch.mock.calls.filter(([url, init]) => url === `/api/option-lists/${seniority}` && init?.method === "GET").length;
   const readsBefore = optionReads();
 
-  fireEvent.click(within(sheet).getByRole("button", { name: "Delete list" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.optionLists.sheet.deleteButton }));
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(within(section).queryByRole("link", { name: /^Seniority/ })).toBeNull());
@@ -215,7 +218,7 @@ test("a list a field uses refuses to delete and shows the api's message", async 
   const sheet = await screen.findByRole("dialog", { name: "Seniority" });
   lists.refuseDelete = "Couldn’t delete “Seniority”: used by Level (Organizations).";
 
-  fireEvent.click(within(sheet).getByRole("button", { name: "Delete list" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.optionLists.sheet.deleteButton }));
 
   expect((await within(sheet).findByRole("alert")).textContent).toBe(lists.refuseDelete);
   expect(screen.getByRole("dialog", { name: "Seniority" })).toBeDefined();
@@ -223,12 +226,12 @@ test("a list a field uses refuses to delete and shows the api's message", async 
 
 test("New list asks for a name only, then opens the new list's sheet", async () => {
   await openLists();
-  fireEvent.click(screen.getByRole("button", { name: "New list" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.optionLists.newList.title }));
 
-  const dialog = await screen.findByRole("dialog", { name: "New list" });
+  const dialog = await screen.findByRole("dialog", { name: copy.optionLists.newList.title });
   expect(within(dialog).getAllByRole("textbox")).toHaveLength(1);
-  fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Offers" } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Create list" }));
+  fireEvent.change(within(dialog).getByRole("textbox", { name: copy.optionLists.name }), { target: { value: "Offers" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.optionLists.newList.createButton }));
 
   expect(await screen.findByRole("dialog", { name: "Offers" })).toBeDefined();
   await waitFor(() => expect(window.location.pathname).toBe(`/fields/lists/${lists.userLists.at(-1)?.id}`));
@@ -236,11 +239,11 @@ test("New list asks for a name only, then opens the new list's sheet", async () 
 
 test("New list refuses a name a built-in list has", async () => {
   await openLists();
-  fireEvent.click(screen.getByRole("button", { name: "New list" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.optionLists.newList.title }));
 
-  const dialog = await screen.findByRole("dialog", { name: "New list" });
-  fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "locations" } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Create list" }));
+  const dialog = await screen.findByRole("dialog", { name: copy.optionLists.newList.title });
+  fireEvent.change(within(dialog).getByRole("textbox", { name: copy.optionLists.name }), { target: { value: locationsList.title.toLowerCase() } });
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.optionLists.newList.createButton }));
 
   expect(await within(dialog).findByRole("alert")).toBeDefined();
   expect(lists.userLists).toHaveLength(1);
@@ -248,21 +251,21 @@ test("New list refuses a name a built-in list has", async () => {
 
 test("opening and closing a sheet keeps the page, so its search stays", async () => {
   const section = await openLists();
-  fireEvent.change(within(section).getByRole("textbox", { name: "Search" }), { target: { value: "loc" } });
-  fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
-  const sheet = await screen.findByRole("dialog", { name: "Locations" });
+  fireEvent.change(within(section).getByRole("textbox", { name: copy.lists.search.label }), { target: { value: locationsList.title.slice(0, 3).toLowerCase() } });
+  fireEvent.click(within(section).getByRole("link", { name: locationsRow }));
+  const sheet = await screen.findByRole("dialog", { name: locationsList.title });
 
   fireEvent.keyDown(sheet, { key: "Escape" });
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(screen.getByRole("region", { name: "Lists" })).toBe(section);
-  expect(within(section).getByRole("textbox", { name: "Search" })).toHaveProperty("value", "loc");
+  expect(screen.getByRole("region", { name: copy.optionLists.index.title })).toBe(section);
+  expect(within(section).getByRole("textbox", { name: copy.lists.search.label })).toHaveProperty("value", locationsList.title.slice(0, 3).toLowerCase());
 });
 
 test("Back after closing a sheet opened from the index leaves the index, and Back with a sheet open closes it", async () => {
   const section = await openLists();
-  fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
-  const sheet = await screen.findByRole("dialog", { name: "Locations" });
+  fireEvent.click(within(section).getByRole("link", { name: locationsRow }));
+  const sheet = await screen.findByRole("dialog", { name: locationsList.title });
   const opened = window.history.length;
 
   fireEvent.keyDown(sheet, { key: "Escape" });
@@ -270,8 +273,8 @@ test("Back after closing a sheet opened from the index leaves the index, and Bac
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(window.history.length).toBe(opened);
 
-  fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
-  await screen.findByRole("dialog", { name: "Locations" });
+  fireEvent.click(within(section).getByRole("link", { name: locationsRow }));
+  await screen.findByRole("dialog", { name: locationsList.title });
   window.history.back();
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(window.location.pathname).toBe("/fields/lists");
@@ -279,7 +282,7 @@ test("Back after closing a sheet opened from the index leaves the index, and Bac
 
 test("closing a sheet opened by address replaces the entry instead of stepping back", async () => {
   await openLists("/fields/lists/locations");
-  const sheet = await screen.findByRole("dialog", { name: "Locations" });
+  const sheet = await screen.findByRole("dialog", { name: locationsList.title });
   const before = window.history.length;
 
   fireEvent.keyDown(sheet, { key: "Escape" });
@@ -293,19 +296,19 @@ test("from xl wide a list docks beside the index; another row swaps it, and Clos
   window.innerWidth = 1440;
   try {
     const section = await openLists();
-    fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
+    fireEvent.click(within(section).getByRole("link", { name: locationsRow }));
 
-    const panel = await screen.findByRole("region", { name: "Locations" });
+    const panel = await screen.findByRole("region", { name: locationsList.title });
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(within(section).getByRole("link", { name: /^Locations/ }).getAttribute("aria-current")).toBe("page");
+    expect(within(section).getByRole("link", { name: locationsRow }).getAttribute("aria-current")).toBe("page");
 
-    fireEvent.click(within(section).getByRole("link", { name: /^Organization kinds/ }));
-    expect(await screen.findByRole("region", { name: "Organization kinds" })).toBeDefined();
+    fireEvent.click(within(section).getByRole("link", { name: kindsRow }));
+    expect(await screen.findByRole("region", { name: organizationKindsList.title })).toBeDefined();
     expect(panel.isConnected).toBe(false);
 
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: copy.common.close }));
     await waitFor(() => expect(window.location.pathname).toBe("/fields/lists"));
-    expect(screen.queryByRole("region", { name: "Organization kinds" })).toBeNull();
+    expect(screen.queryByRole("region", { name: organizationKindsList.title })).toBeNull();
   } finally {
     window.innerWidth = width;
   }
@@ -316,13 +319,13 @@ test("from xl wide Escape on the index closes the docked list, as it would a mod
   window.innerWidth = 1440;
   try {
     const section = await openLists();
-    const row = within(section).getByRole("link", { name: /^Locations/ });
+    const row = within(section).getByRole("link", { name: locationsRow });
     fireEvent.click(row);
-    await screen.findByRole("region", { name: "Locations" });
+    await screen.findByRole("region", { name: locationsList.title });
 
     fireEvent.keyDown(row, { key: "Escape" });
     await waitFor(() => expect(window.location.pathname).toBe("/fields/lists"));
-    expect(screen.queryByRole("region", { name: "Locations" })).toBeNull();
+    expect(screen.queryByRole("region", { name: locationsList.title })).toBeNull();
   } finally {
     window.innerWidth = width;
   }
@@ -333,9 +336,9 @@ test("from xl wide Escape in a docked list's field with text clears the field an
   window.innerWidth = 1440;
   try {
     const section = await openLists();
-    fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
-    const panel = await screen.findByRole("region", { name: "Locations" });
-    const add = within(panel).getByRole("textbox", { name: "Add option" });
+    fireEvent.click(within(section).getByRole("link", { name: locationsRow }));
+    const panel = await screen.findByRole("region", { name: locationsList.title });
+    const add = within(panel).getByRole("textbox", { name: copy.optionLists.options.addLabel });
     fireEvent.change(add, { target: { value: "Eilat" } });
 
     fireEvent.keyDown(add, { key: "Escape" });
@@ -352,7 +355,7 @@ test("when the user's lists fail to load, the index says so, and a user list's a
   let fail = true;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
     fail && url === "/api/option-lists" && (init?.method ?? "GET") === "GET"
-      ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 })
+      ? Response.json({ message: copy.common.unexpectedError }, { status: 500 })
       : custom.fetch(url, init),
   );
   window.history.replaceState(null, "", `/fields/lists/${seniority}`);
@@ -362,7 +365,7 @@ test("when the user's lists fail to load, the index says so, and a user list's a
   expect(window.location.pathname).toBe(`/fields/lists/${seniority}`);
 
   fail = false;
-  fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+  fireEvent.click(within(alert).getByRole("button", { name: copy.common.retry }));
   expect(await screen.findByRole("dialog", { name: "Seniority" })).toBeDefined();
   expect(window.location.pathname).toBe(`/fields/lists/${seniority}`);
 });
@@ -370,27 +373,27 @@ test("when the user's lists fail to load, the index says so, and a user list's a
 test("a list whose options fail to load shows one error for the index, with Retry, and no partial list", async () => {
   let fail = true;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    fail && url === "/api/option-lists/locations" ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 }) : custom.fetch(url, init),
+    fail && url === "/api/option-lists/locations" ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : custom.fetch(url, init),
   );
   window.history.replaceState(null, "", "/fields/lists");
   render(<App />);
-  const section = await screen.findByRole("region", { name: "Lists" });
+  const section = await screen.findByRole("region", { name: copy.optionLists.index.title });
 
   const alert = await within(section).findByRole("alert", undefined, { timeout: 3000 });
   expect(within(section).getAllByRole("alert")).toHaveLength(1);
   expect(within(section).queryAllByRole("link")).toHaveLength(0);
 
   fail = false;
-  fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
-  await waitFor(() => expect(within(section).getByRole("link", { name: /^Locations/ }).textContent).toBe("Locations3 options"));
+  fireEvent.click(within(alert).getByRole("button", { name: copy.common.retry }));
+  await waitFor(() => expect(within(section).getByRole("link", { name: locationsRow }).textContent).toBe(`${locationsList.title}${count(3, copy.terms.option.sentence)}`));
   expect(within(section).queryByRole("alert")).toBeNull();
 });
 
 test("Back with an option name still being typed saves it, then closes the sheet", async () => {
   const section = await openLists();
-  fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
-  const sheet = await screen.findByRole("dialog", { name: "Locations" });
-  const box = within(sheet).getAllByRole("textbox", { name: "Name" })[0] as HTMLTextAreaElement;
+  fireEvent.click(within(section).getByRole("link", { name: locationsRow }));
+  const sheet = await screen.findByRole("dialog", { name: locationsList.title });
+  const box = within(sheet).getAllByRole("textbox", { name: copy.optionLists.name })[0] as HTMLTextAreaElement;
   box.focus();
   fireEvent.change(box, { target: { value: "Munich, Germany" } });
 
@@ -405,7 +408,7 @@ test("Back with a list name still being typed saves the rename", async () => {
   const section = await openLists();
   fireEvent.click(within(section).getByRole("link", { name: /^Seniority/ }));
   const sheet = await screen.findByRole("dialog", { name: "Seniority" });
-  const name = within(sheet).getByRole("textbox", { name: "List name" }) as HTMLTextAreaElement;
+  const name = within(sheet).getByRole("textbox", { name: copy.optionLists.sheet.nameLabel }) as HTMLTextAreaElement;
   name.focus();
   fireEvent.change(name, { target: { value: "Pipeline" } });
 

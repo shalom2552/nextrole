@@ -1,4 +1,4 @@
-import { type FixedList, fixedLists } from "@nextrole/shared";
+import { copy, type FixedList, fixedLists } from "@nextrole/shared";
 import { render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { FixedListsSection } from "./FixedListsSection";
@@ -14,7 +14,7 @@ function row(title: string): HTMLElement {
 test("each fixed list is a row of one card, with its values and why line", () => {
   renderSection();
 
-  expect(screen.getByRole("heading", { name: "Built-in" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: copy.optionLists.builtIn.title })).toBeTruthy();
   const cards = document.querySelectorAll("[data-slot=card]");
   expect(cards).toHaveLength(1);
   for (const list of fixedLists) {
@@ -25,10 +25,10 @@ test("each fixed list is a row of one card, with its values and why line", () =>
   }
 });
 
-test("the rows carry no group titles of their own, as the section title already says Built-in", () => {
+test("the rows carry no group titles of their own, as the section title already names the section", () => {
   renderSection();
 
-  expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Built-in"]);
+  expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([copy.optionLists.builtIn.title]);
   expect(screen.queryAllByRole("img")).toEqual([]);
 });
 
