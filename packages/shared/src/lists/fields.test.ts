@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { copy } from "../copy/index.js";
 import { contactType } from "../entities/contacts.js";
 import { organizationType } from "../entities/organizations.js";
 import { type CustomFieldDefinition, type CustomFieldSettings, resolveEntityType } from "../fields/custom-fields.js";
@@ -52,7 +53,7 @@ test("the title field is marked and rich text has no column", () => {
 
 test("every list can sort by when a record was last updated; it is no column, filter or group", () => {
   const updated = fieldsOf([]).updatedAt;
-  expect(updated?.label).toBe("Updated");
+  expect(updated?.label).toBe(copy.lists.state.updated);
   expect(updated?.field).toBeNull();
   expect([updated?.column, updated?.filter, updated?.grouping, updated?.text]).toEqual([false, null, null, null]);
   const record = (updatedAt: string) => ({ id: "r", createdAt: "", updatedAt, values: {} });

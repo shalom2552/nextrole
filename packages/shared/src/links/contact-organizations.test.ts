@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { copy } from "../copy/index.js";
 import { contactOrganizationsLink } from "./contact-organizations.js";
 import { parseLinkEdit, parseNewLink, sortLinks } from "./links.js";
 
@@ -28,19 +29,19 @@ test("either side can be a new record by name instead of an id", () => {
 });
 
 test("a create without a valid side, or with both an id and a new record, is refused", () => {
-  expect(parseNewLink(contactOrganizationsLink, { contactId })).toEqual({ ok: false, message: "Organization is required." });
-  expect(parseNewLink(contactOrganizationsLink, { contactId: "nope", organizationId })).toEqual({ ok: false, message: "Contact is required." });
-  expect(parseNewLink(contactOrganizationsLink, { contactId, newOrganization: { name: " " } })).toEqual({ ok: false, message: "Name is required." });
+  expect(parseNewLink(contactOrganizationsLink, { contactId })).toEqual({ ok: false, message: copy.common.requiredError(copy.terms.organization.title.one) });
+  expect(parseNewLink(contactOrganizationsLink, { contactId: "nope", organizationId })).toEqual({ ok: false, message: copy.common.requiredError(copy.terms.contact.title.one) });
+  expect(parseNewLink(contactOrganizationsLink, { contactId, newOrganization: { name: " " } })).toEqual({ ok: false, message: copy.common.requiredError(copy.records.fields.name) });
   expect(parseNewLink(contactOrganizationsLink, { contactId, organizationId, newOrganization: { name: "Acme" } })).toEqual({
     ok: false,
-    message: "Organization must be an existing or a new record, not both.",
+    message: copy.records.links.sideBothError(copy.terms.organization.title.one),
   });
-  expect(parseNewLink(contactOrganizationsLink, "x")).toEqual({ ok: false, message: "A link must be an object." });
+  expect(parseNewLink(contactOrganizationsLink, "x")).toEqual({ ok: false, message: copy.records.links.notObjectError });
 });
 
 test("a role must be one of the Roles options", () => {
-  expect(parseNewLink(contactOrganizationsLink, { contactId, organizationId, roleId: "Engineer" })).toEqual({ ok: false, message: "Role must be one of its options." });
-  expect(parseLinkEdit(contactOrganizationsLink, { roleId: 3 })).toEqual({ ok: false, message: "Role must be one of its options." });
+  expect(parseNewLink(contactOrganizationsLink, { contactId, organizationId, roleId: "Engineer" })).toEqual({ ok: false, message: copy.records.links.roleOptionError(copy.terms.role) });
+  expect(parseLinkEdit(contactOrganizationsLink, { roleId: 3 })).toEqual({ ok: false, message: copy.records.links.roleOptionError(copy.terms.role) });
 });
 
 test("a patch reads the role only when it has one; blank clears", () => {
@@ -48,7 +49,7 @@ test("a patch reads the role only when it has one; blank clears", () => {
   expect(parseLinkEdit(contactOrganizationsLink, { roleId: null })).toEqual({ ok: true, value: { roleId: null } });
   expect(parseLinkEdit(contactOrganizationsLink, { roleId: "" })).toEqual({ ok: true, value: { roleId: null } });
   expect(parseLinkEdit(contactOrganizationsLink, { roleId })).toEqual({ ok: true, value: { roleId } });
-  expect(parseLinkEdit(contactOrganizationsLink, null)).toEqual({ ok: false, message: "A link must be an object." });
+  expect(parseLinkEdit(contactOrganizationsLink, null)).toEqual({ ok: false, message: copy.records.links.notObjectError });
 });
 
 test("sortLinks orders by the other side's title, ignoring case", () => {

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { copy } from "../copy/index.js";
 import { defineSettings, parseSettingsPatch, settingDefinitions } from "./settings.js";
 
 const definitions = defineSettings({
@@ -50,7 +51,7 @@ test("a boolean setting accepts only true or false", () => {
   for (const value of ["true", 1, null]) {
     expect(parseSettingsPatch(definitions, { weekStartsMonday: value })).toMatchObject({
       ok: false,
-      errors: { weekStartsMonday: "Week starts on Monday must be on or off." },
+      errors: { weekStartsMonday: copy.app.settings.mustBeOnOrOff("Week starts on Monday") },
     });
   }
 });
@@ -58,8 +59,8 @@ test("a boolean setting accepts only true or false", () => {
 test("an unknown setting is rejected", () => {
   expect(parseSettingsPatch(definitions, { theme: "dark" })).toEqual({
     ok: false,
-    message: "Unknown setting: theme.",
-    errors: { theme: "Unknown setting: theme." },
+    message: copy.app.settings.unknown("theme"),
+    errors: { theme: copy.app.settings.unknown("theme") },
   });
 });
 
@@ -67,7 +68,7 @@ test("a patch that is not an object is rejected", () => {
   for (const input of [null, [], "quietDays", 3]) {
     expect(parseSettingsPatch(definitions, input)).toEqual({
       ok: false,
-      message: "Settings must be an object.",
+      message: copy.app.settings.mustBeObject,
       errors: {},
     });
   }
@@ -76,7 +77,7 @@ test("a patch that is not an object is rejected", () => {
 test("a setting with an invalid default is rejected when defined", () => {
   expect(() =>
     defineSettings({ snapStep: { kind: "select", label: "Snap", options: [{ value: "15", label: "15" }], default: "45" } }),
-  ).toThrow("setting snapStep has an invalid default: Snap must be one of its choices.");
+  ).toThrow(`setting snapStep has an invalid default: ${copy.app.settings.mustBeOneOfChoices("Snap")}`);
 });
 
 test("a swatch setting accepts only the key of one of its swatches", () => {
@@ -84,7 +85,7 @@ test("a swatch setting accepts only the key of one of its swatches", () => {
   for (const value of ["green", "blue ", null, 1]) {
     expect(parseSettingsPatch(definitions, { tint: value })).toMatchObject({
       ok: false,
-      errors: { tint: "Tint must be one of its colors." },
+      errors: { tint: copy.app.settings.mustBeOneOfColors("Tint") },
     });
   }
 });
@@ -94,7 +95,7 @@ test("a swatch setting with a default outside its swatches is rejected when defi
     defineSettings({
       tint: { kind: "swatch", label: "Tint", swatches: [{ value: "white", label: "White", color: { dark: "white" } }], default: "red" },
     }),
-  ).toThrow("setting tint has an invalid default: Tint must be one of its colors.");
+  ).toThrow(`setting tint has an invalid default: ${copy.app.settings.mustBeOneOfColors("Tint")}`);
 });
 
 test("merging quick Stage changes takes whole minutes from 0 to 60", () => {

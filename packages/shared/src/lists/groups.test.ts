@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { copy } from "../copy/index.js";
 import { organizationType } from "../entities/organizations.js";
 import { type CustomFieldDefinition, type CustomFieldSettings, resolveEntityType } from "../fields/custom-fields.js";
 import type { EntityRecord } from "../fields/entity-values.js";
@@ -63,7 +64,7 @@ test("groups follow list order, every option is kept even when empty, and No com
     { key: employer, label: "Employer", names: ["Acme"] },
     { key: agency, label: "Agency", names: ["Globex", "Initech"] },
     { key: staffing, label: "Staffing", names: [] },
-    { key: null, label: "No Kind", names: ["Hooli", "Umbrella"] },
+    { key: null, label: copy.lists.state.noValue(copy.terms.kind.title.one), names: ["Hooli", "Umbrella"] },
   ]);
 });
 
@@ -80,7 +81,7 @@ test("an option's group carries the option's color and its list; the No group an
 });
 
 test("a record holding an option since deleted sits in the No group", () => {
-  expect(grouped([records[4] as EntityRecord], { group: "kind" }).at(-1)).toEqual({ key: null, label: "No Kind", names: ["Umbrella"] });
+  expect(grouped([records[4] as EntityRecord], { group: "kind" }).at(-1)).toEqual({ key: null, label: copy.lists.state.noValue(copy.terms.kind.title.one), names: ["Umbrella"] });
 });
 
 test("rows inside each group follow the sort, and the group order ignores it", () => {
@@ -103,8 +104,8 @@ test("groups hold only matched records, keep their empty groups, and records run
 
 test("a checkbox groups into checked, then unchecked including boxes never set", () => {
   expect(grouped(records, { group: "remote" })).toEqual([
-    { key: "checked", label: "Checked", names: ["Initech"] },
-    { key: null, label: "Not checked", names: ["Acme", "Globex", "Hooli", "Umbrella"] },
+    { key: "checked", label: copy.lists.filter.checked, names: ["Initech"] },
+    { key: null, label: copy.lists.filter.notChecked, names: ["Acme", "Globex", "Hooli", "Umbrella"] },
   ]);
 });
 
@@ -136,7 +137,7 @@ describe("a multi select", () => {
         { key: health, label: "Healthcare", names: ["Acme"] },
         { key: tech, label: "Tech", names: ["Globex", "Initech"] },
         { key: finance, label: "Finance", names: ["Initech"] },
-        { key: null, label: "No sectors", names: ["Hooli", "Umbrella"] },
+        { key: null, label: copy.lists.state.noValue("sectors"), names: ["Hooli", "Umbrella"] },
       ]);
     });
   });
