@@ -124,7 +124,7 @@ test("a record can't hold an option from another list than its field's", async (
   const ok = await inject("POST", "/api/entities/organizations", { name: "A", [field.id]: remote.id });
   expect(ok.statusCode).toBe(200);
   const usages = await inject("GET", `/api/option-lists/${modes.id}/${remote.id}/usages`);
-  expect(usages.json()).toEqual({ count: 1, clearable: true });
+  expect(usages.json()).toEqual({ records: 1, links: 0, clearable: true });
   expect((await inject("POST", "/api/entities/organizations", { name: "B", [field.id]: big.id })).statusCode).toBe(409);
 });
 

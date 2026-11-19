@@ -2,7 +2,7 @@
 
 _Kind: current. Cap: 80 lines._
 
-**Application**: one candidacy at a Company, from first interest to outcome; the hub of the job hunt. May name a role title and link, or none (e.g. a referral not yet mapped to an opening). One referral mapped to two openings is two Applications. Applying again to the same opening later is a new Application. (user) _Avoid_: Role, Opportunity, Job.
+**Application**: one candidacy at a Company, from first interest to outcome; the hub of the job hunt. May name a Role and link, or none (e.g. a referral not yet mapped to an opening). One referral mapped to two openings is two Applications. Applying again to the same opening later is a new Application. (user; "a role title" became "a Role" by the user's word of 2026-11-19, see Role) _Avoid_: Role, Opportunity, Job.
 
 **Organization**: any org in the job hunt, with one kind in its Kind field, picked from the Organization kinds Option list (employer, academy/bootcamp, course, association, recruiting agency, ...). Any Organization can have Applications, whatever its kind. (user) _Avoid_: Company (casual synonym for an employer only), org-type Contact.
 
@@ -12,9 +12,7 @@ _Kind: current. Cap: 80 lines._
 
 **Stage category**: the fixed meaning behind every Stage: `open` (not applied yet, e.g. Wishlist), `active` (applied through offer), `won` (accepted), `lost` (rejected, ghosted, withdrawn, declined). Stats and waiting logic read the category, never the Stage name. (user)
 
-**Stage history**: the dated list of Stages an Application has been in, newest first, shown as a card on its page; an **entry** is one Stage and when the Application entered it. The Application's Stage is the newest entry's (decisions D74). _Avoid_: Activity, Timeline, Status history.
-
-**Merge quick Stage changes**: the setting (`stageGraceMinutes` in code) that makes a Stage change soon after the last one correct that entry instead of adding one. _Avoid_: Stage change grace, Stage fix window.
+**Stage history**: the dated list of Stages an Application has been in, newest first, shown as a card on its page; an **entry** is one Stage and when the Application entered it. The Application's Stage is the newest entry's (decisions D74). **Merge quick Stage changes** is the setting (`stageGraceMinutes` in code) that makes a Stage change soon after the last one correct that entry instead of adding one. _Avoid_: Activity, Timeline, Status history; Stage change grace, Stage fix window.
 
 **Waiting on me / Waiting on them**: who must act next in a thread: an Application in an `open` or `active` Stage, or a Contact's personal thread (Interactions with them not about any Application). Derived from the latest Interaction's direction, overridden by a Follow-up. (user) _Avoid_: Ball in court.
 
@@ -22,7 +20,9 @@ _Kind: current. Cap: 80 lines._
 
 **Quiet**: Waiting on them because of an outgoing Interaction older than a set number of days; a pending Follow-up is not Quiet. (user) _Avoid_: Ghosted (that is a `lost` Stage, an outcome).
 
-**Hiring role**: a Contact's part in one Application's hiring (recruiter, hiring manager, interviewer, ...), from the Hiring roles Option list; set on the link between them, not on the Contact. _Avoid_: Role (that is a Contact's job at an Organization, from the Roles list).
+**Role**: a kind of work, one option of the Roles Option list. An Application's Role says what job it is for; a Contact's link to an Organization has one for what they do there; both pick from the one list. A posting's own wording or job description goes in the Application's notes. (user, 2026-11-19; decisions D1) _Avoid_: Job title (a Contact's starter field), Position.
+
+**Hiring role**: a Contact's part in one Application's hiring (recruiter, hiring manager, interviewer, ...), from the Hiring roles Option list; set on the link between them, not on the Contact. _Avoid_: Role (a kind of work, from the Roles list).
 
 **Interaction**: one dated touch with one or more Contacts and/or about one or more Applications or Organizations. Has a kind (message, call, meeting), a medium from an Option list (email, LinkedIn, WhatsApp, phone, in person, ...) and a direction (outgoing or incoming). Drives Waiting, Quiet and response stats; a Contact's last contact is derived from it. (user) _Avoid_: Touch, Activity, Message, Reply (an incoming message).
 

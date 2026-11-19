@@ -57,7 +57,7 @@ export interface RecordIdentity {
   oneLine: string;
 }
 
-// `title` and `subtitleText` are for a caller that read them already (the api reads a related record's in SQL). An
+// `title` and `subtitleText` are for a caller that read them already (the api reads a related record's title in SQL). An
 // option subtitle holds an id, so only a caller that looked up its name can end the one-line name with it.
 export interface KnownNames {
   title?: string;

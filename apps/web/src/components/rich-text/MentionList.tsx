@@ -29,14 +29,16 @@ const typeOf = (hit: RecordHit) => linkableTypeOf(hit.type) as EntityType;
 function MentionList({ query, exclude, command, ref }: MentionListProps) {
   const [active, setActive] = useState("");
   const touch = useBelow("md");
-  const recordIdentity = useRecordIdentity();
+  const identify = useRecordIdentity();
   const found = useRecordSearch({ q: query, types: linkableTypes });
-  const hits = (found.data ?? []).filter((hit) => hit.record.id !== exclude);
+  // No hit until names are whole, so a mention picked early never stores a short label.
+  const hits = identify ? (found.data ?? []).filter((hit) => hit.record.id !== exclude) : [];
   const values = hits.map(hitValue);
   const highlighted = values.includes(active) ? active : (values[0] ?? "");
 
   function pick(hit: RecordHit) {
-    const attrs: MentionNodeAttrs & { type: string } = { id: hit.record.id, type: hit.type, label: recordIdentity(typeOf(hit), hit.record).oneLine };
+    if (!identify) return;
+    const attrs: MentionNodeAttrs & { type: string } = { id: hit.record.id, type: hit.type, label: identify(typeOf(hit), hit.record).oneLine };
     command(attrs);
   }
 

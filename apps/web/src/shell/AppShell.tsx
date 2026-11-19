@@ -2,7 +2,7 @@ import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { BriefcaseBusinessIcon } from "lucide-react";
 import { type CSSProperties, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { pageScrollerProps } from "@/components/page-scroller";
+import { mainColumnSelector, pageScrollerProps } from "@/components/page-scroller";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { appName } from "@/lib/app-name";
 import {
@@ -62,7 +62,11 @@ export function AppShell({ nav }: AppShellProps) {
         className="pr-safe-right pl-safe-left md:h-svh"
         style={sidebarWidths}
       >
-        <Button variant="outline" className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-inset focus-visible:left-inset focus-visible:z-50" onClick={() => content.current?.focus()}>
+        <Button
+          variant="outline"
+          className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-inset focus-visible:left-inset focus-visible:z-50"
+          onClick={() => (content.current?.querySelector<HTMLElement>(mainColumnSelector) ?? content.current)?.focus()}
+        >
           Skip to content
         </Button>
         {level !== "phone" && (

@@ -5,7 +5,7 @@ import { locationsList } from "../option-lists/registry.js";
 import { contactApplicationsLink } from "./contact-applications.js";
 import { contactOrganizationsLink } from "./contact-organizations.js";
 import { defineLink, linkRowOnSide, linkSideNames, otherLinkSide, parseLinkEdit, parseNewLink } from "./links.js";
-import { linkUsersOfLists, links, optionUsers } from "./registry.js";
+import { linkUsersOfLists, links } from "./registry.js";
 
 const fixture = defineLink({ slug: "person-openings", sides: { person: contactType, opening: applicationType }, roleList: locationsList });
 
@@ -57,10 +57,4 @@ test("each registered link's role list names its use for the list's Used by", ()
   expect(new Set(links.map((link) => link.slug)).size).toBe(links.length);
   expect(linkUsersOfLists(links)).toContainEqual({ list: "roles", group: "Contacts", label: "Organization role" });
   expect(linkUsersOfLists([fixture])).toEqual([{ list: "locations", group: "Contacts", label: "Application role" }]);
-});
-
-test("an option of a link's role list is used by links, any other by records", () => {
-  expect(optionUsers("hiring-roles")).toEqual({ singular: "link", plural: "links" });
-  expect(optionUsers("roles")).toEqual({ singular: "link", plural: "links" });
-  expect(optionUsers("stages")).toEqual({ singular: "record", plural: "records" });
 });

@@ -168,6 +168,12 @@ test("options are any of, two quick taps both land, and unchecking the last remo
   expect(list.filters()).toEqual([]);
 });
 
+test("an option's name, cut in a narrow menu, shows in full on hover", async () => {
+  renderMenu();
+  await openField("Stage");
+  expect(within(screen.getByRole("option", { name: "Series A" })).getByTitle("Series A")).toBeDefined();
+});
+
 test("a checkbox field filters by checked or not", async () => {
   const list = renderMenu();
   await openField("Remote");

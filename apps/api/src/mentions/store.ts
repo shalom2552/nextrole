@@ -25,7 +25,7 @@ export function createMentionStore(entities: readonly EntityStore[], relations: 
         const { type } = store;
         const ids = [...new Set(rows.filter((row) => row.type === type.slug).map((row) => row.id))];
         const records = await store.getMany(db, ids);
-        const subtitleOf = await subtitles(db, store.type, records);
+        const subtitleOf = await subtitles.of(db, store.type, records);
         for (const record of records) {
           found.push({ type: type.slug, id: record.id, title: recordIdentity(type, record).title, subtitle: subtitleOf.get(record.id) ?? null, via: viaOf(record.id) });
         }

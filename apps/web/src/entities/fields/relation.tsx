@@ -23,7 +23,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
   // A record never points at itself (Referred by on its own person); ids are unique across types, so any record's goes.
   const self = recordId ? [recordId] : [];
   const create = useCreateEntity(target);
-  const relatedRecord = useRelatedRecord();
+  const toRelated = useRelatedRecord();
   // A record picked here is not in `related` until the save comes back.
   const [picked, setPicked] = useState<Record<string, RelatedRecord>>({});
   const known = { ...related, ...picked };
@@ -37,13 +37,13 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
 
   function pick(hit: RecordHit) {
     if (!field.several && hit.record.id === ids[0]) return;
-    take(relatedRecord(target, hit.record));
+    take(toRelated(target, hit.record));
   }
 
   async function createNamed(title: string) {
     try {
       const { data } = await create.mutateAsync({ [target.titleField]: title });
-      take(relatedRecord(target, data));
+      take(toRelated(target, data));
     } catch (error) {
       showErrorToast(error, `Couldn't create the ${target.labels.singular.toLowerCase()}.`);
     }

@@ -166,7 +166,7 @@ test("a role in use counts as a usage, and deleting it moves its links to the re
   const keep = roles[0] as Option;
   await link({ contactId: dana.id, organizationId: acme.id, roleId: temp.id });
 
-  expect((await request("GET", `/api/option-lists/roles/${temp.id}/usages`)).json()).toEqual({ count: 1, clearable: true });
+  expect((await request("GET", `/api/option-lists/roles/${temp.id}/usages`)).json()).toEqual({ records: 0, links: 1, clearable: true });
   const all: Option[] = (await request("GET", "/api/option-lists/roles")).json();
   const kept = all.filter((option) => option.id !== temp.id);
 
@@ -176,6 +176,23 @@ test("a role in use counts as a usage, and deleting it moves its links to the re
   const saved = await request("PUT", "/api/option-lists/roles", { options: kept, deleted: [temp.id], replacements: { [temp.id]: keep.id } });
   expect(saved.statusCode, saved.body).toBe(200);
   expect((await linksOf("contact", dana.id))[0]?.role).toEqual({ id: keep.id, name: keep.name });
+});
+
+test("a Role an Application and a link both use counts and clears each by what it is", async () => {
+  const { dana, acme } = await pair();
+  const temp: Option = (await request("POST", "/api/option-lists/roles", { name: "Shared role" })).json().data;
+  const application = await create("applications", { organization: acme.id, role: temp.id });
+  await link({ contactId: dana.id, organizationId: acme.id, roleId: temp.id });
+  const kept = ((await request("GET", "/api/option-lists/roles")).json() as Option[]).filter((option) => option.id !== temp.id);
+
+  expect((await request("GET", `/api/option-lists/roles/${temp.id}/usages`)).json()).toEqual({ records: 1, links: 1, clearable: true });
+  const refused = await request("PUT", "/api/option-lists/roles", { options: kept, deleted: [temp.id], replacements: {} });
+  expect(refused.json().message).toMatch(/\b1 record and 1 link\b/);
+
+  const cleared = await request("PUT", "/api/option-lists/roles", { options: kept, deleted: [temp.id], replacements: {}, cleared: [temp.id] });
+  expect(cleared.statusCode, cleared.body).toBe(200);
+  expect((await request("GET", `/api/entities/applications/${application.id}`)).json().values.role).toBeNull();
+  expect((await linksOf("contact", dana.id))[0]?.role).toBeNull();
 });
 
 test("deleting a link removes it; undo brings it back", async () => {

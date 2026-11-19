@@ -6,7 +6,8 @@ import type { JournalDb } from "../journal/journal.js";
 type Executor = Pick<JournalDb, "execute">;
 
 export interface References {
-  count: (db: Executor, table: PgTable, id: string) => Promise<number>;
+  // `of` judges an owned row by its record's table, as the row counts as that record.
+  count: (db: Executor, table: PgTable, id: string, of?: (table: string) => boolean) => Promise<number>;
   // Points every reference at `to`. A record that already holds `to` where a unique key forbids two
   // links loses its link to `from` instead.
   move: (db: Executor, table: PgTable, from: string, to: string) => Promise<void>;
@@ -123,10 +124,10 @@ export function createReferences(tables: readonly PgTable[], ignore: readonly Pg
       }
     },
 
-    async count(db, target, id) {
+    async count(db, target, id, of = () => true) {
       const all = references(target);
       let total = 0;
-      for (const reference of all) {
+      for (const reference of all.filter((candidate) => of(candidate.owner?.table ?? candidate.table))) {
         const table = sql.identifier(reference.table);
         const where = sql`${table}.${sql.identifier(reference.column)} = ${id}${staying(ignore, reference.table, id)}`;
         const result = await db.execute<{ count: number }>(

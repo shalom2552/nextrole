@@ -73,7 +73,7 @@ export interface EntityCapabilities {
 
 // Where a record's page shows each field: the title field as its name, `facts` on the line under the name, `notes`
 // (a rich-text field) in the box below, and every other field in the panel's Details, in declared order. Facts list a
-// status or option first and free text after, as the user asked of an Application's Stage and Role.
+// status first, as the user asked of an Application's Stage before its Role.
 export interface RecordPagePlacement<Key extends string = string> {
   facts: readonly Key[];
   notes?: Key;
@@ -89,9 +89,9 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   recordPage: RecordPagePlacement<NoInfer<Key>>;
   capabilities: EntityCapabilities;
   duplicate?: { reset: readonly NoInfer<Key>[] };
-  // A text or single option field whose value is the line under the title (the subtitle), and follows it wherever one line must hold the
-  // whole name (a toast, a sheet title, a mention), for a type whose title two records can share: an Application is
-  // "Acme · Engineer".
+  // A text or single option field whose value is the line under the title (the subtitle), and follows it wherever one
+  // line must hold the whole name (a toast, a sheet title, a mention), for a type whose title two records can share: an
+  // Application is "Acme · Engineer".
   subtitleField?: NoInfer<Key>;
   // How its list opens on All when that is not by title A to Z. The sort may name a list field that is no field of the
   // type (`updatedAt`).

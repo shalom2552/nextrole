@@ -81,7 +81,6 @@ export interface EntityStore {
   references: (db: JournalDb, id: string) => Promise<EntityReferences>;
   // The values with `related` naming the records their relation values point at, for a label written before the write.
   describe: (db: JournalReader, values: EntityValues) => Promise<Pick<EntityRecord, "values" | "related">>;
-  // Its one-line name (`recordIdentity`), with an option subtitle's name read.
   oneLine: (db: JournalReader, record: Pick<EntityRecord, "values" | "related">) => Promise<string>;
 }
 
@@ -434,8 +433,7 @@ export function createEntityStore(
 
     async oneLine(db, record) {
       if (type.subtitleField === undefined) return recordIdentity(type, record).oneLine;
-      const subtitleText = (await subtitles(db, type, [{ id: "", values: record.values }])).get("") ?? null;
-      return recordIdentity(type, { ...record, subtitleText }).oneLine;
+      return recordIdentity(type, { ...record, subtitleText: await subtitles.one(db, type, record.values) }).oneLine;
     },
   };
 }

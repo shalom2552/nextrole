@@ -8,16 +8,14 @@ import { returnTo } from "../components/history-trail";
 import { fetchEntityReferences, useDeleteEntity } from "./api";
 import { listPath } from "./paths";
 import { showErrorToast } from "../undo/undo";
-import { useRecordIdentity } from "./use-record-identity";
 
-export function useDeleteEntityAction(type: EntityType, record: EntityRecord): { action: Action; confirm: ReactNode } {
+export function useDeleteEntityAction(type: EntityType, record: EntityRecord, oneLine: string): { action: Action; confirm: ReactNode } {
   const router = useRouter();
   // The gone record leaves history too: back to the list it was opened from, or else the list takes its entry.
   const remove = useDeleteEntity(type, () => returnTo(router, listPath(type), { replace: true, ignoreBlocker: true }));
   const [references, setReferences] = useState<EntityReferences>({ removedFrom: 0, deleted: [] });
   const [asking, setAsking] = useState(false);
   const [checking, setChecking] = useState(false);
-  const recordIdentity = useRecordIdentity();
 
   function deleteNow() {
     remove.mutate(record.id);
@@ -48,7 +46,7 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
   const confirm = (
     <ConfirmDialog
       open={asking}
-      title={`Delete “${recordIdentity(type, record).oneLine}”?`}
+      title={`Delete “${oneLine}”?`}
       body={lossText(references)}
       confirmLabel="Delete"
       onConfirm={() => {

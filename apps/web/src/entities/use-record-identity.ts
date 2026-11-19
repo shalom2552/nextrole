@@ -13,7 +13,6 @@ import {
 } from "@nextrole/shared";
 import { useOptionLists } from "../option-lists/api";
 
-// The lists a type's second line picks from (an Application's Role), whose names end one-line names.
 const subtitleLists: readonly OptionListDefinition[] = [
   ...new Set(
     entityTypes.flatMap((type) => {
@@ -24,24 +23,31 @@ const subtitleLists: readonly OptionListDefinition[] = [
 ].map(optionListDefinition);
 
 type Named = Pick<EntityRecord, "values" | "related"> & KnownNames;
+type WithSubtitleText = (type: EntityType, record: Named) => Named;
 
-// A one-line name ends with an option subtitle's name from its list; until the list loads it is the title alone.
-function useKnownNames(): (type: EntityType, record: Named) => Named {
+function useWithSubtitleText(): { withSubtitleText: WithSubtitleText; settled: boolean } {
   const lists = useOptionLists(subtitleLists);
-  return (type, record) => {
-    const subtitle = type.subtitleField === undefined ? null : recordIdentity(type, record).subtitle;
-    if (subtitle?.field.kind !== "singleOption") return record;
-    const options = lists[subtitleLists.findIndex((list) => list.slug === subtitle.field.list)]?.data;
-    return { ...record, subtitleText: options?.find((option) => option.id === subtitle.value)?.name ?? null };
+  return {
+    // A list that failed leaves the name as its title alone, rather than holding the page.
+    settled: lists.every((list) => !list.isPending),
+    withSubtitleText: (type, record) => {
+      const subtitle = type.subtitleField === undefined ? null : recordIdentity(type, record).subtitle;
+      if (subtitle?.field.kind !== "singleOption") return record;
+      const options = lists[subtitleLists.findIndex((list) => list.slug === subtitle.field.list)]?.data;
+      return { ...record, subtitleText: options?.find((option) => option.id === subtitle.value)?.name ?? null };
+    },
   };
 }
 
-export function useRecordIdentity(): (type: EntityType, record: Named) => RecordIdentity {
-  const named = useKnownNames();
-  return (type, record) => recordIdentity(type, named(type, record));
+// Undefined until the lists an option subtitle's name comes from have loaded, so a tab title or a dialog never reads
+// "Acme" and then "Acme · Engineer", and a mention never stores the short one.
+export function useRecordIdentity(): ((type: EntityType, record: Named) => RecordIdentity) | undefined {
+  const { withSubtitleText, settled } = useWithSubtitleText();
+  return settled ? (type, record) => recordIdentity(type, withSubtitleText(type, record)) : undefined;
 }
 
+// For a record just picked or created, shown until the record's own read names it.
 export function useRelatedRecord(): (type: EntityType, record: Named & Pick<EntityRecord, "id">) => RelatedRecord {
-  const named = useKnownNames();
-  return (type, record) => relatedRecord(type, { ...named(type, record), id: record.id });
+  const { withSubtitleText } = useWithSubtitleText();
+  return (type, record) => relatedRecord(type, { ...withSubtitleText(type, record), id: record.id });
 }

@@ -126,7 +126,7 @@ export function OptionListRows({ draft, readout, addLabel }: { draft: OptionList
             <DeleteOptionDialog
               definition={definition}
               name={draft.deleting.option.name}
-              usages={draft.deleting.usages}
+              users={draft.deleting.users}
               clearable={draft.deleting.clearable}
               candidates={draft.candidates}
               onCancel={() => {

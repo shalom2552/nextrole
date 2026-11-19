@@ -70,7 +70,8 @@ function verticalEdges(box: HTMLElement) {
 }
 
 // A popover's list scrolls past a dozen rows; a sheet's fills the sheet.
-// Its scrollbar is hidden, so an end with more past it fades out (`scroll-fade-y`).
+// Its scrollbar is hidden, so an end with more past it fades out (`scroll-fade-y`); the scroll padding keeps the row
+// brought into view (the current option on open, the active one on arrow keys) clear of that fade.
 export function PickerList({ label, touch, children }: PickerListProps) {
   const list = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState("");
@@ -94,7 +95,7 @@ export function PickerList({ label, touch, children }: PickerListProps) {
       label={label}
       data-more={more || undefined}
       onScroll={measure}
-      className={cn("min-h-0 scroll-py-0 scroll-fade-y", !touch && "max-h-picker-list")}
+      className={cn("min-h-0 scroll-py-scroll-fade scroll-fade-y", !touch && "max-h-picker-list")}
     >
       {children}
     </CommandList>

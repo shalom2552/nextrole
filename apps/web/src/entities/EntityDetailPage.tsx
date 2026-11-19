@@ -1,4 +1,4 @@
-import type { EntityRecord, EntityType } from "@nextrole/shared";
+import type { EntityRecord, EntityType, RecordIdentity } from "@nextrole/shared";
 import { Link, useParams } from "@tanstack/react-router";
 import { FileQuestionIcon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,7 @@ export function EntityDetailPage({ type: builtIn, icon, action, cards, related }
   const entity = bothLoaded(query, fields);
   const failure = loadFailure(entity);
   const record = entity.data;
+  const identify = useRecordIdentity();
 
   if (failure) {
     return (
@@ -44,9 +45,10 @@ export function EntityDetailPage({ type: builtIn, icon, action, cards, related }
       </Page>
     );
   }
-  if (!record) return <EntityRecordSkeleton type={type} icon={icon} menu action={action !== undefined} cards={cards !== undefined} />;
+  if (!record || !identify) return <EntityRecordSkeleton type={type} icon={icon} menu action={action !== undefined} cards={cards !== undefined} />;
 
-  return <RecordPage key={record.id} type={type} icon={icon} record={record} current={current} action={action} cards={cards} related={related} />;
+  const identity = identify(type, record);
+  return <RecordPage key={record.id} type={type} icon={icon} record={record} identity={identity} current={current} action={action} cards={cards} related={related} />;
 }
 
 function missingTitle(type: EntityType, error: Error) {
@@ -70,18 +72,17 @@ interface RecordPageProps {
   type: EntityType;
   icon: LucideIcon;
   record: EntityRecord;
+  identity: RecordIdentity;
   current: boolean;
   action?: Related;
   cards?: Related;
   related?: Related;
 }
 
-function RecordPage({ type, icon, record, current, action, cards, related }: RecordPageProps) {
-  const remove = useDeleteEntityAction(type, record);
+function RecordPage({ type, icon, record, identity: { title, oneLine }, current, action, cards, related }: RecordPageProps) {
+  const remove = useDeleteEntityAction(type, record, oneLine);
   const duplicate = useDuplicateEntityAction(type, record);
   const save = useSaveEntityField(type, record.id);
-  const recordIdentity = useRecordIdentity();
-  const { title, oneLine } = recordIdentity(type, record);
 
   return (
     <EntityRecordView

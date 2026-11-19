@@ -2,6 +2,7 @@ import { type EntitySlug, entityTypes, isNewList, type OptionListRef, type Start
 import { sql } from "drizzle-orm";
 import { journaledTables } from "../db/journaled-tables.js";
 import { entityRegistrations } from "../entities/parts.js";
+import { linkRegistrations } from "../links/parts.js";
 import { Refusal } from "../errors.js";
 import { createFieldStores } from "../field-stores.js";
 import { type JournalDb, type JournalTx, withoutJournal } from "../journal/journal.js";
@@ -14,7 +15,7 @@ import { installedStarterFields } from "./table.js";
 // the user can fix in the app (an empty Palette) installs nothing and is returned, so the api still starts and the
 // next start tries again.
 export async function installStarterFields(db: JournalDb): Promise<Refusal | null> {
-  const { customFields, userLists: lists } = createFieldStores({ tables: journaledTables, entities: entityRegistrations });
+  const { customFields, userLists: lists } = createFieldStores({ tables: journaledTables, entities: entityRegistrations, links: linkRegistrations });
 
   async function listOf(tx: JournalTx, list: OptionListRef | StarterList): Promise<OptionListRef> {
     if (!isNewList(list)) return list;

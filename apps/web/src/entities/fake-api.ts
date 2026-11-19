@@ -45,23 +45,21 @@ interface FakeEntitiesApi {
   writes: { method: string; url: string; body: unknown }[];
   // Each Application's entries, newest first; one at its Stage and creation time until a write adds more.
   stageHistory: Record<string, StageHistoryEntry[]>;
-  // The options the fallback serves by list, for naming a record whose second line is an option.
   lists: Record<string, Option[]>;
 }
 
 type Records = Record<string, EntityRecord[]>;
 
-type World = Pick<FakeEntitiesApi, "records" | "lists">;
+type RecordsAndLists = Pick<FakeEntitiesApi, "records" | "lists">;
 
-// A record's second line as text, an option by its name, as the real api reads it.
-function subtitleIn({ lists }: World, type: EntityType, record: EntityRecord | undefined): string | null {
+function subtitleIn({ lists }: RecordsAndLists, type: EntityType, record: EntityRecord | undefined): string | null {
   const subtitle = record && recordIdentity(type, record).subtitle;
   if (subtitle?.field.kind === "singleOption") return lists[subtitle.field.list]?.find((option) => option.id === subtitle.value)?.name ?? null;
   return subtitle?.field.kind === "text" && typeof subtitle.value === "string" ? subtitle.value : null;
 }
 
 // A record's one-line name with its title read as `titleIn` reads it (`recordIdentity`).
-const oneLineIn = (world: World, type: EntityType, record: EntityRecord) =>
+const oneLineIn = (world: RecordsAndLists, type: EntityType, record: EntityRecord) =>
   recordIdentity(type, { values: record.values, title: titleIn(world.records, type, record), subtitleText: subtitleIn(world, type, record) }).oneLine;
 
 // A title held by a relation is read from the record it names, as the real api does.
@@ -75,7 +73,7 @@ function titleIn(records: Records, type: EntityType, record: EntityRecord): stri
 }
 
 // The records a record's values name by id, the way the real api fills `related`.
-function withRelated(record: EntityRecord, world: World): EntityRecord {
+function withRelated(record: EntityRecord, world: RecordsAndLists): EntityRecord {
   const { records } = world;
   const all = new Map(Object.entries(records).flatMap(([slug, list]) => list.map((other) => [other.id, { slug, record: other }] as const)));
   const related: NonNullable<EntityRecord["related"]> = {};
@@ -310,7 +308,7 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
 }
 
 // Title only, exact match first, then by title; the real ranking is tested in the api.
-function search(world: World, params: URLSearchParams): Response {
+function search(world: RecordsAndLists, params: URLSearchParams): Response {
   const { records } = world;
   const term = (params.get("q") ?? "").trim().toLowerCase();
   const named = (params.get("types") ?? "").split(",").filter((slug) => slug !== "");

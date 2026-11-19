@@ -195,3 +195,8 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - ui: Sizes and edges, States and motion, History bullets; `recordIdentity` naming, no config panel on a phone, header action by main column width, New page Save and Cancel in the header and a phone bar; view switching replaces (user); self-check at five widths, alignment, true hints, `ui-check` last. Merged short bullets for room.
 - ui-catalog: rows for `ActionRow`, `MoreMenu`, `CardRow`, `HiddenNames`, `showErrorToast`, history layers and trail; removed tokens dropped, new ones added. gotchas: TanStack history batching; tap-area bullets merged.
 - tech-debt: Button sizes and Tooltip arrow edits, the history blocker, the Columns `div` group; the "Back with a sheet open" entry paid. index Open: #19 Stage history card item closed. glossary: Stage history is a card.
+
+## [2026-11-19] work | Role as a list, side panels, facts order
+- decisions D1: an Application's Role picks from the shared Roles list, no Job title field (user). glossary: Role; Merge quick Stage changes folded into Stage history.
+- ui: panels beside a main column scroll on their own (user), Skip to content, centered main column on wide windows (coordinator, open to overrule), facts order and gap (user), `useRecordIdentity` naming, option delete counts records and links. ui-catalog: fact and panel tokens, `page-scroller`, `useRecordIdentity`, `suggest.tsx` gone.
+- gotchas: Drizzle runs by `when` only, option name cap in migrations (two tiptap bullets merged). docs/agents/development.md: naming through `useRecordIdentity` and `Subtitles`, seed Roles. index Open: delete menu width, mixed Roles list.

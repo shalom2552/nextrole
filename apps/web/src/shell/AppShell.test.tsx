@@ -17,15 +17,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderAppAt(width: number) {
+async function renderAppAt(width: number, path = "/", heading = "Dashboard") {
   window.innerWidth = width;
-  const router = createAppRouter({ entityNav: [], history: createMemoryHistory({ initialEntries: ["/"] }) });
+  const router = createAppRouter({ entityNav: [], history: createMemoryHistory({ initialEntries: [path] }) });
   render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  await screen.findByRole("heading", { level: 1, name: "Dashboard" });
+  await screen.findByRole("heading", { level: 1, name: heading });
 }
 
 function sidebarState() {
@@ -81,4 +81,12 @@ test("Skip to content comes before the nav and moves focus into the page", async
 
   fireEvent.click(skip);
   expect(document.activeElement).toBe(screen.getByRole("main"));
+});
+
+test("Skip to content focuses a page's own scrolling column, so the keys scroll it", async () => {
+  await renderAppAt(1440, "/settings", "Settings");
+
+  fireEvent.click(screen.getByRole("button", { name: "Skip to content" }));
+
+  expect(document.activeElement?.hasAttribute("data-config-scroller")).toBe(true);
 });

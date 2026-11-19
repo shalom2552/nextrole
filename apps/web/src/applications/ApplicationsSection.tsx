@@ -21,7 +21,7 @@ import { useOptionList } from "../option-lists/api";
 import { newLabel, newPath } from "../entities/paths";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
 
-const rolesList = optionListDefinition(roleField.list);
+const roleFieldList = optionListDefinition(roleField.list);
 
 const roleOf = (roles: readonly Option[], record: EntityRecord) => roles.find((role) => role.id === record.values[roleField.key])?.name ?? "";
 
@@ -42,7 +42,7 @@ export function NewApplicationButton({ id }: { id: string }) {
 // sits in the page's header, so the card has no "+" of its own.
 export function ApplicationsSection({ id }: { id: string }) {
   const list = useEntityList(applicationType);
-  const roles = useOptionList(rolesList);
+  const roles = useOptionList(roleFieldList);
   const rows = list.data?.filter((record) => record.values.organization === id);
   const title = applicationType.labels.plural;
   const loading = <Skeleton role="status" aria-label="Loading" className="h-loading-row w-full" />;
@@ -53,7 +53,7 @@ export function ApplicationsSection({ id }: { id: string }) {
         {() =>
           rows && rows.length > 0 ? (
             // A row is named by its Role, so the rows wait for the Roles list rather than read "No role" meanwhile.
-            <Loaded query={roles} title={`Couldn't load ${rolesList.title.toLowerCase()}`} inline loading={loading}>
+            <Loaded query={roles} title={`Couldn't load ${roleFieldList.title.toLowerCase()}`} inline loading={loading}>
               {(options) => (
                 <ul className="flex flex-col">
                   {rows.map((record) => (

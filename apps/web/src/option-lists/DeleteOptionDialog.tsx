@@ -1,4 +1,4 @@
-import { countText, type OptionListDefinition, optionUsers } from "@nextrole/shared";
+import { type OptionListDefinition, type OptionUsers, optionUsersText } from "@nextrole/shared";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -15,7 +15,7 @@ export type DeleteChoice = { replacement: string; clear?: undefined } | { clear:
 interface DeleteOptionDialogProps {
   definition: OptionListDefinition;
   name: string;
-  usages: number;
+  users: OptionUsers;
   clearable: boolean;
   candidates: readonly ReplacementCandidate[];
   onConfirm: (choice: DeleteChoice) => void;
@@ -25,15 +25,14 @@ interface DeleteOptionDialogProps {
 // Not an option id, so it never collides with a candidate.
 const clearValue = "clear";
 
-export function DeleteOptionDialog({ definition, name, usages, clearable, candidates, onConfirm, onCancel }: DeleteOptionDialogProps) {
+export function DeleteOptionDialog({ definition, name, users, clearable, candidates, onConfirm, onCancel }: DeleteOptionDialogProps) {
   const [chosen, setChosen] = useState("");
   const singular = definition.labels.singular.toLowerCase();
   const hasChoice = candidates.length > 0 || clearable;
-  const one = usages === 1;
-  const users = optionUsers(definition.slug);
-  const counted = countText(usages, users);
+  const one = users.records + users.links === 1;
+  const counted = optionUsersText(users);
   const inUse = `${counted} ${one ? "uses" : "use"} it.`;
-  const those = one ? `that ${users.singular}` : `those ${users.plural}`;
+  const those = one ? `that ${users.links ? "link" : "record"}` : users.records && users.links ? "them" : `those ${users.links ? "links" : "records"}`;
 
   return (
     <ConfirmDialog

@@ -53,10 +53,15 @@ export async function createSchemaTables(
 
 type Row = pg.QueryResult["rows"][number];
 
-export type MigratedRun = (one: (query: string, values?: unknown[]) => Promise<Row>, client: pg.Client, migrate: () => Promise<void>) => Promise<void>;
+export type MigratedRun = (
+  one: (query: string, values?: unknown[]) => Promise<Row>,
+  client: pg.Client,
+  migrate: () => Promise<void>,
+  config: DatabaseConfig,
+) => Promise<void>;
 
 // A throwaway database migrated up to, not including, the migration tagged `tag`, for testing what that migration does
-// to data. `migrate` then runs the rest as the app does.
+// to data. `migrate` then runs the rest as the app does; `config` opens the app on it afterwards.
 export async function migratedBefore(tag: string, run: MigratedRun) {
   const database = await createTestDatabase();
   const folder = await mkdtemp(join(tmpdir(), "migrations-"));
@@ -87,7 +92,7 @@ export async function migratedBefore(tag: string, run: MigratedRun) {
           await after.close();
         }
       };
-      await run(one, client, migrate);
+      await run(one, client, migrate, database.config);
     } finally {
       await client.end();
     }

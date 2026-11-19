@@ -108,7 +108,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
       const store = await find(request.params.slug, reply);
       if (!store) return reply;
       if (!isUuid(request.params.id)) return reply.code(404).send({ message: "There is no such option." });
-      return { count: await store.usages(db, request.params.id), clearable: store.clearable() };
+      return { ...(await store.usages(db, request.params.id)), clearable: store.clearable() };
     });
   };
 }

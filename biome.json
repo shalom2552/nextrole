@@ -39,5 +39,36 @@
     "domains": {
       "react": "recommended"
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["apps/web/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@nextrole/shared": {
+                    "importNames": ["recordIdentity", "relatedRecord"],
+                    "message": "Use useRecordIdentity or useRelatedRecord: they end a name with its Role's name."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/src/entities/use-record-identity.ts",
+        "apps/web/src/entities/fake-api.ts",
+        "apps/web/src/search/HitRow.tsx",
+        "apps/web/src/lists/EntityList.tsx"
+      ],
+      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+    }
+  ]
 }

@@ -106,6 +106,29 @@ test("an Application's bar names its Organization, its tab the Organization and 
   expect(screen.queryByRole("button", { name: "Clear Organization" })).toBeNull();
 });
 
+test("an Application's page waits for the Roles list, so its tab never names the Organization alone first", async () => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const served = globalThis.fetch;
+  const titles: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === "/api/option-lists/roles") await held;
+    return served(url, init);
+  });
+  const watch = new MutationObserver(() => titles.push(document.title));
+  watch.observe(document.head, { subtree: true, childList: true, characterData: true });
+  await openAddress(`/applications/${backend.id}`);
+  await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(`/api/entities/applications/${backend.id}`, expect.anything()));
+
+  expect(screen.queryByRole("heading", { level: 1, name: "Acme" })).toBeNull();
+  act(() => release());
+  await waitFor(() => expect(document.title).toMatch(/^Acme · Backend Engineer - /));
+  watch.disconnect();
+  expect(titles.filter((title) => /^Acme -/.test(title))).toEqual([]);
+});
+
 test("Stage is the header's first fact, ahead of Role, and Stage is not in Details", async () => {
   await openAddress(`/applications/${backend.id}`);
   await screen.findByRole("heading", { level: 1, name: "Acme" });

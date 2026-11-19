@@ -156,7 +156,7 @@ test("Hiring roles opens from Lists in the shared editor, used by the people on 
 
 test("deleting a Hiring role in use counts the links that hold it, not records", async () => {
   const recruiter = option(60, "Recruiter", 0);
-  lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "hiring-roles": [recruiter, option(61, "Interviewer", 1)] }, { [recruiter.id]: 1 }, true);
+  lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "hiring-roles": [recruiter, option(61, "Interviewer", 1)] }, { [recruiter.id]: { records: 0, links: 1 } }, true);
   lists.userLists.push({ id: seniority, title: "Seniority" });
   vi.stubGlobal("fetch", fakeCustomFieldsApi([], lists.fetch).fetch);
   await openLists("/fields/lists/hiring-roles");

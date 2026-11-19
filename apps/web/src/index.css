@@ -1102,8 +1102,14 @@
 [data-slot="inline-field"] [data-slot="salary-input"]:where([data-empty]) [data-slot="select-trigger"] {
     color: var(--faint);
 }
+/* As wide as a picker's menu may grow (`PickerSurface`) and never past the room Radix measures beside its box, so a long
+   option name cuts or wraps inside the window. */
 [data-slot="select-content"] {
     min-width: var(--spacing-picker-menu);
+    max-width: min(
+        var(--radix-select-content-available-width),
+        max(var(--radix-select-trigger-width), var(--spacing-picker-menu-max))
+    );
     padding: var(--spacing-menu-pad);
     border-radius: var(--radius-menu);
     --tw-ring-shadow: 0 0 #0000;
@@ -1122,6 +1128,17 @@
     /* A finger's height on a phone, as the option picker's rows (`pickerItem`). */
     @variant max-md {
         min-height: var(--spacing-picker-item-phone);
+    }
+}
+/* A long name gives way inside the menu's width: it cuts (full on hover), and on a phone, where no hover shows it, wraps in
+   full as a picker row's name does (`PickerItemName`). */
+[data-slot="select-item"] > span:last-child {
+    min-width: 0;
+}
+@variant max-md {
+    [data-slot="select-item"] [data-slot="color-option"] > span {
+        white-space: normal;
+        overflow-wrap: break-word;
     }
 }
 [data-slot="select-item"] > span:first-child {
@@ -1685,9 +1702,10 @@ body:has([data-slot="record-form-bar"]) [data-slot="sidebar-inset"] {
 :is(input, textarea, [contenteditable="true"], [data-slot="select-trigger"], [data-slot="input-group-control"]):focus-visible {
     outline: none;
 }
-/* The page panel takes focus only from "Skip to content", as a starting point for Tab, and a dialog or sheet only to hold
-   the keyboard inside it when nothing in it should take focus; neither is a control to outline. */
-:is([data-slot="sidebar-inset"], [role="dialog"], [role="alertdialog"]):focus-visible {
+/* The page panel and its main column take focus only from "Skip to content", as a starting point for Tab and the keys
+   that scroll, and a dialog or sheet only to hold the keyboard inside it when nothing in it should take focus; none is a
+   control to outline. */
+:is([data-slot="sidebar-inset"], [data-record-main-scroller], [data-config-scroller], [role="dialog"], [role="alertdialog"]):focus-visible {
     outline: none;
 }
 

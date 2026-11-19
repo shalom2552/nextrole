@@ -58,7 +58,7 @@ export function createLinkStore(link: LinkDefinition, table: LinkTable, entities
   async function ends(db: JournalReader, side: string, ids: readonly string[]): Promise<Map<string, LinkOtherSide>> {
     const store = sides[side] as EntityStore;
     const records = await store.getMany(db, [...new Set(ids)]);
-    const subtitleOf = await subtitles(db, store.type, records);
+    const subtitleOf = await subtitles.of(db, store.type, records);
     return new Map(
       records.map((record) => {
         const subtitle = subtitleOf.get(record.id) ?? null;

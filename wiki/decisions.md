@@ -6,7 +6,8 @@ Each entry says what is in force, why, and what was turned down. How a thing is 
 
 ## D1 Application is the hub; there is no separate Role entity
 Date: 2026-11-10 · Status: accepted
-- Why: referrals often have no specific opening yet; a role title and link on the Application covers the rest. One referral mapped to two openings is two Applications. (user)
+- Why: referrals often have no specific opening yet; a Role and link on the Application covers the rest. One referral mapped to two openings is two Applications. (user; "a role title" became "a Role" by the user's word of 2026-11-19, next bullet)
+- An Application's Role is one option of the shared Roles list, the list a Contact's role at an Organization picks from: "role should be a list just like anything else... just like locations. actully i think we already have a role list, we can just plug that in". A job description "can go into the notes section of the recored"; no Job title field. (user, 2026-11-19) Existing Role text became options by name; a name past the option cap was cut (gotchas). Rejected: a list of Application roles of its own (the plan's pick), and a Job title text field for the posting's words.
 - Rejected: Role as its own entity, because it only pays off for roles never applied to or applied to twice.
 - An Application is named by its Organization, the role under it, since the role may be blank. In force (the #17 run; the user had not answered). Rejected: the role as the name.
 

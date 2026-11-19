@@ -1,4 +1,4 @@
-import { type Option, type OptionListDefinition, type OptionListSave, parseOptionListSave, parseOptionName } from "@nextrole/shared";
+import { type Option, type OptionListDefinition, type OptionListSave, type OptionUsers, parseOptionListSave, parseOptionName } from "@nextrole/shared";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import { useQueryClient } from "@tanstack/react-query";
@@ -37,7 +37,7 @@ export function useOptionListDraft(definition: OptionListDefinition) {
   const colored = isColored(definition);
   const [pending, setPending] = useState<Pending[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<{ option: Option; usages: number; clearable: boolean } | null>(null);
+  const [deleting, setDeleting] = useState<{ option: Option; users: OptionUsers; clearable: boolean } | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const nextKey = useRef(0);
 
@@ -106,9 +106,9 @@ export function useOptionListDraft(definition: OptionListDefinition) {
   async function remove(option: Option) {
     setError(null);
     try {
-      const { count, clearable } = await fetchOptionUsages(definition, option.id);
-      if (count === 0) drop(option.id);
-      else setDeleting({ option, usages: count, clearable });
+      const { clearable, ...users } = await fetchOptionUsages(definition, option.id);
+      if (users.records + users.links === 0) drop(option.id);
+      else setDeleting({ option, users, clearable });
     } catch (failure) {
       setError(errorMessage(failure));
     }

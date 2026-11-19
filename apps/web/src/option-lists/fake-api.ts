@@ -1,4 +1,4 @@
-import { changeLabel, listName, listTitleTaken, optionNameTaken, type Option, type OptionListDefinition, type OptionListSave, type UserOptionList, userListDefinition } from "@nextrole/shared";
+import { changeLabel, listName, listTitleTaken, optionNameTaken, type Option, type OptionListDefinition, type OptionListSave, type OptionUsers, type UserOptionList, userListDefinition } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 
 export function testId(n: number): string {
@@ -26,7 +26,7 @@ interface FakeOptionListsApi {
 export function fakeOptionListsApi(
   definitions: readonly OptionListDefinition[],
   lists: Record<string, Option[]>,
-  usages: Record<string, number> = {},
+  usages: Record<string, number | OptionUsers> = {},
   clearable = false,
 ): FakeOptionListsApi {
   const saves: FakeOptionListsApi["saves"] = [];
@@ -45,7 +45,10 @@ export function fakeOptionListsApi(
       return Response.json(method === "PATCH" ? { data: settings, change: change("Changed setting") } : settings);
     }
     const usageMatch = url.match(/^\/api\/option-lists\/([^/]+)\/([^/]+)\/usages$/);
-    if (method === "GET" && usageMatch) return Response.json({ count: usages[usageMatch[2] as string] ?? 0, clearable });
+    if (method === "GET" && usageMatch) {
+      const users = usages[usageMatch[2] as string] ?? 0;
+      return Response.json({ ...(typeof users === "number" ? { records: users, links: 0 } : users), clearable });
+    }
 
     if (url === "/api/option-lists" && method === "GET") return Response.json(userLists);
     if (url === "/api/option-lists" && method === "POST") {

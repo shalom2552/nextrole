@@ -1,5 +1,7 @@
 import type { CustomFieldDefinition, Option } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { buildApp } from "../app.js";
+import { createDatabase } from "../db/database.js";
 import { type MigratedRun, migratedBefore } from "../db/test-database.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -149,5 +151,68 @@ test("the Role move makes each distinct Role text an option of Roles, cut to an 
     const roles = (await client.query(`SELECT name, color_id FROM roles ORDER BY position`)).rows;
     expect(roles.map((row) => row.name.toLowerCase())).toEqual([...listed.map((name) => name.toLowerCase()), "analyst", "backend engineer", `${long.slice(0, 79)}…`.toLowerCase()]);
     expect(roles.every((row) => row.color_id !== null)).toBe(true);
+  });
+});
+
+test("a Role text cut to the name of a Role the list has already takes that Role", async () => {
+  await migratedBefore("0049", async (one, client, migrate) => {
+    const acme = (await one(`INSERT INTO organizations (name) VALUES ('Acme') RETURNING id`)).id;
+    const stage = (await one(`SELECT id FROM stages ORDER BY position LIMIT 1`)).id;
+    const long = `Design engineer ${"x".repeat(80)}`;
+    const cut = `${long.slice(0, 79)}…`;
+    const listed = (await one(`INSERT INTO roles (name, position, color_id) SELECT $1, 99, id FROM palette LIMIT 1 RETURNING id`, [cut.toUpperCase()])).id;
+    const application = (await one(`INSERT INTO applications (organization_id, stage_id, role) VALUES ($1, $2, $3) RETURNING id`, [acme, stage, long])).id;
+
+    await migrate();
+
+    expect((await one(`SELECT role_id FROM applications WHERE id = $1`, [application])).role_id).toBe(listed);
+    expect((await client.query(`SELECT id FROM roles WHERE lower(name) = lower($1)`, [cut])).rows).toEqual([{ id: listed }]);
+  });
+});
+
+test("undoing a change made before the Role move puts the Application back with its Role", async () => {
+  await migratedBefore("0049", async (one, client, migrate, config) => {
+    const acme = (await one(`INSERT INTO organizations (name) VALUES ('Acme') RETURNING id`)).id;
+    const [first, second] = (await client.query(`SELECT id FROM stages ORDER BY position LIMIT 2`)).rows.map((row) => row.id);
+    const application = async (role: string) =>
+      (await one(`INSERT INTO applications (organization_id, stage_id, role) VALUES ($1, $2, $3) RETURNING id`, [acme, first, role])).id;
+    const stateOf = async (id: string) => (await one(`SELECT to_jsonb(a) AS row FROM applications a WHERE id = $1`, [id]))?.row ?? null;
+    // As the journal's trigger records a write, which the migrations before the move have no trigger for.
+    const recorded = async (id: string, write: string, createdAt = new Date()) => {
+      const before = await stateOf(id);
+      await client.query(write, [id]);
+      const change = (await one(`INSERT INTO changes (label, created_at) VALUES ('Before the move', $1) RETURNING id`, [createdAt])).id;
+      await client.query(`INSERT INTO change_rows (change_id, table_name, row_id, before, after) VALUES ($1, 'applications', $2, $3, $4)`, [change, id, before, await stateOf(id)]);
+      return change;
+    };
+    const long = `Design engineer ${"x".repeat(80)}`;
+    const moved = await application(long);
+    const stageMove = await recorded(moved, `UPDATE applications SET stage_id = '${second}' WHERE id = $1`);
+    const deleted = await application("Embedded development");
+    const deletion = await recorded(deleted, `DELETE FROM applications WHERE id = $1`);
+    const cleared = await application("  AI integration ");
+    const clearing = await recorded(cleared, `UPDATE applications SET role = NULL WHERE id = $1`);
+    const old = await application("Long gone");
+    await recorded(old, `DELETE FROM applications WHERE id = $1`, new Date(Date.now() - 25 * 60 * 60 * 1000));
+
+    await migrate();
+
+    const database = createDatabase(config);
+    const app = buildApp(database);
+    try {
+      const undo = (change: string) => app.inject({ method: "POST", url: `/api/changes/${change}/undo`, payload: {} });
+      const roleOf = async (id: string) => (await one(`SELECT r.name FROM applications a LEFT JOIN roles r ON r.id = a.role_id WHERE a.id = $1`, [id]))?.name;
+      for (const change of [stageMove, deletion, clearing]) expect((await undo(change)).statusCode).toBe(200);
+
+      expect(await one(`SELECT stage_id FROM applications WHERE id = $1`, [moved])).toEqual({ stage_id: first });
+      expect(await roleOf(moved)).toBe(`${long.slice(0, 79)}…`);
+      expect(await roleOf(deleted)).toBe("Embedded development");
+      expect(await roleOf(cleared)).toBe("AI integration");
+      expect((await client.query(`SELECT 1 FROM roles WHERE name = 'Long gone'`)).rows).toEqual([]);
+      expect((await client.query(`SELECT 1 FROM change_rows WHERE before ? 'role' OR after ? 'role'`)).rows).toEqual([]);
+    } finally {
+      await app.close();
+      await database.close();
+    }
   });
 });

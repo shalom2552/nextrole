@@ -1,5 +1,4 @@
 import {
-  countText,
   extrasDefaults,
   newColorHex,
   nextColor,
@@ -7,7 +6,8 @@ import {
   type OptionDraft,
   type OptionListDefinition,
   type OptionListSave,
-  optionUsers,
+  type OptionUsers,
+  optionUsersText,
 } from "@nextrole/shared";
 import { and, asc, count, eq, getTableName, inArray, max, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
@@ -49,14 +49,15 @@ export interface OptionListStore {
   save: (tx: JournalTx, save: OptionListSave) => Promise<Option[]>;
   // Appends options by name, each with the next Palette color, for a list a field change fills.
   seed: (tx: JournalTx, names: readonly string[]) => Promise<Option[]>;
-  usages: (db: JournalDb, optionId: string) => Promise<number>;
+  usages: (db: JournalDb, optionId: string) => Promise<OptionUsers>;
   clearable: () => boolean;
 }
 
-interface StoreContext {
+export interface StoreContext {
   palette: OptionTable;
   references: References;
   entities: readonly EntityRegistration[];
+  linkTables: readonly PgTable[];
 }
 
 type Row = Record<string, unknown> & { id: string; name: string; position: number; color: string };
@@ -64,7 +65,7 @@ type Values = Record<string, unknown>;
 
 export function createOptionListStore(
   { definition, table, scope }: OptionListRegistration,
-  { palette, references, entities }: StoreContext,
+  { palette, references, entities, linkTables }: StoreContext,
 ): OptionListStore {
   const inList = scope ? eq(scope.column, scope.id) : undefined;
   const plural = definition.labels.plural.toLowerCase();
@@ -157,6 +158,16 @@ export function createOptionListStore(
     }
   }
 
+  const links = new Set(linkTables.map(getTableName));
+  const isLink = (name: string) => links.has(name);
+
+  async function usersOf(db: JournalReader, optionId: string): Promise<OptionUsers> {
+    return {
+      records: (await references.count(db, table, optionId, (name) => !isLink(name))) + (await countCustom(db, optionId)),
+      links: await references.count(db, table, optionId, isLink),
+    };
+  }
+
   async function clearCustom(tx: JournalTx, optionId: string) {
     for (const { field, table: records } of await customFields(tx)) {
       await tx.execute(sql`UPDATE ${records} SET custom = ${stripped(field.id, optionId)} WHERE ${inIdOrder(records, holds(field.id, optionId))}`);
@@ -178,13 +189,10 @@ export function createOptionListStore(
         await clearCustom(tx, row.id);
         continue;
       }
-      const used = (await references.count(tx, table, row.id)) + (await countCustom(tx, row.id));
+      const users = await usersOf(tx, row.id);
       const replacement = replacements[row.id];
-      if (used > 0 && !replacement) {
-        throw new Refusal(
-          409,
-          `${definition.labels.singular} “${row.name}” is used by ${countText(used, optionUsers(definition.slug))}. Choose what replaces it.`,
-        );
+      if (users.records + users.links > 0 && !replacement) {
+        throw new Refusal(409, `${definition.labels.singular} “${row.name}” is used by ${optionUsersText(users)}. Choose what replaces it.`);
       }
       if (replacement) {
         await references.move(tx, table, row.id, replacement);
@@ -265,8 +273,6 @@ export function createOptionListStore(
 
     clearable: () => references.clearable(table),
 
-    async usages(db, optionId) {
-      return (await references.count(db, table, optionId)) + (await countCustom(db, optionId));
-    },
+    usages: usersOf,
   };
 }

@@ -9,12 +9,10 @@ import {
 } from "@nextrole/shared";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
-import type { References } from "../db/references.js";
 import { updateChanged } from "../db/update.js";
 import { Refusal } from "../errors.js";
-import type { EntityRegistration } from "../entities/registration.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
-import { createOptionListStore, listGone, type OptionListStore, type OptionTable } from "./store.js";
+import { createOptionListStore, listGone, type OptionListStore, type StoreContext } from "./store.js";
 import { userListOptions, userLists } from "./user-tables.js";
 
 export interface UserListStore {
@@ -27,12 +25,6 @@ export interface UserListStore {
   update: (tx: JournalTx, id: string, patch: UserOptionListPatch) => Promise<UserOptionList>;
   // Refused while a field uses the list.
   remove: (tx: JournalTx, id: string) => Promise<UserOptionList>;
-}
-
-interface StoreContext {
-  palette: OptionTable;
-  references: References;
-  entities: readonly EntityRegistration[];
 }
 
 const gone = () => new Refusal(404, listGone);

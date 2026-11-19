@@ -124,7 +124,7 @@ test("a Hiring role in use counts as a usage, and deleting it moves its links to
   const keep = roles[0] as Option;
   await link({ contactId: dana.id, applicationId: application.id, roleId: temp.id });
 
-  expect((await request("GET", `/api/option-lists/hiring-roles/${temp.id}/usages`)).json()).toEqual({ count: 1, clearable: true });
+  expect((await request("GET", `/api/option-lists/hiring-roles/${temp.id}/usages`)).json()).toEqual({ records: 0, links: 1, clearable: true });
   const all: Option[] = (await request("GET", "/api/option-lists/hiring-roles")).json();
   const kept = all.filter((option) => option.id !== temp.id);
 

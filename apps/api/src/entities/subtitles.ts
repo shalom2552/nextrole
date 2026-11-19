@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, type FieldOfKind, type RecordSubtitle, recordIdentity } from "@nextrole/shared";
+import { type EntityRecord, type EntityType, type EntityValues, type FieldOfKind, type RecordSubtitle, recordIdentity } from "@nextrole/shared";
 import { and, asc, inArray } from "drizzle-orm";
 import type { JournalReader } from "../journal/journal.js";
 import { type ListsContext, optionSource } from "../option-lists/parts.js";
@@ -9,9 +9,14 @@ function subtitleText({ field, value }: RecordSubtitle, names: ReadonlyMap<strin
   return typeof value === "string" || typeof value === "number" ? String(value) : null;
 }
 
-export type Subtitles = (db: JournalReader, type: EntityType, records: readonly Pick<EntityRecord, "id" | "values">[]) => Promise<Map<string, string | null>>;
+// Every record's second line as text (`recordIdentity`), with one query for the names when it is an option field. The
+// one path the api names a record's option subtitle by, so a toast, a mention and a relation picker agree.
+export interface Subtitles {
+  of: (db: JournalReader, type: EntityType, records: readonly Pick<EntityRecord, "id" | "values">[]) => Promise<Map<string, string | null>>;
+  // For values not saved yet, as a label written before its write names them.
+  one: (db: JournalReader, type: EntityType, values: EntityValues) => Promise<string | null>;
+}
 
-// Every record's second line as text (`recordIdentity`), with one query for the names when it is an option field.
 export function createSubtitles({ lists }: ListsContext): Subtitles {
   async function optionNames(db: JournalReader, field: FieldOfKind<"singleOption" | "multiOption">, ids: readonly string[]): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
@@ -24,11 +29,22 @@ export function createSubtitles({ lists }: ListsContext): Subtitles {
     return new Map(rows.map((row) => [row.id as string, row.name as string]));
   }
 
-  return async (db, type, records) => {
-    const found = records.map((record) => [record.id, recordIdentity(type, record).subtitle] as const);
-    const field = found.find(([, subtitle]) => subtitle)?.[1]?.field;
-    const picked = found.flatMap(([, subtitle]) => (subtitle ? [subtitle.value].flat() : [])) as string[];
-    const names = field?.kind === "singleOption" || field?.kind === "multiOption" ? await optionNames(db, field, picked) : new Map<string, string>();
-    return new Map(found.map(([id, subtitle]) => [id, subtitle && subtitleText(subtitle, names)]));
+  async function namesFor(db: JournalReader, subtitles: readonly (RecordSubtitle | null)[]): Promise<Map<string, string>> {
+    const field = subtitles.find((subtitle) => subtitle)?.field;
+    if (field?.kind !== "singleOption" && field?.kind !== "multiOption") return new Map();
+    return optionNames(db, field, subtitles.flatMap((subtitle) => (subtitle ? [subtitle.value].flat() : [])) as string[]);
+  }
+
+  return {
+    async of(db, type, records) {
+      const found = records.map((record) => [record.id, recordIdentity(type, record).subtitle] as const);
+      const names = await namesFor(db, found.map(([, subtitle]) => subtitle));
+      return new Map(found.map(([id, subtitle]) => [id, subtitle && subtitleText(subtitle, names)]));
+    },
+
+    async one(db, type, values) {
+      const { subtitle } = recordIdentity(type, { values });
+      return subtitle && subtitleText(subtitle, await namesFor(db, [subtitle]));
+    },
   };
 }

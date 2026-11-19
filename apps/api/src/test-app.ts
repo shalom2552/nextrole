@@ -77,8 +77,6 @@ export async function whileHeld<T>(
   return pending as Promise<T>;
 }
 
-// A built-in list's option by name, added when the list has none, so a test writes a value that picks it (an
-// Application's Role) as a user picks or creates it.
 export async function optionNamed({ app }: TestApp, slug: string, name: string): Promise<string> {
   const options: Option[] = (await app.inject({ method: "GET", url: `/api/option-lists/${slug}` })).json();
   const found = options.find((option) => option.name.toLowerCase() === name.toLowerCase());

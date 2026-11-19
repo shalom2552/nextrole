@@ -23,8 +23,3 @@ export function linkUsersOfLists(declared: readonly LinkDefinition[]): ListUserO
 }
 
 export const listUsersOutsideFields = linkUsersOfLists(links);
-
-// What an option's usage count counts, for its delete dialog: a link holds its role, and no record does.
-export function optionUsers(listSlug: string): { singular: string; plural: string } {
-  return links.some((link) => link.roleList.slug === listSlug) ? { singular: "link", plural: "links" } : { singular: "record", plural: "records" };
-}

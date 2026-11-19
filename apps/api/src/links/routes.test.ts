@@ -95,7 +95,7 @@ test("the role comes from the link's own list, and its edit is labeled by that l
   expect(changed.json().change.label).toMatch(/^Organization kind of “Dana” .*“Acme · Engineer”.* changed/);
   expect((await linksOf("person", dana.id))[0]?.role).toEqual({ id: second.id, name: second.name });
   expect((await request("PATCH", `${url}/${data.id}`, { roleId: "x" })).json().message).toMatch(/^Organization kind\b/);
-  expect((await request("GET", `/api/option-lists/organization-kinds/${second.id}/usages`)).json()).toMatchObject({ count: 1 });
+  expect((await request("GET", `/api/option-lists/organization-kinds/${second.id}/usages`)).json()).toMatchObject({ records: 0, links: 1 });
 });
 
 test("a pair links once, and deleting either side takes the link in an undoable change", async () => {

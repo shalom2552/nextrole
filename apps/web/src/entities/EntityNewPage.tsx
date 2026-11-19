@@ -131,8 +131,8 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
   );
 }
 
-// On a phone Save and Cancel wait at the window's bottom, above the tab bar, or above the keyboard while one is up, so
-// they stay in reach down a long form. A portal, since the page's containers hold fixed boxes to themselves.
+// On a phone Save and Cancel wait at the window's bottom, in the hidden tab bar's place, or above the keyboard while one
+// is up, so they stay in reach down a long form. A portal, since the page's containers hold fixed boxes to themselves.
 function FormBar({ children }: { children: ReactNode }) {
   return (
     <ActionRow data-slot="record-form-bar" className="fixed inset-x-0 z-20 border-t bg-background px-edge py-inset *:flex-1">
@@ -159,7 +159,7 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
     return target && typeof id === "string" ? [{ key: field.key, type: target, id }] : [];
   });
   const records = useEntities(named);
-  const relatedRecord = useRelatedRecord();
+  const toRelated = useRelatedRecord();
 
   const values = emptyEntityValues(type);
   const related: NonNullable<EntityRecord["related"]> = {};
@@ -171,7 +171,7 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
     const record = records[index]?.data;
     if (!record) return;
     values[key] = record.id;
-    related[record.id] = relatedRecord(target, record);
+    related[record.id] = toRelated(target, record);
   });
   return useSameContent({ values, related });
 }

@@ -147,3 +147,14 @@ export function countText(count: number, labels: { singular: string; plural: str
 export function usageText(count: number): string {
   return countText(count, { singular: "record", plural: "records" });
 }
+
+// Records hold an option in a field; a link holds it as its role. One list can serve both (Roles).
+export interface OptionUsers {
+  records: number;
+  links: number;
+}
+
+export function optionUsersText({ records, links }: OptionUsers): string {
+  const named = [records > 0 || links === 0 ? usageText(records) : "", links > 0 ? countText(links, { singular: "link", plural: "links" }) : ""];
+  return named.filter(Boolean).join(" and ");
+}

@@ -358,6 +358,13 @@
       "when": 1795087083141,
       "tag": "0050_application_role_names_cut",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1795089645235,
+      "tag": "0051_application_role_undo_journal",
+      "breakpoints": true
     }
   ]
 }

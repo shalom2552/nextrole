@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CommandItem } from "@/components/ui/command";
 import { inputName } from "../../components/native-input";
 import { PickerSearch } from "../../components/picker/PickerSearch";
-import { matchesName, PickerCheckBox, PickerCommand, PickerEmpty, PickerList, pickerItem } from "../../components/picker/PickerMenu";
+import { matchesName, PickerCheckBox, PickerCommand, PickerEmpty, PickerItemName, PickerList, pickerItem } from "../../components/picker/PickerMenu";
 import { dropFilter, type FilterEditorProps, type FilterUi, filterFor, putFilter, searchPast } from "./filter-change";
 
 // Any of the checked options; each tap applies at once, and unchecking the last one removes the filter.
@@ -33,7 +33,7 @@ function OptionsFilter({ field, filter, context, touch, onChange }: FilterEditor
           return (
             <CommandItem key={option.id} value={option.id} keywords={[option.name]} aria-checked={checked} onSelect={() => toggle(option.id)} className={item}>
               <PickerCheckBox checked={checked} />
-              <span className="min-w-0 truncate">{option.name}</span>
+              <PickerItemName name={option.name} />
             </CommandItem>
           );
         })}

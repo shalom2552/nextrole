@@ -16,7 +16,7 @@ export function MentionView({ node, editor }: NodeViewProps) {
 // leaving the editor, once per mention. A click still opens it.
 function LiveMention({ type, id, label, editable }: { type: EntityType; id: string; label: string; editable: boolean }) {
   const { data } = useEntityList(type);
-  const recordIdentity = useRecordIdentity();
+  const identify = useRecordIdentity();
   const record = data?.find((candidate) => candidate.id === id);
   if (data && !record) {
     return (
@@ -28,7 +28,7 @@ function LiveMention({ type, id, label, editable }: { type: EntityType; id: stri
   return (
     <NodeViewWrapper as="span">
       <Link to={recordPath(type, id)} tabIndex={editable ? -1 : undefined} className="text-primary-ink underline underline-offset-2">
-        @{record ? recordIdentity(type, record).oneLine : label}
+        @{record && identify ? identify(type, record).oneLine : label}
       </Link>
     </NodeViewWrapper>
   );

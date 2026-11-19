@@ -290,6 +290,17 @@ test("an option one record uses is counted in the singular", async () => {
   expect(dialog.textContent).not.toMatch(/1 records|records? use it|those records/);
 });
 
+test("an option records and links both use names each in its delete dialog", async () => {
+  api = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), locations: [] }, { [testPalette[0]?.id as string]: { records: 2, links: 1 } });
+  vi.stubGlobal("fetch", api.fetch);
+  const palette = await openColors();
+
+  fireEvent.click(within(palette).getByRole("button", { name: "Delete Gray" }));
+  const dialog = await screen.findByRole("alertdialog", { name: 'Delete “Gray”?' });
+
+  expect(dialog.textContent).toMatch(/\b2 records and 1 link\b/);
+});
+
 test("deleting an option in use on a list that may be empty can clear it instead", async () => {
   api = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), locations: [] }, { [testPalette[0]?.id as string]: 3 }, true);
   vi.stubGlobal("fetch", api.fetch);

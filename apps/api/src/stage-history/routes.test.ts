@@ -222,7 +222,7 @@ test("deleting a Stage moves the entries to its replacement; one only history us
   const other = await request("POST", "/api/entities/applications", { organization: organization.json().data.id, stage: phoneScreen });
 
   const usages = await request("GET", `/api/option-lists/stages/${phoneScreen}/usages`);
-  expect(usages.json()).toMatchObject({ count: 2 });
+  expect(usages.json()).toMatchObject({ records: 2 });
 
   const save = (replacements: Record<string, string>) =>
     request("PUT", "/api/option-lists/stages", {

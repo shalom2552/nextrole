@@ -75,7 +75,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   const journal = createJournal(database.db, { tables: parts.tables, named: relations.named, lockRank, violations: viewViolations });
   const { references, customFields, userLists } = createFieldStores(parts);
   const stageHistory = createStageHistoryStore({ now, settings: settings.read });
-  const optionLists = parts.optionLists.map((registration) => createOptionListStore(registration, { palette, references, entities: parts.entities }));
+  const optionLists = parts.optionLists.map((registration) => createOptionListStore(registration, { palette, references, entities: parts.entities, linkTables: parts.links.map(({ table }) => table) }));
 
   app.register(settingsRoutes(settings, journal));
   app.register(journalRoutes(journal));

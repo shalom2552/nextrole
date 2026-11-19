@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { defineSettings } from "../settings/settings.js";
 import { defineOptionList, initialOption, type Option, optionGroups } from "./definition.js";
-import { countText, extrasDefaults, nextColor, optionNameTaken, parseOptionListSave, parseOptionName, usageText } from "./parse.js";
+import { countText, extrasDefaults, nextColor, optionNameTaken, optionUsersText, parseOptionListSave, parseOptionName, usageText } from "./parse.js";
 import { stagesList } from "./registry.js";
 
 const stages = defineOptionList({
@@ -168,6 +168,12 @@ test("a new option's extras start at their defaults", () => {
 test("usage is told in records", () => {
   expect(usageText(1)).toBe("1 record");
   expect(usageText(3)).toBe("3 records");
+});
+
+test("an option's users name records and links apart, as a list like Roles has both", () => {
+  expect(optionUsersText({ records: 2, links: 1 })).toBe("2 records and 1 link");
+  expect(optionUsersText({ records: 0, links: 3 })).toBe("3 links");
+  expect(optionUsersText({ records: 1, links: 0 })).toBe("1 record");
 });
 
 test("a count takes the word its number needs, in lower case", () => {

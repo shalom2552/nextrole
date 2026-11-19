@@ -4,6 +4,7 @@ import {
   type OptionListDefinition,
   type OptionListRef,
   type OptionListSave,
+  type OptionUsers,
   optionListDefinition,
   optionLists,
   paletteList,
@@ -78,8 +79,7 @@ export function useSaveOptionList(definition: OptionListDefinition) {
   });
 }
 
-export interface OptionUsages {
-  count: number;
+export interface OptionUsages extends OptionUsers {
   // False when a required field holds the list, so its records must move to another option.
   clearable: boolean;
 }

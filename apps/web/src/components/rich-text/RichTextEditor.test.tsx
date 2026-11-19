@@ -1,4 +1,4 @@
-import { optionLists, type RichTextDoc } from "@nextrole/shared";
+import { applicationType, emptyEntityValues, optionLists, type RichTextDoc } from "@nextrole/shared";
 import type { Editor } from "@tiptap/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
@@ -153,7 +153,11 @@ test("a mention whose record comes back becomes a link again", async () => {
 function renderMentionable(recordId?: string) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
   const records = { organizations: [testRecord(1, { name: "Acme" }), testRecord(2, { name: "Globex" })], contacts: [testRecord(3, { name: "Ada" })] };
-  vi.stubGlobal("fetch", fakeEntitiesApi({ records, fallback: lists.fetch }).fetch);
+  return renderNotes(fakeEntitiesApi({ records, fallback: lists.fetch }).fetch, recordId);
+}
+
+function renderNotes(fetch: (url: string, init?: RequestInit) => Promise<Response>, recordId?: string) {
+  vi.stubGlobal("fetch", fetch);
   const onChange = vi.fn();
   const root = createRootRoute({ component: () => <RichTextEditor label="Notes" recordId={recordId} value={null} onChange={onChange} /> });
   const router = createRouter({ routeTree: root, history: createMemoryHistory() });
@@ -189,6 +193,34 @@ test("typing @ and a name lists matching records and Enter inserts a mention", a
   expect(mention).toMatchObject({ type: "mention", attrs: { id: testId(1), type: "organizations", label: "Acme" } });
   expect(onChange.mock.lastCall?.[0].content[0].content[2]).toEqual({ type: "text", text: " " });
   expect(screen.queryByRole("option")).toBeNull();
+});
+
+test("a mention of an Application waits for the Roles list, so it stores the name with its Role", async () => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const engineer = { id: testId(60), name: "Engineer", position: 0, color: testPalette[0]?.id as string, extras: {} };
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), roles: [engineer] });
+  const application = testRecord(4, { ...emptyEntityValues(applicationType), organization: testId(1), role: engineer.id });
+  const api = fakeEntitiesApi({ records: { organizations: [testRecord(1, { name: "Acme" })], applications: [application] }, fallback: lists.fetch });
+  const { onChange } = renderNotes(async (url, init) => {
+    if (url === "/api/option-lists/roles") await held;
+    return api.fetch(url, init);
+  });
+
+  const textbox = await typeInNotes("@acme");
+  await waitFor(() => expect(api.fetch.mock.calls.some(([url]) => url.startsWith("/api/search?"))).toBe(true));
+  expect(screen.queryByRole("option")).toBeNull();
+  act(() => release());
+  await screen.findByRole("option", { name: /Engineer/ });
+  while (screen.getByRole("option", { name: /Engineer/ }).getAttribute("aria-selected") !== "true") {
+    fireEvent.keyDown(textbox, { key: "ArrowDown" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  fireEvent.keyDown(textbox, { key: "Enter" });
+
+  expect(onChange.mock.lastCall?.[0].content[0].content[0].attrs).toMatchObject({ id: application.id, label: "Acme · Engineer" });
 });
 
 test("a search that fails says so in the list instead of showing nothing", async () => {
