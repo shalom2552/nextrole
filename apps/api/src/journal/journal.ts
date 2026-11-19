@@ -5,6 +5,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import { pgErrorCode, pgErrors } from "../db/errors.js";
 import { type Violations, violationOf } from "../errors.js";
+import { inBatches } from "../db/batches.js";
 import { compareKeys, type LockRank } from "../db/lock-order.js";
 import { changeIdSetting, errorCodes, undoChangeIdSetting, unjournaledSetting } from "./install.js";
 import { changeRows, changes } from "./tables.js";
@@ -27,6 +28,12 @@ export interface Journal {
 }
 
 const retentionHours = 24;
+
+// The journal trigger looks each row an undo writes up among all its change's rows, so a statement's time grows with
+// its rows times the change's size. Keeping that product bounded keeps every statement well inside the statement
+// timeout, however large the change.
+const rowLookupsPerWrite = 1_000_000;
+const rowsPerWrite = (changeRows: number) => Math.max(1, Math.min(1_000, Math.floor(rowLookupsPerWrite / changeRows)));
 
 // Rows the change's rows will name in their `to` states with no foreign key to hold them (relation values in
 // `custom`), by table name. All the rows come at once: the change may also bring back the fields that say which
@@ -120,38 +127,51 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
   const ranks = foreignKeyRanks(tables);
   const rankOf = (row: RowChange) => ranks.get(row.tableName) ?? 0;
 
-  function tableOf(row: RowChange) {
-    const table = tablesByName.get(row.tableName);
+  function tableOf(tableName: string) {
+    const table = tablesByName.get(tableName);
     if (!table) throw new UndoConflict("What it changed is no longer kept.");
-    const stored = getTableConfig(table).columns.filter((column) => !column.generated);
+    const { columns, indexes } = getTableConfig(table);
+    const stored = columns.filter((column) => !column.generated);
     const list = (columns: typeof stored) => sql.join(columns.map((column) => sql.identifier(column.name)), sql`, `);
     return {
-      name: sql.identifier(row.tableName),
+      name: sql.identifier(tableName),
       insertable: list(stored),
       updatable: list(stored.filter((column) => column.generatedIdentity?.type !== "always")),
+      hasUniqueIndex: indexes.some((index) => index.config.unique),
     };
   }
 
-  // Whether the row is still in its `side` state. Locks the row it checks, so no write can land between this check
-  // and the write.
-  async function isStill(tx: JournalTx, row: RowChange, side: Side): Promise<boolean> {
-    const { name } = tableOf(row);
-    if (row[side] === null) {
-      const result = await tx.execute(sql`SELECT 1 FROM ${name} WHERE id = ${row.rowId}`);
-      return result.rows.length === 0;
+  const values = (ids: readonly string[]) => sql.join(ids.map((id) => sql`${id}`), sql`, `);
+  const statesById = (rows: readonly RowChange[], side: Side) => JSON.stringify(Object.fromEntries(rows.map((row) => [row.rowId, row[side]])));
+
+  // Whether the rows are all still in their `side` state. Locks the ones it checks, in id order, so no write can land
+  // between this check and the write.
+  async function areStill(tx: JournalTx, tableName: string, rows: readonly RowChange[], side: Side): Promise<boolean> {
+    const { name } = tableOf(tableName);
+    const gone = rows.filter((row) => row[side] === null);
+    const kept = rows.filter((row) => row[side] !== null);
+    if (gone.length > 0) {
+      const found = await inBatches(
+        gone.map((row) => row.rowId),
+        1,
+        async (batch) => (await tx.execute(sql`SELECT 1 FROM ${name} WHERE id IN (${values(batch)})`)).rows,
+      );
+      if (found.length > 0) return false;
     }
+    if (kept.length === 0) return true;
     const result = await tx.execute<{ same: boolean }>(
-      sql`SELECT current IS NOT DISTINCT FROM jsonb_populate_record(NULL::${name}, ${JSON.stringify(row[side])}::jsonb) AS same
-          FROM ${name} AS current WHERE current.id = ${row.rowId} FOR UPDATE`,
+      sql`SELECT current IS NOT DISTINCT FROM jsonb_populate_record(NULL::${name}, want.state) AS same
+          FROM ${name} AS current JOIN jsonb_each(${statesById(kept, side)}::jsonb) AS want(id, state) ON current.id = want.id::uuid
+          ORDER BY current.id FOR UPDATE OF current`,
     );
-    return result.rows[0]?.same === true;
+    return result.rows.length === kept.length && result.rows.every((row) => row.same === true);
   }
 
   // Locks the change's own rows and what they will point at, all in the lock order every write follows, so an undo
   // never holds a later lock while it waits on an earlier one: a deadlock (503) with the write holding it. What they
   // point at is held with a key share: a foreign key target, or a record a relation value names (no foreign key holds
   // those, so a delete could land meanwhile and the undo would put back a value naming a record that is gone). A row
-  // gone, or changed since, refuses the undo.
+  // gone, or changed since, refuses the undo. Locks next to each other in that order on one table go as one statement.
   async function lockRows(tx: JournalTx, net: readonly RowChange[], to: Side) {
     const own = new Set(net.map((row) => `${row.tableName}:${row.rowId}`));
     const held = new Map<string, { tableName: string; column: string; id: string }>();
@@ -182,39 +202,101 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
       ...[...held.values()].map((target) => ({ ...target, rank: lockRank(target.tableName, true), row: undefined })),
       ...net.map((row) => ({ tableName: row.tableName, column: "id", id: row.rowId, rank: lockRank(row.tableName, false), row })),
     ].toSorted((a, b) => a.rank - b.rank || compareKeys(a.tableName, b.tableName) || compareKeys(a.id, b.id));
-    for (const { tableName, column, id, row } of locks) {
+    const runs: (typeof locks)[] = [];
+    for (const lock of locks) {
+      const last = runs.at(-1)?.[0];
+      if (last && last.tableName === lock.tableName && last.column === lock.column && !last.row === !lock.row) runs.at(-1)?.push(lock);
+      else runs.push([lock]);
+    }
+    for (const run of runs) {
+      const [{ tableName, column, row }] = run as [(typeof locks)[number]];
       if (row) {
-        if (!(await isStill(tx, row, opposite[to]))) throw new UndoConflict("Something it changed was changed again since.");
+        const rows = run.map((lock) => lock.row as RowChange);
+        if (!(await areStill(tx, tableName, rows, opposite[to]))) throw new UndoConflict("Something it changed was changed again since.");
         continue;
       }
-      const found = await tx.execute(sql`SELECT 1 FROM ${sql.identifier(tableName)} WHERE ${sql.identifier(column)} = ${id} FOR KEY SHARE`);
-      if (found.rows.length === 0) throw new UndoConflict("Something it points at was deleted since.");
+      const target = sql.identifier(column);
+      const found = await inBatches(
+        run.map((lock) => lock.id),
+        1,
+        async (batch) =>
+          (await tx.execute(sql`SELECT 1 FROM ${sql.identifier(tableName)} WHERE ${target} IN (${values(batch)}) ORDER BY ${target} FOR KEY SHARE`)).rows,
+      );
+      if (found.length !== run.length) throw new UndoConflict("Something it points at was deleted since.");
     }
   }
 
-  // Writes each row to its `to` state. Inserts parents before children and deletes children before parents, so every
-  // foreign key holds after each statement whatever order Postgres journaled a cascade in.
+  // Each table's rows stay in journal order: a table with a unique index updates them in that order.
+  function byTable(rows: readonly RowChange[]): RowChange[][] {
+    const groups = new Map<string, RowChange[]>();
+    for (const row of rows) {
+      const group = groups.get(row.tableName);
+      if (group) group.push(row);
+      else groups.set(row.tableName, [row]);
+    }
+    return [...groups.values()];
+  }
+
+  // Groups of one foreign key rank, in rank order, each split by table: tables of one rank do not reference each other.
+  function byRankAndTable(rows: readonly RowChange[], descending: boolean): RowChange[][] {
+    const ranked = new Map<number, RowChange[]>();
+    for (const row of rows) {
+      const group = ranked.get(rankOf(row));
+      if (group) group.push(row);
+      else ranked.set(rankOf(row), [row]);
+    }
+    return [...ranked.keys()].toSorted((a, b) => (descending ? b - a : a - b)).flatMap((rank) => byTable(ranked.get(rank) ?? []));
+  }
+
+  // Writes each row to its `to` state, one statement per table and foreign key rank. Inserts parents before children
+  // and deletes children before parents, so every foreign key holds after each statement whatever order Postgres
+  // journaled a cascade in. A table with a unique index updates row by row in journal order: one statement checks
+  // uniqueness in the order it scans, so a swap of names could pass or fail differently.
   async function writeRows(tx: JournalTx, net: readonly RowChange[], to: Side) {
     const from = opposite[to];
     const inserted = net.filter((row) => row[to] !== null && row[from] === null);
     const updated = net.filter((row) => row[to] !== null && row[from] !== null);
     const deleted = net.filter((row) => row[to] === null && row[from] !== null);
+    const most = rowsPerWrite(net.length);
 
-    for (const row of inserted.toSorted((a, b) => rankOf(a) - rankOf(b))) {
-      const { name, insertable } = tableOf(row);
-      await tx.execute(
-        sql`INSERT INTO ${name} (${insertable}) OVERRIDING SYSTEM VALUE SELECT ${insertable} FROM jsonb_populate_record(NULL::${name}, ${JSON.stringify(row[to])}::jsonb)`,
+    for (const rows of byRankAndTable(inserted, false)) {
+      const { name, insertable } = tableOf((rows[0] as RowChange).tableName);
+      const states = rows.map((row) => row[to]);
+      await inBatches(
+        states,
+        1,
+        async (batch) => {
+          await tx.execute(
+            sql`INSERT INTO ${name} (${insertable}) OVERRIDING SYSTEM VALUE SELECT ${insertable} FROM jsonb_populate_recordset(NULL::${name}, ${JSON.stringify(batch)}::jsonb)`,
+          );
+        },
+        most,
       );
     }
-    for (const row of updated) {
-      const { name, updatable } = tableOf(row);
-      await tx.execute(
-        sql`UPDATE ${name} SET (${updatable}) = (SELECT ${updatable} FROM jsonb_populate_record(NULL::${name}, ${JSON.stringify(row[to])}::jsonb)) WHERE id = ${row.rowId}`,
+    for (const rows of byTable(updated)) {
+      const { name, updatable, hasUniqueIndex } = tableOf((rows[0] as RowChange).tableName);
+      await inBatches(
+        rows,
+        1,
+        async (batch) => {
+          await tx.execute(
+            sql`UPDATE ${name} AS current SET (${updatable}) = (SELECT ${updatable} FROM jsonb_populate_record(NULL::${name}, want.state))
+                FROM jsonb_each(${statesById(batch, to)}::jsonb) AS want(id, state) WHERE current.id = want.id::uuid`,
+          );
+        },
+        hasUniqueIndex ? 1 : most,
       );
     }
-    for (const row of deleted.toReversed().toSorted((a, b) => rankOf(b) - rankOf(a))) {
-      const { name } = tableOf(row);
-      await tx.execute(sql`DELETE FROM ${name} WHERE id = ${row.rowId}`);
+    for (const rows of byRankAndTable(deleted.toReversed(), true)) {
+      const { name } = tableOf((rows[0] as RowChange).tableName);
+      await inBatches(
+        rows.map((row) => row.rowId),
+        1,
+        async (batch) => {
+          await tx.execute(sql`DELETE FROM ${name} WHERE id IN (${values(batch)})`);
+        },
+        most,
+      );
     }
   }
 

@@ -15,10 +15,9 @@ import {
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
-import { compareKeys } from "../db/lock-order.js";
 import type { Journal, JournalReader, JournalTx } from "../journal/journal.js";
 import { apiOptionListParts, optionSource } from "../option-lists/parts.js";
-import { type EntityStore, FieldGone, noSuchRecord, RecordGone } from "./store.js";
+import { type EntityStore, FieldGone, noSuchRecord } from "./store.js";
 
 interface TypeParams {
   slug: string;
@@ -43,10 +42,10 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return store;
   }
 
-  async function findRecord(params: RecordParams, reply: FastifyReply) {
+  async function findRecord(params: RecordParams, reply: FastifyReply, type?: ResolvedEntityType) {
     const store = find(params.slug, reply);
     if (!store) return undefined;
-    const record = isUuid(params.id) ? await store.get(db, params.id) : undefined;
+    const record = isUuid(params.id) ? await store.get(db, params.id, type) : undefined;
     if (!record) {
       reply.code(404).send({ message: noSuchRecord(store.type) });
       return undefined;
@@ -98,8 +97,8 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
   }
 
   // A record's title may be another record's (a relation), so the label reads it before the write.
-  async function create(store: EntityStore, values: EntityValues, how: "added" | "duplicated" = "added") {
-    return journal.record(await label(how, store, await store.describe(db, values)), (tx) => store.create(tx, values));
+  async function create(store: EntityStore, type: ResolvedEntityType, values: EntityValues, how: "added" | "duplicated" = "added") {
+    return journal.record(await label(how, store, await store.describe(db, values, type)), (tx) => store.create(tx, values));
   }
 
   return async (app: FastifyInstance) => {
@@ -115,11 +114,11 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       if (namesGoneField(type, request.body)) throw new FieldGone();
       const parsed = parseEntityValues(type, request.body, "create");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      return create(store, parsed.value);
+      return create(store, type, parsed.value);
     });
 
     // The same values on several records, as one change. A record deleted since is skipped; any other refusal writes
-    // nothing. Rows of one table lock in id order.
+    // nothing.
     app.patch<{ Params: TypeParams }>("/api/entities/:slug", async (request, reply) => {
       const store = find(request.params.slug, reply);
       if (!store) return reply;
@@ -133,17 +132,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const values = parsed.value;
       return journal.record(
         (tx, written: EntityRecord[]) => setLabel(tx, type, store, values, written),
-        async (tx) => {
-          const written: EntityRecord[] = [];
-          for (const id of ids.value.toSorted(compareKeys)) {
-            try {
-              written.push(await store.update(tx, id, values));
-            } catch (error) {
-              if (!(error instanceof RecordGone)) throw error;
-            }
-          }
-          return written;
-        },
+        (tx) => store.updateMany(tx, ids.value, values),
       );
     });
 
@@ -181,15 +170,15 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     });
 
     app.patch<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request, reply) => {
-      const found = await findRecord(request.params, reply);
-      if (!found) return reply;
+      const type = await bySlug.get(request.params.slug)?.resolve(db);
+      const found = await findRecord(request.params, reply, type);
+      if (!found || !type) return reply;
       const { store, record } = found;
-      const type = await store.resolve(db);
       if (namesGoneField(type, request.body)) throw new FieldGone();
       const parsed = parseEntityValues(type, request.body, "update");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       const values = parsed.value;
-      const next = await store.describe(db, { ...record.values, ...values });
+      const next = await store.describe(db, { ...record.values, ...values }, type);
       return journal.record(await editLabel(type, store, record, next, Object.keys(values)), (tx) => store.update(tx, record.id, values));
     });
 
@@ -217,7 +206,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const type = await store.resolve(db);
       const parsed = parseEntityValues(type, duplicateValues(type, record.values), "create");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      return create(store, parsed.value, "duplicated");
+      return create(store, type, parsed.value, "duplicated");
     });
   };
 }

@@ -1,6 +1,7 @@
 import {
   applicationStageField,
   applicationType,
+  type EntityRecord,
   type FieldsResult,
   parseStageHistoryEntry,
   type Settings,
@@ -9,10 +10,11 @@ import {
   type StageHistoryPatch,
   stagesList,
 } from "@nextrole/shared";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { apiEntityParts, applicationStageHistory as history } from "../entities/parts.js";
 import { type AfterWrite, noSuchRecord, OptionGone, RecordGone } from "../entities/store.js";
-import { updateChanged } from "../db/update.js";
+import { inBatches, rowParameters } from "../db/batches.js";
+import { updateChanged, updateChangedMany } from "../db/update.js";
 import { Refusal } from "../errors.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { apiOptionListParts, holdOptions } from "../option-lists/parts.js";
@@ -76,24 +78,46 @@ export function createStageHistoryStore({ now, settings }: StoreContext): StageH
     return (await rows(db, applicationId)).map(toEntry);
   }
 
-  async function start(tx: JournalTx, applicationId: string, stageId: string) {
-    await tx.insert(history).values({ applicationId, stageId, enteredAt: now() });
-  }
-
   // A change soon after the last one corrects it: the last entry takes the new Stage and keeps its time, so the window
-  // does not slide; or goes, when the change returns to the Stage before it.
-  async function follow(tx: JournalTx, applicationId: string, stageId: string) {
-    const [last, previous] = await lockRows(tx, applicationId);
-    if (last?.stageId === stageId) return;
-    const at = now();
-    const grace = (await settings(tx)).stageGraceMinutes * 60_000;
-    if (!last || grace === 0 || at.getTime() - last.enteredAt.getTime() >= grace) {
-      await tx.insert(history).values({ applicationId, stageId, enteredAt: at });
-    } else if (previous?.stageId === stageId) {
-      await tx.delete(history).where(eq(history.id, last.id));
-    } else {
-      await updateChanged(tx, history, last.id, { stageId });
+  // does not slide; or goes, when the change returns to the Stage before it. Several Applications at once lock all
+  // their entries in id order, then write.
+  async function follow(tx: JournalTx, records: readonly EntityRecord[]) {
+    const ids = records.map((record) => record.id);
+    // Not in batches: their entries lock in id order across all of them, and a write names at most `bulkLimit` records.
+    await tx.select({ id: history.id }).from(history).where(inArray(history.applicationId, ids)).orderBy(asc(history.id)).for("update");
+    const byApplication = new Map<string, Row[]>();
+    for (const row of await inBatches(ids, 1, (batch) =>
+      tx
+        .select()
+        .from(history)
+        .where(inArray(history.applicationId, batch))
+        .orderBy(...newestFirst),
+    )) {
+      const entries = byApplication.get(row.applicationId);
+      if (entries) entries.push(row);
+      else byApplication.set(row.applicationId, [row]);
     }
+    const at = now();
+    let grace: number | undefined;
+    const added: (typeof history.$inferInsert)[] = [];
+    const removed: string[] = [];
+    const moved = new Map<string, string[]>();
+    for (const { id, values } of records) {
+      const stageId = values[stageKey] as string;
+      const [last, previous] = byApplication.get(id) ?? [];
+      if (last?.stageId === stageId) continue;
+      grace ??= (await settings(tx)).stageGraceMinutes * 60_000;
+      if (!last || grace === 0 || at.getTime() - last.enteredAt.getTime() >= grace) added.push({ applicationId: id, stageId, enteredAt: at });
+      else if (previous?.stageId === stageId) removed.push(last.id);
+      else moved.set(stageId, [...(moved.get(stageId) ?? []), last.id]);
+    }
+    await inBatches(added, rowParameters(history), async (batch) => {
+      await tx.insert(history).values(batch);
+    });
+    await inBatches(removed, 1, async (batch) => {
+      await tx.delete(history).where(inArray(history.id, batch));
+    });
+    for (const [stageId, entries] of moved) await updateChangedMany(tx, history, entries, { stageId });
   }
 
   // Every Stage, not only those the write names: which entry ends up newest, and so the Stage the Application takes,
@@ -124,9 +148,13 @@ export function createStageHistoryStore({ now, settings }: StoreContext): StageH
 
     list,
 
-    async afterWrite(tx, record, values, mode) {
-      if (mode === "create") await start(tx, record.id, record.values[stageKey] as string);
-      else if (Object.hasOwn(values, stageKey)) await follow(tx, record.id, record.values[stageKey] as string);
+    async afterWrite(tx, records, values, mode) {
+      if (mode === "create") {
+        const enteredAt = now();
+        await inBatches(records, rowParameters(history), async (batch) => {
+          await tx.insert(history).values(batch.map((record) => ({ applicationId: record.id, stageId: record.values[stageKey] as string, enteredAt })));
+        });
+      } else if (Object.hasOwn(values, stageKey)) await follow(tx, records);
     },
 
     add: (tx, applicationId, draft) =>

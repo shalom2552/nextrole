@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { bulkLimit, type EntityRecord, type Option, type StageHistoryEntry } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { contacts, customFieldDefinitions, organizations, settings } from "../db/schema.js";
+import { contacts, customFieldDefinitions, mentions, organizations, settings } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
@@ -151,6 +151,31 @@ test("a record deleted since is skipped, and a set where every record is gone wr
   expect(none.statusCode, none.body).toBe(200);
   expect(none.json()).toEqual({ data: [], change: null });
 });
+
+// 500 records x 33 mentions x 4 values per row is past Postgres's 65,535 parameters in one statement. Its undo works
+// but takes most of a minute (the journal trigger looks up each row among the change's 16,500), so it is left out.
+test("a set on the most records whose notes name many records writes them all", async () => {
+  const [targets, records] = await withoutJournal(testApp.database.db, async (tx) => [
+    await tx
+      .insert(organizations)
+      .values(Array.from({ length: 33 }, (_, index) => ({ name: `Target ${index}` })))
+      .returning({ id: organizations.id }),
+    await tx
+      .insert(contacts)
+      .values(Array.from({ length: bulkLimit }, (_, index) => ({ name: `Contact ${index}` })))
+      .returning({ id: contacts.id }),
+  ]);
+  const notes = {
+    type: "doc",
+    content: [{ type: "paragraph", content: targets.map(({ id }) => ({ type: "mention", attrs: { type: "organizations", id, label: "x" } })) }],
+  };
+
+  const response = await request("PATCH", "/api/entities/contacts", { ids: records.map(({ id }) => id), values: { notes } });
+
+  expect(response.statusCode, response.body).toBe(200);
+  const mentionCount = async () => (await testApp.database.db.select({ id: mentions.id }).from(mentions)).length;
+  expect(await mentionCount()).toBe(33 * bulkLimit);
+}, 30_000);
 
 test("an option deleted since refuses the whole set and writes nothing", async () => {
   const acme = await organization("Acme", { kind: named(kinds, "Employer") });

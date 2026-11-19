@@ -26,8 +26,9 @@ import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import { merged } from "../custom-fields/values-sql.js";
 import type { References } from "../db/references.js";
-import { inIdOrder } from "../db/lock-order.js";
-import { updateChanged } from "../db/update.js";
+import { inBatches, rowParameters } from "../db/batches.js";
+import { compareKeys, inIdOrder } from "../db/lock-order.js";
+import { updateChangedMany } from "../db/update.js";
 import { Refusal } from "../errors.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
 import { mentions } from "../mentions/table.js";
@@ -71,17 +72,19 @@ export interface EntityStore {
   // The type with its custom fields as saved now; read per request, since an undo can change them at any time.
   resolve: (db: JournalReader) => Promise<ResolvedEntityType>;
   list: (db: JournalDb) => Promise<EntityRecord[]>;
-  get: (db: JournalReader, id: string) => Promise<EntityRecord | undefined>;
+  get: (db: JournalReader, id: string, type?: ResolvedEntityType) => Promise<EntityRecord | undefined>;
   getMany: (db: JournalReader, ids: readonly string[]) => Promise<EntityRecord[]>;
   // As relation values name them, by id, without reading the whole records; a missing id is left out.
   related: (db: JournalReader, ids: readonly string[]) => Promise<Map<string, RelatedRecord>>;
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
+  // The same values on several records, in id order; a record gone is left out.
+  updateMany: (tx: JournalTx, ids: readonly string[], values: EntityValues) => Promise<EntityRecord[]>;
   remove: (tx: JournalTx, ids: readonly string[]) => Promise<string[]>;
   // What deleting them does to other records; their own option links, and records of the set, do not count.
   references: (db: JournalDb, ids: readonly string[]) => Promise<EntityReferences>;
   // The values with `related` naming the records their relation values point at, for a label written before the write.
-  describe: (db: JournalReader, values: EntityValues) => Promise<Pick<EntityRecord, "values" | "related">>;
+  describe: (db: JournalReader, values: EntityValues, type?: ResolvedEntityType) => Promise<Pick<EntityRecord, "values" | "related">>;
   oneLine: (db: JournalReader, record: Pick<EntityRecord, "values" | "related">) => Promise<string>;
 }
 
@@ -94,11 +97,13 @@ interface CustomValues {
   set: Row;
   cleared: string[];
   targets: RelationTargets[];
+  // The type's custom fields as locked, so reading the records back does not read them again.
+  fields: readonly ResolvedField[];
 }
 
 // Runs in the write's transaction after every create and update, however the write was reached, so what a type keeps
 // in step with its records (an Application's Stage history) cannot be skipped.
-export type AfterWrite = (tx: JournalTx, record: EntityRecord, values: EntityValues, mode: EntityWriteMode) => Promise<void>;
+export type AfterWrite = (tx: JournalTx, records: readonly EntityRecord[], values: EntityValues, mode: EntityWriteMode) => Promise<void>;
 
 // `references` leaves out the dependents' foreign keys: those records are deleted with this one, not changed.
 interface StoreContext extends ListsContext {
@@ -165,8 +170,8 @@ export function createEntityStore(
     };
   }
 
-  async function toRecords(db: JournalReader, rows: Row[]): Promise<EntityRecord[]> {
-    const custom = customOf(await resolve(db));
+  async function toRecords(db: JournalReader, rows: Row[], fields?: readonly ResolvedField[]): Promise<EntityRecord[]> {
+    const custom = fields ?? customOf(await resolve(db));
     const links = await readLinks(
       db,
       rows.map((row) => row.id as string),
@@ -254,7 +259,7 @@ export function createEntityStore(
       }
       await holdPicked(tx, field, parsed.value);
     }
-    return { set, cleared, targets };
+    return { set, cleared, targets, fields };
   }
 
   // Everything the write holds before its own row, in the lock order: fields, options, then the records relation
@@ -302,46 +307,104 @@ export function createEntityStore(
     );
   }
 
-  // True when a link was added or removed.
-  async function writeLinks(tx: JournalTx, id: string, values: EntityValues): Promise<boolean> {
-    let changed = false;
+  // The records whose links were added or removed. Link rows of several records go in id order.
+  async function writeLinks(tx: JournalTx, ids: readonly string[], values: EntityValues): Promise<Set<string>> {
+    const changed = new Set<string>();
     for (const field of linkFields) {
       if (!Object.hasOwn(values, field.key)) continue;
       const link = linkTable(field);
       const next = values[field.key] as string[];
-      const current = (await tx.select({ optionId: link.optionId }).from(link).where(eq(link.recordId, id))).map((row) => row.optionId);
-      const removed = current.filter((optionId) => !next.includes(optionId));
-      const added = next.filter((optionId) => !current.includes(optionId));
-      if (removed.length > 0) await tx.delete(link).where(and(eq(link.recordId, id), inArray(link.optionId, removed)));
-      if (added.length > 0) await tx.insert(link).values(added.map((optionId) => ({ recordId: id, optionId })));
-      changed ||= removed.length > 0 || added.length > 0;
+      const current = await inBatches(ids, 1, (batch) =>
+        tx.select({ id: link.id, recordId: link.recordId, optionId: link.optionId }).from(link).where(inArray(link.recordId, batch)),
+      );
+      const removed = current.filter((row) => !next.includes(row.optionId));
+      const added = ids.flatMap((recordId) =>
+        next.filter((optionId) => !current.some((row) => row.recordId === recordId && row.optionId === optionId)).map((optionId) => ({ recordId, optionId })),
+      );
+      await inBatches(
+        removed.map((row) => row.id).toSorted(compareKeys),
+        1,
+        async (batch) => {
+          await tx.delete(link).where(inIdOrder(link, inArray(link.id, batch), "update"));
+        },
+      );
+      await inBatches(added, rowParameters(link), async (batch) => {
+        await tx.insert(link).values(batch);
+      });
+      for (const { recordId } of [...removed, ...added]) changed.add(recordId);
     }
     return changed;
   }
 
-  async function writeMentions(tx: JournalTx, id: string, record: EntityRecord, values: EntityValues) {
+  async function writeMentions(tx: JournalTx, records: readonly EntityRecord[], values: EntityValues) {
     if (!richTextFields.some((field) => Object.hasOwn(values, field.key))) return;
-    const next = new Map<string, { type: string; id: string }>();
-    for (const field of richTextFields) {
-      const doc = record.values[field.key] as RichTextDoc | null;
-      if (doc) for (const target of mentionTargets(doc)) if (target.id !== id && isUuid(target.id)) next.set(target.id, target);
+    const current = await inBatches(
+      records.map((record) => record.id),
+      1,
+      (batch) => tx.select({ id: mentions.id, fromId: mentions.fromId, toId: mentions.toId }).from(mentions).where(inArray(mentions.fromId, batch)),
+    );
+    const removed: string[] = [];
+    const added: (typeof mentions.$inferInsert)[] = [];
+    for (const { id, values: written } of records) {
+      const next = new Map<string, { type: string; id: string }>();
+      for (const field of richTextFields) {
+        const doc = written[field.key] as RichTextDoc | null;
+        if (doc) for (const target of mentionTargets(doc)) if (target.id !== id && isUuid(target.id)) next.set(target.id, target);
+      }
+      const own = current.filter((row) => row.fromId === id);
+      removed.push(...own.filter((row) => !next.has(row.toId)).map((row) => row.id));
+      for (const target of next.values()) {
+        if (!own.some((row) => row.toId === target.id)) added.push({ fromType: type.slug, fromId: id, toType: target.type, toId: target.id });
+      }
     }
-    const current = (await tx.select({ toId: mentions.toId }).from(mentions).where(eq(mentions.fromId, id))).map((row) => row.toId);
-    const removed = current.filter((toId) => !next.has(toId));
-    const added = [...next.values()].filter((target) => !current.includes(target.id));
-    if (removed.length > 0) await tx.delete(mentions).where(and(eq(mentions.fromId, id), inArray(mentions.toId, removed)));
-    if (added.length > 0) await tx.insert(mentions).values(added.map((target) => ({ fromType: type.slug, fromId: id, toType: target.type, toId: target.id })));
+    await inBatches(removed.toSorted(compareKeys), 1, async (batch) => {
+      await tx.delete(mentions).where(inIdOrder(mentions, inArray(mentions.id, batch), "update"));
+    });
+    await inBatches(added, rowParameters(mentions), async (batch) => {
+      await tx.insert(mentions).values(batch);
+    });
   }
 
-  async function get(db: JournalReader, id: string): Promise<EntityRecord | undefined> {
+  async function get(db: JournalReader, id: string, resolved?: ResolvedEntityType): Promise<EntityRecord | undefined> {
     const rows = (await db.select().from(table).where(eq(table.id, id))) as Row[];
-    return (await toRecords(db, rows))[0];
+    return (await toRecords(db, rows, resolved && customOf(resolved)))[0];
   }
 
-  async function mustGet(db: JournalReader, id: string): Promise<EntityRecord> {
-    const record = await get(db, id);
-    if (!record) throw new Error(`${type.slug} ${id} vanished during a write`);
-    return record;
+  // In the order of `ids`, which a write has locked, so none can be missing.
+  async function mustGetMany(db: JournalReader, ids: readonly string[], fields?: readonly ResolvedField[]): Promise<EntityRecord[]> {
+    const rows = (await inBatches(ids, 1, (batch) => db.select().from(table).where(inArray(table.id, batch)))) as Row[];
+    const byId = new Map((await toRecords(db, rows, fields)).map((record) => [record.id, record]));
+    return ids.map((id) => {
+      const record = byId.get(id);
+      if (!record) throw new Error(`${type.slug} ${id} vanished during a write`);
+      return record;
+    });
+  }
+
+  // Everything the write holds is held once for all the records, then their own rows in id order, then their links.
+  async function updateMany(tx: JournalTx, ids: readonly string[], values: EntityValues): Promise<EntityRecord[]> {
+    const custom = await holdBeforeRow(tx, values);
+    const sorted = [...new Set(ids)].toSorted(compareKeys);
+    const written = new Set(await updateChangedMany(tx, table, sorted, { ...columnValues(values), ...(custom && { custom: merged(custom.set, custom.cleared) }) }));
+    const unwritten = sorted.filter((id) => !written.has(id));
+    const unchanged = new Set(
+      (
+        await inBatches(unwritten, 1, (batch) => tx.select({ id: table.id }).from(table).where(inArray(table.id, batch)).orderBy(asc(table.id)).for("no key update"))
+      ).map((row) => row.id as string),
+    );
+    const held = sorted.filter((id) => written.has(id) || unchanged.has(id));
+    if (held.length === 0) return [];
+    const linked = [...(await writeLinks(tx, held, values))].filter((id) => !written.has(id));
+    await inBatches(linked, 1, async (batch) => {
+      await tx
+        .update(table)
+        .set({ updatedAt: sql`now()` } as never)
+        .where(inIdOrder(table, inArray(table.id, batch)));
+    });
+    const records = await mustGetMany(tx, held, custom?.fields);
+    await writeMentions(tx, records, values);
+    await afterWrite?.(tx, records, values, "update");
+    return records;
   }
 
   return {
@@ -373,26 +436,20 @@ export function createEntityStore(
         .values({ ...columnValues(values), ...(custom && { custom: custom.set }) } as never)
         .returning()) as Row[];
       const id = (row as Row).id as string;
-      await writeLinks(tx, id, values);
-      const record = await mustGet(tx, id);
-      await writeMentions(tx, id, record, values);
-      await afterWrite?.(tx, record, values, "create");
-      return record;
+      await writeLinks(tx, [id], values);
+      const records = await mustGetMany(tx, [id], custom?.fields);
+      await writeMentions(tx, records, values);
+      await afterWrite?.(tx, records, values, "create");
+      return records[0] as EntityRecord;
     },
 
     async update(tx, id, values) {
-      const custom = await holdBeforeRow(tx, values);
-      const written = await updateChanged(tx, table, id, { ...columnValues(values), ...(custom && { custom: merged(custom.set, custom.cleared) }) });
-      if (!written) {
-        const [found] = await tx.select({ id: table.id }).from(table).where(eq(table.id, id)).for("no key update");
-        if (!found) throw new RecordGone(noSuchRecord(type));
-      }
-      if ((await writeLinks(tx, id, values)) && !written) await tx.update(table).set({ updatedAt: sql`now()` } as never).where(eq(table.id, id));
-      const record = await mustGet(tx, id);
-      await writeMentions(tx, id, record, values);
-      await afterWrite?.(tx, record, values, "update");
+      const [record] = await updateMany(tx, [id], values);
+      if (!record) throw new RecordGone(noSuchRecord(type));
       return record;
     },
+
+    updateMany,
 
     async remove(tx, ids) {
       if (ids.length === 0) return [];
@@ -432,9 +489,9 @@ export function createEntityStore(
       return { removedFrom: (await references.count(db, table, ids)) + (await relations.count(db, type.slug as EntitySlug, ids, going)), deleted };
     },
 
-    async describe(db, values) {
+    async describe(db, values, resolved) {
       const record: EntityRecord = { id: "", createdAt: "", updatedAt: "", values: { ...values } };
-      await attachRelated(db, [record], customOf(await resolve(db)));
+      await attachRelated(db, [record], customOf(resolved ?? (await resolve(db))));
       return { values: { ...values }, ...(record.related && { related: record.related }) };
     },
 

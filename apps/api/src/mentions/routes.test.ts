@@ -110,6 +110,22 @@ test("update adds and removes mentions by diff", async () => {
   expect(await titles(globex.id)).toEqual([]);
 });
 
+test("setting notes on several records diffs each record's mentions, and one undo puts them back", async () => {
+  const acme = await create("organizations", { name: "Acme" });
+  const globex = await create("organizations", { name: "Globex" });
+  const dana = await create("contacts", { name: "Dana", notes: notes(acme) });
+  const eli = await create("contacts", { name: "Eli", notes: notes(globex) });
+
+  const response = await request("PATCH", "/api/entities/contacts", { ids: [dana.id, eli.id], values: { notes: notes(acme) } });
+
+  expect(response.statusCode, response.body).toBe(200);
+  expect(await titles(acme.id)).toEqual(["Dana", "Eli"]);
+  expect(await titles(globex.id)).toEqual([]);
+  expect((await request("POST", "/api/changes/undo-latest", {})).statusCode).toBe(200);
+  expect(await titles(acme.id)).toEqual(["Dana"]);
+  expect(await titles(globex.id)).toEqual(["Eli"]);
+});
+
 test("a record mentioning itself is skipped", async () => {
   const acme = await create("organizations", { name: "Acme" });
   await request("PATCH", `/api/entities/organizations/${acme.id}`, { notes: notes(acme) });
