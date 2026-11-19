@@ -10,7 +10,7 @@ export const organizationType = defineEntityType({
     { key: "name", label: records.fields.name, kind: "text" },
     { key: "kind", label: terms.kind.title.one, kind: "singleOption", list: "organization-kinds" },
     { key: "location", label: terms.location.title.one, kind: "singleOption", list: "locations" },
-    { key: "notes", label: terms.about.title, kind: "richText", placeholder: records.fields.notePlaceholder },
+    { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["name", "location", "notes"],
   recordPage: { facts: ["kind", "location"], notes: "notes" },

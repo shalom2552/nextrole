@@ -81,7 +81,7 @@ test("a deleted or renamed starter field stays as the user left it after a resta
   const { database } = await freshApp();
   const [industry, size] = await fields("organizations");
   const lists = await request<UserOptionList[]>("GET", "/api/option-lists");
-  const industries = lists.find((list) => list.title === "Industries")?.id as string;
+  const industries = lists.find((list) => list.title === copy.starter.lists.industries.title)?.id as string;
   await request("DELETE", `/api/custom-fields/${industry?.id}`);
   await request("DELETE", `/api/option-lists/${industries}`);
   await request("PATCH", `/api/custom-fields/${size?.id}`, { label: "Headcount", kind: "text" });
@@ -183,8 +183,8 @@ test("a starter field declared after a database's first start installs once ther
   await database.migrate();
   await database.migrate();
 
-  const others = declaredLabels("organizations").filter((label) => label !== "Careers page");
-  expect(await labels("organizations")).toEqual([...others, "Careers page"]);
+  const others = declaredLabels("organizations").filter((label) => label !== copy.starter.fields.careers);
+  expect(await labels("organizations")).toEqual([...others, copy.starter.fields.careers]);
 });
 
 test("the install record is not journaled, so no undo can bring back a deleted starter field", async () => {

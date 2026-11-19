@@ -11,7 +11,7 @@ export const contactType = defineEntityType({
     { key: "kind", label: terms.kind.title.one, kind: "singleOption", list: "contact-kinds" },
     { key: "email", label: records.fields.email, kind: "email" },
     { key: "phone", label: records.fields.phone, kind: "phone" },
-    { key: "notes", label: terms.about.title, kind: "richText", placeholder: records.fields.notePlaceholder },
+    { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["name", "email", "phone", "notes"],
   recordPage: { facts: ["kind"], notes: "notes" },

@@ -15,8 +15,7 @@ import { copy } from "./index.js";
 const strict: Record<"hardCoded" | "testLiterals" | "catalogStyle", boolean | string[]> = {
   hardCoded: [],
   testLiterals: [],
-  // starter.ts waits for the default data migration, which rewrites its names.
-  catalogStyle: ["app", "changes", "common", "fields", "format", "index", "lists", "option-lists", "records", "server", "terms"].map((f) => `packages/shared/src/copy/${f}.ts`),
+  catalogStyle: true,
 };
 
 // Hard-coded text that stays, each with its reason.

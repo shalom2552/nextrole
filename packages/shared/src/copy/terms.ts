@@ -18,8 +18,6 @@ export interface Term {
   readonly sentence: string;
 }
 
-const notes = { title: "Notes", sentence: "notes" } as const;
-
 export const terms = {
   application: { title: { one: "Application", many: "Applications" }, sentence: { one: "application", many: "applications" } },
   organization: { title: { one: "Organization", many: "Organizations" }, sentence: { one: "organization", many: "organizations" } },
@@ -50,10 +48,7 @@ export const terms = {
 
   // The built-in Kind field of Organizations and Contacts.
   kind: { title: { one: "Kind", many: "Kinds" }, sentence: { one: "kind", many: "kinds" } },
-  // A record's rich-text notes field, on every record type. `about` is retired: it was the name on Organizations and
-  // Contacts, and points at `notes` until its uses move.
-  about: notes,
-  notes,
+  notes: { title: "Notes", sentence: "notes" },
   link: { title: { one: "Link", many: "Links" }, sentence: { one: "link", many: "links" } },
   mention: { title: { one: "Mention", many: "Mentions" }, sentence: { one: "mention", many: "mentions" } },
 

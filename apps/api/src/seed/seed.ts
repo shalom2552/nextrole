@@ -46,7 +46,7 @@ const pick = (map: Map<string, string>, name: string): string => {
 
 const organizationKindNames = ["Employer", "Agency", "Startup", "Community", "Course"];
 const locationNames = ["New York", "Toronto", "Amsterdam", "Berlin", "London", "Remote"];
-const contactKindNames =["Friend", "Recruiter", "HR", "Engineer", "Hiring manager"];
+const contactKindNames =["Friend", "Recruiter", "HR", "Engineer", "Hiring Manager"];
 const roleNames = ["Recruiter", "Engineer", "Hiring manager", "Founder", "Team lead"];
 
 const organizations: [name: string, kind: string, location: string, slug: string][] = [
@@ -69,22 +69,22 @@ const organizations: [name: string, kind: string, location: string, slug: string
 
 const contacts: [name: string, kind: string, location: string, handle: string][] = [
   ["Maya Collins", "Recruiter", "New York", "maya.collins"],
-  ["Daniel Ross", "Hiring manager", "Toronto", "daniel.ross"],
+  ["Daniel Ross", "Hiring Manager", "Toronto", "daniel.ross"],
   ["Nora Kent", "Engineer", "Amsterdam", "nora.kent"],
   ["Liam Becker", "Recruiter", "Berlin", "liam.becker"],
   ["Sofia Marino", "HR", "London", "sofia.marino"],
   ["Ethan Brooks", "Engineer", "Remote", "ethan.brooks"],
-  ["Tara Abbott", "Hiring manager", "New York", "tara.abbott"],
+  ["Tara Abbott", "Hiring Manager", "New York", "tara.abbott"],
   ["Oliver Grant", "Recruiter", "London", "oliver.grant"],
   ["Yasmin Malik", "Friend", "Toronto", "yasmin.malik"],
   ["Lena Fischer", "HR", "Berlin", "lena.fischer"],
   ["Omar Haddad", "Engineer", "Remote", "omar.haddad"],
-  ["Hannah Weiss", "Hiring manager", "Berlin", "hannah.weiss"],
+  ["Hannah Weiss", "Hiring Manager", "Berlin", "hannah.weiss"],
   ["Jonas Keller", "Engineer", "Berlin", "jonas.keller"],
   ["Priya Nair", "Recruiter", "Remote", "priya.nair"],
   ["Evan Shaw", "Friend", "Amsterdam", "evan.shaw"],
   ["Chloe Dubois", "HR", "London", "chloe.dubois"],
-  ["Alex Lowe", "Hiring manager", "New York", "alex.lowe"],
+  ["Alex Lowe", "Hiring Manager", "New York", "alex.lowe"],
   ["Grace Turner", "Engineer", "London", "grace.turner"],
   ["Rachel Gold", "Recruiter", "Toronto", "rachel.gold"],
   ["Marcus Lindqvist", "Engineer", "Remote", "marcus.lindqvist"],
@@ -98,6 +98,9 @@ const links: [number, number, string][] = [
   [18, 2, "Recruiter"], [19, 7, "Engineer"], [1, 6, "Founder"], [15, 10, "Team lead"],
 ];
 
+const [onsite, hybrid, remote] = copy.starter.lists.workModes.options;
+const [referral, linkedIn, academy, agency, direct, meetup] = copy.starter.lists.sourceChannels.options;
+
 const applications: [
   organization: number,
   role: string | null,
@@ -108,26 +111,26 @@ const applications: [
   source?: string,
   referrer?: number,
 ][] = [
-  [0, "Software development", "Interviewing", "New York", "Hybrid", [165000, "year"], "Referral", 1],
-  [1, "Software development", "Offer", "Toronto", "Remote", [210000, "year"], "LinkedIn"],
-  [1, "Platform engineering", "Applied", "Toronto", "Onsite", null, "Direct"],
-  [2, "Data engineering", "Screening", "Amsterdam", "Hybrid", [6800, "month"], "Agency"],
-  [4, "Platform engineering", "Rejected", "Berlin", "Onsite", [7200, "month"], "LinkedIn"],
-  [5, "Software development", "Wishlist", "Remote", "Remote", null, "Referral", 4],
-  [6, "Embedded development", "Applied", "New York", "Onsite", [150000, "year"], "Academy"],
-  [7, "Software development", "Accepted", "Remote", "Remote", [175000, "year"], "Meetup"],
-  [11, "AI integration", "Interviewing", "New York", "Hybrid", [14000, "month"], "Referral", 2],
+  [0, "Software development", "Interviewing", "New York", hybrid, [165000, "year"], referral, 1],
+  [1, "Software development", "Offer", "Toronto", remote, [210000, "year"], linkedIn],
+  [1, "Platform engineering", "Applied", "Toronto", onsite, null, direct],
+  [2, "Data engineering", "Screening", "Amsterdam", hybrid, [6800, "month"], agency],
+  [4, "Platform engineering", "Rejected", "Berlin", onsite, [7200, "month"], linkedIn],
+  [5, "Software development", "Wishlist", "Remote", remote, null, referral, 4],
+  [6, "Embedded development", "Applied", "New York", onsite, [150000, "year"], academy],
+  [7, "Software development", "Accepted", "Remote", remote, [175000, "year"], meetup],
+  [11, "AI integration", "Interviewing", "New York", hybrid, [14000, "month"], referral, 2],
   [11, null, "Wishlist", null, null, null],
-  [12, "Software development", "Ghosted", "Toronto", "Hybrid", null, "LinkedIn"],
-  [13, "Platform engineering", "Withdrawn", "Berlin", "Remote", [95000, "year"], "Direct"],
-  [0, "AI integration", "Declined", "New York", "Onsite", [190000, "year"], "Referral"],
-  [2, "AI integration", "Wishlist", "Amsterdam", null, null, "Agency"],
-  [4, "AI integration", "Screening", "Berlin", "Remote", [5900, "month"], "LinkedIn"],
-  [6, "Software development", "Rejected", null, "Onsite", null],
-  [7, "Platform engineering", "Applied", "Remote", "Remote", [160000, "year"], "Referral", 9],
-  [12, "AI integration", "Offer", "Toronto", "Hybrid", [11500, "month"], "Direct"],
-  [13, "Data engineering", "Interviewing", "Berlin", "Hybrid", [120000, "year"], "Referral"],
-  [5, "Developer tooling and internal platform engineering for large distributed teams", "Applied", "London", "Remote", [8000, "month"]],
+  [12, "Software development", "Ghosted", "Toronto", hybrid, null, linkedIn],
+  [13, "Platform engineering", "Withdrawn", "Berlin", remote, [95000, "year"], direct],
+  [0, "AI integration", "Declined", "New York", onsite, [190000, "year"], referral],
+  [2, "AI integration", "Wishlist", "Amsterdam", null, null, agency],
+  [4, "AI integration", "Screening", "Berlin", remote, [5900, "month"], linkedIn],
+  [6, "Software development", "Rejected", null, onsite, null],
+  [7, "Platform engineering", "Applied", "Remote", remote, [160000, "year"], referral, 9],
+  [12, "AI integration", "Offer", "Toronto", hybrid, [11500, "month"], direct],
+  [13, "Data engineering", "Interviewing", "Berlin", hybrid, [120000, "year"], referral],
+  [5, "Developer tooling and internal platform engineering for large distributed teams", "Applied", "London", remote, [8000, "month"]],
 ];
 
 const paragraph = (...content: Json[]) => ({ type: "paragraph", content });
@@ -314,7 +317,7 @@ async function main() {
   }
 
   const hiringRoles = await optionIds("hiring-roles", []);
-  const hiringRoleNames = ["Recruiter", "Hiring manager", "Interviewer"];
+  const hiringRoleNames = ["Recruiter", "Hiring Manager", "Interviewer"];
   let people = 0;
   for (const [index, applicationId] of applicationIds.entries()) {
     if (index % 5 === 4) continue;
