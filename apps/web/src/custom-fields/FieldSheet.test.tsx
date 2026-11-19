@@ -95,7 +95,8 @@ test("a built-in row opens a read-only sheet with no edit controls", async () =>
 test("a built-in select field's List row opens its list page", async () => {
   const sheet = await openSheet(copy.terms.kind.title.one);
 
-  expect(within(sheet).getByText(copy.fields.types.list)).toBeDefined();
+  const typeRow = within(sheet).getByText(copy.fields.settings.kind).closest<HTMLElement>("[data-setting-row]")!;
+  expect(within(typeRow).getByText(copy.fields.types.list)).toBeDefined();
   expect(within(sheet).getByRole("link", { name: new RegExp(copy.terms.organizationKind.title.many) }).getAttribute("href")).toBe("/fields/lists/organization-kinds");
 });
 
