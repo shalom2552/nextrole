@@ -88,5 +88,6 @@ export function errorMessage(error: unknown, fallback: string = copy.common.save
 // A failed action: `failed` ("Couldn’t delete “Remote”."), then why: the api's words, the sentence for no answer
 // (offline, unreachable), or Try again when nothing says.
 export function failureMessage(error: unknown, failed: string): string {
-  return `${failed} ${errorMessage(error, copy.common.tryAgain)}`;
+  const why = errorMessage(error, copy.common.tryAgain);
+  return `${failed} ${why === copy.common.unreachableError ? copy.common.checkConnection : why}`;
 }

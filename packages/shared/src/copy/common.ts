@@ -1,6 +1,8 @@
 import { article, count, list } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
+const checkConnection = "Check your connection and try again.";
+
 export const common = {
   cancel: "Cancel",
   save: "Save",
@@ -32,8 +34,10 @@ export const common = {
   unexpectedError: "Something went wrong. Try again.",
   // Follows a failed action's "Couldn’t …" line when nothing says why.
   tryAgain: "Try again.",
-  offlineError: "You’re offline. Check your connection and try again.",
-  unreachableError: "Couldn’t reach the server. Check your connection and try again.",
+  offlineError: `You’re offline. ${checkConnection}`,
+  unreachableError: `Couldn’t reach the server. ${checkConnection}`,
+  // Follows a failed action's "Couldn’t …" line in place of `unreachableError`, which with it is too long for a toast.
+  checkConnection,
   timedOutError: "The server took too long to respond. Try again.",
   serverDownError: "The server isn’t responding. Try again in a moment.",
   saveError: "Couldn’t save.",
@@ -91,8 +95,8 @@ export const common = {
       quote: "Quote",
       toolbar: "Formatting",
     },
-    breadcrumb: { more: "More" },
+    breadcrumb: { label: "Breadcrumb", more: "More" },
     commandDialog: { title: "Commands", description: "Search for a command to run." },
-    sidebar: { title: "Sidebar", description: "Go to any page of the app.", toggle: "Show or Hide Sidebar" },
+    sidebar: { title: "Sidebar", description: "Go to any page of the app." },
   },
 } as const;

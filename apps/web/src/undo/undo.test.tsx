@@ -235,7 +235,7 @@ test("a toast keeps the user's text apart, so a phone can cut a long name and ke
   expect(label.closest("[data-sonner-toast]")?.querySelector("[data-slot=toast-name]")?.textContent).toBe("A very long name indeed");
 });
 
-test("a failed write's toast says what failed, then why: the api's reason, the no-answer sentence, or Try again", () => {
+test("a failed write's toast says what failed, then why: the api's reason, check the connection, or Try again", () => {
   const shown = vi.spyOn(toast, "error");
   const failed = copy.records.links.removeError("Acme");
 
@@ -245,7 +245,7 @@ test("a failed write's toast says what failed, then why: the api's reason, the n
 
   expect(shown.mock.calls.map(([message]) => message)).toEqual([
     `${failed} ${copy.server.links.noLinkError}`,
-    `${failed} ${copy.common.unreachableError}`,
+    `${failed} ${copy.common.checkConnection}`,
     `${failed} ${copy.common.tryAgain}`,
   ]);
 });
