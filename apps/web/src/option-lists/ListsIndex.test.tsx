@@ -151,7 +151,7 @@ test("Hiring roles opens from Lists in the shared editor, used by the people on 
   const sheet = await screen.findByRole("dialog", { name: hiringRolesList.title });
   expect(window.location.pathname).toBe("/fields/lists/hiring-roles");
   expect(within(sheet).getByRole("img", { name: copy.optionLists.sheet.builtInLabel })).toBeDefined();
-  expect(within(sheet).getByRole("textbox", { name: copy.optionLists.options.addLabel })).toBeDefined();
+  expect(within(sheet).getByRole("textbox", { name: copy.optionLists.options.addLabel(hiringRolesList.labels) })).toBeDefined();
   const usedBy = within(sheet).getByRole("region", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
   expect(await within(usedBy).findByText(copy.records.links.roleLabel(copy.terms.hiringRole, applicationType.labels))).toBeDefined();
   expect(within(usedBy).getByText(copy.terms.contact.title.many)).toBeDefined();
@@ -340,7 +340,7 @@ test("from xl wide Escape in a docked list's field with text clears the field an
     const section = await openLists();
     fireEvent.click(within(section).getByRole("link", { name: locationsRow }));
     const panel = await screen.findByRole("region", { name: locationsList.title });
-    const add = within(panel).getByRole("textbox", { name: copy.optionLists.options.addLabel });
+    const add = within(panel).getByRole("textbox", { name: copy.optionLists.options.addLabel(locationsList.labels) });
     fireEvent.change(add, { target: { value: "Eilat" } });
 
     fireEvent.keyDown(add, { key: "Escape" });

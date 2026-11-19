@@ -95,7 +95,7 @@ export function FieldsPage({ section }: { section: FieldsSection }) {
 function ColorsSection() {
   return (
     <PageSection id="colors" title={text.colors.title} description={text.colors.description}>
-      <OptionListEditor definition={paletteList} addLabel={text.colors.addLabel} />
+      <OptionListEditor definition={paletteList} />
     </PageSection>
   );
 }

@@ -10,16 +10,14 @@ import { type OptionListDraft, useOptionListDraft } from "./use-option-list-draf
 interface OptionListEditorProps {
   definition: OptionListDefinition;
   readout?: OptionReadout;
-  // The add box's words; a list in a sheet adds an "option", a section names its own thing.
-  addLabel: string;
   children?: ReactNode;
 }
 
-export function OptionListEditor({ definition, readout, addLabel, children }: OptionListEditorProps) {
+export function OptionListEditor({ definition, readout, children }: OptionListEditorProps) {
   const draft = useOptionListDraft(definition);
   return (
     <RowGroup>
-      <OptionListRows draft={draft} readout={readout} addLabel={addLabel} />
+      <OptionListRows draft={draft} readout={readout} />
       {children}
     </RowGroup>
   );
@@ -39,7 +37,7 @@ export function OptionListDialogView({ definition }: { definition: OptionListDef
 export function OptionsGroup({ draft }: { draft: OptionListDraft }) {
   return (
     <RowGroup title={copy.optionLists.options.title}>
-      <OptionListRows draft={draft} addLabel={copy.optionLists.options.addLabel} />
+      <OptionListRows draft={draft} />
     </RowGroup>
   );
 }

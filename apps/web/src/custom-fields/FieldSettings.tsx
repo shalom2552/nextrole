@@ -1,12 +1,12 @@
 import { useId, useState } from "react";
-import { copy, isBuiltInList, customFieldSettingLabels } from "@nextrole/shared";
+import { copy, customFieldSettingLabels } from "@nextrole/shared";
 import { LineInput } from "../components/LineInput";
 import { InlineField } from "../components/InlineField";
 import { inputName, nativeInput } from "../components/native-input";
 import { SettingRow } from "../components/SettingRow";
 import { useDialogStack } from "../components/ResponsiveDialog";
-import { ListEditView, ListTitleField } from "../option-lists/ListEditView";
-import { listDescription, useListDefinition, useListTitle } from "../option-lists/api";
+import { listEditView } from "../option-lists/ListEditView";
+import { useListDefinition } from "../option-lists/api";
 import type { CustomFieldListing } from "./api";
 import { LinksToRow } from "./KindFields";
 import { ListPicker } from "./ListPicker";
@@ -86,7 +86,6 @@ export function FieldSettings({ field, onSetting }: FieldSettingsProps) {
 function ListRows({ field, onSetting }: { field: CustomFieldListing & { kind: "list" }; onSetting: OnSetting }) {
   const id = useId();
   const stack = useDialogStack();
-  const listTitle = useListTitle();
   const listDefinition = useListDefinition(field.list);
   return (
     <>
@@ -100,13 +99,7 @@ function ListRows({ field, onSetting }: { field: CustomFieldListing & { kind: "l
             stack
               ? {
                   label: copy.fields.list.editFooter,
-                  onSelect: () =>
-                    stack.push({
-                      title: listTitle(field.list),
-                      description: listDescription(listDefinition),
-                      heading: isBuiltInList(field.list) ? undefined : <ListTitleField listRef={field.list} />,
-                      content: <ListEditView listRef={field.list} />,
-                    }),
+                  onSelect: () => stack.push(listEditView(listDefinition)),
                 }
               : undefined
           }

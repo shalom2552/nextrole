@@ -49,7 +49,6 @@ export const optionLists = {
     // `categories` is the stage categories in sentence form, joined with "or".
     description: (categories: string) =>
       `The steps of ${article(terms.application.sentence.one)} ${terms.application.sentence.one}, in order. Each ${terms.stage.sentence.one} counts as ${categories}.`,
-    addLabel: `Add ${terms.stage.title.one}`,
     rule: `Keep at least one open ${terms.stage.sentence.one}.`,
     categoryLabel: "Category",
     categoryDescription: `What the ${terms.pipeline.sentence} counts this ${terms.stage.sentence.one} as.`,
@@ -58,7 +57,6 @@ export const optionLists = {
   colors: {
     title: terms.color.title.many,
     description: `The ${terms.color.sentence.many} ${article(terms.stage.sentence.one)} ${terms.stage.sentence.one} can use.`,
-    addLabel: `Add ${terms.color.title.one}`,
     loadError: common.loadError(terms.color.title.many),
     pickerLabel: terms.palette.title,
     colorOf: (name: string) => `Color of ${name}`,
@@ -105,7 +103,7 @@ export const optionLists = {
 
   options: {
     title: terms.option.title.many,
-    addLabel: `Add ${terms.option.title.one}`,
+    addLabel: (option: Noun) => `Add ${option.title.one}`,
     loadError: (option: Noun) => common.loadError(option.title.many),
     emptyTitle: (option: Noun) => `No ${option.title.many}`,
     emptyDescription: (option: Noun) => `${option.title.many} you add show up here.`,

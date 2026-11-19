@@ -1,4 +1,4 @@
-import { changeLabel, copy, defineOptionList, listName, type Option, paletteList } from "@nextrole/shared";
+import { changeLabel, copy, defineOptionList, listName, type Option, paletteList, stagesList, userListDefinition } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -45,7 +45,7 @@ const longList: Option[] = cityNames.map((name, index) => ({
 let api: ReturnType<typeof fakeOptionListsApi>;
 
 beforeEach(() => {
-  api = fakeOptionListsApi([paletteList, workModes, cities], {
+  api = fakeOptionListsApi([paletteList, workModes, cities, stagesList], {
     palette: structuredClone(testPalette),
     "work-modes": structuredClone(modes),
     cities: structuredClone(longList),
@@ -156,6 +156,34 @@ test("Edit list opens the list's editor in a dialog, with no Save button", async
   const panel = await screen.findByRole("dialog", { name: "Work modes" });
   expect(within(panel).queryByRole("button", { name: copy.common.save })).toBeNull();
   expect(await within(panel).findAllByRole("textbox", { name: copy.optionLists.name })).not.toHaveLength(0);
+});
+
+test("Edit list names the add box by the list's own noun, Stages and a user list alike", async () => {
+  const reading = { id: testId(90), title: "Reading list" };
+  api.userLists.push(reading);
+  api.lists.stages = [];
+  api.lists[reading.id] = [];
+  const own = userListDefinition(reading);
+  renderInApp(() => (
+    <>
+      <OptionPicker definition={stagesList} label={stagesList.title} value={null} onChange={() => {}} />
+      <OptionPicker definition={own} label={own.title} value={null} onChange={() => {}} />
+    </>
+  ));
+
+  await open(stagesList.title);
+  fireEvent.click(await screen.findByRole("button", { name: copy.optionLists.picker.editList }));
+  const stages = await screen.findByRole("dialog", { name: stagesList.title });
+  expect(await within(stages).findByRole("textbox", { name: copy.optionLists.options.addLabel(stagesList.labels) })).toBeDefined();
+  expect(within(stages).queryByRole("textbox", { name: copy.optionLists.sheet.nameLabel })).toBeNull();
+  fireEvent.keyDown(stages, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  await open(own.title);
+  fireEvent.click(await screen.findByRole("button", { name: copy.optionLists.picker.editList }));
+  const sheet = await screen.findByRole("dialog", { name: own.title });
+  expect(await within(sheet).findByRole("textbox", { name: copy.optionLists.options.addLabel(copy.terms.option) })).toBeDefined();
+  expect(within(sheet).getByRole("textbox", { name: copy.optionLists.sheet.nameLabel })).toBeDefined();
 });
 
 test("the Edit list row stays under the options while a search hides them all", async () => {

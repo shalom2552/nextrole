@@ -44,7 +44,7 @@ export interface OptionReadout {
   cell: (optionId: string) => ReactNode;
 }
 
-export function OptionListRows({ draft, readout, addLabel }: { draft: OptionListDraft; readout?: OptionReadout; addLabel: string }) {
+export function OptionListRows({ draft, readout }: { draft: OptionListDraft; readout?: OptionReadout }) {
   const { definition, list, rows } = draft;
   const extras = Object.entries(definition.extras);
   const helpIdBase = useId();
@@ -118,7 +118,7 @@ export function OptionListRows({ draft, readout, addLabel }: { draft: OptionList
               </div>
             </div>
           )}
-          <AddOption draft={draft} label={addLabel} />
+          <AddOption draft={draft} label={copy.optionLists.options.addLabel(definition.labels)} />
           {draft.error && (
             <ErrorText className="px-card pb-option-add-y">{draft.error}</ErrorText>
           )}

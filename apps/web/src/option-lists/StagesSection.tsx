@@ -46,7 +46,7 @@ export function StagesSection() {
 
   return (
     <PageSection id="stages" title={copy.optionLists.stages.title} description={listDescription(stagesList)}>
-      <OptionListEditor definition={stagesList} readout={readout} addLabel={copy.optionLists.stages.addLabel}>
+      <OptionListEditor definition={stagesList} readout={readout}>
         {failure && (
           <LoadError inline title={copy.common.loadError(labels.title.many)} error={failure} onRetry={() => void applications.refetch()} className="px-card pb-option-add-y" />
         )}
