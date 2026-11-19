@@ -41,7 +41,8 @@ test("below md a tab bar holds the phone tabs, then More, and the page bar has n
   const bar = await tabBar();
   const names = [...within(bar).getAllByRole("link"), within(bar).getByRole("button")].map((item) => item.textContent);
   expect(names).toEqual([copy.app.nav.dashboard, copy.app.nav.calendar, copy.app.nav.pipeline, copy.app.nav.more]);
-  expect(screen.queryByRole("button", { name: copy.common.components.sidebar.toggle })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.app.nav.hideSidebar })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.app.nav.showSidebar })).toBeNull();
 });
 
 test("the tab for the current page is marked current", async () => {

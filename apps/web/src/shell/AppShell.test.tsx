@@ -50,20 +50,21 @@ test("between md and lg the sidebar is a rail with no toggle, and the shortcut l
   await renderAppAt(900);
 
   expect(sidebarState()).toBe("collapsed");
-  expect(screen.queryByRole("button", { name: copy.common.components.sidebar.toggle })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.app.nav.hideSidebar })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.app.nav.showSidebar })).toBeNull();
   expect(screen.queryByRole("navigation", { name: copy.app.nav.main })).toBeNull();
 
   fireEvent.keyDown(window, { key: "b", ctrlKey: true });
   expect(sidebarState()).toBe("collapsed");
 });
 
-test("from lg the sidebar is open and its toggle collapses it to the rail", async () => {
+test("from lg the sidebar is open and its toggle, named for what it will do, collapses it to the rail", async () => {
   await renderAppAt(1280);
 
   expect(sidebarState()).toBe("expanded");
-  fireEvent.click(screen.getByRole("button", { name: copy.common.components.sidebar.toggle }));
+  fireEvent.click(screen.getByRole("button", { name: copy.app.nav.hideSidebar }));
   expect(sidebarState()).toBe("collapsed");
-  fireEvent.click(screen.getByRole("button", { name: copy.common.components.sidebar.toggle }));
+  fireEvent.click(screen.getByRole("button", { name: copy.app.nav.showSidebar }));
   expect(sidebarState()).toBe("expanded");
 });
 

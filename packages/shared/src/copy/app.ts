@@ -19,6 +19,8 @@ export const app = {
     more: "More",
     moreTitle: "More",
     skipToContent: "Skip to Content",
+    hideSidebar: "Hide Sidebar",
+    showSidebar: "Show Sidebar",
   },
 
   notFound: {

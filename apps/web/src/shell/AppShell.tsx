@@ -21,7 +21,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useBelow } from "../hooks/use-below";
 import { isCurrent, type Nav, type NavItem, type NavSection, navLink } from "./nav";
 import { PhoneNav } from "./PhoneNav";
@@ -76,11 +76,11 @@ export function AppShell({ nav }: AppShellProps) {
                 rail has one head at every width: the app's mark, with the toggle under it while collapsed. */}
             <SidebarHeader className="h-sidebar-header flex-row items-center justify-between px-sidebar-x pt-inset pb-0 group-data-[collapsible=icon]:justify-center">
               <Brand />
-              {level === "full" && expanded && <SidebarTrigger className="text-muted-foreground" />}
+              {level === "full" && expanded && <SidebarToggle label={copy.app.nav.hideSidebar} />}
             </SidebarHeader>
             {level === "full" && !expanded && (
               <div className="flex justify-center px-sidebar-x">
-                <SidebarTrigger className="text-muted-foreground" />
+                <SidebarToggle label={copy.app.nav.showSidebar} />
               </div>
             )}
             <SidebarContent>
@@ -101,6 +101,17 @@ export function AppShell({ nav }: AppShellProps) {
         {level === "phone" && <PhoneNav nav={nav} />}
       </SidebarProvider>
     </TooltipProvider>
+  );
+}
+
+function SidebarToggle({ label }: { label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <SidebarTrigger className="text-muted-foreground" label={label} />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
 
