@@ -18,7 +18,7 @@ interface EntityRecordViewProps {
   type: EntityType;
   icon: LucideIcon;
   title: string;
-  documentTitle?: string;
+  documentTitle?: readonly string[];
   values: EntityValues;
   menu?: readonly Action[];
   fieldsPath?: string;
@@ -49,7 +49,7 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
   return (
     <Page
       title={type.labels.title.one}
-      documentTitle={type.labels.title.many}
+      documentTitle={[type.labels.title.many]}
       layout="record"
       parent={listParent(type)}
       panel={

@@ -57,6 +57,7 @@ Apple's interface voice, in the user's words: "short, plain and calm, saying wha
 ## Where text lives
 
 - Every string a user sees or hears is in `packages/shared/src/copy/`, read through `copy` from `@nextrole/shared` by web and api alike. No screen, component, route or store file holds its own text. Data a user stores (field labels, list and option names) is not text. Which file holds what: the header of `copy/index.ts`.
+- Two places outside the catalog name the app before any code runs, and stay as they are: the `<title>` in `apps/web/index.html` and the web manifest in `apps/web/vite.config.ts`.
 - A thing's name is written once in `copy/terms.ts`, with its title form and sentence form both spelled out; strings build from it, so a rename is one edit there plus the glossary.
 - Keys are camelCase, grouped by place, the last part naming the role (`bulk.delete.confirmTitle`). A key names the purpose, never the words, and is never renamed. Text with values is a function of typed values; counts, lists and quotes go through `copy/format.ts`.
 - To add or change a text: find its key in the file for its place (`copy/index.ts` says which), reword the value, and keep the key. A new text gets a key in that file, or reuses one from `common.ts`. A sentence start built from a name uses `capitalized()`.

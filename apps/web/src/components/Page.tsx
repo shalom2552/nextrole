@@ -3,7 +3,6 @@ import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon, ChevronRightIcon, CloudOffIcon, LoaderCircleIcon } from "lucide-react";
 import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, useState } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
-import { appName } from "@/lib/app-name";
 import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
 import { type Action, Actions } from "./Actions";
@@ -28,7 +27,8 @@ export interface PageParent {
 
 type PageProps = PageLayout & {
   title: string;
-  documentTitle?: string;
+  // The browser tab's words before the app's name, in place of the title and its parent.
+  documentTitle?: readonly string[];
   parent?: PageParent;
   actions?: readonly Action[];
   children: ReactNode;
@@ -51,9 +51,10 @@ const home: PageParent = { to: "/", label: "" };
 export function Page({ title, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
   const parentLabel = parent?.label;
   const back = parent ?? (layout.layout === "config" ? home : undefined);
+  const tab = copy.app.tabTitle(documentTitle ?? [title, parentLabel ?? ""].filter(Boolean));
   useEffect(() => {
-    document.title = (documentTitle ? [documentTitle, appName] : [title, parentLabel, appName]).filter(Boolean).join(" - ");
-  }, [title, documentTitle, parentLabel]);
+    document.title = tab;
+  }, [tab]);
   return (
     <>
       <header data-action-row="" className="sticky top-0 z-20 flex h-bar-clear shrink-0 items-center gap-buttons border-b bg-background px-edge pt-safe-top">

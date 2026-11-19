@@ -41,6 +41,8 @@ export const lists = {
   display: {
     title: "Display",
     tooltip: "Display",
+    // The button's screen reader name, with what differs from the list's default: "Display, grouped by Location".
+    name: (changed: readonly string[]) => ["Display", ...changed].join(", "),
     sort: "Sort",
     group: "Group",
     sortBy: "Sort By",
@@ -65,6 +67,8 @@ export const lists = {
     active: (title: string, n: number) => `${title}, ${n} active`,
     remove: "Remove Filter",
     removeChip: (label: string) => `Remove ${label} Filter`,
+    // A chip's text: the field's label, then its condition once it has one ("Priority: High").
+    chip: (label: string, condition: string | null) => (condition ? `${label}: ${condition}` : label),
     noFields: `No ${field.sentence.many} to filter by`,
     searchOptions: (label: string) => `Search ${label}`,
     noOptions: `No ${option.sentence.many}`,

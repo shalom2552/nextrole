@@ -40,7 +40,7 @@ export function EntityDetailPage({ type: builtIn, icon, action, cards, related }
 
   if (failure) {
     return (
-      <Page title={isGone(failure) ? copy.records.page.notFoundTitle : type.labels.title.one} documentTitle={missingTitle(type, failure)} layout="record" parent={listParent(type)}>
+      <Page title={isGone(failure) ? copy.records.page.notFoundTitle : type.labels.title.one} documentTitle={[missingTitle(type, failure)]} layout="record" parent={listParent(type)}>
         <RecordMissing type={type} error={failure} retry={() => void entity.refetch()} />
       </Page>
     );
@@ -91,7 +91,7 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
       // The bar is short, as the header under it gives the rest; the tab names the whole record, so two Applications at
       // one Organization tell apart.
       title={title}
-      documentTitle={`${oneLine} - ${type.labels.title.many}`}
+      documentTitle={[oneLine, type.labels.title.many]}
       values={record.values}
       menu={[...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
       fieldsPath={fieldsPagePath(type.slug)}

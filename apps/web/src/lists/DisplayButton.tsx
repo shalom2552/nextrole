@@ -26,7 +26,7 @@ export function DisplayButton({ touch, disabled, ...controls }: DisplayProps) {
   // The panel's choices are not shown on the button, so its name says what differs from the list's default, and a
   // dot that something does.
   const changed = disabled ? [] : changes.flatMap((change) => change(controls.state, controls.fields) ?? []);
-  const name = [copy.lists.display.title, ...changed].join(", ");
+  const name = copy.lists.display.name(changed);
   // Inside the button's corner, where Filter's count sits on it: a dot that small on the corner read as a stray pixel.
   const cue = changed.length > 0 && <span data-slot="display-cue" className="pointer-events-none absolute top-cue-inset right-cue-inset size-cue rounded-chip bg-primary-ink" />;
 

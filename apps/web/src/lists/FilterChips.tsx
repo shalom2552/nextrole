@@ -85,7 +85,7 @@ export function FilterChips(controls: ListControls) {
     >
       {chips.map((chip, at) => {
         const condition = chip.filter && filterCondition(chip.filter, chip.field, context);
-        const text = condition ? `${chip.field.label}: ${condition}` : chip.field.label;
+        const text = copy.lists.filter.chip(chip.field.label, condition || null);
         return (
           <li
             key={chip.field.key}
