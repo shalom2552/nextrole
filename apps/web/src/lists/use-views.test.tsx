@@ -1,4 +1,4 @@
-import { defaultListState, organizationType, type SavedView } from "@nextrole/shared";
+import { copy, defaultListState, organizationType, type SavedView } from "@nextrole/shared";
 import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
@@ -74,8 +74,8 @@ test("a setting changed while the save is out stays as a change", async () => {
 
 test("save as new names it the lowest free View N of the type, selects it and keeps the list as it was", async () => {
   loaded.current = listData;
-  const taken = ["View 1", "view 3"].map((name, index) => testView(10 + index, { name, entityType: "organizations" }));
-  const contacts = testView(12, { name: "View 2" });
+  const taken = [copy.lists.views.defaultName(1), copy.lists.views.defaultName(3).toLowerCase()].map((name, index) => testView(10 + index, { name, entityType: "organizations" }));
+  const contacts = testView(12, { name: copy.lists.views.defaultName(2) });
   serveViews([...taken, contacts]);
   const { router } = renderList(`/organizations?q=acme&group=kind`);
   await screen.findByText("list");
@@ -87,7 +87,7 @@ test("save as new names it the lowest free View N of the type, selects it and ke
     created = await views().saveAsNew();
   });
 
-  expect(created?.name).toBe("View 2");
+  expect(created?.name).toBe(copy.lists.views.defaultName(2));
   expect(created?.state).toEqual(before);
   expect(router.state.location.search).toEqual({ view: created?.id });
   expect(list().viewQuery.data?.id).toBe(created?.id);
@@ -104,7 +104,7 @@ test("save as new from a view starts from that view's live state", async () => {
     created = await views().saveAsNew();
   });
 
-  expect(created?.name).toBe("View 1");
+  expect(created?.name).toBe(copy.lists.views.defaultName(1));
   expect(created?.state).toEqual({ ...near.state, search: "beta" });
   expect(router.state.location.search).toEqual({ view: created?.id });
   expect(viewsApi().views.find(({ id }) => id === near.id)?.state).toEqual(near.state);

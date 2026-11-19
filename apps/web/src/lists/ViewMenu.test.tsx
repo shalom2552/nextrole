@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -44,10 +45,10 @@ function renderMenu(props: ViewMenuActions & { naming?: boolean }) {
 
 async function openMenu(tab: HTMLElement) {
   fireEvent.click(tab);
-  return screen.findByRole("dialog", { name: "View options" });
+  return screen.findByRole("dialog", { name: copy.lists.views.options });
 }
 
-const nameBox = (menu: HTMLElement) => within(menu).getByRole("textbox", { name: "Name" }) as HTMLTextAreaElement;
+const nameBox = (menu: HTMLElement) => within(menu).getByRole("textbox", { name: copy.lists.views.name }) as HTMLTextAreaElement;
 
 test("on a desktop the menu opens on the name, all of it selected so typing replaces it", async () => {
   const menu = await openMenu(renderMenu(actions()));
@@ -77,7 +78,7 @@ test("Escape first puts back a name being typed, then closes the menu", async ()
 
   fireEvent.keyDown(name, { key: "Escape" });
   expect(name.value).toBe("Remote roles");
-  expect(screen.getByRole("dialog", { name: "View options" })).toBe(menu);
+  expect(screen.getByRole("dialog", { name: copy.lists.views.options })).toBe(menu);
 
   fireEvent.keyDown(name, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -86,8 +87,8 @@ test("Escape first puts back a name being typed, then closes the menu", async ()
 });
 
 test.each([
-  ["taken", "Remote ROLES", "A view with this name exists. Choose another name."],
-  ["empty", "", "Name is required."],
+  ["taken", "Remote ROLES", copy.lists.views.nameTakenAtField(copy.common.nameTakenError(copy.terms.view))],
+  ["empty", "", copy.common.requiredError(copy.lists.views.name)],
 ])("a %s name is refused at the field in the api's words, and the menu stays open on it", async (_, typed, reason) => {
   const props = actions({ onRename: vi.fn(() => Promise.reject(new ApiError(reason, 409, { name: reason }))) });
   const menu = await openMenu(renderMenu(props));
@@ -99,7 +100,7 @@ test.each([
   expect(name.getAttribute("aria-invalid")).toBe("true");
   expect(name.value).toBe(typed);
   await waitFor(() => expect(document.activeElement).toBe(name));
-  expect(screen.getByRole("dialog", { name: "View options" })).toBe(menu);
+  expect(screen.getByRole("dialog", { name: copy.lists.views.options })).toBe(menu);
 });
 
 test("a name still typed when the menu is dismissed from outside is saved", async () => {
@@ -117,9 +118,9 @@ test("a name still typed when the menu is dismissed from outside is saved", asyn
 
 test("the menu has no Save changes or Reset changes, which the toolbar's second row holds", async () => {
   const menu = await openMenu(renderMenu(actions()));
-  expect(within(menu).queryByRole("button", { name: "Save changes" })).toBeNull();
-  expect(within(menu).queryByRole("button", { name: "Reset changes" })).toBeNull();
-  expect(within(menu).getByRole("button", { name: "Save as new view" })).toBeDefined();
+  expect(within(menu).queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
+  expect(within(menu).queryByRole("button", { name: copy.lists.views.resetChanges })).toBeNull();
+  expect(within(menu).getByRole("button", { name: copy.lists.views.saveAsNew })).toBeDefined();
 });
 
 test("on a phone, a new view's placeholder name is selected when the name is first tapped, to be typed over", async () => {
@@ -140,24 +141,24 @@ test("on a phone, a new view's placeholder name is selected when the name is fir
 test("Save as new view calls back and leaves closing to the caller, whose new view takes over", async () => {
   const props = actions();
   const menu = await openMenu(renderMenu(props));
-  fireEvent.click(within(menu).getByRole("button", { name: "Save as new view" }));
+  fireEvent.click(within(menu).getByRole("button", { name: copy.lists.views.saveAsNew }));
   expect(props.onSaveAsNew).toHaveBeenCalledOnce();
   await act(async () => {});
-  expect(screen.getByRole("dialog", { name: "View options" })).toBe(menu);
+  expect(screen.getByRole("dialog", { name: copy.lists.views.options })).toBe(menu);
 });
 
 test("Delete view deletes at once with no question, and a delete that failed leaves the menu open", async () => {
   const failing = actions({ onDelete: vi.fn(async () => false) });
   const menu = await openMenu(renderMenu(failing));
-  fireEvent.click(within(menu).getByRole("button", { name: "Delete view" }));
+  fireEvent.click(within(menu).getByRole("button", { name: copy.lists.views.delete }));
   expect(failing.onDelete).toHaveBeenCalledOnce();
   await act(async () => {});
-  expect(screen.getByRole("dialog", { name: "View options" })).toBe(menu);
+  expect(screen.getByRole("dialog", { name: copy.lists.views.options })).toBe(menu);
   expect(screen.queryByRole("alertdialog")).toBeNull();
   cleanup();
 
   const props = actions();
-  fireEvent.click(within(await openMenu(renderMenu(props))).getByRole("button", { name: "Delete view" }));
+  fireEvent.click(within(await openMenu(renderMenu(props))).getByRole("button", { name: copy.lists.views.delete }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
@@ -167,7 +168,7 @@ test("on a phone the menu is a sheet that takes no focus into the name, with row
   const name = nameBox(sheet);
   expect(document.activeElement).not.toBe(name);
   expect(sheet.contains(document.activeElement)).toBe(true);
-  for (const label of ["Save as new view", "Delete view"]) {
+  for (const label of [copy.lists.views.saveAsNew, copy.lists.views.delete]) {
     expect(within(sheet).getByRole("button", { name: label }).className).toContain("min-h-picker-item-phone");
   }
 });

@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -37,7 +38,7 @@ function renderSearch({ value = "", onChange = vi.fn() }: { value?: string; onCh
         <input aria-label="Other field" />
       </TooltipProvider>,
     );
-  return { box: screen.getByRole("textbox", { name: "Search" }), onChange, rerender };
+  return { box: screen.getByRole("textbox", { name: copy.lists.search.label }), onChange, rerender };
 }
 
 test("typing calls back with each new text", () => {
@@ -88,8 +89,8 @@ test("Escape and Clear empty the box", () => {
       <Stateful onChange={onChange} />
     </TooltipProvider>,
   );
-  const box = screen.getByRole("textbox", { name: "Search" });
-  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  const box = screen.getByRole("textbox", { name: copy.lists.search.label });
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.search.clear }));
   expect(onChange).toHaveBeenLastCalledWith("");
   expect(box).toHaveProperty("value", "");
   expect(document.activeElement).toBe(box);

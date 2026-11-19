@@ -1,4 +1,4 @@
-import type { ListFilter } from "@nextrole/shared";
+import { copy, type ListFilter } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { FilterChips } from "./FilterChips";
@@ -28,14 +28,14 @@ function renderChips(filters: ListFilter[]) {
   );
 }
 
-const chips = () => within(screen.getByRole("list", { name: "Filters" })).getAllByRole("listitem");
+const chips = () => within(screen.getByRole("list", { name: copy.lists.filter.filters })).getAllByRole("listitem");
 
 test("each filter is a chip that says what it keeps, in the order the filters were added", async () => {
   renderChips([headcount, stage, remote]);
-  await screen.findByRole("list", { name: "Filters" });
+  await screen.findByRole("list", { name: copy.lists.filter.filters });
   const texts = chips().map((chip) => within(chip).getAllByRole("button")[0]?.textContent);
 
-  expect(texts[0]).toMatch(/^Headcount: 10 to 200$/);
+  expect(texts[0]).toBe(`Headcount: ${copy.lists.filter.range("10", "200")}`);
   expect(texts[1]).toBe("Stage: Seed, Series A");
   expect(texts[2]).toMatch(/^Remote: /);
 });
@@ -45,19 +45,19 @@ const chipText = async (filter: ListFilter) => {
   return (await screen.findByRole("button", { name: /^(Headcount|Founded):/ })).textContent;
 };
 
-test.each<[string, ListFilter, RegExp]>([
-  ["at least", { field: ids.headcount, type: "number", op: "between", from: 5, to: null }, /^Headcount: at least 5$/],
-  ["at most", { field: ids.headcount, type: "number", op: "between", from: null, to: -5 }, /^Headcount: at most -5$/],
-  ["on or after", { field: ids.founded, type: "date", op: "between", from: "2024-02-29", to: null }, /^Founded: on or after Feb 29, 2024$/],
-  ["on or before", { field: ids.founded, type: "date", op: "between", from: null, to: "2024-12-31" }, /^Founded: on or before Dec 31, 2024$/],
+test.each<[string, ListFilter, string]>([
+  ["at least", { field: ids.headcount, type: "number", op: "between", from: 5, to: null }, `Headcount: ${copy.lists.filter.atLeast("5")}`],
+  ["at most", { field: ids.headcount, type: "number", op: "between", from: null, to: -5 }, `Headcount: ${copy.lists.filter.atMost("-5")}`],
+  ["on or after", { field: ids.founded, type: "date", op: "between", from: "2024-02-29", to: null }, `Founded: ${copy.lists.filter.onOrAfter("Feb 29, 2024")}`],
+  ["on or before", { field: ids.founded, type: "date", op: "between", from: null, to: "2024-12-31" }, `Founded: ${copy.lists.filter.onOrBefore("Dec 31, 2024")}`],
 ])("a range with one end reads as %s", async (_name, filter, text) => {
-  expect(await chipText(filter)).toMatch(text);
+  expect(await chipText(filter)).toBe(text);
 });
 
 test("a small decimal shows every digit typed, where a table cell would round it to 0", async () => {
   expect(await chipText({ field: ids.headcount, type: "number", op: "lt", value: 0.0001 })).toMatch(/0\.0001$/);
   cleanup();
-  expect(await chipText({ field: ids.headcount, type: "number", op: "between", from: 0.0004, to: 0.0001 })).toMatch(/0\.0001 to 0\.0004$/);
+  expect(await chipText({ field: ids.headcount, type: "number", op: "between", from: 0.0004, to: 0.0001 })).toBe(`Headcount: ${copy.lists.filter.range("0.0001", "0.0004")}`);
 });
 
 test.each(["Pacific/Kiritimati", "Pacific/Pago_Pago"])("a filter day reads as itself in %s", async (zone) => {
@@ -67,13 +67,13 @@ test.each(["Pacific/Kiritimati", "Pacific/Pago_Pago"])("a filter day reads as it
 
 test("no filters: the row holds nothing", async () => {
   renderChips([]);
-  const list = await screen.findByRole("list", { name: "Filters" });
+  const list = await screen.findByRole("list", { name: copy.lists.filter.filters });
   expect(list.childElementCount).toBe(0);
 });
 
 test("× removes its filter, and focus moves to the chip now in its place", async () => {
   const list = renderChips([headcount, stage, remote]);
-  const remove = await screen.findByRole("button", { name: "Remove Stage filter" });
+  const remove = await screen.findByRole("button", { name: copy.lists.filter.removeChip("Stage") });
   act(() => remove.focus());
   fireEvent.click(remove);
 
@@ -83,7 +83,7 @@ test("× removes its filter, and focus moves to the chip now in its place", asyn
 
 test("removing the last chip sends focus to the control before the row", async () => {
   renderChips([remote]);
-  const remove = await screen.findByRole("button", { name: "Remove Remote filter" });
+  const remove = await screen.findByRole("button", { name: copy.lists.filter.removeChip("Remote") });
   act(() => remove.focus());
   fireEvent.click(remove);
 
@@ -93,39 +93,39 @@ test("removing the last chip sends focus to the control before the row", async (
 test("pressing a chip opens its filter's editor, where a change applies and keeps the chip's place", async () => {
   const list = renderChips([headcount, remote]);
   fireEvent.click(await screen.findByRole("button", { name: /^Headcount:/ }));
-  const editor = await screen.findByRole("dialog", { name: "Filter" });
-  const to = within(editor).getByRole("textbox", { name: "To" });
-  expect(within(editor).getByRole("textbox", { name: "From" })).toBe(document.activeElement);
+  const editor = await screen.findByRole("dialog", { name: copy.lists.filter.title });
+  const to = within(editor).getByRole("textbox", { name: copy.lists.filter.to });
+  expect(within(editor).getByRole("textbox", { name: copy.lists.filter.from })).toBe(document.activeElement);
 
   fireEvent.change(to, { target: { value: "50" } });
   expect(list.filters()).toEqual([{ ...headcount, to: 50 }, remote]);
-  expect(chips()[0]?.textContent).toMatch(/^Headcount: 50 to 200/);
+  expect(chips()[0]?.textContent).toMatch(new RegExp(`^Headcount: ${copy.lists.filter.range("50", "200")}`));
 });
 
 test("Remove filter in a chip's editor removes the chip", async () => {
   const list = renderChips([headcount, remote]);
   fireEvent.click(await screen.findByRole("button", { name: /^Remote:/ }));
-  fireEvent.click(within(await screen.findByRole("dialog", { name: "Filter" })).getByRole("button", { name: "Remove filter" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: copy.lists.filter.title })).getByRole("button", { name: copy.lists.filter.remove }));
 
   expect(list.filters()).toEqual([headcount]);
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filter" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: copy.lists.filter.title })).toBeNull());
   expect(chips()).toHaveLength(1);
 });
 
 test("unchecking a chip's last option keeps its editor open until it closes, then the chip goes", async () => {
   const list = renderChips([{ field: ids.stage, type: "options", ids: [ids.seed] }, remote]);
   fireEvent.click(await screen.findByRole("button", { name: /^Stage:/ }));
-  const editor = await screen.findByRole("dialog", { name: "Filter" });
+  const editor = await screen.findByRole("dialog", { name: copy.lists.filter.title });
   fireEvent.click(within(editor).getByRole("option", { name: "Seed" }));
 
   expect(list.filters()).toEqual([remote]);
-  expect(screen.getByRole("dialog", { name: "Filter" })).toBe(editor);
+  expect(screen.getByRole("dialog", { name: copy.lists.filter.title })).toBe(editor);
   fireEvent.click(within(editor).getByRole("option", { name: "Series A" }));
   expect(list.filters()).toEqual([remote, { field: ids.stage, type: "options", ids: [ids.seriesA] }]);
   fireEvent.click(within(editor).getByRole("option", { name: "Series A" }));
 
   fireEvent.keyDown(editor, { key: "Escape" });
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filter" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: copy.lists.filter.title })).toBeNull());
   expect(chips().map((chip) => chip.textContent)).toEqual([expect.stringMatching(/^Remote: /)]);
   await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^Remote: /));
 });
@@ -135,6 +135,6 @@ test("on a phone a chip's editor is a sheet that raises no keyboard", async () =
   renderChips([headcount]);
   fireEvent.click(await screen.findByRole("button", { name: /^Headcount:/ }));
 
-  const sheet = await screen.findByRole("dialog", { name: "Filter" });
+  const sheet = await screen.findByRole("dialog", { name: copy.lists.filter.title });
   for (const box of within(sheet).getAllByRole("textbox")) expect(box).not.toBe(document.activeElement);
 });
