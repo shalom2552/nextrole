@@ -12,7 +12,7 @@ import {
 } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon, SearchXIcon } from "lucide-react";
-import { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useDeferredValue, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { type DataTableColumn, DataTable, type TableGroup } from "../components/DataTable";
 import { EmptyState } from "../components/EmptyState";
@@ -118,18 +118,12 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
   const selection = useSelection(waiting ? undefined : shown, list.current);
   const identify = useRecordIdentity();
-  // `identify` is new each render; rows are memoized on `name`, so it changes only once the names can be whole.
-  const latestIdentify = useRef(identify);
-  useLayoutEffect(() => {
-    latestIdentify.current = identify;
-  });
-  const named = identify !== undefined;
-  const name = useCallback(
-    (record: EntityRecord) => {
-      const whole = named && latestIdentify.current;
-      return type ? (whole ? whole(type, record).oneLine : recordIdentity(type, record).title) : "";
-    },
-    [type, named],
+  // `identify` is new each render and rows are memoized on `name`, so `name` follows what `identify` reads instead: the
+  // subtitle's option list, one of the list's own, which come and change with `listContext`.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on what `identify` reads, not on it.
+  const name = useMemo(
+    () => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""),
+    [type, identify === undefined, listContext],
   );
   const picked = useMemo(() => {
     const byId = new Map(data?.records.map((record) => [record.id, record]));

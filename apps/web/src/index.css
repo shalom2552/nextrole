@@ -791,7 +791,8 @@
         vertical-align: top;
         max-width: calc(100vw - 2 * var(--spacing-edge) - 2 * var(--spacing-toast-x) - var(--spacing-toast-tail));
     }
-    [data-sonner-toast]:has(button) [data-slot="toast-name"] {
+    /* Set on the toast for its names to inherit, not on the names under a `:has()` (see the stacked row). */
+    [data-sonner-toast]:has(button) {
         --spacing-toast-tail: var(--spacing-toast-tail-undo);
     }
     [data-slot="toast-name"][data-end] {
@@ -1085,7 +1086,7 @@
     padding-inline: calc(var(--spacing-input-x) + var(--spacing-hairline));
 }
 @media (hover: none) {
-    [data-slot="date-input"]:has(> button) > [data-slot="date-words"] {
+    [data-slot="date-input"]:has(> button) > [data-date-words] {
         padding-inline-end: calc((var(--spacing-control-sm) + var(--spacing-icon)) / 2 + var(--spacing-hairline));
     }
 }
@@ -1301,16 +1302,25 @@ tbody [data-slot="table-cell"] > div:empty::before {
     color: var(--faint);
 }
 /* One whose line under the title is blank shows the title alone, in the middle of the row's two lines, so it shares a
-   center with the row's box and with a lone value beside it. */
+   center with the row's box and with a lone value beside it. Each part tests its own children: Chrome restyles every
+   element carrying the attribute named after a `:has()` (here nearly all, `data-slot`) on any change in the page,
+   which on a list of hundreds of rows is a whole-page restyle per row picked. So the part after a `:has()` is never a
+   `data-slot` anywhere in this file: it gets a hook attribute of its own (`data-tab-bar`). */
 [data-slot="stacked-row"]:has([data-slot="stacked-subtitle"]:empty:not([data-none])) {
     align-items: center;
-    & [data-slot="stacked-name"] {
-        min-height: calc(2 * var(--spacing-stacked-line));
-        justify-content: center;
-    }
-    & [data-slot="stacked-subtitle"] {
-        display: none;
-    }
+}
+[data-slot="stacked-name"]:has(> [data-slot="stacked-subtitle"]:empty:not([data-none])) {
+    min-height: calc(2 * var(--spacing-stacked-line));
+    justify-content: center;
+}
+[data-slot="stacked-subtitle"]:empty:not([data-none]) {
+    display: none;
+}
+/* A list of thousands draws only the rows near the screen. The others hold a row's height, two lines, so the page's
+   length, find in page and Tab order stay; only a row with a line under its title is sure to be two lines. */
+[data-slot="stacked-row"]:has(> [data-slot="stacked-name"] > [data-slot="stacked-subtitle"]) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto calc(2 * var(--spacing-stacked-line));
 }
 /* A table with more columns past its right edge fades out there, so it says it scrolls sideways before anyone tries;
    drawn over the table and its sticky header, clear of the table's own scrollbars (`DataTable` measures them). */
@@ -1335,7 +1345,7 @@ tbody [data-slot="table-cell"] > div:empty::before {
 [data-sub-view-back] {
     margin-inline-start: calc(var(--spacing-picker-item-x) - var(--button-reach));
 }
-[data-slot="drawer-content"]:has([data-sub-view-header="sheet"]) > [data-slot="drawer-header"] {
+[data-slot="drawer-content"]:has([data-sub-view-header="sheet"]) > [data-drawer-header] {
     display: none;
 }
 
@@ -1750,21 +1760,21 @@ tbody [data-slot="table-cell"] > div:empty::before {
    the tab bar would take a row of it, so it steps aside as a native app's does. */
 @media (pointer: coarse) {
     body:has(:is(input:not([type="checkbox"], [type="radio"], [type="date"], [type="datetime-local"]), textarea, [contenteditable="true"]):focus)
-        [data-slot="tab-bar"] {
+        [data-tab-bar] {
         display: none;
     }
 }
 /* A phone's New page keeps Save and Cancel in a bar at the window's bottom (`EntityNewPage`), in the tab bar's place for
    the whole page, and the page ends above it. Were the tab bar to come back as a tap on Save takes focus from a field,
    the bar would jump up from under the finger before the tap lands, and the tap would miss. */
-body:has([data-slot="record-form-bar"]) [data-slot="tab-bar"] {
+body:has([data-slot="record-form-bar"]) [data-tab-bar] {
     display: none;
 }
 [data-slot="record-form-bar"] {
     bottom: 0;
     padding-bottom: calc(var(--spacing-inset) + var(--spacing-safe-bottom));
 }
-body:has([data-slot="record-form-bar"]) [data-slot="sidebar-inset"] {
+body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
     padding-bottom: calc(var(--spacing-control) + 2 * var(--spacing-inset) + var(--spacing-hairline) + var(--spacing-safe-bottom));
 }
 

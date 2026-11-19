@@ -225,7 +225,7 @@ export function DateControl({ id, name, field, value, invalid, describedBy, inPl
     // Clear sits inside the box's end, over room the box keeps free for it, as a search box's Clear does.
     <div data-slot="date-input" data-worded={words !== null || undefined} className="relative flex min-w-0 items-center">
       {words !== null && (
-        <span data-slot="date-words" aria-hidden className="pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate">
+        <span data-slot="date-words" data-date-words="" aria-hidden className="pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate">
           {words}
         </span>
       )}

@@ -117,6 +117,8 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
   // Once the bulk bar has shown, the room under the last row for it stays, so the list does not jump as the bar leaves.
   const [barRoom, setBarRoom] = useState(false);
   if (selection && selection.all !== false && !barRoom) setBarRoom(true);
+  // Kept while the groups are, so the table's rows keep theirs (TanStack rebuilds every row on new data).
+  const drawn = useMemo(() => groups.data?.filter((group) => group.rows.length > 0) ?? [], [groups.data]);
   const frame = useRef<HTMLDivElement>(null);
   // Measured on each render and resize too, not only on scroll, so a table wider than its frame says so before it is
   // scrolled. The gutters keep the edge's fade clear of the table's own scrollbars.
@@ -169,8 +171,7 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
             )
           }
         >
-          {(groups) => {
-            const drawn = groups.filter((group) => group.rows.length > 0);
+          {() => {
             const rowsProps = { groups: drawn, primary, columns, rowId, rowLink, groupedBy: drawn.some((group) => group.label !== null) ? groupedBy : null, selection, bar };
             const none = drawn.length === 0;
             if (stacked) return none ? empty : <StackedRows {...rowsProps} />;
@@ -504,6 +505,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                 <BodyRow
                   key={row.id}
                   row={row}
+                  columns={definitions}
                   original={original}
                   selected={selection?.has(row.id) ?? false}
                   titleId={primary?.id}
@@ -521,11 +523,20 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
 
 interface BodyRowProps<Row extends RowData> {
   row: TableRowModel<typeof features, Row>;
+  // Unread: a row object outlives a change of columns (columns follow the list's state at once, rows its deferred
+  // state), so the row redraws on it to draw the new column set.
+  columns: readonly unknown[];
   original: Row;
   selected: boolean;
   titleId: string | undefined;
   picking: RowPicking<Row> | undefined;
   openRow: (row: Row) => RowOpeners;
+}
+
+// TanStack builds every row object again when any record, the order or the search changes. A row draws its record under
+// the columns, so one whose record and columns stay keeps what it drew.
+function sameRow(before: BodyRowProps<RowData>, after: BodyRowProps<RowData>) {
+  return (Object.keys(after) as (keyof BodyRowProps<RowData>)[]).every((key) => key === "row" || before[key] === after[key]);
 }
 
 const BodyRow = memo(function BodyRow<Row extends RowData>({ row, original, selected, titleId, picking, openRow }: BodyRowProps<Row>) {
@@ -546,7 +557,7 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({ row, original, sele
       })}
     </TableRow>
   );
-}) as <Row extends RowData>(props: BodyRowProps<Row>) => ReactNode;
+}, sameRow) as <Row extends RowData>(props: BodyRowProps<Row>) => ReactNode;
 
 interface StackedRowProps<Row> {
   row: Row;

@@ -1,8 +1,11 @@
+import { type Option, organizationKindsList } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { UsersIcon } from "lucide-react";
+import { useMemo, useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
+import { OptionCell, type OptionSource, OptionSources } from "../entities/fields/cells";
 import { useSelection } from "../lists/bulk/use-selection";
 import { EmptyState } from "./EmptyState";
 import { type DataTableColumn, DataTable, type DataTableProps, type TableGroup } from "./DataTable";
@@ -61,8 +64,10 @@ function SelectableTable(props: Partial<DataTableProps<Person>>) {
     people.map((person) => person.id),
     null,
   );
-  return <PeopleTable selection={{ ...selection, name: (person) => person.name }} {...props} />;
+  return <PeopleTable selection={{ ...selection, name: personName }} {...props} />;
 }
+
+const personName = (person: Person) => person.name;
 
 function renderTable(props: Partial<DataTableProps<Person>> = {}, { selectable = false } = {}) {
   const root = createRootRoute({
@@ -456,4 +461,110 @@ test("on a phone a row opens on a tap while nothing is picked", async () => {
   fireEvent.click(await screen.findByText("Admiral"));
 
   await waitFor(() => expect(router.state.location.pathname).toBe("/people/p2"));
+});
+
+// Rows are memoized: these record which rows drew, and show the teams as options a list hands its cells.
+const drawn: string[] = [];
+const teamOption = (id: string, name: string): Option => ({ id, name, position: 0, color: "", extras: {} });
+const teamField = { key: "team", label: "Team", kind: "singleOption", list: "organization-kinds" } as const;
+const countedColumns: DataTableColumn<Person>[] = [
+  {
+    id: "name",
+    header: "Name",
+    minWidth: 200,
+    primary: true,
+    cell: (person) => {
+      drawn.push(person.id);
+      return person.name;
+    },
+  },
+  ...columns.filter((column) => column.id !== "name" && column.id !== "team"),
+  { id: "team", header: "Team", minWidth: 100, cell: (person, plain) => <OptionCell field={teamField} value={person.team} plain={plain} /> },
+];
+
+interface Shown {
+  groups: TableGroup<Person>[];
+  columns: DataTableColumn<Person>[];
+  groupedBy: string | null;
+  teams: Option[];
+}
+
+let show: (change: Partial<Shown>) => void = () => {};
+
+// Stable, as a list's are: a new one redraws every row.
+const personId = (person: Person) => person.id;
+const personLink = (person: Person) => `/people/${person.id}`;
+
+function ChangingTable({ initial }: { initial: Shown }) {
+  const [shown, setShown] = useState(initial);
+  show = (change) => setShown((current) => ({ ...current, ...change }));
+  const sourceOf = useMemo(
+    () => (): OptionSource => ({ definition: organizationKindsList, options: { data: shown.teams, error: null, isFetching: false }, hexOf: () => undefined }),
+    [shown.teams],
+  );
+  return (
+    <OptionSources.Provider value={sourceOf}>
+      <SelectableTable groups={loaded(shown.groups)} columns={shown.columns} groupedBy={shown.groupedBy} rowId={personId} rowLink={personLink} />
+    </OptionSources.Provider>
+  );
+}
+
+function renderChanging(initial: Partial<Shown> = {}) {
+  const teams = [teamOption("Core", "Core"), teamOption("Navy", "Navy")];
+  const root = createRootRoute({ component: () => <ChangingTable initial={{ groups: oneGroup, columns: countedColumns, groupedBy: null, teams, ...initial }} /> });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
+  render(<RouterProvider router={router} />);
+}
+
+const rowTexts = () => screen.getAllByRole("row").flatMap((row) => (within(row).queryAllByRole("cell").length ? [within(row).getAllByRole("cell").map((cell) => cell.textContent)] : []));
+
+test.each([
+  ["a wide screen", desktopWidth],
+  ["a phone", 400],
+])("on %s, picking a row redraws that row alone; a changed record redraws its row; a renamed option shows in its rows", async (_, width) => {
+  window.innerWidth = width;
+  renderChanging();
+  await screen.findByRole("checkbox", { name: "Select Ada" });
+  drawn.length = 0;
+
+  fireEvent.click(box("Select Grace"));
+  expect(drawn).toContain("p2");
+  expect(drawn).not.toContain("p1");
+
+  drawn.length = 0;
+  act(() => show({ groups: [{ key: null, label: null, rows: [{ ...(people[0] as Person), city: "Paris" }, people[1] as Person] }] }));
+  expect(drawn).toContain("p1");
+  expect(drawn).not.toContain("p2");
+  expect(screen.getByText("Paris")).toBeDefined();
+
+  act(() => show({ teams: [teamOption("Core", "Core team"), teamOption("Navy", "Navy")] }));
+  expect(screen.getByText("Core team")).toBeDefined();
+});
+
+test("a hidden column or a new grouping redraws every row's cells at once, while the records stay the same", async () => {
+  // The list's rows follow its settings a beat after its columns do, so the same groups meet new columns.
+  const byTeam: TableGroup<Person>[] = [
+    { key: "Core", label: "Core", rows: [people[0] as Person] },
+    { key: "Navy", label: "Navy", rows: [people[1] as Person] },
+  ];
+  renderChanging({ groups: byTeam, groupedBy: "team" });
+  await screen.findByRole("checkbox", { name: "Select Ada" });
+  expect(rowTexts()).toEqual([
+    ["Ada", "London", "Engineer"],
+    ["Grace", "New York", "Admiral"],
+  ]);
+
+  act(() => show({ columns: countedColumns.filter((column) => column.id !== "city") }));
+  expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Name", "Role"]);
+  expect(rowTexts()).toEqual([
+    ["Ada", "Engineer"],
+    ["Grace", "Admiral"],
+  ]);
+
+  act(() => show({ groupedBy: "role" }));
+  expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Name", "Team"]);
+  expect(rowTexts()).toEqual([
+    ["Ada", "Core"],
+    ["Grace", "Navy"],
+  ]);
 });
