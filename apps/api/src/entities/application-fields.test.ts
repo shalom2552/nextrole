@@ -118,3 +118,36 @@ test("the move stops with a message naming what to rename when a name it needs i
     await expect(migrate()).rejects.toMatchObject({ cause: { message: expect.stringMatching(/list "WORK MODES"/) } });
   });
 });
+
+test("the Role move makes each distinct Role text an option of Roles, cut to an option name's length, and points its Applications at it", async () => {
+  await migratedBefore("0049", async (one, client, migrate) => {
+    const acme = (await one(`INSERT INTO organizations (name) VALUES ('Acme') RETURNING id`)).id;
+    const stage = (await one(`SELECT id FROM stages ORDER BY position LIMIT 1`)).id;
+    const application = async (role: string | null) =>
+      (await one(`INSERT INTO applications (organization_id, stage_id, role) VALUES ($1, $2, $3) RETURNING id`, [acme, stage, role])).id;
+    const backend = await application("Backend Engineer");
+    const spaced = await application("  backend engineer ");
+    const known = await application("engineer");
+    const analyst = await application("Analyst");
+    const blank = await application("   ");
+    const none = await application(null);
+    const long = `Design engineer ${"x".repeat(80)}`;
+    const [cut, sameCut] = [await application(long), await application(`${long} II`)];
+    const listed = (await client.query(`SELECT name FROM roles ORDER BY position`)).rows.map((row) => row.name);
+
+    await migrate();
+
+    const roleOf = async (id: string) => (await one(`SELECT r.name FROM applications a LEFT JOIN roles r ON r.id = a.role_id WHERE a.id = $1`, [id])).name;
+    expect((await roleOf(backend)).toLowerCase()).toBe("backend engineer");
+    expect(await roleOf(spaced)).toBe(await roleOf(backend));
+    expect(await roleOf(known)).toBe("Engineer");
+    expect(await roleOf(analyst)).toBe("Analyst");
+    expect(await roleOf(blank)).toBeNull();
+    expect(await roleOf(none)).toBeNull();
+    expect(await roleOf(cut)).toBe(`${long.slice(0, 79)}…`);
+    expect(await roleOf(sameCut)).toBe(await roleOf(cut));
+    const roles = (await client.query(`SELECT name, color_id FROM roles ORDER BY position`)).rows;
+    expect(roles.map((row) => row.name.toLowerCase())).toEqual([...listed.map((name) => name.toLowerCase()), "analyst", "backend engineer", `${long.slice(0, 79)}…`.toLowerCase()]);
+    expect(roles.every((row) => row.color_id !== null)).toBe(true);
+  });
+});

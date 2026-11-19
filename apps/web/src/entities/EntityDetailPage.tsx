@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, recordIdentity } from "@nextrole/shared";
+import type { EntityRecord, EntityType } from "@nextrole/shared";
 import { Link, useParams } from "@tanstack/react-router";
 import { FileQuestionIcon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { EntityRecordSkeleton, EntityRecordView } from "./EntityRecordView";
 import { listParent } from "./paths";
 import { useDeleteEntityAction } from "./use-delete-entity-action";
 import { useDuplicateEntityAction } from "./use-duplicate-entity-action";
+import { useRecordIdentity } from "./use-record-identity";
 import { LoadError } from "../components/LoadError";
 
 export type Related = (record: EntityRecord) => ReactNode;
@@ -79,6 +80,7 @@ function RecordPage({ type, icon, record, current, action, cards, related }: Rec
   const remove = useDeleteEntityAction(type, record);
   const duplicate = useDuplicateEntityAction(type, record);
   const save = useSaveEntityField(type, record.id);
+  const recordIdentity = useRecordIdentity();
   const { title, oneLine } = recordIdentity(type, record);
 
   return (

@@ -14,7 +14,8 @@ type Side = "contact" | "application";
 
 const lena = testRecord(1, { name: "Lena Hartmann" });
 const halcyon = testRecord(2, { name: "Halcyon Payments" });
-const backend = testRecord(3, { organization: halcyon.id, role: "Senior Backend Engineer" });
+const seniorBackend: Option = { id: testId(30), name: "Senior Backend Engineer", position: 0, color: testPalette[0]?.id as string, extras: {} };
+const backend = testRecord(3, { organization: halcyon.id, role: seniorBackend.id });
 const recruiter: Option = { id: testId(20), name: "Recruiter", position: 0, color: testPalette[0]?.id as string, extras: {} };
 const interviewer: Option = { id: testId(21), name: "Interviewer", position: 1, color: testPalette[0]?.id as string, extras: {} };
 const lenaOnBackend = { id: testId(10), contactId: lena.id, applicationId: backend.id, role: { id: recruiter.id, name: recruiter.name } } as LinkOf;
@@ -22,10 +23,11 @@ const lenaOnBackend = { id: testId(10), contactId: lena.id, applicationId: backe
 let api: ReturnType<typeof fakeEntitiesApi>;
 
 beforeEach(() => {
-  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "hiring-roles": [recruiter, interviewer] });
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "hiring-roles": [recruiter, interviewer], roles: [seniorBackend] });
   api = fakeEntitiesApi({
     records: { contacts: [lena], organizations: [halcyon], applications: [backend] },
     fallback: async (url, init) => (url.startsWith("/api/changes") ? Response.json({ undone: { id: "x", label: "x" } }) : lists.fetch(url, init)),
+    lists: lists.lists,
     link: contactApplicationsLink,
     links: [{ ...lenaOnBackend }],
     roles: [recruiter, interviewer].map(({ id, name }) => ({ id, name })),

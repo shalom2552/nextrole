@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, customFieldDefinitions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
+import { createTestApp, optionNamed, type TestApp, whileHeld } from "../test-app.js";
 
 let testApp: TestApp;
 
@@ -81,7 +81,7 @@ test("a relation can point at Organizations from a Contact", async () => {
 test("a relation to an Application names it by its Organization, then its Role", async () => {
   const applied = await addField("contacts", { label: "Applied", target: "applications", several: true });
   const acme = await create("organizations", { name: "Acme" });
-  const engineer = await create("applications", { organization: acme.id, role: "Engineer" });
+  const engineer = await create("applications", { organization: acme.id, role: await optionNamed(testApp, "roles", "Engineer") });
   const wishlist = await create("applications", { organization: acme.id });
   const ada = await create("contacts", { name: "Ada", [applied]: [engineer.id, wishlist.id] });
   expect(ada.related).toEqual({
@@ -351,7 +351,7 @@ test("changing a relation to text carries the titles over", async () => {
 test("changing a relation to Applications to text carries each one-line name over, so two at one Organization tell apart", async () => {
   const applied = await addField("contacts", { label: "Applied", target: "applications", several: true });
   const acme = await create("organizations", { name: "Acme" });
-  const engineer = await create("applications", { organization: acme.id, role: "Engineer" });
+  const engineer = await create("applications", { organization: acme.id, role: await optionNamed(testApp, "roles", "Engineer") });
   const wishlist = await create("applications", { organization: acme.id });
   const ada = await create("contacts", { name: "Ada", [applied]: [engineer.id, wishlist.id] });
 

@@ -2,7 +2,7 @@ import type { CustomFieldDefinition, EntityRecord, MentionedBy } from "@nextrole
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, mentions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { createTestApp, optionNamed, type TestApp } from "../test-app.js";
 
 let testApp: TestApp;
 
@@ -63,7 +63,7 @@ test("create records the mentions, sorted by title ignoring case", async () => {
 
 test("a mention names an Application by its Organization with its role under it, as its link rows do", async () => {
   const acme = await create("organizations", { name: "Acme" });
-  await create("applications", { organization: acme.id, role: "Engineer", notes: notes(acme) });
+  await create("applications", { organization: acme.id, role: await optionNamed(testApp, "roles", "Engineer"), notes: notes(acme) });
   expect(await mentionedBy(acme.id)).toEqual([{ type: "applications", id: expect.any(String), title: "Acme", subtitle: "Engineer", via: [] }]);
 });
 
@@ -75,7 +75,7 @@ test("a record a relation field names lists the record holding it with the field
   const dana = await create("contacts", { name: "Dana" });
   const application = await create("applications", {
     organization: acme.id,
-    role: "Engineer",
+    role: await optionNamed(testApp, "roles", "Engineer"),
     [field("Referred by")]: dana.id,
     [field("Referring organization")]: harbor.id,
     notes: notes(harbor),

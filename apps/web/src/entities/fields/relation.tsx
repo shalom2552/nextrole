@@ -1,4 +1,4 @@
-import { type EntityType, entityTypeOf, namedByText, type RelatedRecord, relatedRecord } from "@nextrole/shared";
+import { type EntityType, entityTypeOf, namedByText, type RelatedRecord } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { ExternalLinkIcon, XIcon } from "lucide-react";
 import { useState } from "react";
@@ -12,6 +12,7 @@ import { colorStyle } from "../../option-lists/OptionBadge";
 import type { RecordHit } from "../../search/api";
 import { useCreateEntity } from "../api";
 import { recordPath } from "../paths";
+import { useRelatedRecord } from "../use-record-identity";
 import type { FieldControl } from "./controls";
 import { idsOf } from "./equals";
 
@@ -22,6 +23,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
   // A record never points at itself (Referred by on its own person); ids are unique across types, so any record's goes.
   const self = recordId ? [recordId] : [];
   const create = useCreateEntity(target);
+  const relatedRecord = useRelatedRecord();
   // A record picked here is not in `related` until the save comes back.
   const [picked, setPicked] = useState<Record<string, RelatedRecord>>({});
   const known = { ...related, ...picked };

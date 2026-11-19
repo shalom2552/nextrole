@@ -165,6 +165,14 @@ test("a type with a name's second part takes it as the second line, whatever its
   expect(recordIdentity(seconded, { values: { name: "Noa", colors: [red], bio: "Hi" } })).toEqual({ title: "Noa", subtitle: { field: bio, value: "Hi" }, oneLine: "Noa · Hi" });
 });
 
+test("an option as the name's second part ends the one-line name with the name the caller gives, and never with its id", () => {
+  const seconded = { ...people, subtitleField: "color" as const };
+  const color = people.fields.find((field) => field.key === "color");
+  expect(recordIdentity(seconded, { values: { name: "Noa", color: red } })).toEqual({ title: "Noa", subtitle: { field: color, value: red }, oneLine: "Noa" });
+  expect(recordIdentity(seconded, { values: { name: "Noa", color: red }, subtitleText: "Red" }).oneLine).toBe("Noa · Red");
+  expect(recordIdentity(seconded, { values: { name: "Noa", color: null }, subtitleText: null }).oneLine).toBe("Noa");
+});
+
 test("a title the caller already read names the record", () => {
   expect(recordIdentity(people, { values: {}, title: "Noa" }).title).toBe("Noa");
 });

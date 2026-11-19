@@ -45,12 +45,24 @@ interface FakeEntitiesApi {
   writes: { method: string; url: string; body: unknown }[];
   // Each Application's entries, newest first; one at its Stage and creation time until a write adds more.
   stageHistory: Record<string, StageHistoryEntry[]>;
+  // The options the fallback serves by list, for naming a record whose second line is an option.
+  lists: Record<string, Option[]>;
 }
 
 type Records = Record<string, EntityRecord[]>;
 
+type World = Pick<FakeEntitiesApi, "records" | "lists">;
+
+// A record's second line as text, an option by its name, as the real api reads it.
+function subtitleIn({ lists }: World, type: EntityType, record: EntityRecord | undefined): string | null {
+  const subtitle = record && recordIdentity(type, record).subtitle;
+  if (subtitle?.field.kind === "singleOption") return lists[subtitle.field.list]?.find((option) => option.id === subtitle.value)?.name ?? null;
+  return subtitle?.field.kind === "text" && typeof subtitle.value === "string" ? subtitle.value : null;
+}
+
 // A record's one-line name with its title read as `titleIn` reads it (`recordIdentity`).
-const oneLineIn = (records: Records, type: EntityType, record: EntityRecord) => recordIdentity(type, { values: record.values, title: titleIn(records, type, record) }).oneLine;
+const oneLineIn = (world: World, type: EntityType, record: EntityRecord) =>
+  recordIdentity(type, { values: record.values, title: titleIn(world.records, type, record), subtitleText: subtitleIn(world, type, record) }).oneLine;
 
 // A title held by a relation is read from the record it names, as the real api does.
 function titleIn(records: Records, type: EntityType, record: EntityRecord): string {
@@ -63,14 +75,15 @@ function titleIn(records: Records, type: EntityType, record: EntityRecord): stri
 }
 
 // The records a record's values name by id, the way the real api fills `related`.
-function withRelated(record: EntityRecord, records: Records): EntityRecord {
+function withRelated(record: EntityRecord, world: World): EntityRecord {
+  const { records } = world;
   const all = new Map(Object.entries(records).flatMap(([slug, list]) => list.map((other) => [other.id, { slug, record: other }] as const)));
   const related: NonNullable<EntityRecord["related"]> = {};
   for (const value of Object.values(record.values)) {
     for (const id of Array.isArray(value) ? value : [value]) {
       const found = typeof id === "string" ? all.get(id) : undefined;
       const type = found && entityTypeOf(found.slug);
-      if (found && type) related[id as string] = relatedRecord(type, { ...found.record, title: titleIn(records, type, found.record) });
+      if (found && type) related[id as string] = relatedRecord(type, { ...found.record, title: titleIn(records, type, found.record), subtitleText: subtitleIn(world, type, found.record) });
     }
   }
   const { related: _, ...rest } = record;
@@ -103,6 +116,7 @@ interface FakeEntitiesOptions {
   links?: LinkOf[];
   roles?: LinkRole[];
   stageHistory?: Record<string, StageHistoryEntry[]>;
+  lists?: Record<string, Option[]>;
 }
 
 export function fakeEntitiesApi({
@@ -113,8 +127,9 @@ export function fakeEntitiesApi({
   links = [],
   roles = [],
   stageHistory = {},
+  lists = {},
 }: FakeEntitiesOptions): FakeEntitiesApi {
-  const api: FakeEntitiesApi = { fetch: vi.fn(), records, links, roles, writes: [], stageHistory };
+  const api: FakeEntitiesApi = { fetch: vi.fn(), records, links, roles, writes: [], stageHistory, lists };
   const { writes } = api;
   const stores = new Map<string, LinkStore>([...registeredLinks, link].map((each) => [each.slug, each.slug === link.slug ? api : { links: [], roles: [] }]));
   let nextId = 500;
@@ -122,7 +137,7 @@ export function fakeEntitiesApi({
   const nextChangeId = () => `change-${nextChange++}`;
 
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url.startsWith("/api/search?")) return search(records, new URLSearchParams(url.slice("/api/search?".length)));
+    if (url.startsWith("/api/search?")) return search(api, new URLSearchParams(url.slice("/api/search?".length)));
     if (url.startsWith("/api/mentions?")) return Response.json([]);
     const linked = [link, ...registeredLinks].find((candidate) => candidate.slug === url.match(/^\/api\/links\/([^/?]+)/)?.[1]);
     if (linked) {
@@ -140,16 +155,16 @@ export function fakeEntitiesApi({
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     const change = (how: "added" | "edited" | "deleted" | "duplicated", record: EntityRecord) => ({
       id: nextChangeId(),
-      label: changeLabel[how](type.labels.singular.toLowerCase(), oneLineIn(records, type, record)),
+      label: changeLabel[how](type.labels.singular.toLowerCase(), oneLineIn(api, type, record)),
     });
     if (method !== "GET") writes.push({ method, url, body });
 
     if (!id) {
-      if (method === "GET") return Response.json(list.map((item) => withRelated(item, records)));
+      if (method === "GET") return Response.json(list.map((item) => withRelated(item, api)));
       const values = { ...emptyEntityValues(type), ...body };
       const record = testRecord(nextId++, values);
       records[slug] = [...list, record];
-      return Response.json({ data: withRelated(record, records), change: change("added", record) });
+      return Response.json({ data: withRelated(record, api), change: change("added", record) });
     }
     const record = list.find((candidate) => candidate.id === id);
     if (!record) return Response.json({ message: `There is no such ${type.labels.singular}.` }, { status: 404 });
@@ -157,10 +172,10 @@ export function fakeEntitiesApi({
       if (!type.duplicate) return Response.json({ message: `${type.labels.plural} cannot be duplicated.` }, { status: 404 });
       const copy = testRecord(nextId++, { ...emptyEntityValues(type), ...(await startingValues(type, fallback)), ...duplicateValues(type, record.values) });
       records[slug] = [...list, copy];
-      return Response.json({ data: withRelated(copy, records), change: change("duplicated", copy) });
+      return Response.json({ data: withRelated(copy, api), change: change("duplicated", copy) });
     }
     if (subPath === "/references") return Response.json({ removedFrom: 0, deleted: [], ...references[id] } satisfies EntityReferences);
-    if (method === "GET") return Response.json(withRelated(record, records));
+    if (method === "GET") return Response.json(withRelated(record, api));
     if (method === "PATCH") {
       const updated = { ...record, values: { ...record.values, ...body } };
       // No grace window here: every Stage change adds an entry. The api's tests cover the window.
@@ -169,7 +184,7 @@ export function fakeEntitiesApi({
         entries.unshift({ id: testId(nextId++), stageId: body.stage, enteredAt: new Date().toISOString() });
       }
       records[slug] = list.map((candidate) => (candidate.id === id ? updated : candidate));
-      return Response.json({ data: withRelated(updated, records), change: change("edited", updated) });
+      return Response.json({ data: withRelated(updated, api), change: change("edited", updated) });
     }
     records[slug] = list.filter((candidate) => candidate.id !== id);
     return Response.json({ data: record, change: change("deleted", record) });
@@ -211,7 +226,7 @@ function stageHistoryRoute(api: FakeEntitiesApi, applicationId: string, entryId:
   const synced = { ...application, values: { ...application.values, stage: entries[0]?.stageId ?? null } };
   api.records[applicationType.slug] = list.map((record) => (record.id === applicationId ? synced : record));
   // The real label names the Stage; the fake has no option names, so it gives the id.
-  const name = oneLineIn(api.records, applicationType, synced);
+  const name = oneLineIn(api, applicationType, synced);
   const entryName = { text: stageHistoryEntryName, user: false };
   const label =
     synced.values.stage !== application.values.stage
@@ -219,13 +234,7 @@ function stageHistoryRoute(api: FakeEntitiesApi, applicationId: string, entryId:
       : method === "PATCH"
         ? changeLabel.changed(entryName, name)
         : changeLabel.partOf(entryName, name, method === "POST" ? "added" : "deleted");
-  return Response.json({ data: { entries, record: withRelated(synced, api.records) }, change: { id: changeId(), label } });
-}
-
-// A text subtitle only; the real one, option names too, is tested in the api.
-function textSubtitle(type: EntityType, record: EntityRecord | undefined): string | null {
-  const subtitle = record && recordIdentity(type, record).subtitle;
-  return subtitle?.field.kind === "text" && typeof subtitle.value === "string" ? subtitle.value : null;
+  return Response.json({ data: { entries, record: withRelated(synced, api) }, change: { id: changeId(), label } });
 }
 
 type LinkStore = Pick<FakeEntitiesApi, "links" | "roles">;
@@ -244,12 +253,12 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
   };
   const oneLineOf = (side: string, id: string) => {
     const record = find(side, id);
-    return record ? oneLineIn(records, linkSideType(link, side), record) : "";
+    return record ? oneLineIn(api, linkSideType(link, side), record) : "";
   };
   const end = (side: string, row: LinkOf) => {
     const id = idOf(row, side);
     const record = find(side, id);
-    return { id, title: titleOf(side, id), oneLine: oneLineOf(side, id), subtitle: textSubtitle(linkSideType(link, side), record), values: record?.values ?? {} };
+    return { id, title: titleOf(side, id), oneLine: oneLineOf(side, id), subtitle: subtitleIn(api, linkSideType(link, side), record), values: record?.values ?? {} };
   };
   const roleOf = (id: string | null | undefined) => store.roles.find((role) => role.id === id) ?? null;
   const written = <T extends LinkOf>(how: "linked" | "unlinked" | "role", row: T) => {
@@ -301,12 +310,13 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
 }
 
 // Title only, exact match first, then by title; the real ranking is tested in the api.
-function search(records: Records, params: URLSearchParams): Response {
+function search(world: World, params: URLSearchParams): Response {
+  const { records } = world;
   const term = (params.get("q") ?? "").trim().toLowerCase();
   const named = (params.get("types") ?? "").split(",").filter((slug) => slug !== "");
   const types = entityTypes.filter((type) => type.capabilities.linkable && (named.length === 0 || named.includes(type.slug)));
   const hits = types.flatMap((type) =>
-    (records[type.slug] ?? []).map((record) => ({ type: type.slug, record: withRelated(record, records), title: titleIn(records, type, record).toLowerCase() })),
+    (records[type.slug] ?? []).map((record) => ({ type: type.slug, record: withRelated(record, world), title: titleIn(records, type, record).toLowerCase() })),
   );
   const found = hits
     .filter((hit) => hit.title.includes(term))

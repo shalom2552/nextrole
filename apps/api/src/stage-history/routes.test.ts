@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { applicationStageHistory, applications, organizations, settings, stages as stageTable } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
+import { createTestApp, optionNamed, type TestApp, whileHeld } from "../test-app.js";
 
 let testApp: TestApp;
 let stages: Option[];
@@ -45,7 +45,7 @@ async function application(stageName?: string): Promise<EntityRecord> {
   const organization = await request("POST", "/api/entities/organizations", { name: "Acme" });
   const response = await request("POST", "/api/entities/applications", {
     organization: organization.json().data.id,
-    role: "Backend engineer",
+    role: await optionNamed(testApp, "roles", "Backend engineer"),
     ...(stageName && { stage: stage(stageName) }),
   });
   expect(response.statusCode, response.body).toBe(200);
@@ -147,7 +147,7 @@ test("a save that leaves the Stage as it is writes no entry", async () => {
   const created = await application("Applied");
   const saved = await moveTo(created.id, "Applied", minutes(30));
   expect(saved.change).toBeNull();
-  const renamed = await request("PATCH", `/api/entities/applications/${created.id}`, { role: "Staff engineer", stage: stage("Applied") });
+  const renamed = await request("PATCH", `/api/entities/applications/${created.id}`, { role: await optionNamed(testApp, "roles", "Staff engineer"), stage: stage("Applied") });
   expect(renamed.statusCode).toBe(200);
   expect(await history(created.id)).toEqual([{ stage: "Applied", at: iso(0) }]);
 });

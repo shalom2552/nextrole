@@ -1,4 +1,4 @@
-import { countText, type EntityRecord, type EntityReferences, type EntityType, entityTypeOf, recordIdentity, usageText } from "@nextrole/shared";
+import { countText, type EntityRecord, type EntityReferences, type EntityType, entityTypeOf, usageText } from "@nextrole/shared";
 import { useRouter } from "@tanstack/react-router";
 import { Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -8,6 +8,7 @@ import { returnTo } from "../components/history-trail";
 import { fetchEntityReferences, useDeleteEntity } from "./api";
 import { listPath } from "./paths";
 import { showErrorToast } from "../undo/undo";
+import { useRecordIdentity } from "./use-record-identity";
 
 export function useDeleteEntityAction(type: EntityType, record: EntityRecord): { action: Action; confirm: ReactNode } {
   const router = useRouter();
@@ -16,6 +17,7 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
   const [references, setReferences] = useState<EntityReferences>({ removedFrom: 0, deleted: [] });
   const [asking, setAsking] = useState(false);
   const [checking, setChecking] = useState(false);
+  const recordIdentity = useRecordIdentity();
 
   function deleteNow() {
     remove.mutate(record.id);

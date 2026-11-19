@@ -19,13 +19,11 @@ export type DateRole = "start" | "end" | "due";
 
 // `required` fields are never empty (the title always is one): a create that leaves one empty is refused unless its
 // list starts records on an option (`initial`), and an update cannot clear it.
-// `suggest` offers, while typing a text field, the values other records of the type already hold (an Application's Role).
 interface FieldBase<Key extends string> {
   key: Key;
   label: string;
   placeholder?: string;
   required?: true;
-  suggest?: true;
 }
 
 type OptionFieldKind = "singleOption" | "multiOption";
@@ -74,7 +72,8 @@ export interface EntityCapabilities {
 }
 
 // Where a record's page shows each field: the title field as its name, `facts` on the line under the name, `notes`
-// (a rich-text field) in the box below, and every other field in the panel's Details, in declared order.
+// (a rich-text field) in the box below, and every other field in the panel's Details, in declared order. Facts list a
+// status or option first and free text after, as the user asked of an Application's Stage and Role.
 export interface RecordPagePlacement<Key extends string = string> {
   facts: readonly Key[];
   notes?: Key;
@@ -90,7 +89,7 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   recordPage: RecordPagePlacement<NoInfer<Key>>;
   capabilities: EntityCapabilities;
   duplicate?: { reset: readonly NoInfer<Key>[] };
-  // A text field whose value is the line under the title (the subtitle), and follows it wherever one line must hold the
+  // A text or single option field whose value is the line under the title (the subtitle), and follows it wherever one line must hold the
   // whole name (a toast, a sheet title, a mention), for a type whose title two records can share: an Application is
   // "Acme · Engineer".
   subtitleField?: NoInfer<Key>;

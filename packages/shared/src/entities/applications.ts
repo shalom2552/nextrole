@@ -9,6 +9,8 @@ export const applicationStageField = {
   required: true,
 } as const satisfies FieldOfKind<"singleOption">;
 
+export const applicationRoleField = { key: "role", label: "Role", kind: "singleOption", list: "roles" } as const satisfies FieldOfKind<"singleOption">;
+
 // Named by its Organization, which always exists, since the role may be left blank.
 export const applicationType = defineEntityType({
   slug: "applications",
@@ -16,12 +18,12 @@ export const applicationType = defineEntityType({
   titleField: "organization",
   fields: [
     { key: "organization", label: "Organization", kind: "relation", target: "organizations", several: false },
-    { key: "role", label: "Role", kind: "text", suggest: true },
+    applicationRoleField,
     applicationStageField,
     { key: "notes", label: "Notes", kind: "richText", placeholder: "Add a note" },
   ],
   searchable: ["organization", "role", "notes"],
-  recordPage: { facts: ["role", "stage"], notes: "notes" },
+  recordPage: { facts: ["stage", "role"], notes: "notes" },
   capabilities: { taggable: true, linkable: true, inNav: true },
   duplicate: { reset: ["stage"] },
   subtitleField: "role",

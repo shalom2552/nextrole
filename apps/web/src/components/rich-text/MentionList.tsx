@@ -1,10 +1,11 @@
-import { type EntityType, linkableTypeOf, linkableTypes, recordIdentity } from "@nextrole/shared";
+import { type EntityType, linkableTypeOf, linkableTypes } from "@nextrole/shared";
 import type { MentionNodeAttrs } from "@tiptap/extension-mention";
 import type { SuggestionOptions, SuggestionPositionData, SuggestionProps } from "@tiptap/suggestion";
 import { ReactRenderer } from "@tiptap/react";
 import { type Ref, useImperativeHandle, useState } from "react";
 import { Command, CommandList } from "@/components/ui/command";
 import { useBelow } from "../../hooks/use-below";
+import { useRecordIdentity } from "../../entities/use-record-identity";
 import { type RecordHit, useRecordSearch } from "../../search/api";
 import { HitRow, hitValue } from "../../search/HitRow";
 import { loadFailure } from "../../api/query-client";
@@ -28,6 +29,7 @@ const typeOf = (hit: RecordHit) => linkableTypeOf(hit.type) as EntityType;
 function MentionList({ query, exclude, command, ref }: MentionListProps) {
   const [active, setActive] = useState("");
   const touch = useBelow("md");
+  const recordIdentity = useRecordIdentity();
   const found = useRecordSearch({ q: query, types: linkableTypes });
   const hits = (found.data ?? []).filter((hit) => hit.record.id !== exclude);
   const values = hits.map(hitValue);

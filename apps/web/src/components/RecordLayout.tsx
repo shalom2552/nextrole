@@ -49,7 +49,7 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
           </ActionRow>
         )}
         {facts && (
-          <div data-slot="record-facts" className="col-start-2 col-end-4 row-start-2 flex flex-wrap items-start gap-x-fact-gap max-md:items-center">
+          <div data-slot="record-facts" className="col-start-2 col-end-4 row-start-2 flex flex-wrap items-start gap-x-fact-gap gap-y-fact-row-gap max-md:items-center">
             {facts}
           </div>
         )}

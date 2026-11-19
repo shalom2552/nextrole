@@ -29,4 +29,8 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
     expect(new Set(fields.map((field) => field.label.toLowerCase())).size).toBe(fields.length);
     for (const field of fields.slice(0, starters.length)) expect(field.filled, `${type} ${field.label}`).toBeGreaterThan(0);
   }
+  const roles = new Set((await testApp.app.inject({ url: "/api/option-lists/roles" })).json<{ id: string }[]>().map((role) => role.id));
+  const picked = (await testApp.app.inject({ url: "/api/entities/applications" })).json<{ values: { role: string | null } }[]>().flatMap(({ values }) => values.role ?? []);
+  expect(picked.length).toBeGreaterThan(0);
+  expect(picked.every((role) => roles.has(role))).toBe(true);
 });

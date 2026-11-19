@@ -38,9 +38,16 @@ test("every built-in relation points at a registered type", () => {
 const acme = { "org-1": { id: "org-1", title: "Acme", oneLine: "Acme" } };
 const role = applicationType.fields.find((field) => field.key === "role");
 
-test("an Application is named by its Organization, its Role on the second line and after it on one line", () => {
-  const identity = recordIdentity(applicationType, { values: { organization: "org-1", role: "Engineer", stage: "s" }, related: acme });
-  expect(identity).toEqual({ title: "Acme", subtitle: { field: role, value: "Engineer" }, oneLine: "Acme · Engineer" });
+const engineer = "0190a1b2-0000-7000-8000-0000000000e1";
+
+test("an Application is named by its Organization, its Role on the second line and its Role's name after it on one line", () => {
+  const values = { organization: "org-1", role: engineer, stage: "s" };
+  expect(recordIdentity(applicationType, { values, related: acme, subtitleText: "Engineer" })).toEqual({ title: "Acme", subtitle: { field: role, value: engineer }, oneLine: "Acme · Engineer" });
+  expect(recordIdentity(applicationType, { values, related: acme }).oneLine).toBe("Acme");
+});
+
+test("an Application's Role picks one option from the shared Roles list", () => {
+  expect(role).toMatchObject({ kind: "singleOption", list: "roles" });
 });
 
 test("an Application with no Role is named by its Organization alone, with no second line", () => {
@@ -51,15 +58,13 @@ test("an Application with no Role is named by its Organization alone, with no se
 
 test("a long Role comes last on one line, so it is what a cut shortens, and stays whole on the second line", () => {
   const long = "Design Engineer with an unusually long title for testing how rows wrap on a phone";
-  const identity = recordIdentity(applicationType, { values: { organization: "org-1", role: long }, related: acme });
+  const identity = recordIdentity(applicationType, { values: { organization: "org-1", role: engineer }, related: acme, subtitleText: long });
   expect(identity.oneLine.startsWith("Acme · ")).toBe(true);
   expect(identity.oneLine.endsWith(long)).toBe(true);
-  expect(identity.subtitle?.value).toBe(long);
 });
 
-test("a Role comes first in an Application's header facts, then its Stage", () => {
-  expect(applicationType.recordPage.facts).toEqual(["role", "stage"]);
-  expect(role?.suggest).toBe(true);
+test("a Stage comes first in an Application's header facts, then its Role", () => {
+  expect(applicationType.recordPage.facts).toEqual(["stage", "role"]);
 });
 
 test("a Contact and an Organization are named by their name alone, their Kind on the second line", () => {
@@ -70,5 +75,5 @@ test("a Contact and an Organization are named by their name alone, their Kind on
 });
 
 test("a record a relation points at carries its title and its one-line name", () => {
-  expect(relatedRecord(applicationType, { id: "a-1", values: { organization: "org-1", role: "Engineer" }, related: acme })).toEqual({ id: "a-1", title: "Acme", oneLine: "Acme · Engineer" });
+  expect(relatedRecord(applicationType, { id: "a-1", values: { organization: "org-1", role: engineer }, related: acme, subtitleText: "Engineer" })).toEqual({ id: "a-1", title: "Acme", oneLine: "Acme · Engineer" });
 });

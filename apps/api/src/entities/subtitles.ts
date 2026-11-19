@@ -1,8 +1,7 @@
-import { type EntityRecord, type FieldOfKind, type RecordSubtitle, recordIdentity } from "@nextrole/shared";
+import { type EntityRecord, type EntityType, type FieldOfKind, type RecordSubtitle, recordIdentity } from "@nextrole/shared";
 import { and, asc, inArray } from "drizzle-orm";
 import type { JournalReader } from "../journal/journal.js";
 import { type ListsContext, optionSource } from "../option-lists/parts.js";
-import type { EntityStore } from "./store.js";
 
 function subtitleText({ field, value }: RecordSubtitle, names: ReadonlyMap<string, string>): string | null {
   if (field.kind === "singleOption") return names.get(value as string) ?? null;
@@ -10,7 +9,7 @@ function subtitleText({ field, value }: RecordSubtitle, names: ReadonlyMap<strin
   return typeof value === "string" || typeof value === "number" ? String(value) : null;
 }
 
-export type Subtitles = (db: JournalReader, store: EntityStore, records: readonly EntityRecord[]) => Promise<Map<string, string | null>>;
+export type Subtitles = (db: JournalReader, type: EntityType, records: readonly Pick<EntityRecord, "id" | "values">[]) => Promise<Map<string, string | null>>;
 
 // Every record's second line as text (`recordIdentity`), with one query for the names when it is an option field.
 export function createSubtitles({ lists }: ListsContext): Subtitles {
@@ -25,8 +24,8 @@ export function createSubtitles({ lists }: ListsContext): Subtitles {
     return new Map(rows.map((row) => [row.id as string, row.name as string]));
   }
 
-  return async (db, store, records) => {
-    const found = records.map((record) => [record.id, recordIdentity(store.type, record).subtitle] as const);
+  return async (db, type, records) => {
+    const found = records.map((record) => [record.id, recordIdentity(type, record).subtitle] as const);
     const field = found.find(([, subtitle]) => subtitle)?.[1]?.field;
     const picked = found.flatMap(([, subtitle]) => (subtitle ? [subtitle.value].flat() : [])) as string[];
     const names = field?.kind === "singleOption" || field?.kind === "multiOption" ? await optionNames(db, field, picked) : new Map<string, string>();

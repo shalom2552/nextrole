@@ -16,20 +16,18 @@ export function registrationOf<T extends { type: EntityType }>(entities: readonl
 }
 
 // A type's records as a relation value names them, by title: those with the ids given, or all of them. Read with the
-// subtitle field, so an Application is named by its Organization and its Role ("Acme · Engineer") and two at one
-// Organization tell apart.
-export async function relatedRecords({ table, type, title: titleOf }: EntityRegistration, db: JournalReader, ids?: readonly string[]): Promise<RelatedRecord[]> {
-  const title = titleOf();
-  const subtitle = type.subtitleField === undefined ? undefined : (table[type.subtitleField] as PgColumn);
-  const query = db.select({ id: table.id, title, subtitle: subtitle ?? sql`NULL` }).from(table);
-  const order = subtitle ? [asc(title), asc(subtitle), asc(table.id)] : [asc(title), asc(table.id)];
+// subtitle as text, so an Application is named by its Organization and its Role's name ("Acme · Engineer") and two at
+// one Organization tell apart.
+export async function relatedRecords({ table, type, title: titleOf, subtitle: subtitleOf }: EntityRegistration, db: JournalReader, ids?: readonly string[]): Promise<RelatedRecord[]> {
+  const [title, subtitle] = [titleOf(), subtitleOf()];
+  const query = db.select({ id: table.id, title, subtitle }).from(table);
+  const order = type.subtitleField === undefined ? [asc(title), asc(table.id)] : [asc(title), asc(subtitle), asc(table.id)];
   const rows = (await (ids ? query.where(inArray(table.id, [...ids])) : query).orderBy(...order)) as {
     id: string;
     title: string;
-    subtitle: unknown;
+    subtitle: string | null;
   }[];
-  const field = type.subtitleField;
-  return rows.map((row) => relatedRecord(type, { id: row.id, title: row.title, values: field === undefined ? {} : { [field]: row.subtitle } }));
+  return rows.map((row) => relatedRecord(type, { id: row.id, title: row.title, values: {}, subtitleText: row.subtitle }));
 }
 
 // The records table by name, for raw SQL that must leave `updatedAt` alone.

@@ -128,7 +128,7 @@ const applications: [
   [7, "Security Engineer", "Applied", "Remote", "Remote", [160000, "year"], "Referral", 9, 2],
   [12, "Mobile Engineer", "Offer", "Toronto", "Hybrid", [11500, "month"], "Direct"],
   [13, "Infrastructure Engineer", "Interviewing", "Berlin", "Hybrid", [120000, "year"], "Referral", null, 8],
-  [5, "Design Engineer with an unusually long title for testing how rows wrap on a phone", "Applied", "London", "Remote", [8000, "month"]],
+  [5, "Design Engineer with an unusually long title for checking how rows wrap", "Applied", "London", "Remote", [8000, "month"]],
 ];
 
 const paragraph = (...content: Json[]) => ({ type: "paragraph", content });
@@ -148,7 +148,7 @@ async function main() {
   const orgKinds = await optionIds("organization-kinds", organizationKindNames);
   const contactKinds = await optionIds("contact-kinds", contactKindNames);
   const locations = await optionIds("locations", locationNames);
-  const roles = await optionIds("roles", roleNames);
+  const roles = await optionIds("roles", [...roleNames, ...applications.flatMap(([, role]) => (role === null ? [] : [role]))]);
 
   // A fresh install brings starter fields on every record type; the seed fills them, never makes second copies.
   const starter = async (entityType: string) => {
@@ -324,7 +324,7 @@ async function main() {
     const slug = organizations[organization]?.[3] as string;
     const values: Json = {
       organization: orgIds[organization],
-      ...(role !== null && { role }),
+      ...(role !== null && { role: pick(roles, role) }),
       stage: pick(stages, stage),
       ...(location !== null && { [appFields.location.id]: pick(locations, location) }),
       ...(workMode !== null && { [appFields.workMode.id]: pick(workModes, workMode) }),

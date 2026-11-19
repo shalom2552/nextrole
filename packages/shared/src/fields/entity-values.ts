@@ -57,18 +57,25 @@ export interface RecordIdentity {
   oneLine: string;
 }
 
-// `title` is for a caller that read the title already (the api reads a related record's in SQL).
-export function recordIdentity(type: EntityType, record: Pick<EntityRecord, "values" | "related"> & { title?: string }): RecordIdentity {
+// `title` and `subtitleText` are for a caller that read them already (the api reads a related record's in SQL). An
+// option subtitle holds an id, so only a caller that looked up its name can end the one-line name with it.
+export interface KnownNames {
+  title?: string;
+  subtitleText?: string | null;
+}
+
+export function recordIdentity(type: EntityType, record: Pick<EntityRecord, "values" | "related"> & KnownNames): RecordIdentity {
   const title = record.title ?? entityTitle(type, record);
   const field = type.fields.find((candidate) => candidate.key === (type.subtitleField ?? type.recordPage.facts[0]));
   const value = field && record.values[field.key];
   const subtitle = field && !isEmptyValue(value) ? { field, value } : null;
-  const tail = type.subtitleField !== undefined && typeof subtitle?.value === "string" ? subtitle.value : "";
+  const ownText = subtitle && subtitle.field.kind !== "singleOption" && subtitle.field.kind !== "multiOption" && typeof subtitle.value === "string" ? subtitle.value : "";
+  const tail = type.subtitleField === undefined ? "" : record.subtitleText !== undefined ? (record.subtitleText ?? "") : ownText;
   return { title, subtitle, oneLine: tail ? `${title} · ${tail}` : title };
 }
 
 // A record as a relation value pointing at it holds it.
-export function relatedRecord(type: EntityType, record: Pick<EntityRecord, "id" | "values" | "related"> & { title?: string }): RelatedRecord {
+export function relatedRecord(type: EntityType, record: Pick<EntityRecord, "id" | "values" | "related"> & KnownNames): RelatedRecord {
   const { title, oneLine } = recordIdentity(type, record);
   return { id: record.id, title, oneLine };
 }

@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, customFieldDefinitions, mentions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
+import { createTestApp, optionNamed, type TestApp, whileHeld } from "../test-app.js";
 
 let testApp: TestApp;
 let stages: Option[];
@@ -52,19 +52,22 @@ async function create(values: object): Promise<EntityRecord> {
   return response.json().data;
 }
 
+const role = (name: string) => optionNamed(testApp, "roles", name);
+
 const get = (id: string) => request("GET", `/api/entities/applications/${id}`);
 const undo = (id: string) => request("POST", `/api/changes/${id}/undo`);
 
 test("an Application is named by its Organization, and a create with no Stage starts in the first open one", async () => {
   const acme = await organization("Acme");
+  const backend = await role("Backend engineer");
 
-  const response = await request("POST", "/api/entities/applications", { organization: acme, role: "Backend engineer" });
+  const response = await request("POST", "/api/entities/applications", { organization: acme, role: backend });
 
   expect(response.statusCode, response.body).toBe(200);
   const { data, change } = response.json();
   expect(change.label).toContain("“Acme · Backend engineer”");
   expect(change.label).toMatch(/added/);
-  expect(data.values).toMatchObject({ organization: acme, role: "Backend engineer", stage: stage("Wishlist") });
+  expect(data.values).toMatchObject({ organization: acme, role: backend, stage: stage("Wishlist") });
   expect(data.related).toEqual({ [acme]: { id: acme, title: "Acme", oneLine: "Acme" } });
   expect((await get(data.id)).json()).toEqual(data);
 });
@@ -91,7 +94,7 @@ test("the first open Stage is by position, not the seeded one", async () => {
 test("an Application needs an Organization that exists, and its Stage cannot be cleared", async () => {
   const acme = await organization("Acme");
 
-  const none = await request("POST", "/api/entities/applications", { role: "Engineer" });
+  const none = await request("POST", "/api/entities/applications", { role: await role("Engineer") });
   expect(none.statusCode).toBe(400);
   expect(none.json().errors).toEqual({ organization: "Organization is required." });
 
@@ -116,9 +119,23 @@ test("the database refuses an Application with no Organization or Stage", async 
 
 test("a delete's label names the Application by its role, so two at one Organization tell apart", async () => {
   const acme = await organization("Acme");
-  const record = await create({ organization: acme, role: "Designer" });
+  const record = await create({ organization: acme, role: await role("Designer") });
   const response = await request("DELETE", `/api/entities/applications/${record.id}`);
   expect(response.json().change.label).toContain("“Acme · Designer”");
+});
+
+test("a Role is an option of the Roles list: text is refused, and renaming the option renames the Application", async () => {
+  const acme = await organization("Acme");
+  expect((await request("POST", "/api/entities/applications", { organization: acme, role: "Engineer" })).statusCode).toBe(400);
+  const writer = await role("Writer");
+  const record = await create({ organization: acme, role: writer });
+  const roles = await list("roles");
+  const renamed = roles.map((option) => (option.id === writer ? { ...option, name: "Technical writer" } : option));
+  expect((await request("PUT", "/api/option-lists/roles", { options: renamed, deleted: [], replacements: {} })).statusCode).toBe(200);
+
+  const response = await request("DELETE", `/api/entities/applications/${record.id}`);
+
+  expect(response.json().change.label).toContain("“Acme · Technical writer”");
 });
 
 test("moving an Application to another Organization renames it in its label", async () => {
@@ -135,18 +152,19 @@ test("moving an Application to another Organization renames it in its label", as
 
 test("the list is ordered by Organization name, ignoring case", async () => {
   const [beta, acme, gamma] = [await organization("beta"), await organization("Acme"), await organization("Gamma")];
-  await create({ organization: gamma, role: "C" });
-  await create({ organization: beta, role: "B" });
-  await create({ organization: acme, role: "A" });
+  const [a, b, c] = [await role("A"), await role("B"), await role("C")];
+  await create({ organization: gamma, role: c });
+  await create({ organization: beta, role: b });
+  await create({ organization: acme, role: a });
 
   const response = await request("GET", "/api/entities/applications");
 
-  expect(response.json().map((record: EntityRecord) => record.values.role)).toEqual(["A", "B", "C"]);
+  expect(response.json().map((record: EntityRecord) => record.values.role)).toEqual([a, b, c]);
 });
 
 test("search finds an Application by its role and by its Organization's name", async () => {
   const acme = await organization("Acme");
-  const record = await create({ organization: acme, role: "Platform engineer" });
+  const record = await create({ organization: acme, role: await role("Platform engineer") });
   const search = async (term: string) =>
     (await request("GET", `/api/search?q=${encodeURIComponent(term)}&types=applications`)).json().map((hit: { record: EntityRecord }) => hit.record.id);
 
@@ -158,8 +176,8 @@ test("search finds an Application by its role and by its Organization's name", a
 test("deleting an Organization deletes its Applications in one change that undo reverses", async () => {
   const acme = await organization("Acme");
   const beta = await organization("Beta");
-  const first = await create({ organization: acme, role: "One" });
-  const second = await create({ organization: acme, role: "Two" });
+  const first = await create({ organization: acme, role: await role("One") });
+  const second = await create({ organization: acme, role: await role("Two") });
   const other = await create({ organization: beta });
 
   const references = await request("GET", `/api/entities/organizations/${acme}/references`);
@@ -227,7 +245,7 @@ test("a duplicate copies the fields and custom values into a new Application in 
   const pay = (await request("POST", "/api/custom-fields", { entityType: "applications", label: "Pay", kind: "salary" })).json().data.id;
   const record = await create({
     organization: acme,
-    role: "Engineer",
+    role: await role("Engineer"),
     stage: stage("Interviewing"),
     [motto]: "Via Dana",
     [pay]: { amount: 120000, period: "year" },

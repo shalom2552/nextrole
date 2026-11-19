@@ -2,7 +2,7 @@ import { applicationType, contactType, defineLink, type EntityRecord, type LinkR
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { createTestApp, optionNamed, type TestApp } from "../test-app.js";
 import { linkTable } from "./table.js";
 
 // A second link on other record types, sides and role list, so nothing generic leans on Contacts and Organizations.
@@ -58,7 +58,7 @@ const undoLatest = async () => expect((await request("POST", "/api/changes/undo-
 async function pair() {
   const dana = await create("contacts", { name: "Dana" });
   const acme = await create("organizations", { name: "Acme" });
-  const opening = await create("applications", { organization: acme.id, role: "Engineer" });
+  const opening = await create("applications", { organization: acme.id, role: await optionNamed(testApp, "roles", "Engineer") });
   return { dana, opening };
 }
 

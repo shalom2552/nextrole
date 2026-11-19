@@ -190,3 +190,8 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-18] work | Starter fields (#90)
 - decisions: D68 bullet (declared once, installed in migrate, `installed_starter_fields`). glossary: Starter field (Work mode term dropped for room). ui: field delete without confirm, empty date color.
 - gotchas: entity_type check, seed by label, date box flex-basis, migrate installs starters; two merged, TZ bullet dropped. index Open: #90 questions, #17 and #19 merged. roadmap #90 checked.
+
+## [2026-11-19] work | UI sweep (`feat/ui-polish`)
+- ui: Sizes and edges, States and motion, History bullets; `recordIdentity` naming, no config panel on a phone, header action by main column width, New page Save and Cancel in the header and a phone bar; view switching replaces (user); self-check at five widths, alignment, true hints, `ui-check` last. Merged short bullets for room.
+- ui-catalog: rows for `ActionRow`, `MoreMenu`, `CardRow`, `HiddenNames`, `showErrorToast`, history layers and trail; removed tokens dropped, new ones added. gotchas: TanStack history batching; tap-area bullets merged.
+- tech-debt: Button sizes and Tooltip arrow edits, the history blocker, the Columns `div` group; the "Back with a sheet open" entry paid. index Open: #19 Stage history card item closed. glossary: Stage history is a card.

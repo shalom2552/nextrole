@@ -10,7 +10,6 @@ import {
   parseLinkEdit,
   parseNewLink,
   quote,
-  recordIdentity,
 } from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
@@ -44,7 +43,7 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
   const titleOf = async (side: string, id: string) => {
     const store = sideStore(side);
     const record = await store.get(db, id);
-    return record && recordIdentity(store.type, record).oneLine;
+    return record && store.oneLine(db, record);
   };
 
   async function titlesOf(found: LinkOf): Promise<Titles | undefined> {

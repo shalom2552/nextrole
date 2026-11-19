@@ -11,7 +11,7 @@ import { IconButton } from "./IconButton";
 import { useBelow } from "../hooks/use-below";
 import { PageNav, type PageNavProps } from "./PageNav";
 import { SegmentedNav } from "./SegmentedNav";
-import { configScrollerProps } from "./page-scroller";
+import { configScrollerProps, recordMainScrollerProps, recordPanelScrollerProps } from "./page-scroller";
 import { sectionAnchor } from "./section-anchor";
 import { useSavingToLeave } from "./UnsavedChangesGuard";
 
@@ -76,16 +76,33 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
 
 // The record's own content in the main column; its fields and related records in a panel, beside it where the main
 // panel has the room, else below it. The panel fills to the page's end so its edge and tint run the full height.
+// Beside, the page fills the main panel under the bar and each column scrolls on its own, as a config page beside its
+// docked sheet does, so the panel stays in place while the main column scrolls (user, 2026-11-19). Below, one page scroll.
+// The main column is centered in its room, so a wide window's spare width sits on both sides of it, not in one hole.
 function RecordColumns({ panel, children }: { panel?: ReactNode; children: ReactNode }) {
+  const beside = panel ? "@record-panel-beside/main:min-h-0 @record-panel-beside/main:overflow-y-auto" : undefined;
   return (
-    <div className="grid flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] @record-panel-beside/main:grid-cols-[minmax(0,1fr)_var(--spacing-record-panel)] @record-panel-beside/main:grid-rows-1">
-      <div className="@container/record-main flex w-full min-w-0 max-w-record-main flex-col gap-sections px-edge pt-record-phone-y pb-record-phone-bottom md:pt-record-y md:pb-record-bottom">
-        {children}
+    <div
+      className={cn(
+        "grid flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] @record-panel-beside/main:grid-cols-[minmax(0,1fr)_var(--spacing-record-panel)] @record-panel-beside/main:grid-rows-1",
+        panel && "@record-panel-beside/main:min-h-0",
+      )}
+    >
+      <div {...recordMainScrollerProps} className={cn("min-w-0", beside)}>
+        <div className="@container/record-main mx-auto flex w-full min-w-0 max-w-record-main flex-col gap-sections px-edge pt-record-phone-y pb-record-phone-bottom md:pt-record-y md:pb-record-bottom">
+          {children}
+        </div>
       </div>
       {panel && (
         <aside
+          {...recordPanelScrollerProps}
           data-slot="record-panel"
-          className="flex min-w-0 flex-col gap-cards border-t bg-panel-tint px-edge pt-record-panel-y pb-record-phone-bottom md:pb-record-panel-bottom @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l @record-panel-beside/main:px-record-panel-x"
+          className={cn(
+            "flex min-w-0 flex-col gap-cards border-t bg-panel-tint px-edge pt-record-panel-y pb-record-phone-bottom md:pb-record-panel-bottom @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l @record-panel-beside/main:px-record-panel-x",
+            beside,
+            // A section that clips its own overflow would otherwise shrink to fit the scroller instead of scrolling.
+            "@record-panel-beside/main:*:shrink-0",
+          )}
         >
           {panel}
         </aside>

@@ -12,7 +12,7 @@ _Kind: current. Cap: 80 lines._
 
 **Stage category**: the fixed meaning behind every Stage: `open` (not applied yet, e.g. Wishlist), `active` (applied through offer), `won` (accepted), `lost` (rejected, ghosted, withdrawn, declined). Stats and waiting logic read the category, never the Stage name. (user)
 
-**Stage history**: the dated list of Stages an Application has been in, newest first, shown in its panel; an **entry** is one Stage and when the Application entered it. The Application's Stage is the newest entry's (decisions D74). _Avoid_: Activity, Timeline, Status history.
+**Stage history**: the dated list of Stages an Application has been in, newest first, shown as a card on its page; an **entry** is one Stage and when the Application entered it. The Application's Stage is the newest entry's (decisions D74). _Avoid_: Activity, Timeline, Status history.
 
 **Merge quick Stage changes**: the setting (`stageGraceMinutes` in code) that makes a Stage change soon after the last one correct that entry instead of adding one. _Avoid_: Stage change grace, Stage fix window.
 

@@ -10,9 +10,12 @@ import { fakeViewsApi } from "../views/fake-api";
 const stage = (n: number, name: string, position: number): Option => ({ id: testId(n), name, position, color: testPalette[0]?.id as string, extras: { category: "open" } });
 const stages = [stage(20, "Wishlist", 0), stage(21, "Applied", 1), stage(22, "Interviewing", 2)];
 const [wishlist, applied, interviewing] = stages as [Option, Option, Option];
+const role = (n: number, name: string, position: number): Option => ({ id: testId(n), name, position, color: testPalette[1]?.id as string, extras: {} });
+const roles = [role(50, "Backend Engineer", 0), role(51, "Frontend Engineer", 1)];
+const [backendRole, frontendRole] = roles as [Option, Option];
 
 const acme = testRecord(1, { ...emptyEntityValues(organizationType), name: "Acme" });
-const backend = testRecord(3, { ...emptyEntityValues(applicationType), organization: acme.id, role: "Backend Engineer", stage: applied.id });
+const backend = testRecord(3, { ...emptyEntityValues(applicationType), organization: acme.id, role: backendRole.id, stage: applied.id });
 
 const entry = (n: number, stageId: string, enteredAt: string): StageHistoryEntry => ({ id: testId(n), stageId, enteredAt });
 const twoSteps = () => [entry(41, applied.id, "2026-11-05T10:00:00.000Z"), entry(40, wishlist.id, "2026-11-01T10:00:00.000Z")];
@@ -20,12 +23,13 @@ const twoSteps = () => [entry(41, applied.id, "2026-11-05T10:00:00.000Z"), entry
 let api: ReturnType<typeof fakeEntitiesApi>;
 
 function setup(history?: StageHistoryEntry[]) {
-  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages) });
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), roles: structuredClone(roles) });
   api = fakeEntitiesApi({
     records: { organizations: [structuredClone(acme)], applications: [structuredClone(backend)] },
     fallback: async (url, init) =>
       url.startsWith("/api/changes") ? Response.json({ undone: { id: "x", label: "x" } }) : fakeViewsApi([], lists.fetch).fetch(url, init),
     stageHistory: history ? { [backend.id]: history } : {},
+    lists: lists.lists,
   });
   vi.stubGlobal("fetch", fakeCustomFieldsApi([], api.fetch).fetch);
 }
@@ -286,16 +290,14 @@ test("a history write answered after an edit of another field does not put that 
   await waitFor(() => expect(api.writes.some((write) => write.url.includes("stage-history"))).toBe(true));
   fireEvent.keyDown(sheet, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  const role = screen.getByRole("combobox", { name: "Role" }) as HTMLTextAreaElement;
-  act(() => role.focus());
-  fireEvent.change(role, { target: { value: "Frontend Engineer" } });
-  fireEvent.keyDown(role, { key: "Enter" });
-  await waitFor(() => expect(api.writes.some((write) => (write.body as { role?: string } | undefined)?.role === "Frontend Engineer")).toBe(true));
+  fireEvent.click(screen.getByRole("combobox", { name: "Role" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Frontend Engineer" }));
+  await waitFor(() => expect(api.writes.some((write) => (write.body as { role?: string } | undefined)?.role === frontendRole.id)).toBe(true));
   await act(async () => {
     release();
     await held;
   });
 
   await waitFor(() => expect(rows(region)[1]?.getAttribute("aria-label")).toMatch(/^Edit Interviewing/));
-  expect((screen.getByRole("combobox", { name: "Role" }) as HTMLTextAreaElement).value).toBe("Frontend Engineer");
+  expect(screen.getByRole("combobox", { name: "Role" }).textContent).toBe("Frontend Engineer");
 });

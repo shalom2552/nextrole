@@ -8,7 +8,6 @@ import {
   initialListOf,
   initialOption,
   parseEntityValues,
-  relatedRecord,
   type ResolvedEntityType,
 } from "@nextrole/shared";
 import { useCanGoBack, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
@@ -24,6 +23,7 @@ import { sameJson } from "./fields/equals";
 import { sameFieldValue } from "./fields/kinds";
 import { listParent, listPath, newLabel, recordPath } from "./paths";
 import { recordPageFields } from "./record-page";
+import { useRelatedRecord } from "./use-record-identity";
 import { ApiError } from "../api/client";
 import { loadFailure } from "../api/query-client";
 import { ActionRow } from "../components/Actions";
@@ -159,6 +159,7 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
     return target && typeof id === "string" ? [{ key: field.key, type: target, id }] : [];
   });
   const records = useEntities(named);
+  const relatedRecord = useRelatedRecord();
 
   const values = emptyEntityValues(type);
   const related: NonNullable<EntityRecord["related"]> = {};

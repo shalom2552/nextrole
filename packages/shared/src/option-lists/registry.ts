@@ -43,7 +43,7 @@ export const locationsList = defineOptionList({
 export const rolesList = defineOptionList({
   slug: "roles",
   title: "Roles",
-  hint: "What a Contact does at an Organization.",
+  hint: "What a Contact does at an Organization, or the job an Application is for.",
   labels: { singular: "Role", plural: "Roles" },
   color: "palette",
   extras: {},

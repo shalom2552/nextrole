@@ -18,6 +18,7 @@ import {
   isUuid,
   mentionTargets,
   parseFieldValue,
+  recordIdentity,
   resolveEntityType,
   type RichTextDoc,
 } from "@nextrole/shared";
@@ -33,6 +34,7 @@ import { builtInOptions, holdOptions, type ListsContext, optionSource, startingO
 import { kindPart, type Row, sideTableKinds } from "./kinds.js";
 import type { Relations } from "./relations.js";
 import type { Dependent, EntityRegistration } from "./registration.js";
+import { createSubtitles } from "./subtitles.js";
 import type { OptionLinkTable } from "./table.js";
 
 // Writes from a stale page: the record is gone, an option it picks was deleted, a record a relation value names is gone
@@ -79,6 +81,8 @@ export interface EntityStore {
   references: (db: JournalDb, id: string) => Promise<EntityReferences>;
   // The values with `related` naming the records their relation values point at, for a label written before the write.
   describe: (db: JournalReader, values: EntityValues) => Promise<Pick<EntityRecord, "values" | "related">>;
+  // Its one-line name (`recordIdentity`), with an option subtitle's name read.
+  oneLine: (db: JournalReader, record: Pick<EntityRecord, "values" | "related">) => Promise<string>;
 }
 
 interface RelationTargets {
@@ -115,6 +119,7 @@ export function createEntityStore(
   const relationFields = type.fields.filter((field): field is FieldOfKind<"relation"> => field.kind === "relation");
   const builtInKeys = new Set(type.fields.map((field) => field.key));
   const title = registration.title();
+  const subtitles = createSubtitles({ lists });
 
   function linkTable(field: FieldDefinition): OptionLinkTable {
     const link = optionLinks.get(field.key);
@@ -425,6 +430,12 @@ export function createEntityStore(
       const record: EntityRecord = { id: "", createdAt: "", updatedAt: "", values: { ...values } };
       await attachRelated(db, [record], customOf(await resolve(db)));
       return { values: { ...values }, ...(record.related && { related: record.related }) };
+    },
+
+    async oneLine(db, record) {
+      if (type.subtitleField === undefined) return recordIdentity(type, record).oneLine;
+      const subtitleText = (await subtitles(db, type, [{ id: "", values: record.values }])).get("") ?? null;
+      return recordIdentity(type, { ...record, subtitleText }).oneLine;
     },
   };
 }

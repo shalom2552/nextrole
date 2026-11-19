@@ -7,7 +7,6 @@ import {
   isRecord,
   isUuid,
   parseEntityValues,
-  recordIdentity,
   type ResolvedEntityType,
 } from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -51,21 +50,21 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
 
   type Named = Pick<EntityRecord, "values" | "related">;
 
-  function label(how: "added" | "edited" | "deleted" | "duplicated", store: EntityStore, record: Named) {
-    return changeLabel[how](store.type.labels.singular.toLowerCase(), recordIdentity(store.type, record).oneLine);
+  async function label(how: "added" | "edited" | "deleted" | "duplicated", store: EntityStore, record: Named) {
+    return changeLabel[how](store.type.labels.singular.toLowerCase(), await store.oneLine(db, record));
   }
 
   // A page saves one value at a time, so its undo step names that value.
-  function editLabel(type: ResolvedEntityType, store: EntityStore, before: EntityRecord, after: Named, keys: string[]) {
+  async function editLabel(type: ResolvedEntityType, store: EntityStore, before: EntityRecord, after: Named, keys: string[]) {
     const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
     if (!field) return label("edited", store, after);
     const [was, now] = [entityTitle(type, before), entityTitle(type, after)];
-    return was === now ? changeLabel.changed({ text: field.label, user: field.custom !== null }, recordIdentity(type, after).oneLine) : changeLabel.renamed(was, now);
+    return was === now ? changeLabel.changed({ text: field.label, user: field.custom !== null }, await store.oneLine(db, after)) : changeLabel.renamed(was, now);
   }
 
   // A record's title may be another record's (a relation), so the label reads it before the write.
   async function create(store: EntityStore, values: EntityValues, how: "added" | "duplicated" = "added") {
-    return journal.record(label(how, store, await store.describe(db, values)), (tx) => store.create(tx, values));
+    return journal.record(await label(how, store, await store.describe(db, values)), (tx) => store.create(tx, values));
   }
 
   return async (app: FastifyInstance) => {
@@ -99,14 +98,14 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       const values = parsed.value;
       const next = await store.describe(db, { ...record.values, ...values });
-      return journal.record(editLabel(type, store, record, next, Object.keys(values)), (tx) => store.update(tx, record.id, values));
+      return journal.record(await editLabel(type, store, record, next, Object.keys(values)), (tx) => store.update(tx, record.id, values));
     });
 
     app.delete<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request, reply) => {
       const found = await findRecord(request.params, reply);
       if (!found) return reply;
       const { store, record } = found;
-      return journal.record(label("deleted", store, record), async (tx) => {
+      return journal.record(await label("deleted", store, record), async (tx) => {
         await store.remove(tx, record.id);
         return record;
       });

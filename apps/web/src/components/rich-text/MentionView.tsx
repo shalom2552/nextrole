@@ -1,8 +1,9 @@
-import { type EntityType, linkableTypeOf, recordIdentity } from "@nextrole/shared";
+import { type EntityType, linkableTypeOf } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { type NodeViewProps, NodeViewWrapper } from "@tiptap/react";
 import { useEntityList } from "../../entities/api";
 import { recordPath } from "../../entities/paths";
+import { useRecordIdentity } from "../../entities/use-record-identity";
 
 export function MentionView({ node, editor }: NodeViewProps) {
   const { id, type: slug, label } = node.attrs as { id: string; type: string; label: string };
@@ -15,6 +16,7 @@ export function MentionView({ node, editor }: NodeViewProps) {
 // leaving the editor, once per mention. A click still opens it.
 function LiveMention({ type, id, label, editable }: { type: EntityType; id: string; label: string; editable: boolean }) {
   const { data } = useEntityList(type);
+  const recordIdentity = useRecordIdentity();
   const record = data?.find((candidate) => candidate.id === id);
   if (data && !record) {
     return (

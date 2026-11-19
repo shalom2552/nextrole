@@ -344,6 +344,20 @@
       "when": 1794989764901,
       "tag": "0048_application_starter_fields_installed",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1795086770988,
+      "tag": "0049_application_role_from_list",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1795087083141,
+      "tag": "0050_application_role_names_cut",
+      "breakpoints": true
     }
   ]
 }

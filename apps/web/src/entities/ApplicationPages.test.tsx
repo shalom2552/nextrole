@@ -23,6 +23,9 @@ const stages = [
   stage(24, "Accepted", 3, "won"),
 ];
 const [, applied, wishlist] = stages as [Option, Option, Option];
+const role = (n: number, name: string, position: number): Option => ({ id: testId(n), name, position, color: testPalette[1]?.id as string, extras: {} });
+const roles = [role(50, "Backend Engineer", 0), role(51, "Data Engineer", 1)];
+const [backendRole, dataRole] = roles as [Option, Option];
 
 // As a fresh install brings them: an Application's other fields are custom fields.
 const location = testCustomField(0, { entityType: "applications", label: "Location", kind: "list", list: "locations", several: false, showInTable: true });
@@ -36,20 +39,24 @@ const bootcamp = organization(2, "Bootcamp");
 const backend = testRecord(3, {
   ...emptyEntityValues(applicationType),
   organization: acme.id,
-  role: "Backend Engineer",
+  role: backendRole.id,
   stage: applied.id,
   [salary.id]: { amount: 85000, period: "year" },
 });
 
-const elsewhere = testRecord(4, { ...emptyEntityValues(applicationType), organization: bootcamp.id, role: "Data Engineer", stage: wishlist.id });
+const elsewhere = testRecord(4, { ...emptyEntityValues(applicationType), organization: bootcamp.id, role: dataRole.id, stage: wishlist.id });
 
 let api: ReturnType<typeof fakeEntitiesApi>;
 
+const testLists = (more: Record<string, Option[]> = {}) =>
+  fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), roles: structuredClone(roles), ...more });
+
 function setup(applications: EntityRecord[] = [backend]) {
-  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages) });
+  const lists = testLists();
   api = fakeEntitiesApi({
     records: { organizations: structuredClone([acme, bootcamp]), applications: structuredClone(applications) },
     fallback: fakeViewsApi([], lists.fetch).fetch,
+    lists: lists.lists,
   });
   vi.stubGlobal("fetch", fakeCustomFieldsApi(structuredClone(preinstalled), api.fetch).fetch);
 }
@@ -94,19 +101,19 @@ test("an Application's bar names its Organization, its tab the Organization and 
   expect(await screen.findByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
   await waitFor(() => expect(document.title).toMatch(/^Acme · Backend Engineer - Applications - /));
   await waitFor(() => expect(organizationPicker().textContent).toBe("Acme"));
-  expect((screen.getByRole("combobox", { name: "Role" }) as HTMLTextAreaElement).value).toBe("Backend Engineer");
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Role" }).textContent).toBe("Backend Engineer"));
   expect(screen.getByRole("link", { name: "Open Acme" }).getAttribute("href")).toBe(`/organizations/${acme.id}`);
   expect(screen.queryByRole("button", { name: "Clear Organization" })).toBeNull();
 });
 
-test("Role is the header's first fact, ahead of Stage, and Stage is not in Details", async () => {
+test("Stage is the header's first fact, ahead of Role, and Stage is not in Details", async () => {
   await openAddress(`/applications/${backend.id}`);
   await screen.findByRole("heading", { level: 1, name: "Acme" });
 
   const stagePicker = await screen.findByRole("combobox", { name: "Stage" });
   await waitFor(() => expect(stagePicker.textContent).toBe("Applied"));
   const role = screen.getByRole("combobox", { name: "Role" });
-  expect(role.compareDocumentPosition(stagePicker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(stagePicker.compareDocumentPosition(role) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(screen.getByRole("region", { name: "Details" })).queryByText("Stage")).toBeNull();
 });
 
@@ -133,10 +140,11 @@ test("the Organization picker offers every Organization, and picking one saves i
 
 test("the Organization picker reaches past its first page of Organizations with Show more", async () => {
   const many = Array.from({ length: 25 }, (_, index) => organization(100 + index, `Org ${String(index).padStart(2, "0")}`));
-  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages) });
+  const lists = testLists();
   api = fakeEntitiesApi({
     records: { organizations: structuredClone([acme, ...many]), applications: structuredClone([backend]) },
     fallback: fakeViewsApi([], lists.fetch).fetch,
+    lists: lists.lists,
   });
   vi.stubGlobal("fetch", fakeCustomFieldsApi(structuredClone(preinstalled), api.fetch).fetch);
   await openAddress(`/applications/${backend.id}`);
@@ -286,45 +294,28 @@ test("an Organization's Application with no role says so, rather than repeating 
   expect(within(section).queryByText("Acme")).toBeNull();
 });
 
-test("typing a Role suggests ones used on other Applications, and pressing one saves it", async () => {
-  setup([backend, elsewhere]);
+test("a Role is picked from the Roles list and saves at once", async () => {
   await openAddress(`/applications/${backend.id}`);
   await screen.findByRole("heading", { level: 1, name: "Acme" });
 
-  const role = screen.getByRole("combobox", { name: "Role" });
-  act(() => role.focus());
-  fireEvent.input(role, { target: { value: "data" } });
-  fireEvent.change(role, { target: { value: "data" } });
-  const list = await screen.findByRole("listbox");
-  expect(within(list).getAllByRole("option").map((option) => option.textContent)).toEqual(["Data Engineer"]);
-  expect(within(list).queryByText("Backend Engineer")).toBeNull();
+  fireEvent.click(screen.getByRole("combobox", { name: "Role" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Data Engineer" }));
 
-  fireEvent.click(within(list).getByRole("option", { name: "Data Engineer" }));
-  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}`, body: { role: "Data Engineer" } }]));
-  expect(screen.queryByRole("listbox")).toBeNull();
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}`, body: { role: dataRole.id } }]));
+  await waitFor(() => expect(document.title).toMatch(/^Acme · Data Engineer - /));
 });
 
-test("a Role suggestion is chosen with the arrows and Enter, and Escape closes the list without dropping the typed text", async () => {
-  setup([backend, elsewhere]);
+test("a Role not in the list is created from the picker and picked", async () => {
   await openAddress(`/applications/${backend.id}`);
   await screen.findByRole("heading", { level: 1, name: "Acme" });
 
-  const role = screen.getByRole("combobox", { name: "Role" }) as HTMLTextAreaElement;
-  act(() => role.focus());
-  fireEvent.input(role, { target: { value: "eng" } });
-  fireEvent.change(role, { target: { value: "eng" } });
-  await screen.findByRole("listbox");
-  fireEvent.keyDown(role, { key: "Escape" });
-  await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
-  expect(role.value).toBe("eng");
+  fireEvent.click(screen.getByRole("combobox", { name: "Role" }));
+  fireEvent.change(await screen.findByPlaceholderText("Search or create"), { target: { value: "Platform Engineer" } });
+  fireEvent.click(await screen.findByRole("option", { name: "Create “Platform Engineer”" }));
 
-  fireEvent.input(role, { target: { value: "engi" } });
-  fireEvent.change(role, { target: { value: "engi" } });
-  await screen.findByRole("listbox");
-  fireEvent.keyDown(role, { key: "ArrowDown" });
-  expect(role.getAttribute("aria-activedescendant")).toBe(screen.getByRole("option", { name: "Data Engineer" }).id);
-  fireEvent.keyDown(role, { key: "Enter" });
-  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}`, body: { role: "Data Engineer" } }]));
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Role" }).textContent).toBe("Platform Engineer"));
+  const created = api.lists.roles?.find((option) => option.name === "Platform Engineer");
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}`, body: { role: created?.id } }]));
 });
 
 test("an Organization with no Applications says so", async () => {
@@ -346,7 +337,7 @@ test("Duplicate makes a copy in the first open Stage and opens it", async () => 
   expect(api.writes).toEqual([{ method: "POST", url: `/api/entities/applications/${backend.id}/duplicate`, body: {} }]);
   const copy = api.records.applications?.find((record) => record.id !== backend.id);
   expect(window.location.pathname).toBe(`/applications/${copy?.id}`);
-  expect(copy?.values).toMatchObject({ organization: acme.id, role: "Backend Engineer", stage: wishlist.id, [salary.id]: { amount: 85000, period: "year" } });
+  expect(copy?.values).toMatchObject({ organization: acme.id, role: backendRole.id, stage: wishlist.id, [salary.id]: { amount: 85000, period: "year" } });
   await waitFor(() => expect(screen.getByRole("combobox", { name: "Stage" }).textContent).toBe("Wishlist"));
 });
 
@@ -401,14 +392,11 @@ test("the list opens on the most recently updated Application first", async () =
 });
 
 function setupPeople(links: LinkOf[], applications: EntityRecord[] = [backend, elsewhere]) {
-  const lists = fakeOptionListsApi(optionLists, {
-    palette: structuredClone(testPalette),
-    stages: structuredClone(stages),
-    "hiring-roles": [recruiter],
-  });
+  const lists = testLists({ "hiring-roles": [recruiter] });
   api = fakeEntitiesApi({
     records: { organizations: structuredClone([acme, bootcamp]), applications: structuredClone(applications), contacts: [lena] },
     fallback: fakeViewsApi([], lists.fetch).fetch,
+    lists: lists.lists,
     link: contactApplicationsLink,
     links,
     roles: [{ id: recruiter.id, name: recruiter.name }],

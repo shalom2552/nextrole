@@ -1,6 +1,5 @@
 import {
   type DeclaredFieldKind,
-  type EntityType,
   type FieldOfKind,
   isRecord,
   isSalaryPeriod,
@@ -27,11 +26,8 @@ import { useListDefinition } from "../../option-lists/api";
 import { OptionPicker } from "../../option-lists/OptionPicker";
 import { formatDay, formatInstant } from "./day";
 import { bareUrl, contactHref, linkText } from "./href";
-import { type Combobox, SuggestedInput } from "./suggest";
 
 interface FieldControlProps<K extends DeclaredFieldKind> {
-  // The type the record is of, which a field that suggests reads other records of.
-  entityType?: EntityType;
   id: string;
   name: string;
   field: FieldOfKind<K>;
@@ -54,39 +50,12 @@ export type FieldControl<K extends DeclaredFieldKind> = (props: FieldControlProp
 const fromText = (text: string) => (text === "" ? null : text);
 const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
-export function TextControl(props: FieldControlProps<"text">) {
-  const { entityType, field, recordId, value, onChange, onCommit } = props;
-  if (!field.suggest || !entityType) return <TextInput {...props} />;
-  return (
-    <SuggestedInput
-      type={entityType}
-      field={field}
-      recordId={recordId}
-      value={asText(value)}
-      onChange={onChange}
-      onCommit={onCommit && ((picked) => void onCommit(picked))}
-    >
-      {(combobox) => <TextInput {...props} combobox={combobox} />}
-    </SuggestedInput>
-  );
-}
-
-function TextInput({
-  id,
-  name,
-  value,
-  invalid,
-  placeholder,
-  describedBy,
-  onChange,
-  combobox,
-}: FieldControlProps<"text"> & { combobox?: Combobox }) {
+export function TextControl({ id, name, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"text">) {
   return (
     <LineInput
       id={id}
       name={name}
       {...nativeInput.text}
-      {...combobox}
       value={asText(value)}
       placeholder={placeholder}
       aria-invalid={invalid || undefined}

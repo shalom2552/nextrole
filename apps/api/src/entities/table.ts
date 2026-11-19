@@ -69,6 +69,8 @@ export interface EntityTables {
   table: EntityTable;
   // What the records are named by: the title column, or the target's title when the title is a relation.
   title: () => SQL;
+  // The line under the title as text: the subtitle column, or its option's name; NULL for a type with none.
+  subtitle: () => SQL;
   optionLinks: ReadonlyMap<string, OptionLinkTable>;
   ownTables: readonly PgTable[];
   link: (key: string) => OptionLinkTable;
@@ -82,12 +84,20 @@ export function entityTables(type: EntityType, lists: OptionLists, records: Enti
   const titleField = titleFieldOf(type);
   const titleColumn = table[type.titleField];
   if (!titleField || !titleColumn) throw new Error(`${type.slug} has no column for its title field`);
+  const subtitleField = type.fields.find((field) => field.key === type.subtitleField);
   return {
     table,
     title() {
       if (titleField.kind !== "relation") return qualified(titleColumn);
       const target = records(titleField.target);
       return sql`(SELECT ${target.title()} FROM ${target.table} WHERE ${qualified(target.table.id)} = ${qualified(titleColumn)})`;
+    },
+    subtitle() {
+      const column = subtitleField && table[subtitleField.key];
+      if (!subtitleField || !column) return sql`NULL`;
+      if (subtitleField.kind !== "singleOption") return qualified(column);
+      const options = builtInOptions(lists, subtitleField.list);
+      return sql`(SELECT ${qualified(options.name)} FROM ${options} WHERE ${qualified(options.id)} = ${qualified(column)})`;
     },
     optionLinks,
     ownTables: [...optionLinks.values()],

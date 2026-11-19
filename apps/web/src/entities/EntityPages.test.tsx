@@ -33,6 +33,14 @@ const kinds: Option[] = ["Employer", "Course"].map((name, index) => ({
 }));
 const employer = kinds[0] as Option;
 const course = kinds[1] as Option;
+const jobRoles: Option[] = ["Analyst", "Writer"].map((name, index) => ({
+  id: testId(80 + index),
+  name,
+  position: index,
+  color: testPalette[0]?.id as string,
+  extras: {},
+}));
+const [analyst, writer] = jobRoles as [Option, Option];
 const places: Option[] = ["Haifa", "Tel Aviv"].map((name, index) => ({
   id: testId(30 + index),
   name,
@@ -1615,7 +1623,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   const sortColumns: Record<string, { key: string; header: string; low: unknown; high: unknown }> = {
     organizations: { key: "kind", header: "Kind", low: employer.id, high: course.id },
     contacts: { key: "email", header: "Email", low: "a@example.com", high: "b@example.com" },
-    applications: { key: "role", header: "Role", low: "Analyst", high: "Writer" },
+    applications: { key: "role", header: "Role", low: analyst.id, high: writer.id },
   };
   const column = sortColumns[type.slug];
   if (!column) throw new Error(`Give ${type.slug} a sort column here.`);
@@ -1625,8 +1633,13 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
   const records = titledRecords(type, [named(41, "Beta Labs", column.high), named(42, "Alpha Works"), named(43, "Gamma Labs", column.low)]);
 
   beforeEach(() => {
-    const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "organization-kinds": structuredClone(kinds), locations: structuredClone(places) });
-    api = fakeEntitiesApi({ records: structuredClone(records), fallback: fakeViewsApi([], lists.fetch).fetch });
+    const lists = fakeOptionListsApi(optionLists, {
+      palette: structuredClone(testPalette),
+      "organization-kinds": structuredClone(kinds),
+      locations: structuredClone(places),
+      roles: structuredClone(jobRoles),
+    });
+    api = fakeEntitiesApi({ records: structuredClone(records), fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
     vi.stubGlobal("fetch", fakeCustomFieldsApi([], api.fetch).fetch);
   });
 

@@ -2,7 +2,7 @@ import type { EntityRecord, LinkRowOf, LinkWithSidesOf, Option } from "@nextrole
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { applications, contacts, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { createTestApp, optionNamed, type TestApp } from "../test-app.js";
 
 let testApp: TestApp;
 let roles: Option[];
@@ -53,7 +53,7 @@ const undoLatest = async () => expect((await request("POST", "/api/changes/undo-
 async function pair() {
   const dana = await create("contacts", { name: "Dana" });
   const acme = await create("organizations", { name: "Acme" });
-  const application = await create("applications", { organization: acme.id, role: "Engineer" });
+  const application = await create("applications", { organization: acme.id, role: await optionNamed(testApp, "roles", "Engineer") });
   return { dana, acme, application };
 }
 
