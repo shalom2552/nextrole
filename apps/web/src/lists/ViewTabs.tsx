@@ -4,7 +4,6 @@ import { type KeyboardEvent, type PointerEvent, type ReactNode, useId, useLayout
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { ApiError } from "../api/client";
 import { loadFailure } from "../api/query-client";
 import { IconButton } from "../components/IconButton";
 import { LoadError } from "../components/LoadError";
@@ -22,10 +21,10 @@ export interface ViewTabsParts {
 
 const allKey = "";
 const keyOf = (id: string | null) => id ?? allKey;
-// Names the view and that the save failed, then why, when the api said.
+// Names the view and that the save failed, then why.
 function saveFailed(error: unknown, name: string | null) {
   const failed = name === null ? copy.lists.views.saveError : copy.lists.views.saveNamedError(name);
-  showErrorToast(null, error instanceof ApiError ? `${failed} ${error.message}` : failed);
+  showErrorToast(error, failed);
 }
 
 // The tabs and the Save and Reset buttons are two parts of the toolbar, in other rows on a phone, but share their state:

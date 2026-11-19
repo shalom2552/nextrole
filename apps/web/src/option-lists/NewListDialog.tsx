@@ -7,7 +7,7 @@ import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from 
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
 import { useCreateList } from "./api";
-import { errorMessage } from "../api/client";
+import { ApiError, failureMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
 
 const text = copy.optionLists.newList;
@@ -45,7 +45,8 @@ function NewListView({ onCreated, initialName = "" }: Pick<NewListDialogProps, "
       view.close();
       onCreated(data.id);
     } catch (failure) {
-      setError(errorMessage(failure, text.error));
+      // A taken name is the name's own error; anything else says the add failed, then why.
+      setError(failure instanceof ApiError && failure.status === 409 ? failure.message : failureMessage(failure, text.error));
     }
   }
 

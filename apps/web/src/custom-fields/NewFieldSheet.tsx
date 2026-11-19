@@ -1,7 +1,7 @@
 import { copy, customFieldKindLabels, type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxCustomFieldLabelLength, maxListTitleLength, parseCustomFieldCreate, customFieldSettingLabels } from "@nextrole/shared";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ApiError, errorMessage } from "../api/client";
+import { ApiError, failureMessage } from "../api/client";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from "../components/ResponsiveDialog";
@@ -61,8 +61,8 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
       view.close();
       onCreated(data);
     } catch (failure) {
-      const message = errorMessage(failure, copy.fields.newField.createError);
-      setErrors(failure instanceof ApiError && failure.status === 409 ? { name: message } : { form: message });
+      // A taken name is the name's own error; anything else says the add failed, then why.
+      setErrors(failure instanceof ApiError && failure.status === 409 ? { name: failure.message } : { form: failureMessage(failure, copy.fields.newField.createError) });
     }
   }
 

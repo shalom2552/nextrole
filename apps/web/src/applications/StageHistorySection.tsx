@@ -11,7 +11,7 @@ import { PlusIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ApiError, errorMessage } from "../api/client";
+import { ApiError, failureMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
 import { IconButton } from "../components/IconButton";
 import { InlineField } from "../components/InlineField";
@@ -243,7 +243,7 @@ function AddEntryView({ applicationId }: { applicationId: string }) {
       view.close();
     } catch (failure) {
       if (failure instanceof ApiError && failure.errors && Object.keys(failure.errors).length > 0) setErrors(failure.errors);
-      else setRefusal(errorMessage(failure, copy.records.stageHistory.addError));
+      else setRefusal(failureMessage(failure, copy.records.stageHistory.addError));
     }
   }
 

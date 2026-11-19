@@ -328,7 +328,7 @@ test("a failed save says that the save failed, then why, and leaves Save to try 
   const save = screen.getByRole("button", { name: copy.lists.views.saveAs });
   fireEvent.click(save);
 
-  await waitFor(() => expect(error).toHaveBeenCalledWith(copy.lists.views.saveError));
+  await waitFor(() => expect(error).toHaveBeenCalledWith(`${copy.lists.views.saveError} ${copy.common.tryAgain}`));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(save.hasAttribute("aria-disabled")).toBe(false);
 
