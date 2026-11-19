@@ -1,4 +1,4 @@
-import type { EntityRecord, Option } from "@nextrole/shared";
+import { copy, type EntityRecord, type Option } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, customFieldDefinitions, mentions, organizations } from "../db/schema.js";
@@ -65,8 +65,7 @@ test("an Application is named by its Organization, and a create with no Stage st
 
   expect(response.statusCode, response.body).toBe(200);
   const { data, change } = response.json();
-  expect(change.label).toContain("“Acme · Backend engineer”");
-  expect(change.label).toMatch(/added/);
+  expect(change.label).toBe(copy.changes.added(copy.terms.application, "Acme · Backend engineer"));
   expect(data.values).toMatchObject({ organization: acme, role: backend, stage: stage("Wishlist") });
   expect(data.related).toEqual({ [acme]: { id: acme, title: "Acme", oneLine: "Acme" } });
   expect((await get(data.id)).json()).toEqual(data);
@@ -96,11 +95,11 @@ test("an Application needs an Organization that exists, and its Stage cannot be 
 
   const none = await request("POST", "/api/entities/applications", { role: await role("Engineer") });
   expect(none.statusCode).toBe(400);
-  expect(none.json().errors).toEqual({ organization: "Organization is required." });
+  expect(none.json().errors).toEqual({ organization: copy.common.requiredError(copy.terms.organization.title.one) });
 
   const gone = await request("POST", "/api/entities/applications", { organization: "0190a1b2-0000-7000-8000-000000000001" });
   expect(gone.statusCode).toBe(409);
-  expect(gone.json().message).toMatch(/deleted since/);
+  expect(gone.json().message).toBe(copy.server.records.relationGoneError);
 
   const record = await create({ organization: acme });
   const cleared = await request("PATCH", `/api/entities/applications/${record.id}`, { stage: null, organization: null });
@@ -146,7 +145,7 @@ test("moving an Application to another Organization renames it in its label", as
   const response = await request("PATCH", `/api/entities/applications/${record.id}`, { organization: beta });
 
   expect(response.statusCode, response.body).toBe(200);
-  expect(response.json().change.label).toMatch(/^“Acme” renamed .*“Beta”/);
+  expect(response.json().change.label).toBe(copy.changes.renamed("Acme", "Beta"));
   expect(response.json().data.related).toEqual({ [beta]: { id: beta, title: "Beta", oneLine: "Beta" } });
 });
 
@@ -255,8 +254,7 @@ test("a duplicate copies the fields and custom values into a new Application in 
 
   expect(response.statusCode, response.body).toBe(200);
   const { data, change } = response.json();
-  expect(change.label).toContain("“Acme · Engineer”");
-  expect(change.label).toMatch(/duplicated/);
+  expect(change.label).toBe(copy.changes.duplicated(copy.terms.application, "Acme · Engineer"));
   expect(data.id).not.toBe(record.id);
   expect(data.values).toEqual({ ...record.values, stage: stage("Wishlist") });
   expect((await get(record.id)).json()).toEqual(record);

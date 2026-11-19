@@ -1,4 +1,4 @@
-import type { Option } from "@nextrole/shared";
+import { copy, type Option } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
@@ -82,7 +82,7 @@ test("a fresh database holds the ten default Stages in order, each with its cate
 test("a category outside the four is refused by the api and by the database", async () => {
   const response = await save(seeded.map((option) => (option.name === "Offer" ? { ...option, extras: { category: "closed" } } : option)));
   expect(response.statusCode).toBe(400);
-  expect(response.json().message).toMatch(/Category/);
+  expect(response.json().message).toContain(copy.optionLists.stages.categoryLabel);
 
   const insert = withoutJournal(testApp.database.db, (tx) =>
     tx.execute(sql`INSERT INTO stages (name, position, category, color_id) VALUES ('Closed', 10, 'closed', ${stage("Offer").color})`),
@@ -103,7 +103,7 @@ test("a category change saves as one labeled change and undoes", async () => {
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
   expect(data.find((option: Option) => option.name === "Offer").extras).toEqual({ category: "won" });
-  expect(change.label).toMatch(/^Category of “Offer”/);
+  expect(change.label).toBe(copy.changes.changed(copy.optionLists.stages.categoryLabel, "Offer"));
 
   expect((await testApp.app.inject({ method: "POST", url: `/api/changes/${change.id}/undo` })).statusCode).toBe(200);
   expect(await list("stages")).toEqual(seeded);
@@ -120,7 +120,7 @@ test("a Stage a required field holds can only be moved, and undo puts it back", 
   const rest = seeded.filter((option) => option.id !== applied.id);
   const refused = await save(rest, { deleted: [applied.id] });
   expect(refused.statusCode).toBe(409);
-  expect(refused.json().message).toMatch(/Choose what replaces it/);
+  expect(refused.json().message).toBe(copy.server.optionLists.inUseError(copy.terms.stage, "Applied", { records: 1, links: 0 }));
 
   const moved = await save(rest, { deleted: [applied.id], replacements: { [applied.id]: screening.id } });
   expect(moved.statusCode).toBe(200);
@@ -140,5 +140,5 @@ test("a custom field cannot pick from Stages", async () => {
   });
 
   expect(response.statusCode).toBe(400);
-  expect(response.json()).toMatchObject({ errors: { list: "Pick a list." } });
+  expect(response.json()).toMatchObject({ errors: { list: copy.fields.errors.pickList } });
 });

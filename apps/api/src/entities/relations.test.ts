@@ -1,4 +1,4 @@
-import type { EntityRecord } from "@nextrole/shared";
+import { copy, type EntityRecord } from "@nextrole/shared";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, customFieldDefinitions, organizations } from "../db/schema.js";
@@ -233,7 +233,7 @@ test("an undo that would put back a value naming a record deleted since is refus
   const undo = await inject("POST", `/api/changes/${moved.id}/undo`);
 
   expect(undo.statusCode).toBe(409);
-  expect(undo.json().message).toMatch(/deleted since/);
+  expect(undo.json().message).toContain(copy.changes.undo.reasons.pointedAtGone);
   expect((await stored(organizations, acme.id)).custom).toEqual({ [referrer]: grace.id });
 });
 

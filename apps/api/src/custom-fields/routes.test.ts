@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { pgErrorCode, pgErrors } from "../db/errors.js";
@@ -154,7 +155,7 @@ test("a salary field stores an amount and period in custom, and converts to and 
   expect((await inject("PATCH", `/api/entities/organizations/${id}`, { [pay.id]: { amount: 7000, period: "week" } })).statusCode).toBe(400);
 
   const preview = await inject("POST", `/api/custom-fields/${pay.id}/preview`, { kind: "number" });
-  expect(preview.json().lost).toEqual([{ id, title: "Acme", value: "per month" }]);
+  expect(preview.json().lost).toEqual([{ id, title: "Acme", value: copy.optionLists.fixed.salaryPeriods.month.toLowerCase() }]);
   expect((await patchAsPreviewed(pay.id, { kind: "number" })).statusCode).toBe(200);
   expect((await customOf(id)).custom).toEqual({ [pay.id]: 7000 });
   expect((await patchAsPreviewed(pay.id, { kind: "salary" })).statusCode).toBe(200);
@@ -231,7 +232,7 @@ test("a PATCH that would clear other values than the preview showed is refused a
 
   const stale = await inject("PATCH", `/api/custom-fields/${size.id}`, { kind: "number", lost: preview });
   expect(stale.statusCode).toBe(409);
-  expect(stale.json().message).toContain("clear 2 values");
+  expect(stale.json().message).toBe(copy.server.fields.lossesChangedError(2));
   expect((await inject("PATCH", `/api/custom-fields/${size.id}`, { kind: "number" })).statusCode).toBe(409);
   expect((await inject("PATCH", `/api/custom-fields/${size.id}`, { kind: "number", lost: "all" })).statusCode).toBe(400);
   expect((await inject("GET", "/api/custom-fields")).json()[0]).toMatchObject({ kind: "text" });

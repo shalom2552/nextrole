@@ -1,5 +1,6 @@
 import {
   contactOrganizationsLink,
+  copy,
   type EntityRecord,
   type LinkRowOf,
   type LinkSideOf,
@@ -81,7 +82,7 @@ test("a link reads from both sides with the other side's title and first fact", 
   const role = roles[0] as Option;
   const { data, change } = await link({ contactId: dana.id, organizationId: acme.id, roleId: role.id });
 
-  expect(change.label).toMatch(/^“Dana” linked .*“Acme”/);
+  expect(change.label).toBe(copy.changes.linked("Dana", "Acme"));
   expect(data).toMatchObject({ id: expect.any(String), contactId: dana.id, organizationId: acme.id, role: { id: role.id, name: role.name } });
   expect(await linksOf("contact", dana.id)).toEqual([linkRowOnSide(contactOrganizationsLink, "contact", data)]);
   expect(await linksOf("organization", acme.id)).toEqual([linkRowOnSide(contactOrganizationsLink, "organization", data)]);
@@ -112,7 +113,7 @@ test("links sort by the other side's title", async () => {
 test("either side can be created inline, in the same undoable change", async () => {
   const { dana, acme } = await pair();
   const { data, change } = await link({ contactId: dana.id, newOrganization: { name: "Initech" } });
-  expect(change.label).toMatch(/^“Dana” linked .*“Initech”/);
+  expect(change.label).toBe(copy.changes.linked("Dana", "Initech"));
 
   const orgs: EntityRecord[] = (await request("GET", "/api/entities/organizations")).json();
   expect(orgs.find((org) => org.values.name === "Initech")?.id).toBe(data.organizationId);
@@ -131,7 +132,7 @@ test("a Contact links to an Organization once", async () => {
 
   const again = await request("POST", url, { contactId: dana.id, organizationId: acme.id, roleId: (roles[0] as Option).id });
   expect(again.statusCode).toBe(409);
-  expect(again.json().message).toMatch(/“Dana”.*“Acme”/);
+  expect(again.json().message).toBe(copy.server.links.alreadyLinkedError("Dana", "Acme"));
   expect(await linksOf("contact", dana.id)).toHaveLength(1);
 });
 
@@ -147,12 +148,12 @@ test("a patch edits the role and undoes", async () => {
   const response = await request("PATCH", `${url}/${data.id}`, { roleId: null });
   expect(response.statusCode, response.body).toBe(200);
   const patched = response.json();
-  expect(patched.change.label).toMatch(/^Role of “Dana” .*“Acme”.* changed/);
+  expect(patched.change.label).toBe(copy.changes.linkChanged(copy.terms.role, "Dana", "Acme"));
   expect(patched.data).toEqual({ ...data, role: null });
 
   const bad = await request("PATCH", `${url}/${data.id}`, { roleId: "Lead" });
   expect(bad.statusCode).toBe(400);
-  expect(bad.json()).toEqual({ message: "Role must be one of its options." });
+  expect(bad.json()).toEqual({ message: copy.records.links.roleOptionError(copy.terms.role) });
 
   await undo(patched.change.id);
   expect((await linksOf("contact", dana.id))[0]?.role).toEqual({ id: other.id, name: other.name });
@@ -187,7 +188,7 @@ test("a Role an Application and a link both use counts and clears each by what i
 
   expect((await request("GET", `/api/option-lists/roles/${temp.id}/usages`)).json()).toEqual({ records: 1, links: 1, clearable: true });
   const refused = await request("PUT", "/api/option-lists/roles", { options: kept, deleted: [temp.id], replacements: {} });
-  expect(refused.json().message).toMatch(/\b1 record and 1 link\b/);
+  expect(refused.json().message).toBe(copy.server.optionLists.inUseError(copy.terms.role, "Shared role", { records: 1, links: 1 }));
 
   const cleared = await request("PUT", "/api/option-lists/roles", { options: kept, deleted: [temp.id], replacements: {}, cleared: [temp.id] });
   expect(cleared.statusCode, cleared.body).toBe(200);
@@ -201,7 +202,7 @@ test("deleting a link removes it; undo brings it back", async () => {
 
   const response = await request("DELETE", `${url}/${data.id}`);
   expect(response.statusCode).toBe(200);
-  expect(response.json().change.label).toMatch(/^“Dana” unlinked .*“Acme”/);
+  expect(response.json().change.label).toBe(copy.changes.unlinked("Dana", "Acme"));
   expect(await linksOf("contact", dana.id)).toEqual([]);
 
   await undoLatest();
@@ -238,7 +239,7 @@ test("a list needs exactly one existing side", async () => {
   expect((await request("GET", `${url}?contact=${dana.id}&contact=${dana.id}`)).statusCode).toBe(400);
   const gone = await request("GET", `${url}?contact=${missing}`);
   expect(gone.statusCode).toBe(404);
-  expect(gone.json()).toEqual({ message: "There is no such Contact." });
+  expect(gone.json()).toEqual({ message: copy.server.records.noRecordError(copy.terms.contact) });
   expect((await request("GET", `${url}?organization=nope`)).statusCode).toBe(404);
 });
 
@@ -248,11 +249,11 @@ test("a create is refused when its input is bad or a side is gone", async () => 
 
   const bad = await request("POST", url, { contactId: dana.id });
   expect(bad.statusCode).toBe(400);
-  expect(bad.json()).toEqual({ message: "Organization is required." });
+  expect(bad.json()).toEqual({ message: copy.common.requiredError(copy.terms.organization.title.one) });
 
   const gone = await request("POST", url, { contactId: dana.id, organizationId: missing });
   expect(gone.statusCode).toBe(409);
-  expect(gone.json()).toEqual({ message: "A record was deleted since this page was loaded. Reload and try again." });
+  expect(gone.json()).toEqual({ message: copy.server.links.recordGoneError });
   expect((await request("POST", url, { contactId: dana.id, organizationId: acme.id, roleId: missing })).statusCode).toBe(409);
   expect((await request("POST", url, { contactId: missing, newOrganization: { name: "Initech" } })).statusCode).toBe(409);
   const orgs: EntityRecord[] = (await request("GET", "/api/entities/organizations")).json();
@@ -266,7 +267,7 @@ test("editing or deleting a link that is gone is a 404", async () => {
 
   for (const response of [await request("PATCH", `${url}/${data.id}`, { roleId: null }), await request("DELETE", `${url}/${data.id}`)]) {
     expect(response.statusCode).toBe(404);
-    expect(response.json()).toEqual({ message: "There is no such link." });
+    expect(response.json()).toEqual({ message: copy.server.links.noLinkError });
   }
   expect((await request("DELETE", `${url}/nope`)).statusCode).toBe(404);
 });

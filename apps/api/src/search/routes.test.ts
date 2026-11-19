@@ -1,4 +1,4 @@
-import type { EntityRecord } from "@nextrole/shared";
+import { copy, type EntityRecord } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, customFieldDefinitions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -161,7 +161,7 @@ test("an unknown type is refused", async () => {
   const response = await request("GET", "/api/search?q=a&types=contacts,widgets");
 
   expect(response.statusCode).toBe(400);
-  expect(response.json()).toEqual({ message: "widgets is not a type you can search." });
+  expect(response.json()).toEqual({ message: copy.server.search.typeError("widgets") });
 });
 
 test("limit defaults to 20 and is capped at 50", async () => {
@@ -190,7 +190,7 @@ test("an offset that is not a whole number is refused", async () => {
   for (const offset of ["-1", "abc", "2.5"]) {
     const response = await request("GET", `/api/search?q=a&offset=${offset}`);
     expect(response.statusCode).toBe(400);
-    expect(response.json()).toEqual({ message: "offset must be a whole number from 0." });
+    expect(response.json()).toEqual({ message: copy.server.search.offsetError });
   }
 });
 
@@ -198,7 +198,7 @@ test("a limit that is not a positive whole number is refused", async () => {
   for (const limit of ["0", "-1", "abc", "2.5"]) {
     const response = await request("GET", `/api/search?q=a&limit=${limit}`);
     expect(response.statusCode).toBe(400);
-    expect(response.json()).toEqual({ message: "limit must be a whole number from 1." });
+    expect(response.json()).toEqual({ message: copy.server.search.limitError });
   }
 });
 

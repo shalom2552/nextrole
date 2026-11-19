@@ -1,4 +1,4 @@
-import type { EntityRecord, Option } from "@nextrole/shared";
+import { copy, type EntityRecord, type Option, quote } from "@nextrole/shared";
 import { eq, sql } from "drizzle-orm";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
@@ -75,7 +75,7 @@ test("creating an Organization stores every field and is one undoable change", a
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
-  expect(change).toEqual({ id: expect.any(String), label: expect.stringMatching(/^Organization “Acme”.* added/) });
+  expect(change).toEqual({ id: expect.any(String), label: copy.changes.added(copy.terms.organization, "Acme") });
   expect(data).toEqual({
     id: expect.any(String),
     createdAt: expect.any(String),
@@ -108,12 +108,14 @@ test("the list holds every Organization, by name ignoring case", async () => {
 });
 
 test("an invalid Organization is refused with a message per field", async () => {
+  const nameRequired = copy.common.requiredError(copy.records.fields.name);
+  const kindInvalid = copy.fields.value.oneOption(copy.terms.kind.title.one);
   const response = await request("POST", "/api/entities/organizations", { name: "", kind: "nope" });
 
   expect(response.statusCode).toBe(400);
   expect(response.json()).toEqual({
-    message: "Name is required. Kind must be one of its options.",
-    errors: { name: "Name is required.", kind: "Kind must be one of its options." },
+    message: `${nameRequired} ${kindInvalid}`,
+    errors: { name: nameRequired, kind: kindInvalid },
   });
 });
 
@@ -127,7 +129,7 @@ test("an edit changes only the fields it names, kind included, and undoes in one
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
-  expect(change.label).toMatch(/^Organization “Acme Ltd”.* edited/);
+  expect(change.label).toBe(copy.changes.edited(copy.terms.organization, "Acme Ltd"));
   expect(data.values).toMatchObject({ name: "Acme Ltd", kind: kindId("Course"), location: haifa });
 
   await request("POST", `/api/changes/${change.id}/undo`);
@@ -138,10 +140,10 @@ test("an edit of one value names it, and a rename names both titles, so undo say
   const acme = await create({ name: "Acme", kind: kindId("Employer") });
   const patch = async (body: object) => (await request("PATCH", `/api/entities/organizations/${acme.id}`, body)).json().change.label;
 
-  expect(await patch({ kind: kindId("Course") })).toMatch(/^Kind of “Acme”.* changed/);
-  expect(await patch({ name: "Acme Ltd" })).toMatch(/^“Acme” renamed .*“Acme Ltd”/);
+  expect(await patch({ kind: kindId("Course") })).toBe(copy.changes.changed(copy.terms.kind.title.one, "Acme"));
+  expect(await patch({ name: "Acme Ltd" })).toBe(copy.changes.renamed("Acme", "Acme Ltd"));
   const motto = await addField({ label: "Motto", kind: "text" });
-  expect(await patch({ [motto]: "Build" })).toMatch(/^“Motto” of “Acme Ltd”/);
+  expect(await patch({ [motto]: "Build" })).toBe(copy.changes.changed(quote("Motto"), "Acme Ltd"));
 });
 
 test("deleting an Organization removes it; undo brings it back", async () => {
@@ -150,7 +152,7 @@ test("deleting an Organization removes it; undo brings it back", async () => {
   const response = await request("DELETE", `/api/entities/organizations/${acme.id}`);
 
   expect(response.statusCode).toBe(200);
-  expect(response.json().change.label).toMatch(/^Organization “Acme”.* deleted/);
+  expect(response.json().change.label).toBe(copy.changes.deleted(copy.terms.organization, "Acme"));
   expect((await get(acme.id)).statusCode).toBe(404);
 
   await request("POST", `/api/changes/${response.json().change.id}/undo`);
@@ -174,13 +176,13 @@ test("a kind deleted since the page loaded is refused", async () => {
   });
 
   expect(response.statusCode).toBe(409);
-  expect(response.json()).toEqual({ message: "An option was deleted since this page was loaded. Reload and try again." });
+  expect(response.json()).toEqual({ message: copy.server.records.optionGoneError });
 });
 
 test("unknown kinds and records are not found", async () => {
-  expect((await request("GET", "/api/entities/moods")).json()).toEqual({ message: "There is no entity type moods." });
+  expect((await request("GET", "/api/entities/moods")).json()).toEqual({ message: copy.server.records.noTypeError("moods") });
   expect((await get("0190a1b2-0000-7000-8000-000000000001")).statusCode).toBe(404);
-  expect((await get("not-an-id")).json()).toEqual({ message: "There is no such Organization." });
+  expect((await get("not-an-id")).json()).toEqual({ message: copy.server.records.noRecordError(copy.terms.organization) });
   expect((await request("PATCH", "/api/entities/organizations/0190a1b2-0000-7000-8000-000000000001", { name: "X" })).statusCode).toBe(404);
   expect((await request("DELETE", "/api/entities/organizations/0190a1b2-0000-7000-8000-000000000001")).statusCode).toBe(404);
 });
@@ -244,7 +246,7 @@ test("a custom number outside its range is refused", async () => {
   const response = await request("POST", "/api/entities/organizations", { name: "Acme", [size]: 11 });
 
   expect(response.statusCode).toBe(400);
-  expect(response.json().errors).toEqual({ [size]: "Headcount must be between 1 and 10." });
+  expect(response.json().errors).toEqual({ [size]: copy.fields.value.between("Headcount", 1, 10) });
 });
 
 test("a custom list value naming an unknown or deleted option is refused like a built-in one", async () => {
@@ -253,7 +255,7 @@ test("a custom list value naming an unknown or deleted option is refused like a 
   const eilat = (await request("POST", "/api/option-lists/locations", { name: "Eilat" })).json().data.id;
   await withoutJournal(testApp.database.db, (tx) => tx.delete(locations).where(eq(locations.id, eilat)));
   const acme = await create({ name: "Acme" });
-  const gone = { message: "An option was deleted since this page was loaded. Reload and try again." };
+  const gone = { message: copy.server.records.optionGoneError };
 
   const unknown = await request("POST", "/api/entities/organizations", { name: "Beta", [city]: "0190a1b2-0000-7000-8000-000000000001" });
   const deleted = await request("PATCH", `/api/entities/organizations/${acme.id}`, { [cities]: [haifa, eilat] });
@@ -271,7 +273,7 @@ test("a patch naming a deleted custom field is refused as stale", async () => {
   const response = await request("PATCH", `/api/entities/organizations/${acme.id}`, { [motto]: "Again" });
 
   expect(response.statusCode).toBe(409);
-  expect(response.json()).toEqual({ message: "A field was deleted or changed since this page was loaded. Reload and try again." });
+  expect(response.json()).toEqual({ message: copy.server.records.fieldGoneError });
   expect((await get(acme.id)).json().values).not.toHaveProperty(motto);
 });
 
@@ -349,7 +351,7 @@ test("an undo that would point a record at an option deleted since says it was d
   const undo = await request("POST", `/api/changes/${moved.id}/undo`);
 
   expect(undo.statusCode).toBe(409);
-  expect(undo.json().message).toMatch(/deleted since/);
+  expect(undo.json().message).toContain(copy.changes.undo.reasons.pointedAtGone);
   expect((await get(acme.id)).json().values.location).toBe(haifa);
 });
 

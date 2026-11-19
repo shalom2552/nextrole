@@ -1,4 +1,4 @@
-import { applicationType, contactType, defineLink, type EntityRecord, type LinkRowOf, type LinkWithSidesOf, type Option, organizationKindsList } from "@nextrole/shared";
+import { applicationType, contactType, copy, defineLink, type EntityRecord, type LinkRowOf, type LinkWithSidesOf, type Option, organizationKindsList } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -67,11 +67,11 @@ test("a declared link reads from both sides by its own side names, an Applicatio
   const kind = kinds[0] as Option;
   const { data, change } = await link({ personId: dana.id, openingId: opening.id, roleId: kind.id });
 
-  expect(change.label).toMatch(/^“Dana” linked to “Acme · Engineer”/);
+  expect(change.label).toBe(copy.changes.linked("Dana", "Acme · Engineer"));
   expect(data).toMatchObject({ personId: dana.id, openingId: opening.id, role: { id: kind.id, name: kind.name } });
   expect((await linksOf("person", dana.id))[0]?.other).toMatchObject({ id: opening.id, title: "Acme", oneLine: "Acme · Engineer", subtitle: "Engineer" });
   expect((await linksOf("opening", opening.id))[0]?.other).toMatchObject({ id: dana.id, title: "Dana", subtitle: null });
-  expect((await request("GET", url)).json().message).toMatch(/\bperson\b.*\bopening\b/);
+  expect((await request("GET", url)).json().message).toBe(copy.server.links.oneSideError(["person", "opening"]));
 });
 
 test("a side named by a relation cannot be created inline; the other side can", async () => {
@@ -79,7 +79,7 @@ test("a side named by a relation cannot be created inline; the other side can", 
 
   const refused = await request("POST", url, { personId: dana.id, newOpening: { name: "Acme" } });
   expect(refused.statusCode).toBe(400);
-  expect(refused.json().message).toMatch(/^Application\b.*existing/);
+  expect(refused.json().message).toBe(copy.records.links.sideExistingError(copy.terms.application.title.one));
 
   const { data } = await link({ newPerson: { name: "Ron" }, openingId: opening.id });
   expect(data.person).toMatchObject({ id: data.personId, title: "Ron", subtitle: null });
@@ -92,9 +92,9 @@ test("the role comes from the link's own list, and its edit is labeled by that l
 
   const changed = await request("PATCH", `${url}/${data.id}`, { roleId: second.id });
   expect(changed.statusCode, changed.body).toBe(200);
-  expect(changed.json().change.label).toMatch(/^Organization kind of “Dana” .*“Acme · Engineer”.* changed/);
+  expect(changed.json().change.label).toBe(copy.changes.linkChanged(copy.terms.organizationKind, "Dana", "Acme · Engineer"));
   expect((await linksOf("person", dana.id))[0]?.role).toEqual({ id: second.id, name: second.name });
-  expect((await request("PATCH", `${url}/${data.id}`, { roleId: "x" })).json().message).toMatch(/^Organization kind\b/);
+  expect((await request("PATCH", `${url}/${data.id}`, { roleId: "x" })).json().message).toBe(copy.records.links.roleOptionError(copy.terms.organizationKind));
   expect((await request("GET", `/api/option-lists/organization-kinds/${second.id}/usages`)).json()).toMatchObject({ records: 0, links: 1 });
 });
 
@@ -104,7 +104,7 @@ test("a pair links once, and deleting either side takes the link in an undoable 
 
   const again = await request("POST", url, { personId: dana.id, openingId: opening.id });
   expect(again.statusCode).toBe(409);
-  expect(again.json().message).toMatch(/“Dana”.*“Acme · Engineer”/);
+  expect(again.json().message).toBe(copy.server.links.alreadyLinkedError("Dana", "Acme · Engineer"));
 
   expect((await request("DELETE", `/api/entities/applications/${opening.id}`)).statusCode).toBe(200);
   expect(await linksOf("person", dana.id)).toEqual([]);
@@ -112,6 +112,6 @@ test("a pair links once, and deleting either side takes the link in an undoable 
   expect((await linksOf("person", dana.id)).map((row) => row.id)).toEqual([data.id]);
 
   const removed = await request("DELETE", `${url}/${data.id}`);
-  expect(removed.json().change.label).toMatch(/^“Dana” unlinked from “Acme · Engineer”/);
+  expect(removed.json().change.label).toBe(copy.changes.unlinked("Dana", "Acme · Engineer"));
   expect(await linksOf("opening", opening.id)).toEqual([]);
 });

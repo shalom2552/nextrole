@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
@@ -31,7 +32,7 @@ test("a settings change is journaled and undone from its change id", async () =>
   expect(written.statusCode).toBe(200);
   expect(written.json()).toEqual({
     data: { ...otherDefaults, accentColor: "blue" },
-    change: { id: expect.any(String), label: expect.stringMatching(/^Accent color .*changed/) },
+    change: { id: expect.any(String), label: copy.changes.changedWhole(copy.app.settings.accentColor.label, "changed") },
   });
 
   const undone = await testApp.app.inject({ method: "POST", url: `/api/changes/${written.json().change.id}/undo` });
@@ -54,7 +55,7 @@ test("undo latest steps back through changes, then reports nothing to undo", asy
 
   const none = await undo();
   expect(none.statusCode).toBe(404);
-  expect(none.json()).toEqual({ message: "Nothing to undo." });
+  expect(none.json()).toEqual({ message: copy.changes.undo.nothingToUndoError });
 });
 
 test("redo latest brings an undone change back, then reports nothing to redo", async () => {
@@ -71,7 +72,7 @@ test("redo latest brings an undone change back, then reports nothing to redo", a
 
   const none = await redo();
   expect(none.statusCode).toBe(404);
-  expect(none.json()).toEqual({ message: "Nothing to redo." });
+  expect(none.json()).toEqual({ message: copy.changes.undo.nothingToRedoError });
   await testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest" });
   await testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest" });
 });
@@ -90,8 +91,7 @@ test("undoing a change twice is refused", async () => {
   const again = await testApp.app.inject({ method: "POST", url });
 
   expect(again.statusCode).toBe(409);
-  expect(again.json().message).toMatch(/already undone/i);
-  expect(again.json().message).toContain(written.json().change.label);
+  expect(again.json().message).toBe(copy.changes.undo.alreadyUndoneToast(written.json().change.label));
 });
 
 test("undoing an unknown change is not found", async () => {

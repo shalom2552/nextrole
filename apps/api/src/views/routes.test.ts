@@ -1,4 +1,4 @@
-import { contactType, defaultListState, listStateLimits, organizationType, viewNameLimit, viewNameTaken, viewNameTakenAtField } from "@nextrole/shared";
+import { contactType, copy, defaultListState, listStateLimits, organizationType, viewNameLimit, viewNameTaken, viewNameTakenAtField } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { customFieldDefinitions } from "../custom-fields/table.js";
 import { journaledTables } from "../db/journaled-tables.js";
@@ -50,22 +50,22 @@ test("a view is created, listed, renamed, saved into and deleted, each as one ch
   expect(created.statusCode).toBe(200);
   const view = created.json().data;
   expect(view).toMatchObject({ entityType: "organizations", name: "Mine", state: defaultListState(organizationType) });
-  expect(created.json().change.label).toBe("View “Mine” added");
+  expect(created.json().change.label).toBe(copy.changes.added(copy.terms.view, "Mine"));
   await create("Second");
   expect((await list()).map((one: { name: string }) => one.name)).toEqual(["Mine", "Second"]);
   expect(await list(contactType.slug)).toEqual([]);
 
   const renamed = await inject("PATCH", `/api/views/${view.id}`, { name: "Ours" });
   expect(renamed.json().data.name).toBe("Ours");
-  expect(renamed.json().change.label).toBe("“Mine” renamed to “Ours”");
+  expect(renamed.json().change.label).toBe(copy.changes.renamed("Mine", "Ours"));
 
   const saved = await inject("PATCH", `/api/views/${view.id}`, { state: filtered });
   expect(saved.json().data.state).toEqual(filtered);
-  expect(saved.json().change.label).toBe("View “Ours” edited");
+  expect(saved.json().change.label).toBe(copy.changes.edited(copy.terms.view, "Ours"));
 
   const deleted = await inject("DELETE", `/api/views/${view.id}`);
   expect(deleted.json().data.name).toBe("Ours");
-  expect(deleted.json().change.label).toBe("View “Ours” deleted");
+  expect(deleted.json().change.label).toBe(copy.changes.deleted(copy.terms.view, "Ours"));
   expect((await list()).map((one: { name: string }) => one.name)).toEqual(["Second"]);
 });
 
@@ -213,9 +213,9 @@ test("a saved search keeps no spaces at its ends", async () => {
 test("a patch that renames and saves a state is labeled as an edit of the view by its new name", async () => {
   const view = (await create("Mine")).json().data;
   const both = await inject("PATCH", `/api/views/${view.id}`, { name: "Ours", state: filtered });
-  expect(both.json().change.label).toBe("View “Ours” edited");
+  expect(both.json().change.label).toBe(copy.changes.edited(copy.terms.view, "Ours"));
   const nameOnly = await inject("PATCH", `/api/views/${view.id}`, { name: "Theirs", state: filtered });
-  expect(nameOnly.json().change.label).toBe("“Ours” renamed to “Theirs”");
+  expect(nameOnly.json().change.label).toBe(copy.changes.renamed("Ours", "Theirs"));
 });
 
 test("saved views are journaled", () => {
