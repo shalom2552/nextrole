@@ -18,11 +18,27 @@ export function shouldRetry(failures: number, error: unknown): boolean {
   return failures < maxRetries && isTransient(error) && navigator.onLine;
 }
 
+// A read the server answered. A write's answer put in the cache (`setQueryData`) is no read: it carries only what the
+// write sent, and it lands on whatever the cache held, a read the write cancelled put back as it was too.
+const isServerRead = (event: QueryCacheNotifyEvent) => event.type === "updated" && event.action.type === "success" && !event.action.manual;
+
+// A read the server answered means the reads on screen that failed for want of an answer (the api restarting) would
+// work now. Each section has its own Retry, so without this one Retry leaves the page's other failures up.
+function reloadUnansweredOnAnswer(client: QueryClient) {
+  client.getQueryCache().subscribe((event) => {
+    if (!isServerRead(event)) return;
+    void client.refetchQueries(
+      { type: "active", predicate: ({ state }) => state.status === "error" && state.fetchStatus === "idle" && isTransient(state.error) },
+      { cancelRefetch: false },
+    );
+  });
+}
+
 export function createQueryClient(): QueryClient {
   // TanStack assumes online until an `offline` event, and an app opened offline never gets one: the `online` event
   // would then change nothing, and no query would refetch on reconnect.
   onlineManager.setOnline(navigator.onLine);
-  return new QueryClient({
+  const client = new QueryClient({
     defaultOptions: {
       // "online" (the default) pauses every request while the browser says it is offline, so a page opened offline
       // (the app is a PWA) shows its skeleton forever and a save never ends. Run them, and let them fail into the
@@ -32,6 +48,8 @@ export function createQueryClient(): QueryClient {
       mutations: { networkMode: "always", retry: false },
     },
   });
+  reloadUnansweredOnAnswer(client);
+  return client;
 }
 
 export type LoadingQuery<T = unknown> = Pick<UseQueryResult<T>, "data" | "error" | "isFetching"> & { refetch: () => Promise<unknown> };
@@ -79,10 +97,6 @@ export function useOnline(): boolean {
     () => onlineManager.isOnline(),
   );
 }
-
-// A read the server answered. A write's answer put in the cache (`setQueryData`) is no read: it carries only what the
-// write sent, and it lands on whatever the cache held, a read the write cancelled put back as it was too.
-const isServerRead = (event: QueryCacheNotifyEvent) => event.type === "updated" && event.action.type === "success" && !event.action.manual;
 
 // True once the server answered the query under `queryKey` since the caller mounted (or since `queryKey` changed).
 export function useReadSinceMount(queryKey: QueryKey): boolean {

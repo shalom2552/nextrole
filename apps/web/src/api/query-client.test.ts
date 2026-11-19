@@ -82,6 +82,35 @@ test("opened offline, a failed read refetches by itself once the connection is b
   client.unmount();
 });
 
+test("once the server answers one read, every read on screen that failed for want of an answer loads again; a refusal does not", async () => {
+  const client = createQueryClient();
+  let up = false;
+  const unanswered = (rows: string) =>
+    vi.fn(async () => {
+      if (!up) throw new ApiError("The server took too long to answer. Try again.", 0);
+      return rows;
+    });
+  const list = unanswered("rows");
+  const views = unanswered("views");
+  const missing = vi.fn(async () => {
+    throw new ApiError("Not found.", 404);
+  });
+  const watch = (key: string, queryFn: () => Promise<string>) => {
+    const observer = new QueryObserver(client, { queryKey: [key], queryFn, retry: false });
+    const results: { status: string; data?: string }[] = [];
+    observer.subscribe((result) => results.push({ status: result.status, data: result.data }));
+    return { observer, results };
+  };
+  const shown = { list: watch("list", list), views: watch("views", views), missing: watch("missing", missing) };
+  await vi.waitFor(() => expect(Object.values(shown).map(({ results }) => results.at(-1)?.status)).toEqual(["error", "error", "error"]));
+
+  up = true;
+  await shown.list.observer.refetch();
+
+  await vi.waitFor(() => expect(shown.views.results.at(-1)).toEqual({ status: "success", data: "views" }));
+  expect(missing).toHaveBeenCalledTimes(1);
+});
+
 test("a query counts as read since mount only once the server answers it: not for a write's answer put in the cache, and afresh for a new key", async () => {
   const client = createQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);

@@ -204,3 +204,4 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-19] work | Starter fields reworked
 - decisions D68: the starter set the user chose (core in the table, extras off it, Selects for recurring values, Referring organization dropped). glossary: Role, Source.
 - index Open: #90 questions trimmed (How we met and dropped Last talked settle two), fields in the main column floated. docs/agents/development.md: the 0052 drop, test database lists.
+- ui "Data stays on screen": failed loads come back once the server answers any read (the page's other Retry used to leave them up). docs/agents/development.md: the same, under `createQueryClient`.
