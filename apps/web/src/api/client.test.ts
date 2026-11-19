@@ -72,9 +72,9 @@ test("the api's own message and field errors come through", async () => {
 });
 
 test("the api's busy answer is worth trying again", async () => {
-  const error = await failure(async () => Response.json({ message: "The app is busy. Try again in a moment." }, { status: 503 }));
+  const error = await failure(async () => Response.json({ message: copy.server.busyError }, { status: 503 }));
 
-  expect(error.message).toBe("The app is busy. Try again in a moment.");
+  expect(error.message).toBe(copy.server.busyError);
   expect(isTransient(error)).toBe(true);
 });
 

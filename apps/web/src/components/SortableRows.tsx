@@ -4,9 +4,10 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
-import { Button } from "@/components/ui/button";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { cardRow } from "./CardRow";
+import { IconButton } from "./IconButton";
 
 // An item row (`cardRow`) laid on its list's columns, set in so the icon buttons at its ends (move, delete) draw their
 // icons on the card's text edge (`--spacing-option-row-x`).
@@ -56,24 +57,25 @@ export function SortableRows({ ids, onMove, children }: { ids: readonly string[]
 
 export function useSortableRow(id: string, label: string, disabled = false) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled, data: { label } });
+  // Its own provider, as rows may render outside the shell's (`AppShell`).
   const handle = (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      className="cursor-grab touch-none text-muted-foreground row-idle:opacity-idle"
-      aria-label={copy.common.components.sortable.move(label)}
-      disabled={disabled}
-      {...attributes}
-      {...listeners}
-      // A press held on the handle drags; it never opens the row's menu.
-      onPointerDown={(event) => {
-        listeners?.onPointerDown?.(event);
-        event.stopPropagation();
-      }}
-      onContextMenu={(event) => event.stopPropagation()}
-    >
-      <GripVerticalIcon />
-    </Button>
+    <TooltipProvider>
+      <IconButton
+        label={copy.common.components.sortable.move(label)}
+        tooltip={copy.common.components.sortable.moveTooltip}
+        icon={GripVerticalIcon}
+        className="cursor-grab touch-none row-idle:opacity-idle"
+        disabled={disabled}
+        {...attributes}
+        {...listeners}
+        // A press held on the handle drags; it never opens the row's menu.
+        onPointerDown={(event) => {
+          listeners?.onPointerDown?.(event);
+          event.stopPropagation();
+        }}
+        onContextMenu={(event) => event.stopPropagation()}
+      />
+    </TooltipProvider>
   );
   return { rowProps: { ref: setNodeRef, style: { transform: CSS.Transform.toString(transform), transition } }, isDragging, handle };
 }

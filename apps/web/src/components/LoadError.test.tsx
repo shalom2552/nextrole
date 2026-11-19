@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { createQueryClient } from "../api/query-client";
-import { Loaded } from "./LoadError";
+import { Loaded, LoadError } from "./LoadError";
 import { Page } from "./Page";
 
 afterEach(() => {
@@ -68,4 +68,10 @@ test("a first load that fails shows the failure, and Retry shows loading until i
   expect(screen.queryByRole("alert")).toBeNull();
   act(() => answer(["Office"]));
   expect((await screen.findByRole("listitem")).textContent).toBe("Office");
+});
+
+test("an inline failure shows its title as the catalog gives it, adding nothing", () => {
+  render(<LoadError inline title={copy.lists.views.loadError} error={new TypeError("x")} onRetry={() => {}} />);
+
+  expect(screen.getByRole("alert").querySelector("p")?.textContent).toBe(copy.lists.views.loadError);
 });

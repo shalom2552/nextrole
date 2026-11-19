@@ -5,7 +5,7 @@ import { type ExternalToast, toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useBulkBarShown, useSheetOpen } from "@/components/open-sheets";
 import { Toaster } from "@/components/ui/sonner";
-import { apiRequest, errorMessage } from "../api/client";
+import { ApiError, apiRequest, failureMessage } from "../api/client";
 import { documentTheme } from "../theme";
 
 type UndoTarget = { kind: "change"; id: string } | { kind: "latest" };
@@ -59,10 +59,10 @@ function ToastLabel({ label }: { label: string }) {
   );
 }
 
-// A failed write in the api's words, else `fallback`, for a failure with no field to show it at.
-export function showErrorToast(error: unknown, fallback: string) {
+// A failed write with no field to show it at: `failed` ("Couldn’t …"), then why (`failureMessage`).
+export function showErrorToast(error: unknown, failed: string) {
   placeOnMainPanel();
-  toast.error(errorMessage(error, fallback));
+  toast.error(failureMessage(error, failed));
 }
 
 // A toast centers on the main panel, under the page it speaks of, not on the window, which the sidebar shares. The
@@ -115,7 +115,12 @@ function useUndo() {
       showToast("undone" in moved ? moveLabel.undone(moved.undone.label) : moveLabel.redone(moved.redone.label));
       await refetchAfterMove(queryClient);
     },
-    onError: (error) => showErrorToast(error, copy.app.undo.error),
+    // The api's refusal of an undo is a whole toast already ("Can’t undo: <label>. <reason>", "Nothing to undo.").
+    onError: (error) => {
+      if (!(error instanceof ApiError && error.status >= 400 && error.status < 500)) return showErrorToast(error, copy.app.undo.error);
+      placeOnMainPanel();
+      toast.error(error.message);
+    },
   });
 }
 

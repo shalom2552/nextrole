@@ -86,7 +86,7 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
         onValueChange={setSearch}
         name={inputName(types.map((type) => type.slug).join("-"), "search")}
         label={label}
-        placeholder={createType ? copy.common.components.relationPicker.searchOrCreate(createType.labels.sentence.one) : copy.common.search}
+        placeholder={createType ? copy.common.components.relationPicker.searchOrCreate : copy.common.search}
       />
       {failure && <PickerError error={failure} fallback={copy.common.components.relationPicker.searchError} />}
       <PickerList label={label} touch={touch}>
@@ -115,7 +115,7 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
             }}
           />
         )}
-        {canCreate && createType && <PickerCreateItem label={copy.common.components.relationPicker.create(createType.labels.sentence.one, typed)} touch={touch} onSelect={create} />}
+        {canCreate && createType && <PickerCreateItem label={copy.common.components.relationPicker.create(createType.labels.title.one, typed)} touch={touch} onSelect={create} />}
       </PickerList>
     </PickerCommand>
   );

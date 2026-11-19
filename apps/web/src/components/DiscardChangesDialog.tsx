@@ -12,7 +12,6 @@ export function DiscardChangesDialog({ open, onKeepEditing, onDiscard }: Discard
     <ConfirmDialog
       open={open}
       title={copy.common.components.discardChanges.title}
-      body={copy.common.components.discardChanges.confirmBody}
       confirmLabel={copy.common.components.discardChanges.confirmButton}
       cancelLabel={copy.common.components.discardChanges.cancelButton}
       purpose="discard"

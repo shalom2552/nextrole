@@ -5,16 +5,17 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
-import { apiRequest } from "../api/client";
+import { ApiError, apiRequest } from "../api/client";
 import { createQueryClient } from "../api/query-client";
 import { Loaded } from "../components/LoadError";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
-import { UndoProvider, useUndoableMutation } from "./undo";
+import { showErrorToast, UndoProvider, useUndoableMutation } from "./undo";
 
 const desktopWidth = window.innerWidth;
 afterEach(() => {
   window.innerWidth = desktopWidth;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function Screen() {
@@ -232,4 +233,39 @@ test("a toast keeps the user's text apart, so a phone can cut a long name and ke
 
   const label = await screen.findByText(new RegExp(`^${copy.changes.undo.undoneToast("Contact “A very long name indeed” deleted").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
   expect(label.closest("[data-sonner-toast]")?.querySelector("[data-slot=toast-name]")?.textContent).toBe("A very long name indeed");
+});
+
+test("a failed write's toast says what failed, then why: the api's reason, the no-answer sentence, or Try again", () => {
+  const shown = vi.spyOn(toast, "error");
+  const failed = copy.records.links.removeError("Acme");
+
+  showErrorToast(new ApiError(copy.server.links.noLinkError, 404), failed);
+  showErrorToast(new ApiError(copy.common.unreachableError, 0), failed);
+  showErrorToast(new TypeError("x is undefined"), failed);
+
+  expect(shown.mock.calls.map(([message]) => message)).toEqual([
+    `${failed} ${copy.server.links.noLinkError}`,
+    `${failed} ${copy.common.unreachableError}`,
+    `${failed} ${copy.common.tryAgain}`,
+  ]);
+});
+
+test.each([
+  ["a refused undo shows the api's toast alone", 409, copy.changes.undo.nothingToUndoError, copy.changes.undo.nothingToUndoError],
+  ["an undo that got no answer says it couldn't undo, then why", 503, copy.server.busyError, `${copy.app.undo.error} ${copy.server.busyError}`],
+])("%s", async (_name, status, message, toastText) => {
+  const shown = vi.spyOn(toast, "error");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ message }, { status })),
+  );
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>{null}</UndoProvider>
+    </QueryClientProvider>,
+  );
+
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+
+  await vi.waitFor(() => expect(shown).toHaveBeenCalledWith(toastText));
 });

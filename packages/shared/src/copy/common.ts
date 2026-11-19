@@ -30,6 +30,8 @@ export const common = {
   loadingLabel: "Loading",
 
   unexpectedError: "Something went wrong. Try again.",
+  // Follows a failed action's "Couldn’t …" line when nothing says why.
+  tryAgain: "Try again.",
   offlineError: "You’re offline. Check your connection and try again.",
   unreachableError: "Couldn’t reach the server. Check your connection and try again.",
   timedOutError: "The server took too long to respond. Try again.",
@@ -50,8 +52,6 @@ export const common = {
   components: {
     discardChanges: {
       title: "Discard Unsaved Changes?",
-      // Retired: the title says what is lost, so the dialog has no body.
-      confirmBody: "",
       confirmButton: "Discard",
       cancelButton: "Keep Editing",
     },
@@ -63,7 +63,7 @@ export const common = {
     pageStatus: { saving: "Saving…", refreshError: "Couldn’t refresh", offline: "Offline" },
     record: { noFields: `No ${terms.field.sentence.many}` },
     relationPicker: {
-      searchOrCreate: (_thing: string) => "Search or add",
+      searchOrCreate: "Search or add",
       searchError: "Couldn’t search.",
       searching: "Searching…",
       // `thing` is the type in its title form: New Contact “Amit Levi”.

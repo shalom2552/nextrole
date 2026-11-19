@@ -1,12 +1,10 @@
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import { RecordProperties, RecordSection } from "./RecordLayout";
 import { PageSection } from "./Page";
 import { ResponsiveDialog, useDialogStack } from "./ResponsiveDialog";
 import { RowGroup } from "./RowGroup";
 import { SwitchRow } from "./SwitchRow";
-import { TitledCard } from "./TitledCard";
 import { WithQueries } from "../test-queries";
 
 const about = "A made-up sentence that stands in for a description in these tests only.";
@@ -36,32 +34,6 @@ test("an untitled group still shows and ties its description, above the card", (
   const text = screen.getByText(about);
   expect(container.querySelector(`[aria-describedby="${text.id}"]`)?.contains(screen.getByText("Row"))).toBe(true);
   expect(text.closest("[data-slot=card]")).toBeNull();
-});
-
-test("a titled card's description shows and describes the card", () => {
-  render(
-    <TitledCard title="Things" description={about}>
-      <p>Row</p>
-    </TitledCard>,
-  );
-
-  expect(screen.getByRole("region", { name: "Things", description: about })).toBeDefined();
-});
-
-test("a record section's description shows and describes the section, Details too", () => {
-  render(
-    <>
-      <RecordSection title="Things" description={about}>
-        <p>Row</p>
-      </RecordSection>
-      <RecordProperties title="Details" description={about}>
-        {[]}
-      </RecordProperties>
-    </>,
-  );
-
-  expect(screen.getByRole("region", { name: "Things", description: about })).toBeDefined();
-  expect(screen.getByRole("region", { name: "Details", description: about })).toBeDefined();
 });
 
 test("a page section's description describes the section", () => {

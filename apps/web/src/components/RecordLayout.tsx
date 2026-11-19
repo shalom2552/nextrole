@@ -4,7 +4,6 @@ import { type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Children, type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
 import { ActionRow } from "./Actions";
-import { SectionDescription } from "./Page";
 import { Button } from "./ui/button";
 
 interface RecordLayoutProps {
@@ -83,23 +82,20 @@ export function RecordFact({ label, htmlFor, typed = false, children }: RecordFa
 
 interface RecordSectionProps {
   title: string;
-  description?: string;
   control?: ReactNode;
   children: ReactNode;
 }
 
-export function RecordSection({ title, description, control, children }: RecordSectionProps) {
+export function RecordSection({ title, control, children }: RecordSectionProps) {
   const titleId = useId();
-  const descriptionId = useId();
   return (
-    <section aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined} className="flex min-w-0 flex-col gap-label">
+    <section aria-labelledby={titleId} className="flex min-w-0 flex-col gap-label">
       <div className="flex min-h-control items-center justify-between gap-buttons">
         <h2 id={titleId} className="text-field-label text-faint">
           {title}
         </h2>
         {control}
       </div>
-      {description && <SectionDescription id={descriptionId}>{description}</SectionDescription>}
       {children}
     </section>
   );
@@ -111,16 +107,14 @@ export function RecordSectionEmpty({ children }: { children: ReactNode }) {
 
 interface RecordPropertiesProps {
   title: string;
-  description?: string;
   fieldsPath?: string;
   children: ReactNode;
 }
 
-export function RecordProperties({ title, description, fieldsPath, children }: RecordPropertiesProps) {
+export function RecordProperties({ title, fieldsPath, children }: RecordPropertiesProps) {
   return (
     <RecordSection
       title={title}
-      description={description}
       control={
         fieldsPath && (
           <Button asChild variant="ghost" size="sm" data-edge="end" className="text-muted-foreground max-md:text-field-label">

@@ -2,9 +2,9 @@ import { copy } from "@nextrole/shared";
 import { ArrowLeftIcon, XIcon } from "lucide-react";
 import { createPortal, flushSync } from "react-dom";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { useBelow } from "../hooks/use-below";
 import { ActionRow } from "./Actions";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
@@ -256,9 +256,20 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
   const header = (
     <div className="flex min-w-0 flex-1 items-center gap-buttons">
       {pushed.length > 0 && (
-        <Button ref={focusOnMount} variant="ghost" size="icon" data-edge="start" aria-label={copy.common.back} onClick={() => request("back")}>
-          <ArrowLeftIcon />
-        </Button>
+        // Its own provider, as the dialog may render outside the shell's (`AppShell`). Its tip shows on hover only: focus
+        // lands here as a view opens, and an open tip would take the Escape that goes back.
+        <TooltipProvider>
+          <IconButton
+            ref={focusOnMount}
+            label={copy.common.back}
+            icon={ArrowLeftIcon}
+            tone="default"
+            size="icon"
+            data-edge="start"
+            onFocus={(event) => event.preventDefault()}
+            onClick={() => request("back")}
+          />
+        </TooltipProvider>
       )}
       {/* A record's name can outrun two lines, and no hover shows the rest on a phone, so the title wraps in full. */}
       <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : "min-w-0 wrap-break-word text-dialog-title"}>

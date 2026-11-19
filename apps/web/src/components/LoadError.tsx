@@ -41,7 +41,7 @@ export function LoadError({ title, error, onRetry, inline = false, fallback = co
   if (inline) {
     return (
       <div role="alert" className={cn("flex min-w-0 items-center gap-buttons", className)}>
-        <p className="min-w-0 flex-1 text-body text-destructive">{errorMessage(error, `${title}.`)}</p>
+        <p className="min-w-0 flex-1 text-body text-destructive">{errorMessage(error, title)}</p>
         <Button variant="outline" size="sm" onClick={onRetry}>
           {copy.common.retry}
         </Button>
