@@ -5,6 +5,7 @@ import { isEmptyValue } from "../fields/values.js";
 import type { Option } from "../option-lists/definition.js";
 import type { OptionListRef } from "../option-lists/registry.js";
 import type { FilterType } from "./filters.js";
+import { lists } from "../copy/lists.js";
 
 export interface ListContext {
   options: (list: OptionListRef) => readonly Option[];
@@ -56,15 +57,15 @@ const optionsOf = (field: FieldOfKind<"singleOption" | "multiOption">, context: 
 const byOption = (field: FieldOfKind<"singleOption" | "multiOption">): ListGrouping => ({
   groups: (context) => optionsOf(field, context).map((option) => ({ key: option.id, label: option.name, color: { list: field.list, color: option.color } })),
   keysOf: (record) => ids(record.values[field.key]),
-  noneLabel: `No ${field.label}`,
+  noneLabel: lists.state.noValue(field.label),
 });
 
 const checkedKey = "checked";
 
 const byChecked = (field: FieldOfKind<"checkbox">): ListGrouping => ({
-  groups: () => [{ key: checkedKey, label: "Checked" }],
+  groups: () => [{ key: checkedKey, label: lists.filter.checked }],
   keysOf: (record) => (record.values[field.key] === true ? [checkedKey] : []),
-  noneLabel: "Not checked",
+  noneLabel: lists.filter.notChecked,
 });
 
 const optionNames = (value: unknown, list: OptionListRef, context: ListContext) =>
@@ -147,7 +148,7 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
     grouping: null,
     column: true,
   },
-  salary: { text: null, sortKey: yearlySalary, filter: "number", filterValue: yearlySalary, filterHint: "Per year: a monthly salary counts 12 times.", grouping: null, column: true },
+  salary: { text: null, sortKey: yearlySalary, filter: "number", filterValue: yearlySalary, filterHint: lists.filter.salaryHint, grouping: null, column: true },
 };
 
 export function listKindOf(field: FieldDefinition): ListKind<DeclaredFieldKind> {

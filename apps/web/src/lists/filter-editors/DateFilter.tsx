@@ -1,4 +1,4 @@
-import { type DateFilterOp, dateFilterOps, type FilterOf } from "@nextrole/shared";
+import { type DateFilterOp, dateFilterOps, type FilterOf, copy } from "@nextrole/shared";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { inputName } from "../../components/native-input";
@@ -6,7 +6,7 @@ import { Comparison, type ComparisonInputProps } from "./Comparison";
 import { formatDay } from "../../entities/fields/day";
 import { applyDraft, type ComparisonDraft, draftErrors, type FilterEditorProps, type FilterUi, notReadMessage, readDraft, readsAsFilter } from "./filter-change";
 
-const opLabels: Record<DateFilterOp, string> = { before: "Before", after: "After", between: "Between" };
+const opLabels: Record<DateFilterOp, string> = { before: copy.lists.filter.ops.before, after: copy.lists.filter.ops.after, between: copy.lists.filter.ops.between };
 
 const ops = dateFilterOps.map((value) => ({ value, label: opLabels[value] }));
 
@@ -81,11 +81,11 @@ function DateFilter({ field, filter, touch, onChange }: FilterEditorProps<"date"
 }
 
 function condition(filter: FilterOf<"date">): string {
-  if (filter.op !== "between") return `${filter.op} ${formatDay(filter.date)}`;
-  if (filter.from === null) return `on or before ${formatDay(filter.to)}`;
-  if (filter.to === null) return `on or after ${formatDay(filter.from)}`;
+  if (filter.op !== "between") return filter.op === "before" ? copy.lists.filter.before(formatDay(filter.date)) : copy.lists.filter.after(formatDay(filter.date));
+  if (filter.from === null) return copy.lists.filter.onOrBefore(formatDay(filter.to));
+  if (filter.to === null) return copy.lists.filter.onOrAfter(formatDay(filter.from));
   const [low, high] = filter.from <= filter.to ? [filter.from, filter.to] : [filter.to, filter.from];
-  return `${formatDay(low)} to ${formatDay(high)}`;
+  return copy.lists.filter.range(formatDay(low), formatDay(high));
 }
 
 export const dateFilter: FilterUi<"date"> = { condition, Editor: DateFilter };

@@ -2,6 +2,7 @@ import type { EntityType } from "../entity-types.js";
 import { fail, isRecord, ok, type ParseResult, storableText, tooLong } from "../parse.js";
 import { type ListFilter, readFilter } from "./filters.js";
 import { isKey, isOneOf } from "./read.js";
+import { lists } from "../copy/lists.js";
 
 export const sortDirections = ["asc", "desc"] as const;
 
@@ -40,13 +41,11 @@ export function defaultListState(type: EntityType): ListState {
 // state, so filters and columns get a fixed cap, and each names a field once at most.
 export const listStateLimits = { search: 500, filters: 200, columns: 200 } as const;
 
-const atMost = (count: number, things: string) => `A list can have at most ${count.toLocaleString("en-US")} ${things}.`;
-
 function readColumns(input: unknown): ParseResult<readonly string[] | null> {
   if (input === null) return ok(null);
-  if (!Array.isArray(input) || !input.every(isKey)) return fail("Columns must be a list of fields or empty.");
-  if (new Set(input).size !== input.length) return fail("Each column can be listed once.");
-  if (input.length > listStateLimits.columns) return fail(atMost(listStateLimits.columns, "columns"));
+  if (!Array.isArray(input) || !input.every(isKey)) return fail(lists.state.columnsError);
+  if (new Set(input).size !== input.length) return fail(lists.state.columnOnce);
+  if (input.length > listStateLimits.columns) return fail(lists.state.tooManyColumns(listStateLimits.columns.toLocaleString("en-US")));
   return ok(input);
 }
 
@@ -54,27 +53,27 @@ function readColumns(input: unknown): ParseResult<readonly string[] | null> {
 export const listStateReaders: { [K in keyof ListState]: (input: unknown) => ParseResult<ListState[K]> } = {
   // jsonb refuses NUL and lone surrogate halves, and a view stores its search.
   search: (input) => {
-    if (typeof input !== "string") return fail("Search must be text.");
+    if (typeof input !== "string") return fail(lists.state.searchError);
     const search = storableText(input);
-    return search.length > listStateLimits.search ? fail(tooLong("Search", listStateLimits.search)) : ok(search);
+    return search.length > listStateLimits.search ? fail(tooLong(lists.state.searchLabel, listStateLimits.search)) : ok(search);
   },
   filters: (input) => {
-    if (!Array.isArray(input)) return fail("Filters must be a list of filters.");
-    if (input.length > listStateLimits.filters) return fail(atMost(listStateLimits.filters, "filters"));
+    if (!Array.isArray(input)) return fail(lists.state.filtersError);
+    if (input.length > listStateLimits.filters) return fail(lists.state.tooManyFilters(listStateLimits.filters.toLocaleString("en-US")));
     const filters = input.map(readFilter);
-    if (!filters.every((filter) => filter !== null)) return fail("Each filter must name a field and hold a complete value.");
-    if (new Set(filters.map((filter) => filter.field)).size !== filters.length) return fail("Only one filter per field.");
+    if (!filters.every((filter) => filter !== null)) return fail(lists.state.filterError);
+    if (new Set(filters.map((filter) => filter.field)).size !== filters.length) return fail(lists.state.filterOnce);
     return ok(filters);
   },
   sort: (input) => {
-    if (!isRecord(input) || !isKey(input.field)) return fail("Sort must name a field.");
+    if (!isRecord(input) || !isKey(input.field)) return fail(lists.state.sortError);
     const { direction } = input;
-    if (!isOneOf(sortDirections, direction)) return fail("Sort direction must be asc or desc.");
-    if (Object.keys(input).length !== 2) return fail("Sort holds only a field and a direction.");
+    if (!isOneOf(sortDirections, direction)) return fail(lists.state.sortDirectionError);
+    if (Object.keys(input).length !== 2) return fail(lists.state.sortShapeError);
     return ok({ field: input.field, direction });
   },
-  group: (input) => (input === null || isKey(input) ? ok(input) : fail("Group must name a field or be empty.")),
-  viewType: (input) => (isOneOf(viewTypeIds, input) ? ok(input) : fail("View type must be one of the known types.")),
+  group: (input) => (input === null || isKey(input) ? ok(input) : fail(lists.state.groupError)),
+  viewType: (input) => (isOneOf(viewTypeIds, input) ? ok(input) : fail(lists.state.viewTypeError)),
   columns: readColumns,
 };
 
@@ -117,9 +116,9 @@ export function isSameSetting(a: unknown, b: unknown): boolean {
 
 // A missing key reads as the type's default, so views stored before a key existed still parse.
 export function parseListState(input: unknown, type: EntityType): ParseResult<ListState> {
-  if (!isRecord(input)) return fail("A list state must be an object.");
+  if (!isRecord(input)) return fail(lists.state.mustBeObject);
   const unknown = Object.keys(input).find((key) => !listStateKeys.includes(key as keyof ListState));
-  if (unknown !== undefined) return fail(`Unknown list setting: ${unknown}.`);
+  if (unknown !== undefined) return fail(lists.state.unknownSetting(unknown));
   const state: Record<string, unknown> = { ...defaultListState(type) };
   for (const key of listStateKeys) {
     if (!Object.hasOwn(input, key)) continue;

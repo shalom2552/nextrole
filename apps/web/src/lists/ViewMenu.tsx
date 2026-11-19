@@ -1,4 +1,4 @@
-import { type SavedView, viewNameLimit } from "@nextrole/shared";
+import { type SavedView, viewNameLimit, copy } from "@nextrole/shared";
 import { CopyPlusIcon, Trash2Icon } from "lucide-react";
 import { type ReactElement, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
@@ -30,7 +30,7 @@ interface ViewMenuProps extends ViewMenuActions {
   trigger: ReactElement;
 }
 
-const title = "View options";
+const title = copy.lists.views.options;
 
 // A saved view's name, edited in place, and what can be done with the view: a popover, or a sheet on a phone.
 export function ViewMenu({ view, open, onOpenChange, trigger, ...actions }: ViewMenuProps) {
@@ -97,7 +97,7 @@ function ViewMenuBody({ view, naming, touch, close, commitName, onSaveAsNew, onD
       await onRename(next);
       return null;
     } catch (error) {
-      if (!shown.current) showErrorToast(error, "Couldn't rename view.");
+      if (!shown.current) showErrorToast(error, copy.lists.views.renameError);
       const refusal = error instanceof ApiError ? error.errors?.name : undefined;
       if (refusal) return refusal;
       throw error;
@@ -122,7 +122,7 @@ function ViewMenuBody({ view, naming, touch, close, commitName, onSaveAsNew, onD
               id={control.id}
               {...nativeInput.text}
               name={inputName("views", "view-name")}
-              aria-label="Name"
+              aria-label={copy.lists.views.name}
               maxLength={viewNameLimit}
               value={control.value}
               aria-invalid={control.invalid || undefined}
@@ -149,8 +149,8 @@ function ViewMenuBody({ view, naming, touch, close, commitName, onSaveAsNew, onD
           );
         }}
       </InlineField>
-      <PickerAction icon={CopyPlusIcon} label="Save as new view" touch={touch} disabled={busy} onSelect={() => void run(onSaveAsNew, false)} />
-      <PickerAction icon={Trash2Icon} label="Delete view" touch={touch} disabled={busy} destructive onSelect={() => void run(onDelete, true)} />
+      <PickerAction icon={CopyPlusIcon} label={copy.lists.views.saveAsNew} touch={touch} disabled={busy} onSelect={() => void run(onSaveAsNew, false)} />
+      <PickerAction icon={Trash2Icon} label={copy.lists.views.delete} touch={touch} disabled={busy} destructive onSelect={() => void run(onDelete, true)} />
     </div>
   );
 }

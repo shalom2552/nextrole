@@ -1,4 +1,4 @@
-import { count, type Noun } from "@nextrole/shared";
+import { count, type Noun, copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import type { Ref } from "react";
@@ -51,7 +51,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
             <Button asChild aria-label={create.label} className="w-control shrink-0 px-0 min-[25rem]:w-auto min-[25rem]:px-button-x">
               <Link to={create.to}>
                 <PlusIcon />
-                <span className="hidden min-[25rem]:inline">New</span>
+                <span className="hidden min-[25rem]:inline">{copy.lists.toolbar.new}</span>
               </Link>
             </Button>
           )}

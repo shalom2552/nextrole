@@ -4,6 +4,7 @@ import type { Option } from "../option-lists/definition.js";
 import type { FilterType } from "./filters.js";
 import { type ListContext, type ListGrouping, listKindOf, type SortKey } from "./kinds.js";
 import type { ListSort, SortDirection } from "./state.js";
+import { lists } from "../copy/lists.js";
 
 export interface ListField {
   key: string;
@@ -28,7 +29,7 @@ export const updatedKey = "updatedAt";
 
 const updated: ListField = {
   key: updatedKey,
-  label: "Updated",
+  label: lists.state.updated,
   field: null,
   title: false,
   text: null,

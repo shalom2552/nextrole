@@ -1,10 +1,11 @@
+import { copy } from "@nextrole/shared";
 import { CommandItem } from "@/components/ui/command";
 import { PickerCommand, PickerList, pickerItem } from "../../components/picker/PickerMenu";
 import { type FilterEditorProps, type FilterUi, putFilter } from "./filter-change";
 
 const choices = [
-  { checked: true, label: "Checked" },
-  { checked: false, label: "Not checked" },
+  { checked: true, label: copy.lists.filter.checked, condition: copy.lists.filter.checkedCondition },
+  { checked: false, label: copy.lists.filter.notChecked, condition: copy.lists.filter.notCheckedCondition },
 ];
 
 // A list, not a two-way switch: a new filter has no side picked until the user picks one.
@@ -31,6 +32,6 @@ function CheckboxFilter({ field, filter, touch, onChange }: FilterEditorProps<"c
 }
 
 export const checkboxFilter: FilterUi<"checkbox"> = {
-  condition: (filter) => (choices.find(({ checked }) => checked === filter.checked)?.label ?? "").toLowerCase(),
+  condition: (filter) => choices.find(({ checked }) => checked === filter.checked)?.condition ?? "",
   Editor: CheckboxFilter,
 };
