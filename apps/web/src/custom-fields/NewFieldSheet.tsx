@@ -1,4 +1,4 @@
-import { customFieldKindLabels, type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxCustomFieldLabelLength, maxListTitleLength, parseCustomFieldCreate, customFieldSettingLabels } from "@nextrole/shared";
+import { copy, customFieldKindLabels, type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxCustomFieldLabelLength, maxListTitleLength, parseCustomFieldCreate, customFieldSettingLabels } from "@nextrole/shared";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ApiError, errorMessage } from "../api/client";
@@ -23,7 +23,7 @@ interface NewFieldSheetProps {
 
 export function NewFieldSheet({ type, open, onClose, onCreated }: NewFieldSheetProps) {
   return (
-    <ResponsiveDialog open={open} onOpenChange={(next) => !next && onClose()} title="New field">
+    <ResponsiveDialog open={open} onOpenChange={(next) => !next && onClose()} title={copy.fields.newField.title}>
       <NewFieldView type={type} onCreated={onCreated} />
     </ResponsiveDialog>
   );
@@ -61,7 +61,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
       view.close();
       onCreated(data);
     } catch (failure) {
-      const message = errorMessage(failure, "Couldn't create field.");
+      const message = errorMessage(failure, copy.fields.newField.createError);
       setErrors(failure instanceof ApiError && failure.status === 409 ? { name: message } : { form: message });
     }
   }
@@ -71,10 +71,10 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
       footer={
         <>
           <Button type="button" variant="outline" onClick={view.close}>
-            Cancel
+            {copy.common.cancel}
           </Button>
           <Button type="submit" form={formId} disabled={create.isPending}>
-            {create.isPending ? "Creating…" : "Create field"}
+            {create.isPending ? copy.fields.newField.creating : copy.fields.newField.create}
           </Button>
         </>
       }
@@ -138,7 +138,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
             </SettingRow>
           )}
           {kind === "list" && isNewList(list) && (
-            <SettingRow label="List name" htmlFor={listNameId} grow>
+            <SettingRow label={copy.fields.list.nameLabel} htmlFor={listNameId} grow>
               <LineInput
                 id={listNameId}
                 {...nativeInput.text}

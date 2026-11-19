@@ -1,4 +1,4 @@
-import { isNewList, type ListChoice, customFieldSettingLabels } from "@nextrole/shared";
+import { copy, isNewList, type ListChoice, customFieldSettingLabels } from "@nextrole/shared";
 import { useMemo } from "react";
 import { useListChoices } from "../option-lists/api";
 import { ChoiceField } from "./ChoiceField";
@@ -16,7 +16,7 @@ interface ListPickerProps {
 
 export function ListPicker({ id, value, fieldName, onSave, error, footer }: ListPickerProps) {
   const { choices: listChoices, userLists } = useListChoices();
-  const choices = useMemo(() => [{ value: newListValue, label: "New list" }, ...listChoices], [listChoices]);
+  const choices = useMemo(() => [{ value: newListValue, label: copy.fields.list.newTitle }, ...listChoices], [listChoices]);
   const fresh = value !== null && isNewList(value);
 
   return (
@@ -24,12 +24,12 @@ export function ListPicker({ id, value, fieldName, onSave, error, footer }: List
       id={id}
       label={customFieldSettingLabels.list}
       value={fresh ? newListValue : value}
-      placeholder="Choose a list"
-      display={fresh ? "New list" : undefined}
+      placeholder={copy.fields.list.placeholder}
+      display={fresh ? copy.fields.list.newTitle : undefined}
       choices={choices}
       error={error}
       footer={footer}
-      more={{ load: userLists, failed: "Couldn't load your lists." }}
+      more={{ load: userLists, failed: copy.fields.list.loadError }}
       onSave={(next) => onSave(next === newListValue ? { new: fresh ? value.new : fieldName } : next)}
     />
   );

@@ -1,3 +1,4 @@
+import { copy } from "../copy/index.js";
 import type { EntityType, FieldDefinition, FieldKind } from "../entity-types.js";
 import { isUuid } from "../ids.js";
 import { isBuiltInList, type OptionListRef, optionListDefinition } from "../option-lists/registry.js";
@@ -23,30 +24,20 @@ export type CustomFieldKind = (typeof customFieldKinds)[number];
 
 // The words the field sheet shows for each type and setting, and the change labels name.
 export const customFieldKindLabels: Record<CustomFieldKind, string> = {
-  text: "Text",
-  longText: "Long text",
-  number: "Number",
-  date: "Date",
-  checkbox: "Checkbox",
-  url: "URL",
-  email: "Email",
-  phone: "Phone",
-  list: "Select",
-  relation: "Relation",
-  salary: "Salary",
+  text: copy.fields.types.text,
+  longText: copy.fields.types.longText,
+  number: copy.fields.types.number,
+  date: copy.fields.types.date,
+  checkbox: copy.fields.types.checkbox,
+  url: copy.fields.types.url,
+  email: copy.fields.types.email,
+  phone: copy.fields.types.phone,
+  list: copy.fields.types.list,
+  relation: copy.fields.types.relation,
+  salary: copy.fields.types.salary,
 };
 
-export const customFieldSettingLabels = {
-  label: "Name",
-  kind: "Type",
-  showInTable: "Show in table",
-  list: "List",
-  target: "Links to",
-  several: "Allow multiple",
-  time: "Include time",
-  min: "Min",
-  max: "Max",
-} as const;
+export const customFieldSettingLabels = copy.fields.settings;
 
 // What a write may name as a field's list: one that exists, or a new one made with the field.
 export interface NewList {
@@ -147,24 +138,24 @@ function parseSettings(
   switch (kind) {
     case "number": {
       const base = same?.kind === "number" ? same : undefined;
-      const min = setting(input, "min", base?.min, null, readBound, "Min must be a number or empty.", errors);
-      const max = setting(input, "max", base?.max, null, readBound, "Max must be a number or empty.", errors);
+      const min = setting(input, "min", base?.min, null, readBound, copy.fields.errors.minNumber, errors);
+      const max = setting(input, "max", base?.max, null, readBound, copy.fields.errors.maxNumber, errors);
       if (min === undefined || max === undefined) return null;
       if (min !== null && max !== null && min > max) {
-        errors.max = "Max can't be below Min.";
+        errors.max = copy.fields.errors.maxBelowMin;
         return null;
       }
       return { kind, min, max };
     }
     case "date": {
       const base = same?.kind === "date" ? same : undefined;
-      const time = setting(input, "time", base?.time, false, readBoolean, "Include time must be on or off.", errors);
+      const time = setting(input, "time", base?.time, false, readBoolean, copy.fields.errors.timeOnOff, errors);
       return time === undefined ? null : { kind, time };
     }
     case "list": {
       const base = same?.kind === "list" ? same : undefined;
-      const list = setting<ListChoice>(input, "list", base?.list, undefined, readList, "Pick a list.", errors);
-      const several = setting(input, "several", base?.several, false, readBoolean, "Allow multiple must be on or off.", errors);
+      const list = setting<ListChoice>(input, "list", base?.list, undefined, readList, copy.fields.errors.pickList, errors);
+      const several = setting(input, "several", base?.several, false, readBoolean, copy.fields.errors.severalOnOff, errors);
       if (list !== undefined && isNewList(list)) {
         const title = parseListTitle(list.new);
         if (!title.ok) {
@@ -186,7 +177,7 @@ function parseSettings(
         pickRecordType,
         errors,
       );
-      const several = setting(input, "several", base?.several, false, readBoolean, "Allow multiple must be on or off.", errors);
+      const several = setting(input, "several", base?.several, false, readBoolean, copy.fields.errors.severalOnOff, errors);
       return target === undefined || several === undefined ? null : { kind, target, several };
     }
     default:
@@ -203,11 +194,11 @@ function parseLabel(
 ): string | undefined {
   const label = typeof input === "string" ? cleanText(input) : "";
   if (!label) {
-    errors.label = "Name is required.";
+    errors.label = copy.fields.errors.nameRequired;
     return undefined;
   }
   if (label.length > maxCustomFieldLabelLength) {
-    errors.label = tooLong("Name", maxCustomFieldLabelLength);
+    errors.label = tooLong(copy.fields.errors.nameSubject, maxCustomFieldLabelLength);
     return undefined;
   }
   const lower = label.toLowerCase();
@@ -216,7 +207,7 @@ function parseLabel(
     ...definitions.filter((field) => field.entityType === type.slug && field.id !== ownId).map((field) => field.label),
   ];
   if (taken.some((other) => other.toLowerCase() === lower)) {
-    errors.label = "A field with this name exists.";
+    errors.label = copy.fields.errors.nameTaken;
     return undefined;
   }
   return label;
@@ -229,7 +220,7 @@ function finish<T>(value: T, errors: Errors): FieldsResult<T> {
 function checkKeys(input: Record<string, unknown>, kind: CustomFieldKind, errors: Errors): void {
   const allowed = [...commonKeys, ...settingKeys[kind]];
   for (const key of Object.keys(input)) {
-    if (!allowed.includes(key)) errors[key] = `Unknown setting: ${key}.`;
+    if (!allowed.includes(key)) errors[key] = copy.fields.errors.unknownSetting(key);
   }
 }
 
@@ -239,13 +230,13 @@ export function parseCustomFieldCreate(
   definitions: readonly CustomFieldDefinition[],
   input: unknown,
 ): FieldsResult<CustomFieldDraft<ListChoice>> {
-  if (!isRecord(input)) return { ok: false, message: "A field must be an object.", errors: {} };
+  if (!isRecord(input)) return { ok: false, message: copy.fields.errors.mustBeObject, errors: {} };
   const errors: Errors = {};
   const label = parseLabel(type, definitions, undefined, input.label, errors);
   const showInTable = Object.hasOwn(input, "showInTable") ? readBoolean(input.showInTable) : false;
-  if (showInTable === undefined) errors.showInTable = "Show in table must be on or off.";
+  if (showInTable === undefined) errors.showInTable = copy.fields.errors.showInTableOnOff;
   if (!isCustomFieldKind(input.kind)) {
-    errors.kind = "Pick a type.";
+    errors.kind = copy.fields.errors.pickType;
     return failFields(errors);
   }
   checkKeys(input, input.kind, errors);
@@ -261,16 +252,16 @@ export function parseCustomFieldPatch(
   current: CustomFieldDefinition,
   input: unknown,
 ): FieldsResult<CustomFieldDefinition<ListChoice>> {
-  if (!isRecord(input)) return { ok: false, message: "A field must be an object.", errors: {} };
+  if (!isRecord(input)) return { ok: false, message: copy.fields.errors.mustBeObject, errors: {} };
   const errors: Errors = {};
   const label = Object.hasOwn(input, "label")
     ? parseLabel(type, definitions, current.id, input.label, errors)
     : current.label;
   const showInTable = Object.hasOwn(input, "showInTable") ? readBoolean(input.showInTable) : current.showInTable;
-  if (showInTable === undefined) errors.showInTable = "Show in table must be on or off.";
+  if (showInTable === undefined) errors.showInTable = copy.fields.errors.showInTableOnOff;
   const kind = Object.hasOwn(input, "kind") ? input.kind : current.kind;
   if (!isCustomFieldKind(kind)) {
-    errors.kind = "Pick a type.";
+    errors.kind = copy.fields.errors.pickType;
     return failFields(errors);
   }
   checkKeys(input, kind, errors);

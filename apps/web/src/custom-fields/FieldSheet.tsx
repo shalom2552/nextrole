@@ -1,4 +1,4 @@
-import { type CustomFieldKind, customFieldKindLabels, type EntityType, type FieldDefinition, maxCustomFieldLabelLength, customFieldSettingLabels } from "@nextrole/shared";
+import { copy, type CustomFieldKind, customFieldKindLabels, type EntityType, type FieldDefinition, maxCustomFieldLabelLength, customFieldSettingLabels } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, LockIcon, Trash2Icon } from "lucide-react";
 import { useId, useState } from "react";
@@ -35,7 +35,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
     if (dropsValues(setting) && stack) {
       const lost = await previewCustomField(field.id, setting);
       if (lost.length > 0) {
-        stack.push({ title: `Change “${field.label}”`, content: <ConvertView type={type} fieldId={field.id} fixed={setting} /> });
+        stack.push({ title: copy.fields.sheet.changeTitle(field.label), content: <ConvertView type={type} fieldId={field.id} fixed={setting} /> });
         return null;
       }
     }
@@ -53,17 +53,17 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
         return null;
       }
     }
-    stack?.push({ title: `Change “${field.label}”`, content: <ConvertView type={type} fieldId={field.id} kind={kind} /> });
+    stack?.push({ title: copy.fields.sheet.changeTitle(field.label), content: <ConvertView type={type} fieldId={field.id} kind={kind} /> });
     return null;
   }
 
   return (
     <DialogViewBody
-      note={<span className="text-help text-muted-foreground tabular-nums">{field.filled} filled</span>}
+      note={<span className="text-help text-muted-foreground tabular-nums">{field.filled} {copy.fields.sheet.filled}</span>}
       footer={
         <Button variant="destructive" onClick={onDelete}>
           <Trash2Icon data-icon="inline-start" />
-          Delete field
+          {copy.fields.sheet.deleteButton}
         </Button>
       }
     >
@@ -120,7 +120,7 @@ export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType;
   const gone = fieldId !== null && list.isSuccess && !live;
 
   return (
-    <ResponsiveDialog key={field?.id} side routed open={fieldId !== null} onOpenChange={(open) => !open && onClose()} title={field?.label ?? "Field"} autoFocus={false}>
+    <ResponsiveDialog key={field?.id} side routed open={fieldId !== null} onOpenChange={(open) => !open && onClose()} title={field?.label ?? copy.fields.sheet.fallbackTitle} autoFocus={false}>
       {field && !gone ? (
         <FieldSheetBody type={type} field={field} onDelete={erase} />
       ) : (
@@ -143,9 +143,9 @@ export function BuiltInFieldSheet({ field, onClose }: { field: FieldDefinition |
       routed
       open={field !== null}
       onOpenChange={(open) => !open && onClose()}
-      title={current?.label ?? "Field"}
+      title={current?.label ?? copy.fields.sheet.fallbackTitle}
       autoFocus={false}
-      titleIcon={<IconMark label="Built-in field" tip="Built-in field. It can't be edited or deleted." icon={LockIcon} />}
+      titleIcon={<IconMark label={copy.fields.sheet.builtInField} tip={copy.fields.sheet.builtInTooltip} icon={LockIcon} />}
     >
       {current && (
         <DialogViewBody>

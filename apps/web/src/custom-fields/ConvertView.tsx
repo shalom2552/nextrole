@@ -1,4 +1,4 @@
-import { customFieldKindLabels, type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxListTitleLength, customFieldSettingLabels } from "@nextrole/shared";
+import { copy, customFieldKindLabels, type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxListTitleLength, customFieldSettingLabels } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -62,7 +62,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
   const lost = preview.data ?? [];
   const count = lost.length;
   const ready = preview.isSuccess && !save.isPending;
-  const confirmLabel = fixed ? (count > 0 ? `Change and clear ${count}` : "Save") : count > 0 ? `Change and clear ${count}` : "Change type";
+  const confirmLabel = fixed ? (count > 0 ? copy.fields.convert.changeAndClear(count) : copy.fields.convert.saveLabel) : count > 0 ? copy.fields.convert.changeAndClear(count) : copy.fields.convert.changeTypeLabel;
 
   async function confirm() {
     if (!patch) return;
@@ -81,7 +81,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
       footer={
         <>
           <Button type="button" variant="outline" onClick={view.close}>
-            Cancel
+            {copy.common.cancel}
           </Button>
           <Button type="button" variant={count > 0 ? "destructive" : "default"} disabled={!ready} onClick={() => void confirm()}>
             {confirmLabel}
@@ -92,7 +92,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
       <div className="flex flex-col gap-cards">
         {kind && (
           <RowGroup>
-            <SettingRow label="New type">
+            <SettingRow label={copy.fields.convert.newType}>
               <span className="text-body text-muted-foreground">{customFieldKindLabels[kind]}</span>
             </SettingRow>
             {kind === "relation" && (
@@ -120,7 +120,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
               </SettingRow>
             )}
             {kind === "list" && list && isNewList(list) && (
-              <SettingRow label="List name" htmlFor={nameId} grow>
+              <SettingRow label={copy.fields.list.nameLabel} htmlFor={nameId} grow>
                 <LineInput
                   id={nameId}
                   {...nativeInput.text}
@@ -133,16 +133,16 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
             )}
           </RowGroup>
         )}
-        {preview.isPending && patch && <p className="text-body text-muted-foreground">Checking…</p>}
+        {preview.isPending && patch && <p className="text-body text-muted-foreground">{copy.fields.convert.checking}</p>}
         {preview.isError && !preview.isFetching && (
-          <LoadError title="Couldn't check what would be cleared" error={preview.error} onRetry={() => void preview.refetch()} inline />
+          <LoadError title={copy.fields.convert.checkError} error={preview.error} onRetry={() => void preview.refetch()} inline />
         )}
         {preview.isSuccess && count === 0 && (
-          <p className="text-body">{kind === "list" && list && isNewList(list) && field.filled > 0 ? "Its values become options." : "No values will be lost."}</p>
+          <p className="text-body">{kind === "list" && list && isNewList(list) && field.filled > 0 ? copy.fields.convert.becomeOptions : copy.fields.convert.nothingLost}</p>
         )}
         {preview.isSuccess && count > 0 && (
-          <RowGroup title={count === 1 ? "1 value will be cleared" : `${count} values will be cleared`}>
-            <ul aria-label="Values to clear">
+          <RowGroup title={copy.fields.convert.clearedTitle(count)}>
+            <ul aria-label={copy.fields.convert.clearedLabel}>
               {lost.map((loss) => (
                 <CardRow key={loss.id} as="li" className="justify-between text-body">
                   <span className="min-w-0 truncate">{loss.title}</span>

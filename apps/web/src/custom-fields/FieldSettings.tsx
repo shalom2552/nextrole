@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { isBuiltInList, customFieldSettingLabels } from "@nextrole/shared";
+import { copy, isBuiltInList, customFieldSettingLabels } from "@nextrole/shared";
 import { LineInput } from "../components/LineInput";
 import { InlineField } from "../components/InlineField";
 import { inputName, nativeInput } from "../components/native-input";
@@ -14,7 +14,7 @@ import { SwitchRow } from "../components/SwitchRow";
 
 type OnSetting = (setting: Record<string, unknown>) => Promise<string | null>;
 
-const notANumber = "Enter a number.";
+const notANumber = copy.fields.boundError;
 // Empty text is no bound; text that is no number goes up as NaN, which the row refuses.
 const parseBound = (text: string) => (text.trim() === "" ? null : Number(text));
 const boundError = (value: number | null) => (value !== null && Number.isNaN(value) ? notANumber : null);
@@ -36,7 +36,7 @@ function BoundRow({ field, bound, onSetting }: { field: CustomFieldListing & { k
             id={control.id}
             name={inputName(field.entityType, `custom-field-${bound}`)}
             {...nativeInput.decimal}
-            placeholder="None"
+            placeholder={copy.common.none}
             className="field-sizing-content min-w-input-digits-min text-right"
             value={text !== null && Object.is(parseBound(text), control.value) ? text : control.value === null ? "" : String(control.value)}
             aria-invalid={control.invalid || undefined}
@@ -97,7 +97,7 @@ function ListRows({ field, onSetting }: { field: CustomFieldListing & { kind: "l
           footer={
             stack
               ? {
-                  label: "Edit list",
+                  label: copy.fields.list.editFooter,
                   onSelect: () =>
                     stack.push({
                       title: listTitle(field.list),

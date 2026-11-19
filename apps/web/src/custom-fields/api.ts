@@ -1,4 +1,5 @@
 import {
+  copy,
   type CustomFieldDefinition,
   type CustomFieldDraft,
   type CustomFieldLoss,
@@ -105,7 +106,7 @@ export function useDeleteCustomField(type: EntityType) {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<CustomFieldDefinition>>(`/api/custom-fields/${id}`, { method: "DELETE" }),
     undoable: true,
-    errorToast: "Couldn't delete field.",
+    errorToast: copy.fields.deleteError,
     cache: (queryClient, field) => dropRow(queryClient, typeKey(type), field.id),
     refetch: typeWrites(type),
   });

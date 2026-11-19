@@ -1,11 +1,11 @@
-import { customFieldKindLabels, entityTypeOf, type FieldDefinition, optionLists } from "@nextrole/shared";
+import { copy, customFieldKindLabels, entityTypeOf, type FieldDefinition, optionLists } from "@nextrole/shared";
 import type { CustomFieldListing } from "./api";
 
 export const listTitles: Record<string, string> = Object.fromEntries(optionLists.map((list) => [list.slug, list.title]));
 
 export function customKindText(field: CustomFieldListing, listTitle: (ref: string) => string): string {
-  if (field.kind === "list") return `Select: ${listTitle(field.list)}`;
-  if (field.kind === "relation") return `Relation: ${entityTypeOf(field.target)?.labels.title.many ?? field.target}`;
+  if (field.kind === "list") return copy.fields.kindWith(copy.fields.types.list, listTitle(field.list));
+  if (field.kind === "relation") return copy.fields.kindWith(customFieldKindLabels.relation, entityTypeOf(field.target)?.labels.title.many ?? field.target);
   return customFieldKindLabels[field.kind];
 }
 
@@ -13,13 +13,13 @@ export function builtInKindText(field: FieldDefinition): string {
   switch (field.kind) {
     case "singleOption":
     case "multiOption":
-      return `Select: ${listTitles[field.list] ?? field.list}`;
+      return copy.fields.kindWith(copy.fields.types.list, listTitles[field.list] ?? field.list);
     case "relation":
-      return `${customFieldKindLabels.relation}: ${entityTypeOf(field.target)?.labels.title.many ?? field.target}`;
+      return copy.fields.kindWith(customFieldKindLabels.relation, entityTypeOf(field.target)?.labels.title.many ?? field.target);
     case "richText":
-      return "Rich text";
+      return copy.fields.types.richText;
     case "salary":
-      return "Salary";
+      return copy.fields.types.salary;
     default:
       return customFieldKindLabels[field.kind];
   }

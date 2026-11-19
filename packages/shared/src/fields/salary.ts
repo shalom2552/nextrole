@@ -1,3 +1,4 @@
+import { copy } from "../copy/index.js";
 import { type SalaryPeriod, salaryPeriods } from "../fixed-lists.js";
 import { fail, isRecord, ok, type ParseResult } from "../parse.js";
 
@@ -13,6 +14,7 @@ export const isSalaryPeriod = (value: unknown): value is SalaryPeriod => salaryP
 // Room for a year's pay in a currency with small units (ten billion dong is a senior engineer's), but not for a key held down.
 export const maxSalaryAmount = 10_000_000_000;
 
+// Lowercased in code because the labels are a fixed list's, not terms.
 const periodWords = salaryPeriods.values.map((entry) => entry.label.toLowerCase()).join(" or ");
 
 // An amount and its period come together or not at all, so a value is never half a salary.
@@ -20,13 +22,13 @@ export function parseSalary(label: string, input: unknown): ParseResult<Salary |
   if (input === undefined || input === null) return ok(null);
   const keys = isRecord(input) ? Object.keys(input) : [];
   if (!isRecord(input) || keys.length !== 2 || !Object.hasOwn(input, "amount") || !Object.hasOwn(input, "period")) {
-    return fail(`${label} must be an amount and a period.`);
+    return fail(copy.fields.salary.amountAndPeriod(label));
   }
   const { amount, period } = input;
-  if (typeof amount !== "number" || !Number.isFinite(amount)) return fail(`${label} must be a number.`);
-  if (amount < 0) return fail(`${label} must be at least 0.`);
-  if (amount > maxSalaryAmount) return fail(`${label} must be at most ${maxSalaryAmount.toLocaleString("en-US")}.`);
-  if (!isSalaryPeriod(period)) return fail(`${label} must be ${periodWords}.`);
+  if (typeof amount !== "number" || !Number.isFinite(amount)) return fail(copy.fields.value.mustBeNumber(label));
+  if (amount < 0) return fail(copy.fields.value.atLeast(label, 0));
+  if (amount > maxSalaryAmount) return fail(copy.fields.value.atMost(label, maxSalaryAmount.toLocaleString("en-US")));
+  if (!isSalaryPeriod(period)) return fail(copy.fields.salary.period(label, periodWords));
   return ok({ amount, period });
 }
 

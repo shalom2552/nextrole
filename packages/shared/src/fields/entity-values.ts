@@ -1,3 +1,4 @@
+import { copy } from "../copy/index.js";
 import { type EntityType, type FieldDefinition, isRequiredField, titleFieldOf } from "../entity-types.js";
 import type { OptionListDefinition } from "../option-lists/definition.js";
 import { isBuiltInList, optionListDefinition } from "../option-lists/registry.js";
@@ -98,7 +99,7 @@ export function duplicateValues(type: EntityType, values: EntityValues): EntityV
 export type EntityWriteMode = "create" | "update";
 
 export function parseEntityValues(type: EntityType, input: unknown, mode: EntityWriteMode): FieldsResult<EntityValues> {
-  if (!isRecord(input)) return { ok: false, message: "A record must be an object.", errors: {} };
+  if (!isRecord(input)) return { ok: false, message: copy.fields.errors.recordMustBeObject, errors: {} };
 
   const { value, errors } = parseFields(type.fields, input, mode, (field) => isRequiredField(type, field) && !(mode === "create" && initialListOf(field)));
   return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value };
@@ -122,11 +123,11 @@ export function parseFields(
     if (mode === "update" && !Object.hasOwn(input, field.key)) continue;
     const parsed = parseFieldValue(field, input[field.key]);
     if (!parsed.ok) errors[field.key] = parsed.message;
-    else if (required(field) && isEmptyValue(parsed.value)) errors[field.key] = `${field.label} is required.`;
+    else if (required(field) && isEmptyValue(parsed.value)) errors[field.key] = copy.fields.value.required(field.label);
     else value[field.key] = parsed.value;
   }
   for (const key of Object.keys(input)) {
-    if (!fields.some((field) => field.key === key)) errors[key] = `Unknown field: ${key}.`;
+    if (!fields.some((field) => field.key === key)) errors[key] = copy.fields.errors.unknownField(key);
   }
   return { value, errors };
 }
