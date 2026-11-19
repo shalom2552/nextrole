@@ -1,4 +1,4 @@
-import { type EntityRecord, type FieldOfKind, type RecordSubtitle, recordSubtitle } from "@nextrole/shared";
+import { type EntityRecord, type FieldOfKind, type RecordSubtitle, recordIdentity } from "@nextrole/shared";
 import { and, asc, inArray } from "drizzle-orm";
 import type { JournalReader } from "../journal/journal.js";
 import { type ListsContext, optionSource } from "../option-lists/parts.js";
@@ -12,7 +12,7 @@ function subtitleText({ field, value }: RecordSubtitle, names: ReadonlyMap<strin
 
 export type Subtitles = (db: JournalReader, store: EntityStore, records: readonly EntityRecord[]) => Promise<Map<string, string | null>>;
 
-// Every record's subtitle as text (`recordSubtitle`), with one query for the names when it is an option field.
+// Every record's second line as text (`recordIdentity`), with one query for the names when it is an option field.
 export function createSubtitles({ lists }: ListsContext): Subtitles {
   async function optionNames(db: JournalReader, field: FieldOfKind<"singleOption" | "multiOption">, ids: readonly string[]): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
@@ -26,7 +26,7 @@ export function createSubtitles({ lists }: ListsContext): Subtitles {
   }
 
   return async (db, store, records) => {
-    const found = records.map((record) => [record.id, recordSubtitle(store.type, record.values)] as const);
+    const found = records.map((record) => [record.id, recordIdentity(store.type, record).second] as const);
     const field = found.find(([, subtitle]) => subtitle)?.[1]?.field;
     const picked = found.flatMap(([, subtitle]) => (subtitle ? [subtitle.value].flat() : [])) as string[];
     const names = field?.kind === "singleOption" || field?.kind === "multiOption" ? await optionNames(db, field, picked) : new Map<string, string>();

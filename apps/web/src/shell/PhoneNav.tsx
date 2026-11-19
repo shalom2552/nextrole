@@ -2,8 +2,9 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { useBackCloses } from "../components/history-layers";
 import { useReturnFocus } from "../components/return-focus";
-import { isCurrent, type Nav, type NavItem, phoneNav } from "./nav";
+import { isCurrent, type Nav, type NavItem, navLink, phoneNav } from "./nav";
 
 const tabClasses =
   "group flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-tab text-tab text-muted-foreground outline-none aria-[current=page]:text-foreground aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
@@ -14,12 +15,13 @@ export function PhoneNav({ nav }: { nav: Nav }) {
   const { tabs, more } = phoneNav(nav);
   const close = () => setMoreOpen(false);
   const focus = useReturnFocus(moreOpen);
+  useBackCloses(moreOpen ? 1 : 0, close);
 
   return (
     <>
       <nav aria-label="Main" data-slot="tab-bar" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar pr-tab-bar-right pl-tab-bar-left pt-tab-bar-y pb-tab-bar-bottom">
         {tabs.map((item) => (
-          <Link key={item.path} to={item.path} aria-current={isCurrent(item, pathname) ? "page" : undefined} className={tabClasses}>
+          <Link key={item.path} {...navLink(item, pathname)} aria-current={isCurrent(item, pathname) ? "page" : undefined} className={tabClasses}>
             <TabLabel icon={item.icon} label={item.label} />
           </Link>
         ))}
@@ -40,7 +42,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
           <ul className="mt-more-y grid min-h-0 grid-cols-3 gap-more-gap overflow-y-auto">
             {more.map((item) => (
               <li key={item.path}>
-                <MoreLink item={item} current={isCurrent(item, pathname)} onClick={close} />
+                <MoreLink item={item} pathname={pathname} onClick={close} />
               </li>
             ))}
           </ul>
@@ -61,11 +63,11 @@ function TabLabel({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   );
 }
 
-function MoreLink({ item, current, onClick }: { item: NavItem; current: boolean; onClick: () => void }) {
+function MoreLink({ item, pathname, onClick }: { item: NavItem; pathname: string; onClick: () => void }) {
   return (
     <Link
-      to={item.path}
-      aria-current={current ? "page" : undefined}
+      {...navLink(item, pathname)}
+      aria-current={isCurrent(item, pathname) ? "page" : undefined}
       onClick={onClick}
       className="flex flex-col items-center gap-more-gap rounded-more-item border bg-background px-more-item-x py-more-item-y text-more-item outline-none aria-[current=page]:border-rule-strong aria-[current=page]:bg-muted [&_svg]:size-tab-icon"
     >

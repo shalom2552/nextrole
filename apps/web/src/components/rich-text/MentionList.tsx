@@ -1,4 +1,4 @@
-import { entityTitle, type EntityType, linkableTypeOf, linkableTypes } from "@nextrole/shared";
+import { type EntityType, linkableTypeOf, linkableTypes, recordIdentity } from "@nextrole/shared";
 import type { MentionNodeAttrs } from "@tiptap/extension-mention";
 import type { SuggestionOptions, SuggestionPositionData, SuggestionProps } from "@tiptap/suggestion";
 import { ReactRenderer } from "@tiptap/react";
@@ -34,7 +34,7 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
   const highlighted = values.includes(active) ? active : (values[0] ?? "");
 
   function pick(hit: RecordHit) {
-    const attrs: MentionNodeAttrs & { type: string } = { id: hit.record.id, type: hit.type, label: entityTitle(typeOf(hit), hit.record) };
+    const attrs: MentionNodeAttrs & { type: string } = { id: hit.record.id, type: hit.type, label: recordIdentity(typeOf(hit), hit.record).oneLine };
     command(attrs);
   }
 

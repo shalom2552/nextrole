@@ -1,4 +1,4 @@
-import { applyListState, visibleFields, type EntityRecord, type EntitySlug, type EntityType, entityTitle, type ListContext, type ListField, type ResolvedEntityType } from "@nextrole/shared";
+import { applyListState, visibleFields, recordIdentity, type EntityRecord, type EntitySlug, type EntityType, type ListContext, type ListField, type ResolvedEntityType } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon, SearchXIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useRef } from "react";
@@ -33,7 +33,7 @@ function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], s
     fact: facts.includes(field.key),
     sortable: sortable.has(field.key),
     cell: (record, plain) =>
-      field.key === type.titleField ? entityTitle(type, record) : <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} />,
+      field.key === type.titleField ? recordIdentity(type, record).name : <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} />,
   }));
 }
 

@@ -1,4 +1,4 @@
-import { type EntityType, entityTitle, linkableTypeOf } from "@nextrole/shared";
+import { type EntityType, linkableTypeOf, recordIdentity } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { type NodeViewProps, NodeViewWrapper } from "@tiptap/react";
 import { useEntityList } from "../../entities/api";
@@ -26,7 +26,7 @@ function LiveMention({ type, id, label, editable }: { type: EntityType; id: stri
   return (
     <NodeViewWrapper as="span">
       <Link to={recordPath(type, id)} tabIndex={editable ? -1 : undefined} className="text-primary-ink underline underline-offset-2">
-        @{record ? entityTitle(type, record) : label}
+        @{record ? recordIdentity(type, record).oneLine : label}
       </Link>
     </NodeViewWrapper>
   );

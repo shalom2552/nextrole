@@ -25,8 +25,8 @@ import {
   initialListOf,
   initialOption,
   type Option,
-  recordName,
-  recordSubtitle,
+  recordIdentity,
+  relatedRecord,
   applicationType,
   parseStageHistoryEntry,
   type StageHistoryEntry,
@@ -49,8 +49,8 @@ interface FakeEntitiesApi {
 
 type Records = Record<string, EntityRecord[]>;
 
-// A record's name with its title read as `titleIn` reads it (`recordName`).
-const nameIn = (records: Records, type: EntityType, record: EntityRecord) => recordName(type, { values: record.values, related: { [String(record.values[type.titleField])]: { id: "", title: titleIn(records, type, record) } } });
+// A record's one-line name with its title read as `titleIn` reads it (`recordIdentity`).
+const nameIn = (records: Records, type: EntityType, record: EntityRecord) => recordIdentity(type, { values: record.values, title: titleIn(records, type, record) }).oneLine;
 
 // A title held by a relation is read from the record it names, as the real api does.
 function titleIn(records: Records, type: EntityType, record: EntityRecord): string {
@@ -70,7 +70,7 @@ function withRelated(record: EntityRecord, records: Records): EntityRecord {
     for (const id of Array.isArray(value) ? value : [value]) {
       const found = typeof id === "string" ? all.get(id) : undefined;
       const type = found && entityTypeOf(found.slug);
-      if (found && type) related[id as string] = { id: found.record.id, title: titleIn(records, type, found.record) };
+      if (found && type) related[id as string] = relatedRecord(type, { ...found.record, title: titleIn(records, type, found.record) });
     }
   }
   const { related: _, ...rest } = record;
@@ -224,7 +224,7 @@ function stageHistoryRoute(api: FakeEntitiesApi, applicationId: string, entryId:
 
 // A text subtitle only; the real one, option names too, is tested in the api.
 function textSubtitle(type: EntityType, record: EntityRecord | undefined): string | null {
-  const subtitle = record && recordSubtitle(type, record.values);
+  const subtitle = record && recordIdentity(type, record).second;
   return subtitle?.field.kind === "text" && typeof subtitle.value === "string" ? subtitle.value : null;
 }
 

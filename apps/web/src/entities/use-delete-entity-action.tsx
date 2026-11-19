@@ -1,16 +1,18 @@
-import { countText, type EntityRecord, type EntityReferences, type EntityType, entityTypeOf, recordName, usageText } from "@nextrole/shared";
-import { useNavigate } from "@tanstack/react-router";
+import { countText, type EntityRecord, type EntityReferences, type EntityType, entityTypeOf, recordIdentity, usageText } from "@nextrole/shared";
+import { useRouter } from "@tanstack/react-router";
 import { Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { Action } from "../components/Actions";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { returnTo } from "../components/history-trail";
 import { fetchEntityReferences, useDeleteEntity } from "./api";
 import { listPath } from "./paths";
 import { showErrorToast } from "../undo/undo";
 
 export function useDeleteEntityAction(type: EntityType, record: EntityRecord): { action: Action; confirm: ReactNode } {
-  const navigate = useNavigate();
-  const remove = useDeleteEntity(type, () => navigate({ to: listPath(type), ignoreBlocker: true }));
+  const router = useRouter();
+  // The gone record leaves history too: back to the list it was opened from, or else the list takes its entry.
+  const remove = useDeleteEntity(type, () => returnTo(router, listPath(type)));
   const [references, setReferences] = useState<EntityReferences>({ removedFrom: 0, deleted: [] });
   const [asking, setAsking] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -44,7 +46,7 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord): {
   const confirm = (
     <ConfirmDialog
       open={asking}
-      title={`Delete “${recordName(type, record)}”?`}
+      title={`Delete “${recordIdentity(type, record).oneLine}”?`}
       body={lossText(references)}
       confirmLabel="Delete"
       onConfirm={() => {

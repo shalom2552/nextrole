@@ -1,4 +1,4 @@
-import { applicationStageField as stageField, applicationType, type EntityRecord, type EntityValues, entityTitle, nameLead } from "@nextrole/shared";
+import { applicationStageField as stageField, applicationType, type EntityRecord, type EntityValues, recordIdentity } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,7 @@ import { OptionCell } from "../entities/fields/cells";
 import { newLabel, newPath } from "../entities/paths";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
 
-
-const roleOf = (record: EntityRecord) => nameLead(applicationType, record.values);
+const roleOf = (record: EntityRecord) => String(recordIdentity(applicationType, record).second?.value ?? "");
 
 export const ApplicationStage = ({ values }: { values: EntityValues }) => <OptionCell field={stageField} value={values.stage} />;
 
@@ -27,7 +26,7 @@ export function NewApplicationButton({ id }: { id: string }) {
   );
 }
 
-// An Organization's own Applications, as rows by role, since the name would repeat the page. Its New application button
+// An Organization's own Applications, as rows by role, since the name would repeat the page; one with none says so. Its New application button
 // sits in the page's header, so the card has no "+" of its own.
 export function ApplicationsSection({ id }: { id: string }) {
   const list = useEntityList(applicationType);
@@ -45,7 +44,8 @@ export function ApplicationsSection({ id }: { id: string }) {
                   key={record.id}
                   type={applicationType}
                   id={record.id}
-                  title={roleOf(record) ?? entityTitle(applicationType, record)}
+                  title={roleOf(record)}
+                  emptyTitle="No role"
                   avatar={false}
                   trailing={<ApplicationStage values={record.values} />}
                   inCard

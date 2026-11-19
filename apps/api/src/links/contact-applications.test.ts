@@ -155,10 +155,10 @@ test("a Hiring role in use can be cleared instead: the person stays on the Appli
 test("link toasts name an Application by its role and Organization, since an Organization can have several", async () => {
   const { dana, application } = await pair();
   const made = await link({ contactId: dana.id, applicationId: application.id });
-  expect((await request("PATCH", `${url}/${made.data.id}`, { roleId: roles[0]?.id })).json().change.label).toContain("“Dana” at “Engineer, Acme”");
+  expect((await request("PATCH", `${url}/${made.data.id}`, { roleId: roles[0]?.id })).json().change.label).toContain("“Dana” at “Acme · Engineer”");
 
   const removed = await request("DELETE", `${url}/${made.data.id}`);
-  expect(removed.json().change.label).toContain("“Engineer, Acme”");
+  expect(removed.json().change.label).toContain("“Acme · Engineer”");
 });
 
 test("an Application with no role is named by its Organization alone", async () => {
@@ -176,6 +176,6 @@ test("a Contact's Application rows carry the Application's full name and its val
   const { dana, application } = await pair();
   await link({ contactId: dana.id, applicationId: application.id });
   const [row] = await linksOf("contact", dana.id);
-  expect(row?.other).toMatchObject({ title: "Acme", subtitle: "Engineer", name: "Engineer, Acme" });
+  expect(row?.other).toMatchObject({ title: "Acme", subtitle: "Engineer", name: "Acme · Engineer" });
   expect(row?.other.values.stage).toBe(application.values.stage);
 });

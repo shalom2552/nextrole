@@ -1,8 +1,9 @@
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import type { CustomFieldListing } from "./api";
 import { FieldSettings } from "./FieldSettings";
 import { testCustomField } from "./fake-api";
@@ -15,19 +16,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const show = async (field: CustomFieldListing, onSetting = vi.fn(async (_setting?: unknown): Promise<string | null> => null)) => {
+const show = async (field: CustomFieldListing, onSetting = vi.fn(async (_setting?: unknown): Promise<string | null> => null), { inSheet = false } = {}) => {
   const client = new QueryClient();
+  const settings = <FieldSettings field={field} onSetting={onSetting} />;
   const component = () => (
     <main>
       <QueryClientProvider client={client}>
         <TooltipProvider>
-          <FieldSettings field={field} onSetting={onSetting} />
+          {inSheet ? (
+            <ResponsiveDialog open onOpenChange={() => {}} title="Field">
+              {settings}
+            </ResponsiveDialog>
+          ) : (
+            settings
+          )}
         </TooltipProvider>
       </QueryClientProvider>
     </main>
   );
   render(<RouterProvider router={createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() })} />);
-  await screen.findByRole("main");
+  // An open sheet hides the page under it from screen readers.
+  await screen.findByRole("main", { hidden: inSheet });
   return onSetting;
 };
 
@@ -80,6 +89,25 @@ test("the List picker starts with a New list row that names the list after the f
   fireEvent.click(await screen.findByRole("option", { name: "New list" }));
 
   await waitFor(() => expect(onSetting).toHaveBeenCalledWith({ list: { new: "Work mode" } }));
+});
+
+test("on a phone in a sheet the List picker opens as the sheet's next view, as every picker there does", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 500;
+  try {
+    await show(testCustomField(3, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false }), undefined, { inSheet: true });
+    // The trigger is drawn again once the lists are in.
+    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    fireEvent.click(screen.getByRole("combobox", { name: "List" }));
+
+    const view = await screen.findByRole("dialog", { name: "List" });
+    expect(within(view).getByRole("button", { name: "Back" })).toBeDefined();
+    expect(within(view).getByRole("option", { name: "New list" })).toBeDefined();
+  } finally {
+    window.innerWidth = width;
+  }
 });
 
 test("a text field has no settings", async () => {

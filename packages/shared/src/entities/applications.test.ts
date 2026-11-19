@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 import { isRequiredField } from "../entity-types.js";
 import { optionListDefinition } from "../option-lists/registry.js";
 import { entityTypeOf, entityTypes } from "../registry.js";
-import { nameLead, recordName } from "../fields/entity-values.js";
+import { recordIdentity, relatedRecord } from "../fields/entity-values.js";
+import { contactType } from "./contacts.js";
 import { applicationType } from "./applications.js";
 import { organizationType } from "./organizations.js";
 
@@ -34,16 +35,40 @@ test("every built-in relation points at a registered type", () => {
   }
 });
 
-test("an Application is named by its role, then its Organization, so two at one Organization tell apart", () => {
-  const record = { values: { organization: "org-1", role: "Engineer" }, related: { "org-1": { id: "org-1", title: "Acme" } } };
-  expect(recordName(applicationType, record)).toContain("Engineer");
-  expect(recordName(applicationType, record)).toContain("Acme");
-  expect(recordName(applicationType, { ...record, values: { ...record.values, role: "Designer" } })).not.toBe(recordName(applicationType, record));
-  expect(recordName(applicationType, { ...record, values: { ...record.values, role: "" } })).toBe("Acme");
-  expect(nameLead(applicationType, record.values)).toBe("Engineer");
-  expect(nameLead(applicationType, { role: null })).toBeUndefined();
+const acme = { "org-1": { id: "org-1", title: "Acme", name: "Acme" } };
+const role = applicationType.fields.find((field) => field.key === "role");
+
+test("an Application is named by its Organization, its Role on the second line and after it on one line", () => {
+  const identity = recordIdentity(applicationType, { values: { organization: "org-1", role: "Engineer", stage: "s" }, related: acme });
+  expect(identity).toEqual({ name: "Acme", second: { field: role, value: "Engineer" }, oneLine: "Acme · Engineer" });
 });
 
-test("a type with no name lead is named by its title alone", () => {
-  expect(recordName(organizationType, { values: { name: "Acme", kind: null } })).toBe("Acme");
+test("an Application with no Role is named by its Organization alone, with no second line", () => {
+  for (const blank of [null, ""]) {
+    expect(recordIdentity(applicationType, { values: { organization: "org-1", role: blank }, related: acme })).toEqual({ name: "Acme", second: null, oneLine: "Acme" });
+  }
+});
+
+test("a long Role comes last on one line, so it is what a cut shortens, and stays whole on the second line", () => {
+  const long = "Design Engineer with an unusually long title for testing how rows wrap on a phone";
+  const identity = recordIdentity(applicationType, { values: { organization: "org-1", role: long }, related: acme });
+  expect(identity.oneLine.startsWith("Acme · ")).toBe(true);
+  expect(identity.oneLine.endsWith(long)).toBe(true);
+  expect(identity.second?.value).toBe(long);
+});
+
+test("a Role comes first in an Application's header facts, then its Stage", () => {
+  expect(applicationType.recordPage.facts).toEqual(["role", "stage"]);
+  expect(role?.suggest).toBe(true);
+});
+
+test("a Contact and an Organization are named by their name alone, their Kind on the second line", () => {
+  const kind = (type: typeof contactType | typeof organizationType) => type.fields.find((field) => field.key === "kind");
+  expect(recordIdentity(contactType, { values: { name: "Ada", kind: "k" } })).toEqual({ name: "Ada", second: { field: kind(contactType), value: "k" }, oneLine: "Ada" });
+  expect(recordIdentity(organizationType, { values: { name: "Acme", kind: "k" } })).toEqual({ name: "Acme", second: { field: kind(organizationType), value: "k" }, oneLine: "Acme" });
+  expect(recordIdentity(organizationType, { values: { name: "Acme", kind: null } }).second).toBeNull();
+});
+
+test("a record a relation points at carries its title and its one-line name", () => {
+  expect(relatedRecord(applicationType, { id: "a-1", values: { organization: "org-1", role: "Engineer" }, related: acme })).toEqual({ id: "a-1", title: "Acme", name: "Acme · Engineer" });
 });

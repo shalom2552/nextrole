@@ -35,12 +35,8 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   },
   applications: {
     icon: entityLooks.applications.icon,
-    related: (record) => (
-      <>
-        <StageHistorySection applicationId={record.id} />
-        <LinksSection link={contactApplicationsLink} of={{ application: record.id }} title="People" thing="person" />
-      </>
-    ),
+    cards: (record) => <StageHistorySection applicationId={record.id} />,
+    related: (record) => <LinksSection link={contactApplicationsLink} of={{ application: record.id }} title="People" thing="person" />,
   },
 };
 

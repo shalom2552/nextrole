@@ -1,4 +1,4 @@
-import { entityTitle, type MentionedBy } from "@nextrole/shared";
+import { type MentionedBy, recordIdentity } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import type { Relations } from "../entities/relations.js";
 import type { EntityStore } from "../entities/store.js";
@@ -16,7 +16,7 @@ export function createMentionStore(entities: readonly EntityStore[], relations: 
       const mentioned = await db.select({ type: mentions.fromType, id: mentions.fromId }).from(mentions).where(eq(mentions.toId, toId));
       const holders: Awaited<ReturnType<Relations["holding"]>> = [];
       for (const store of entities) {
-        if ((await store.titles(db, [toId])).size > 0) holders.push(...(await relations.holding(db, store.type.slug, toId)));
+        if ((await store.related(db, [toId])).size > 0) holders.push(...(await relations.holding(db, store.type.slug, toId)));
       }
       const rows = [...mentioned, ...holders];
       const viaOf = (id: string) => [...new Set(holders.filter((holder) => holder.id === id).map((holder) => holder.field))];
@@ -27,7 +27,7 @@ export function createMentionStore(entities: readonly EntityStore[], relations: 
         const records = await store.getMany(db, ids);
         const subtitleOf = await subtitles(db, store, records);
         for (const record of records) {
-          found.push({ type: type.slug, id: record.id, title: entityTitle(type, record), subtitle: subtitleOf.get(record.id) ?? null, via: viaOf(record.id) });
+          found.push({ type: type.slug, id: record.id, title: recordIdentity(type, record).name, subtitle: subtitleOf.get(record.id) ?? null, via: viaOf(record.id) });
         }
       }
       return found.sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()) || a.id.localeCompare(b.id));

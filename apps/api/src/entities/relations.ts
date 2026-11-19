@@ -1,4 +1,4 @@
-import { type CustomFieldDefinition, type EntitySlug, isRecord } from "@nextrole/shared";
+import { type CustomFieldDefinition, type EntitySlug, isRecord, type RelatedRecord, relatedRecord } from "@nextrole/shared";
 import { asc, inArray, type SQL, sql } from "drizzle-orm";
 import { getTableConfig, type PgColumn } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
@@ -14,7 +14,8 @@ type RelationField = CustomFieldDefinition & { kind: "relation" };
 // Relation values are record ids in the owning record's `custom` JSONB, so no foreign key holds them; this keeps
 // them true. Lock order is the field definitions, then the target rows, then the records that hold the ids.
 export interface Relations {
-  titles: (db: JournalReader, target: EntitySlug, ids: readonly string[]) => Promise<Map<string, string>>;
+  // The records by id as a relation value names them; a missing id is left out.
+  related: (db: JournalReader, target: EntitySlug, ids: readonly string[]) => Promise<Map<string, RelatedRecord>>;
   // Holds the rows so none is deleted before the transaction ends.
   hold: (tx: JournalTx, target: EntitySlug, ids: readonly string[]) => Promise<boolean>;
   // Locks the definitions; call it before deleting a record of the type.
@@ -46,16 +47,19 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
   }
 
   return {
-    async titles(db, target, ids) {
+    async related(db, target, ids) {
       if (ids.length === 0) return new Map();
       const found = registration(target);
-      const { table } = found;
+      const { table, type } = found;
       const title = found.title();
+      // The one-line name's second part (an Application's Role), so a chip tells two at one Organization apart.
+      const second = type.nameSecond === undefined ? sql`NULL` : (table[type.nameSecond] as PgColumn);
       const rows = (await db
-        .select({ id: table.id, title })
+        .select({ id: table.id, title, second })
         .from(table)
-        .where(inArray(table.id, [...ids]))) as { id: string; title: string }[];
-      return new Map(rows.map((row) => [row.id, row.title]));
+        .where(inArray(table.id, [...ids]))) as { id: string; title: string; second: unknown }[];
+      const valuesOf = (row: (typeof rows)[number]) => (type.nameSecond === undefined ? {} : { [type.nameSecond]: row.second });
+      return new Map(rows.map((row) => [row.id, relatedRecord(type, { id: row.id, title: row.title, values: valuesOf(row) })]));
     },
 
     async hold(tx, target, ids) {

@@ -47,6 +47,16 @@ async function openRecord() {
 
 const rows = (region: HTMLElement) => within(region).getAllByRole("button", { name: /^Edit / });
 
+test("sits in the page as a card under the note, not in the side panel", async () => {
+  const region = await openRecord();
+
+  expect(region.closest("[data-slot=record-panel]")).toBeNull();
+  expect(document.querySelector("[data-slot=record-panel]")).not.toBeNull();
+  const notes = screen.getByRole("textbox", { name: "Notes" });
+  expect(notes.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(region).getByRole("heading", { level: 2, name: "Stage history" })).toBeDefined();
+});
+
 test("lists each entry newest first with its Stage and day, how long it lasted at the row's end", async () => {
   const region = await openRecord();
 
@@ -276,7 +286,7 @@ test("a history write answered after an edit of another field does not put that 
   await waitFor(() => expect(api.writes.some((write) => write.url.includes("stage-history"))).toBe(true));
   fireEvent.keyDown(sheet, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  const role = screen.getByRole("textbox", { name: "Role" }) as HTMLTextAreaElement;
+  const role = screen.getByRole("combobox", { name: "Role" }) as HTMLTextAreaElement;
   act(() => role.focus());
   fireEvent.change(role, { target: { value: "Frontend Engineer" } });
   fireEvent.keyDown(role, { key: "Enter" });
@@ -287,5 +297,5 @@ test("a history write answered after an edit of another field does not put that 
   });
 
   await waitFor(() => expect(rows(region)[1]?.getAttribute("aria-label")).toMatch(/^Edit Interviewing/));
-  expect((screen.getByRole("textbox", { name: "Role" }) as HTMLTextAreaElement).value).toBe("Frontend Engineer");
+  expect((screen.getByRole("combobox", { name: "Role" }) as HTMLTextAreaElement).value).toBe("Frontend Engineer");
 });

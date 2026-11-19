@@ -8,10 +8,12 @@ interface SegmentedNavProps {
   label: string;
   // `under`: other paths the item is current on, when it stands for several routes.
   items: readonly { label: string; to: string; under?: readonly string[] }[];
+  // Views of one section (a type's fields) replace each other's entry, so Back leaves the section.
+  replace?: boolean;
 }
 
 // A choice between sibling views, each its own route, in the segmented control's look at a list's view tabs' size.
-export function SegmentedNav({ label, items }: SegmentedNavProps) {
+export function SegmentedNav({ label, items, replace = false }: SegmentedNavProps) {
   const { pathname } = useLocation();
   const nav = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -25,6 +27,7 @@ export function SegmentedNav({ label, items }: SegmentedNavProps) {
               <Link
                 key={item.to}
                 to={item.to}
+                replace={replace}
                 aria-current={current ? "page" : undefined}
                 data-slot="segmented-choice"
                 className={cn(segmentedChoice, segmentedScrollChoice, "text-view-tab", current && segmentedCurrent)}

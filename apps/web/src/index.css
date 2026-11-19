@@ -675,6 +675,14 @@
     }
 }
 
+/* From a 1280 window the record panel is wide enough for an email, a website or a date and time whole; below it the
+   main column needs the room more. */
+:root {
+    @variant xl {
+        --spacing-record-panel: 24rem;
+    }
+}
+
 /* Binds the generated Card's own padding variable to the card padding step; unlayered, so it wins over the Card's
    utility class. The small Card keeps its generated padding. */
 [data-slot="card"][data-size="default"] {
@@ -1529,7 +1537,7 @@ tbody [data-slot="table-cell"] > div:empty::before {
     border-radius: var(--radius-chip);
 }
 /* A row in a card's flush body reaches the card's clipped edges, so its focus outline sits just inside it. */
-:is([data-slot="card-row"] > a, button[data-slot="add-row"]):focus-visible {
+:is([data-slot="card-row"] > :is(a, button), button[data-slot="add-row"]):focus-visible {
     outline-offset: calc(-1 * var(--spacing-focus-outline));
 }
 

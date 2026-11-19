@@ -3,7 +3,7 @@ import {
   changeLabel,
   type EntityRecord,
   isUuid,
-  recordName,
+  recordIdentity,
   type StageHistoryEntry,
   type StageHistoryWritten,
   stageHistoryEntryName,
@@ -46,7 +46,7 @@ export function stageHistoryRoutes(db: Db, store: StageHistoryStore, application
 
   // A write that moves the Application's Stage says so, as that is the part the user may not see coming.
   function write(application: EntityRecord, how: "added" | "changed" | "deleted", change: (tx: JournalTx) => Promise<StageHistoryEntry[]>) {
-    const name = recordName(applications.type, application);
+    const name = recordIdentity(applications.type, application).oneLine;
     const label = async (tx: JournalTx, { record }: StageHistoryWritten) => {
       const stageId = record.values[applicationStageField.key];
       if (stageId !== application.values[applicationStageField.key] && typeof stageId === "string") {

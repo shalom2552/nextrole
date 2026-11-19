@@ -189,7 +189,7 @@ test("a change to sort on a view leaves a stale filters or group param as it was
   });
 });
 
-test("switching shows exactly the view and drops every override, in a history entry of its own", async () => {
+test("switching shows exactly the view and drops every override, in place of the entry", async () => {
   loaded.current = listData;
   const { router, history } = await openView(near, `&q=beta&group=kind`);
   const entries = history.length;
@@ -202,22 +202,7 @@ test("switching shows exactly the view and drops every override, in a history en
   await act(() => list().show(null));
   expect(router.state.location.search).toEqual({});
   expect(stateOf()).toEqual(defaultListState(organizationType));
-  expect(history.length).toBe(entries + 2);
-});
-
-test("Back after a switch returns to the view left with its unsaved changes, and forward goes on again", async () => {
-  loaded.current = listData;
-  const { router, history } = await openView(near, `&q=beta&group=kind`);
-  await act(() => list().show(other.id));
-
-  await act(async () => history.back());
-  await waitFor(() => expect(router.state.location.search).toEqual({ view: near.id, q: "beta", group: "kind" }));
-  expect(list().current).toBe(near.id);
-  expect(list().dirty).toBe(true);
-
-  await act(async () => history.forward());
-  await waitFor(() => expect(router.state.location.search).toEqual({ view: other.id }));
-  expect(list().dirty).toBe(false);
+  expect(history.length).toBe(entries);
 });
 
 test("reset drops the overrides and keeps the view", async () => {

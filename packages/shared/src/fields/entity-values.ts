@@ -7,10 +7,11 @@ import { emptyFieldValue, isEmptyValue, parseFieldValue } from "./values.js";
 
 export type EntityValues = Record<string, unknown>;
 
-// A record a relation field points at, as much as a chip needs.
+// A record a relation field points at, as much as a chip needs: its title, and its one-line name (`recordIdentity`).
 export interface RelatedRecord {
   id: string;
   title: string;
+  name: string;
 }
 
 // One record as the api sends it. `values` holds every field by key, in its wire form (rich text as its document;
@@ -40,16 +41,36 @@ export function entityTitle(type: EntityType, record: Pick<EntityRecord, "values
   return String(value ?? "");
 }
 
-export function nameLead(type: EntityType, values: EntityValues): string | undefined {
-  const lead = type.nameLead === undefined ? undefined : values[type.nameLead];
-  return typeof lead === "string" && lead !== "" ? lead : undefined;
+export interface RecordSubtitle {
+  field: FieldDefinition;
+  value: unknown;
 }
 
-// The one name of a record told apart from others with its title: "Engineer, Acme" for an Application.
-export function recordName(type: EntityType, record: Pick<EntityRecord, "values" | "related">): string {
-  const title = entityTitle(type, record);
-  const lead = nameLead(type, record.values);
-  return lead ? `${lead}, ${title}` : title;
+// How a record is named on every screen, so no screen builds the text itself. `name` is its title: the header's big
+// text and a row's first line. `second` is the line under it: an Application's Role (`nameSecond`), else the type's
+// first record-page fact (a Kind); each app words an option its own way, so only the field and value are shared.
+// `oneLine` is the whole name where one line must hold it (tab, toast, delete question, sheet title, @mention, chip):
+// "Acme · Engineer", the Organization first, so a long role is what gets cut.
+export interface RecordIdentity {
+  name: string;
+  second: RecordSubtitle | null;
+  oneLine: string;
+}
+
+// `title` is for a caller that read the title already (the api reads a related record's in SQL).
+export function recordIdentity(type: EntityType, record: Pick<EntityRecord, "values" | "related"> & { title?: string }): RecordIdentity {
+  const name = record.title ?? entityTitle(type, record);
+  const field = type.fields.find((candidate) => candidate.key === (type.nameSecond ?? type.recordPage.facts[0]));
+  const value = field && record.values[field.key];
+  const second = field && !isEmptyValue(value) ? { field, value } : null;
+  const tail = type.nameSecond !== undefined && typeof second?.value === "string" ? second.value : "";
+  return { name, second, oneLine: tail ? `${name} · ${tail}` : name };
+}
+
+// A record as a relation value pointing at it holds it.
+export function relatedRecord(type: EntityType, record: Pick<EntityRecord, "id" | "values" | "related"> & { title?: string }): RelatedRecord {
+  const { name, oneLine } = recordIdentity(type, record);
+  return { id: record.id, title: name, name: oneLine };
 }
 
 // The built-in list whose `initial` option a required field takes when a create leaves it empty.
@@ -63,22 +84,6 @@ export function initialListOf(field: FieldDefinition): OptionListDefinition | un
 export function duplicateValues(type: EntityType, values: EntityValues): EntityValues {
   const reset: readonly string[] = type.duplicate?.reset ?? [];
   return Object.fromEntries(Object.entries(values).filter(([key]) => !reset.includes(key)));
-}
-
-export interface RecordSubtitle {
-  field: FieldDefinition;
-  value: unknown;
-}
-
-// The line under a record's title where it is listed as a pick or a link: its name's lead (an Application's role, which
-// tells two at one Organization apart), else its first record-page fact. Each app turns the value into text its own way
-// (option names, formatting), so only the field and value are shared.
-export function recordSubtitle(type: EntityType, values: EntityValues): RecordSubtitle | null {
-  const key = type.nameLead ?? type.recordPage.facts[0];
-  const field = type.fields.find((candidate) => candidate.key === key);
-  if (!field) return null;
-  const value = values[field.key];
-  return isEmptyValue(value) ? null : { field, value };
 }
 
 // "create" fills fields left out with their empty value; "update" holds only the fields named. A required field left

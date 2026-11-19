@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useBelow } from "../hooks/use-below";
-import { isCurrent, type Nav, type NavItem, type NavSection } from "./nav";
+import { isCurrent, type Nav, type NavItem, type NavSection, navLink } from "./nav";
 import { PhoneNav } from "./PhoneNav";
 
 interface AppShellProps {
@@ -139,7 +139,7 @@ function NavMenu({ items }: { items: readonly NavItem[] }) {
       {items.map((item) => (
         <SidebarMenuItem key={item.path}>
           <SidebarMenuButton asChild isActive={isCurrent(item, pathname)} tooltip={item.label} className={navButton}>
-            <Link to={item.path}>
+            <Link {...navLink(item, pathname)}>
               <item.icon />
               <span>{item.label}</span>
             </Link>

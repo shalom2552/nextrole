@@ -9,6 +9,8 @@ interface LinkedRecordRowProps {
   type: EntityType;
   id: string;
   title: string;
+  // Shown faint in place of an empty title: an Application with no Role, listed on its Organization's page.
+  emptyTitle?: string;
   subtitle?: string;
   note?: string;
   avatar?: boolean;
@@ -19,7 +21,7 @@ interface LinkedRecordRowProps {
   inCard?: boolean;
 }
 
-export function LinkedRecordRow({ type, id, title, subtitle, note, avatar = true, trailing, actions, inCard = false }: LinkedRecordRowProps) {
+export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, avatar = true, trailing, actions, inCard = false }: LinkedRecordRowProps) {
   return (
     <li
       data-slot={inCard ? "card-row" : undefined}
@@ -42,8 +44,8 @@ export function LinkedRecordRow({ type, id, title, subtitle, note, avatar = true
       >
         {avatar && <EntityAvatar type={type} title={title} />}
         <span className="flex min-w-0 flex-auto flex-col">
-          <span className="truncate text-row-title" title={title}>
-            {title}
+          <span className={cn("truncate text-row-title", !title && "text-faint")} title={title || undefined}>
+            {title || emptyTitle}
           </span>
           {/* The note shares the subtitle's line, not the name's, so the name keeps the row's width at any length. */}
           {(subtitle || note) && (

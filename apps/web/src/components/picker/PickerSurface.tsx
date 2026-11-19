@@ -3,6 +3,7 @@ import { type KeyboardEvent, type ReactElement, type ReactNode, useRef } from "r
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { useBelow } from "../../hooks/use-below";
+import { useBackCloses } from "../history-layers";
 import { ResponsiveDialog, useDialogStack } from "../ResponsiveDialog";
 import { sheetLists, sheetRules } from "./PickerMenu";
 
@@ -29,6 +30,8 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
   const { sheet, touch } = usePickerSheet();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
+  // The sheet takes its own entry; a popover over a phone's sheet takes one here.
+  useBackCloses(open && !sheet ? 1 : 0, () => onOpenChange(false));
 
   if (sheet) {
     return (

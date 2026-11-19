@@ -1,4 +1,4 @@
-import { type RegisteredRouter, useBlocker } from "@tanstack/react-router";
+import { type RegisteredRouter, type ShouldBlockFn, useBlocker } from "@tanstack/react-router";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 
@@ -55,7 +55,9 @@ export function UnsavedChangesGuard({ when = false, saveOnLeave = false, childre
   const pending = useCallback(() => [...drafts].filter((draft) => draft.unsaved()), [drafts]);
   const unsaved = useCallback(() => pageDirty.current || pending().length > 0, [pending]);
 
-  const shouldBlockFn = useCallback(async () => {
+  const shouldBlockFn = useCallback<ShouldBlockFn>(async ({ current, next }) => {
+    // Still on the page: Back closing a phone's sheet, or a list setting. Nothing is left behind.
+    if (current.pathname === next.pathname) return false;
     if (!saveOnLeave) return unsaved();
     const toSave = pending();
     if (toSave.length === 0) return pageDirty.current;

@@ -237,6 +237,23 @@ test("New organization opens a draft of the record's page; Save creates it and o
   ]);
 });
 
+const historyIndex = () => (window.history.state as { __TSR_index: number }).__TSR_index;
+
+test("Save puts the record in the New page's place, so Back returns to the list", async () => {
+  await openList();
+  const list = historyIndex();
+  fireEvent.click(screen.getByRole("link", { name: "New organization" }));
+  await screen.findByRole("heading", { level: 1, name: "New organization" });
+  typeInto("Name", "Globex");
+  act(() => box("Name").blur());
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByRole("heading", { level: 1, name: "Globex" });
+  expect(historyIndex()).toBe(list + 1);
+
+  act(() => window.history.back());
+  expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
+});
+
 test("the New page keeps Save and Cancel in the record's header, not the page bar", async () => {
   await openNewPage();
 
@@ -347,12 +364,16 @@ test("on the draft, leaving with a value still being typed asks first", async ()
   expect(api.writes).toEqual([]);
 });
 
-test("Cancel on the full form returns to the list", async () => {
-  await openNewPage();
+test("Cancel on the full form steps back to the list, leaving no empty form ahead of it", async () => {
+  await openList();
+  const list = historyIndex();
+  fireEvent.click(screen.getByRole("link", { name: "New organization" }));
+  await screen.findByRole("heading", { level: 1, name: "New organization" });
 
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
   expect(await screen.findByRole("heading", { level: 1, name: "Organizations" })).toBeDefined();
+  expect(historyIndex()).toBe(list);
   expect(api.writes).toEqual([]);
 });
 
@@ -1332,6 +1353,17 @@ test("a record found gone does not come back on screen while a later refetch run
   expect(screen.queryByRole("heading", { level: 1, name: "Acme" })).toBeNull();
   expect(screen.getByText("Organization not found")).toBeDefined();
   hold.release();
+});
+
+test("Delete steps back to the list the record was opened from, so Back never lands on it", async () => {
+  await openList();
+  const list = historyIndex();
+  fireEvent.click(await screen.findByRole("link", { name: "Acme" }));
+  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  await deleteFromMenu();
+
+  await screen.findByRole("heading", { level: 1, name: "Organizations" });
+  expect(historyIndex()).toBe(list);
 });
 
 test("going back to a record deleted from its own page does not show it while it loads", async () => {
@@ -2401,26 +2433,19 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     expect(box("Search").value).toBe("beta");
   });
 
-  test("Back after a switch brings back the view left with its unsaved change; a record and the nav still work as before", async () => {
+  test("a switch takes the entry's place; a record opened from a view returns to it, and the nav opens the list at All", async () => {
     const mine = viewOf(1, "Mine", { search: "labs" });
     serve([mine]);
     await openTypeList(`view=${mine.id}`);
     await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Delta Labs", "Gamma Labs"]));
     typeInto("Search", "beta");
     await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
+    const entries = window.history.length;
 
     fireEvent.click(tab("All"));
     await waitFor(() => expect(titles()).toEqual(all));
-    act(() => window.history.back());
-
-    await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
-    expect(selected()).toBe("Mine");
-    expect(box("Search").value).toBe("beta");
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeDefined();
-
-    act(() => window.history.forward());
-    await waitFor(() => expect(titles()).toEqual(all));
     expect(selected()).toBe("All");
+    expect(window.history.length).toBe(entries);
 
     // A record opened from a view returns to it, its own history entry untouched by the switch.
     fireEvent.click(tab("Mine"));

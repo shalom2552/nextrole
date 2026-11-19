@@ -62,10 +62,10 @@ test("an Application is named by its Organization, and a create with no Stage st
 
   expect(response.statusCode, response.body).toBe(200);
   const { data, change } = response.json();
-  expect(change.label).toContain("“Backend engineer, Acme”");
+  expect(change.label).toContain("“Acme · Backend engineer”");
   expect(change.label).toMatch(/added/);
   expect(data.values).toMatchObject({ organization: acme, role: "Backend engineer", stage: stage("Wishlist") });
-  expect(data.related).toEqual({ [acme]: { id: acme, title: "Acme" } });
+  expect(data.related).toEqual({ [acme]: { id: acme, title: "Acme", name: "Acme" } });
   expect((await get(data.id)).json()).toEqual(data);
 });
 
@@ -118,7 +118,7 @@ test("a delete's label names the Application by its role, so two at one Organiza
   const acme = await organization("Acme");
   const record = await create({ organization: acme, role: "Designer" });
   const response = await request("DELETE", `/api/entities/applications/${record.id}`);
-  expect(response.json().change.label).toContain("“Designer, Acme”");
+  expect(response.json().change.label).toContain("“Acme · Designer”");
 });
 
 test("moving an Application to another Organization renames it in its label", async () => {
@@ -130,7 +130,7 @@ test("moving an Application to another Organization renames it in its label", as
 
   expect(response.statusCode, response.body).toBe(200);
   expect(response.json().change.label).toMatch(/^“Acme” renamed .*“Beta”/);
-  expect(response.json().data.related).toEqual({ [beta]: { id: beta, title: "Beta" } });
+  expect(response.json().data.related).toEqual({ [beta]: { id: beta, title: "Beta", name: "Beta" } });
 });
 
 test("the list is ordered by Organization name, ignoring case", async () => {
@@ -237,7 +237,7 @@ test("a duplicate copies the fields and custom values into a new Application in 
 
   expect(response.statusCode, response.body).toBe(200);
   const { data, change } = response.json();
-  expect(change.label).toContain("“Engineer, Acme”");
+  expect(change.label).toContain("“Acme · Engineer”");
   expect(change.label).toMatch(/duplicated/);
   expect(data.id).not.toBe(record.id);
   expect(data.values).toEqual({ ...record.values, stage: stage("Wishlist") });

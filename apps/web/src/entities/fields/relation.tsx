@@ -1,4 +1,4 @@
-import { type EntityType, entityTitle, entityTypeOf, namedByText, type RelatedRecord } from "@nextrole/shared";
+import { type EntityType, entityTypeOf, namedByText, type RelatedRecord, relatedRecord } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { ExternalLinkIcon, XIcon } from "lucide-react";
 import { useState } from "react";
@@ -24,9 +24,9 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
   const create = useCreateEntity(target);
   // A record picked here is not in `related` until the save comes back.
   const [picked, setPicked] = useState<Record<string, RelatedRecord>>({});
-  const titles = { ...related, ...picked };
+  const known = { ...related, ...picked };
   const ids = idsOf(value);
-  const titleOf = (recordId: string) => titles[recordId]?.title ?? "";
+  const nameOf = (recordId: string) => known[recordId]?.name ?? "";
 
   function take(record: RelatedRecord) {
     setPicked((current) => ({ ...current, [record.id]: record }));
@@ -35,13 +35,13 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
 
   function pick(hit: RecordHit) {
     if (!field.several && hit.record.id === ids[0]) return;
-    take({ id: hit.record.id, title: entityTitle(target, hit.record) });
+    take(relatedRecord(target, hit.record));
   }
 
   async function createNamed(title: string) {
     try {
       const { data } = await create.mutateAsync({ [target.titleField]: title });
-      take({ id: data.id, title: entityTitle(target, data) });
+      take(relatedRecord(target, data));
     } catch (error) {
       showErrorToast(error, `Couldn't create the ${target.labels.singular.toLowerCase()}.`);
     }
@@ -50,7 +50,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
 
   if (!field.several) {
     const current = ids[0];
-    const title = current ? titleOf(current) : "";
+    const name = current ? nameOf(current) : "";
     return (
       <div data-slot="relation-input" className="flex min-w-0 items-center gap-inline">
         <RelationPicker
@@ -66,13 +66,13 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
               id={id}
               aria-label={field.label}
               aria-describedby={describedBy}
-              text={title}
+              text={name}
               placeholder={placeholder ?? `Set ${field.label.toLowerCase()}`}
-              loading={current !== undefined && title === ""}
+              loading={current !== undefined && name === ""}
             />
           }
         />
-        {current && <IconButton label={`Open ${title}`} tooltip="Open" icon={ExternalLinkIcon} to={recordPath(target, current)} />}
+        {current && <IconButton label={`Open ${name}`} tooltip="Open" icon={ExternalLinkIcon} to={recordPath(target, current)} />}
       </div>
     );
   }
@@ -86,15 +86,15 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
           style={colorStyle(undefined)}
           className="inline-flex h-chip max-w-full items-center gap-inline rounded-chip bg-option-tint pl-chip-x text-chip text-option-ink"
         >
-          <Link to={recordPath(target, recordId)} title={titleOf(recordId)} className="flex min-w-0 items-center self-stretch hover:underline">
-            <span className="truncate">{titleOf(recordId)}</span>
+          <Link to={recordPath(target, recordId)} title={nameOf(recordId)} className="flex min-w-0 items-center self-stretch hover:underline">
+            <span className="truncate">{nameOf(recordId)}</span>
           </Link>
           {/* As tall as the chip, so the tap meant for the name never lands on it, and no wider. */}
           <Button
             variant="ghost"
             size="icon-sm"
             className="size-chip shrink-0 text-option-ink"
-            aria-label={`Remove ${titleOf(recordId)}`}
+            aria-label={`Remove ${nameOf(recordId)}`}
             data-hit-area="none"
             onClick={() => onChange(ids.filter((other) => other !== recordId))}
           >

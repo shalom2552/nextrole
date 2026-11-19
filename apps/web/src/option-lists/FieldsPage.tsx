@@ -45,7 +45,7 @@ function TypeSection({ type }: { type: EntityType }) {
   const close = () => (openedHere ? router.history.back() : navigate({ to: fieldsPagePath(type.slug), replace: true, resetScroll: false }));
   return (
     <PageSection id="fields" title="Fields">
-      <RowGroup control={<SegmentedNav label="Record types" items={typeLinks} />}>
+      <RowGroup control={<SegmentedNav label="Record types" items={typeLinks} replace />}>
         <FieldRows type={type} selected={opened} onOpen={(field) => void open(field)} />
       </RowGroup>
       <CustomFieldSheet type={type} fieldId={customId} onClose={() => void close()} />

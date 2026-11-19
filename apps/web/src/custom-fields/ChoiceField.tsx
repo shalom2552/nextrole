@@ -54,8 +54,9 @@ export function ChoiceField<V extends string>({ id, label, value, placeholder = 
           />
         );
         // On a phone inside a sheet the choices open as the sheet's next view, which shows them all; a popover over the
-        // sheet showed six of eleven types, the ones that ask for more under a scroll.
-        if (touch && stack && !more) {
+        // sheet showed six of eleven types, the ones that ask for more under a scroll. The view shows the choices as
+        // they are when it opens, so choices still loading, or that failed to, stay in the popover, which follows them.
+        if (touch && stack && !pending && !failure) {
           return (
             <Slot.Root
               onClick={() =>

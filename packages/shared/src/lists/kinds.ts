@@ -139,9 +139,9 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
   relation: {
     text: (value, _field, record) =>
       ids(value)
-        .map((id) => record.related?.[id]?.title ?? "")
+        .map((id) => record.related?.[id]?.name ?? "")
         .join("\n"),
-    sortKey: (value, _field, record) => textKey(typeof value === "string" ? record.related?.[value]?.title : null),
+    sortKey: (value, _field, record) => textKey(typeof value === "string" ? record.related?.[value]?.name : null),
     sortable: (field) => !field.several,
     filter: null,
     grouping: null,

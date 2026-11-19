@@ -2,6 +2,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
+import { useBackCloses } from "../components/history-layers";
 import { MenuRule } from "../components/picker/PickerMenu";
 import { pickerStart } from "../components/picker/PickerSurface";
 
@@ -94,6 +95,8 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
   }
   const backRef = useRef(back);
   backRef.current = back;
+  // In a phone's sheet a view is one more step for Back, as a view pushed on the sheet is.
+  useBackCloses(touch && shown ? 1 : 0, () => backRef.current());
 
   function openView(id: Id) {
     if (holdHeight) setHeight(listRoot.current?.offsetHeight);

@@ -18,6 +18,7 @@ interface EntityRecordViewProps {
   type: EntityType;
   icon: LucideIcon;
   title: string;
+  documentTitle?: string;
   values: EntityValues;
   menu?: readonly Action[];
   fieldsPath?: string;
@@ -89,6 +90,7 @@ export function EntityRecordView({
   type,
   icon,
   title,
+  documentTitle,
   values,
   menu,
   fieldsPath,
@@ -145,6 +147,7 @@ export function EntityRecordView({
   const page = (
     <Page
       title={title}
+      documentTitle={documentTitle}
       layout="record"
       parent={listParent(type)}
       panel={

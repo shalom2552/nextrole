@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import { type ComponentProps, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
+import { useBackCloses } from "./history-layers";
 
 interface ActionBase {
   label: string;
@@ -46,8 +47,10 @@ export function Actions({ actions, className }: { actions: readonly Action[]; cl
 
 // The "…" button and its menu alone, for a row that lays out its own controls (a record's header).
 export function MoreMenu({ actions }: { actions: readonly Action[] }) {
+  const [open, setOpen] = useState(false);
+  useBackCloses(open ? 1 : 0, () => setOpen(false));
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="icon" aria-label="More actions">
           <EllipsisIcon />

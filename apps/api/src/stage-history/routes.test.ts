@@ -309,29 +309,29 @@ test("a write's label says what it did to which entry, or the Stage it moved the
   clock = at(minutes(60));
 
   const backdated = await request("POST", url, { stageId: stage("Applied"), enteredAt: iso(-minutes(60)) });
-  expect(labelOf(backdated)).toMatch(/^Stage history entry of “Backend engineer, Acme”.* added$/);
+  expect(labelOf(backdated)).toMatch(/^Stage history entry of “Acme · Backend engineer”.* added$/);
   const old = backdated.json().data.entries[1] as StageHistoryEntry;
 
   const redated = await request("PATCH", `${url}/${old.id}`, { enteredAt: iso(-minutes(30)) });
-  expect(labelOf(redated)).toMatch(/^Stage history entry of “Backend engineer, Acme”.* changed$/);
+  expect(labelOf(redated)).toMatch(/^Stage history entry of “Acme · Backend engineer”.* changed$/);
 
   const newest = await request("POST", url, { stageId: stage("Screening"), enteredAt: iso(minutes(1)) });
-  expect(labelOf(newest)).toMatch(/^Stage of “Backend engineer, Acme”.* is now “Screening”$/);
+  expect(labelOf(newest)).toMatch(/^Stage of “Acme · Backend engineer”.* is now “Screening”$/);
 
   const [top] = newest.json().data.entries as StageHistoryEntry[];
   const removed = await request("DELETE", `${url}/${top?.id}`);
-  expect(labelOf(removed)).toMatch(/^Stage of “Backend engineer, Acme”.* is now “Wishlist”$/);
+  expect(labelOf(removed)).toMatch(/^Stage of “Acme · Backend engineer”.* is now “Wishlist”$/);
   expect((await undo(removed.json().change.id)).json().undone.label).toMatch(/is now “Wishlist”/);
 
   const [, second] = await entriesOf(created.id);
   const deleted = await request("DELETE", `${url}/${second?.id}`);
-  expect(labelOf(deleted)).toMatch(/^Stage history entry of “Backend engineer, Acme”.* deleted$/);
+  expect(labelOf(deleted)).toMatch(/^Stage history entry of “Acme · Backend engineer”.* deleted$/);
 });
 
 test("a Stage change on the record names the Application by its role and Organization", async () => {
   const created = await application();
   const moved = await moveTo(created.id, "Applied", minutes(10));
-  expect(moved.change.label).toMatch(/^Stage of “Backend engineer, Acme”/);
+  expect(moved.change.label).toMatch(/^Stage of “Acme · Backend engineer”/);
 });
 
 test("adding an entry ignores the grace window", async () => {

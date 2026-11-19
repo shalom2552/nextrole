@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, recordName } from "@nextrole/shared";
+import { type EntityRecord, type EntityType, recordIdentity } from "@nextrole/shared";
 import { Link, useParams } from "@tanstack/react-router";
 import { FileQuestionIcon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -79,13 +79,16 @@ function RecordPage({ type, icon, record, current, action, cards, related }: Rec
   const remove = useDeleteEntityAction(type, record);
   const duplicate = useDuplicateEntityAction(type, record);
   const save = useSaveEntityField(type, record.id);
+  const { name, oneLine } = recordIdentity(type, record);
 
   return (
     <EntityRecordView
       type={type}
       icon={icon}
-      // An Application by its role and Organization, so two at one Organization tell apart in the bar and the tab.
-      title={recordName(type, record)}
+      // The bar is short, as the header under it gives the rest; the tab names the whole record, so two Applications at
+      // one Organization tell apart.
+      title={name}
+      documentTitle={`${oneLine} - ${type.labels.plural}`}
       values={record.values}
       menu={[...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
       fieldsPath={fieldsPagePath(type.slug)}

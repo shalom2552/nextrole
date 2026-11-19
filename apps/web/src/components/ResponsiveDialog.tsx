@@ -7,6 +7,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/u
 import { useBelow } from "../hooks/use-below";
 import { ActionRow } from "./Actions";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
+import { useBackCloses } from "./history-layers";
 import { IconButton } from "./IconButton";
 import { focusFirst, pressedOpener, useReturnFocus } from "./return-focus";
 import { useSidePanelSlot } from "./Page";
@@ -72,6 +73,8 @@ interface ResponsiveDialogProps {
   heading?: ReactNode;
   // Docks beside a config page's sections, where the window has the room, instead of covering the page.
   side?: boolean;
+  // Opened by its own route, whose history entry Back already steps over; views pushed in it still take one each.
+  routed?: boolean;
   // False keeps a phone's keyboard down: nothing inside takes focus on open.
   autoFocus?: boolean;
   // Sits beside the title of the first view only.
@@ -90,7 +93,7 @@ type Leaving = "back" | "out";
 const rootId = 0;
 
 // Each opening starts fresh: closing unmounts every view, so drafts kept in them start empty next time.
-export function ResponsiveDialog({ open, onOpenChange, title, heading, side = false, autoFocus = true, titleIcon, children }: ResponsiveDialogProps) {
+export function ResponsiveDialog({ open, onOpenChange, title, heading, side = false, routed = false, autoFocus = true, titleIcon, children }: ResponsiveDialogProps) {
   const mobile = useBelow("md");
   const narrow = useBelow("xl");
   const slot = useSidePanelSlot();
@@ -184,6 +187,9 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
     if (how === "cancel") request(kind);
     else leave(kind);
   }, []);
+
+  // On a phone Back goes back one view, then closes the sheet, as the header's Back and dismissing do.
+  useBackCloses(open ? pushed.length + (routed ? 0 : 1) : 0, () => viewAction("cancel"));
 
   // A docked panel closes on Escape from the page beside it too, as a modal would. Popovers opened from either are
   // portaled outside this area and keep their own Escape; a React handler would still get theirs, through the portal.

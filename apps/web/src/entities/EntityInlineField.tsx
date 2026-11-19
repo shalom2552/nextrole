@@ -56,6 +56,7 @@ export function EntityInlineField({ type, id, recordId, current = false, related
     >
       {(control) => (
         <Control
+          entityType={type}
           id={control.id}
           name={inputName(type.slug, field.key)}
           field={field}

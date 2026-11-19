@@ -1,0 +1,201 @@
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Link, Outlet, RouterProvider, useNavigate } from "@tanstack/react-router";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { installLayers } from "./history-layers";
+import { PickerSurface } from "./picker/PickerSurface";
+import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogStack, useDialogView } from "./ResponsiveDialog";
+
+function Body({ dirty }: { dirty: boolean }) {
+  const stack = useDialogStack();
+  const view = useDialogView();
+  const navigate = useNavigate();
+  const [picking, setPicking] = useState(false);
+  useDialogDraft(dirty);
+  return (
+    <DialogViewBody>
+      <button type="button" onClick={() => stack?.push({ title: "Detail", content: <Detail /> })}>
+        Push
+      </button>
+      <button type="button" onClick={view.close}>
+        Done
+      </button>
+      <button type="button" onClick={() => void navigate({ to: "/", search: { q: "a" }, replace: true })}>
+        Filter
+      </button>
+      <Link to="/other">Other</Link>
+      <PickerSurface open={picking} onOpenChange={setPicking} title="City" slot="test-picker" trigger={<button type="button">Pick</button>}>
+        {() => <p>Cities</p>}
+      </PickerSurface>
+    </DialogViewBody>
+  );
+}
+
+// Closes itself and pushes the next view in one go, as a picker's "Edit list" does.
+function Detail() {
+  const view = useDialogView();
+  const stack = useDialogStack();
+  return (
+    <>
+      <p>Detail view</p>
+      <button
+        type="button"
+        onClick={() => {
+          view.close();
+          stack?.push({ title: "Next", content: <p>Next view</p> });
+        }}
+      >
+        Swap
+      </button>
+    </>
+  );
+}
+
+function Sheet({ dirty }: { dirty: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open
+      </button>
+      <p>{open ? "Sheet open" : "Sheet closed"}</p>
+      <ResponsiveDialog open={open} onOpenChange={setOpen} title="Sheet">
+        <Body dirty={dirty} />
+      </ResponsiveDialog>
+    </>
+  );
+}
+
+function renderPage({ dirty = false } = {}) {
+  const root = createRootRoute({ component: Outlet });
+  const page = createRoute({ getParentRoute: () => root, path: "/", component: () => <Sheet dirty={dirty} /> });
+  const other = createRoute({ getParentRoute: () => root, path: "/other", component: () => <p>Other page</p> });
+  const router = createRouter({ routeTree: root.addChildren([page, other]), history: createMemoryHistory({ initialEntries: ["/"] }) });
+  installLayers(router);
+  render(<RouterProvider router={router} />);
+  const at = () => ({ path: router.state.location.href, index: router.history.location.state.__TSR_index });
+  // The user's Back: a traversal, not the app's own `history.back()`.
+  const userBack = () => act(() => router.history.go(-1));
+  return { router, at, userBack };
+}
+
+// The drawer stays in the DOM through its closing animation, which jsdom never ends.
+const sheet = () => (screen.queryByText("Sheet open") ? "open" : null);
+
+async function openSheet() {
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+  await screen.findByRole("dialog", { name: "Sheet" });
+}
+
+let width = 0;
+beforeEach(() => {
+  width = window.innerWidth;
+  window.innerWidth = 500;
+});
+afterEach(() => {
+  window.innerWidth = width;
+});
+
+test("on a phone a sheet takes one entry, and Back closes it and stays on the page", async () => {
+  const { at, userBack } = renderPage();
+  await openSheet();
+  await waitFor(() => expect(at()).toEqual({ path: "/", index: 1 }));
+
+  userBack();
+  await waitFor(() => expect(sheet()).toBeNull());
+  expect(at()).toEqual({ path: "/", index: 0 });
+});
+
+test("closed any other way, the sheet steps back over its entry", async () => {
+  const { at } = renderPage();
+  await openSheet();
+  await waitFor(() => expect(at().index).toBe(1));
+
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  await waitFor(() => expect(at()).toEqual({ path: "/", index: 0 }));
+});
+
+test("a view pushed in the sheet, and a picker over it, are one Back each", async () => {
+  const { at, userBack } = renderPage();
+  await openSheet();
+  fireEvent.click(screen.getByRole("button", { name: "Push" }));
+  await screen.findByText("Detail view");
+  await waitFor(() => expect(at().index).toBe(2));
+
+  userBack();
+  await waitFor(() => expect(screen.queryByText("Detail view")).toBeNull());
+  expect(sheet()).not.toBeNull();
+  expect(at().index).toBe(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "Pick" }));
+  await screen.findByText("Cities");
+  await waitFor(() => expect(at().index).toBe(2));
+  userBack();
+  await waitFor(() => expect(screen.queryByText("Cities")).toBeNull());
+  expect(sheet()).not.toBeNull();
+
+  userBack();
+  await waitFor(() => expect(sheet()).toBeNull());
+  expect(at()).toEqual({ path: "/", index: 0 });
+});
+
+test("a view closed as the next is pushed leaves one entry, which Back closes", async () => {
+  const { at, userBack } = renderPage();
+  await openSheet();
+  fireEvent.click(screen.getByRole("button", { name: "Push" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Swap" }));
+  await screen.findByText("Next view");
+  await waitFor(() => expect(at().index).toBe(2));
+
+  userBack();
+  await waitFor(() => expect(screen.queryByText("Next view")).toBeNull());
+  expect(sheet()).not.toBeNull();
+  expect(at().index).toBe(1);
+});
+
+test("a link in the sheet leaves from the page's own entry, so Back returns to the page", async () => {
+  const { at, userBack } = renderPage();
+  await openSheet();
+  await waitFor(() => expect(at().index).toBe(1));
+
+  fireEvent.click(screen.getByRole("link", { name: "Other" }));
+  await screen.findByText("Other page");
+  expect(at()).toEqual({ path: "/other", index: 1 });
+
+  userBack();
+  await screen.findByRole("button", { name: "Open" });
+  expect(at()).toEqual({ path: "/", index: 0 });
+});
+
+test("a change to the page's URL made in the sheet keeps it open, and stays once it closes", async () => {
+  const { at, userBack } = renderPage();
+  await openSheet();
+  await waitFor(() => expect(at().index).toBe(1));
+
+  fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+  await waitFor(() => expect(at().path).toBe("/?q=a"));
+  expect(sheet()).not.toBeNull();
+
+  userBack();
+  await waitFor(() => expect(sheet()).toBeNull());
+  await waitFor(() => expect(at()).toEqual({ path: "/?q=a", index: 0 }));
+});
+
+test("Back over typed text asks first, and the sheet keeps an entry while it stays", async () => {
+  const { at, userBack } = renderPage({ dirty: true });
+  await openSheet();
+  await waitFor(() => expect(at().index).toBe(1));
+
+  userBack();
+  fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+  expect(sheet()).not.toBeNull();
+  await waitFor(() => expect(at().index).toBe(1));
+});
+
+test("on a desktop a dialog adds no entry", async () => {
+  window.innerWidth = 1024;
+  const { at } = renderPage();
+  await openSheet();
+  await act(() => Promise.resolve());
+  expect(at().index).toBe(0);
+});

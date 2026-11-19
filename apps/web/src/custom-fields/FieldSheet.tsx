@@ -120,7 +120,7 @@ export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType;
   const gone = fieldId !== null && list.isSuccess && !live;
 
   return (
-    <ResponsiveDialog key={field?.id} side open={fieldId !== null} onOpenChange={(open) => !open && onClose()} title={field?.label ?? "Field"} autoFocus={false}>
+    <ResponsiveDialog key={field?.id} side routed open={fieldId !== null} onOpenChange={(open) => !open && onClose()} title={field?.label ?? "Field"} autoFocus={false}>
       {field && !gone ? (
         <FieldSheetBody type={type} field={field} onDelete={erase} />
       ) : (
@@ -140,6 +140,7 @@ export function BuiltInFieldSheet({ field, onClose }: { field: FieldDefinition |
     <ResponsiveDialog
       key={current?.key}
       side
+      routed
       open={field !== null}
       onOpenChange={(open) => !open && onClose()}
       title={current?.label ?? "Field"}

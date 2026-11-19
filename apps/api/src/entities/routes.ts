@@ -7,7 +7,7 @@ import {
   isRecord,
   isUuid,
   parseEntityValues,
-  recordName,
+  recordIdentity,
   type ResolvedEntityType,
 } from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -52,7 +52,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
   type Named = Pick<EntityRecord, "values" | "related">;
 
   function label(how: "added" | "edited" | "deleted" | "duplicated", store: EntityStore, record: Named) {
-    return changeLabel[how](store.type.labels.singular.toLowerCase(), recordName(store.type, record));
+    return changeLabel[how](store.type.labels.singular.toLowerCase(), recordIdentity(store.type, record).oneLine);
   }
 
   // A page saves one value at a time, so its undo step names that value.
@@ -60,7 +60,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
     if (!field) return label("edited", store, after);
     const [was, now] = [entityTitle(type, before), entityTitle(type, after)];
-    return was === now ? changeLabel.changed({ text: field.label, user: field.custom !== null }, recordName(type, after)) : changeLabel.renamed(was, now);
+    return was === now ? changeLabel.changed({ text: field.label, user: field.custom !== null }, recordIdentity(type, after).oneLine) : changeLabel.renamed(was, now);
   }
 
   // A record's title may be another record's (a relation), so the label reads it before the write.

@@ -111,11 +111,11 @@ test("the edit dialog picks the role from the link's own list, and Remove offers
   expect(api.writes[1]).toEqual({ method: "DELETE", url: `/api/links/contact-applications/${lenaOnBackend.id}`, body: undefined });
 });
 
-test("a Contact's Application sheet is titled by its role and Organization, since two Applications can share the Organization", async () => {
+test("a Contact's Application sheet is titled by its Organization and role, since two Applications can share the Organization", async () => {
   renderSection({ contact: lena.id }, { detail: "record" });
-  fireEvent.click(await screen.findByRole("button", { name: /^Edit .*Senior Backend Engineer.*Halcyon Payments/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Edit Halcyon Payments · Senior Backend Engineer/ }));
 
-  expect(await screen.findByRole("dialog", { name: /Senior Backend Engineer.*Halcyon Payments/ })).toBeDefined();
+  expect(await screen.findByRole("dialog", { name: "Halcyon Payments · Senior Backend Engineer" })).toBeDefined();
 });
 
 test("a section with no rows shows its title and add button alone", async () => {

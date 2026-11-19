@@ -3,15 +3,15 @@ import {
   type EntityType,
   type EntityValues,
   emptyEntityValues,
-  entityTitle,
   entityTypeOf,
   type FieldErrors,
   initialListOf,
   initialOption,
   parseEntityValues,
+  relatedRecord,
   type ResolvedEntityType,
 } from "@nextrole/shared";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useCanGoBack, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -54,6 +54,8 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
   const draft = useEntityDraft(type, start.values);
   const create = useCreateEntity(type);
   const navigate = useNavigate();
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
   const idPrefix = useId();
   const name = recordPageFields(type).name;
   const nameId = fieldControlId(idPrefix, name);
@@ -94,13 +96,14 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
       else showErrorToast(error, "Couldn't create it.");
       return;
     }
-    // The draft is saved, so the unsaved-changes guard has nothing to protect.
-    await navigate({ to: recordPath(type, id), ignoreBlocker: true });
+    // The draft is saved, so the unsaved-changes guard has nothing to protect. The record takes the New page's place, so
+    // Back goes where New was opened from.
+    await navigate({ to: recordPath(type, id), replace: true, ignoreBlocker: true });
   }
 
   const buttons = (
     <>
-      <Button variant="outline" onClick={() => navigate({ to: listPath(type) })}>
+      <Button variant="outline" onClick={() => (canGoBack ? router.history.back() : navigate({ to: listPath(type), replace: true }))}>
         Cancel
       </Button>
       <Button disabled={create.isPending} onClick={() => void save()}>
@@ -167,7 +170,7 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
     const record = records[index]?.data;
     if (!record) return;
     values[key] = record.id;
-    related[record.id] = { id: record.id, title: entityTitle(target, record) };
+    related[record.id] = relatedRecord(target, record);
   });
   return useSameContent({ values, related });
 }

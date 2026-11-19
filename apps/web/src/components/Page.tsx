@@ -1,11 +1,12 @@
 import { Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon, ChevronRightIcon, CloudOffIcon, LoaderCircleIcon } from "lucide-react";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, useState } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { appName } from "@/lib/app-name";
 import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
 import { type Action, Actions } from "./Actions";
+import { useLeftAt } from "./history-trail";
 import { IconButton } from "./IconButton";
 import { useBelow } from "../hooks/use-below";
 import { PageNav, type PageNavProps } from "./PageNav";
@@ -189,13 +190,23 @@ function BackButton({ parent }: { parent: PageParent }) {
   );
 }
 
+// The list opens as the user left it: stepped back to when it is the entry before, so its scroll comes back too.
 function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }) {
+  const router = useRouter();
+  const left = useLeftAt(parent.to);
+  const stepBack = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!left.previous || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    router.history.back();
+  };
   return (
     <Breadcrumb className="min-w-0">
       <BreadcrumbList className="flex-nowrap gap-inline text-crumb">
         <BreadcrumbItem className="shrink-0">
           <BreadcrumbLink asChild className="text-muted-foreground">
-            <Link to={parent.to}>{parent.label}</Link>
+            <Link to={parent.to} search={left.search} onClick={stepBack}>
+              {parent.label}
+            </Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator className="shrink-0 text-faint">

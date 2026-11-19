@@ -116,18 +116,17 @@ export function useListState(type: EntityType, data: ListData | undefined, saved
     [named, read, error, isFetching, refetch],
   );
 
-  const go = useCallback(
-    (next: (previous: Search) => Search, replace: boolean) =>
+  const replace = useCallback(
+    (next: (previous: Search) => Search) =>
       navigate({
         to: ".",
         search: next,
-        replace,
+        replace: true,
         // The router scrolls a new page to its top; a list setting is no new page.
         resetScroll: false,
       }),
     [navigate],
   );
-  const replace = useCallback((next: (previous: Search) => Search) => go(next, true), [go]);
 
   const change = useCallback(
     (change: ListChange) =>
@@ -151,17 +150,16 @@ export function useListState(type: EntityType, data: ListData | undefined, saved
     [replace, views, all, resolve],
   );
 
+  // Replaces the entry, as every setting does, so Back leaves the list instead of walking its views.
   const show = useCallback(
     (id: string | null) =>
-      // A history entry of its own, unlike every other setting: the switch drops the view's unsaved changes from the
-      // URL, and Back brings the view just left back with them.
-      go((previous) => {
+      replace((previous) => {
         const next = withoutSettings(previous);
         if (id === null) delete next[viewParam];
         else next[viewParam] = id;
         return next;
-      }, false),
-    [go],
+      }),
+    [replace],
   );
 
   const reset = useCallback(() => replace(withoutSettings), [replace]);

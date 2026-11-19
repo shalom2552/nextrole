@@ -35,6 +35,7 @@ export function ListSheet({ listRef, onClose }: ListSheetProps) {
     <ResponsiveDialog
       key={current ?? undefined}
       side
+      routed
       open={listRef !== null}
       onOpenChange={(open) => !open && onClose()}
       title={definition.title || "List"}

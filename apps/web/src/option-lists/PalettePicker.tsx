@@ -4,6 +4,7 @@ import { type Ref, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useBackCloses } from "../components/history-layers";
 import { Loaded } from "../components/LoadError";
 import { usePalette } from "./api";
 import { ColorDot } from "./OptionBadge";
@@ -23,6 +24,7 @@ export function PalettePicker({ value, label, disabled, onChange, ref }: Palette
   const palette = usePalette();
   const [open, setOpen] = useState(false);
   const current = palette.data?.find((color) => color.id === value);
+  useBackCloses(open ? 1 : 0, () => setOpen(false));
 
   function choose(colorId: string) {
     // Pressing the picked color again would unpick it; it keeps it instead.

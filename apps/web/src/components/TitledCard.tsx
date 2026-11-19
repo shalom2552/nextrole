@@ -5,13 +5,15 @@ import { cn } from "@/lib/utils";
 interface TitledCardProps {
   title: string;
   count?: number;
+  // A control at the header's end, as a panel section's "+".
+  control?: ReactNode;
   flush?: boolean;
   children: ReactNode;
 }
 
-// A record's own content as a card with a header bar (an Organization's Applications). Config pages group their rows
-// with `RowGroup` instead, its title above the card.
-export function TitledCard({ title, count, flush = false, children }: TitledCardProps) {
+// A record's own content as a card with a header bar (an Organization's Applications, an Application's Stage history).
+// Config pages group their rows with `RowGroup` instead, its title above the card.
+export function TitledCard({ title, count, control, flush = false, children }: TitledCardProps) {
   const headingId = useId();
   const titleText = (
     <CardTitle id={headingId} role="heading" aria-level={2} className="text-card-title">
@@ -20,7 +22,7 @@ export function TitledCard({ title, count, flush = false, children }: TitledCard
   );
   return (
     <Card role="region" aria-labelledby={headingId} className={cn("rounded-card pt-0", flush && "gap-0 pb-0")}>
-      <CardHeader className="h-card-header content-center items-center border-b [.border-b]:pb-0">
+      <CardHeader className="flex h-card-header items-center justify-between gap-buttons border-b [.border-b]:pb-0">
         {count === undefined ? (
           titleText
         ) : (
@@ -29,6 +31,7 @@ export function TitledCard({ title, count, flush = false, children }: TitledCard
             <span className="text-field-label text-faint">{count}</span>
           </div>
         )}
+        {control}
       </CardHeader>
       <CardContent className={cn(flush && "px-0")}>{children}</CardContent>
     </Card>

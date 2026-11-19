@@ -7,4 +7,6 @@ export const pageScrollerProps = { [attribute]: "" };
 // selector, so the area has its own.
 const configAttribute = "data-config-scroller";
 export const configScrollerProps = { [configAttribute]: "" };
-export const pageScrollerSelectors = [marked, `[${configAttribute}]`];
+// From `md` a list's table scrolls inside the page's frame (`DataTable`).
+const listTable = '[data-slot="table-frame"] > [data-slot="table-container"]';
+export const pageScrollerSelectors = [marked, `[${configAttribute}]`, listTable];

@@ -70,8 +70,8 @@ export interface EntityStore {
   list: (db: JournalDb) => Promise<EntityRecord[]>;
   get: (db: JournalReader, id: string) => Promise<EntityRecord | undefined>;
   getMany: (db: JournalDb, ids: readonly string[]) => Promise<EntityRecord[]>;
-  // Titles by id, without reading the whole records; a missing id is left out.
-  titles: (db: JournalReader, ids: readonly string[]) => Promise<Map<string, string>>;
+  // As relation values name them, by id, without reading the whole records; a missing id is left out.
+  related: (db: JournalReader, ids: readonly string[]) => Promise<Map<string, RelatedRecord>>;
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
   remove: (tx: JournalTx, id: string) => Promise<void>;
@@ -181,16 +181,16 @@ export function createEntityStore(
       const value = record.values[field.key];
       return Array.isArray(value) ? (value as string[]) : typeof value === "string" ? [value] : [];
     };
-    const titles = new Map<string, string>();
+    const named = new Map<string, RelatedRecord>();
     for (const target of new Set(fields.map((field) => field.target))) {
       const wanted = fields.filter((field) => field.target === target).flatMap((field) => records.flatMap((record) => idsOf(record, field)));
-      for (const [id, title] of await relations.titles(db, target as EntitySlug, [...new Set(wanted)])) titles.set(id, title);
+      for (const [id, found] of await relations.related(db, target as EntitySlug, [...new Set(wanted)])) named.set(id, found);
     }
     for (const record of records) {
       const related: Record<string, RelatedRecord> = {};
       for (const field of fields) {
-        const known = idsOf(record, field).filter((id) => titles.has(id));
-        for (const id of known) related[id] = { id, title: titles.get(id) as string };
+        const known = idsOf(record, field).filter((id) => named.has(id));
+        for (const id of known) related[id] = named.get(id) as RelatedRecord;
         record.values[field.key] = field.several ? known : (known[0] ?? null);
       }
       if (Object.keys(related).length > 0) record.related = related;
@@ -351,7 +351,7 @@ export function createEntityStore(
 
     get,
 
-    titles: (db, ids) => relations.titles(db, type.slug as EntitySlug, ids),
+    related: (db, ids) => relations.related(db, type.slug as EntitySlug, ids),
 
     async getMany(db, ids) {
       if (ids.length === 0) return [];

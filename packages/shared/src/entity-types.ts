@@ -19,11 +19,13 @@ export type DateRole = "start" | "end" | "due";
 
 // `required` fields are never empty (the title always is one): a create that leaves one empty is refused unless its
 // list starts records on an option (`initial`), and an update cannot clear it.
+// `suggest` offers, while typing a text field, the values other records of the type already hold (an Application's Role).
 interface FieldBase<Key extends string> {
   key: Key;
   label: string;
   placeholder?: string;
   required?: true;
+  suggest?: true;
 }
 
 type OptionFieldKind = "singleOption" | "multiOption";
@@ -88,9 +90,9 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   recordPage: RecordPagePlacement<NoInfer<Key>>;
   capabilities: EntityCapabilities;
   duplicate?: { reset: readonly NoInfer<Key>[] };
-  // A text field whose value goes before the title wherever a record is named on its own (a toast, a sheet title, a
-  // row's Edit button), for a type whose title two records can share: an Application is "Engineer, Acme".
-  nameLead?: NoInfer<Key>;
+  // A text field whose value is the line under the title, and follows it wherever one line must hold the whole name (a
+  // toast, a sheet title, a mention), for a type whose title two records can share: an Application is "Acme · Engineer".
+  nameSecond?: NoInfer<Key>;
   // How its list opens on All when that is not by title A to Z. The sort may name a list field that is no field of the
   // type (`updatedAt`).
   list?: { sort?: { field: string; direction: "asc" | "desc" } };

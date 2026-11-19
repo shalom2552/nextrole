@@ -1,4 +1,6 @@
 import { createRootRoute, createRoute, createRouter, type RouterHistory, redirect } from "@tanstack/react-router";
+import { installLayers } from "./components/history-layers";
+import { installTrail } from "./components/history-trail";
 import { pageScrollerSelectors } from "./components/page-scroller";
 import { entityNav as defaultEntityNav, entityPages as defaultEntityPages } from "./entities/parts";
 import { footerPages } from "./footer";
@@ -52,11 +54,15 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
       : [],
   );
 
-  return createRouter({
+  const router = createRouter({
     routeTree: rootRoute.addChildren([...pageRoutes, ...redirects]),
     history,
     defaultErrorComponent: PageError,
-    // A new page opens at its top, whichever element scrolls the page.
+    // Back returns to where a page was scrolled, a desktop list's table included; a new page opens at its top.
+    scrollRestoration: true,
     scrollToTopSelectors: ["window", ...pageScrollerSelectors],
   });
+  installLayers(router);
+  installTrail(router);
+  return router;
 }

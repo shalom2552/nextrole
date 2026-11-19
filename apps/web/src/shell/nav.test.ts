@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { entityNav } from "../entities/parts";
 import { footerPages } from "../footer";
 import { workspacePages } from "../workspace";
-import { isCurrent, type Nav, phoneNav } from "./nav";
+import { isCurrent, type Nav, navLink, phoneNav } from "./nav";
 
 const nav: Nav = {
   sections: [
@@ -43,4 +43,14 @@ test("an entry is current on its path and below it; the root only on itself", ()
   expect(isCurrent(docs, "/docsx")).toBe(false);
   expect(isCurrent(dashboard, "/")).toBe(true);
   expect(isCurrent(dashboard, "/docs")).toBe(false);
+});
+
+test("an item links to its first section's page, and replaces the entry only on that very page", () => {
+  const settings = { path: "/settings", label: "Settings", icon: Settings, pages: [{ path: "/settings/general", page: () => null as never }] } as const;
+  expect(navLink(settings, "/contacts")).toEqual({ to: "/settings/general", replace: false });
+  expect(navLink(settings, "/settings/general")).toEqual({ to: "/settings/general", replace: true });
+
+  const contacts = { path: "/contacts", label: "Contacts", icon: Building2 };
+  expect(navLink(contacts, "/contacts")).toEqual({ to: "/contacts", replace: true });
+  expect(navLink(contacts, "/contacts/1")).toEqual({ to: "/contacts", replace: false });
 });

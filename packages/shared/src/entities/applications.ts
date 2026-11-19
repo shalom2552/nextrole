@@ -16,15 +16,15 @@ export const applicationType = defineEntityType({
   titleField: "organization",
   fields: [
     { key: "organization", label: "Organization", kind: "relation", target: "organizations", several: false },
-    { key: "role", label: "Role", kind: "text" },
+    { key: "role", label: "Role", kind: "text", suggest: true },
     applicationStageField,
     { key: "notes", label: "Notes", kind: "richText", placeholder: "Add a note" },
   ],
   searchable: ["organization", "role", "notes"],
-  recordPage: { facts: ["stage", "role"], notes: "notes" },
+  recordPage: { facts: ["role", "stage"], notes: "notes" },
   capabilities: { taggable: true, linkable: true, inNav: true },
   duplicate: { reset: ["stage"] },
-  nameLead: "role",
+  nameSecond: "role",
   // Recent activity first, as the design opens.
   list: { sort: { field: "updatedAt", direction: "desc" } },
 });
