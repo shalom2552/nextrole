@@ -35,7 +35,7 @@ docker compose run --rm deps npm install <pkg> -w @nextrole/api
 docker compose run --rm deps npm install -D <pkg> -w @nextrole/web
 ```
 
-`check` runs lint (Biome), typecheck and all tests (Vitest), and exits non-zero on any failure. `lint`, `typecheck` and `test` also run alone. One test file: `docker compose run --rm deps npm test -w @nextrole/web -- src/App.test.tsx`.
+`check` runs lint (Biome), typecheck and all tests (Vitest), and exits non-zero on any failure. GitHub runs it on pushes to `main` and on pull requests (`.github/workflows/check.yml`), against a throwaway Postgres service, so a test that needs more than `PG*` env vars fails there. `lint`, `typecheck` and `test` also run alone. One test file: `docker compose run --rm deps npm test -w @nextrole/web -- src/App.test.tsx`.
 
 One test file running for minutes usually means a render loop, not a slow test. Stop the stuck container with `docker ps -q --filter name=deps-run | xargs -r docker stop`, then check the page in the live app.
 

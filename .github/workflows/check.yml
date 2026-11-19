@@ -1,0 +1,46 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The api tests make and drop their own databases on this server.
+    services:
+      db:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: nextrole
+          POSTGRES_PASSWORD: nextrole
+          POSTGRES_DB: nextrole
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nextrole -d nextrole"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGHOST: localhost
+      PGUSER: nextrole
+      PGPASSWORD: nextrole
+      PGDATABASE: nextrole
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
