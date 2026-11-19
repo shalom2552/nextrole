@@ -128,7 +128,7 @@ function FieldList({ fields, records, touch, onPick }: FieldListProps) {
             <PickerSearch value={search} onValueChange={setSearch} name={inputName("set-field", "search")} label={copy.lists.searchFields} placeholder={copy.common.search} />
           )}
           <PickerList label={setFieldLabel} touch={touch}>
-            <PickerEmpty>{fields.length === 0 ? copy.lists.bulk.noFields : undefined}</PickerEmpty>
+            <PickerEmpty />
             {fields.map((field) => (
               <CommandItem key={field.key} value={field.key} keywords={[field.label]} onSelect={() => open(field.key)} className={item}>
                 <span className="min-w-0 truncate">{field.label}</span>

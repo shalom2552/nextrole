@@ -10,7 +10,6 @@ import {
   type SavedView,
   viewGone,
   viewNameTaken,
-  viewNameTakenAtField,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
@@ -38,7 +37,7 @@ export function fakeViewsApi(views: SavedView[], fallback: Fetch): FakeViewsApi 
   const change = (label: string) => ({ id: `view-change-${nextChange++}`, label });
   const taken = (entityType: string, name: string, except?: string) =>
     api.views.some((view) => view.id !== except && view.entityType === entityType && view.name.toLowerCase() === name.toLowerCase());
-  const refuse = () => Response.json({ message: viewNameTaken, errors: { name: viewNameTakenAtField } }, { status: 409 });
+  const refuse = () => Response.json({ message: viewNameTaken, errors: { name: viewNameTaken } }, { status: 409 });
   const invalid = ({ message, errors }: { message: string; errors: FieldErrors }) => Response.json({ message, errors }, { status: 400 });
 
   api.fetch = vi.fn(async (url: string, init?: RequestInit) => {

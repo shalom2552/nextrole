@@ -130,8 +130,6 @@ export const lists = {
     changeError: (n: number, thing: Noun) => `Couldn’t change ${count(n, thing.sentence)}.`,
     idsError: `The selection must be a list of ${record.sentence.one} IDs.`,
     limitError: (limit: number) => `Select 1 to ${limit} ${record.sentence.many}.`,
-    // The bulk Set Field menu when the type has no field it can set; a search with no hits shows `common.noMatches`.
-    noFields: `No ${field.sentence.many} to set`,
   },
 
   state: {
