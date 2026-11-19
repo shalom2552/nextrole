@@ -10,7 +10,6 @@ import { PickerCommand, PickerError, PickerFooterAction, PickerList, PickerLoadi
 import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { type LoadingQuery, loadFailure } from "../api/query-client";
-import { optionsNotLoaded } from "../option-lists/api";
 
 interface ChoiceFieldProps<V extends string> {
   id: string;
@@ -50,7 +49,7 @@ export function ChoiceField<V extends string>({ id, label, value, placeholder = 
             aria-invalid={control.invalid || undefined}
             aria-describedby={control.describedBy}
             text={shown}
-            placeholder={unnamed && failure ? optionsNotLoaded : placeholder}
+            placeholder={unnamed && failure ? copy.optionLists.picker.notLoaded : placeholder}
             loading={unnamed && pending}
           />
         );

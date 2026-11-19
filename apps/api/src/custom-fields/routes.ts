@@ -15,7 +15,6 @@ import {
   type OptionListRef,
   parseCustomFieldCreate,
   parseCustomFieldPatch,
-  pickRecordType,
 } from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
@@ -103,7 +102,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
     app.post("/api/custom-fields", async (request, reply) => {
       const { entityType, ...draft } = (request.body ?? {}) as Record<string, unknown>;
       const type = entityTypeOf(entityType);
-      if (!type) return reply.code(400).send({ message: pickRecordType, errors: { entityType: pickRecordType } });
+      if (!type) return reply.code(400).send({ message: copy.server.pickRecordTypeError, errors: { entityType: copy.server.pickRecordTypeError } });
       const parsed = parseCustomFieldCreate(type, await store.list(db), draft);
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       return refusing(async () => {
@@ -164,7 +163,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
     app.put("/api/custom-fields/order", async (request, reply) => {
       const body = (request.body ?? {}) as { entityType?: unknown; ids?: unknown };
       const type = entityTypeOf(body.entityType);
-      if (!type) return reply.code(400).send({ message: pickRecordType });
+      if (!type) return reply.code(400).send({ message: copy.server.pickRecordTypeError });
       const { ids } = body;
       if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string" && isUuid(id))) {
         return reply.code(400).send({ message: copy.server.fields.orderError });

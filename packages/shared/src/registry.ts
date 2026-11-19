@@ -1,4 +1,3 @@
-import { copy } from "./copy/index.js";
 import { applicationType } from "./entities/applications.js";
 import { contactType } from "./entities/contacts.js";
 import { organizationType } from "./entities/organizations.js";
@@ -10,8 +9,6 @@ export const entityTypes = [organizationType, contactType, applicationType] as c
 export type EntitySlug = EntitySlugOf<typeof entityTypes>;
 
 export type EntityParts<Part, Slug extends string = EntitySlug> = { readonly [S in Slug]: Part };
-
-export const pickRecordType = copy.server.pickRecordTypeError;
 
 export function entityTypeOf(slug: unknown): (typeof entityTypes)[number] | undefined {
   return entityTypes.find((type) => type.slug === slug);

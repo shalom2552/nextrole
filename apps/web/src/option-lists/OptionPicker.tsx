@@ -24,7 +24,7 @@ import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurfac
 import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { loadFailure } from "../api/query-client";
-import { listDescription, optionsNotLoaded, useAddOption, useOptionList } from "./api";
+import { listDescription, useAddOption, useOptionList } from "./api";
 import { useOptionHex } from "./colors";
 import { ColorDot } from "./OptionBadge";
 import { OptionListDialogView } from "./OptionListEditor";
@@ -98,7 +98,7 @@ export function OptionPicker(props: OptionPickerProps) {
       aria-describedby={describedBy}
       aria-expanded={open}
       text={names}
-      placeholder={unnamed && failure ? optionsNotLoaded : placeholder}
+      placeholder={unnamed && failure ? copy.optionLists.picker.notLoaded : placeholder}
       loading={unnamed && !failure}
       leading={dotHex && <ColorDot hex={dotHex} className="size-option-dot" />}
       className={className}

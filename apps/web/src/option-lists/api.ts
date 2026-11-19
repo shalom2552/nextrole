@@ -49,7 +49,6 @@ export function optionListKey(definition: OptionListDefinition) {
 
 // What a set option shows when its list failed to load. Short, since it sits beside its field's label or under its
 // column's header, and a user list that failed has no name to give.
-export const optionsNotLoaded = copy.optionLists.picker.notLoaded;
 
 export function useOptionList(definition: OptionListDefinition) {
   return useQuery({
@@ -194,6 +193,6 @@ export function useListTitle(): (ref: OptionListRef) => string {
   const failed = loadFailure(userLists) !== null;
   return (ref) => {
     if (isBuiltInList(ref)) return optionListDefinition(ref).title;
-    return userLists.data?.find((list) => list.id === ref)?.title ?? (failed ? optionsNotLoaded : "");
+    return userLists.data?.find((list) => list.id === ref)?.title ?? (failed ? copy.optionLists.picker.notLoaded : "");
   };
 }

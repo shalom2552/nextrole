@@ -2,7 +2,8 @@ import { common } from "../copy/common.js";
 import { terms } from "../copy/terms.js";
 import type { EntityType } from "../entity-types.js";
 import { cleanText, type FieldsResult, fail, failFields, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
-import { entityTypeOf, pickRecordType } from "../registry.js";
+import { entityTypeOf } from "../registry.js";
+import { server } from "../copy/server.js";
 import { defaultListState, type ListState, listStateKeys, parseListState, readListSetting } from "./state.js";
 import { lists } from "../copy/lists.js";
 
@@ -76,7 +77,7 @@ export function parseViewDraft(input: unknown): FieldsResult<SavedViewDraft> {
   const body = readBody(input, ["entityType", "name", "state"]);
   if (!body.ok) return body;
   const type = entityTypeOf(body.value.entityType);
-  if (!type) return failFields({ entityType: pickRecordType });
+  if (!type) return failFields({ entityType: server.pickRecordTypeError });
   const { name, state } = body.value;
   const patch = parseViewPatch({ name, state }, type);
   if (!patch.ok) return patch;

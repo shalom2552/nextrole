@@ -7,7 +7,7 @@ import { MenuRule } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { ColumnsSection, columnsChanged } from "./ColumnsSection";
-import { GroupPicker, groupChanged, groupLabel, noGrouping } from "./GroupPicker";
+import { GroupPicker, groupChanged, groupLabel } from "./GroupPicker";
 import type { ListControls, PanelPickerProps } from "./list-controls";
 import { SortDirection, SortPicker, sortChanged, sortLabel } from "./SortPicker";
 import { SubViewHeader, SubViews, subViewRow } from "./SubViews";
@@ -94,9 +94,9 @@ function DisplayPanel({ touch, ...controls }: ListControls & { touch: boolean })
               </span>
               <PickerTrigger
                 {...box("group")}
-                aria-label={group === undefined ? noGrouping : copy.lists.display.groupedBy(group)}
-                text={group ?? noGrouping}
-                placeholder={noGrouping}
+                aria-label={group === undefined ? copy.lists.display.noGrouping : copy.lists.display.groupedBy(group)}
+                text={group ?? copy.lists.display.noGrouping}
+                placeholder={copy.lists.display.noGrouping}
                 className="col-span-2"
               />
             </div>

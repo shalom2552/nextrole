@@ -5,7 +5,6 @@ import { type CSSProperties, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { mainColumnSelector, pageScrollerProps } from "@/components/page-scroller";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
-import { appName } from "@/lib/app-name";
 import {
   Sidebar,
   SidebarContent,
@@ -121,7 +120,7 @@ function Brand() {
       <span aria-hidden className="flex size-brand shrink-0 items-center justify-center rounded-item bg-primary text-primary-foreground">
         <BriefcaseBusinessIcon className="size-brand-icon" />
       </span>
-      <span className="truncate group-data-[collapsible=icon]:sr-only">{appName}</span>
+      <span className="truncate group-data-[collapsible=icon]:sr-only">{copy.app.appName}</span>
     </span>
   );
 }

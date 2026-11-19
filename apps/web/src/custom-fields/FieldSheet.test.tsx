@@ -6,7 +6,6 @@ import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
-import { optionsNotLoaded } from "../option-lists/api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { UndoProvider } from "../undo/undo";
 import { fakeCustomFieldsApi, testCustomField } from "./fake-api";
@@ -344,9 +343,9 @@ test("when the user's lists fail to load, a field on one says so in its row and 
   );
   const sheet = await openSheet("Work mode");
 
-  expect(await screen.findAllByText(copy.fields.kindWith(copy.fields.types.list, optionsNotLoaded))).not.toHaveLength(0);
+  expect(await screen.findAllByText(copy.fields.kindWith(copy.fields.types.list, copy.optionLists.picker.notLoaded))).not.toHaveLength(0);
   const list = within(sheet).getByRole("combobox", { name: copy.fields.settings.list });
-  expect(list.textContent).toBe(optionsNotLoaded);
+  expect(list.textContent).toBe(copy.optionLists.picker.notLoaded);
   fireEvent.click(list);
   expect(await screen.findByRole("alert")).toBeDefined();
 
