@@ -110,7 +110,8 @@ export function FilterChips(controls: ListControls) {
                   title={text}
                   className="h-full min-w-0 shrink rounded-l-chip! rounded-r-none! pr-inline pl-chip-x text-button text-foreground!"
                 >
-                  <span className="truncate">
+                  {/* The button's line is as tall as its text, so a cut line would clip descenders ("g"). */}
+                  <span className="truncate leading-(--spacing-stacked-line)">
                     {chip.field.label}
                     {condition && (
                       <>

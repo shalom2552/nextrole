@@ -252,7 +252,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
       {dock ? (
         open &&
         createPortal(
-          <section ref={contentRef} data-slot="side-panel" aria-labelledby={titleId} className="sticky top-bar-clear flex h-side-panel-height flex-col">
+          <section ref={contentRef} data-slot="side-panel" aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
             <div className="flex h-dialog-head shrink-0 items-center justify-between gap-buttons border-b px-dialog-x">
               {header}
               <IconButton label="Close" icon={XIcon} size="icon" data-edge="end" onClick={() => dismiss(false)} />

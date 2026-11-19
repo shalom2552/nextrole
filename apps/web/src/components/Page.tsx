@@ -7,7 +7,10 @@ import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
 import { type Action, Actions } from "./Actions";
 import { IconButton } from "./IconButton";
+import { useBelow } from "../hooks/use-below";
 import { PageNav, type PageNavProps } from "./PageNav";
+import { SegmentedNav } from "./SegmentedNav";
+import { configScrollerProps } from "./page-scroller";
 import { sectionAnchor } from "./section-anchor";
 import { useSavingToLeave } from "./UnsavedChangesGuard";
 
@@ -60,16 +63,7 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
         </div>
       </header>
       {layout.layout === "config" ? (
-        // The page scrolls as a whole, like every other page; the nav sticks under the bar so it stays in reach. The
-        // rail sits beside the panel when the main panel has the room, else above it as a row of tabs. The panel
-        // stretches to the main panel's height so a short section does not leave it floating.
-        <div data-slot="config-page" className="flex w-full flex-1 flex-col @rail-beside/main:flex-row">
-          <PageNav
-            {...layout.nav}
-            className="sticky top-bar-clear z-10 shrink-0 bg-background px-rail-x @rail-beside/main:w-rail @rail-beside/main:self-start @rail-beside/main:py-rail-y"
-          />
-          <ConfigPanel>{children}</ConfigPanel>
-        </div>
+        <ConfigPage nav={layout.nav}>{children}</ConfigPage>
       ) : layout.layout === "record" ? (
         <RecordColumns panel={layout.panel}>{children}</RecordColumns>
       ) : (
@@ -84,7 +78,7 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
 function RecordColumns({ panel, children }: { panel?: ReactNode; children: ReactNode }) {
   return (
     <div className="grid flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] @record-panel-beside/main:grid-cols-[minmax(0,1fr)_var(--spacing-record-panel)] @record-panel-beside/main:grid-rows-1">
-      <div className="mx-auto flex w-full min-w-0 max-w-record-main flex-col gap-sections px-edge pt-record-phone-y pb-record-phone-bottom md:pt-record-y md:pb-record-bottom">
+      <div className="@container/record-main flex w-full min-w-0 max-w-record-main flex-col gap-sections px-edge pt-record-phone-y pb-record-phone-bottom md:pt-record-y md:pb-record-bottom">
         {children}
       </div>
       {panel && (
@@ -99,16 +93,55 @@ function RecordColumns({ panel, children }: { panel?: ReactNode; children: React
   );
 }
 
-function ConfigPanel({ children }: { children: ReactNode }) {
+// From `md` the page fills the main panel under the bar and its sections scroll in their own area, so a sheet docked
+// beside them (`ResponsiveDialog` `side`) runs the full height from the bar down on the main panel's edge, and the area's
+// scrollbar stays beside the sections. The nav sticks to the area's top. The rail sits beside the panel when the area
+// has the room, else above it as a row of tabs, so a docked sheet never squeezes the panel between it and the rail.
+function ConfigPage({ nav, children }: { nav: Omit<PageNavProps, "className">; children: ReactNode }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
-    <div className="m-panel-margin mt-0 flex flex-1 rounded-panel border bg-card @rail-beside/main:mt-panel-margin @rail-beside/main:ml-0">
-      <div className="flex min-w-0 flex-1 flex-col px-panel-x py-panel-y">
-        <div className="flex w-full max-w-panel flex-col gap-sections">
-          <SidePanelContext.Provider value={slot}>{children}</SidePanelContext.Provider>
+    <div data-slot="config-page" className="flex w-full flex-1 md:min-h-0">
+      <div {...configScrollerProps} className="@container/config min-w-0 flex-1 md:overflow-y-auto">
+        <div className="flex min-h-full flex-col @rail-beside/config:flex-row">
+          <ConfigNav nav={nav} />
+          <ConfigPanel>
+            <SidePanelContext.Provider value={slot}>{children}</SidePanelContext.Provider>
+          </ConfigPanel>
         </div>
       </div>
-      <div ref={setSlot} className="w-side-panel shrink-0 border-l empty:hidden" />
+      <div ref={setSlot} data-slot="side-panel-slot" className="flex w-side-panel shrink-0 flex-col border-l empty:hidden" />
+    </div>
+  );
+}
+
+// On a phone the sections are a segmented row, the look of a list's view tabs, so a section with its own tabs (Fields'
+// record types) reads as one kind of tab.
+function ConfigNav({ nav }: { nav: Omit<PageNavProps, "className"> }) {
+  const phone = useBelow("md");
+  if (phone) {
+    return (
+      <div className="sticky top-bar-clear z-10 bg-background px-edge pt-record-phone-y">
+        <SegmentedNav label={nav.label} items={nav.items} />
+      </div>
+    );
+  }
+  return (
+    <PageNav
+      {...nav}
+      className="sticky top-0 z-10 shrink-0 bg-background px-rail-x @rail-beside/config:w-rail @rail-beside/config:self-start @rail-beside/config:py-rail-y"
+    />
+  );
+}
+
+// From `md` the sections sit in a raised panel, their column centered in it; on a phone the panel steps aside and the
+// groups sit on the page at its edge, as a phone's settings do. Under a row of tabs the panel starts right below it,
+// so the row sits as far from the panel as from the bar.
+function ConfigPanel({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-1 md:m-panel-margin md:rounded-panel md:border md:bg-card @max-rail-beside/config:md:mt-0 @rail-beside/config:ml-0">
+      <div className="flex min-w-0 flex-1 flex-col px-edge pt-record-phone-y pb-record-phone-bottom md:px-panel-x md:py-panel-y">
+        <div className="flex w-full max-w-panel flex-col gap-sections md:mx-auto">{children}</div>
+      </div>
     </div>
   );
 }

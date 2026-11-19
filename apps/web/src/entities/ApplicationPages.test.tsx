@@ -86,10 +86,10 @@ test("the list names each Application by its Organization, with its role, Stage 
   expect(row.getByText(/85,000.*year/)).toBeDefined();
 });
 
-test("a record's page names it by its Organization, with the role under it, and no Clear for the Organization", async () => {
+test("an Application's page is titled by its role and Organization, its header names the Organization, and it has no Clear for it", async () => {
   await openAddress(`/applications/${backend.id}`);
 
-  expect(await screen.findByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 1, name: "Backend Engineer, Acme" })).toBeDefined();
   await waitFor(() => expect(organizationPicker().textContent).toBe("Acme"));
   expect((screen.getByRole("textbox", { name: "Role" }) as HTMLTextAreaElement).value).toBe("Backend Engineer");
   expect(screen.getByRole("link", { name: "Open Acme" }).getAttribute("href")).toBe(`/organizations/${acme.id}`);
@@ -98,7 +98,7 @@ test("a record's page names it by its Organization, with the role under it, and 
 
 test("Stage is the header's first fact, ahead of the role, and not in Details", async () => {
   await openAddress(`/applications/${backend.id}`);
-  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  await screen.findByRole("heading", { level: 1, name: "Backend Engineer, Acme" });
 
   const stagePicker = await screen.findByRole("combobox", { name: "Stage" });
   await waitFor(() => expect(stagePicker.textContent).toBe("Applied"));
@@ -109,7 +109,7 @@ test("Stage is the header's first fact, ahead of the role, and not in Details", 
 
 test("a required choice offers no None", async () => {
   await openAddress(`/applications/${backend.id}`);
-  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  await screen.findByRole("heading", { level: 1, name: "Backend Engineer, Acme" });
 
   fireEvent.click(screen.getByRole("combobox", { name: "Stage" }));
 
@@ -119,13 +119,13 @@ test("a required choice offers no None", async () => {
 
 test("the Organization picker offers every Organization, and picking one saves it and renames the page", async () => {
   await openAddress(`/applications/${backend.id}`);
-  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  await screen.findByRole("heading", { level: 1, name: "Backend Engineer, Acme" });
 
   fireEvent.click(organizationPicker());
   fireEvent.click(await screen.findByRole("option", { name: /Bootcamp/ }));
 
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}`, body: { organization: bootcamp.id } }]));
-  expect(await screen.findByRole("heading", { level: 1, name: "Bootcamp" })).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 1, name: "Backend Engineer, Bootcamp" })).toBeDefined();
 });
 
 test("the Organization picker reaches past its first page of Organizations with Show more", async () => {
@@ -137,7 +137,7 @@ test("the Organization picker reaches past its first page of Organizations with 
   });
   vi.stubGlobal("fetch", fakeCustomFieldsApi(structuredClone(preinstalled), api.fetch).fetch);
   await openAddress(`/applications/${backend.id}`);
-  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  await screen.findByRole("heading", { level: 1, name: "Backend Engineer, Acme" });
 
   fireEvent.click(organizationPicker());
   await screen.findByRole("option", { name: /Org 00/ });
@@ -282,7 +282,7 @@ test("an Organization with no Applications says so", async () => {
 
 test("Duplicate makes a copy in the first open Stage and opens it", async () => {
   await openAddress(`/applications/${backend.id}`);
-  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  await screen.findByRole("heading", { level: 1, name: "Backend Engineer, Acme" });
 
   fireEvent.click(within(await openMoreMenu()).getByRole("menuitem", { name: "Duplicate application" }));
 
@@ -303,7 +303,7 @@ test("a type that declares no duplicate offers no Duplicate", async () => {
 
 test("the Stage menu groups Stages under their categories in order, the current one checked and active", async () => {
   await openAddress(`/applications/${backend.id}`);
-  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  await screen.findByRole("heading", { level: 1, name: "Backend Engineer, Acme" });
 
   fireEvent.click(screen.getByRole("combobox", { name: "Stage" }));
 
@@ -419,7 +419,7 @@ test("the New page's name slot asks for an Organization, not a free name", async
 
 test("an empty choice in Details reads None, the word its picker offers to clear it", async () => {
   await openAddress(`/applications/${backend.id}`);
-  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  await screen.findByRole("heading", { level: 1, name: "Backend Engineer, Acme" });
 
   const place = screen.getByRole("combobox", { name: "Location" });
   expect(place.textContent).toBe("None");
@@ -430,7 +430,7 @@ test("an empty choice in Details reads None, the word its picker offers to clear
 
 test("the Organization picker offers no None, as it is required", async () => {
   await openAddress(`/applications/${backend.id}`);
-  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  await screen.findByRole("heading", { level: 1, name: "Backend Engineer, Acme" });
 
   fireEvent.click(organizationPicker());
 

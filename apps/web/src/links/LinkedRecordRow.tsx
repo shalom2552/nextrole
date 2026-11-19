@@ -26,13 +26,19 @@ export function LinkedRecordRow({ type, id, title, subtitle, note, avatar = true
       data-row
       className={cn(
         // Hover fills only where a pointer can hover, so a press fills it too, the one sign on a phone that a tap landed.
-        "flex min-h-linked-row-min min-w-0 items-center gap-linked-row transition-colors hover:bg-row-hover has-[>a:active]:bg-muted",
-        inCard ? "border-b last:border-b-0" : "-mx-linked-row-x rounded-item px-linked-row-x",
+        "flex min-w-0 items-center transition-colors hover:bg-row-hover has-[>a:active]:bg-muted",
+        inCard ? "border-b last:border-b-0" : "-mx-linked-row-x rounded-item",
+        inCard && !subtitle && !note ? "min-h-option-row" : "min-h-linked-row-min",
       )}
     >
+      {/* The link fills the row but for its own actions, so no strip of the row is dead. A row in a card with one line is
+          an item row, as a card's rows are on every page. */}
       <Link
         to={recordPath(type, id)}
-        className={cn("flex min-w-0 flex-1 items-center gap-linked-row py-linked-row-y max-md:min-h-button-hit", inCard && "px-card")}
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-linked-row self-stretch py-linked-row-y",
+          inCard ? "px-card" : "px-linked-row-x",
+        )}
       >
         {avatar && <EntityAvatar type={type} title={title} />}
         <span className="flex min-w-0 flex-auto flex-col">
@@ -59,7 +65,7 @@ export function LinkedRecordRow({ type, id, title, subtitle, note, avatar = true
         {/* A badge shrunk in proportion to a long name was cut to one letter, so it keeps its width up to the note's cap. */}
         {trailing && <span className="flex min-w-0 max-w-linked-row-note shrink-0 justify-end">{trailing}</span>}
       </Link>
-      {actions}
+      {actions && <span className="flex shrink-0 pe-linked-row-x">{actions}</span>}
     </li>
   );
 }

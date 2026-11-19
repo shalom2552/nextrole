@@ -43,13 +43,13 @@ async function openNewSheet() {
       </UndoProvider>
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Add field" }));
+  fireEvent.click(await screen.findByRole("button", { name: "New field" }));
   return screen.findByRole("dialog", { name: "New field" });
 }
 
 const posts = () => api.fetch.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(String(init?.body)));
 
-test("Add field opens a sheet asking name and kind, Text picked", async () => {
+test("New field opens a sheet asking name and kind, Text picked", async () => {
   const sheet = await openNewSheet();
 
   expect(document.activeElement).toBe(within(sheet).getByLabelText("Name"));
@@ -102,7 +102,8 @@ test("a Select field defaults to a new list named after the field, made on save"
   fireEvent.click(within(sheet).getByRole("combobox", { name: "Type" }));
   fireEvent.click(await screen.findByRole("option", { name: "Select" }));
 
-  expect(within(sheet).getByRole("combobox", { name: "List" }).textContent).toBe("New list (Stage)");
+  expect(within(sheet).getByRole("combobox", { name: "List" }).textContent).toBe("New list");
+  expect((within(sheet).getByLabelText("List name") as HTMLTextAreaElement).value).toBe("Stage");
   expect(posts()).toEqual([]);
   fireEvent.change(within(sheet).getByLabelText("List name"), { target: { value: "Pipeline steps" } });
   fireEvent.click(within(sheet).getByRole("button", { name: "Create field" }));

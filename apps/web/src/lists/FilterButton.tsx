@@ -2,6 +2,7 @@ import type { FilterOf, FilterType, ListField, ListFilter } from "@nextrole/shar
 import { FunnelIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { CommandItem } from "@/components/ui/command";
 import { IconButton } from "../components/IconButton";
 import { inputName } from "../components/native-input";
@@ -15,6 +16,9 @@ import type { ListControls } from "./list-controls";
 
 const title = "Filter";
 
+// A mark centered on a toolbar button's top-right corner: Filter's count, Display's dot.
+export const toolbarMark = (className: string) => cn("pointer-events-none absolute top-0 right-0 translate-x-1/2 -translate-y-1/2", className);
+
 interface FilterButtonProps extends ListControls {
   touch: boolean;
   disabled: boolean;
@@ -26,20 +30,13 @@ export function FilterButton({ touch, disabled, ...controls }: FilterButtonProps
   const count = controls.state.filters.length;
   // Holds the visible text, so a voice command naming what shows still finds the button.
   const name = count === 0 ? title : `${title}, ${count} active`;
-  // The same badge at every width. Part of the one button, so focus stays on it as the count comes and goes.
-  const badge = count > 0 && <span className="flex h-chip shrink-0 items-center rounded-chip bg-primary-tint px-chip-x text-chip text-primary-ink">{count}</span>;
+  // The same badge at every width, on the button's corner as Display's dot is, so neither button changes width and moves
+  // what sits beside it. Part of the one button, so focus stays on it as the count comes and goes.
+  const badge = count > 0 && <span className={toolbarMark("min-w-dot rounded-chip bg-primary px-hairline text-center text-chip leading-(--spacing-dot) text-primary-foreground")}>{count}</span>;
   const trigger = touch ? (
-    <IconButton
-      label={name}
-      tooltip={title}
-      icon={FunnelIcon}
-      variant="outline"
-      size={badge ? "default" : "icon"}
-      disabled={disabled}
-      badge={badge}
-    />
+    <IconButton label={name} tooltip={title} icon={FunnelIcon} variant="outline" size="icon" disabled={disabled} className="relative" badge={badge} />
   ) : (
-    <Button variant="outline" aria-label={name} disabled={disabled} className="min-w-0 max-w-full">
+    <Button variant="outline" aria-label={name} disabled={disabled} className="relative min-w-0 max-w-full">
       <FunnelIcon aria-hidden />
       <span className="truncate">{title}</span>
       {badge}
@@ -79,7 +76,7 @@ export function FilterEditor({ field, controls, touch, onBack, onRemoved }: Filt
   );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <SubViewHeader title={field.label} onBack={onBack} action={remove} />
+      <SubViewHeader title={field.label} onBack={onBack} action={remove} sheet={touch} />
       {field.filter && <TypeEditor type={field.filter} filter={filter} field={field} context={context} touch={touch} onChange={onChange} />}
     </div>
   );
@@ -110,7 +107,7 @@ function FilterBody({ touch, ...controls }: ListControls & { touch: boolean }) {
       list={(open) => (
         <PickerCommand filter={matchesName} value={active} onValueChange={setActive}>
           {filterable.length > searchPast && (
-            <PickerSearch value={search} onValueChange={setSearch} name={inputName("filters", "search")} label="Search fields" placeholder="Filter by…" />
+            <PickerSearch value={search} onValueChange={setSearch} name={inputName("filters", "search")} label="Search fields" placeholder="Search fields" />
           )}
           <PickerList label={filterBy} touch={touch}>
             <PickerEmpty>{filterable.length === 0 ? "No fields to filter by" : undefined}</PickerEmpty>

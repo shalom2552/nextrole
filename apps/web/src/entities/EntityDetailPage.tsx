@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, entityTitle } from "@nextrole/shared";
+import { type EntityRecord, type EntityType, recordName } from "@nextrole/shared";
 import { Link, useParams } from "@tanstack/react-router";
 import { FileQuestionIcon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,12 +38,12 @@ export function EntityDetailPage({ type: builtIn, icon, action, cards, related }
 
   if (failure) {
     return (
-      <Page title={type.labels.singular} documentTitle={missingTitle(type, failure)} layout="record" parent={listParent(type)}>
+      <Page title={isGone(failure) ? "Not found" : type.labels.singular} documentTitle={missingTitle(type, failure)} layout="record" parent={listParent(type)}>
         <RecordMissing type={type} error={failure} retry={() => void entity.refetch()} />
       </Page>
     );
   }
-  if (!record) return <EntityRecordSkeleton type={type} icon={icon} />;
+  if (!record) return <EntityRecordSkeleton type={type} icon={icon} menu action={action !== undefined} cards={cards !== undefined} />;
 
   return <RecordPage key={record.id} type={type} icon={icon} record={record} current={current} action={action} cards={cards} related={related} />;
 }
@@ -84,7 +84,8 @@ function RecordPage({ type, icon, record, current, action, cards, related }: Rec
     <EntityRecordView
       type={type}
       icon={icon}
-      title={entityTitle(type, record)}
+      // An Application by its role and Organization, so two at one Organization tell apart in the bar and the tab.
+      title={recordName(type, record)}
       values={record.values}
       menu={[...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
       fieldsPath={fieldsPagePath(type.slug)}

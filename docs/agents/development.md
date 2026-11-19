@@ -58,6 +58,15 @@ Browser checks act on the live app and its real data. Undo only changes the scri
 
 To click through the app yourself, use the Playwright MCP servers in `.mcp.json`: `playwright-phone` (Pixel 7, touch) for phone checks, `playwright` for desktop (resize to 1440x900). Open `http://web:5173`; `127.0.0.1` and `localhost` reach the browser's own container, not the app. They need `web` running (`./start`) and join the `nextrole_default` network. Same real-data and Undo rules as above.
 
+`scripts/ui-check.mjs` measures layout on every page kind (lists, a record and New page of each type, each Settings and Fields & lists section, a list sheet, a field sheet, a dialog) at 360, 412, 768, 1024 and 1440 wide. It reports controls side by side in a row off one center, and in a `data-action-row` same-kind controls off one height; controls cut by the viewport or a parent; sideways page scroll; a glyph off center in an icon button; the bar's first edge against the first column's; a dialog footer's last button against the body's edge. One line per issue, a count per rule, exit 1 on any. It blocks every api write, so it changes no data. Filter by path part and widths:
+
+```sh
+docker compose run --rm browser node scripts/ui-check.mjs
+docker compose run --rm browser node scripts/ui-check.mjs /fields/built-in 360,412
+```
+
+A UI builder runs it as the last step; each hit on a screen they touched is fixed, or reported with a reason.
+
 A UI builder's own live pass covers zero rows, one row, a long name, Tab order, keyboard reorder, and menu item heights and tooltip taps at 360 wide; a self-check that says "partly checked" on any of these is not done.
 
 Long name passes when, with a 70-character name and a 70-character role (or other second line) at 360 wide, on every place that shows it (list, record, New page, pickers, sections, dialogs): no word breaks mid-word, the full name is readable or reachable (a row truncates with the full text one step away; a dialog title or picker row on a phone wraps in full, see `wiki/ui.md`), and nothing else is pushed off screen. Check the same control empty too (its placeholder). A result that looks "inherent" is still a finding: fix it or report it first.

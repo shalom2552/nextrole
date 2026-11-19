@@ -79,7 +79,6 @@ function NewListView({ onCreated, initialName = "" }: Pick<NewListDialogProps, "
               value={name}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? errorId : undefined}
-              className="text-right"
               onChange={(event) => {
                 setName(event.target.value);
                 setError(null);

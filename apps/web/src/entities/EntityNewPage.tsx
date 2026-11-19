@@ -12,8 +12,10 @@ import {
   type ResolvedEntityType,
 } from "@nextrole/shared";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Check, type LucideIcon, X } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import type { LucideIcon } from "lucide-react";
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { Button } from "@/components/ui/button";
 import { useResolvedType } from "../custom-fields/api";
 import { useCreateEntity, useEntities } from "./api";
 import { EntityRecordSkeleton, EntityRecordView, fieldControlId } from "./EntityRecordView";
@@ -24,11 +26,13 @@ import { listParent, listPath, newLabel, recordPath } from "./paths";
 import { recordPageFields } from "./record-page";
 import { ApiError } from "../api/client";
 import { loadFailure } from "../api/query-client";
+import { ActionRow } from "../components/Actions";
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { useOptionLists } from "../option-lists/api";
 import { showErrorToast } from "../undo/undo";
 import { canHover } from "@/lib/can-hover";
+import { useBelow } from "../hooks/use-below";
 
 // The form waits for the type's custom fields, so none (a required one least of all) is missing from it.
 export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon: LucideIcon }) {
@@ -53,6 +57,7 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
   const idPrefix = useId();
   const name = recordPageFields(type).name;
   const nameId = fieldControlId(idPrefix, name);
+  const phone = useBelow("md");
 
   // Naming the record is the task here, so the name takes focus (and a phone's keyboard) as the page opens. A name picked
   // from records (a button) opens no keyboard, and on touch its focus ring would show before any tap, so it waits there.
@@ -93,6 +98,16 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
     await navigate({ to: recordPath(type, id), ignoreBlocker: true });
   }
 
+  const buttons = (
+    <>
+      <Button variant="outline" onClick={() => navigate({ to: listPath(type) })}>
+        Cancel
+      </Button>
+      <Button disabled={create.isPending} onClick={() => void save()}>
+        Save
+      </Button>
+    </>
+  );
   return (
     <EntityRecordView
       type={type}
@@ -105,12 +120,21 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
       // A name picked from records (an Application's Organization) asks for that record by its label, the record view's default.
       namePlaceholder={name.kind === "relation" ? undefined : newLabel(type)}
       relatedRecords={start.related}
-      actions={[
-        { label: "Save", icon: Check, primary: true, disabled: create.isPending, onClick: save },
-        { label: "Cancel", icon: X, onClick: () => navigate({ to: listPath(type) }) },
-      ]}
+      headerAction={phone ? undefined : buttons}
       onSave={editField}
-    />
+    >
+      {phone && createPortal(<FormBar>{buttons}</FormBar>, document.body)}
+    </EntityRecordView>
+  );
+}
+
+// On a phone Save and Cancel wait at the window's bottom, above the tab bar, or above the keyboard while one is up, so
+// they stay in reach down a long form. A portal, since the page's containers hold fixed boxes to themselves.
+function FormBar({ children }: { children: ReactNode }) {
+  return (
+    <ActionRow data-slot="record-form-bar" className="fixed inset-x-0 z-20 border-t bg-background px-edge py-inset *:flex-1">
+      {children}
+    </ActionRow>
   );
 }
 

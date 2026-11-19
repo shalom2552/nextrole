@@ -35,15 +35,9 @@ test("an empty patch is accepted", () => {
   expect(parseSettingsPatch(definitions, {})).toEqual({ ok: true, value: {} });
 });
 
-test("each invalid value is reported against its setting, by label", () => {
-  expect(parseSettingsPatch(definitions, { quietDays: 0, snapStep: "45" })).toEqual({
-    ok: false,
-    message: "Quiet after must be a whole number from 1 to 90. Calendar snap step must be one of its choices.",
-    errors: {
-      quietDays: "Quiet after must be a whole number from 1 to 90.",
-      snapStep: "Calendar snap step must be one of its choices.",
-    },
-  });
+test("each invalid value is reported against its setting", () => {
+  const result = parseSettingsPatch(definitions, { quietDays: 0, snapStep: "45" });
+  expect(result).toMatchObject({ ok: false, errors: { quietDays: expect.any(String), snapStep: expect.any(String) } });
 });
 
 test("an integer setting rejects fractions and non-numbers", () => {

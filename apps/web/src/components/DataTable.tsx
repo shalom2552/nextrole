@@ -204,7 +204,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
         header: column.header,
         cell: ({ row }) =>
           column === primary ? (
-            <Link to={rowLink(row.original)} title={titleOf(column.cell(row.original))} className="block truncate text-row-title leading-(--spacing-line) underline-offset-4 hover:underline">
+            <Link to={rowLink(row.original)} title={titleOf(column.cell(row.original))} className="block truncate text-row-title leading-(--spacing-line)">
               {column.cell(row.original)}
             </Link>
           ) : (
@@ -322,10 +322,11 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
         const second = fact2?.cell(row, true);
         return (
           // Each side is as wide as its text; when they meet, both give way in proportion, so a short name leaves a long
-          // email its room and neither is cut while the row has space.
+          // email its room and neither is cut while the row has space. A lone value sits on the name's line, as the
+          // design's phone list puts the Stage.
           <li
             key={rowId(row)}
-            className="flex cursor-pointer items-center gap-x-stacked-gap px-edge py-stacked-y transition-colors hover:bg-row-hover active:bg-muted"
+            className="flex cursor-pointer items-start gap-x-stacked-gap px-edge py-stacked-y transition-colors hover:bg-row-hover active:bg-muted"
             {...openRow(row)}
           >
             <div className="flex min-w-0 flex-auto flex-col">

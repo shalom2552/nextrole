@@ -1,5 +1,6 @@
 import { ArrowLeftIcon } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
 import { MenuRule } from "../components/picker/PickerMenu";
 import { pickerStart } from "../components/picker/PickerSurface";
@@ -9,17 +10,23 @@ interface SubViewHeaderProps {
   // Absent where the view is opened on its own (a filter from its chip), with no list to go back to.
   onBack?: () => void;
   action?: ReactNode;
+  // In a phone's sheet the view's Back and title stand in for the sheet's own head (`index.css` hides it), as a pushed
+  // view does on iOS, so the sheet has one head, not two.
+  sheet?: boolean;
 }
 
-export function SubViewHeader({ title, onBack, action }: SubViewHeaderProps) {
+export function SubViewHeader({ title, onBack, action, sheet = false }: SubViewHeaderProps) {
   return (
     <>
-      <div className="flex shrink-0 items-center gap-buttons">
+      <div
+        data-sub-view-header={sheet ? "sheet" : ""}
+        className={cn("flex shrink-0 items-center gap-buttons", sheet && "-mx-display-x -mt-menu-pad mb-menu-pad h-dialog-head border-b px-display-x")}
+      >
         {onBack && <IconButton data-sub-view-back="" label="Back" icon={ArrowLeftIcon} size="icon" onClick={onBack} />}
-        <span className={onBack ? "min-w-0 flex-1 truncate text-row-title" : "min-w-0 flex-1 truncate px-picker-item-x text-row-title"}>{title}</span>
+        <span className={cn("min-w-0 flex-1 truncate", !onBack && "px-picker-item-x", sheet ? "text-dialog-title" : "text-row-title")}>{title}</span>
         {action}
       </div>
-      <MenuRule />
+      {!sheet && <MenuRule />}
     </>
   );
 }

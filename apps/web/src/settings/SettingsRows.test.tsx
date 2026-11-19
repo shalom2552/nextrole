@@ -302,3 +302,25 @@ test("a setting's description shows under its name and describes its control", (
   const help = screen.getByText(definitions.quietDays.description as string);
   expect(quietDays().getAttribute("aria-describedby")?.split(" ")).toContain(help.id);
 });
+
+test("a choice's own help shows while it is chosen, in place of the setting's", () => {
+  const motion = defineSettings({
+    motion: {
+      kind: "select",
+      label: "Motion",
+      description: "General help.",
+      options: [
+        { value: "system", label: "System", description: "System help." },
+        { value: "off", label: "Off" },
+      ],
+      default: "system",
+    },
+  });
+  const { rerender } = render(<SettingsRows definitions={motion} keys={["motion"]} values={{ motion: "system" }} onSave={vi.fn(async () => {})} />, { wrapper: WithQueries });
+  expect(screen.getByRole("radiogroup", { name: "Motion" }).getAttribute("aria-describedby")).toContain(screen.getByText("System help.").id);
+  expect(screen.queryByText("General help.")).toBeNull();
+
+  rerender(<SettingsRows definitions={motion} keys={["motion"]} values={{ motion: "off" }} onSave={vi.fn(async () => {})} />);
+  expect(screen.queryByText("System help.")).toBeNull();
+  expect(screen.getByText("General help.")).toBeDefined();
+});

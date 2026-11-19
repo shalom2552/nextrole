@@ -43,7 +43,7 @@ async function openLists(path = "/fields/lists") {
 const rowNames = (section: HTMLElement) =>
   within(section)
     .getAllByRole("link")
-    .map((link) => link.firstElementChild?.textContent);
+    .map((link) => link.querySelector(".truncate")?.textContent);
 
 test("the index has one row per list but the Palette, A to Z, user lists too, each with its options", async () => {
   const section = await openLists();
@@ -51,7 +51,7 @@ test("the index has one row per list but the Palette, A to Z, user lists too, ea
   const expected = [...optionLists.filter((list) => !list.ownSection).map((list) => list.title), "Seniority"].toSorted((a, b) => a.localeCompare(b));
   expect(rowNames(section)).toEqual(expected);
   const kinds = within(section).getByRole("link", { name: /^Organization kinds/ });
-  expect(kinds.textContent).toBe("Organization kinds2");
+  expect(kinds.textContent).toBe("Organization kinds2 options");
   expect(within(section).queryByRole("img", { name: "Built-in list" })).toBeNull();
 });
 
@@ -148,7 +148,7 @@ test("Hiring roles opens from Lists in the shared editor, used by the people on 
   const sheet = await screen.findByRole("dialog", { name: "Hiring roles" });
   expect(window.location.pathname).toBe("/fields/lists/hiring-roles");
   expect(within(sheet).getByRole("img", { name: "Built-in list" })).toBeDefined();
-  expect(within(sheet).getByRole("textbox", { name: "New hiring role" })).toBeDefined();
+  expect(within(sheet).getByRole("textbox", { name: "Add option" })).toBeDefined();
   const usedBy = within(sheet).getByRole("region", { name: /^Used by/ });
   expect(await within(usedBy).findByText("Application role")).toBeDefined();
   expect(within(usedBy).getByText("Contacts")).toBeDefined();
@@ -335,7 +335,7 @@ test("from xl wide Escape in a docked list's field with text clears the field an
     const section = await openLists();
     fireEvent.click(within(section).getByRole("link", { name: /^Locations/ }));
     const panel = await screen.findByRole("region", { name: "Locations" });
-    const add = within(panel).getByRole("textbox", { name: "New location" });
+    const add = within(panel).getByRole("textbox", { name: "Add option" });
     fireEvent.change(add, { target: { value: "Eilat" } });
 
     fireEvent.keyDown(add, { key: "Escape" });
@@ -382,7 +382,7 @@ test("a list whose options fail to load shows one error for the index, with Retr
 
   fail = false;
   fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
-  await waitFor(() => expect(within(section).getByRole("link", { name: /^Locations/ }).textContent).toBe("Locations3"));
+  await waitFor(() => expect(within(section).getByRole("link", { name: /^Locations/ }).textContent).toBe("Locations3 options"));
   expect(within(section).queryByRole("alert")).toBeNull();
 });
 

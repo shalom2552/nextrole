@@ -7,11 +7,19 @@ import { type OptionListDraft, useOptionListDraft } from "./use-option-list-draf
 
 // A list with its own page section (the Palette, Stages): the section's title names it, so the card has none. `children`
 // go in the card under the rows.
-export function OptionListEditor({ definition, readout, children }: { definition: OptionListDefinition; readout?: OptionReadout; children?: ReactNode }) {
+interface OptionListEditorProps {
+  definition: OptionListDefinition;
+  readout?: OptionReadout;
+  // The add box's words; a list in a sheet adds an "option", a section names its own thing.
+  addLabel: string;
+  children?: ReactNode;
+}
+
+export function OptionListEditor({ definition, readout, addLabel, children }: OptionListEditorProps) {
   const draft = useOptionListDraft(definition);
   return (
     <RowGroup>
-      <OptionListRows draft={draft} readout={readout} />
+      <OptionListRows draft={draft} readout={readout} addLabel={addLabel} />
       {children}
     </RowGroup>
   );
@@ -31,7 +39,7 @@ export function OptionListDialogView({ definition }: { definition: OptionListDef
 export function OptionsGroup({ draft }: { draft: OptionListDraft }) {
   return (
     <RowGroup title="Options">
-      <OptionListRows draft={draft} />
+      <OptionListRows draft={draft} addLabel="Add option" />
     </RowGroup>
   );
 }

@@ -22,7 +22,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     icon: entityLooks.organizations.icon,
     action: (record) => <NewApplicationButton id={record.id} />,
     cards: (record) => <ApplicationsSection id={record.id} />,
-    related: (record) => <LinksSection link={contactOrganizationsLink} of={{ organization: record.id }} />,
+    related: (record) => <LinksSection link={contactOrganizationsLink} of={{ organization: record.id }} title="People" thing="person" />,
   },
   contacts: {
     icon: entityLooks.contacts.icon,

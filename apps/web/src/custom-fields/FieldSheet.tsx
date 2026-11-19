@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, LockIcon, Trash2Icon } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { IconMark } from "../components/IconMark";
 import { InlineField } from "../components/InlineField";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
@@ -34,7 +35,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
     if (dropsValues(setting) && stack) {
       const lost = await previewCustomField(field.id, setting);
       if (lost.length > 0) {
-        stack.push({ title: `Change ${field.label}`, content: <ConvertView type={type} fieldId={field.id} fixed={setting} /> });
+        stack.push({ title: `Change “${field.label}”`, content: <ConvertView type={type} fieldId={field.id} fixed={setting} /> });
         return null;
       }
     }
@@ -52,13 +53,13 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
         return null;
       }
     }
-    stack?.push({ title: "Change type", content: <ConvertView type={type} fieldId={field.id} kind={kind} /> });
+    stack?.push({ title: `Change “${field.label}”`, content: <ConvertView type={type} fieldId={field.id} kind={kind} /> });
     return null;
   }
 
   return (
     <DialogViewBody
-      note={<span className="text-field-label text-muted-foreground">{field.filled} filled</span>}
+      note={<span className="text-help text-muted-foreground tabular-nums">{field.filled} filled</span>}
       footer={
         <Button variant="destructive" onClick={onDelete}>
           <Trash2Icon data-icon="inline-start" />
@@ -78,7 +79,6 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
                 value={control.value}
                 aria-invalid={control.invalid || undefined}
                 aria-describedby={control.describedBy}
-                className="text-right"
                 onChange={(event) => control.onChange(event.target.value)}
               />
             )}
@@ -137,15 +137,18 @@ export function BuiltInFieldSheet({ field, onClose }: { field: FieldDefinition |
   const listSlug = current?.list;
 
   return (
-    <ResponsiveDialog key={current?.key} side open={field !== null} onOpenChange={(open) => !open && onClose()} title={current?.label ?? "Field"} autoFocus={false}>
+    <ResponsiveDialog
+      key={current?.key}
+      side
+      open={field !== null}
+      onOpenChange={(open) => !open && onClose()}
+      title={current?.label ?? "Field"}
+      autoFocus={false}
+      titleIcon={<IconMark label="Built-in field" tip="Built-in field. It can't be edited or deleted." icon={LockIcon} />}
+    >
       {current && (
         <DialogViewBody>
-          <div className="flex flex-col gap-cards">
-            <p className="flex items-start gap-icon-label text-body text-muted-foreground">
-              <LockIcon aria-hidden className="mt-0.5 size-icon shrink-0 text-faint" />
-              Built-in field. It can't be changed or deleted.
-            </p>
-            <RowGroup>
+          <RowGroup>
               <SettingRow label={customFieldSettingLabels.kind}>
                 <span className="text-body text-muted-foreground">{builtInTypeLabel(current)}</span>
               </SettingRow>
@@ -153,15 +156,14 @@ export function BuiltInFieldSheet({ field, onClose }: { field: FieldDefinition |
                 <SettingRow label={customFieldSettingLabels.list}>
                   <Link
                     to={listPagePath(listSlug)}
-                    className="inline-flex h-choice items-center gap-icon-label rounded-item text-body outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="inline-flex h-choice max-w-full items-center gap-icon-label rounded-item text-body"
                   >
                     <span className="min-w-0 truncate">{listTitles[listSlug] ?? listSlug}</span>
                     <ChevronRightIcon aria-hidden className="size-icon shrink-0 text-faint" />
                   </Link>
                 </SettingRow>
               )}
-            </RowGroup>
-          </div>
+          </RowGroup>
         </DialogViewBody>
       )}
     </ResponsiveDialog>

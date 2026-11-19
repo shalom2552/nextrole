@@ -6,7 +6,10 @@ import { DialogViewBody, useDialogView } from "../components/ResponsiveDialog";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { type CustomFieldPatch, previewCustomField, useCustomFields, usePatchCustomField } from "./api";
+import { cardRow, cardRowText } from "../components/CardRow";
+import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
+import { cn } from "@/lib/utils";
 import { defaultTarget, LinksToRow } from "./KindFields";
 import { FieldGoneView } from "./FieldGoneView";
 import { ListPicker } from "./ListPicker";
@@ -87,77 +90,70 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
         </>
       }
     >
-      <div className="flex flex-col gap-fields">
+      <div className="flex flex-col gap-cards">
         {kind && (
-          <SettingRow label={customFieldSettingLabels.kind}>
-            <span className="text-body text-muted-foreground">{customFieldKindLabels[kind]}</span>
-          </SettingRow>
-        )}
-        {kind === "relation" && (
-          <LinksToRow
-            value={target}
-            onSave={(next) => {
-              setPickedTarget(next);
-              setFailure(null);
-              return null;
-            }}
-          />
-        )}
-        {kind === "list" && (
-          <SettingRow label={customFieldSettingLabels.list} htmlFor={listId}>
-            <ListPicker
-              id={listId}
-              value={list}
-              fieldName={field.label}
-              onSave={(next) => {
-                setPicked(next);
-                setFailure(null);
-                return null;
-              }}
-            />
-          </SettingRow>
-        )}
-        {kind === "list" && list && isNewList(list) && (
-          <SettingRow label="List name" htmlFor={nameId} grow>
-            <LineInput
-              id={nameId}
-              {...nativeInput.text}
-              name={inputName("lists", "new-list-name")}
-              maxLength={maxListTitleLength}
-              value={list.new}
-              className="text-right"
-              onChange={(event) => setPicked({ new: event.target.value })}
-            />
-          </SettingRow>
+          <RowGroup>
+            <SettingRow label="New type">
+              <span className="text-body text-muted-foreground">{customFieldKindLabels[kind]}</span>
+            </SettingRow>
+            {kind === "relation" && (
+              <LinksToRow
+                value={target}
+                onSave={(next) => {
+                  setPickedTarget(next);
+                  setFailure(null);
+                  return null;
+                }}
+              />
+            )}
+            {kind === "list" && (
+              <SettingRow label={customFieldSettingLabels.list} htmlFor={listId}>
+                <ListPicker
+                  id={listId}
+                  value={list}
+                  fieldName={field.label}
+                  onSave={(next) => {
+                    setPicked(next);
+                    setFailure(null);
+                    return null;
+                  }}
+                />
+              </SettingRow>
+            )}
+            {kind === "list" && list && isNewList(list) && (
+              <SettingRow label="List name" htmlFor={nameId} grow>
+                <LineInput
+                  id={nameId}
+                  {...nativeInput.text}
+                  name={inputName("lists", "new-list-name")}
+                  maxLength={maxListTitleLength}
+                  value={list.new}
+                  onChange={(event) => setPicked({ new: event.target.value })}
+                />
+              </SettingRow>
+            )}
+          </RowGroup>
         )}
         {preview.isPending && patch && <p className="text-body text-muted-foreground">Checking…</p>}
         {preview.isError && !preview.isFetching && (
           <LoadError title="Couldn't check what would be cleared" error={preview.error} onRetry={() => void preview.refetch()} inline />
         )}
-        {preview.isSuccess && (
-          <p className="text-body">
-            {count === 0
-              ? kind === "list" && list && isNewList(list) && field.filled > 0
-                ? "Its values become options."
-                : "No values will be lost."
-              : count === 1
-                ? "1 value will be cleared:"
-                : `${count} values will be cleared:`}
-          </p>
+        {preview.isSuccess && count === 0 && (
+          <p className="text-body">{kind === "list" && list && isNewList(list) && field.filled > 0 ? "Its values become options." : "No values will be lost."}</p>
         )}
         {preview.isSuccess && count > 0 && (
-          <ul aria-label="Values to clear" className="rounded-control border">
-            {lost.map((loss) => (
-              <li key={loss.id} className="flex justify-between gap-icon-label px-picker-item-x py-picker-item-y text-body">
-                <span className="truncate">{loss.title}</span>
-                <span className="truncate text-muted-foreground">{loss.value}</span>
-              </li>
-            ))}
-          </ul>
+          <RowGroup title={count === 1 ? "1 value will be cleared" : `${count} values will be cleared`}>
+            <ul aria-label="Values to clear">
+              {lost.map((loss) => (
+                <li key={loss.id} className={cn(cardRow, cardRowText, "flex items-center justify-between gap-option-columns text-body last:border-b-0")}>
+                  <span className="min-w-0 truncate">{loss.title}</span>
+                  <span className="min-w-0 truncate text-muted-foreground">{loss.value}</span>
+                </li>
+              ))}
+            </ul>
+          </RowGroup>
         )}
-        {failure && (
-          <ErrorText>{failure}</ErrorText>
-        )}
+        {failure && <ErrorText>{failure}</ErrorText>}
       </div>
     </DialogViewBody>
   );

@@ -19,9 +19,11 @@ type Moved = { undone: ChangeSummary } | { redone: ChangeSummary };
 const undoToastDuration = 6500;
 const toastDuration = 2800;
 
-function showToast(label: string, data?: ExternalToast) {
+// A change that offers Undo took something away (a delete), which a success check would cheer, so it shows no icon.
+function showToast(label: string, { lost = false, ...data }: ExternalToast & { lost?: boolean } = {}) {
   toast.dismiss();
-  toast.success(label, data);
+  if (lost) toast.message(label, data);
+  else toast.success(label, data);
 }
 
 // A failed write in the api's words, else `fallback`, for a failure with no field to show it at.
@@ -120,6 +122,7 @@ export function useUndoableMutation<Data, Variables>({
           named ?? change.label,
           offersUndo
             ? {
+                lost: true,
                 action: (
                   <Button
                     variant="outline"

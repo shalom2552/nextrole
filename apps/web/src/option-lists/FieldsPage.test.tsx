@@ -177,7 +177,7 @@ test("a color saves when the picker closes on it", async () => {
 
 test("the add input adds an option on Enter and empties for the next", async () => {
   const palette = await openColors();
-  const add = within(palette).getByRole("textbox", { name: "New color" });
+  const add = within(palette).getByRole("textbox", { name: "Add color" });
   expect(add.getAttribute("placeholder")).toBe("Add color");
 
   fireEvent.change(add, { target: { value: "Sand" } });
@@ -190,7 +190,7 @@ test("the add input adds an option on Enter and empties for the next", async () 
 
 test("the add input refuses a name already in the list and says why", async () => {
   const palette = await openColors();
-  const add = within(palette).getByRole("textbox", { name: "New color" });
+  const add = within(palette).getByRole("textbox", { name: "Add color" });
 
   fireEvent.change(add, { target: { value: "red" } });
   fireEvent.keyDown(add, { key: "Enter" });
@@ -204,7 +204,7 @@ test("the add input refuses a name already in the list and says why", async () =
 test("a name another tab added since is refused by the api, and the input keeps it", async () => {
   const palette = await openColors();
   api.lists.palette?.push({ id: testId(50), name: "Sand", position: 3, color: "#c2b280", extras: {} });
-  const add = within(palette).getByRole("textbox", { name: "New color" });
+  const add = within(palette).getByRole("textbox", { name: "Add color" });
 
   fireEvent.change(add, { target: { value: "sand" } });
   fireEvent.keyDown(add, { key: "Enter" });
@@ -391,7 +391,7 @@ test("a name still being typed saves when a tab link leaves the page", async () 
 
 test("leaving with a name typed in the New field sheet asks once", async () => {
   await openFields();
-  fireEvent.click(await screen.findByRole("button", { name: "Add field" }));
+  fireEvent.click(await screen.findByRole("button", { name: "New field" }));
   const sheet = await screen.findByRole("dialog", { name: "New field" });
   fireEvent.change(within(sheet).getByLabelText("Name"), { target: { value: "Salary" } });
 

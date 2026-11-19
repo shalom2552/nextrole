@@ -4,7 +4,7 @@ import type { EntityType, FieldDefinition } from "@nextrole/shared";
 import { ChevronRightIcon, Columns3Icon, LockIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { IconMark } from "../components/IconMark";
-import { AddRow } from "../components/RowsCard";
+import { AddRow } from "../components/CardRow";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ruledRow, SortableRows, useSortableRow } from "../components/SortableRows";
@@ -20,14 +20,17 @@ import { Loaded } from "../components/LoadError";
 export type OpenedField = FieldDefinition | CustomFieldListing;
 
 
-// On a phone the type goes under the name, since a column beside it left the type a few letters wide.
+// On a phone the type goes under the name, since a column beside it left the type a few letters wide. From `md` the
+// name, type and count columns share the room in fixed parts, so no column moves with what another holds (a long type,
+// another record type's fields).
 const grid =
-  "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto_auto_auto]";
-// Ends on a chevron, a plain icon, so the card's own inset puts it on the same edge as text.
-const row = cn(ruledRow, "pr-card relative max-md:min-h-picker-item-phone aria-[current=true]:bg-muted");
+  "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_auto_auto]";
+// Ends on a chevron, a plain icon, so the card's own inset puts it on the same edge as text. Pointed at or pressed it
+// fills, as every row does; a press on its move handle is a drag, not a press of the row.
+const row = cn(ruledRow, "pr-card relative max-md:py-0 transition-colors hover:bg-row-hover has-[>button:active]:bg-muted aria-[current=true]:bg-muted");
 // The open button spans the row's columns so its marks, which sit above the overlay for their tooltips, still open the row.
-const open = "grid grid-cols-subgrid items-center text-left outline-none after:absolute after:inset-0 focus-visible:after:rounded-control focus-visible:after:ring-3 focus-visible:after:ring-ring/50";
-const kindText = "min-w-0 truncate text-field-label text-muted-foreground";
+const open = "grid grid-cols-subgrid items-center text-left outline-none after:absolute after:inset-0";
+const kindText = "min-w-0 truncate text-help text-muted-foreground";
 
 // Every field of a record type in record order: built-in ones first, locked, then the custom ones, which reorder.
 export function FieldRows({ type, selected, onOpen }: { type: EntityType; selected?: string; onOpen: (field: OpenedField) => void }) {
@@ -86,7 +89,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
           )}
         </Loaded>
       </div>
-      <AddRow label="Add field" onClick={() => setAdding(true)} className="gap-option-columns pr-card pl-option-row-x" iconClassName="size-option-handle" />
+      <AddRow label="New field" onClick={() => setAdding(true)} />
       <NewFieldSheet
         type={type}
         open={adding}
@@ -133,7 +136,7 @@ function CustomRow({ field, selected, onOpen }: { field: CustomFieldListing; sel
     <li {...rowProps} data-row aria-current={selected || undefined} className={cn(row, "bg-card", isDragging && "z-10 rounded-control shadow-md")}>
       <span className="relative z-10">{handle}</span>
       <OpenButton label={field.label} kind={customKindText(field, listTitle)} onClick={() => onOpen(field)}>
-        <span className="whitespace-nowrap text-field-label text-muted-foreground max-md:hidden">{field.filled} filled</span>
+        <span className="min-w-0 truncate text-help text-muted-foreground tabular-nums max-md:hidden">{field.filled} filled</span>
         {field.showInTable ? shownInTable : <span aria-hidden className="max-md:hidden" />}
       </OpenButton>
     </li>

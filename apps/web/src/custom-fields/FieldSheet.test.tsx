@@ -83,7 +83,7 @@ test("opening a field leaves focus off Name, so a phone keyboard stays down", as
 test("a built-in row opens a read-only sheet with no edit controls", async () => {
   const sheet = await openSheet("Name");
 
-  expect(within(sheet).getByText(/Built-in/)).toBeDefined();
+  expect(within(sheet).getByRole("img", { name: "Built-in field" })).toBeDefined();
   expect(within(sheet).getByText("Text")).toBeDefined();
   expect(within(sheet).queryByRole("textbox")).toBeNull();
   expect(within(sheet).queryByRole("combobox")).toBeNull();
@@ -184,7 +184,7 @@ test("pressing Type lists the types, marks the current one, and a pick that clea
   expect(screen.queryByRole("button", { name: /change/i })).toBeNull();
 
   fireEvent.click(screen.getByRole("option", { name: "Number" }));
-  expect(await screen.findByRole("heading", { name: "Change type" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: /^Change “/ })).toBeDefined();
   expect(patches()).toEqual([]);
 
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
@@ -236,7 +236,7 @@ test("a type change that loses nothing saves at once, names the new type and off
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ kind: "longText" })]));
   await screen.findByText(/^“Salary range” .*Long text/);
   expect(await screen.findByRole("button", { name: "Undo" })).toBeDefined();
-  expect(screen.queryByRole("heading", { name: "Change type" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: /^Change “/ })).toBeNull();
 });
 
 test("a plain switch saves without a toast", async () => {
@@ -258,7 +258,7 @@ test("a Min above Max shows the refusal under Min", async () => {
   fireEvent.blur(min);
 
   const alert = await within(sheet).findByRole("alert");
-  expect(min.closest("[data-slot=inline-field]")?.contains(alert)).toBe(true);
+  expect(min.closest("[data-setting-row]")?.contains(alert)).toBe(true);
 });
 
 test("a change to Select defaults to a new list named after the field and says the values become options", async () => {
@@ -266,7 +266,8 @@ test("a change to Select defaults to a new list named after the field and says t
 
   await pickType(sheet, "Select");
 
-  expect(screen.getByRole("combobox", { name: "List" }).textContent).toBe("New list (Salary range)");
+  expect(screen.getByRole("combobox", { name: "List" }).textContent).toBe("New list");
+  expect((screen.getByLabelText("List name") as HTMLTextAreaElement).value).toBe("Salary range");
   expect(await screen.findByText("Its values become options.")).toBeDefined();
   fireEvent.click(await confirmButton("Change type"));
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ kind: "list", list: { new: "Salary range" }, several: false })]));
@@ -277,7 +278,7 @@ test("the new list's name is editable, and picking an existing list makes no new
   await pickType(sheet, "Select");
 
   fireEvent.change(await screen.findByLabelText("List name"), { target: { value: "Pay bands" } });
-  expect(screen.getByRole("combobox", { name: "List" }).textContent).toBe("New list (Pay bands)");
+  expect((screen.getByLabelText("List name") as HTMLTextAreaElement).value).toBe("Pay bands");
 
   fireEvent.click(screen.getByRole("combobox", { name: "List" }));
   fireEvent.click(await screen.findByRole("option", { name: "Locations" }));
@@ -354,7 +355,7 @@ test("a refused type change that clears nothing shows the server's message at Ty
   await pickType(sheet, "Long text");
 
   expect((await within(sheet).findAllByRole("alert")).map((alert) => alert.textContent)).toContain(api.refuse.message);
-  expect(screen.queryByRole("heading", { name: "Change type" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: /^Change “/ })).toBeNull();
 });
 
 test("a refused save shows the server's message and keeps the view", async () => {
@@ -366,7 +367,7 @@ test("a refused save shows the server's message and keeps the view", async () =>
   fireEvent.click(await confirmButton("Change and clear 1"));
 
   expect((await screen.findAllByRole("alert")).map((alert) => alert.textContent)).toContain(api.refuse.message);
-  expect(screen.getByRole("heading", { name: "Change type" })).toBeDefined();
+  expect(screen.getByRole("heading", { name: /^Change “/ })).toBeDefined();
 });
 
 const excitementFilled = (filled: number) => {
@@ -381,7 +382,7 @@ test("Cancel in the outcomes view of a type change puts focus back on Type", asy
 
   fireEvent.click(type);
   fireEvent.click(await screen.findByRole("option", { name: "Number" }));
-  expect(await screen.findByRole("heading", { name: "Change type" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: /^Change “/ })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
   await waitFor(() => expect(document.activeElement).toBe(type));
@@ -396,7 +397,7 @@ test("a setting that would clear values goes through the outcomes view, and Canc
   fireEvent.change(min, { target: { value: "5" } });
   fireEvent.blur(min);
 
-  expect(await screen.findByRole("heading", { name: "Change Excitement" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Change “Excitement”" })).toBeDefined();
   expect(await screen.findByRole("list", { name: "Values to clear" })).toBeDefined();
   expect(patches()).toEqual([]);
 
@@ -413,7 +414,7 @@ test("a setting is previewed even when the cached count says nothing is filled",
   fireEvent.change(min, { target: { value: "5" } });
   fireEvent.blur(min);
 
-  expect(await screen.findByRole("heading", { name: "Change Excitement" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Change “Excitement”" })).toBeDefined();
   expect(patches()).toEqual([]);
 });
 
@@ -441,7 +442,7 @@ test("a setting that clears nothing saves without the view or an Undo toast", as
   fireEvent.blur(max);
 
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ max: 10 })]));
-  expect(screen.queryByRole("heading", { name: "Change Excitement" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Change “Excitement”" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 });
 
@@ -468,7 +469,7 @@ test("picking Relation as the type asks what it links to before saving", async (
 
   await pickType(sheet, "Relation");
 
-  expect(await screen.findByRole("heading", { name: "Change type" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: /^Change “/ })).toBeDefined();
   expect(screen.getByRole("combobox", { name: "Links to" }).textContent).toBe("Contacts");
   expect(patches()).toEqual([]);
   fireEvent.click(await screen.findByRole("button", { name: "Change type" }));

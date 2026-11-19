@@ -59,7 +59,7 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
   return (
     <RecordSection
       title={stageHistoryTitle}
-      control={<IconButton id={addId} label={addLabel} tooltip="Add entry" icon={PlusIcon} size="icon-sm" onClick={() => setSheet({ kind: "add" })} />}
+      control={<IconButton id={addId} label={addLabel} tooltip="Add entry" icon={PlusIcon} size="icon-sm" data-edge="end" onClick={() => setSheet({ kind: "add" })} />}
     >
       <Loaded
         query={history}
@@ -135,12 +135,12 @@ function EntryRow({ id, entry, nextEnteredAt, now, onEdit }: EntryRowProps) {
   const length = timeInStage(entry, nextEnteredAt, now);
   return (
     // Hover fills only where a pointer can hover, so a press fills it too, the one sign on a phone that a tap landed.
-    <li className="-mx-linked-row-x flex min-h-linked-row-min min-w-0 items-center rounded-item px-linked-row-x transition-colors hover:bg-row-hover has-[>button:active]:bg-muted">
+    <li className="-mx-linked-row-x flex min-h-linked-row-min min-w-0 rounded-item transition-colors hover:bg-row-hover has-[>button:active]:bg-muted">
       <button
         id={id}
         type="button"
         aria-label={`Edit ${name ?? stageField.label}, ${day}, ${length}`}
-        className="flex min-w-0 flex-1 items-center gap-linked-row py-linked-row-y text-left max-md:min-h-button-hit"
+        className="flex min-w-0 flex-1 items-center gap-linked-row px-linked-row-x py-linked-row-y text-left"
         onClick={onEdit}
       >
         <span className="flex min-w-0 flex-auto flex-col">
@@ -204,7 +204,8 @@ function EntryRows({ ids, stage, date, errors = {}, stageHint }: EntryRowsProps)
       <SettingRow label={stageHistoryLabels.stageId} htmlFor={ids.stage} description={stageHint} error={errorOf("stageId", ids.stage)}>
         {stage}
       </SettingRow>
-      <SettingRow label={stageHistoryLabels.enteredAt} htmlFor={ids.date} error={errorOf("enteredAt", ids.date)}>
+      {/* A date and time is wider than a narrow phone leaves beside its label, so there it goes under it, whole. */}
+      <SettingRow label={stageHistoryLabels.enteredAt} htmlFor={ids.date} layout="wrap" error={errorOf("enteredAt", ids.date)}>
         {date}
       </SettingRow>
     </>

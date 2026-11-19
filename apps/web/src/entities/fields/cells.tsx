@@ -2,8 +2,10 @@ import { type DeclaredFieldKind, type FieldOfKind, parseSalary, type RelatedReco
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { loadFailure } from "../../api/query-client";
+import { OverflowList } from "../../components/OverflowList";
 import { optionsNotLoaded, useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
 import { BadgeLine, ColorOption } from "../../option-lists/OptionBadge";
@@ -45,7 +47,12 @@ export function DateCell({ field, value }: FieldCellProps<"date">) {
 }
 
 export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {
-  return value === true ? <CheckIcon role="img" className="size-icon" aria-label={field.label} /> : null;
+  // Centered on the line box: on the text's baseline the glyph would sit high in a table row.
+  return value === true ? (
+    <span className="flex h-full items-center">
+      <CheckIcon role="img" className="size-icon" aria-label={field.label} />
+    </span>
+  ) : null;
 }
 
 function UrlLink({ url }: { url: string }) {
@@ -99,5 +106,42 @@ export function RelationCell({ value, related, plain }: FieldCellProps<"relation
   if (records.length === 0) return null;
   const joined = records.map((record) => record.title).join(", ");
   if (plain || records.length === 1) return <span title={joined}>{joined}</span>;
-  return <BadgeLine items={records.map((record) => ({ id: record.id, name: record.title, hex: undefined }))} />;
+  return <NameLine records={records} />;
+}
+
+// Record names as plain text, as option names are: as many as fit, then "+N" naming the rest on hover and to a screen
+// reader. The comma after the last name shown is hidden in `index.css`.
+function NameLine({ records }: { records: readonly RelatedRecord[] }) {
+  return (
+    <div data-slot="name-line" className="h-full">
+      <OverflowList
+        items={records}
+        getKey={(record) => record.id}
+        renderItem={(record) => (
+          <span className="flex min-w-0">
+            <span className="truncate" title={record.title}>
+              {record.title}
+            </span>
+            <span aria-hidden data-name-sep="">
+              ,
+            </span>
+          </span>
+        )}
+        renderMore={(hidden) => {
+          const names = hidden.map((record) => record.title).join(", ");
+          return (
+            <>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span aria-hidden data-more-count="" className="text-muted-foreground">{`+${hidden.length}`}</span>
+                </TooltipTrigger>
+                <TooltipContent>{names}</TooltipContent>
+              </Tooltip>
+              <span className="sr-only">{`and ${names}`}</span>
+            </>
+          );
+        }}
+      />
+    </div>
+  );
 }

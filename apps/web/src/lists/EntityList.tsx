@@ -17,6 +17,8 @@ import { useListState } from "./use-list-state";
 import { useViews } from "./use-views";
 import { useViewTabs } from "./ViewTabs";
 
+const titleMinWidth = 200;
+
 function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], shown: readonly string[]): DataTableColumn<EntityRecord>[] {
   const listed = listedFields(shown.flatMap((key) => type.fields.find((field) => field.key === key) ?? []));
   const sortable = new Set(fields.filter((field) => field.sortKey !== null).map((field) => field.key));
@@ -25,7 +27,8 @@ function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], s
   return listed.map(({ field, list: { Cell, minWidth } }) => ({
     id: field.key,
     header: field.label,
-    minWidth: look?.columnWidths?.[field.key] ?? minWidth,
+    // The name is what a row is read by, so it takes more of the width than any other text column.
+    minWidth: Math.max(look?.columnWidths?.[field.key] ?? minWidth, field.key === type.titleField ? titleMinWidth : 0),
     primary: field.key === type.titleField,
     fact: facts.includes(field.key),
     sortable: sortable.has(field.key),

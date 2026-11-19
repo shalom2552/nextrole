@@ -63,7 +63,11 @@ const and = new Intl.ListFormat("en-US", { type: "conjunction" });
 function lossText({ removedFrom, deleted }: EntityReferences): string {
   const going = deleted
     .filter(({ count }) => count > 0)
-    .map(({ type, count }) => countText(count, entityTypeOf(type)?.labels ?? { singular: "record", plural: "records" }));
+    .map(({ type, count }) => {
+      const labels = entityTypeOf(type)?.labels ?? { singular: "record", plural: "records" };
+      // "Its application", not "Its 1 application".
+      return count === 1 ? labels.singular.toLowerCase() : countText(count, labels);
+    });
   const sentences = [
     going.length > 0 && `Its ${and.format(going)} will be deleted too.`,
     removedFrom > 0 && `It will also be removed from ${usageText(removedFrom)}.`,

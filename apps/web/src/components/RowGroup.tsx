@@ -17,7 +17,7 @@ export function RowGroup({ title, control, children }: RowGroupProps) {
   return (
     <Wrapper aria-labelledby={title ? headingId : undefined} className="flex flex-col gap-label">
       {title && (
-        <h3 id={headingId} className="px-card text-field-label text-muted-foreground">
+        <h3 id={headingId} className="px-card-text text-field-label text-faint">
           {title}
         </h3>
       )}

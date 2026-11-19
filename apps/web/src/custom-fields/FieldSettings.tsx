@@ -1,6 +1,6 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { isBuiltInList, customFieldSettingLabels } from "@nextrole/shared";
-import { Input } from "@/components/ui/input";
+import { LineInput } from "../components/LineInput";
 import { InlineField } from "../components/InlineField";
 import { inputName, nativeInput } from "../components/native-input";
 import { SettingRow } from "../components/SettingRow";
@@ -14,25 +14,37 @@ import { SwitchRow } from "../components/SwitchRow";
 
 type OnSetting = (setting: Record<string, unknown>) => Promise<string | null>;
 
+const notANumber = "Enter a number.";
+// Empty text is no bound; text that is no number goes up as NaN, which the row refuses.
+const parseBound = (text: string) => (text.trim() === "" ? null : Number(text));
+const boundError = (value: number | null) => (value !== null && Number.isNaN(value) ? notANumber : null);
+
+// A bound reads as Settings' whole numbers do: a box sized to its digits, "None" while empty.
 function BoundRow({ field, bound, onSetting }: { field: CustomFieldListing & { kind: "number" }; bound: "min" | "max"; onSetting: OnSetting }) {
   const id = useId();
   const name = customFieldSettingLabels[bound];
+  // The text as typed, so "1." or "abc" stays on screen while it is edited instead of the number it stands for.
+  const [text, setText] = useState<string | null>(null);
 
-  const save = (value: number | null) => onSetting({ [bound]: value });
+  const save = (value: number | null) => boundError(value) ?? onSetting({ [bound]: value });
 
   return (
     <SettingRow label={name} htmlFor={id}>
-      <InlineField id={id} value={field[bound]} onSave={save}>
+      <InlineField id={id} value={field[bound]} check={boundError} onSave={save}>
         {(control) => (
-          <Input
+          <LineInput
             id={control.id}
             name={inputName(field.entityType, `custom-field-${bound}`)}
-            {...nativeInput.number}
-            className="w-input-number text-right"
-            value={control.value === null ? "" : String(control.value)}
+            {...nativeInput.decimal}
+            placeholder="None"
+            className="field-sizing-content min-w-input-digits-min text-right"
+            value={text !== null && Object.is(parseBound(text), control.value) ? text : control.value === null ? "" : String(control.value)}
             aria-invalid={control.invalid || undefined}
             aria-describedby={control.describedBy}
-            onChange={(event) => control.onChange(event.target.value === "" ? null : Number(event.target.value))}
+            onChange={(event) => {
+              setText(event.target.value);
+              control.onChange(parseBound(event.target.value));
+            }}
           />
         )}
       </InlineField>

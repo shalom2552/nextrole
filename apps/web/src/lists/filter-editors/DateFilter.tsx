@@ -43,6 +43,7 @@ function DateInput({ id, name, label, value, invalid, describedBy, onChange, onL
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       value={value === partDay ? "" : value}
+      data-empty={value === "" || undefined}
       className="w-full"
       onChange={(event) => onChange(boxText(event.target))}
       // A day typed part way from empty fires no change, so it is read again on the way out.

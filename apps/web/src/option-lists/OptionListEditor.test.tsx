@@ -45,7 +45,7 @@ function renderEditor(client: QueryClient = createQueryClient()) {
       component: () => (
         <Page title="Lists" layout="collection">
           <PageSection id="work-modes" title="Work modes">
-            <OptionListEditor definition={workModes} />
+            <OptionListEditor definition={workModes} addLabel="Add option" />
           </PageSection>
         </Page>
       ),
@@ -142,7 +142,7 @@ test("deleting the last option puts focus in the add box", async () => {
   fireEvent.click(await within(card).findByRole("button", { name: "Delete Remote" }));
 
   await within(card).findByText("No work modes yet");
-  await waitFor(() => expect(document.activeElement).toBe(within(card).getByRole("textbox", { name: "New work mode" })));
+  await waitFor(() => expect(document.activeElement).toBe(within(card).getByRole("textbox", { name: "Add option" })));
 });
 
 test("deleting the last option on a touch device keeps focus off the add box", async () => {
@@ -158,7 +158,7 @@ test("deleting the last option on a touch device keeps focus off the add box", a
 
   await within(card).findByText("No work modes yet");
   await waitFor(() => expect(card.contains(document.activeElement)).toBe(true));
-  expect(document.activeElement).not.toBe(within(card).getByRole("textbox", { name: "New work mode" }));
+  expect(document.activeElement).not.toBe(within(card).getByRole("textbox", { name: "Add option" }));
   expect((document.activeElement as HTMLElement).tagName).not.toBe("TEXTAREA");
 });
 
@@ -180,7 +180,7 @@ test("Enter on a name the list refuses keeps focus in the box, with why", async 
 test("Enter on a new option the list refuses keeps focus in the add box", async () => {
   const card = await renderEditor();
   await within(card).findAllByRole("textbox", { name: "Name" });
-  const add = within(card).getByRole("textbox", { name: "New work mode" });
+  const add = within(card).getByRole("textbox", { name: "Add option" });
 
   add.focus();
   fireEvent.change(add, { target: { value: "Remote" } });

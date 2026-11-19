@@ -39,21 +39,26 @@ export function Actions({ actions, className }: { actions: readonly Action[]; cl
       {shown.map((action) => (
         <ActionButton key={action.label} action={action} labeled={!narrow && action.primary === true} />
       ))}
-      {inMenu.length > 0 && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" aria-label="More actions">
-              <EllipsisIcon />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {inMenu.map((action) => (
-              <MenuItem key={action.label} action={action} />
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
+      {inMenu.length > 0 && <MoreMenu actions={inMenu} />}
     </ActionRow>
+  );
+}
+
+// The "…" button and its menu alone, for a row that lays out its own controls (a record's header).
+export function MoreMenu({ actions }: { actions: readonly Action[] }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="icon" aria-label="More actions">
+          <EllipsisIcon />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {actions.map((action) => (
+          <MenuItem key={action.label} action={action} />
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

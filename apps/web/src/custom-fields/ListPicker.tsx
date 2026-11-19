@@ -25,7 +25,7 @@ export function ListPicker({ id, value, fieldName, onSave, error, footer }: List
       label={customFieldSettingLabels.list}
       value={fresh ? newListValue : value}
       placeholder="Choose a list"
-      display={fresh ? `New list${value.new ? ` (${value.new})` : ""}` : undefined}
+      display={fresh ? "New list" : undefined}
       choices={choices}
       error={error}
       footer={footer}

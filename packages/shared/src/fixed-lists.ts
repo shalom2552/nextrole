@@ -17,7 +17,7 @@ export function defineFixedList<const V extends string>(list: FixedList<V>): Fix
 export const stageCategories = defineFixedList({
   slug: "stage-categories",
   title: "Stage categories",
-  why: "Every stage belongs to one of these, and the pipeline's logic reads the category, not the stage's name.",
+  why: "Every Stage has one. The pipeline reads the category, not the Stage's name.",
   values: [
     { value: "open", label: "Open" },
     { value: "active", label: "Active" },

@@ -238,17 +238,17 @@ test("on a phone the menu is a sheet whose editor raises no keyboard, and its bu
 test("past seven fields the list gets a search, focused on a desktop and left alone on a phone", async () => {
   renderMenu();
   fireEvent.click(await screen.findByRole("button", { name: "Filter" }));
-  expect(screen.queryByPlaceholderText("Filter by…")).toBeNull();
+  expect(screen.queryByPlaceholderText("Search fields")).toBeNull();
   cleanup();
 
   renderMenu([], manyFields);
   fireEvent.click(await screen.findByRole("button", { name: "Filter" }));
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByPlaceholderText("Filter by…")));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByPlaceholderText("Search fields")));
   cleanup();
 
   window.innerWidth = 400;
   renderMenu([], manyFields);
   fireEvent.click(await screen.findByRole("button", { name: "Filter" }));
-  const search = await screen.findByPlaceholderText("Filter by…");
+  const search = await screen.findByPlaceholderText("Search fields");
   expect(search).not.toBe(document.activeElement);
 });

@@ -197,12 +197,12 @@ test.each([
   }
 });
 
-test("an unknown URL shows Page not found inside the shell, with a Go home link", async () => {
+test("an unknown URL shows Page not found inside the shell, with a link to the first page", async () => {
   window.history.replaceState(null, "", "/nope");
   render(<App />);
 
   expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeDefined();
-  expect(screen.getByRole("link", { name: "Go home" }).getAttribute("href")).toBe("/");
+  expect(screen.getByRole("link", { name: "Go to Dashboard" }).getAttribute("href")).toBe("/");
   expect(screen.getAllByRole("link", { name: "Organizations" }).length).toBeGreaterThan(0);
 });
 
@@ -235,6 +235,34 @@ test("New organization opens a draft of the record's page; Save creates it and o
       body: { name: "Globex", kind: null, location: haifa.id, notes: null, [website.id]: "https://globex.com", [linkedinPage.id]: null },
     },
   ]);
+});
+
+test("the New page keeps Save and Cancel in the record's header, not the page bar", async () => {
+  await openNewPage();
+
+  const bar = screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement;
+  expect(within(bar).queryByRole("button", { name: "Save" })).toBeNull();
+  expect(within(bar).queryByRole("button", { name: "Cancel" })).toBeNull();
+  const header = document.querySelector("[data-slot=record-header]") as HTMLElement;
+  expect(within(header).getByRole("button", { name: "Save" })).toBeDefined();
+  expect(within(header).getByRole("button", { name: "Cancel" })).toBeDefined();
+});
+
+test("on a phone the New page's Save and Cancel sit in a bar at the window's bottom", async () => {
+  const desktopWidth = window.innerWidth;
+  window.innerWidth = 360;
+  try {
+    window.history.replaceState(null, "", "/organizations/new");
+    render(<App />);
+    await screen.findByRole("heading", { level: 1, name: "New organization" });
+
+    const bar = document.querySelector("[data-slot=record-form-bar]") as HTMLElement;
+    expect(within(bar).getByRole("button", { name: "Save" })).toBeDefined();
+    expect(within(bar).getByRole("button", { name: "Cancel" })).toBeDefined();
+    expect(screen.getAllByRole("button", { name: "Save" })).toHaveLength(1);
+  } finally {
+    window.innerWidth = desktopWidth;
+  }
 });
 
 test("Save pressed twice before the first answer creates one record", async () => {
@@ -1125,6 +1153,13 @@ test("Delete waits in the more menu on the name's line, not in the page bar", as
   expect(within(await openMoreMenu()).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete organization"]);
 });
 
+test("an Organization's people are a section titled People, as on an Application", async () => {
+  await openAcme();
+
+  const people = await screen.findByRole("region", { name: "People" });
+  expect(within(people).getByRole("button", { name: "Add person" })).toBeDefined();
+});
+
 test("Fields in Details links to the type's Fields page", async () => {
   await openAcme();
 
@@ -1511,6 +1546,20 @@ test("a several relation lists chips that link to the record, removes one and ad
   expect(within(screen.getByRole("group", { name: "Peers" })).getByRole("link", { name: "Bootcamp" })).toBeDefined();
 });
 
+test("a relation to the record's own type does not offer the record itself", async () => {
+  setupRelations({ ...linked, values: { ...linked.values, [partner.id]: null, [peers.id]: [] } });
+  await openAcme();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Partner" }));
+  await screen.findByRole("option", { name: /Bootcamp/ });
+  expect(screen.queryByRole("option", { name: /Acme/ })).toBeNull();
+  fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+
+  fireEvent.click(within(await screen.findByRole("group", { name: "Peers" })).getByRole("button", { name: "Add" }));
+  await screen.findByRole("option", { name: /Bootcamp/ });
+  expect(screen.queryByRole("option", { name: /Acme/ })).toBeNull();
+});
+
 test("the list shows a relation's titles", async () => {
   setupRelations(linked);
   await openList();
@@ -1626,7 +1675,8 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs"]));
 
     fireEvent.click(screen.getByRole("link", { name: "Beta Labs" }));
-    await screen.findByRole("heading", { level: 1, name: "Beta Labs" });
+    // An Application's page is titled by its role too.
+    await screen.findByRole("heading", { level: 1, name: /(^|, )Beta Labs$/ });
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
 
     await screen.findByRole("heading", { level: 1, name: plural });
@@ -1899,7 +1949,8 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     expect(titles()).toEqual(["Beta Labs"]);
 
     fireEvent.click(screen.getByRole("link", { name: "Beta Labs" }));
-    await screen.findByRole("heading", { level: 1, name: "Beta Labs" });
+    // An Application's page is titled by its role too.
+    await screen.findByRole("heading", { level: 1, name: /(^|, )Beta Labs$/ });
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
 
     await screen.findByRole("heading", { level: 1, name: plural });
@@ -2284,7 +2335,7 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     expect(screen.queryByText(/renamed/)).toBeNull();
   });
 
-  test("deleting the current view lands on All, and Undo brings its tab back", async () => {
+  test("deleting the current view lands on All, and Undo brings it back and returns to it", async () => {
     const mine = viewOf(1, "Mine", { search: "labs" });
     serve([mine]);
     await openTypeList(`view=${mine.id}&q=beta`);
@@ -2301,8 +2352,8 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
 
     expect(await screen.findByRole("tab", { name: "Mine" })).toBeDefined();
-    expect(selected()).toBe("All");
-    expect(titles()).toEqual(all);
+    await waitFor(() => expect(selected()).toBe("Mine"));
+    await waitFor(() => expect(titles()).toEqual(all.filter((title) => title.includes("Labs"))));
   });
 
   test("a view naming a deleted field opens without it and shows no unsaved changes", async () => {
@@ -2340,7 +2391,8 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDefined();
 
     fireEvent.click(screen.getByRole("link", { name: "Beta Labs" }));
-    await screen.findByRole("heading", { level: 1, name: "Beta Labs" });
+    // An Application's page is titled by its role too.
+    await screen.findByRole("heading", { level: 1, name: /(^|, )Beta Labs$/ });
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
 
     await screen.findByRole("heading", { level: 1, name: plural });

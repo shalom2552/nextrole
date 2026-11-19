@@ -1,9 +1,10 @@
-import { type FocusEvent, type KeyboardEvent, type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { type FocusEvent, type KeyboardEvent, type ReactNode, useContext, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { errorMessage, isTransient } from "../api/client";
 import { useReadAfterReconnect } from "../api/query-client";
 import { ErrorText } from "./ErrorText";
 import { isComposing } from "./LineInput";
+import { InSettingRow } from "./SettingRow";
 import { keepDraftCopy, releaseDraftCopy, takeDraftCopy } from "./draft-copy";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
 
@@ -32,7 +33,7 @@ interface InlineFieldProps<T> {
   check?: (value: T) => string | null;
   error?: string;
   id?: string;
-  // Keeps the control's own box at rest, where a row of controls should read as controls (Settings).
+  // Keeps the control's own box at rest, where a row of controls should read as controls. A setting row's are by default.
   boxed?: boolean;
   // Names the value for a copy kept while the page is hidden (`draft-copy.ts`), so a page closed before its save
   // landed has the typed value back. Only a saved value has one: a New page's draft asks before it is left instead.
@@ -67,11 +68,13 @@ export function InlineField<T>({
   check,
   error: outsideError,
   id,
-  boxed = false,
+  boxed: boxedHere,
   copy,
   className,
   children,
 }: InlineFieldProps<T>) {
+  const inSettingRow = useContext(InSettingRow);
+  const boxed = boxedHere ?? inSettingRow;
   const copyKey = copy?.key;
   const ownId = useId();
   const controlId = id ?? ownId;

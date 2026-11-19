@@ -3,11 +3,14 @@ import { cn } from "@/lib/utils";
 
 export function RichTextFrame({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div data-slot="rich-text-frame" className={cn("flex w-full min-w-0 flex-col rounded-frame border border-input bg-transparent", className)}>
+    <div data-slot="rich-text-frame" className={cn("flex w-full min-w-0 flex-col rounded-card border border-input bg-transparent", className)}>
       {children}
     </div>
   );
 }
 
-// The editor's text area. Below `md` the text is 16px like every input, so phones do not zoom in on focus.
-export const richTextEditorContent = "rich-text min-h-rich-text px-rich-text-x py-rich-text-y text-base outline-none md:text-body";
+// The editor's text size. Below `md` the text is 16px like every input, so phones do not zoom in on focus.
+export const richTextSize = "text-base md:text-body";
+
+// The editor's text area.
+export const richTextEditorContent = `rich-text min-h-rich-text px-card py-rich-text-y outline-none ${richTextSize}`;

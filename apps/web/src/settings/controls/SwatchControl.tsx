@@ -50,7 +50,7 @@ export function SwatchControl({ id, definition, value, invalid, describedBy, onC
                 }}
                 className={pickerItem(touch)}
               >
-                <ColorDot hex={swatchColor(swatch)} className="size-option-dot" />
+                <ColorDot hex={swatchColor(swatch)} className="size-dot" />
                 <span className="min-w-0 truncate">{swatch.label}</span>
               </CommandItem>
             ))}

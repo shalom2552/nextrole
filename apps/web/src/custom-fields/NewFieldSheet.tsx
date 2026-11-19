@@ -99,7 +99,6 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
               value={label}
               aria-invalid={errors.name ? true : undefined}
               aria-describedby={errors.name ? nameError : undefined}
-              className="text-right"
               onChange={(event) => {
                 setLabel(event.target.value);
                 setErrors({});
@@ -146,7 +145,6 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
                 name={inputName(type.slug, "new-list-name")}
                 maxLength={maxListTitleLength}
                 value={list.new}
-                className="text-right"
                 onChange={(event) => {
                   setPicked({ new: event.target.value });
                   setErrors({});

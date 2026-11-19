@@ -47,7 +47,7 @@ export function StagesSection() {
 
   return (
     <PageSection id="stages" title="Stages" description={`An Application's steps, in order. The category is what the pipeline counts a Stage as: ${categories}.`}>
-      <OptionListEditor definition={stagesList} readout={readout}>
+      <OptionListEditor definition={stagesList} readout={readout} addLabel="Add Stage">
         {failure && (
           <LoadError inline title={`Couldn't load ${plural.toLowerCase()}`} error={failure} onRetry={() => void applications.refetch()} className="px-card pb-option-add-y" />
         )}

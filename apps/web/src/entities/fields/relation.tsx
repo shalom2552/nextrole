@@ -1,6 +1,6 @@
 import { type EntityType, entityTitle, entityTypeOf, namedByText, type RelatedRecord } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRightIcon, XIcon } from "lucide-react";
+import { ExternalLinkIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AddButton } from "../../components/AddButton";
@@ -17,8 +17,10 @@ import { idsOf } from "./equals";
 
 const targetOf = (slug: string) => entityTypeOf(slug) as EntityType;
 
-export const RelationControl: FieldControl<"relation"> = ({ id, field, value, related, placeholder, describedBy, required, onChange }) => {
+export const RelationControl: FieldControl<"relation"> = ({ id, field, value, related, placeholder, describedBy, required, recordId, onChange }) => {
   const target = targetOf(field.target);
+  // A record never points at itself (Referred by on its own person); ids are unique across types, so any record's goes.
+  const self = recordId ? [recordId] : [];
   const create = useCreateEntity(target);
   // A record picked here is not in `related` until the save comes back.
   const [picked, setPicked] = useState<Record<string, RelatedRecord>>({});
@@ -55,6 +57,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
           types={[target]}
           label={field.label}
           current={current}
+          exclude={self}
           onPick={pick}
           onCreate={onCreate}
           onClear={required ? undefined : () => onChange(null)}
@@ -69,7 +72,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
             />
           }
         />
-        {current && <IconButton label={`Open ${title}`} tooltip="Open" icon={ArrowUpRightIcon} to={recordPath(target, current)} />}
+        {current && <IconButton label={`Open ${title}`} tooltip="Open" icon={ExternalLinkIcon} to={recordPath(target, current)} />}
       </div>
     );
   }
@@ -79,18 +82,20 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
       {ids.map((recordId) => (
         <span
           key={recordId}
+          data-slot="relation-chip"
           style={colorStyle(undefined)}
-          className="inline-flex h-chip max-w-full items-center rounded-chip bg-option-tint pr-inline pl-chip-x text-chip text-option-ink"
+          className="inline-flex h-chip max-w-full items-center gap-inline rounded-chip bg-option-tint pl-chip-x text-chip text-option-ink"
         >
-          <Link to={recordPath(target, recordId)} title={titleOf(recordId)} className="min-w-0 truncate hover:underline">
-            {titleOf(recordId)}
+          <Link to={recordPath(target, recordId)} title={titleOf(recordId)} className="flex min-w-0 items-center self-stretch hover:underline">
+            <span className="truncate">{titleOf(recordId)}</span>
           </Link>
+          {/* As tall as the chip, so the tap meant for the name never lands on it, and no wider. */}
           <Button
             variant="ghost"
             size="icon-sm"
-            className="size-icon shrink-0 text-option-ink"
+            className="size-chip shrink-0 text-option-ink"
             aria-label={`Remove ${titleOf(recordId)}`}
-            data-chip-remove=""
+            data-hit-area="none"
             onClick={() => onChange(ids.filter((other) => other !== recordId))}
           >
             <XIcon />
@@ -100,7 +105,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
       <RelationPicker
         types={[target]}
         label={field.label}
-        exclude={ids}
+        exclude={[...ids, ...self]}
         onPick={pick}
         onCreate={onCreate}
         trigger={<AddButton />}

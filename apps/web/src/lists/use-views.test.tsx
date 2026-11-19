@@ -110,7 +110,7 @@ test("save as new from a view starts from that view's live state", async () => {
   expect(viewsApi().views.find(({ id }) => id === near.id)?.state).toEqual(near.state);
 });
 
-test("deleting the current view lands on All, and Undo brings the view back without switching to it", async () => {
+test("deleting the current view lands on All, and Undo brings the view back and returns to it", async () => {
   loaded.current = listData;
   const { router, queryClient } = await openView(near, "&q=beta");
 
@@ -123,8 +123,20 @@ test("deleting the current view lands on All, and Undo brings the view back with
   viewsApi().views = [near, ...viewsApi().views];
   await act(() => queryClient.invalidateQueries());
   await waitFor(() => expect(views().views.data?.map(({ id }) => id)).toEqual([near.id, other.id]));
-  expect(router.state.location.search).toEqual({});
-  expect(list().viewQuery.data).toBeNull();
+  await waitFor(() => expect(router.state.location.search).toEqual({ view: near.id }));
+  expect(list().viewQuery.data?.id).toBe(near.id);
+});
+
+test("a deleted view brought back while another view is shown leaves the list on that view", async () => {
+  loaded.current = listData;
+  const { router, queryClient } = await openView(near);
+
+  await act(() => views().remove(near.id));
+  await act(() => views().switchTo(other.id));
+  viewsApi().views = [near, ...viewsApi().views];
+  await act(() => queryClient.invalidateQueries());
+  await waitFor(() => expect(views().views.data?.map(({ id }) => id)).toEqual([near.id, other.id]));
+  expect(router.state.location.search).toEqual({ view: other.id });
 });
 
 test("deleting another view leaves the list alone", async () => {

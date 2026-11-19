@@ -5,6 +5,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } 
 import { Skeleton } from "@/components/ui/skeleton";
 import { canHover } from "@/lib/can-hover";
 import { cn } from "@/lib/utils";
+import { CardRowLead } from "../components/CardRow";
 import { EmptyState } from "../components/EmptyState";
 import { InlineField } from "../components/InlineField";
 import { LineInput } from "../components/LineInput";
@@ -43,7 +44,7 @@ export interface OptionReadout {
   cell: (optionId: string) => ReactNode;
 }
 
-export function OptionListRows({ draft, readout }: { draft: OptionListDraft; readout?: OptionReadout }) {
+export function OptionListRows({ draft, readout, addLabel }: { draft: OptionListDraft; readout?: OptionReadout; addLabel: string }) {
   const { definition, list, rows } = draft;
   const extras = Object.entries(definition.extras);
   const helpIdBase = useId();
@@ -94,7 +95,7 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
                 {(extras.length > 0 || readout) && (
                   <div className={cn(row, "text-field-label text-faint")}>
                     {/* Past the move handle and, in a colored list, the color. */}
-                    <span aria-hidden className="justify-self-start" style={{ gridColumnStart: tracks.indexOf(nameTrack) + 1 }}>
+                    <span aria-hidden className="justify-self-start ps-input-x" style={{ gridColumnStart: tracks.indexOf(nameTrack) + 1 }}>
                       Name
                     </span>
                     {extras.map(([key, extra], index) => (
@@ -117,7 +118,7 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
               </div>
             </div>
           )}
-          <AddOption draft={draft} />
+          <AddOption draft={draft} label={addLabel} />
           {draft.error && (
             <ErrorText className="px-card pb-option-add-y">{draft.error}</ErrorText>
           )}
@@ -311,11 +312,10 @@ function ExtraCell({ draft, option, extraKey, extra, helpId }: ExtraCellProps) {
   );
 }
 
-function AddOption({ draft }: { draft: OptionListDraft }) {
+function AddOption({ draft, label }: { draft: OptionListDraft; label: string }) {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const errorId = useId();
-  const singular = draft.definition.labels.singular.toLowerCase();
 
   async function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.nativeEvent.isComposing) return;
@@ -342,16 +342,18 @@ function AddOption({ draft }: { draft: OptionListDraft }) {
       className={cn("relative flex min-h-option-row flex-col justify-center pr-option-row-x", draft.colored ? "pl-option-add-colored-x" : "pl-option-add-x")}
       data-editing={name ? "" : undefined}
     >
-      <span aria-hidden className="absolute top-0 left-option-row-x grid h-option-row w-option-handle place-items-center text-muted-foreground">
-        <PlusIcon className="size-icon" />
+      <span className="absolute top-0 left-option-row-x flex h-option-row items-center text-muted-foreground">
+        <CardRowLead>
+          <PlusIcon />
+        </CardRowLead>
       </span>
       <div data-slot="inline-field">
         <LineInput
           {...nativeInput.text}
           enterKeyHint="enter"
           name={inputName(draft.definition.slug, "new-option")}
-          aria-label={`New ${singular}`}
-          placeholder={`Add ${singular}`}
+          aria-label={label}
+          placeholder={label}
           value={name}
           disabled={!draft.list.data}
           aria-invalid={error ? true : undefined}

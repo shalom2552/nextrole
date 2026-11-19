@@ -8,6 +8,7 @@ import { ApiError } from "../api/client";
 import { loadFailure } from "../api/query-client";
 import { IconButton } from "../components/IconButton";
 import { LoadError } from "../components/LoadError";
+import { useBelow } from "../hooks/use-below";
 import { segmentedChoice, segmentedCurrent, segmentedTrack } from "../components/SegmentedControl";
 import { SegmentedScroller, segmentedScrollChoice } from "../components/SegmentedScroller";
 import type { ViewsHandle } from "./use-views";
@@ -54,6 +55,8 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
   }
   const rovingKey = focusKey !== null && tabs.some((tab) => keyOf(tab.id) === focusKey) ? focusKey : keyOf(selected);
   const [busy, setBusy] = useState(false);
+  // On a phone Reset leads the status line, so its text sits on the page's edge.
+  const phone = useBelow("md");
   const trackBox = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const actionsBox = useRef<HTMLDivElement>(null);
@@ -275,7 +278,7 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
     actions: dirty ? (
       // On All the list cannot be saved over, so Save makes a new view.
       <div ref={actionsBox} className="flex shrink-0 items-center gap-buttons">
-        <Button variant="ghost" aria-label="Reset changes" onClick={reset}>
+        <Button variant="ghost" aria-label="Reset changes" data-edge={phone ? "start" : undefined} onClick={reset}>
           Reset
         </Button>
         {saved !== undefined && (

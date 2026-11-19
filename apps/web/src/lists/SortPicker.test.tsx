@@ -104,7 +104,7 @@ test("past seven fields the list has a search that finds a field by its name", a
   const panel = await openPanel();
   fireEvent.click(panel.getByRole("button", { name: "Sort by Name" }));
 
-  fireEvent.change(panel.getByPlaceholderText("Sort by…"), { target: { value: "score 4" } });
+  fireEvent.change(panel.getByPlaceholderText("Search fields"), { target: { value: "score 4" } });
   expect(within(panel.getByRole("listbox", { name: "Sort by" })).getAllByRole("option").map((option) => option.textContent)).toEqual(["Score 4"]);
 });
 

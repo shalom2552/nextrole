@@ -95,7 +95,7 @@ test("an empty date shows its mm/dd/yyyy as a placeholder, a set one as its valu
   expect(input.dataset.empty).toBeUndefined();
 });
 
-test("a date with a time marks itself empty too, and lets Clear go under it when both do not fit", () => {
+test("a date with a time marks itself empty too", () => {
   render(
     <TooltipProvider>
       <label htmlFor="met">Met</label>
@@ -105,8 +105,6 @@ test("a date with a time marks itself empty too, and lets Clear go under it when
   const input = screen.getByLabelText("Met") as HTMLInputElement;
 
   expect(input.dataset.empty).toBe("true");
-  expect(input.parentElement?.dataset.time).toBe("true");
-  expect(input.parentElement?.className).toContain("flex-wrap");
 });
 
 test("clearing a date in place saves at once", async () => {

@@ -39,7 +39,7 @@ const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   checkbox: { Control: CheckboxControl, saveOn: "change", wide: false, equals: Object.is },
   url: { Control: UrlControl, saveOn: "commit", placeholder: "https://…", wide: false, equals: sameJson },
   email: { Control: EmailControl, saveOn: "commit", placeholder: "name@example.com", wide: false, equals: sameJson },
-  phone: { Control: PhoneControl, saveOn: "commit", wide: false, equals: sameJson },
+  phone: { Control: PhoneControl, saveOn: "commit", placeholder: "+1 555 000 0000", wide: false, equals: sameJson },
   singleOption: { Control: SingleOptionControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameJson },
   multiOption: { Control: MultiOptionControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
   relation: { Control: RelationControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },

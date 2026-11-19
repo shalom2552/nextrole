@@ -11,13 +11,13 @@ import {
 import { PencilIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IconButton } from "../components/IconButton";
 import { InlineField } from "../components/InlineField";
 import { Loaded } from "../components/LoadError";
 import { RecordSection } from "../components/RecordLayout";
 import { RelationPicker } from "../components/RelationPicker";
+import { SettingRow } from "../components/SettingRow";
 import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
 import { OptionPicker } from "../option-lists/OptionPicker";
 import { linkedSide, type NewLink, useCreateLink, useLinks, useRemoveLink, useUpdateLink } from "./api";
@@ -66,7 +66,7 @@ export function LinksSection<Side extends string>({ link, of, title, detail = "r
           onPick={(hit) => add({ id: hit.record.id })}
           onCreate={namedByText(type) ? (name) => add({ name }) : undefined}
           // Until the links load, the picker cannot leave out the records already linked.
-          trigger={<IconButton label={addLabel} icon={PlusIcon} size="icon-sm" disabled={!links.data} />}
+          trigger={<IconButton label={addLabel} icon={PlusIcon} size="icon-sm" data-edge="end" disabled={!links.data} />}
         />
       }
     >
@@ -117,6 +117,7 @@ function LinkedRow({ type, row, detail, trailing, onEdit }: LinkedRowProps) {
           tooltip="Edit"
           icon={PencilIcon}
           size="icon-sm"
+          data-edge="end"
           className="row-idle:unseen row-rest:opacity-idle"
           onClick={onEdit}
         />
@@ -150,10 +151,8 @@ function EditLinkView({ link, row }: { link: LinkDefinition; row: LinkRowOf }) {
         </Button>
       }
     >
-      <Field data-link-role className="gap-label">
-        <FieldLabel htmlFor={id} className="text-field-label text-faint">
-          {list.labels.singular}
-        </FieldLabel>
+      {/* A setting row, as the Stage history entry sheet's, so the panel's sheets read alike. */}
+      <SettingRow label={list.labels.singular} htmlFor={id}>
         <InlineField id={id} value={row.role?.id ?? null} saveOn="change" onSave={saveRole}>
           {(field) => (
             <OptionPicker
@@ -166,7 +165,7 @@ function EditLinkView({ link, row }: { link: LinkDefinition; row: LinkRowOf }) {
             />
           )}
         </InlineField>
-      </Field>
+      </SettingRow>
     </DialogViewBody>
   );
 }

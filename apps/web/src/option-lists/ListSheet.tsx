@@ -3,6 +3,7 @@ import { LockIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAllCustomFields } from "../custom-fields/api";
+import { CardRow } from "../components/CardRow";
 import { IconMark } from "../components/IconMark";
 import { LinkRows } from "../components/LinkRows";
 import { SectionDescription } from "../components/Page";
@@ -89,7 +90,7 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
               users && users.length > 0 ? (
                 <LinkRows rows={users.map((user) => ({ key: `${user.group}/${user.label}`, to: user.to, label: user.label, note: user.group }))} />
               ) : (
-                <p className="px-card py-option-row-y text-body text-muted-foreground">Not used by any field.</p>
+                <CardRow className="text-body text-muted-foreground">Not used by any field.</CardRow>
               )
             }
           </Loaded>

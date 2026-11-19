@@ -2,7 +2,9 @@ import type { EntityRecord, EntityType, EntityValues, FieldDefinition } from "@n
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { type Action, Actions } from "../components/Actions";
+import { cn } from "@/lib/utils";
+import { richTextSize } from "../components/rich-text/RichTextFrame";
+import { type Action, MoreMenu } from "../components/Actions";
 import { Page } from "../components/Page";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../components/RecordLayout";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
@@ -17,7 +19,6 @@ interface EntityRecordViewProps {
   icon: LucideIcon;
   title: string;
   values: EntityValues;
-  actions?: readonly Action[];
   menu?: readonly Action[];
   fieldsPath?: string;
   onSave: SaveField;
@@ -38,9 +39,9 @@ interface EntityRecordViewProps {
 
 export const fieldControlId = (idPrefix: string, field: FieldDefinition) => `${idPrefix}-${field.key}`;
 
-// The record page's own shape while its record loads: the type's icon, its Details labels and bars where values go, so
-// nothing moves when the record lands.
-export function EntityRecordSkeleton({ type, icon }: { type: EntityType; icon: LucideIcon }) {
+// The record page's own shape while its record loads: the type's icon, its Details labels and bars where values go, and
+// a saved record's menu, the type's action and a card where its cards go, so little moves when the record lands.
+export function EntityRecordSkeleton({ type, icon, menu = false, action = false, cards = false }: { type: EntityType; icon: LucideIcon; menu?: boolean; action?: boolean; cards?: boolean }) {
   const { facts, notes, card } = recordPageFields(type);
   return (
     <Page
@@ -75,8 +76,11 @@ export function EntityRecordSkeleton({ type, icon }: { type: EntityType; icon: L
               ))
             : undefined
         }
-        notes={notes && <Skeleton className="h-rich-text w-full rounded-frame" />}
+        action={action && <Skeleton className="h-control w-loading-value" />}
+        menu={menu && <Skeleton className="size-control" />}
+        notes={notes && <Skeleton className={cn("box-content h-rich-text w-full rounded-card border border-transparent", richTextSize)} />}
       />
+      {cards && <Skeleton className="h-loading-card w-full rounded-card" />}
     </Page>
   );
 }
@@ -86,7 +90,6 @@ export function EntityRecordView({
   icon,
   title,
   values,
-  actions,
   menu,
   fieldsPath,
   onSave,
@@ -144,7 +147,6 @@ export function EntityRecordView({
       title={title}
       layout="record"
       parent={listParent(type)}
-      actions={actions}
       panel={
         (details || related) && (
           <>
@@ -160,7 +162,7 @@ export function EntityRecordView({
         name={fact(name, namePlaceholder)}
         facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
         action={headerAction}
-        menu={menu && <Actions actions={menu} />}
+        menu={menu && <MoreMenu actions={menu} />}
         notes={notes && inline(notes, notes.placeholder ?? notes.label)}
       />
       {children}

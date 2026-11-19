@@ -25,11 +25,11 @@ export function PageNav({ label, items, className }: PageNavProps) {
 
   return (
     <nav aria-label={label} className={className}>
-      <ul ref={row} data-more={more} onScroll={measure} className="scroll-fade flex h-bar items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] @rail-beside/main:h-auto @rail-beside/main:flex-col @rail-beside/main:items-stretch @rail-beside/main:overflow-visible">
+      <ul ref={row} data-more={more} onScroll={measure} className="scroll-fade flex h-bar items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] @rail-beside/config:h-auto @rail-beside/config:flex-col @rail-beside/config:items-stretch @rail-beside/config:overflow-visible">
         {items.map((item) => {
           const current = [item.to, ...(item.under ?? [])].some((path) => pathname === path || pathname.startsWith(`${path}/`));
           const classes = cn(
-            "flex h-nav-item shrink-0 select-none items-center gap-nav-gap whitespace-nowrap rounded-item px-nav-item-x text-nav transition-colors [&_svg]:size-control-icon [&_svg]:shrink-0 @rail-beside/main:w-full",
+            "flex h-nav-item shrink-0 select-none items-center gap-nav-gap whitespace-nowrap rounded-item px-nav-item-x text-nav transition-colors [&_svg]:size-control-icon [&_svg]:shrink-0 @rail-beside/config:w-full",
             current ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-row-hover hover:text-foreground active:bg-muted",
           );
           return (

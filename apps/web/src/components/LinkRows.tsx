@@ -1,7 +1,7 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { AddRow } from "./RowsCard";
+import { AddRow, CardRowLead, cardRow, cardRowLed, cardRowText } from "./CardRow";
 
 export interface LinkRow {
   key: string;
@@ -13,30 +13,36 @@ export interface LinkRow {
 
 interface LinkRowsProps {
   rows: readonly LinkRow[];
+  // A lead icon for every row, so the names start where the add row's words do.
+  icon?: LucideIcon;
   add?: { label: string; onClick: () => void };
 }
 
-const rowClasses = "flex min-h-option-row items-center gap-nav-gap px-card text-body";
-
 // One-line rows that each open something, the open one filled, for a card of rows (`RowGroup`); `add` ends them with
 // the row that adds one.
-export function LinkRows({ rows, add }: LinkRowsProps) {
+export function LinkRows({ rows, icon: Icon, add }: LinkRowsProps) {
+  const inner = cn("flex min-w-0 flex-1 items-center gap-option-columns self-stretch text-body", Icon ? cardRowLed : cardRowText);
   return (
     <>
       <ul>
         {rows.map((row) => {
           const content = (
             <>
+              {Icon && (
+                <CardRowLead>
+                  <Icon className="text-faint" />
+                </CardRowLead>
+              )}
               <span className="min-w-0 flex-1 truncate">{row.label}</span>
-              {row.note !== undefined && <span className="shrink-0 text-help text-muted-foreground">{row.note}</span>}
+              {row.note !== undefined && <span className="shrink-0 text-help text-muted-foreground tabular-nums">{row.note}</span>}
             </>
           );
           return (
-            <li key={row.key} data-slot="card-row" className="border-b last:border-b-0">
+            <li key={row.key} data-slot="card-row" className={cn(cardRow, "flex last:border-b-0")}>
               {row.to === undefined ? (
-                <div className={rowClasses}>{content}</div>
+                <div className={inner}>{content}</div>
               ) : (
-                <Link to={row.to} {...row.link} className={cn(rowClasses, "outline-none hover:bg-row-hover aria-[current=page]:bg-muted")}>
+                <Link to={row.to} {...row.link} className={cn(inner, "outline-none hover:bg-row-hover aria-[current=page]:bg-muted")}>
                   {content}
                   <ChevronRightIcon aria-hidden className="size-icon shrink-0 text-faint" />
                 </Link>
@@ -45,7 +51,7 @@ export function LinkRows({ rows, add }: LinkRowsProps) {
           );
         })}
       </ul>
-      {add && <AddRow label={add.label} onClick={add.onClick} className="gap-nav-gap border-t px-card" />}
+      {add && <AddRow label={add.label} onClick={add.onClick} className="border-t" />}
     </>
   );
 }

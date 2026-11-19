@@ -56,7 +56,8 @@ interface DefinedRowProps {
 
 function DefinedRow({ settingKey, definition, value, check, onSave }: DefinedRowProps) {
   const id = `setting-${settingKey}`;
-  const help = definition.description;
+  const chosen = definition.kind === "select" ? definition.options.find((option) => option.value === value) : undefined;
+  const help = chosen?.description ?? definition.description;
   const descriptionId = help ? `${id}-description` : undefined;
   const Control = controlByKind[definition.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
 

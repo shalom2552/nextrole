@@ -3,4 +3,8 @@
 const attribute = "data-page-scroller";
 const marked = `[${attribute}]`;
 export const pageScrollerProps = { [attribute]: "" };
-export const pageScrollerSelectors = [marked];
+// A config page's sections scroll in their own area beside a docked sheet (`Page.tsx`). The router finds one element per
+// selector, so the area has its own.
+const configAttribute = "data-config-scroller";
+export const configScrollerProps = { [configAttribute]: "" };
+export const pageScrollerSelectors = [marked, `[${configAttribute}]`];

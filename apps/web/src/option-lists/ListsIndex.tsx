@@ -1,17 +1,16 @@
-import type { Option } from "@nextrole/shared";
+import { countText, type Option } from "@nextrole/shared";
 import { useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { ListIcon } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "../components/EmptyState";
-import { LineInput } from "../components/LineInput";
 import { LinkRows } from "../components/LinkRows";
 import { LoadError } from "../components/LoadError";
 import { loadFailure } from "../api/query-client";
 import { PageSection } from "../components/Page";
 import { RowGroup } from "../components/RowGroup";
-import { inputName, nativeInput } from "../components/native-input";
+import { SearchField } from "../lists/SearchField";
 import { useListDefinitions, useOptionLists } from "./api";
 import { ListSheet } from "./ListSheet";
 import { NewListDialog } from "./NewListDialog";
@@ -23,10 +22,11 @@ declare module "@tanstack/history" {
   }
 }
 
+const optionLabels = { singular: "option", plural: "options" };
+
 export function ListsIndex() {
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
-  const searchId = useId();
   const navigate = useNavigate();
   const { slug } = useParams({ strict: false }) as { slug?: string };
   const { definitions, userLists } = useListDefinitions();
@@ -61,19 +61,9 @@ export function ListsIndex() {
   }, [unknown, navigate]);
 
   return (
-    <PageSection id="lists" title="Lists" description="Choices for list fields. A rename shows on every record.">
+    <PageSection id="lists" title="Lists" description="Choices for Select fields. Renaming one updates every record.">
       <RowGroup
-        control={
-          <LineInput
-            id={searchId}
-            {...nativeInput.text}
-            name={inputName("lists", "search")}
-            aria-label="Search"
-            placeholder="Search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        }
+        control={<SearchField value={query} onChange={setQuery} />}
       >
         {failures[0] ? (
           <LoadError
@@ -89,8 +79,8 @@ export function ListsIndex() {
           ) : (
             <EmptyState
               icon={ListIcon}
-              title={needle ? "No lists found" : "No lists yet"}
-              description={needle ? `No list or option matches “${query.trim()}”.` : "Lists hold the choices for list fields."}
+              title={needle ? "No matches" : "No lists yet"}
+              description={needle ? `No list or option matches “${query.trim()}”.` : "Lists hold the choices for Select fields."}
             >
               <Button variant="outline" onClick={() => setCreating(true)}>
                 New list
@@ -103,10 +93,11 @@ export function ListsIndex() {
               key: definition.slug,
               to: listPagePath(definition.slug),
               label: definition.title,
-              note: count === undefined ? undefined : String(count),
+              note: count === undefined ? undefined : countText(count, optionLabels),
               // Switching to another list replaces the open one's history entry, so closing still steps back over a single entry.
               link: { state: { listSheet: slug === undefined || openedHere }, replace: slug !== undefined, resetScroll: false },
             }))}
+            icon={ListIcon}
             add={{ label: "New list", onClick: () => setCreating(true) }}
           />
         )}

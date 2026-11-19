@@ -1,5 +1,5 @@
 import { asSaved, type EntityType, type SavedView } from "@nextrole/shared";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import { useCreateView, useDeleteView, useUpdateView } from "../views/api";
 import type { ListStateHandle } from "./use-list-state";
@@ -57,12 +57,24 @@ export function useViews(type: EntityType, views: LoadingQuery<readonly SavedVie
     [update],
   );
 
+  // The current view just deleted: when an undo brings it back while the list is still on All, the list returns to it,
+  // so Undo puts back what the delete took.
+  const [deleted, setDeleted] = useState<string | null>(null);
+  if (deleted !== null && current !== null) setDeleted(null);
+  const restored = deleted !== null && current === null && loaded?.some((saved) => saved.id === deleted);
+  useEffect(() => {
+    if (!restored || deleted === null) return;
+    setDeleted(null);
+    show(deleted);
+  }, [restored, deleted, show]);
+
   const remove = useCallback(
     async (id: string) => {
       await deleteView(id);
       await forget(id);
+      if (id === current) setDeleted(id);
     },
-    [deleteView, forget],
+    [deleteView, forget, current],
   );
 
   return useMemo(

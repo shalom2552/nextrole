@@ -4,9 +4,12 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { cardRow } from "./CardRow";
 
-// Set in so the icon buttons at its ends (move, delete) draw their icons on the card's text edge (`--spacing-option-row-x`).
-export const ruledRow = "col-span-full grid min-h-option-row grid-cols-subgrid items-center border-b px-option-row-x py-option-row-y";
+// An item row (`cardRow`) laid on its list's columns, set in so the icon buttons at its ends (move, delete) draw their
+// icons on the card's text edge (`--spacing-option-row-x`).
+export const ruledRow = cn(cardRow, "col-span-full grid grid-cols-subgrid items-center px-option-row-x py-option-row-y");
 
 // Rows only reorder, so a drag never moves one sideways (which would scroll the list's frame and shift the other rows).
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });

@@ -43,7 +43,7 @@ export const locationsList = defineOptionList({
 export const rolesList = defineOptionList({
   slug: "roles",
   title: "Roles",
-  hint: "What a contact does at an organization.",
+  hint: "What a Contact does at an Organization.",
   labels: { singular: "Role", plural: "Roles" },
   color: "palette",
   extras: {},
@@ -78,7 +78,7 @@ export const stagesList = defineOptionList({
 export const hiringRolesList = defineOptionList({
   slug: "hiring-roles",
   title: "Hiring roles",
-  hint: "What a contact does in an application.",
+  hint: "What a Contact does in an Application.",
   labels: { singular: "Hiring role", plural: "Hiring roles" },
   color: "palette",
   owner: "applications",

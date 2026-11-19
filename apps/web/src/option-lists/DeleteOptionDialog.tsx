@@ -54,7 +54,7 @@ export function DeleteOptionDialog({ definition, name, usages, clearable, candid
           <SelectTrigger aria-label="Replacement" className="mt-confirm-gap w-full">
             <SelectValue placeholder="Choose one" />
           </SelectTrigger>
-          <SelectContent position="popper" align="start" className="[--select-min:0px]">
+          <SelectContent position="popper" align="start">
             {clearable && (
               <>
                 <SelectItem value={clearValue}>{`Clear from ${counted}`}</SelectItem>

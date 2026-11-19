@@ -215,8 +215,8 @@ export function DateControl({ id, name, field, value, invalid, describedBy, onCh
     input.current?.focus();
   }
   return (
-    // A time cut short (09:30 without AM) is wrong, not short: Clear goes under it when both do not fit.
-    <div data-slot="date-input" data-time={field.time || undefined} className={cn("flex min-w-0 items-center gap-inline", field.time && "flex-wrap")}>
+    // Clear sits inside the box's end, over room the box keeps free for it, as a search box's Clear does.
+    <div data-slot="date-input" className="relative flex min-w-0 items-center">
       {field.time ? (
         <DateTimeInput ref={input} id={id} name={name} value={value} invalid={invalid} describedBy={describedBy} onChange={onChange} />
       ) : (
@@ -234,7 +234,7 @@ export function DateControl({ id, name, field, value, invalid, describedBy, onCh
         />
       )}
       {shown !== "" && (
-        <IconButton label={`Clear ${field.label}`} tooltip="Clear" icon={XIcon} onClick={clear} />
+        <IconButton label={`Clear ${field.label}`} tooltip="Clear" icon={XIcon} data-hit-area="none" className="absolute right-0" onClick={clear} />
       )}
     </div>
   );

@@ -6,10 +6,11 @@ import { SegmentedScroller, segmentedScrollChoice } from "./SegmentedScroller";
 
 interface SegmentedNavProps {
   label: string;
-  items: readonly { label: string; to: string }[];
+  // `under`: other paths the item is current on, when it stands for several routes.
+  items: readonly { label: string; to: string; under?: readonly string[] }[];
 }
 
-// A choice between sibling views of one section, each its own route, in the segmented control's look.
+// A choice between sibling views, each its own route, in the segmented control's look at a list's view tabs' size.
 export function SegmentedNav({ label, items }: SegmentedNavProps) {
   const { pathname } = useLocation();
   const nav = useRef<HTMLElement>(null);
@@ -19,14 +20,14 @@ export function SegmentedNav({ label, items }: SegmentedNavProps) {
       <SegmentedScroller ref={scroller} over={nav}>
         <div className="flex items-center gap-segment">
           {items.map((item) => {
-            const current = pathname === item.to || pathname.startsWith(`${item.to}/`);
+            const current = [item.to, ...(item.under ?? [])].some((path) => pathname === path || pathname.startsWith(`${path}/`));
             return (
               <Link
                 key={item.to}
                 to={item.to}
                 aria-current={current ? "page" : undefined}
                 data-slot="segmented-choice"
-                className={cn(segmentedChoice, segmentedScrollChoice, "text-segment-nav", current && segmentedCurrent)}
+                className={cn(segmentedChoice, segmentedScrollChoice, "text-view-tab", current && segmentedCurrent)}
               >
                 {item.label}
               </Link>

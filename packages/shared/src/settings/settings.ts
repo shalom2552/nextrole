@@ -30,6 +30,7 @@ export const settingDefinitions = defineSettings({
   accentColor: {
     kind: "swatch",
     label: "Accent color",
+    description: "Used for buttons, switches and focus rings.",
     swatches: [
       // White on a white page would read as a secondary button, so the light theme's "white" is its near-black ink.
       { value: "white", label: "White", color: { dark: "oklch(0.922 0 0)", light: "oklch(0.205 0 0)" } },
@@ -46,11 +47,10 @@ export const settingDefinitions = defineSettings({
   reduceMotion: {
     kind: "select",
     label: "Reduce motion",
-    description: "System follows your device's setting.",
     options: [
-      { value: "system", label: "System" },
-      { value: "on", label: "On" },
-      { value: "off", label: "Off" },
+      { value: "system", label: "System", description: "Follows your device's setting." },
+      { value: "on", label: "On", description: "Animations are off." },
+      { value: "off", label: "Off", description: "Animations play, even if your device asks for less." },
     ],
     default: "system",
   },
