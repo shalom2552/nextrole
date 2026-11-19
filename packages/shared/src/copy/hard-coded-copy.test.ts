@@ -13,15 +13,18 @@ import { copy } from "./index.js";
 
 // Prefixes are paths from the repo root, such as "apps/web/src/lists/" or "packages/shared/src/bulk.ts".
 const strict: Record<"hardCoded" | "testLiterals" | "catalogStyle", boolean | string[]> = {
-  hardCoded: [],
-  testLiterals: [],
+  hardCoded: true,
+  testLiterals: true,
   catalogStyle: true,
 };
 
-// Hard-coded text that stays, each with its reason.
+// Text that stays typed out, in source or a test, each with its reason.
 const allowed: { file: string; text: string; why: string }[] = [
   { file: "apps/web/vite.config.ts", text: "NextRole", why: "the PWA manifest name; the app name test below keeps it equal to the catalog" },
+  { file: "packages/shared/src/lists/filters.ts", text: "Date", why: "a field definition that only parses a filter day; its label is never shown" },
+  { file: "apps/web/src/option-lists/PalettePicker.test.tsx", text: "Red", why: "a stored color name from the fake api's palette, not the accent color setting" },
 ];
+const isAllowed = (hit: Hit) => allowed.some((entry) => entry.file === hit.file && entry.text === hit.text);
 
 // This package has no Node types: a specifier in a variable keeps TypeScript from looking for them, and these two lines
 // say the little the test uses. (Vite's import.meta.glob also reads files, but took several times longer.)
@@ -380,11 +383,47 @@ function fixedCopy(): Set<string> {
   return out;
 }
 
-// Literals in a test file equal to a fixed catalog string, regexes too (`/^cancel$/i` types out "Cancel").
+// Calls that find or check text on the screen; a literal anywhere in their arguments is read as shown text.
+const screenCalls = /^((get|find|query)(All)?By\w+|toHaveTextContent|toHaveAccessibleName|toHaveAccessibleDescription|toHaveAccessibleErrorMessage)$/;
+const matchers = /^(toBe|toEqual|toStrictEqual|toContain|toMatch|toMatchObject|toThrow|toThrowError)$/;
+const messageKeys = /^(message|error)$/;
+
+// A one-word literal ("Name", "Red") is usually fixture data that happens to equal a catalog word, so it counts only
+// where the test reads it off the screen or out of a server message.
+function readsText(file: string, source: string, node: Node, stack: Node[]): boolean {
+  const text = (n: Node | undefined) => (n ? source.slice(n.start ?? 0, n.end ?? 0) : "");
+  let child = node;
+  for (let i = stack.length - 1; i >= 0; i--) {
+    const p = stack[i] as Node;
+    if (p.type === "ObjectProperty" && p.value === child && messageKeys.test(String(sub(p, "key")?.name ?? sub(p, "key")?.value))) return true;
+    if ((p.type === "CallExpression" || p.type === "OptionalCallExpression") && p.callee !== child) {
+      const callee = sub(p, "callee");
+      const name = callee?.type === "Identifier" ? String(callee.name) : String(sub(callee ?? p, "property")?.name ?? "");
+      if (screenCalls.test(name)) return true;
+      if (matchers.test(name) && file.startsWith("apps/api/") && /\bexpect\([\s\S]*\b(message|error)\b/.test(text(callee))) return true;
+    }
+    child = p;
+  }
+  return false;
+}
+
+// Literals in a test file equal to a fixed catalog string, regexes too (`/^cancel$/i` types out "Cancel"). Two or more
+// words count anywhere; one word counts where the test reads it as shown text, unless the test also writes that word
+// itself, outside any read: then it reads back its own fixture (a SegmentedControl given "On" and "Off"). Text passed
+// into a catalog function is the caller's data (`removeChip("Stage")` names a field), never a hit.
 function testLiterals(file: string, source: string, catalog: Set<string>): Hit[] {
   const lower = new Map([...catalog].map((s) => [s.toLowerCase(), s]));
-  const hits: Hit[] = [];
-  walkAll(parseFile(file, source), (node) => {
+  const found: (Hit & { counts: boolean })[] = [];
+  const written = new Set<string>();
+  const note = (text: string, node: Node, stack: Node[]) => {
+    const call = stack.at(-1);
+    if (call?.type === "CallExpression" && call.callee !== node && /^copy\./.test(source.slice(sub(call, "callee")?.start ?? 0, sub(call, "callee")?.end ?? 0))) return;
+    const words = /\S\s+\S/.test(text.trim());
+    const reads = !words && readsText(file, source, node, stack);
+    if (!words && !reads) written.add(text);
+    found.push({ file, line: node.loc?.start.line ?? 0, kind: "test", text, counts: words || reads });
+  };
+  walkAll(parseFile(file, source), (node, stack) => {
     let value: string | undefined;
     if (node.type === "StringLiteral") value = String(node.value);
     else if (node.type === "JSXText") value = clean(String(node.value));
@@ -395,13 +434,13 @@ function testLiterals(file: string, source: string, catalog: Set<string>): Hit[]
         .replace(/^\^|\$$/g, "")
         .replace(/\\(.)/g, "$1");
       const match = String(node.flags).includes("i") ? lower.get(pattern.toLowerCase()) : catalog.has(pattern) ? pattern : undefined;
-      if (match) hits.push({ file, line: node.loc?.start.line ?? 0, kind: "test", text: match });
+      if (match) note(match, node, stack);
       return false;
     }
-    if (value !== undefined && catalog.has(value)) hits.push({ file, line: node.loc?.start.line ?? 0, kind: "test", text: value });
+    if (value !== undefined && catalog.has(value)) note(value, node, stack);
     return true;
   });
-  return hits;
+  return found.filter((hit) => hit.counts && !written.has(hit.text)).map(({ counts: _, ...hit }) => hit);
 }
 
 // The catalog's mechanical style rules, on every literal in a catalog source file.
@@ -432,13 +471,33 @@ const allFiles = roots.flatMap((dir) =>
     .filter((name) => /\.tsx?$/.test(name))
     .map((name) => `${dir}/${name}`),
 );
-const format = (hits: Hit[]) => hits.map((hit) => `${hit.file}:${hit.line}\t${hit.kind}\t${hit.text}`).join("\n");
 const isStrict = (setting: boolean | string[], file: string) => setting === true || (Array.isArray(setting) && setting.some((prefix) => file.startsWith(prefix)));
 
-// Prints every hit, then fails on the strict ones.
+// Each fixed catalog string with the first key that holds it, to name in a failure.
+function catalogKeys(): Map<string, string> {
+  const out = new Map<string, string>();
+  const collect = (value: unknown, path: string) => {
+    if (typeof value === "string") {
+      if (!out.has(value)) out.set(value, path);
+    } else if (typeof value === "object" && value !== null) for (const [key, v] of Object.entries(value)) collect(v, `${path}.${key}`);
+  };
+  const { starter: _, ...rest } = copy;
+  collect(rest, "copy");
+  return out;
+}
+
+// Report mode prints a count; a strict check fails with each of its hits once, at most 40 of them.
 function judge(check: keyof typeof strict, title: string, hits: Hit[]) {
-  if (hits.length > 0) console.log(`${title}: ${hits.length}\n${format(hits)}`);
-  expect(format(hits.filter((hit) => isStrict(strict[check], hit.file)))).toBe("");
+  const failing = hits.filter((hit) => isStrict(strict[check], hit.file));
+  if (hits.length > failing.length) console.log(`${title}: ${hits.length - failing.length} (report only)`);
+  if (failing.length === 0) return;
+  const keys = catalogKeys();
+  const lines = failing.slice(0, 40).map((hit) => {
+    const key = keys.get(hit.text);
+    return `${hit.file}:${hit.line}  ${JSON.stringify(hit.text)}  -> ${key ?? (hit.kind === "test" ? "use the key" : `move to the catalog (${hit.kind})`)}`;
+  });
+  if (failing.length > 40) lines.push(`and ${failing.length - 40} more`);
+  throw new Error(`${title}: ${failing.length}\n${lines.join("\n")}`);
 }
 
 describe("the scan finds", () => {
@@ -476,6 +535,17 @@ describe("the scan finds", () => {
     const source = `screen.getByRole("button", { name: "Cancel" }); screen.getByText(/^more actions$/i); render(<p>Acme</p>);`;
     expect(testLiterals("apps/web/src/x/A.test.tsx", source, fixedCopy()).map((hit) => hit.text)).toEqual(["Cancel", "More Actions"]);
   });
+  test("a test literal of two words, or of one word read off the screen or a server message", () => {
+    const catalog = new Set(["Name", "Red", "Delete", "Not found.", "Title taken."]);
+    const web = `const field = { label: "Name" }; expect(screen.getByText("Not found.")).toBeVisible();
+      await user.click(within(row).getByRole("button", { name: "Delete" })); expect(cell).toHaveTextContent("Red");`;
+    expect(testLiterals("apps/web/src/x/A.test.tsx", web, catalog).map((hit) => hit.text)).toEqual(["Not found.", "Delete", "Red"]);
+    const api = `expect(response.json().message).toBe("Delete"); expect(response.json()).toEqual({ message: "Name" }); seed({ label: "Red" });`;
+    expect(testLiterals("apps/api/src/x/routes.test.ts", api, catalog).map((hit) => hit.text)).toEqual(["Delete", "Name"]);
+    const fixture = `render(<Segmented options={["Red", "Delete"]} />); screen.getByRole("radio", { name: "Red" }); screen.getByText("Delete");`;
+    expect(testLiterals("apps/web/src/x/B.test.tsx", fixture, catalog)).toEqual([]);
+    expect(testLiterals("apps/web/src/x/C.test.tsx", `screen.getByRole("button", { name: copy.lists.removeChip("Name") });`, catalog)).toEqual([]);
+  });
   test("catalog text that breaks a style rule", () => {
     const source = `export const x = { a: "Don't do that.", b: "Saving...", c: \`We saved \${name}.\`, d: "Saved.", e: "Saved!" };`;
     expect(catalogStyle(`${catalogDir}x.ts`, source).map((hit) => hit.kind)).toEqual(["straight quote", "three dots", "banned word", "banned mark"]);
@@ -487,13 +557,14 @@ describe("text lives in the catalog", () => {
     const files = [...allFiles.filter((file) => !notSource.test(file) && !skipDir.test(file)), ...extraFiles];
     const hits = files
       .flatMap((file) => scan(file, read(file)))
-      .filter((hit) => !allowed.some((entry) => entry.file === hit.file && entry.text === hit.text));
+      .filter((hit) => !isAllowed(hit));
     judge("hardCoded", "Text outside the catalog", hits);
   });
 
   test("no test types out catalog text", { timeout: 60_000 }, () => {
     const catalog = fixedCopy();
-    const hits = allFiles.filter((file) => /\.test\.tsx?$/.test(file) && !skipDir.test(file)).flatMap((file) => testLiterals(file, read(file), catalog));
+    const hits = allFiles.filter((file) => /\.test\.tsx?$/.test(file) && !skipDir.test(file)).flatMap((file) => testLiterals(file, read(file), catalog))
+      .filter((hit) => !isAllowed(hit));
     judge("testLiterals", "Tests that type out catalog text (use the key)", hits);
   });
 
