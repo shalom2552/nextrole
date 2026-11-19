@@ -3,8 +3,12 @@ import { terms } from "./terms.js";
 
 const { color, pipeline, stage } = terms;
 
+const appName = "NextRole";
+
 export const app = {
-  appName: "NextRole",
+  appName,
+  // The browser tab: the page's own words first, then the app's name, "Acme - Organizations - NextRole".
+  tabTitle: (parts: readonly string[]) => [...parts, appName].join(" - "),
 
   nav: {
     workspace: "Workspace",
@@ -38,7 +42,7 @@ export const app = {
     pageTitle: "Something Went Wrong",
   },
 
-  undo: { error: "Couldn’t undo.", button: common.undo },
+  undo: { error: "Couldn’t undo.", redoError: "Couldn’t redo.", button: common.undo },
 
   settings: {
     title: "Settings",

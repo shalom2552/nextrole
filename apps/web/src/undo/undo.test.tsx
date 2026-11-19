@@ -253,7 +253,8 @@ test("a failed write's toast says what failed, then why: the api's reason, check
 test.each([
   ["a refused undo shows the api's toast alone", 409, copy.changes.undo.nothingToUndoError, copy.changes.undo.nothingToUndoError],
   ["an undo that got no answer says it couldn't undo, then why", 503, copy.server.busyError, `${copy.app.undo.error} ${copy.server.busyError}`],
-])("%s", async (_name, status, message, toastText) => {
+  ["a redo that got no answer says it couldn't redo, then why", 503, copy.server.busyError, `${copy.app.undo.redoError} ${copy.server.busyError}`, true],
+])("%s", async (_name, status, message, toastText, shiftKey = false) => {
   const shown = vi.spyOn(toast, "error");
   vi.stubGlobal(
     "fetch",
@@ -265,7 +266,7 @@ test.each([
     </QueryClientProvider>,
   );
 
-  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true, shiftKey });
 
   await vi.waitFor(() => expect(shown).toHaveBeenCalledWith(toastText));
 });

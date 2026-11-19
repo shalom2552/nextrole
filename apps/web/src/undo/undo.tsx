@@ -116,8 +116,10 @@ function useUndo() {
       await refetchAfterMove(queryClient);
     },
     // The api's refusal of an undo is a whole toast already ("Can’t undo: <label>. <reason>", "Nothing to undo.").
-    onError: (error) => {
-      if (!(error instanceof ApiError && error.status >= 400 && error.status < 500)) return showErrorToast(error, copy.app.undo.error);
+    onError: (error, target) => {
+      if (!(error instanceof ApiError && error.status >= 400 && error.status < 500)) {
+        return showErrorToast(error, target.kind === "redo" ? copy.app.undo.redoError : copy.app.undo.error);
+      }
       placeOnMainPanel();
       toast.error(error.message);
     },
