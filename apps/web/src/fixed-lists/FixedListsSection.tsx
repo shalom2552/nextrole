@@ -1,4 +1,4 @@
-import { type FixedList, fixedLists } from "@nextrole/shared";
+import { copy, type FixedList, fixedLists } from "@nextrole/shared";
 import { PageSection } from "../components/Page";
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
@@ -6,7 +6,7 @@ import { OptionBadge } from "../option-lists/OptionBadge";
 
 export function FixedListsSection({ lists = fixedLists }: { lists?: readonly FixedList[] }) {
   return (
-    <PageSection id="built-in" title="Built-in" description="The app's logic reads these, so they can't be edited.">
+    <PageSection id="built-in" title={copy.optionLists.builtIn.title} description={copy.optionLists.builtIn.description}>
       <RowGroup>
         {lists.map((list) => (
           <SettingRow key={list.slug} label={list.title} description={list.why} layout="under-on-phone">

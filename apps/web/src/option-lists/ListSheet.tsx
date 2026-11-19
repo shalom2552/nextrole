@@ -1,4 +1,4 @@
-import { entityTypes, isBuiltInList, type OptionListRef } from "@nextrole/shared";
+import { copy, entityTypes, isBuiltInList, type OptionListRef } from "@nextrole/shared";
 import { LockIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -38,10 +38,10 @@ export function ListSheet({ listRef, onClose }: ListSheetProps) {
       routed
       open={listRef !== null}
       onOpenChange={(open) => !open && onClose()}
-      title={definition.title || "List"}
+      title={definition.title || copy.optionLists.sheet.fallbackTitle}
       heading={current && !builtIn ? <ListTitleField listRef={current} /> : undefined}
       autoFocus={false}
-      titleIcon={builtIn ? <IconMark label="Built-in list" icon={LockIcon} /> : undefined}
+      titleIcon={builtIn ? <IconMark label={copy.optionLists.sheet.builtInLabel} icon={LockIcon} /> : undefined}
     >
       {current && <ListSheetView listRef={current} onClose={onClose} />}
     </ResponsiveDialog>
@@ -70,7 +70,7 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
   const footer = !builtIn && (
     <Button variant="destructive" disabled={remove.isPending} onClick={() => void erase()}>
       <Trash2Icon data-icon="inline-start" />
-      Delete list
+      {copy.optionLists.sheet.deleteButton}
     </Button>
   );
 
@@ -79,19 +79,19 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
       <div className="flex flex-col gap-cards">
         {definition.hint && <SectionDescription>{definition.hint}</SectionDescription>}
         <OptionsGroup draft={draft} />
-        <RowGroup title="Used by">
+        <RowGroup title={copy.optionLists.sheet.usedByTitle}>
           <Loaded
             query={custom}
-            title="Couldn't load fields"
+            title={copy.optionLists.sheet.fieldsLoadError}
             inline
             className="px-card py-option-row-y"
-            loading={<Skeleton role="status" aria-label="Loading" className="mx-card my-option-row-y h-loading-row" />}
+            loading={<Skeleton role="status" aria-label={copy.common.loadingLabel} className="mx-card my-option-row-y h-loading-row" />}
           >
             {() =>
               users && users.length > 0 ? (
                 <LinkRows rows={users.map((user) => ({ key: `${user.group}/${user.label}`, to: user.to, label: user.label, note: user.group }))} />
               ) : (
-                <CardRow className="text-body text-muted-foreground">Not used by any field.</CardRow>
+                <CardRow className="text-body text-muted-foreground">{copy.optionLists.sheet.unused}</CardRow>
               )
             }
           </Loaded>

@@ -1,4 +1,4 @@
-import { applicationType, count as countOf, stageCategories, stagesList } from "@nextrole/shared";
+import { applicationType, copy, count as countOf, list, stageCategories, stagesList } from "@nextrole/shared";
 import { useMemo } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { loadFailure } from "../api/query-client";
@@ -9,7 +9,10 @@ import { entityIcon } from "../entities/look";
 import { OptionListEditor } from "./OptionListEditor";
 import type { OptionReadout } from "./OptionListRows";
 
-const categories = new Intl.ListFormat("en-US", { type: "disjunction" }).format(stageCategories.values.map((category) => category.label.toLowerCase()));
+const categories = list(
+  stageCategories.values.map((category) => category.label.toLowerCase()),
+  "or",
+);
 
 const { labels } = applicationType;
 
@@ -46,10 +49,10 @@ export function StagesSection() {
   };
 
   return (
-    <PageSection id="stages" title="Stages" description={`An Application's steps, in order. The category is what the pipeline counts a Stage as: ${categories}.`}>
-      <OptionListEditor definition={stagesList} readout={readout} addLabel="Add Stage">
+    <PageSection id="stages" title={copy.optionLists.stages.title} description={copy.optionLists.stages.description(categories)}>
+      <OptionListEditor definition={stagesList} readout={readout} addLabel={copy.optionLists.stages.addLabel}>
         {failure && (
-          <LoadError inline title={`Couldn't load ${labels.sentence.many}`} error={failure} onRetry={() => void applications.refetch()} className="px-card pb-option-add-y" />
+          <LoadError inline title={copy.common.loadError(labels.sentence.many)} error={failure} onRetry={() => void applications.refetch()} className="px-card pb-option-add-y" />
         )}
       </OptionListEditor>
     </PageSection>

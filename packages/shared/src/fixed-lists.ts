@@ -1,3 +1,7 @@
+import { optionLists } from "./copy/option-lists.js";
+
+const { fixed } = optionLists;
+
 export interface FixedValue<V extends string = string> {
   value: V;
   label: string;
@@ -16,45 +20,45 @@ export function defineFixedList<const V extends string>(list: FixedList<V>): Fix
 
 export const stageCategories = defineFixedList({
   slug: "stage-categories",
-  title: "Stage categories",
-  why: "Every Stage has one. The pipeline reads the category, not the Stage's name.",
+  title: fixed.stageCategories.title,
+  why: fixed.stageCategories.why,
   values: [
-    { value: "open", label: "Open" },
-    { value: "active", label: "Active" },
-    { value: "won", label: "Won" },
-    { value: "lost", label: "Lost" },
+    { value: "open", label: fixed.stageCategories.open },
+    { value: "active", label: fixed.stageCategories.active },
+    { value: "won", label: fixed.stageCategories.won },
+    { value: "lost", label: fixed.stageCategories.lost },
   ],
 });
 
 export const interactionKinds = defineFixedList({
   slug: "interaction-kinds",
-  title: "Interaction kinds",
-  why: "What an interaction was; follow-ups and stats count them by kind.",
+  title: fixed.interactionKinds.title,
+  why: fixed.interactionKinds.why,
   values: [
-    { value: "message", label: "Message" },
-    { value: "call", label: "Call" },
-    { value: "meeting", label: "Meeting" },
+    { value: "message", label: fixed.interactionKinds.message },
+    { value: "call", label: fixed.interactionKinds.call },
+    { value: "meeting", label: fixed.interactionKinds.meeting },
   ],
 });
 
 export const interactionDirections = defineFixedList({
   slug: "interaction-directions",
-  title: "Interaction directions",
-  why: "Who started an interaction; a reply is an incoming message.",
+  title: fixed.interactionDirections.title,
+  why: fixed.interactionDirections.why,
   values: [
-    { value: "outgoing", label: "Outgoing" },
-    { value: "incoming", label: "Incoming" },
+    { value: "outgoing", label: fixed.interactionDirections.outgoing },
+    { value: "incoming", label: fixed.interactionDirections.incoming },
   ],
 });
 
 // The first is the period a new salary starts with.
 export const salaryPeriods = defineFixedList({
   slug: "salary-periods",
-  title: "Salary periods",
-  why: "A salary is an amount per one of these; sorting and filtering compare its yearly value.",
+  title: fixed.salaryPeriods.title,
+  why: fixed.salaryPeriods.why,
   values: [
-    { value: "year", label: "Per year" },
-    { value: "month", label: "Per month" },
+    { value: "year", label: fixed.salaryPeriods.year },
+    { value: "month", label: fixed.salaryPeriods.month },
   ],
 });
 

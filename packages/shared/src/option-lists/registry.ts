@@ -1,3 +1,4 @@
+import { optionLists as copy } from "../copy/option-lists.js";
 import { terms } from "../copy/terms.js";
 import { type StageCategory, stageCategories } from "../fixed-lists.js";
 import { defineSettings } from "../settings/settings.js";
@@ -15,7 +16,7 @@ export const paletteList = defineOptionList({
 export const organizationKindsList = defineOptionList({
   slug: "organization-kinds",
   title: terms.organizationKind.title.many,
-  hint: "Employers, agencies, communities, courses.",
+  hint: copy.hints.organizationKinds,
   labels: terms.organizationKind,
   color: "palette",
   owner: "organizations",
@@ -25,7 +26,7 @@ export const organizationKindsList = defineOptionList({
 export const contactKindsList = defineOptionList({
   slug: "contact-kinds",
   title: terms.contactKind.title.many,
-  hint: "Recruiters, hiring managers, friends.",
+  hint: copy.hints.contactKinds,
   labels: terms.contactKind,
   color: "palette",
   owner: "contacts",
@@ -35,7 +36,7 @@ export const contactKindsList = defineOptionList({
 export const locationsList = defineOptionList({
   slug: "locations",
   title: terms.location.title.many,
-  hint: "Cities, countries, or remote.",
+  hint: copy.hints.locations,
   labels: terms.location,
   color: "palette",
   extras: {},
@@ -44,7 +45,7 @@ export const locationsList = defineOptionList({
 export const rolesList = defineOptionList({
   slug: "roles",
   title: terms.role.title.many,
-  hint: "What a Contact does at an Organization, or the job an Application is for.",
+  hint: copy.hints.roles,
   labels: terms.role,
   color: "palette",
   extras: {},
@@ -63,13 +64,13 @@ export const stagesList = defineOptionList({
   colored: true,
   ownSection: true,
   initial: (options) => options.find(isOpen),
-  rule: (options) => (options.some(isOpen) ? null : "Keep at least one open stage."),
+  rule: (options) => (options.some(isOpen) ? null : copy.stages.rule),
   pickerGroups: "category",
   extras: defineSettings({
     category: {
       kind: "select",
-      label: "Category",
-      description: "What the pipeline counts this stage as.",
+      label: copy.stages.categoryLabel,
+      description: copy.stages.categoryDescription,
       options: stageCategories.values,
       default: "active",
     },
@@ -79,7 +80,7 @@ export const stagesList = defineOptionList({
 export const hiringRolesList = defineOptionList({
   slug: "hiring-roles",
   title: terms.hiringRole.title.many,
-  hint: "What a Contact does in an Application.",
+  hint: copy.hints.hiringRoles,
   labels: terms.hiringRole,
   color: "palette",
   owner: "applications",

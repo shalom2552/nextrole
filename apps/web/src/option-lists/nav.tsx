@@ -1,6 +1,6 @@
 import { SlidersHorizontalIcon } from "lucide-react";
 import type { NavItem, PageRoute } from "../shell/nav";
-import { type EntityType, entityTypes } from "@nextrole/shared";
+import { copy, type EntityType, entityTypes } from "@nextrole/shared";
 import { FieldsPage, type FieldsSection, fieldsSections, TypeFieldsPage } from "./FieldsPage";
 import { fieldsBasePath, fieldsPagePath, fieldsSectionPath, listsSlug } from "./paths";
 
@@ -12,6 +12,6 @@ const typePage = (type: EntityType): PageRoute => ({ path: `${fieldsPagePath(typ
 const [firstType, ...otherTypes] = entityTypes;
 
 export const fieldsNavItem: NavItem = {
-  path: fieldsBasePath, label: "Fields & lists",
+  path: fieldsBasePath, label: copy.optionLists.page.title,
   icon: SlidersHorizontalIcon, pages: [typePage(firstType), ...otherTypes.map(typePage), ...fieldsSections.map(sectionPage)],
 };
