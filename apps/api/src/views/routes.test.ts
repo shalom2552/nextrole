@@ -1,4 +1,4 @@
-import { contactType, copy, defaultListState, listStateLimits, organizationType, viewNameLimit, viewNameTaken, viewNameTakenAtField } from "@nextrole/shared";
+import { contactType, copy, defaultListState, listStateLimits, organizationType, viewNameLimit, viewNameTaken } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { customFieldDefinitions } from "../custom-fields/table.js";
 import { journaledTables } from "../db/journaled-tables.js";
@@ -176,7 +176,7 @@ test("undoing a rename after another view took the old name is refused with why"
 test("creates of one name at once make one view; the rest are refused at the name", async () => {
   const answers = await Promise.all(Array.from({ length: 5 }, () => create("Same")));
   expect(answers.map(({ statusCode }) => statusCode).toSorted()).toEqual([200, 409, 409, 409, 409]);
-  for (const answer of answers.filter(({ statusCode }) => statusCode === 409)) expect(answer.json().errors).toEqual({ name: viewNameTakenAtField });
+  for (const answer of answers.filter(({ statusCode }) => statusCode === 409)) expect(answer.json().errors).toEqual({ name: viewNameTaken });
   expect(await list()).toHaveLength(1);
 });
 

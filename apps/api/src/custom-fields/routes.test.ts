@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { copy } from "@nextrole/shared";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
@@ -76,6 +77,12 @@ test("create is refused with errors by key", async () => {
   expect(response.statusCode).toBe(400);
   expect(response.json().errors.label).toBeTruthy();
   expect((await inject("POST", "/api/custom-fields", { entityType: "nope", label: "A", kind: "text" })).statusCode).toBe(400);
+});
+
+test("a field made with a list that does not exist is refused at the list", async () => {
+  const response = await inject("POST", "/api/custom-fields", { entityType: "organizations", label: "Mode", kind: "list", list: randomUUID() });
+  expect(response.statusCode).toBe(400);
+  expect(response.json()).toEqual({ message: copy.server.fields.pickListError, errors: { list: copy.server.fields.pickListError } });
 });
 
 test("GET lists all fields or one type's, with filled counts", async () => {

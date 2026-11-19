@@ -37,8 +37,8 @@ export const server = {
     nameTakenError: fields.errors.nameTaken,
     timeZoneError: "Unknown time zone.",
     lostError: `The ${value.sentence.many} to clear must be the list the preview returned.`,
-    // A picked list was deleted since the page loaded.
-    pickListError: `The chosen ${list.sentence.one} was deleted. ${reloadAndRetry}`,
+    // A picked list that is not there: deleted since the page loaded, or never made.
+    pickListError: `The chosen ${list.sentence.one} doesn’t exist. ${reloadAndRetry}`,
     notFoundError: `${field.title.one} not found.`,
     orderError: `The ${field.sentence.one} order must be a list of ${field.sentence.one} IDs.`,
     goneError: `This ${field.sentence.one} was deleted. ${reloadPage}`,
