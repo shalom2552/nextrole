@@ -68,6 +68,7 @@ test("a mention names an Application by its Organization with its role under it,
 });
 
 test("a record a relation field names lists the record holding it with the field's label, once even when also mentioned, until the value goes", async () => {
+  await request("POST", "/api/custom-fields", { entityType: "applications", label: "Agency", kind: "relation", target: "organizations", several: false });
   const fields: CustomFieldDefinition[] = (await request("GET", "/api/custom-fields?entityType=applications")).json();
   const field = (label: string) => fields.find((definition) => definition.label === label)?.id as string;
   const acme = await create("organizations", { name: "Acme" });
@@ -77,13 +78,13 @@ test("a record a relation field names lists the record holding it with the field
     organization: acme.id,
     role: await optionNamed(testApp, "roles", "Engineer"),
     [field("Referred by")]: dana.id,
-    [field("Referring organization")]: harbor.id,
+    [field("Agency")]: harbor.id,
     notes: notes(harbor),
   });
   const row = { type: "applications", id: application.id, title: "Acme", subtitle: "Engineer" };
 
   expect(await mentionedBy(dana.id)).toEqual([{ ...row, via: ["Referred by"] }]);
-  expect(await mentionedBy(harbor.id)).toEqual([{ ...row, via: ["Referring organization"] }]);
+  expect(await mentionedBy(harbor.id)).toEqual([{ ...row, via: ["Agency"] }]);
 
   await request("PATCH", `/api/entities/applications/${application.id}`, { [field("Referred by")]: null });
   expect(await mentionedBy(dana.id)).toEqual([]);

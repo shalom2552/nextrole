@@ -365,6 +365,13 @@
       "when": 1795089645235,
       "tag": "0051_application_role_undo_journal",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1795092648303,
+      "tag": "0052_application_referring_organization_dropped",
+      "breakpoints": true
     }
   ]
 }

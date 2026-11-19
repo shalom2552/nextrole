@@ -71,7 +71,6 @@ test("the move copies each Application's values into its custom fields and point
       [ids.Salary]: { amount: 120000, period: "year" },
       [ids.Source]: referral,
       [ids["Referred by"]]: dana,
-      [ids["Referring organization"]]: acme,
       [ids.Posting]: "https://acme.example.com/jobs/1",
     });
     expect(await custom(bare)).toEqual({});
@@ -118,6 +117,31 @@ test("the move stops with a message naming what to rename when a name it needs i
   await beforeTheMove(async (one, _client, migrate) => {
     await one(`INSERT INTO user_lists (title) VALUES ('WORK MODES')`);
     await expect(migrate()).rejects.toMatchObject({ cause: { message: expect.stringMatching(/list "WORK MODES"/) } });
+  });
+});
+
+test("Referring organization leaves the Application fields with its values and its install record; one the user renamed stays", async () => {
+  await migratedBefore("0052", async (one, client, migrate) => {
+    const referring = (await one(`SELECT id FROM custom_field_definitions WHERE entity_type = 'applications' AND label = 'Referring organization'`)).id;
+    const kept = (
+      await one(`INSERT INTO custom_field_definitions (entity_type, label, position, kind, settings) VALUES ('applications', 'Agency', 99, 'relation', $1) RETURNING id`, [
+        JSON.stringify({ target: "organizations", several: false }),
+      ])
+    ).id;
+    const acme = (await one(`INSERT INTO organizations (name) VALUES ('Acme') RETURNING id`)).id;
+    const stage = (await one(`SELECT id FROM stages ORDER BY position LIMIT 1`)).id;
+    const application = (
+      await one(`INSERT INTO applications (organization_id, stage_id, custom) VALUES ($1, $2, $3) RETURNING id`, [acme, stage, JSON.stringify({ [referring]: acme, [kept]: acme })])
+    ).id;
+
+    await migrate();
+
+    const labels = (await client.query(`SELECT label FROM custom_field_definitions WHERE entity_type = 'applications'`)).rows.map((row) => row.label);
+    expect(labels).not.toContain("Referring organization");
+    expect(labels).toContain("Agency");
+    expect((await one(`SELECT custom FROM applications WHERE id = $1`, [application])).custom).toEqual({ [kept]: acme });
+    const installed = (await client.query(`SELECT key FROM installed_starter_fields WHERE entity_type = 'applications'`)).rows.map((row) => row.key);
+    expect(installed).not.toContain("referringOrganization");
   });
 });
 

@@ -200,3 +200,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - decisions D1: an Application's Role picks from the shared Roles list, no Job title field (user). glossary: Role; Merge quick Stage changes folded into Stage history.
 - ui: panels beside a main column scroll on their own (user), Skip to content, centered main column on wide windows (coordinator, open to overrule), facts order and gap (user), `useRecordIdentity` naming, option delete counts records and links. ui-catalog: fact and panel tokens, `page-scroller`, `useRecordIdentity`, `suggest.tsx` gone.
 - gotchas: Drizzle runs by `when` only, option name cap in migrations (two tiptap bullets merged). docs/agents/development.md: naming through `useRecordIdentity` and `Subtitles`, seed Roles. index Open: delete menu width, mixed Roles list.
+
+## [2026-11-19] work | Starter fields reworked
+- decisions D68: the starter set the user chose (core in the table, extras off it, Selects for recurring values, Referring organization dropped). glossary: Role, Source.
+- index Open: #90 questions trimmed (How we met and dropped Last talked settle two), fields in the main column floated. docs/agents/development.md: the 0052 drop, test database lists.

@@ -44,8 +44,6 @@ const pick = (map: Map<string, string>, name: string): string => {
 
 const organizationKindNames = ["Employer", "Agency", "Startup", "Community", "Course"];
 const locationNames = ["New York", "Toronto", "Amsterdam", "Berlin", "London", "Remote"];
-const seniorityNames = ["Junior", "Mid", "Senior", "Staff", "Principal", "Director"];
-const skillNames = ["TypeScript", "Python", "Go", "Rust", "SQL", "Kubernetes", "Design systems", "Data science", "Hiring", "Mentoring"];
 const contactKindNames =["Friend", "Recruiter", "HR", "Engineer", "Hiring manager"];
 const roleNames = ["Recruiter", "Engineer", "Hiring manager", "Founder", "Team lead"];
 
@@ -106,28 +104,27 @@ const applications: [
   workMode: string | null,
   salary: [amount: number, period: SalaryPeriod] | null,
   source?: string,
-  referrer?: number | null,
-  referringOrganization?: number,
+  referrer?: number,
 ][] = [
-  [0, "Software development", "Interviewing", "New York", "Hybrid", [165000, "year"], "Referral", 1, 3],
+  [0, "Software development", "Interviewing", "New York", "Hybrid", [165000, "year"], "Referral", 1],
   [1, "Software development", "Offer", "Toronto", "Remote", [210000, "year"], "LinkedIn"],
   [1, "Platform engineering", "Applied", "Toronto", "Onsite", null, "Direct"],
   [2, "Data engineering", "Screening", "Amsterdam", "Hybrid", [6800, "month"], "Agency"],
   [4, "Platform engineering", "Rejected", "Berlin", "Onsite", [7200, "month"], "LinkedIn"],
-  [5, "Software development", "Wishlist", "Remote", "Remote", null, "Referral", 4, 8],
+  [5, "Software development", "Wishlist", "Remote", "Remote", null, "Referral", 4],
   [6, "Embedded development", "Applied", "New York", "Onsite", [150000, "year"], "Academy"],
   [7, "Software development", "Accepted", "Remote", "Remote", [175000, "year"], "Meetup"],
   [11, "AI integration", "Interviewing", "New York", "Hybrid", [14000, "month"], "Referral", 2],
   [11, null, "Wishlist", null, null, null],
   [12, "Software development", "Ghosted", "Toronto", "Hybrid", null, "LinkedIn"],
   [13, "Platform engineering", "Withdrawn", "Berlin", "Remote", [95000, "year"], "Direct"],
-  [0, "AI integration", "Declined", "New York", "Onsite", [190000, "year"], "Referral", null, 5],
+  [0, "AI integration", "Declined", "New York", "Onsite", [190000, "year"], "Referral"],
   [2, "AI integration", "Wishlist", "Amsterdam", null, null, "Agency"],
   [4, "AI integration", "Screening", "Berlin", "Remote", [5900, "month"], "LinkedIn"],
   [6, "Software development", "Rejected", null, "Onsite", null],
-  [7, "Platform engineering", "Applied", "Remote", "Remote", [160000, "year"], "Referral", 9, 2],
+  [7, "Platform engineering", "Applied", "Remote", "Remote", [160000, "year"], "Referral", 9],
   [12, "AI integration", "Offer", "Toronto", "Hybrid", [11500, "month"], "Direct"],
-  [13, "Data engineering", "Interviewing", "Berlin", "Hybrid", [120000, "year"], "Referral", null, 8],
+  [13, "Data engineering", "Interviewing", "Berlin", "Hybrid", [120000, "year"], "Referral"],
   [5, "Developer tooling and internal platform engineering for large distributed teams", "Applied", "London", "Remote", [8000, "month"]],
 ];
 
@@ -170,14 +167,7 @@ async function main() {
   const appStarter = await starter("applications");
   const listOptions = async (list: string) => [...(await optionIds(list, [])).values()];
 
-  // Lists the user would make: only the core lists are built in.
-  const userList = async (title: string, names: readonly string[]) => {
-    const { id } = await written<Record_>("POST", "/api/option-lists", { title });
-    return { id, options: await optionIds(id, names) };
-  };
-  const seniority = await userList("Seniority", seniorityNames);
-
-  // The seed's own fields, beside the starter ones, to stress the UI with every kind.
+  // The seed's own fields, beside the starter ones, so every kind has a field to show.
   const field = (entityType: string, definition: Json) =>
     written<Record_ & { list?: string }>("POST", "/api/custom-fields", { entityType, ...definition });
 
@@ -187,40 +177,33 @@ async function main() {
     website: orgStarter.field("Website"),
     linkedin: orgStarter.field("LinkedIn"),
     careers: orgStarter.field("Careers page"),
-    hiring: orgStarter.field("Hiring now"),
-    summary: await field("organizations", { label: "Summary", kind: "longText" }),
+    interest: orgStarter.list("Interest"),
+    glassdoor: orgStarter.field("Glassdoor"),
+    techStack: orgStarter.list("Tech stack"),
+    ticker: await field("organizations", { label: "Stock ticker", kind: "text" }),
     hr: await field("organizations", { label: "HR email", kind: "email" }),
     switchboard: await field("organizations", { label: "Switchboard", kind: "phone" }),
-    founded: await field("organizations", { label: "Founded", kind: "date", time: false }),
     offices: await field("organizations", { label: "Other offices", kind: "list", list: "locations", several: true }),
-    headcount: await field("organizations", { label: "Headcount", kind: "number", min: 1, max: null }),
-    ticker: await field("organizations", { label: "Stock ticker", kind: "text" }),
     parent: await field("organizations", { label: "Parent company", kind: "relation", target: "organizations", several: false }),
     keyContacts: await field("organizations", { label: "Key contacts", kind: "relation", target: "contacts", several: true, showInTable: true }),
   };
   const industries = await listOptions(orgFields.industry.list);
   const sizes = await listOptions(orgFields.size.list);
+  const priorities = await optionIds(orgFields.interest.list, []);
+  const priorityNames = ["High", "Medium", "Low"];
+  const techs = await listOptions(orgFields.techStack.list);
   const contactFields = {
-    title: contactStarter.field("Job title"),
-    location: contactStarter.field("Location"),
+    role: contactStarter.list("Role"),
     linkedin: contactStarter.field("LinkedIn"),
+    location: contactStarter.field("Location"),
     website: contactStarter.field("Website"),
-    lastTalked: contactStarter.field("Last talked"),
-    warm: contactStarter.field("Warm intro"),
-    birthday: await field("contacts", { label: "Birthday", kind: "date", time: false }),
+    howWeMet: contactStarter.list("How we met"),
+    introducedBy: contactStarter.field("Introduced by"),
     rating: await field("contacts", { label: "Closeness", kind: "number", min: 1, max: 5 }),
-    blog: await field("contacts", { label: "Blog", kind: "url" }),
-    backup: await field("contacts", { label: "Backup email", kind: "email" }),
-    mobile: await field("contacts", { label: "Mobile", kind: "phone" }),
-    bio: await field("contacts", { label: "Bio", kind: "longText" }),
-    usualRole: await field("contacts", { label: "Usual role", kind: "list", list: "roles", several: false }),
-    cities: await field("contacts", { label: "Cities", kind: "list", list: "locations", several: true }),
-    seniority: await field("contacts", { label: "Seniority", kind: "list", list: seniority.id, several: false, showInTable: true }),
-    skills: await field("contacts", { label: "Skills", kind: "list", list: { new: "Skills" }, several: true }),
-    referredBy: await field("contacts", { label: "Referred by", kind: "relation", target: "contacts", several: false }),
-    companies: await field("contacts", { label: "Companies to ask about", kind: "relation", target: "organizations", several: true }),
+    wouldRefer: await field("contacts", { label: "Would refer me", kind: "checkbox" }),
+    coffeeChat: await field("contacts", { label: "Coffee chat", kind: "date", time: true }),
   };
-  const skills = await optionIds(contactFields.skills.list as string, skillNames);
+  const meetings = await listOptions(contactFields.howWeMet.list);
 
   const orgIds: string[] = [];
   for (const [index, [name, kind, location, slug]] of organizations.entries()) {
@@ -233,18 +216,15 @@ async function main() {
       [orgFields.website.id]: `https://www.${slug}.example.com`,
       [orgFields.linkedin.id]: `https://www.linkedin.com/company/${slug}-example`,
     };
-    if (index % 2 === 0) {
-      values[orgFields.hiring.id] = index % 4 === 0;
-      values[orgFields.careers.id] = `https://careers.${slug}.example.com`;
-    }
+    if (index % 2 === 0) values[orgFields.careers.id] = `https://careers.${slug}.example.com`;
+    if (index % 2 === 1) values[orgFields.glassdoor.id] = `https://www.glassdoor.com/Overview/Working-at-${slug}-example`;
+    if (index % 4 !== 3) values[orgFields.interest.id] = pick(priorities, priorityNames[index % 3] as string);
+    if (kind !== "Community" && kind !== "Course") values[orgFields.techStack.id] = techs.filter((_, tech) => (tech + index) % 5 === 0);
     if (index % 3 === 0) {
       values[orgFields.hr.id] = `hr@${slug}.example.com`;
       values[orgFields.switchboard.id] = `+1 212 555 01${String(index).padStart(2, "0")}`;
-      values[orgFields.founded.id] = `${2008 + index}-0${(index % 9) + 1}-15`;
-      values[orgFields.summary.id] = `${name} builds and sells products for small teams. Made-up company for testing.`;
       values[orgFields.offices.id] = [pick(locations, "Remote"), pick(locations, "London")];
     }
-    if (index % 4 !== 3) values[orgFields.headcount.id] = [8, 40, 150, 320, 900, 2400, 12000][index % 7];
     if (index % 5 === 1) values[orgFields.ticker.id] = slug.slice(0, 4).toUpperCase();
     orgIds.push((await written<Record_>("POST", "/api/entities/organizations", values)).id);
   }
@@ -260,23 +240,11 @@ async function main() {
       [contactFields.linkedin.id]: `https://www.linkedin.com/in/${handle.replace(".", "-")}-example`,
       ...(index % 5 === 2 && { [contactFields.website.id]: `https://${handle.replace(".", "")}.example.com` }),
     };
-    if (index % 2 === 0) {
-      values[contactFields.title.id] = ["Recruiter", "Engineering manager", "Senior engineer", "People partner"][index % 4];
-      values[contactFields.lastTalked.id] = `2026-10-${String(1 + index).padStart(2, "0")}T09:30:00.000Z`;
-      values[contactFields.warm.id] = index % 4 === 0;
-      values[contactFields.rating.id] = (index % 5) + 1;
-    }
-    if (index % 3 === 1) {
-      values[contactFields.birthday.id] = `199${index % 10}-0${(index % 9) + 1}-2${index % 9}`;
-      values[contactFields.backup.id] = `${handle}.alt@example.com`;
-      values[contactFields.mobile.id] = `+44 7700 900${String(100 + index).slice(-3)}`;
-      values[contactFields.blog.id] = `https://blog.${handle.replace(".", "")}.example.com`;
-      values[contactFields.usualRole.id] = pick(roles, roleNames[index % roleNames.length] as string);
-      values[contactFields.cities.id] = [...new Set([pick(locations, location), pick(locations, "Remote")])];
-      values[contactFields.bio.id] = `${name} works in tech and likes short emails. Made-up person for testing.`;
-    }
-    values[contactFields.seniority.id] = [...seniority.options.values()][(index * 7) % seniority.options.size];
-    if (index % 3 !== 2) values[contactFields.skills.id] = [...skills.values()].filter((_, skill) => (skill + index) % 4 === 0);
+    if (index % 4 !== 3) values[contactFields.role.id] = pick(roles, roleNames[index % roleNames.length] as string);
+    if (index % 3 !== 2) values[contactFields.howWeMet.id] = meetings[index % meetings.length];
+    if (index % 2 === 0) values[contactFields.rating.id] = (index % 5) + 1;
+    if (index % 3 === 0) values[contactFields.wouldRefer.id] = index % 2 === 0;
+    if (index % 4 === 1) values[contactFields.coffeeChat.id] = `2026-11-${10 + index}T15:00:00.000Z`;
     contactIds.push((await written<Record_>("POST", "/api/entities/contacts", values)).id);
   }
 
@@ -297,14 +265,9 @@ async function main() {
       [orgFields.keyContacts.id]: keyContacts.map((i) => contactIds[i]),
     });
   }
-  const contactLinks: [contact: number, referredBy: number | null, companies: number[]][] = [
-    [2, 5, [1, 13]], [6, 1, [0, 6]], [12, 5, [13]], [14, 8, [5, 9]], [17, 2, [1]], [19, null, [7, 11, 2]], [10, 14, []],
-  ];
-  for (const [contact, referredBy, companies] of contactLinks) {
-    await call("PATCH", `/api/entities/contacts/${contactIds[contact]}`, {
-      ...(referredBy !== null && { [contactFields.referredBy.id]: contactIds[referredBy] }),
-      [contactFields.companies.id]: companies.map((i) => orgIds[i]),
-    });
+  const introductions: [contact: number, introducedBy: number][] = [[2, 5], [6, 1], [12, 5], [14, 8], [17, 2], [10, 14]];
+  for (const [contact, introducedBy] of introductions) {
+    await call("PATCH", `/api/entities/contacts/${contactIds[contact]}`, { [contactFields.introducedBy.id]: contactIds[introducedBy] });
   }
 
   const stages = await optionIds("stages", []);
@@ -314,13 +277,19 @@ async function main() {
     salary: appStarter.field("Salary"),
     source: appStarter.list("Source"),
     referrer: appStarter.field("Referred by"),
-    referringOrganization: appStarter.field("Referring organization"),
     posting: appStarter.field("Posting"),
+    priority: appStarter.list("Priority"),
+    deadline: appStarter.field("Deadline"),
+    employmentType: appStarter.list("Employment type"),
+    level: appStarter.list("Level"),
+    questions: await field("applications", { label: "Questions to ask", kind: "longText" }),
   };
   const workModes = await optionIds(appFields.workMode.list, []);
   const channels = await optionIds(appFields.source.list, []);
+  const employmentTypes = await optionIds(appFields.employmentType.list, []);
+  const levels = await listOptions(appFields.level.list);
   const applicationIds: string[] = [];
-  for (const [index, [organization, role, stage, location, workMode, salary, source, referrer, referringOrganization]] of applications.entries()) {
+  for (const [index, [organization, role, stage, location, workMode, salary, source, referrer]] of applications.entries()) {
     const slug = organizations[organization]?.[3] as string;
     const values: Json = {
       organization: orgIds[organization],
@@ -330,9 +299,13 @@ async function main() {
       ...(workMode !== null && { [appFields.workMode.id]: pick(workModes, workMode) }),
       ...(salary !== null && { [appFields.salary.id]: { amount: salary[0], period: salary[1] } }),
       ...(source !== undefined && { [appFields.source.id]: pick(channels, source) }),
-      ...(referrer != null && { [appFields.referrer.id]: contactIds[referrer] }),
-      ...(referringOrganization !== undefined && { [appFields.referringOrganization.id]: orgIds[referringOrganization] }),
+      ...(referrer !== undefined && { [appFields.referrer.id]: contactIds[referrer] }),
       ...(index % 3 !== 2 && { [appFields.posting.id]: `https://careers.${slug}.example.com/jobs/${1000 + index}` }),
+      ...(index % 5 !== 4 && { [appFields.priority.id]: pick(priorities, priorityNames[index % 3] as string) }),
+      ...(index % 2 === 0 && { [appFields.deadline.id]: `2026-12-${String(1 + index).padStart(2, "0")}` }),
+      ...(index % 3 !== 1 && { [appFields.employmentType.id]: pick(employmentTypes, index % 6 === 0 ? "Contract" : "Full-time") }),
+      ...(index % 4 !== 3 && { [appFields.level.id]: levels[index % levels.length] }),
+      ...(index % 4 === 0 && { [appFields.questions.id]: "How is on-call shared? How big is the team, and how do they review code?" }),
     };
     applicationIds.push((await written<Record_>("POST", "/api/entities/applications", values)).id);
   }
@@ -363,21 +336,23 @@ async function main() {
   for (const [type, id, doc] of notes) await call("PATCH", `/api/entities/${type}/${id}`, { notes: doc });
 
   const views: [entityType: string, name: string, state: Json][] = [
-    ["organizations", "Hiring now", { filters: [{ field: orgFields.hiring.id, type: "checkbox", checked: true }] }],
-    ["organizations", "By industry", { group: orgFields.industry.id, columns: [orgFields.industry.id, orgFields.size.id, orgFields.headcount.id, "location"] }],
-    ["organizations", "Startups", { filters: [{ field: "kind", type: "options", ids: [pick(orgKinds, "Startup")] }], sort: { field: orgFields.headcount.id, direction: "desc" } }],
-    ["organizations", "Big companies", { filters: [{ field: orgFields.headcount.id, type: "number", op: "gt", value: 500 }], sort: { field: orgFields.headcount.id, direction: "desc" } }],
-    ["organizations", "Founded since 2012", { filters: [{ field: orgFields.founded.id, type: "date", op: "after", date: "2012-01-01" }], sort: { field: orgFields.founded.id, direction: "asc" } }],
-    ["contacts", "Recruiters", { filters: [{ field: "kind", type: "options", ids: [pick(contactKinds, "Recruiter")] }], sort: { field: contactFields.lastTalked.id, direction: "desc" } }],
-    ["contacts", "Warm intros", { filters: [{ field: contactFields.warm.id, type: "checkbox", checked: true }], sort: { field: contactFields.rating.id, direction: "desc" } }],
-    ["contacts", "By kind", { group: "kind", columns: ["email", contactFields.seniority.id, contactFields.location.id] }],
-    ["contacts", "By skill", { group: contactFields.skills.id, columns: [contactFields.skills.id, contactFields.seniority.id] }],
-    ["contacts", "Talked to in October", { filters: [{ field: contactFields.lastTalked.id, type: "date", op: "between", from: "2026-10-01", to: "2026-10-31" }] }],
+    ["organizations", "Top interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [pick(priorities, "High")] }] }],
+    ["organizations", "By industry", { group: orgFields.industry.id, columns: [orgFields.industry.id, orgFields.size.id, orgFields.interest.id, "location"] }],
+    ["organizations", "Startups", { filters: [{ field: "kind", type: "options", ids: [pick(orgKinds, "Startup")] }], sort: { field: orgFields.size.id, direction: "desc" } }],
+    ["organizations", "Big companies", { filters: [{ field: orgFields.size.id, type: "options", ids: sizes.slice(-3) }], sort: { field: orgFields.size.id, direction: "desc" } }],
+    ["contacts", "Recruiters", { filters: [{ field: "kind", type: "options", ids: [pick(contactKinds, "Recruiter")] }], sort: { field: contactFields.rating.id, direction: "desc" } }],
+    ["contacts", "Would refer me", { filters: [{ field: contactFields.wouldRefer.id, type: "checkbox", checked: true }], sort: { field: contactFields.rating.id, direction: "desc" } }],
+    ["contacts", "By kind", { group: "kind", columns: ["email", contactFields.role.id, contactFields.location.id] }],
+    ["contacts", "By how we met", { group: contactFields.howWeMet.id, columns: [contactFields.howWeMet.id, contactFields.role.id] }],
+    ["contacts", "Coffee chats in November", { filters: [{ field: contactFields.coffeeChat.id, type: "date", op: "between", from: "2026-11-01", to: "2026-11-30" }] }],
     ["contacts", "Close network", { filters: [{ field: contactFields.rating.id, type: "number", op: "between", from: 4, to: 5 }], search: "" }],
+    ["applications", "By priority", { group: appFields.priority.id }],
+    ["applications", "Deadlines this year", { filters: [{ field: appFields.deadline.id, type: "date", op: "before", date: "2027-01-01" }], sort: { field: appFields.deadline.id, direction: "asc" } }],
+    ["applications", "Over 150k a year", { filters: [{ field: appFields.salary.id, type: "number", op: "gt", value: 150000 }], sort: { field: appFields.salary.id, direction: "desc" } }],
   ];
   for (const [entityType, name, state] of views) await written("POST", "/api/views", { entityType, name, state });
 
-  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} notes, ${Object.keys(orgFields).length + Object.keys(contactFields).length} custom fields, ${views.length} views.`);
+  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} notes, ${Object.keys(orgFields).length + Object.keys(contactFields).length + Object.keys(appFields).length} custom fields, ${views.length} views.`);
 }
 
 main().catch((error) => {

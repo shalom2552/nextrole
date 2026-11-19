@@ -20,7 +20,7 @@ _Kind: current. Cap: 80 lines._
 
 **Quiet**: Waiting on them because of an outgoing Interaction older than a set number of days; a pending Follow-up is not Quiet. (user) _Avoid_: Ghosted (that is a `lost` Stage, an outcome).
 
-**Role**: a kind of work, one option of the Roles Option list. An Application's Role says what job it is for; a Contact's link to an Organization has one for what they do there; both pick from the one list. A posting's own wording or job description goes in the Application's notes. (user, 2026-11-19; decisions D1) _Avoid_: Job title (a Contact's starter field), Position.
+**Role**: a kind of work, one option of the Roles Option list. An Application's Role says what job it is for; a Contact's link to an Organization has one for what they do there, and a Contact's Role starter field their usual one; all pick from the one list. A posting's own wording or job description goes in the Application's notes. (user, 2026-11-19; decisions D1) _Avoid_: Job title, Position.
 
 **Hiring role**: a Contact's part in one Application's hiring (recruiter, hiring manager, interviewer, ...), from the Hiring roles Option list; set on the link between them, not on the Contact. _Avoid_: Role (a kind of work, from the Roles list).
 
@@ -46,7 +46,7 @@ _Kind: current. Cap: 80 lines._
 
 **Project**: one of the user's own projects, kept as a reference to link and pitch: description, links, tags, Documents, talking points. Not managed: no status, to-dos or progress. (user) _Avoid_: Portfolio item.
 
-**Source**: how an Application came about: a channel (referral, LinkedIn, agency, ...) plus optionally the referring Contact and/or Organization. Not built in: preinstalled custom fields on Applications (Source, Referred by, Referring organization) over an ordinary Source channels list. (user, 2026-11-18) _Avoid_: Origin.
+**Source**: how an Application came about: a channel (referral, LinkedIn, agency, ...) plus optionally the referring Contact. Not built in: preinstalled custom fields on Applications (Source, Referred by) over an ordinary Source channels list. (user, 2026-11-18; Referring organization dropped 2026-11-19) _Avoid_: Origin.
 
 **Starter field**: a custom field a fresh install brings to a record type, declared in `starterFields` (`packages/shared`). Ordinary in every way: rename, retype, reorder or delete it. _Avoid_: preset, default field, preinstalled field.
 
