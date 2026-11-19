@@ -213,3 +213,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-19] work | UI writing rules (Apple voice)
 - ui-writing: new page with the voice, capitals, patterns, descriptions, where text lives and fit (user). Server refusals keep their own exact wording (user).
 - ui: "Formats" keeps only the behavior rules and points at ui-writing; Fields & Lists, Built-In and List field renamed. index: ui-writing row.
+
+## [2026-11-19] work | UI text: final editor pass
+- ui-writing: comma before the last of three, "doesn’t exist" for a missing thing, the short reason in a failure toast, how to change a text, the strict hard-coded text check. glossary: Merge Stage Changes, `terms.select`.
+- Old names (Palette, Select, About, Fields & lists, Built-in as a place, sentence-style labels) replaced in ui, ui-catalog, decisions, gotchas, index and `docs/agents/development.md`, which gains a Text section. index Open: the "name exists" item closed.

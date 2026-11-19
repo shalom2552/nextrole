@@ -44,11 +44,11 @@ Date: 2026-11-11 · Status: accepted
 - Interactions link many-to-many to Contacts, Applications and Organizations: a panel call has two people, a recruiter can pitch two roles. (user)
 - A built-in single relation is a foreign key column (required: NOT NULL and cascade; optional: set null); custom relations stay JSONB (D72). An Application's Source and referrers are custom fields (D68). In force (the #17 and #18 runs; the user had not answered).
 - Deleting an Organization deletes its Applications after a confirm that says how many; Undo brings them back. A record the delete itself deletes is not also counted as "removed from". In force (the #17 run; the user had not answered). Rejected: refusing until they are moved.
-- People on an Application are a link row between Contact and Application with a role from the built-in Hiring roles list, not Roles: a part in one hiring is not a job at an Organization. In force (the #67 run; the user had not answered). Rejected: reusing Roles, because its options mean jobs.
+- People on an Application are a link row between Contact and Application with a role from the built-in Hiring Roles list, not Roles: a part in one hiring is not a job at an Organization. In force (the #67 run; the user had not answered). Rejected: reusing Roles, because its options mean jobs.
 
-## D13 Option lists share one shape, each in its own table; colors come from an editable Palette
+## D13 Option lists share one shape, each in its own table; colors come from an editable Colors list
 Date: 2026-11-11 · Status: accepted
-- Fixed meanings that logic depends on stay in code (Stage categories, Interaction kind and direction). The Palette is itself an Option list; every color is picked from it, so changing one updates every use. (user)
+- Fixed meanings that logic depends on stay in code (Stage categories, Interaction kind and direction). Colors is itself an Option list; every color is picked from it, so changing one updates every use. (user)
 - Rejected: one generic options table with a `list` column, because a foreign key there cannot enforce that a Stage is a Stage.
 
 ## D14 Users add custom fields to any entity type from the UI
@@ -84,7 +84,7 @@ Date: 2026-11-11 · Status: accepted
 ## D28 Option lists are declared once in `packages/shared`; each gets its table from one helper and one generic api
 Date: 2026-11-11 · Status: accepted
 - Rejected: up/down buttons for reorder, because Kanban and the Dashboard need drag anyway. (user)
-- Fixed lists (D13's meanings in code) are declared once in `packages/shared` too; the Built-in page and the Stage category choices are built from them, so a value exists once and a new list shows with no page change. A list with its own page section (`ownSection`: the Palette, Stages) stays off the Lists index and custom fields: a custom Stage field would hold a stage stats never read (2026-11-17). Rejected: values written out per screen and per column.
+- Fixed lists (D13's meanings in code) are declared once in `packages/shared` too; the Built-In section and the Stage category choices are built from them, so a value exists once and a new list shows with no page change. A list with its own page section (`ownSection`: Colors, Stages) stays off the Lists index and custom fields: a custom Stage field would hold a stage stats never read (2026-11-17). Rejected: values written out per screen and per column.
 - There is no can-employ flag: any Organization can have Applications, whatever its kind (user, 2026-11-17). A flag-shaped fixed list was built and cut the same day, since nothing declares one.
 
 ## D31 The rich-text schema lives in `packages/shared`; the api validates documents and derives their plain text
@@ -124,14 +124,14 @@ Date: 2026-11-14 · Status: accepted
 ## D67 Custom fields come after built-ins; built-ins stay locked
 Date: 2026-11-15 · Status: accepted
 - Built-in fields cannot be hidden, reordered or renamed: the user sees them as the system's own. (user)
-- A Select field picks an Option list. Rejected: options typed inline per field, because they could not be shared or colored in one place. (user)
+- A List field picks an Option list. Rejected: options typed inline per field, because they could not be shared or colored in one place. (user)
 
 ## D68 Built-in fields are the core only; users make their own lists
 Date: 2026-11-15 · Status: accepted
-- Built-ins: Organization Name, Kind, Location and About; Contact Name, Kind, Email, Phone and About. Everything else is a custom field (2026-11-15, reversing the wider set). Email and Phone stay fixed as the conventional phone-book shape; LinkedIn and websites are plain URL custom fields. (user) Contact Kind became built-in again on 2026-11-16, one kind per contact from the Contact kinds list, so it can sit under the name as Organization Kind does. (user)
-- An Application's built-ins are Organization, Role, Stage and Notes. Location, Work mode, Salary, Source, Referred by and Posting are preinstalled custom fields the user can rename, retype, reorder or delete, so he can represent records the way he wants. Salary is a custom field type on any record type. Replaces the Source columns of D12. (user, 2026-11-18) Every type's starter set (#90): the useful core, shown in the table, plus a few extras off it as ideas, in one declaration; a field with recurring values is a Select so lists filter and group as a CRM does; none that a later feature covers (last contact, follow-ups, applied date, interviews, CV, tags); a job description goes in Notes; Referring organization dropped. (user, 2026-11-19)
-- Starter fields (#90) are declared once per record type (`starterFields`, shared) and installed inside `database.migrate()` under an advisory lock; `installed_starter_fields` (not journaled) records each key, so a deleted or renamed one never returns and a same-named field is never doubled. A refused install (an empty Palette) is logged and the api still starts. Chosen by the coordinator on 2026-11-18, open to the user's overrule (a data model change). Rejected: one seed migration per record type, because it repeats the declaration in SQL.
-- Fields & lists starts from the record type, as every mature CRM checked does. (user) Deleting a list a field uses is blocked and names the fields.
+- Built-ins: Organization Name, Kind, Location and Notes; Contact Name, Kind, Email, Phone and Notes. Everything else is a custom field (2026-11-15, reversing the wider set). Email and Phone stay fixed as the conventional phone-book shape; LinkedIn and websites are plain URL custom fields. (user) Contact Kind became built-in again on 2026-11-16, one kind per contact from the Contact Kinds list, so it can sit under the name as Organization Kind does. (user)
+- An Application's built-ins are Organization, Role, Stage and Notes. Location, Work Mode, Salary, Source, Referred By and Posting are preinstalled custom fields the user can rename, retype, reorder or delete, so he can represent records the way he wants. Salary is a custom field type on any record type. Replaces the Source columns of D12. (user, 2026-11-18) Every type's starter set (#90): the useful core, shown in the table, plus a few extras off it as ideas, in one declaration; a field with recurring values is a List field so lists filter and group as a CRM does; none that a later feature covers (last contact, follow-ups, applied date, interviews, CV, tags); a job description goes in Notes; Referring organization dropped. (user, 2026-11-19)
+- Starter fields (#90) are declared once per record type (`starterFields`, shared) and installed inside `database.migrate()` under an advisory lock; `installed_starter_fields` (not journaled) records each key, so a deleted or renamed one never returns and a same-named field is never doubled. A refused install (an empty Colors list) is logged and the api still starts. Chosen by the coordinator on 2026-11-18, open to the user's overrule (a data model change). Rejected: one seed migration per record type, because it repeats the declaration in SQL.
+- Fields & Lists starts from the record type, as every mature CRM checked does. (user) Deleting a list a field uses is blocked and names the fields.
 
 ## D72 Relation fields keep record ids in the record's JSONB and strip them when a record is deleted
 Date: 2026-11-15 · Status: accepted

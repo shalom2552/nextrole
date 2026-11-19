@@ -12,7 +12,7 @@ _Kind: current. Cap: 80 lines._
 
 **Stage category**: the fixed meaning behind every Stage: `open` (not applied yet, e.g. Wishlist), `active` (applied through offer), `won` (accepted), `lost` (rejected, ghosted, withdrawn, declined). Stats and waiting logic read the category, never the Stage name. (user)
 
-**Stage history**: the dated list of Stages an Application has been in, newest first, shown as a card on its page; an **entry** is one Stage and when the Application entered it. The Application's Stage is the newest entry's (decisions D74). **Merge Quick Stage Changes** is the setting (`stageGraceMinutes` in code) that makes a Stage change soon after the last one correct that entry instead of adding one. _Avoid_: Activity, Timeline, Status history; Stage change grace, Stage fix window.
+**Stage history**: the dated list of Stages an Application has been in, newest first, shown as a card on its page; an **entry** is one Stage and when the Application entered it. The Application's Stage is the newest entry's (decisions D74). **Merge Stage Changes** is the setting (`stageGraceMinutes` in code) that makes a Stage change soon after the last one correct that entry instead of adding one. _Avoid_: Activity, Timeline, Status history; Stage change grace, Stage fix window.
 
 **Waiting on me / Waiting on them**: who must act next in a thread: an Application in an `open` or `active` Stage, or a Contact's personal thread (Interactions with them not about any Application). Derived from the latest Interaction's direction, overridden by a Follow-up. (user) _Avoid_: Ball in court.
 
@@ -60,7 +60,7 @@ _Kind: current. Cap: 80 lines._
 
 **Mention**: an @ reference to any record inside a rich-text field, shown with the record's current name and linking to it. The record it points at lists the mentioning records under "Mentioned In" (its backlinks). (user) _Avoid_: Tag, Link (a Link is a set relation between two records).
 
-**UI label**: where the UI word differs from the code name: a field's `kind` is shown as "Type"; the `list` kind is "List", capital L in sentences too; `several` is "Allow Multiple"; `palette` is "Colors"; a record's `notes` field is "Notes" on every record type, so no custom field may take that name there. Names take title capitals ("Built-In", "Fields & Lists"). Code names never show as text (2026-11-15). (user)
+**UI label**: where the UI word differs from the code name: a field's `kind` is shown as "Type"; the `list` kind is "List", capital L in sentences too (`terms.select`); `several` is "Allow Multiple"; `palette` is "Colors"; a record's `notes` field is "Notes" on every record type, so no custom field may take that name there. Names take title capitals ("Built-In", "Fields & Lists"). Code names never show as text (2026-11-15). (user)
 
 **Custom field**: a field the user adds to an entity type from the UI; works like a built-in field in forms, lists, views and export. (user) _Avoid_: Property, Attribute.
 
