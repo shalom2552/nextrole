@@ -52,7 +52,7 @@ test("the page bar's breadcrumb links the parent, then shows the title", async (
   renderPages("/things/1");
 
   const title = await screen.findByRole("heading", { level: 1, name: "Thing one" });
-  const breadcrumb = screen.getByRole("navigation", { name: "breadcrumb" });
+  const breadcrumb = screen.getByRole("navigation", { name: copy.common.components.breadcrumb.label });
   const parent = within(breadcrumb).getByRole("link", { name: "Things" });
   expect(parent.getAttribute("href")).toBe("/things");
   expect(breadcrumb.contains(title)).toBe(true);
@@ -86,7 +86,7 @@ test("a config page has a back arrow beside its plain title, going back in histo
   await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard });
   await router.navigate({ to: "/setup" });
   await screen.findByRole("heading", { level: 1, name: "Setup" });
-  expect(screen.queryByRole("navigation", { name: "breadcrumb" })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: copy.common.components.breadcrumb.label })).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
 
@@ -97,7 +97,7 @@ test("a page without a parent shows the title alone", async () => {
   renderPages("/things");
 
   expect(await screen.findByRole("heading", { level: 1, name: "Things" })).toBeDefined();
-  expect(screen.queryByRole("navigation", { name: "breadcrumb" })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: copy.common.components.breadcrumb.label })).toBeNull();
   expect(screen.queryByRole("button", { name: copy.common.back })).toBeNull();
 });
 

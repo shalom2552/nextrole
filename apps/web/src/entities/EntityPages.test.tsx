@@ -401,7 +401,7 @@ test("Cancel on the full form steps back to the list, leaving no empty form ahea
 test("the full form's breadcrumb links back to the list", async () => {
   await openNewPage();
 
-  fireEvent.click(within(screen.getByRole("navigation", { name: "breadcrumb" })).getByRole("link", { name: organizationsTitle }));
+  fireEvent.click(within(screen.getByRole("navigation", { name: copy.common.components.breadcrumb.label })).getByRole("link", { name: organizationsTitle }));
 
   expect(await screen.findByRole("heading", { level: 1, name: organizationsTitle })).toBeDefined();
 });
@@ -1212,7 +1212,7 @@ test("Fields in Details links to the type's Fields page", async () => {
 test("the record's breadcrumb links back to the list", async () => {
   await openAcme();
 
-  const list = within(screen.getByRole("navigation", { name: "breadcrumb" })).getByRole("link", { name: organizationsTitle });
+  const list = within(screen.getByRole("navigation", { name: copy.common.components.breadcrumb.label })).getByRole("link", { name: organizationsTitle });
   expect(list.getAttribute("href")).toBe("/organizations");
   fireEvent.click(list);
 
