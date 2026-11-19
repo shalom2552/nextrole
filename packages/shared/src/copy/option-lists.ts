@@ -1,5 +1,5 @@
 import { common } from "./common.js";
-import { article, count, list, plural, quote } from "./format.js";
+import { article, capitalized, count, list, plural, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 // What holds an option, as the delete dialog counts it: records that have it in a field, links that have it as their role.
@@ -96,6 +96,8 @@ export const optionLists = {
     // The sheet of a list of the user's own; a built-in list's sheet shows its hint.
     description: `Renaming an ${terms.option.sentence.one} changes it on every ${terms.record.sentence.one}.`,
     deleteButton: `Delete ${terms.list.title.one}`,
+    // The api's reason follows: “Sizes” is used by Size (Organizations).
+    deleteError: `Couldn’t delete the ${terms.list.sentence.one}.`,
     usedByTitle: "Used By",
     fieldsLoadError: common.loadError(terms.field.title.many),
     unused: `No ${terms.field.sentence.many}`,
@@ -135,9 +137,9 @@ export const optionLists = {
 
   // The hints under the built-in lists' titles.
   hints: {
-    organizationKinds: `What an ${terms.organization.sentence.one} is, like an employer, an agency or a course.`,
-    contactKinds: `Who a ${terms.contact.sentence.one} is, like a recruiter, a hiring manager or a friend.`,
-    locations: `Where an ${terms.organization.sentence.one}, ${terms.contact.sentence.one} or job is.`,
+    organizationKinds: `What an ${terms.organization.sentence.one} is, like an employer, an agency, or a course.`,
+    contactKinds: `Who a ${terms.contact.sentence.one} is, like a recruiter, a hiring manager, or a friend.`,
+    locations: `Where an ${terms.organization.sentence.one}, ${terms.contact.sentence.one}, or job is.`,
     roles: `What a ${terms.contact.sentence.one} does at an ${terms.organization.sentence.one}, or the job an ${terms.application.sentence.one} is for.`,
     hiringRoles: `What a ${terms.contact.sentence.one} does in an ${terms.application.sentence.one}.`,
   },
@@ -150,7 +152,7 @@ export const optionLists = {
       active: "Active",
       won: "Won",
       lost: "Lost",
-      // The names in running text ("counts as open, active, won or lost").
+      // The names in running text ("counts as open, active, won, or lost").
       sentence: { open: "open", active: "active", won: "won", lost: "lost" },
     },
     interactionKinds: {
@@ -181,7 +183,7 @@ export const optionLists = {
     nameRequired: (option: Noun) => `Every ${option.sentence.one} needs a name.`,
     namesLabel: (option: Noun) => `${option.title.one} Names`,
     // An option as an error names it: Stage “Applied”.
-    optionLabel: (option: Noun, name: string) => `${option.title.one} ${quote(name)}`,
+    optionLabel: (option: Noun, name: string) => `${capitalized(option.sentence.one)} ${quote(name)}`,
     hexColor: (label: string) => `${label} must be a hex color, like #3b82f6.`,
     paletteColor: (label: string) => `${label} needs a color from ${terms.palette.sentence}.`,
     unknownExtra: (label: string, key: string) => `${label} has an unknown setting ${quote(key)}.`,

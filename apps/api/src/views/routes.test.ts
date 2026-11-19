@@ -95,7 +95,9 @@ test("a bad type, name or state answers 400", async () => {
   expect((await inject("PATCH", `/api/views/${view.id}`, { state: { sort: { field: "name", direction: "up" } } })).statusCode).toBe(400);
   expect((await inject("PATCH", `/api/views/${view.id}`, { entityType: "contacts" })).statusCode).toBe(400);
   expect((await inject("GET", "/api/views")).statusCode).toBe(400);
-  expect((await inject("GET", "/api/views?entityType=nope")).statusCode).toBe(400);
+  const unknown = await inject("GET", "/api/views?entityType=nope");
+  expect(unknown.statusCode).toBe(400);
+  expect(unknown.json().message).toBe(copy.server.unknownRecordTypeError("nope"));
   expect((await inject("PATCH", `/api/views/${uuid(9)}`, { name: "x" })).statusCode).toBe(404);
   expect((await inject("DELETE", "/api/views/nope")).statusCode).toBe(404);
 });

@@ -113,6 +113,8 @@ export const fields = {
     nothingLost: `No ${value.sentence.many} will be lost.`,
     clearedTitle: (cleared: number) => `${count(cleared, value.sentence)} will be cleared.`,
     clearedLabel: `${value.title.many} to Clear`,
+    // `label` is the field's, as the view's title names it.
+    saveError: (label: string) => `Couldn’t change ${quote(label)}.`,
   },
 
   sheet: {

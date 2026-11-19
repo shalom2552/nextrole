@@ -9,6 +9,9 @@ export const plural = (n: number, forms: Forms) => (plurals.select(n) === "one" 
 
 export const count = (n: number, forms: Forms) => `${n} ${plural(n, forms)}`;
 
+// A name in its sentence form that starts a sentence: "Hiring role “Recruiter” deleted".
+export const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 const joiners = {
   and: new Intl.ListFormat("en-US", { type: "conjunction" }),
   or: new Intl.ListFormat("en-US", { type: "disjunction" }),

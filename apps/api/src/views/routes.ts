@@ -44,8 +44,9 @@ export function viewRoutes(db: Db, store: ViewStore, journal: Journal) {
 
   return async (app: FastifyInstance) => {
     app.get<{ Querystring: { entityType?: string } }>("/api/views", { schema: queryOf("entityType") }, async (request, reply) => {
-      const type = entityTypeOf(request.query.entityType);
-      if (!type) return reply.code(400).send({ message: pickRecordType });
+      const { entityType } = request.query;
+      const type = entityTypeOf(entityType);
+      if (!type) return reply.code(400).send({ message: entityType === undefined ? pickRecordType : copy.server.unknownRecordTypeError(entityType) });
       return store.list(db, type.slug);
     });
 

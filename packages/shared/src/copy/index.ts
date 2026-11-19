@@ -2,14 +2,14 @@
 // voice and a rewording or a rename is an edit here, never a hunt through screens.
 //
 // Where text goes:
-// - terms.ts: domain names (Stage, Application, Fields & lists), once each. Every other string interpolates them.
+// - terms.ts: domain names (Stage, Application, Fields & Lists), once each. Every other string interpolates them.
 // - common.ts: words several areas share (Cancel, Retry, Loading, the generic and no-answer errors, required, name taken),
 //   and in `components` the text of the shared components.
 // - app.ts: the shell, nav, page frame and settings. lists.ts: list pages, toolbars, views, filters, bulk actions.
 //   records.ts: record pages and fields, links, mentions, Stage history. fields.ts: field types, field sheets and their
-//   errors. option-lists.ts: Fields & lists sections, lists, options, the Palette, fixed lists. server.ts: what the api
+//   errors. option-lists.ts: Fields & Lists sections, lists, options, Colors, fixed lists. server.ts: what the api
 //   answers on its own. changes.ts: change labels (toasts, Undo). starter.ts: names a fresh install creates.
-// - format.ts: quote, count, plural, list and article. Grammar only, no words of its own.
+// - format.ts: quote, count, plural, list, article and capitalized. Grammar only, no words of its own.
 //
 // Rules, so files can be filled in parallel and reworded without touching call sites:
 // - Each area adds keys to its own file only (the shared components to `common.components`). This file, terms.ts,
@@ -41,5 +41,5 @@ import { terms } from "./terms.js";
 
 export const copy = { terms, common, app, lists, records, fields, optionLists, server, changes, starter } as const;
 
-export { article, count, list, plural, quote } from "./format.js";
+export { article, capitalized, count, list, plural, quote } from "./format.js";
 export type { Forms, Noun, Term } from "./terms.js";

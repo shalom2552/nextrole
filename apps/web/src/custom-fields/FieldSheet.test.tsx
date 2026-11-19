@@ -364,7 +364,7 @@ test("a refused type change that clears nothing shows the server's message at Ty
   expect(screen.queryByRole("heading", { name: changeHeading })).toBeNull();
 });
 
-test("a refused save shows the server's message and keeps the view", async () => {
+test("a refused save says what failed, then the server's message, and keeps the view", async () => {
   api.refuse = { status: 409, message: "The field changed since the page was loaded. Reload and try again." };
   api.losses = () => [salary];
   const sheet = await openSheet("Salary range");
@@ -372,7 +372,7 @@ test("a refused save shows the server's message and keeps the view", async () =>
 
   fireEvent.click(await confirmButton(copy.fields.convert.changeAndClear));
 
-  expect((await screen.findAllByRole("alert")).map((alert) => alert.textContent)).toContain(api.refuse.message);
+  expect((await screen.findAllByRole("alert")).map((alert) => alert.textContent)).toContain(`${copy.fields.convert.saveError("Salary range")} ${api.refuse.message}`);
   expect(screen.getByRole("heading", { name: changeHeading })).toBeDefined();
 });
 

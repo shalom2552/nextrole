@@ -111,7 +111,7 @@ export const lists = {
     saveError: `Couldn’t save the ${view.sentence.one}.`,
     saveNamedError: (name: string) => `Couldn’t save ${quote(name)}.`,
     deleteError: `Couldn’t delete the ${view.sentence.one}.`,
-    gone: `This ${view.sentence.one} was deleted. Reload the page.`,
+    gone: `This ${view.sentence.one} doesn’t exist. Reload the page.`,
     mustBeObject: `A ${view.sentence.one} must be a set of named values.`,
     unknownSetting: (name: string) => `Unknown ${view.sentence.one} setting ${quote(name)}.`,
   },

@@ -12,7 +12,7 @@ import { SettingRow } from "../components/SettingRow";
 import { defaultTarget, LinksToRow } from "./KindFields";
 import { FieldGoneView } from "./FieldGoneView";
 import { ListPicker } from "./ListPicker";
-import { errorMessage } from "../api/client";
+import { failureMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
 import { LoadError } from "../components/LoadError";
 
@@ -41,7 +41,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
   const target = pickedTarget ?? defaultTarget(type);
   const field = fields.data?.find((candidate) => candidate.id === fieldId);
   const nameId = useId();
-  // Type Select starts on a new list named after the field.
+  // Type List starts on a new list named after the field.
   const list = picked ?? (field ? { new: field.label } : null);
   const patch = fixed ?? patchFor(kind ?? null, list, target);
   // A new list's name doesn't change what is lost, so typing it doesn't re-run the preview.
@@ -60,6 +60,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
   }
 
   const lost = preview.data ?? [];
+  const failed = copy.fields.convert.saveError(field.label);
   const count = lost.length;
   const ready = preview.isSuccess && !save.isPending;
   const confirmLabel = fixed ? (count > 0 ? copy.fields.convert.changeAndClear : copy.fields.convert.saveLabel) : count > 0 ? copy.fields.convert.changeAndClear : copy.fields.convert.changeTypeLabel;
@@ -71,7 +72,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
       await save.mutateAsync({ id: fieldId, patch, lost });
       view.close();
     } catch (thrown) {
-      setFailure(errorMessage(thrown));
+      setFailure(failureMessage(thrown, failed));
       void preview.refetch();
     }
   }

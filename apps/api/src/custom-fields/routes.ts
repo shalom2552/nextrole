@@ -53,7 +53,8 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   function splitBody(reply: FastifyReply, body: unknown) {
     const { timeZone = "UTC", lost = [], ...patch } = isRecord(body) ? body : {};
     if (!isTimeZone(timeZone)) {
-      reply.code(400).send({ message: copy.server.fields.timeZoneError, errors: { timeZone: copy.server.fields.timeZoneError } });
+      const message = copy.server.fields.timeZoneError(String(timeZone));
+      reply.code(400).send({ message, errors: { timeZone: message } });
       return undefined;
     }
     if (!isLossList(lost)) {
@@ -80,7 +81,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       await userLists.options(created).seed(tx, await seed());
       return created.id;
     } catch (error) {
-      // The new list's refusal (its title taken, an empty Palette) belongs to the list control.
+      // The new list's refusal (its title taken, an empty Colors list) belongs to the list control.
       if (error instanceof Refusal && !error.errors) throw new Refusal(error.status, error.message, { list: error.message });
       throw error;
     }
@@ -95,7 +96,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   return async (app: FastifyInstance) => {
     app.get<{ Querystring: { entityType?: string } }>("/api/custom-fields", { schema: queryOf("entityType") }, async (request, reply) => {
       const { entityType } = request.query;
-      if (entityType !== undefined && !entityTypeOf(entityType)) return reply.code(400).send({ message: pickRecordType });
+      if (entityType !== undefined && !entityTypeOf(entityType)) return reply.code(400).send({ message: copy.server.unknownRecordTypeError(entityType) });
       return store.withFilled(db, await store.list(db, entityType as EntitySlug | undefined));
     });
 

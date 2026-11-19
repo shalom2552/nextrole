@@ -1,6 +1,6 @@
 import { copy } from "@nextrole/shared";
 import { afterEach, expect, test, vi } from "vitest";
-import { ApiError, apiRequest, errorMessage, isTransient } from "./client";
+import { ApiError, apiRequest, errorMessage, failureMessage, isTransient } from "./client";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -29,6 +29,12 @@ test("offline, the failure says the device is offline", async () => {
 
   expect(error.status).toBe(0);
   expect(error.message).toBe(copy.common.offlineError);
+});
+
+test("a failed action with no answer gives the short reason, so the toast keeps to two lines", () => {
+  const failed = copy.optionLists.sheet.deleteError;
+  expect(failureMessage(new ApiError(copy.common.offlineError, 0), failed)).toBe(`${failed} ${copy.common.offlineReason}`);
+  expect(failureMessage(new ApiError(copy.common.unreachableError, 0), failed)).toBe(`${failed} ${copy.common.checkConnection}`);
 });
 
 test("a request with no answer in time is given up and says so", async () => {

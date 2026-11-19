@@ -85,9 +85,14 @@ export function errorMessage(error: unknown, fallback: string = copy.common.save
   return error instanceof ApiError ? error.message : fallback;
 }
 
-// A failed action: `failed` ("Couldn’t delete “Remote”."), then why: the api's words, the sentence for no answer
-// (offline, unreachable), or Try again when nothing says.
+// A failed action: `failed` ("Couldn’t delete “Remote”."), then why: the api's words, the short form of the sentence
+// for no answer (offline, unreachable), so a toast keeps to two lines, or Try again when nothing says.
+const shortReasons = new Map<string, string>([
+  [copy.common.unreachableError, copy.common.checkConnection],
+  [copy.common.offlineError, copy.common.offlineReason],
+]);
+
 export function failureMessage(error: unknown, failed: string): string {
   const why = errorMessage(error, copy.common.tryAgain);
-  return `${failed} ${why === copy.common.unreachableError ? copy.common.checkConnection : why}`;
+  return `${failed} ${shortReasons.get(why) ?? why}`;
 }

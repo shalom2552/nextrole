@@ -13,7 +13,7 @@ import { ListTitleField } from "./ListEditView";
 import { OptionsGroup } from "./OptionListEditor";
 import { listUsage } from "./usage";
 import { useOptionListDraft } from "./use-option-list-draft";
-import { errorMessage } from "../api/client";
+import { failureMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
 import { Loaded } from "../components/LoadError";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -63,7 +63,7 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
       await remove.mutateAsync(listRef);
       onClose();
     } catch (failure) {
-      setRefusal(errorMessage(failure));
+      setRefusal(failureMessage(failure, copy.optionLists.sheet.deleteError));
     }
   }
 

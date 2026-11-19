@@ -1,6 +1,6 @@
 import { common } from "./common.js";
 import { fields } from "./fields.js";
-import { article, count, quote } from "./format.js";
+import { article, capitalized, count, list as joined, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 const { application, builtIn, color, field, link, list, option, palette, record, recordType, stage, value } = terms;
@@ -20,36 +20,41 @@ export const server = {
   notFoundError: common.notFoundError,
   crossSiteError: "Changes can be made only from the app itself.",
   pickRecordTypeError: `Choose a ${recordType.sentence.one}.`,
+  // `value` is the type as the query gave it.
+  unknownRecordTypeError: (value: string) => `Unknown ${recordType.sentence.one} ${quote(value)}.`,
   // `label` names the field: "Name can be at most 200 characters."
   tooLongError: (label: string, max: number) => `${label} can be at most ${max.toLocaleString("en-US")} characters.`,
   richTextError: (label: string) => `${label} must be a rich text document.`,
 
   records: {
     // `slug` is the type as the url gave it.
-    noTypeError: (slug: string) => `${recordType.title.one} ${quote(slug)} not found.`,
+    noTypeError: (slug: string) => `${quote(slug)} isn’t a ${recordType.sentence.one}.`,
     noRecordError: (type: Noun) => `${type.title.one} not found.`,
     noDuplicateError: (type: Noun) => `${type.title.many} can’t be duplicated.`,
-    optionGoneError: `An ${option.sentence.one} was deleted. ${reloadAndRetry}`,
-    fieldGoneError: `A ${field.sentence.one} was deleted or changed. ${reloadAndRetry}`,
-    relationGoneError: `A linked ${record.sentence.one} was deleted, or is not of the right type. ${reloadAndRetry}`,
+    // An id from a stale page or a broken client may have been deleted or never made, so each refusal of a missing
+    // thing says it doesn’t exist, which holds either way.
+    optionGoneError: `A chosen ${option.sentence.one} doesn’t exist. ${reloadAndRetry}`,
+    fieldGoneError: `A ${field.sentence.one} doesn’t exist or was changed. ${reloadAndRetry}`,
+    relationGoneError: `A linked ${record.sentence.one} doesn’t exist or isn’t the right type. ${reloadAndRetry}`,
     requiredError: common.requiredError,
   },
 
   fields: {
     nameTakenError: fields.errors.nameTaken,
-    timeZoneError: "Unknown time zone.",
+    // `zone` is the value as the request gave it.
+    timeZoneError: (zone: string) => `Unknown time zone ${quote(zone)}.`,
     lostError: `The ${value.sentence.many} to clear must be the list the preview returned.`,
     // A picked list that is not there: deleted since the page loaded, or never made.
     pickListError: `The chosen ${list.sentence.one} doesn’t exist. ${reloadAndRetry}`,
     notFoundError: `${field.title.one} not found.`,
     orderError: `The ${field.sentence.one} order must be a list of ${field.sentence.one} IDs.`,
-    goneError: `This ${field.sentence.one} was deleted. ${reloadPage}`,
+    goneError: `This ${field.sentence.one} doesn’t exist. ${reloadPage}`,
     orderStaleError: `${field.title.many} were changed. ${reloadAndRetry}`,
     lossesChangedError: (lost: number) => `${value.title.many} were changed. This change now clears ${count(lost, value.sentence)}. Review and try again.`,
   },
 
   links: {
-    recordGoneError: `A ${record.sentence.one} was deleted. ${reloadAndRetry}`,
+    recordGoneError: `A chosen ${record.sentence.one} doesn’t exist. ${reloadAndRetry}`,
     alreadyLinkedError: (first: string, second: string) => `${quote(first)} is already added to ${quote(second)}.`,
     // `sides` are the code names of a link's two sides, as the query takes them.
     oneSideError: (sides: readonly string[]) => `Name either ${sides.map((name) => `${article(name)} ${name}`).join(" or ")}.`,
@@ -61,21 +66,20 @@ export const server = {
   optionLists: {
     // `slug` is the list as the url gave it.
     noListError: (slug: string) => `${list.title.one} ${quote(slug)} not found.`,
-    builtInError: (how: keyof typeof listChanges) => `${builtIn.title} ${list.sentence.many} can’t be ${listChanges[how]}.`,
+    builtInError: (how: keyof typeof listChanges) => `A ${builtIn.sentence} ${list.sentence.one} can’t be ${listChanges[how]}.`,
     // `name` is the list's name as a change label gives it.
     changedError: (name: string) => `${name} was changed. ${reloadAndRetry}`,
     noOptionError: `${option.title.one} not found.`,
-    listGoneError: `This ${list.sentence.one} was deleted. ${reloadPage}`,
+    listGoneError: `This ${list.sentence.one} doesn’t exist. ${reloadPage}`,
     paletteEmptyError: `Add a ${color.sentence.one} under ${palette.sentence} in ${terms.fieldsAndLists.title} first.`,
-    colorGoneError: `A ${color.sentence.one} was deleted from ${palette.sentence}. ${reloadAndRetry}`,
-    notClearableError: (option: Noun, name: string) => `${option.title.one} ${quote(name)} can’t be cleared from ${record.sentence.many}. Choose what replaces it.`,
+    colorGoneError: `A chosen ${color.sentence.one} isn’t in ${palette.sentence}. ${reloadAndRetry}`,
+    notClearableError: (option: Noun, name: string) => `${capitalized(option.sentence.one)} ${quote(name)} can’t be cleared from ${record.sentence.many}. Choose what replaces it.`,
     inUseError: (option: Noun, name: string, users: { records: number; links: number }) =>
-      `${option.title.one} ${quote(name)} is used by ${common.optionUsers(users)}. Choose what replaces it.`,
+      `${capitalized(option.sentence.one)} ${quote(name)} is used by ${common.optionUsers(users)}. Choose what replaces it.`,
     optionsDeletedError: (option: Noun) => `Some ${option.sentence.many} were deleted. ${reloadAndRetry}`,
     optionsAddedError: (option: Noun) => `Some ${option.sentence.many} were added. ${reloadAndRetry}`,
-    // `users` name the fields that hold the list, each from fieldOfType.
-    listInUseError: (title: string, users: readonly string[]) =>
-      `Can’t delete ${quote(title)}. ${users.join(", ")} ${users.length === 1 ? "uses" : "use"} it.`,
+    // `users` name the fields that hold the list, each from fieldOfType. Follows "Couldn’t delete the list." in the app.
+    listInUseError: (title: string, users: readonly string[]) => `${quote(title)} is used by ${joined(users, "and")}.`,
     fieldOfType: (label: string, type: Noun) => `${label} (${type.title.many})`,
   },
 
@@ -87,7 +91,7 @@ export const server = {
   },
 
   stageHistory: {
-    entryGoneError: `This entry was deleted. ${reloadPage}`,
+    entryGoneError: `This entry doesn’t exist. ${reloadPage}`,
     lastEntryError: `${article(application.sentence.one, { start: true })} ${application.sentence.one} always has a ${stage.sentence.one}, so its only entry can’t be deleted.`,
   },
 } as const;

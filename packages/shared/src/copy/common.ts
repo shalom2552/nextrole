@@ -2,6 +2,7 @@ import { article, count, list } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 const checkConnection = "Check your connection and try again.";
+const offline = "You’re offline.";
 
 export const common = {
   cancel: "Cancel",
@@ -34,10 +35,12 @@ export const common = {
   unexpectedError: "Something went wrong. Try again.",
   // Follows a failed action's "Couldn’t …" line when nothing says why.
   tryAgain: "Try again.",
-  offlineError: `You’re offline. ${checkConnection}`,
+  offlineError: `${offline} ${checkConnection}`,
   unreachableError: `Couldn’t reach the server. ${checkConnection}`,
   // Follows a failed action's "Couldn’t …" line in place of `unreachableError`, which with it is too long for a toast.
   checkConnection,
+  // Follows a failed action's "Couldn’t …" line in place of `offlineError`, for the same reason.
+  offlineReason: offline,
   timedOutError: "The server took too long to respond. Try again.",
   serverDownError: "The server isn’t responding. Try again in a moment.",
   saveError: "Couldn’t save.",

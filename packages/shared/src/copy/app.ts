@@ -60,7 +60,7 @@ export const app = {
     minutes: { one: "minute", other: "minutes" },
     accentColor: {
       label: `Accent ${color.title.one}`,
-      description: "Used for buttons, switches and focus rings.",
+      description: "Used for buttons, switches, and focus rings.",
       white: "White",
       blue: "Blue",
       purple: "Purple",

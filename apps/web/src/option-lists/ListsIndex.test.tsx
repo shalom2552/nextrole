@@ -217,11 +217,11 @@ test("deleting an unused user list closes the sheet and removes the row", async 
 test("a list a field uses refuses to delete and shows the api's message", async () => {
   await openLists(`/fields/lists/${seniority}`);
   const sheet = await screen.findByRole("dialog", { name: "Seniority" });
-  lists.refuseDelete = "Couldn’t delete “Seniority”: used by Level (Organizations).";
+  lists.refuseDelete = copy.server.optionLists.listInUseError("Seniority", [copy.server.optionLists.fieldOfType("Level", copy.terms.organization)]);
 
   fireEvent.click(within(sheet).getByRole("button", { name: copy.optionLists.sheet.deleteButton }));
 
-  expect((await within(sheet).findByRole("alert")).textContent).toBe(lists.refuseDelete);
+  expect((await within(sheet).findByRole("alert")).textContent).toBe(`${copy.optionLists.sheet.deleteError} ${lists.refuseDelete}`);
   expect(screen.getByRole("dialog", { name: "Seniority" })).toBeDefined();
 });
 
