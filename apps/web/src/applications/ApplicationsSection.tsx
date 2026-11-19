@@ -50,11 +50,11 @@ export function ApplicationsSection({ id }: { id: string }) {
   return (
     // An empty card says so in words; a 0 beside them says it twice.
     <TitledCard title={labels.title.many} count={rows?.length || undefined} flush={(rows?.length ?? 0) > 0}>
-      <Loaded query={list} title={copy.common.loadError(labels.sentence.many)} inline loading={loading}>
+      <Loaded query={list} title={copy.common.loadError(labels.title.many)} inline loading={loading}>
         {() =>
           rows && rows.length > 0 ? (
             // A row is named by its Role, so the rows wait for the Roles list rather than read "No role" meanwhile.
-            <Loaded query={roles} title={copy.common.loadError(roleFieldList.labels.sentence.many)} inline loading={loading}>
+            <Loaded query={roles} title={copy.common.loadError(roleFieldList.labels.title.many)} inline loading={loading}>
               {(options) => (
                 <ul className="flex flex-col">
                   {rows.map((record) => (

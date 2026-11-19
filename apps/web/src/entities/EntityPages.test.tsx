@@ -12,7 +12,7 @@ import {
   type Option,
   optionLists,
   type SavedView,
-  viewNameTakenAtField,
+  viewNameTaken,
 } from "@nextrole/shared";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -193,7 +193,7 @@ test("an empty list says so", async () => {
   setup([]);
   await openList();
 
-  expect(await screen.findByText(copy.lists.empty.none(copy.terms.organization.sentence.many))).toBeDefined();
+  expect(await screen.findByText(copy.lists.empty.none(copy.terms.organization.title.many))).toBeDefined();
   fireEvent.click(screen.getByRole("link", { name: newOrganizationLabel }));
   expect(await screen.findByRole("heading", { level: 1, name: newOrganizationLabel })).toBeDefined();
 });
@@ -238,7 +238,7 @@ test("New organization opens a draft of the record's page; Save creates it and o
 
   typeInto(nameLabel, "Globex");
   act(() => box(nameLabel).blur());
-  expect(screen.getByRole("textbox", { name: copy.terms.about.title })).toBeDefined();
+  expect(screen.getByRole("textbox", { name: copy.terms.notes.title })).toBeDefined();
   expect(within(screen.getByRole("region", { name: copy.records.page.detailsTitle })).getByRole("textbox", { name: "Website" })).toBeDefined();
   await pickOption(copy.terms.location.title.one, "Haifa");
   typeInto("Website", "https://globex.com");
@@ -353,7 +353,7 @@ test("a create that fails keeps every typed value and Save can be pressed again"
 
   fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
 
-  expect(await screen.findByText(copy.server.busyError)).toBeDefined();
+  expect(await screen.findByText(`${copy.records.page.createError(copy.terms.organization)} ${copy.server.busyError}`)).toBeDefined();
   expect(screen.getByRole("heading", { level: 1, name: newOrganizationLabel })).toBeDefined();
   expect(box(nameLabel).value).toBe("Globex");
   await waitFor(() => expect(screen.getByRole("button", { name: copy.common.save })).toHaveProperty("disabled", false));
@@ -430,7 +430,7 @@ test("a record's page: the name and its facts in the header, the notes box, the 
   expect(box(nameLabel).value).toBe("Acme");
   expect(screen.getByRole("combobox", { name: copy.terms.kind.title.one }).textContent).toBe("Employer");
   expect(screen.getByRole("combobox", { name: copy.terms.location.title.one }).textContent).toBe("Tel Aviv");
-  expect(screen.getByRole("textbox", { name: copy.terms.about.title })).toBeDefined();
+  expect(screen.getByRole("textbox", { name: copy.terms.notes.title })).toBeDefined();
   const details = screen.getByRole("region", { name: copy.records.page.detailsTitle });
   expect(within(details).getAllByRole("textbox")).toHaveLength(2);
   expect(within(details).getByRole("textbox", { name: "Website" })).toHaveProperty("value", "acme.com");
@@ -784,7 +784,7 @@ test("a value typed as the app went to the background comes back after the phone
 test("notes typed as the app went to the background come back after the phone closed the page, and save", async () => {
   await openAcme();
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));
-  const editor = (screen.getByRole("textbox", { name: copy.terms.about.title }) as HTMLElement & { editor: Editor }).editor;
+  const editor = (screen.getByRole("textbox", { name: copy.terms.notes.title }) as HTMLElement & { editor: Editor }).editor;
   act(() => {
     editor.commands.focus();
     editor.commands.insertContent("Met Dana");
@@ -797,7 +797,7 @@ test("notes typed as the app went to the background come back after the phone cl
 
   const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Met Dana" }] }] };
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/organizations/${acme.id}`, body: { notes: doc } }]));
-  expect((await screen.findByRole("textbox", { name: copy.terms.about.title })).textContent).toBe("Met Dana");
+  expect((await screen.findByRole("textbox", { name: copy.terms.notes.title })).textContent).toBe("Met Dana");
 });
 
 test("a value kept from a closed page whose value changed elsewhere since shows unsaved with why, and sends nothing", async () => {
@@ -1469,7 +1469,7 @@ test("a Contact's page: kind under the name, email and phone in Details with the
   expect(within(details).getByRole("textbox", { name: copy.records.fields.phone })).toHaveProperty("value", "+1 555 123 4567");
   expect(within(details).getByRole("link", { name: copy.records.fields.emailLink("jane@example.com") }).getAttribute("href")).toBe("mailto:jane@example.com");
   expect(within(details).getByRole("link", { name: copy.records.fields.callLink("+1 555 123 4567") }).getAttribute("href")).toMatch(/^tel:/);
-  expect(screen.getByRole("textbox", { name: copy.terms.about.title })).toBeDefined();
+  expect(screen.getByRole("textbox", { name: copy.terms.notes.title })).toBeDefined();
 });
 
 const industry = testCustomField(5, { entityType: "organizations", label: "Sector", kind: "text", showInTable: true });
@@ -1692,7 +1692,7 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     expect(await screen.findByText(copy.lists.empty.noMatches)).toBeDefined();
     expect(screen.getByText(copy.lists.empty.noMatchesBody(type.labels.sentence.many, copy.lists.empty.hiding.search))).toBeDefined();
     expect(screen.queryByText(copy.lists.empty.none(type.labels.sentence.many))).toBeNull();
-    const clear = emptyAction(copy.lists.search.clear);
+    const clear = emptyAction(copy.lists.empty.clear(copy.lists.empty.hiding.search));
     act(() => clear.focus());
     fireEvent.click(clear);
     await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]));
@@ -1705,7 +1705,7 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     search("zzz");
 
     await screen.findByText(copy.lists.empty.noMatches);
-    fireEvent.click(emptyAction(copy.lists.search.clear));
+    fireEvent.click(emptyAction(copy.lists.empty.clear(copy.lists.empty.hiding.search)));
 
     await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]));
     expect(box(copy.lists.search.label).value).toBe("");
@@ -1764,7 +1764,7 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     expect(sortParam()).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.lists.display.title}`) }));
-    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.lists.display.sortBy}`) }));
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.lists.display.sortedBy("").trim()}`) }));
     const option = await screen.findByRole("option", { name: column.header });
     fireEvent.click(option);
     // A list that opened on another order turns to A to Z only once the URL has the new field.
@@ -2384,7 +2384,7 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
 
     const name = await nameBox();
     await waitFor(() => expect(name.getAttribute("aria-invalid")).toBe("true"));
-    expect(screen.getByText(viewNameTakenAtField)).toBeDefined();
+    expect(screen.getByText(viewNameTaken)).toBeDefined();
     expect(tab("Berlin")).toBeDefined();
     expect(views.views.map((view) => view.name)).toEqual(["Remote", "Berlin"]);
 
@@ -2556,15 +2556,15 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
 
     fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveChanges }));
-    await screen.findByText(`${copy.lists.views.saveNamedError("Mine")} Refused PATCH.`);
+    await screen.findByText(/Refused PATCH\./);
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(screen.getAllByText(/Refused PATCH/)).toHaveLength(1);
     expect(params()).toEqual({ view: mine.id, q: "beta" });
 
     fireEvent.click(within(await openMenu("Mine")).getByRole("button", { name: copy.lists.views.delete }));
-    await screen.findByText("Refused DELETE.");
+    await screen.findByText(/Refused DELETE\./);
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(screen.getAllByText("Refused DELETE.")).toHaveLength(1);
+    expect(screen.getAllByText(/Refused DELETE\./)).toHaveLength(1);
     expect(selected()).toBe("Mine");
   });
 });
@@ -2602,7 +2602,7 @@ describe("bulk actions", () => {
     fireEvent.click(await screen.findByRole("option", { name: copy.terms.location.title.one }));
     fireEvent.click(await screen.findByRole("option", { name: "Haifa" }));
 
-    expect(await screen.findByText("Refused.")).toBeDefined();
+    expect(await screen.findByText(/Refused\./)).toBeDefined();
     expect(screen.getByRole("toolbar", { name: copy.lists.bulk.selected(1) })).toBeDefined();
   });
 
@@ -2625,7 +2625,7 @@ describe("bulk actions", () => {
     const bar = await pick("Acme", "Bootcamp");
 
     fireEvent.click(within(bar).getByRole("button", { name: copy.common.delete }));
-    fireEvent.click(within(await screen.findByRole("alertdialog", { name: copy.lists.bulk.deleteTitleMany(2, copy.terms.organization) })).getByRole("button", { name: copy.lists.bulk.deleteButtonMany(2) }));
+    fireEvent.click(within(await screen.findByRole("alertdialog", { name: copy.lists.bulk.deleteTitleMany(2, copy.terms.organization) })).getByRole("button", { name: copy.lists.bulk.delete }));
 
     await waitFor(() => expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/organizations/delete", body: { ids: [acme.id, bootcamp.id] } }]));
     const undo = await screen.findByRole("button", { name: copy.common.undo });

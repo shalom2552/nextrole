@@ -14,6 +14,7 @@ import { ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { type ChangeEvent, type ComponentProps, type ReactElement, type Ref, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -248,7 +249,7 @@ export function DateControl({ id, name, field, value, invalid, describedBy, inPl
         />
       )}
       {shown !== "" && (
-        <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.records.fields.clearTooltip} icon={XIcon} data-hit-area="none" className="absolute right-0" onClick={clear} />
+        <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.common.clear} icon={XIcon} data-hit-area="none" className="absolute right-0" onClick={clear} />
       )}
     </div>
   );
@@ -270,17 +271,23 @@ interface LinkButtonProps {
   href: string;
   label: string;
   icon: LucideIcon;
+  tooltip: string;
   newTab: boolean;
   className?: string;
 }
 
-function LinkButton({ href, label, icon: Icon, newTab, className }: LinkButtonProps) {
+function LinkButton({ href, label, tooltip, icon: Icon, newTab, className }: LinkButtonProps) {
   return (
-    <Button asChild variant="ghost" size="icon-sm" className={cn("shrink-0 text-muted-foreground", className)} aria-label={label}>
-      <a href={href} target={newTab ? "_blank" : undefined} rel="noreferrer">
-        <Icon />
-      </a>
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button asChild variant="ghost" size="icon-sm" className={cn("shrink-0 text-muted-foreground", className)} aria-label={label}>
+          <a href={href} target={newTab ? "_blank" : undefined} rel="noreferrer">
+            <Icon />
+          </a>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{tooltip}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -288,9 +295,10 @@ interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone">
   native: (typeof nativeInput)["url" | "email" | "phone"];
   icon: LucideIcon;
   linkName: (fieldLabel: string, value: string) => string;
+  linkTooltip: string;
 }
 
-function ContactInput({ id, name, field, value, invalid, placeholder, describedBy, inPlace, onChange, native, icon: Icon, linkName }: ContactInputProps) {
+function ContactInput({ id, name, field, value, invalid, placeholder, describedBy, inPlace, onChange, native, icon: Icon, linkName, linkTooltip }: ContactInputProps) {
   const [focused, setFocused] = useState(false);
   const parsed = parseFieldValue(field, value);
   const href = parsed.ok && typeof parsed.value === "string" ? contactHref(field.kind, parsed.value) : null;
@@ -321,21 +329,21 @@ function ContactInput({ id, name, field, value, invalid, placeholder, describedB
           short && linkText,
         )}
       />
-      {href && parsed.ok && <LinkButton href={href} label={linkName(field.label, String(parsed.value))} icon={Icon} newTab={field.kind === "url"} />}
+      {href && parsed.ok && <LinkButton href={href} label={linkName(field.label, String(parsed.value))} tooltip={linkTooltip} icon={Icon} newTab={field.kind === "url"} />}
     </div>
   );
 }
 
 export function UrlControl(props: FieldControlProps<"url">) {
-  return <ContactInput {...props} native={nativeInput.url} icon={ExternalLinkIcon} linkName={(label) => copy.records.fields.openLink(label)} />;
+  return <ContactInput {...props} native={nativeInput.url} icon={ExternalLinkIcon} linkName={(label) => copy.records.fields.openLink(label)} linkTooltip={copy.records.fields.openLinkTooltip} />;
 }
 
 export function EmailControl(props: FieldControlProps<"email">) {
-  return <ContactInput {...props} native={nativeInput.email} icon={MailIcon} linkName={(_, address) => copy.records.fields.emailLink(address)} />;
+  return <ContactInput {...props} native={nativeInput.email} icon={MailIcon} linkName={(_, address) => copy.records.fields.emailLink(address)} linkTooltip={copy.records.fields.emailLinkTooltip} />;
 }
 
 export function PhoneControl(props: FieldControlProps<"phone">) {
-  return <ContactInput {...props} native={nativeInput.phone} icon={PhoneIcon} linkName={(_, number) => copy.records.fields.callLink(number)} />;
+  return <ContactInput {...props} native={nativeInput.phone} icon={PhoneIcon} linkName={(_, number) => copy.records.fields.callLink(number)} linkTooltip={copy.records.fields.callLinkTooltip} />;
 }
 
 export function SingleOptionControl({ id, field, value, placeholder, describedBy, required, onChange }: FieldControlProps<"singleOption">) {

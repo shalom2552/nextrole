@@ -52,7 +52,7 @@ export function EntityDetailPage({ type: builtIn, icon, action, cards, related }
 }
 
 function missingTitle(type: EntityType, error: Error) {
-  return isGone(error) ? copy.records.page.notFound(type.labels) : copy.common.loadError(type.labels.sentence.one);
+  return isGone(error) ? copy.records.page.notFound(type.labels) : copy.common.loadError(type.labels.title.one);
 }
 
 function RecordMissing({ type, error, retry }: { type: EntityType; error: Error; retry: () => void }) {
@@ -65,7 +65,7 @@ function RecordMissing({ type, error, retry }: { type: EntityType; error: Error;
       </EmptyState>
     );
   }
-  return <LoadError title={copy.common.loadError(type.labels.sentence.one)} error={error} onRetry={retry} />;
+  return <LoadError title={copy.common.loadError(type.labels.title.one)} error={error} onRetry={retry} />;
 }
 
 interface RecordPageProps {
@@ -81,7 +81,7 @@ interface RecordPageProps {
 
 function RecordPage({ type, icon, record, identity: { title, oneLine }, current, action, cards, related }: RecordPageProps) {
   const remove = useDeleteEntityAction(type, record, oneLine);
-  const duplicate = useDuplicateEntityAction(type, record);
+  const duplicate = useDuplicateEntityAction(type, record, oneLine);
   const save = useSaveEntityField(type, record.id);
 
   return (

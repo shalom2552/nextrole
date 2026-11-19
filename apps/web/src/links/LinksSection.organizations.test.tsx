@@ -106,7 +106,7 @@ test("a row opens the record on the other side", async () => {
 
 test("adding an existing Organization links it", async () => {
   renderSection({ contact: ada.id });
-  await pick(copy.terms.organization, copy.common.components.relationPicker.searchOrCreate(copy.terms.organization.sentence.one), "Glo", /Globex/);
+  await pick(copy.terms.organization, copy.common.components.relationPicker.searchOrCreate, "Glo", /Globex/);
 
   expect(within(await screen.findByRole("dialog", { name: "Globex" })).getByRole("combobox", { name: copy.terms.role.title.one })).toBeDefined();
   expect(api.writes).toEqual([{ method: "POST", url: "/api/links/contact-organizations", body: { contactId: ada.id, organizationId: globex.id } }]);
@@ -114,7 +114,7 @@ test("adding an existing Organization links it", async () => {
 
 test("creating a Contact inline from an Organization links it in one request", async () => {
   renderSection({ organization: globex.id });
-  await pick(copy.terms.contact, copy.common.components.relationPicker.searchOrCreate(copy.terms.contact.sentence.one), "Linus", copy.common.components.relationPicker.create(copy.terms.contact.sentence.one, "Linus"));
+  await pick(copy.terms.contact, copy.common.components.relationPicker.searchOrCreate, "Linus", copy.common.components.relationPicker.create(copy.terms.contact.title.one, "Linus"));
 
   await screen.findByRole("dialog", { name: "Linus" });
   expect(api.writes).toEqual([
@@ -163,9 +163,9 @@ function failWrites(method: string, message: string) {
 test("a link that fails says why", async () => {
   failWrites("POST", "That Organization was deleted.");
   renderSection({ contact: ada.id });
-  await pick(copy.terms.organization, copy.common.components.relationPicker.searchOrCreate(copy.terms.organization.sentence.one), "Glo", /Globex/);
+  await pick(copy.terms.organization, copy.common.components.relationPicker.searchOrCreate, "Glo", /Globex/);
 
-  expect(await screen.findByText("That Organization was deleted.")).toBeDefined();
+  expect(await screen.findByText(`${copy.records.links.linkError("Globex")} That Organization was deleted.`)).toBeDefined();
 });
 
 test("a Remove that fails says why, though its dialog has closed", async () => {
@@ -174,7 +174,7 @@ test("a Remove that fails says why, though its dialog has closed", async () => {
   const dialog = await openEdit("Ada Lovelace");
   fireEvent.click(within(dialog).getByRole("button", { name: copy.common.remove }));
 
-  expect(await screen.findByText("The link changed since the page was loaded.")).toBeDefined();
+  expect(await screen.findByText(`${copy.records.links.removeError("Ada Lovelace")} The link changed since the page was loaded.`)).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 

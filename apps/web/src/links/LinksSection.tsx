@@ -1,5 +1,6 @@
 import {
   copy,
+  entityTitle,
   type LinkDefinition,
   type LinkedFrom,
   type LinkRowOf,
@@ -21,6 +22,7 @@ import { RecordSection } from "../components/RecordLayout";
 import { RelationPicker } from "../components/RelationPicker";
 import { SettingRow } from "../components/SettingRow";
 import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
+import { showErrorToast } from "../undo/undo";
 import { OptionPicker } from "../option-lists/OptionPicker";
 import { linkedSide, type NewLink, useCreateLink, useLinks, useRemoveLink, useUpdateLink } from "./api";
 import { LinkedRecordRow } from "./LinkedRecordRow";
@@ -50,8 +52,11 @@ export function LinksSection<Side extends string>({ link, of, noun, detail = "ro
   const rows = links.data ?? [];
   const editing = rows.find((row) => row.id === editingId);
 
-  function add(picked: LinkSide) {
-    create.mutate({ [side]: { id }, [otherSide]: picked } as NewLink<Side>, { onSuccess: ({ data }) => setEditingId(data.id) });
+  function add(picked: LinkSide, name: string) {
+    create.mutate({ [side]: { id }, [otherSide]: picked } as NewLink<Side>, {
+      onSuccess: ({ data }) => setEditingId(data.id),
+      onError: (error) => showErrorToast(error, copy.records.links.linkError(name)),
+    });
   }
 
   const addLabel = copy.records.links.add(names);
@@ -63,8 +68,8 @@ export function LinksSection<Side extends string>({ link, of, noun, detail = "ro
           types={[type]}
           exclude={rows.map((row) => row.other.id)}
           label={addLabel}
-          onPick={(hit) => add({ id: hit.record.id })}
-          onCreate={namedByText(type) ? (name) => add({ name }) : undefined}
+          onPick={(hit) => add({ id: hit.record.id }, entityTitle(type, hit.record))}
+          onCreate={namedByText(type) ? (name) => add({ name }, name) : undefined}
           // Until the links load, the picker cannot leave out the records already linked.
           trigger={<IconButton label={addLabel} icon={PlusIcon} size="icon-sm" data-edge="end" disabled={!links.data} />}
         />
@@ -72,7 +77,7 @@ export function LinksSection<Side extends string>({ link, of, noun, detail = "ro
     >
       <Loaded
         query={links}
-        title={copy.common.loadError(names.sentence.many)}
+        title={copy.common.loadError(names.title.many)}
         inline
         loading={<Skeleton role="status" aria-label={copy.common.loadingLabel} className="h-loading-row w-full" />}
       >
@@ -86,7 +91,7 @@ export function LinksSection<Side extends string>({ link, of, noun, detail = "ro
           )
         }
       </Loaded>
-      <ResponsiveDialog open={editing !== undefined} onOpenChange={(open) => !open && setEditingId(null)} title={editing?.other.oneLine ?? ""}>
+      <ResponsiveDialog open={editing !== undefined} onOpenChange={(open) => !open && setEditingId(null)} title={editing?.other.oneLine ?? ""} description={link.description}>
         {editing && <EditLinkView link={link} row={editing} />}
       </ResponsiveDialog>
     </RecordSection>
@@ -128,7 +133,7 @@ function LinkedRow({ type, row, detail, trailing, onEdit }: LinkedRowProps) {
 
 function EditLinkView({ link, row }: { link: LinkDefinition; row: LinkRowOf }) {
   const update = useUpdateLink(link);
-  const remove = useRemoveLink(link);
+  const remove = useRemoveLink(link, row.other.oneLine);
   const view = useDialogView();
   const id = `link-${row.id}-role`;
   const list = link.roleList;

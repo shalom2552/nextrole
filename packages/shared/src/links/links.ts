@@ -14,6 +14,8 @@ export interface LinkDefinition<Slug extends string = string, Side extends strin
   slug: Slug;
   sides: Readonly<Record<Side, EntityType>>;
   roleList: OptionListDefinition;
+  // Under the title of the sheet that edits a link's role.
+  description?: string;
 }
 
 export function defineLink<const Slug extends string, const Side extends string>(link: LinkDefinition<Slug, Side>): LinkDefinition<Slug, Side> {

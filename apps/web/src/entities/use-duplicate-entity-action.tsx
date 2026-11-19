@@ -5,9 +5,9 @@ import type { Action } from "../components/Actions";
 import { useDuplicateEntity } from "./api";
 import { recordPath } from "./paths";
 
-export function useDuplicateEntityAction(type: EntityType, record: EntityRecord): Action | null {
+export function useDuplicateEntityAction(type: EntityType, record: EntityRecord, oneLine: string): Action | null {
   const navigate = useNavigate();
-  const duplicate = useDuplicateEntity(type);
+  const duplicate = useDuplicateEntity(type, oneLine);
   if (!type.duplicate) return null;
   return {
     label: copy.records.delete.duplicate(type.labels),

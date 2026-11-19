@@ -73,10 +73,10 @@ export function useCreateEntity(type: EntityType) {
   });
 }
 
-export function useDuplicateEntity(type: EntityType) {
+export function useDuplicateEntity(type: EntityType, name: string) {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(`${recordApiPath(type, id)}/duplicate`, { method: "POST", body: {} }),
-    errorToast: copy.records.delete.duplicateError,
+    errorToast: copy.records.delete.duplicateError(name),
     cache: (queryClient, record) => cacheRecord(queryClient, type, record),
     refetch: entityWrites,
   });
@@ -129,12 +129,12 @@ export function useBulkDeleteEntities(type: EntityType) {
 
 // The refetch waits for `onDeleted`, so a page showing the record has left before it could read as missing. Its own
 // query goes only then: dropped while its page still shows, it would load again there.
-export function useDeleteEntity(type: EntityType, onDeleted: () => Promise<unknown>) {
+export function useDeleteEntity(type: EntityType, name: string, onDeleted: () => Promise<unknown>) {
   const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "DELETE" }),
     undoable: true,
-    errorToast: copy.records.delete.error,
+    errorToast: copy.records.delete.error(name),
     cache: (queryClient, record) => dropDeleted(queryClient, type, record.id),
     onSuccess: async (record) => {
       await onDeleted();

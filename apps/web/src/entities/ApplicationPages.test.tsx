@@ -30,7 +30,7 @@ const [backendRole, dataRole] = roles as [Option, Option];
 // As a fresh install brings them: an Application's other fields are custom fields.
 const location = testCustomField(0, { entityType: "applications", label: "Location", kind: "list", list: "locations", several: false, showInTable: true });
 const salary = testCustomField(2, { entityType: "applications", label: "Salary", kind: "salary", showInTable: true });
-const referredBy = testCustomField(4, { entityType: "applications", label: "Referred by", kind: "relation", target: "contacts", several: false, showInTable: true });
+const referredBy = testCustomField(4, { entityType: "applications", label: copy.starter.fields.referrer, kind: "relation", target: "contacts", several: false, showInTable: true });
 const preinstalled = [location, salary, referredBy];
 
 const organization = (n: number, name: string) => testRecord(n, { ...emptyEntityValues(organizationType), name });
@@ -253,8 +253,8 @@ test("the picker creates an Organization from its search, and the draft takes it
   await openNewPage();
 
   fireEvent.click(organizationPicker());
-  fireEvent.change(await screen.findByPlaceholderText(copy.common.components.relationPicker.searchOrCreate(copy.terms.organization.sentence.one)), { target: { value: "Globex" } });
-  fireEvent.click(await screen.findByRole("option", { name: copy.common.components.relationPicker.create(copy.terms.organization.sentence.one, "Globex") }));
+  fireEvent.change(await screen.findByPlaceholderText(copy.common.components.relationPicker.searchOrCreate), { target: { value: "Globex" } });
+  fireEvent.click(await screen.findByRole("option", { name: copy.common.components.relationPicker.create(copy.terms.organization.title.one, "Globex") }));
 
   await waitFor(() => expect(organizationPicker().textContent).toBe("Globex"));
   expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/organizations", body: { name: "Globex" } }]);

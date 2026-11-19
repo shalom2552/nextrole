@@ -15,9 +15,7 @@ export const records = {
     emailPlaceholder: "name@example.com",
     phonePlaceholder: "+1 555 123 4567",
     amountPlaceholder: "Amount",
-    empty: common.none,
     clear: (label: string) => `Clear ${label}`,
-    clearTooltip: common.clear,
     salaryPeriod: (label: string) => `${label} Period`,
     openLink: (label: string) => `Open ${label}`,
     emailLink: (address: string) => `Send Email to ${address}`,
@@ -30,8 +28,7 @@ export const records = {
   },
 
   relation: {
-    createError: (type: Noun) => `Couldn’t add the ${type.sentence.one}.`,
-    setPlaceholder: (_label: string) => common.none,
+    createError: (typed: string) => `Couldn’t add ${quote(typed)}.`,
     open: (name: string) => `Open ${name}`,
     remove: (name: string) => `Remove ${name}`,
   },
@@ -42,7 +39,7 @@ export const records = {
     notFoundBody: "It may have been deleted, or the link may be old.",
     backTo: (label: string) => `Back to ${label}`,
     loadFieldsError: (type: Noun) => common.loadError(`${type.title.one} ${field.title.many}`),
-    createError: `Couldn’t save the ${record.sentence.one}.`,
+    createError: (type: Noun) => `Couldn’t save the ${type.sentence.one}.`,
     new: (type: Noun) => `New ${type.title.one}`,
     detailsTitle: "Details",
     noRole: `No ${role.title.one}`,
@@ -51,9 +48,9 @@ export const records = {
   delete: {
     confirmTitle: (oneLine: string) => `Delete ${quote(oneLine)}?`,
     action: (type: Noun) => `Delete ${type.title.one}`,
-    error: `Couldn’t delete the ${record.sentence.one}.`,
+    error: (name: string) => `Couldn’t delete ${quote(name)}.`,
     duplicate: (type: Noun) => `Duplicate ${type.title.one}`,
-    duplicateError: `Couldn’t duplicate the ${record.sentence.one}.`,
+    duplicateError: (name: string) => `Couldn’t duplicate ${quote(name)}.`,
     // `going` holds counted names ("2 applications"); one record reads "Its application".
     deletedToo: (one: boolean, going: readonly string[]) => `${one ? "Its" : "Their"} ${list(going, "and")} will be deleted too.`,
     removedFromOne: (n: number) => `It will also be removed from ${count(n, record.sentence)}.`,
@@ -87,9 +84,10 @@ export const records = {
   links: {
     add: (names: Noun) => `Add ${names.title.one}`,
     edit: (oneLine: string) => `Edit ${oneLine}`,
-    linkError: `Couldn’t add the ${link.sentence.one}.`,
-    removeError: `Couldn’t remove the ${link.sentence.one}.`,
-    roleLabel: (side: Noun) => `${side.title.one} ${role.title.one}`,
+    linkError: (name: string) => `Couldn’t add ${quote(name)}.`,
+    removeError: (name: string) => `Couldn’t remove ${quote(name)}.`,
+    // A list with its own name (Hiring Role) reads as that; the plain Role list reads with the side it belongs to.
+    roleLabel: (list: Noun, side: Noun) => (list === role ? `${side.title.one} ${role.title.one}` : list.title.one),
     roleOptionError: (what: Noun) => `${what.title.one} must be one of its options.`,
     sideBothError: (label: string) => `${label} must be an existing or a new ${record.sentence.one}, not both.`,
     sideExistingError: (label: string) => `${label} must be an existing ${record.sentence.one}.`,

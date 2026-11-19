@@ -46,7 +46,7 @@ function useAdaLinks() {
     contacts: useEntityList(contactType),
     create: useCreateLink(link),
     update: useUpdateLink(link),
-    remove: useRemoveLink(link),
+    remove: useRemoveLink(link, "Ada"),
   };
 }
 

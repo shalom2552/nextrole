@@ -81,8 +81,8 @@ test("adding a Contact by name on an Application links it with the link's own ke
   const add = await screen.findByRole("button", { name: copy.records.links.add(copy.terms.person) });
   await waitFor(() => expect(add).toHaveProperty("disabled", false));
   fireEvent.click(add);
-  fireEvent.change(await screen.findByPlaceholderText(copy.common.components.relationPicker.searchOrCreate(copy.terms.contact.sentence.one)), { target: { value: "Marco" } });
-  fireEvent.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: copy.common.components.relationPicker.create(copy.terms.contact.sentence.one, "Marco") }));
+  fireEvent.change(await screen.findByPlaceholderText(copy.common.components.relationPicker.searchOrCreate), { target: { value: "Marco" } });
+  fireEvent.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: copy.common.components.relationPicker.create(copy.terms.contact.title.one, "Marco") }));
 
   const dialog = await screen.findByRole("dialog", { name: "Marco" });
   expect(within(dialog).getByRole("combobox", { name: copy.terms.hiringRole.title.one })).toBeDefined();
@@ -112,6 +112,12 @@ test("the edit dialog picks the role from the link's own list, and Remove offers
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
   expect(api.writes[1]).toEqual({ method: "DELETE", url: `/api/links/contact-applications/${lenaOnBackend.id}`, body: undefined });
+});
+
+test("the link edit sheet says what the role is for", async () => {
+  renderSection({ application: backend.id }, { noun: copy.terms.person });
+  fireEvent.click(await screen.findByRole("button", { name: copy.records.links.edit("Lena Hartmann") }));
+  expect(within(await screen.findByRole("dialog", { name: "Lena Hartmann" })).getByText(copy.records.links.applicationDescription)).toBeDefined();
 });
 
 test("a Contact's Application sheet is titled by its Organization and role, since two Applications can share the Organization", async () => {

@@ -141,7 +141,7 @@ export function EntityRecordView({
   const details = (card.length > 0 || fieldsPath !== undefined) && (
     <RecordProperties title={copy.records.page.detailsTitle} fieldsPath={fieldsPath}>
       {card.map((field) => {
-        const { placeholder = copy.records.fields.empty, wide } = webKindPart(field);
+        const { placeholder = copy.common.none, wide } = webKindPart(field);
         return (
           <RecordProperty key={field.key} label={field.label} htmlFor={fieldControlId(idPrefix, field)} wide={wide}>
             {inline(field, placeholder)}

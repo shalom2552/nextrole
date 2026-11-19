@@ -2,7 +2,6 @@ import { copy, type EntityType, entityTypeOf, namedByText, type RelatedRecord } 
 import { Link } from "@tanstack/react-router";
 import { ExternalLinkIcon, XIcon } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { AddButton } from "../../components/AddButton";
 import { IconButton } from "../../components/IconButton";
 import { PickerTrigger } from "../../components/picker/PickerTrigger";
@@ -45,7 +44,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
       const { data } = await create.mutateAsync({ [target.titleField]: title });
       take(toRelated(target, data));
     } catch (error) {
-      showErrorToast(error, copy.records.relation.createError(target.labels));
+      showErrorToast(error, copy.records.relation.createError(title));
     }
   }
   const onCreate = namedByText(target) ? (title: string) => void createNamed(title) : undefined;
@@ -69,7 +68,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
               aria-label={field.label}
               aria-describedby={describedBy}
               text={name}
-              placeholder={placeholder ?? copy.records.relation.setPlaceholder(field.label)}
+              placeholder={placeholder ?? copy.common.none}
               loading={current !== undefined && name === ""}
             />
           }
@@ -92,16 +91,15 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
             <span className="truncate">{nameOf(recordId)}</span>
           </Link>
           {/* As tall as the chip, so the tap meant for the name never lands on it, and no wider. */}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="size-chip shrink-0 text-option-ink"
-            aria-label={copy.records.relation.remove(nameOf(recordId))}
+          <IconButton
+            label={copy.records.relation.remove(nameOf(recordId))}
+            tooltip={copy.common.remove}
+            icon={XIcon}
+            tone="default"
+            className="size-chip text-option-ink"
             data-hit-area="none"
             onClick={() => onChange(ids.filter((other) => other !== recordId))}
-          >
-            <XIcon />
-          </Button>
+          />
         </span>
       ))}
       <RelationPicker

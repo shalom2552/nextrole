@@ -57,7 +57,6 @@ export function useCreateLink<Side extends string>(link: LinkDefinition<string, 
           ...(roleId !== undefined && { roleId }),
         },
       }),
-    errorToast: copy.records.links.linkError,
     cache: (queryClient, written) => {
       for (const side of linkSideNames(link)) {
         putRow(queryClient, sideKey(link, side, (written as LinkWithSidesOf)[linkIdKey(side)] as string), linkRowOnSide(link, side, written), linkOrder);
@@ -76,11 +75,11 @@ export function useUpdateLink(link: LinkDefinition) {
   });
 }
 
-export function useRemoveLink(link: LinkDefinition) {
+export function useRemoveLink(link: LinkDefinition, name: string) {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<LinkOf>>(`${urlOf(link)}/${id}`, { method: "DELETE" }),
     undoable: true,
-    errorToast: copy.records.links.removeError,
+    errorToast: copy.records.links.removeError(name),
     cache: (queryClient, written) => dropRow(queryClient, linksKey(link), written.id),
     refetch: entityWrites,
   });

@@ -11,7 +11,7 @@ import { useDeleteConfirm } from "./use-delete-confirm";
 export function useDeleteEntityAction(type: EntityType, record: EntityRecord, oneLine: string): { action: Action; confirm: ReactNode } {
   const router = useRouter();
   // The gone record leaves history too: back to the list it was opened from, or else the list takes its entry.
-  const remove = useDeleteEntity(type, () => returnTo(router, listPath(type), { replace: true, ignoreBlocker: true }));
+  const remove = useDeleteEntity(type, oneLine, () => returnTo(router, listPath(type), { replace: true, ignoreBlocker: true }));
   const { start, checking, dialog } = useDeleteConfirm({
     references: () => fetchEntityReferences(type, record.id),
     alwaysAsk: false,
@@ -19,7 +19,7 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord, on
     subject: record.id,
     title: copy.records.delete.confirmTitle(oneLine),
     confirmLabel: copy.common.delete,
-    failed: copy.records.delete.error,
+    failed: copy.records.delete.error(oneLine),
     deleteNow: () => remove.mutate(record.id),
   });
 

@@ -195,12 +195,14 @@ test("adding and editing share one form: boxed controls, a Stage picker that onl
 
   fireEvent.click(within(region).getByRole("button", { name: copy.records.stageHistory.add }));
   const adding = await screen.findByRole("dialog");
+  expect(within(adding).getByText(copy.records.stageHistory.description)).toBeDefined();
   const addRows = [...adding.querySelectorAll("[data-setting-row] label")].map((label) => label.textContent);
   fireEvent.keyDown(adding, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
   fireEvent.click(rows(region)[0] as HTMLElement);
   const editing = await screen.findByRole("dialog");
+  expect(within(editing).getByText(copy.records.stageHistory.description)).toBeDefined();
   expect([...editing.querySelectorAll("[data-setting-row] label")].map((label) => label.textContent)).toEqual(addRows);
   expect(editing.querySelector("[data-slot=inline-field]")).toBeNull();
   fireEvent.click(within(editing).getByRole("combobox", { name: copy.terms.stage.title.one }));

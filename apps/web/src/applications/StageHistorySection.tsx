@@ -65,7 +65,7 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
     >
       <Loaded
         query={history}
-        title={copy.common.loadError(copy.terms.stageHistory.sentence)}
+        title={copy.common.loadError(copy.terms.stageHistory.title)}
         inline
         loading={<Skeleton role="status" aria-label={copy.common.loadingLabel} className="h-loading-row w-full" />}
       >
@@ -84,10 +84,10 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
           </ul>
         )}
       </Loaded>
-      <ResponsiveDialog open={sheet?.kind === "add"} onOpenChange={close} title={copy.records.stageHistory.addTitle}>
+      <ResponsiveDialog open={sheet?.kind === "add"} onOpenChange={close} title={copy.records.stageHistory.addTitle} description={copy.records.stageHistory.description}>
         <AddEntryView applicationId={applicationId} />
       </ResponsiveDialog>
-      <ResponsiveDialog open={editing !== undefined} onOpenChange={close} title={copy.records.stageHistory.editTitle} autoFocus={false}>
+      <ResponsiveDialog open={editing !== undefined} onOpenChange={close} title={copy.records.stageHistory.editTitle} description={copy.records.stageHistory.description} autoFocus={false}>
         {editing && (
           <EditEntryView
             applicationId={applicationId}

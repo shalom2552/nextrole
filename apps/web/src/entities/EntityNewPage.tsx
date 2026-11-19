@@ -94,7 +94,7 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
     } catch (error) {
       // Every typed value stays; the api's reasons go to their fields when it gives them.
       if (error instanceof ApiError && error.errors && Object.keys(error.errors).length > 0) refuse(error.errors);
-      else showErrorToast(error, copy.records.page.createError);
+      else showErrorToast(error, copy.records.page.createError(type.labels));
       return;
     }
     // The draft is saved, so the unsaved-changes guard has nothing to protect. The record takes the New page's place, so

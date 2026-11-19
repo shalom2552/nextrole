@@ -19,7 +19,7 @@ export interface ListUserOutsideFields {
 export function linkUsersOfLists(declared: readonly LinkDefinition[]): ListUserOutsideFields[] {
   return declared.map((link) => {
     const [first, second] = linkSideNames(link);
-    return { list: link.roleList.slug, group: linkSideType(link, first).labels.title.many, label: records.links.roleLabel(linkSideType(link, second).labels) };
+    return { list: link.roleList.slug, group: linkSideType(link, first).labels.title.many, label: records.links.roleLabel(link.roleList.labels, linkSideType(link, second).labels) };
   });
 }
 

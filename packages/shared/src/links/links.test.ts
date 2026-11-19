@@ -56,6 +56,7 @@ test("Contacts on Applications pick their role from Hiring roles, a list Applica
 test("each registered link's role list names its use for the list's Used by", () => {
   expect(links).toContain(contactOrganizationsLink);
   expect(new Set(links.map((link) => link.slug)).size).toBe(links.length);
-  expect(linkUsersOfLists(links)).toContainEqual({ list: "roles", group: copy.terms.contact.title.many, label: copy.records.links.roleLabel(copy.terms.organization) });
-  expect(linkUsersOfLists([fixture])).toEqual([{ list: "locations", group: copy.terms.contact.title.many, label: copy.records.links.roleLabel(copy.terms.application) }]);
+  expect(linkUsersOfLists(links)).toContainEqual({ list: "roles", group: copy.terms.contact.title.many, label: copy.records.links.roleLabel(copy.terms.role, copy.terms.organization) });
+  expect(linkUsersOfLists([fixture])).toEqual([{ list: "locations", group: copy.terms.contact.title.many, label: copy.records.links.roleLabel(locationsList.labels, copy.terms.application) }]);
+  expect(linkUsersOfLists([contactApplicationsLink])[0]?.label).toBe(copy.records.links.roleLabel(copy.terms.hiringRole, copy.terms.application));
 });

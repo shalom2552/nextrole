@@ -35,13 +35,21 @@ test("a text field turns autofill off", () => {
 });
 
 test("a website's open button sits after its box, not inside it", () => {
-  render(<UrlControl id="site" name="organizations-website" field={{ key: "website", label: "Website", kind: "url" }} value="https://acme.com" invalid={false} onChange={noop} />);
+  render(
+    <TooltipProvider>
+      <UrlControl id="site" name="organizations-website" field={{ key: "website", label: "Website", kind: "url" }} value="https://acme.com" invalid={false} onChange={noop} />
+    </TooltipProvider>,
+  );
   const open = screen.getByRole("link", { name: copy.records.fields.openLink("Website") });
   expect(screen.getByRole("textbox").nextElementSibling).toBe(open);
 });
 
 test("a phone's call button is named by the number it calls", () => {
-  render(<PhoneControl id="phone" name="contacts-phone" field={{ key: "phone", label: "Phone", kind: "phone" }} value="+1 555 123 4567" invalid={false} onChange={noop} />);
+  render(
+    <TooltipProvider>
+      <PhoneControl id="phone" name="contacts-phone" field={{ key: "phone", label: "Phone", kind: "phone" }} value="+1 555 123 4567" invalid={false} onChange={noop} />
+    </TooltipProvider>,
+  );
   expect(screen.getByRole("link", { name: copy.records.fields.callLink("+1 555 123 4567") }).getAttribute("href")).toMatch(/^tel:/);
 });
 
