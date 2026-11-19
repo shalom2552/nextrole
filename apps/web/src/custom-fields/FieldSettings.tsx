@@ -22,6 +22,7 @@ const boundError = (value: number | null) => (value !== null && Number.isNaN(val
 // A bound reads as Settings' whole numbers do: a box sized to its digits, "None" while empty.
 function BoundRow({ field, bound, onSetting }: { field: CustomFieldListing & { kind: "number" }; bound: "min" | "max"; onSetting: OnSetting }) {
   const id = useId();
+  const descriptionId = `${id}-description`;
   const name = customFieldSettingLabels[bound];
   // The text as typed, so "1." or "abc" stays on screen while it is edited instead of the number it stands for.
   const [text, setText] = useState<string | null>(null);
@@ -29,7 +30,7 @@ function BoundRow({ field, bound, onSetting }: { field: CustomFieldListing & { k
   const save = (value: number | null) => boundError(value) ?? onSetting({ [bound]: value });
 
   return (
-    <SettingRow label={name} htmlFor={id} description={copy.fields.settingDescriptions[bound]}>
+    <SettingRow label={name} htmlFor={id} description={copy.fields.settingDescriptions[bound]} descriptionId={descriptionId}>
       <InlineField id={id} value={field[bound]} check={boundError} onSave={save}>
         {(control) => (
           <LineInput
@@ -40,7 +41,7 @@ function BoundRow({ field, bound, onSetting }: { field: CustomFieldListing & { k
             className="field-sizing-content min-w-input-digits-min text-right"
             value={text !== null && Object.is(parseBound(text), control.value) ? text : control.value === null ? "" : String(control.value)}
             aria-invalid={control.invalid || undefined}
-            aria-describedby={control.describedBy}
+            aria-describedby={[descriptionId, control.describedBy].filter(Boolean).join(" ")}
             onChange={(event) => {
               setText(event.target.value);
               control.onChange(parseBound(event.target.value));

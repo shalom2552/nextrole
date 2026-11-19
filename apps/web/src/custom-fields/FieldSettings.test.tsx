@@ -52,6 +52,13 @@ test("a number field's Min saves alone, and empty means none", async () => {
   await waitFor(() => expect(onSetting).toHaveBeenCalledWith({ min: 1 }));
 });
 
+test("a number field's Min box reads its description", async () => {
+  await show(number());
+
+  const describedBy = screen.getByLabelText(copy.fields.settings.min).getAttribute("aria-describedby") ?? "";
+  expect(describedBy.split(" ").map((id) => document.getElementById(id)?.textContent)).toContain(copy.fields.settingDescriptions.min);
+});
+
 test("a Min the save refuses shows its message at the field", async () => {
   const onSetting = await show(number({ max: 5 }), vi.fn(async () => "Refused."));
 
