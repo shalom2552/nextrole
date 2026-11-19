@@ -62,13 +62,13 @@ async function get(id: string) {
 }
 
 test("Organization kinds start with the defaults", () => {
-  expect(kinds.map((kind) => kind.name)).toEqual(["Employer", "Academy/bootcamp", "Course", "Association", "Recruiting agency"]);
+  expect(kinds.map((kind) => kind.name)).toEqual(["Employer", "Academy/Bootcamp", "Course", "Association", "Recruiting Agency"]);
 });
 
 test("creating an Organization stores every field and is one undoable change", async () => {
   const response = await request("POST", "/api/entities/organizations", {
     name: "Acme",
-    kind: kindId("Recruiting agency"),
+    kind: kindId("Recruiting Agency"),
     location: telAviv,
     notes: paragraph("Big on Rust"),
   });
@@ -82,7 +82,7 @@ test("creating an Organization stores every field and is one undoable change", a
     updatedAt: expect.any(String),
     values: {
       name: "Acme",
-      kind: kindId("Recruiting agency"),
+      kind: kindId("Recruiting Agency"),
       location: telAviv,
       notes: paragraph("Big on Rust"),
     },

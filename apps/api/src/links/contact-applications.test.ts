@@ -58,7 +58,7 @@ async function pair() {
 }
 
 test("Hiring roles are seeded", () => {
-  expect(roles.map((role) => role.name)).toEqual(["Recruiter", "Hiring manager", "Interviewer"]);
+  expect(roles.map((role) => role.name)).toEqual(["Recruiter", "Hiring Manager", "Interviewer"]);
 });
 
 test("add, change the role, and remove a person on an Application", async () => {
@@ -71,7 +71,7 @@ test("add, change the role, and remove a person on an Application", async () => 
 
   const changed = await request("PATCH", `${url}/${data.id}`, { roleId: manager.id });
   expect(changed.statusCode, changed.body).toBe(200);
-  expect((await linksOf("application", application.id))[0]?.role?.name).toBe("Hiring manager");
+  expect((await linksOf("application", application.id))[0]?.role?.name).toBe("Hiring Manager");
 
   expect((await request("DELETE", `${url}/${data.id}`)).statusCode).toBe(200);
   expect(await linksOf("application", application.id)).toEqual([]);
