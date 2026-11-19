@@ -144,13 +144,19 @@ async function pickOption(label: string, name: string) {
   fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
 }
 
+// The header row shows while the records load, so wait for theirs.
+async function loadedRows() {
+  await waitFor(() => expect(screen.getAllByRole("row").length).toBeGreaterThan(1));
+  return screen.getAllByRole("row");
+}
+
 test("Organizations opens from Collections with every Organization and its main fields", async () => {
   render(<App />);
   const collections = await screen.findByRole("group", { name: "Collections" });
   fireEvent.click(await within(collections).findByRole("link", { name: "Organizations" }));
   await screen.findByRole("heading", { level: 1, name: "Organizations" });
 
-  const rows = await screen.findAllByRole("row");
+  const rows = await loadedRows();
   await within(rows[1] as HTMLElement).findAllByText("Employer");
   expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
     "Name",
@@ -1271,7 +1277,7 @@ test("a record that no longer exists says so and links back to the list", async 
 
   expect(await screen.findByText("Organization not found")).toBeDefined();
   expect(document.title).toBe("Organization not found - NextRole");
-  expect(screen.getByRole("link", { name: "Back to organizations" }).getAttribute("href")).toBe("/organizations");
+  expect(screen.getByRole("link", { name: "Back to Organizations" }).getAttribute("href")).toBe("/organizations");
 });
 
 async function openAddress(path: string) {
@@ -1302,6 +1308,8 @@ test("Retry on a record that failed to load shows it loading, then the record", 
 
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   expect(screen.getAllByRole("status").some((status) => status.textContent === "Loading…")).toBe(true);
+  // The panel is drawn while it loads, so it does not pop in beside the record.
+  expect(screen.getByRole("heading", { level: 2, name: "Details" })).toBeDefined();
   release();
   expect(await screen.findByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
 });
@@ -1517,7 +1525,7 @@ test("the list shows a custom field as a column only when it is set to show in t
   setup([withIndustry], {}, [industry, size]);
   await openList();
 
-  const rows = await screen.findAllByRole("row");
+  const rows = await loadedRows();
   expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
     "Name",
     "Kind",
@@ -1596,7 +1604,7 @@ test("the list shows a relation's titles", async () => {
   setupRelations(linked);
   await openList();
 
-  const rows = await screen.findAllByRole("row");
+  const rows = await loadedRows();
   expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toContain("Partner");
   expect(within(rows[1] as HTMLElement).getAllByText("Bootcamp").length).toBeGreaterThan(0);
 });

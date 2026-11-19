@@ -41,6 +41,7 @@ function NumberInput({ id, name, label, value, touch, invalid, describedBy, onCh
       name={name}
       {...nativeInput.decimal}
       aria-label={label}
+      placeholder="Number"
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       value={value}

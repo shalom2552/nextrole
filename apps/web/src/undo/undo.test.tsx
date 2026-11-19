@@ -98,7 +98,8 @@ test("after an undo whose refetch fails, a screen shows that it could not load, 
   fireEvent.keyDown(window, { key: "z", ctrlKey: true });
 
   expect(await screen.findByRole("alert")).toBeDefined();
-  expect(screen.queryByText("After")).toBeNull();
+  // The toast still names the value it took back; the screen does not show it.
+  expect(screen.queryByText("After", { selector: "p" })).toBeNull();
 });
 
 function SavedTitle({ onSaved }: { onSaved: (reload: Promise<unknown> | undefined) => Promise<unknown> }) {
@@ -213,5 +214,22 @@ test("a save answered while an undo's refetch is out, whose own refetch then fai
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByRole("alert")).toBeDefined();
-  expect(screen.queryByText("After")).toBeNull();
+  // The toast still names the value it took back; the screen does not show it.
+  expect(screen.queryByText("After", { selector: "p" })).toBeNull();
+});
+
+test("a toast keeps the user's text apart, so a phone can cut a long name and keep what happened, and reads the whole label to a screen reader", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ undone: { id: "change-1", label: "Contact “A very long name indeed” deleted" } })));
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>
+        <p>Page</p>
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+
+  const label = await screen.findByText(/^Undone: Contact “A very long name indeed” deleted/);
+  expect(label.closest("[data-sonner-toast]")?.querySelector("[data-slot=toast-name]")?.textContent).toBe("A very long name indeed");
 });

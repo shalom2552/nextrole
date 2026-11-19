@@ -90,7 +90,7 @@ describe.each(entityTypes)("$slug", (entityType) => {
     createdAt: "",
     updatedAt: "",
     values: Object.fromEntries(type.fields.map((field) => [field.key, n === 2 ? null : sampleOf(field, n)])),
-    related: { [uuid(801)]: { id: uuid(801), title: "Dana", name: "Dana" }, [uuid(802)]: { id: uuid(802), title: "Eli", name: "Eli" } },
+    related: { [uuid(801)]: { id: uuid(801), title: "Dana", oneLine: "Dana" }, [uuid(802)]: { id: uuid(802), title: "Eli", oneLine: "Eli" } },
   }));
 
   test("has a sample of every field kind", () => {

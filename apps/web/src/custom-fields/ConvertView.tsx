@@ -6,10 +6,9 @@ import { DialogViewBody, useDialogView } from "../components/ResponsiveDialog";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { type CustomFieldPatch, previewCustomField, useCustomFields, usePatchCustomField } from "./api";
-import { cardRow, cardRowText } from "../components/CardRow";
+import { CardRow } from "../components/CardRow";
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
-import { cn } from "@/lib/utils";
 import { defaultTarget, LinksToRow } from "./KindFields";
 import { FieldGoneView } from "./FieldGoneView";
 import { ListPicker } from "./ListPicker";
@@ -145,10 +144,10 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
           <RowGroup title={count === 1 ? "1 value will be cleared" : `${count} values will be cleared`}>
             <ul aria-label="Values to clear">
               {lost.map((loss) => (
-                <li key={loss.id} className={cn(cardRow, cardRowText, "flex items-center justify-between gap-option-columns text-body last:border-b-0")}>
+                <CardRow key={loss.id} as="li" className="justify-between text-body">
                   <span className="min-w-0 truncate">{loss.title}</span>
                   <span className="min-w-0 truncate text-muted-foreground">{loss.value}</span>
-                </li>
+                </CardRow>
               ))}
             </ul>
           </RowGroup>

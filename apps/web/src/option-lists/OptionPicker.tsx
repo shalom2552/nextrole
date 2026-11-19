@@ -7,6 +7,7 @@ import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import {
   matchesName,
+  PickerCheckBox,
   PickerCommand,
   PickerCreateItem,
   PickerEmpty,
@@ -148,10 +149,12 @@ function PickerMenu(props: PickerMenuProps) {
       key={option.id}
       value={option.id}
       keywords={[option.name]}
-      data-checked={selected.includes(option.id)}
+      data-checked={!props.multiple && selected.includes(option.id)}
+      aria-checked={props.multiple ? selected.includes(option.id) : undefined}
       onSelect={() => choose(option.id)}
       className={item}
     >
+      {props.multiple && <PickerCheckBox checked={selected.includes(option.id)} />}
       {hex && <ColorDot hex={hex} className="size-option-dot" />}
       <PickerItemName name={option.name} />
     </CommandItem>

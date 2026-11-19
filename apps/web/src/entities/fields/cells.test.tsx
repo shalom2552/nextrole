@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { fakeOptionListsApi, testId, testPalette } from "../../option-lists/fake-api";
-import { CheckboxCell, OptionCell, SalaryCell } from "./cells";
+import { CheckboxCell, OptionCell, RelationCell, SalaryCell } from "./cells";
 
 const kind: Option = { id: testId(10), name: "Employer", position: 0, color: testPalette[0]?.id as string, extras: {} };
 const field = { key: "kind", label: "Kind", kind: "singleOption", list: "organization-kinds" } as const;
@@ -91,4 +91,11 @@ test("an empty salary shows nothing", () => {
   render(<SalaryCell field={salary} value={null} />);
 
   expect(document.body.textContent).toBe("");
+});
+
+test("a relation cell names each record by its one-line name, so two Applications at one Organization tell apart", () => {
+  const applied = { key: "applied", label: "Applied", kind: "relation", target: "applications", several: false } as const;
+  const related = { "app-1": { id: "app-1", title: "Acme", oneLine: "Acme · Engineer" } };
+  render(<RelationCell field={applied} value="app-1" related={related} />);
+  expect(screen.getByText("Acme · Engineer")).toBeDefined();
 });

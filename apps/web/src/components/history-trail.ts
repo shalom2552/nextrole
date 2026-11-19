@@ -1,4 +1,5 @@
 import { type AnyRouter, useLocation, useRouter } from "@tanstack/react-router";
+import { layersAt } from "./history-layers";
 
 interface Visit {
   pathname: string;
@@ -27,9 +28,9 @@ export interface LeftAt {
 
 export function leftAt(router: AnyRouter, pathname: string): LeftAt {
   const trail = trails.get(router);
-  const { state } = router.history.location;
+  const { location } = router.history;
   // An open sheet's entries sit on top of the page's own.
-  const index = state.__TSR_index - (state.layers?.length ?? 0);
+  const index = location.state.__TSR_index - layersAt(location).length;
   for (let at = index - 1; trail && at >= 0; at -= 1) {
     const visit = trail.get(at);
     if (visit?.pathname === pathname) return { search: visit.search, previous: at === index - 1 };
@@ -44,16 +45,28 @@ export function useLeftAt(pathname: string): LeftAt {
   return leftAt(router, pathname);
 }
 
-// Back to a page the user came from (the list a record was opened from), or else to the page as they last left it, in
-// place of this entry. Resolves once there.
-export function returnTo(router: AnyRouter, pathname: string): Promise<void> {
+interface Destination {
+  to: string;
+  search?: Record<string, unknown>;
+  replace?: boolean;
+  ignoreBlocker?: boolean;
+}
+
+// Back to a page the user came from (the list a record was opened from), or else to the page as they last left it.
+export function returnTo(router: AnyRouter, pathname: string, options: Omit<Destination, "to" | "search"> = {}): Promise<void> {
   const left = leftAt(router, pathname);
-  if (!left.previous) return router.navigate({ to: pathname, search: left.search, replace: true, ignoreBlocker: true });
+  return backOr(router, left.previous, { ...options, to: pathname, search: left.search });
+}
+
+// Steps back when the entry before is where the user is going, so it comes back as left, scroll included; else goes
+// there. Resolves once there.
+export function backOr(router: AnyRouter, back: boolean, destination: Destination): Promise<void> {
+  if (!back) return router.navigate(destination);
   return new Promise((resolve) => {
     const stop = router.subscribe("onResolved", () => {
       stop();
       resolve();
     });
-    router.history.back({ ignoreBlocker: true });
+    router.history.back({ ignoreBlocker: destination.ignoreBlocker });
   });
 }

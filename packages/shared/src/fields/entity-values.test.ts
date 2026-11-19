@@ -154,19 +154,19 @@ test("input that is not an object is refused", () => {
 test("a record's second line is its first record-page fact, or none when that is empty", () => {
   const withFacts = { ...people, recordPage: { facts: ["colors", "bio"] } };
   const colors = people.fields.find((field) => field.key === "colors");
-  expect(recordIdentity(withFacts, { values: { colors: [red] } }).second).toEqual({ field: colors, value: [red] });
-  expect(recordIdentity(withFacts, { values: { colors: [], bio: "Hi" } }).second).toBeNull();
-  expect(recordIdentity(people, { values: { colors: [red] } }).second).toBeNull();
+  expect(recordIdentity(withFacts, { values: { colors: [red] } }).subtitle).toEqual({ field: colors, value: [red] });
+  expect(recordIdentity(withFacts, { values: { colors: [], bio: "Hi" } }).subtitle).toBeNull();
+  expect(recordIdentity(people, { values: { colors: [red] } }).subtitle).toBeNull();
 });
 
 test("a type with a name's second part takes it as the second line, whatever its facts", () => {
-  const seconded = { ...people, nameSecond: "bio" as const, recordPage: { facts: ["colors"] } };
+  const seconded = { ...people, subtitleField: "bio" as const, recordPage: { facts: ["colors"] } };
   const bio = people.fields.find((field) => field.key === "bio");
-  expect(recordIdentity(seconded, { values: { name: "Noa", colors: [red], bio: "Hi" } })).toEqual({ name: "Noa", second: { field: bio, value: "Hi" }, oneLine: "Noa · Hi" });
+  expect(recordIdentity(seconded, { values: { name: "Noa", colors: [red], bio: "Hi" } })).toEqual({ title: "Noa", subtitle: { field: bio, value: "Hi" }, oneLine: "Noa · Hi" });
 });
 
 test("a title the caller already read names the record", () => {
-  expect(recordIdentity(people, { values: {}, title: "Noa" }).name).toBe("Noa");
+  expect(recordIdentity(people, { values: {}, title: "Noa" }).title).toBe("Noa");
 });
 
 const org = "0190a1b2-0000-7000-8000-0000000000f1";
@@ -211,7 +211,7 @@ test("the title, and only a field marked required, is required", () => {
 });
 
 test("a record titled by a relation reads its title from the related record", () => {
-  const related = { [org]: { id: org, title: "Halcyon Payments", name: "Halcyon Payments" } };
+  const related = { [org]: { id: org, title: "Halcyon Payments", oneLine: "Halcyon Payments" } };
   expect(entityTitle(jobs, { values: { employer: org, role: "Backend" }, related })).toBe("Halcyon Payments");
   expect(entityTitle(jobs, { values: { employer: org } })).toBe("");
   expect(entityTitle(people, { values: { name: "Noa" } })).toBe("Noa");

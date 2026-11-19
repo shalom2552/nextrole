@@ -22,9 +22,9 @@ const actions: readonly Action[] = [
 ];
 
 // The stock Toggle marks "on" with the hover color, which barely shows on the input's tint. Off reads muted, on reads
-// bright on a stronger fill, so the active format is clear at a glance.
+// bright on a stronger fill, so the active format is clear at a glance. Hover and press take every row's tints.
 const pressedStyle =
-  "text-muted-foreground hover:text-foreground aria-pressed:bg-foreground/15 aria-pressed:text-foreground data-[state=on]:bg-foreground/15 data-[state=on]:text-foreground";
+  "text-muted-foreground transition-colors hover:bg-row-hover hover:text-foreground active:bg-muted aria-pressed:bg-foreground/15 aria-pressed:text-foreground data-[state=on]:bg-foreground/15 data-[state=on]:text-foreground";
 
 export function RichTextToolbar({ editor }: { editor: Editor }) {
   const active = useEditorState({

@@ -1,4 +1,4 @@
-import { type CustomFieldDefinition, type EntitySlug, isRecord, type RelatedRecord, relatedRecord } from "@nextrole/shared";
+import { type CustomFieldDefinition, type EntitySlug, isRecord, type RelatedRecord } from "@nextrole/shared";
 import { asc, inArray, type SQL, sql } from "drizzle-orm";
 import { getTableConfig, type PgColumn } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
@@ -7,7 +7,7 @@ import { holds, stripped } from "../custom-fields/values-sql.js";
 import { inIdOrder } from "../db/lock-order.js";
 import { staying } from "../db/references.js";
 import type { JournalReader, JournalTx, NamedRows } from "../journal/journal.js";
-import { type EntityRegistration, recordsTable, registrationOf } from "./registration.js";
+import { type EntityRegistration, recordsTable, registrationOf, relatedRecords } from "./registration.js";
 
 type RelationField = CustomFieldDefinition & { kind: "relation" };
 
@@ -49,17 +49,7 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
   return {
     async related(db, target, ids) {
       if (ids.length === 0) return new Map();
-      const found = registration(target);
-      const { table, type } = found;
-      const title = found.title();
-      // The one-line name's second part (an Application's Role), so a chip tells two at one Organization apart.
-      const second = type.nameSecond === undefined ? sql`NULL` : (table[type.nameSecond] as PgColumn);
-      const rows = (await db
-        .select({ id: table.id, title, second })
-        .from(table)
-        .where(inArray(table.id, [...ids]))) as { id: string; title: string; second: unknown }[];
-      const valuesOf = (row: (typeof rows)[number]) => (type.nameSecond === undefined ? {} : { [type.nameSecond]: row.second });
-      return new Map(rows.map((row) => [row.id, relatedRecord(type, { id: row.id, title: row.title, values: valuesOf(row) })]));
+      return new Map((await relatedRecords(registration(target), db, ids)).map((record) => [record.id, record]));
     },
 
     async hold(tx, target, ids) {

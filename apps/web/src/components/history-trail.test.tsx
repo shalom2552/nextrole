@@ -41,7 +41,7 @@ test("returning to the list from further on puts it, as it was left, in this ent
   await go("/people/1");
   await go("/people/2");
 
-  await act(() => returnTo(router, "/people"));
+  await act(() => returnTo(router, "/people", { replace: true }));
 
   expect(router.state.location.href).toBe("/people?view=a");
   expect(index()).toBe(2);

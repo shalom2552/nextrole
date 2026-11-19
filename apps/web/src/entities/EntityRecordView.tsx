@@ -40,6 +40,8 @@ interface EntityRecordViewProps {
 
 export const fieldControlId = (idPrefix: string, field: FieldDefinition) => `${idPrefix}-${field.key}`;
 
+const unknownRows = ["a", "b", "c", "d", "e"];
+
 // The record page's own shape while its record loads: the type's icon, its Details labels and bars where values go, and
 // a saved record's menu, the type's action and a card where its cards go, so little moves when the record lands.
 export function EntityRecordSkeleton({ type, icon, menu = false, action = false, cards = false }: { type: EntityType; icon: LucideIcon; menu?: boolean; action?: boolean; cards?: boolean }) {
@@ -51,15 +53,20 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
       layout="record"
       parent={listParent(type)}
       panel={
-        card.length > 0 && (
-          <RecordProperties title="Details">
-            {card.map((field) => (
-              <RecordProperty key={field.key} label={field.label} wide={webKindPart(field).wide}>
-                <Skeleton className="h-loading-line w-loading-value" />
-              </RecordProperty>
-            ))}
-          </RecordProperties>
-        )
+        // Before its custom fields load a type may have none to label yet, so bars stand in for a few.
+        <RecordProperties title="Details">
+          {card.length > 0
+            ? card.map((field) => (
+                <RecordProperty key={field.key} label={field.label} wide={webKindPart(field).wide}>
+                  <Skeleton className="h-loading-line w-loading-value" />
+                </RecordProperty>
+              ))
+            : unknownRows.map((key) => (
+                <RecordProperty key={key} label={<Skeleton className="h-(--text-field-label--line-height) w-loading-short" />}>
+                  <Skeleton className="h-loading-line w-loading-value" />
+                </RecordProperty>
+              ))}
+        </RecordProperties>
       }
     >
       <p role="status" className="sr-only">
@@ -72,7 +79,7 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
           facts.length > 0
             ? facts.map((field) => (
                 <RecordFact key={field.key} label={field.label}>
-                  <Skeleton className="h-choice w-loading-value" />
+                  <Skeleton className="h-choice w-loading-short flex-none" />
                 </RecordFact>
               ))
             : undefined

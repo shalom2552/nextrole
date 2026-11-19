@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -65,6 +65,9 @@ export function MoreMenu({ actions }: { actions: readonly Action[] }) {
   );
 }
 
+// An action that goes somewhere is a link inside its button or menu item (`asChild`).
+const linked = (action: Action, content: ReactNode) => (action.to !== undefined ? <Link to={action.to}>{content}</Link> : content);
+
 function ActionButton({ action, labeled }: { action: Action; labeled: boolean }) {
   const { label, icon: Icon, variant = "default", primary, disabled } = action;
   const content = (
@@ -82,7 +85,7 @@ function ActionButton({ action, labeled }: { action: Action; labeled: boolean })
       onClick={action.onClick}
       asChild={action.to !== undefined}
     >
-      {action.to !== undefined ? <Link to={action.to}>{content}</Link> : content}
+      {linked(action, content)}
     </Button>
   );
   if (labeled) return button;
@@ -109,7 +112,7 @@ function MenuItem({ action }: { action: Action }) {
       onSelect={action.onClick}
       asChild={action.to !== undefined}
     >
-      {action.to !== undefined ? <Link to={action.to}>{content}</Link> : content}
+      {linked(action, content)}
     </DropdownMenuItem>
   );
 }

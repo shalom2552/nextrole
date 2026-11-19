@@ -1,4 +1,4 @@
-import { Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon, ChevronRightIcon, CloudOffIcon, LoaderCircleIcon } from "lucide-react";
 import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, useState } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
@@ -6,7 +6,7 @@ import { appName } from "@/lib/app-name";
 import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
 import { type Action, Actions } from "./Actions";
-import { useLeftAt } from "./history-trail";
+import { backOr, useLeftAt } from "./history-trail";
 import { IconButton } from "./IconButton";
 import { useBelow } from "../hooks/use-below";
 import { PageNav, type PageNavProps } from "./PageNav";
@@ -129,7 +129,7 @@ function ConfigNav({ nav }: { nav: Omit<PageNavProps, "className"> }) {
   return (
     <PageNav
       {...nav}
-      className="sticky top-0 z-10 shrink-0 bg-background px-rail-x @rail-beside/config:w-rail @rail-beside/config:self-start @rail-beside/config:py-rail-y"
+      className="sticky top-0 z-10 shrink-0 bg-background px-edge @rail-beside/config:w-rail @rail-beside/config:px-rail-x @rail-beside/config:self-start @rail-beside/config:py-rail-y"
     />
   );
 }
@@ -177,7 +177,6 @@ function PageStatus() {
 
 function BackButton({ parent }: { parent: PageParent }) {
   const router = useRouter();
-  const navigate = useNavigate();
   const canGoBack = useCanGoBack();
   return (
     <IconButton
@@ -185,7 +184,7 @@ function BackButton({ parent }: { parent: PageParent }) {
       icon={ArrowLeftIcon}
       size="icon"
       data-edge="start"
-      onClick={() => (canGoBack ? router.history.back() : navigate({ to: parent.to }))}
+      onClick={() => void backOr(router, canGoBack, { to: parent.to })}
     />
   );
 }
@@ -197,13 +196,13 @@ function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }
   const stepBack = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!left.previous || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    router.history.back();
+    void backOr(router, true, { to: parent.to });
   };
   return (
     <Breadcrumb className="min-w-0">
       <BreadcrumbList className="flex-nowrap gap-inline text-crumb">
         <BreadcrumbItem className="shrink-0">
-          <BreadcrumbLink asChild className="text-muted-foreground">
+          <BreadcrumbLink asChild className="rounded-item text-muted-foreground">
             <Link to={parent.to} search={left.search} onClick={stepBack}>
               {parent.label}
             </Link>

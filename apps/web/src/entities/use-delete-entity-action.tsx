@@ -12,7 +12,7 @@ import { showErrorToast } from "../undo/undo";
 export function useDeleteEntityAction(type: EntityType, record: EntityRecord): { action: Action; confirm: ReactNode } {
   const router = useRouter();
   // The gone record leaves history too: back to the list it was opened from, or else the list takes its entry.
-  const remove = useDeleteEntity(type, () => returnTo(router, listPath(type)));
+  const remove = useDeleteEntity(type, () => returnTo(router, listPath(type), { replace: true, ignoreBlocker: true }));
   const [references, setReferences] = useState<EntityReferences>({ removedFrom: 0, deleted: [] });
   const [asking, setAsking] = useState(false);
   const [checking, setChecking] = useState(false);

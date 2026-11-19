@@ -1,4 +1,5 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 interface Fit {
@@ -79,5 +80,20 @@ export function OverflowList<T>({ items, getKey, renderItem, renderMore, classNa
         <span className="flex shrink-0">{renderMore(items)}</span>
       </div>
     </div>
+  );
+}
+
+// The "+N" an `OverflowList` shows for what it hides (`renderMore`): their names on hover, and to a screen reader in words.
+// Not a control: it often sits in a row that opens on a tap, where a button would be a control inside a control.
+export function HiddenNames({ names, children }: { names: readonly string[]; children: ReactElement }) {
+  const joined = names.join(", ");
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>{children}</TooltipTrigger>
+        <TooltipContent>{joined}</TooltipContent>
+      </Tooltip>
+      <span className="sr-only">{`and ${joined}`}</span>
+    </>
   );
 }

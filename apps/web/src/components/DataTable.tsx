@@ -2,7 +2,7 @@ import type { ListGroup, ListSort, SortDirection } from "@nextrole/shared";
 import { type ColumnDef, type RowData, tableFeatures, useTable } from "@tanstack/react-table";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon, type LucideIcon } from "lucide-react";
-import { Fragment, type MouseEvent, type ReactNode, type UIEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type MouseEvent, type PointerEvent, type ReactNode, type RefObject, type UIEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,8 @@ export interface DataTableColumn<Row> {
   primary?: boolean;
   fact?: boolean;
   sortable?: boolean;
+  // What a phone's stacked row says for an empty value of this column under the title; blank without.
+  none?: string;
   cell: (row: Row, plain?: boolean) => ReactNode;
 }
 
@@ -48,6 +50,23 @@ export interface DataTableProps<Row> {
 const oneLine = "h-line leading-(--spacing-line)";
 
 const oneLineClipped = cn(oneLine, "truncate");
+
+const shrinkBeforeScroll = 0.95;
+
+// The width of the box a table scrolls in.
+function useRoom(table: RefObject<HTMLTableElement | null>) {
+  const [room, setRoom] = useState<number>();
+  useLayoutEffect(() => {
+    const box = table.current?.parentElement;
+    if (!box) return;
+    setRoom(box.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setRoom(box.clientWidth));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [table]);
+  return room;
+}
 
 const stackedSecondary = 3;
 
@@ -104,11 +123,16 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
           query={groups}
           title={errorTitle}
           loading={
-            <div role="status" aria-label="Loading" className="flex flex-col gap-rows px-edge py-rows">
-              <Skeleton className="h-loading-row w-full" />
-              <Skeleton className="h-loading-row w-full" />
-              <Skeleton className="h-loading-row w-full" />
-            </div>
+            stacked || columns.length === 0 ? (
+              <div role="status" aria-label="Loading" className="flex flex-col gap-rows px-edge py-rows">
+                <Skeleton className="h-loading-row w-full" />
+                <Skeleton className="h-loading-row w-full" />
+                <Skeleton className="h-loading-row w-full" />
+              </div>
+            ) : (
+              // In the table's own header and rows, so nothing moves when the records come in.
+              <TableRows groups={[]} primary={primary} columns={columns} rowId={rowId} rowLink={rowLink} groupedBy={null} sort={sort} onSort={onSort} loading />
+            )
           }
         >
           {(groups) => {
@@ -191,11 +215,21 @@ function GroupName({ id, label, count, color }: { id: string; label: string; cou
 interface TableRowsProps<Row> extends RowsProps<Row> {
   sort: ListSort | undefined;
   onSort: ((column: string) => void) | undefined;
+  loading?: boolean;
 }
+
+const loadingRows = ["first", "second", "third"];
 
 const titleOf = (content: ReactNode) => (typeof content === "string" ? content : undefined);
 
-function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, rowLink, sort, onSort, groupedBy }: TableRowsProps<Row>) {
+// A value cut by its column shows in full on hover, whatever its kind; one whose cell names itself keeps that name.
+function nameIfCut({ currentTarget: box }: PointerEvent<HTMLElement>) {
+  const cut = [box, ...box.querySelectorAll<HTMLElement>("*")].some((part) => part.scrollWidth > part.clientWidth);
+  if (cut && !box.querySelector("[title]")) box.title = box.textContent ?? "";
+  else box.removeAttribute("title");
+}
+
+function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, rowLink, sort, onSort, groupedBy, loading = false }: TableRowsProps<Row>) {
   const columns = useMemo(() => all.filter((column) => column.id !== groupedBy || column === primary), [all, groupedBy, primary]);
   const definitions = useMemo<ColumnDef<typeof features, Row>[]>(
     () =>
@@ -218,16 +252,21 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   const table = useTable({ features, columns: definitions, data, getRowId: rowId });
   const tableRows = new Map(table.getRowModel().rows.map((row) => [row.id, row]));
   const openRow = useOpenRow(rowLink);
-  const minWidth = columns.reduce((sum, column) => sum + column.minWidth, 0);
+  const widths = columns.reduce((sum, column) => sum + column.minWidth, 0);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const room = useRoom(tableRef);
+  // Columns give up a little of their widths before the table scrolls sideways, as a scroll of a few pixels, edge fade
+  // and all, reads worse than every column a little narrower. Once it scrolls anyway, each takes its full width.
+  const fits = room !== undefined && room >= widths * shrinkBeforeScroll;
   const id = useId();
   const isTitle = (columnId: string) => columnId === primary?.id;
 
   return (
     // Fixed layout with each column's share as a percentage: widths come from the columns, never the content.
-    <Table className="table-fixed" style={{ minWidth }}>
+    <Table ref={tableRef} className="table-fixed" style={{ minWidth: fits ? undefined : widths }}>
       <colgroup>
         {columns.map((column) => (
-          <col key={column.id} style={{ width: `${(column.minWidth / minWidth) * 100}%` }} />
+          <col key={column.id} style={{ width: `${(column.minWidth / widths) * 100}%` }} />
         ))}
       </colgroup>
       <TableHeader className="sticky top-0 z-10 bg-background [&_tr]:border-b-0">
@@ -243,14 +282,15 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                   key={header.id}
                   aria-sort={sorted?.word}
                   data-pinned={title || undefined}
-                  // The button truncates its own label, so the cell does not clip the button's focus ring.
+                  // The button truncates its own label, so the cell does not clip the button's focus ring; it reaches into the
+                  // cell's padding as a value edited in place does, so the ring clears the label.
                   className={cn("h-table-head text-field-label text-faint shadow-table-head", !sortable && "truncate", cellPadding, title && pinned)}
                 >
                   {sortable ? (
                     <button
                       type="button"
                       onClick={() => onSort(column.id)}
-                      className="flex w-full min-w-0 cursor-pointer items-center gap-sort-gap text-left transition-colors hover:text-foreground"
+                      className="-mx-choice-x flex w-[calc(100%+2*var(--spacing-choice-x))] min-w-0 cursor-pointer items-center gap-sort-gap rounded-item px-choice-x text-left transition-colors hover:text-foreground"
                     >
                       <span className="truncate">
                         <table.FlexRender header={header} />
@@ -266,6 +306,21 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
           </TableRow>
         ))}
       </TableHeader>
+      {loading && (
+        <TableBody role="status" aria-label="Loading">
+          {loadingRows.map((row) => (
+            <TableRow key={row} aria-hidden className="h-table-row hover:bg-transparent">
+              {columns.map((column) => (
+                <TableCell key={column.id} data-pinned={isTitle(column.id) || undefined} className={cn("py-0", cellPadding, isTitle(column.id) && pinned)}>
+                  <div className={cn(oneLine, "flex items-center")}>
+                    <Skeleton className="h-loading-line w-loading-value max-w-full" />
+                  </div>
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      )}
       {groups.map((group, index) => (
         <TableBody key={group.key ?? ""}>
           {group.label !== null && (
@@ -290,7 +345,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                     return (
                       <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", cellPadding, title && pinned)}>
                         {/* The title link truncates itself, so its focus ring is not clipped. */}
-                        <div className={title ? oneLine : oneLineClipped}>
+                        <div className={title ? oneLine : oneLineClipped} onPointerEnter={title ? undefined : nameIfCut}>
                           <table.FlexRender cell={cell} />
                         </div>
                       </TableCell>
@@ -333,7 +388,11 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
               <Link to={rowLink(row)} className={cn("text-row-title", stackedLine)}>
                 {primary?.cell(row)}
               </Link>
-              {subtitle && <div className={cn("text-caption text-muted-foreground", stackedLine)}>{subtitle.cell(row, true)}</div>}
+              {subtitle && (
+                <div data-none={subtitle.none} className={cn("text-caption text-muted-foreground", stackedLine)}>
+                  {subtitle.cell(row, true)}
+                </div>
+              )}
             </div>
             {(fact || second) && (
               // As the design: the first line reads as a value beside the name, the second as a caption.

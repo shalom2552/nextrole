@@ -17,7 +17,7 @@ import { and, asc, eq, max, type SQL, sql } from "drizzle-orm";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
 import { updateChanged } from "../db/update.js";
 import { Refusal } from "../errors.js";
-import { type EntityRegistration, recordsTable, registrationOf } from "../entities/registration.js";
+import { type EntityRegistration, recordsTable, registrationOf, relatedRecords } from "../entities/registration.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { type ApiOptionListPart, optionSource } from "../option-lists/parts.js";
 import { customFieldDefinitions as table } from "./table.js";
@@ -144,10 +144,7 @@ export function createCustomFieldStore(
 
   async function optionsOf(db: JournalReader, settings: CustomFieldSettings<ListChoice>): Promise<ConvertOption[]> {
     if (settings.kind === "relation") {
-      const target = registration(settings.target);
-      const records = target.table;
-      const title = target.title();
-      return db.select({ id: records.id, name: title }).from(records).orderBy(asc(title), asc(records.id)) as Promise<ConvertOption[]>;
+      return (await relatedRecords(registration(settings.target), db)).map(({ id, oneLine }) => ({ id, name: oneLine }));
     }
     if (settings.kind !== "list" || isNewList(settings.list)) return [];
     const { table: options, scope } = optionSource(lists, settings.list);

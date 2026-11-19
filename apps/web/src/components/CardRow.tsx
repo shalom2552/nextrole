@@ -1,5 +1,5 @@
 import { PlusIcon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 // An item row in a card of rows (a field, a list, an option, a Stage, a linked record, the row that adds one): one
@@ -18,15 +18,17 @@ export function CardRowLead({ children }: { children: ReactNode }) {
   );
 }
 
-type CardRowProps = ComponentProps<"div"> & { lead?: ReactNode };
+// `li` for a row of a list.
+type CardRowProps = HTMLAttributes<HTMLElement> & { lead?: ReactNode; as?: "div" | "li" };
 
-// A row that only shows something (an empty card's line); rows that open or edit their item use the classes above.
-export function CardRow({ lead, className, children, ...props }: CardRowProps) {
+// A row that only shows something (an empty card's line, a value a change clears); rows that open or edit their item
+// use the classes above.
+export function CardRow({ lead, as: Row = "div", className, children, ...props }: CardRowProps) {
   return (
-    <div className={cn(cardRow, "flex items-center gap-option-columns last:border-b-0", lead ? cardRowLed : cardRowText, className)} {...props}>
+    <Row className={cn(cardRow, "flex items-center gap-option-columns last:border-b-0", lead ? cardRowLed : cardRowText, className)} {...props}>
       {lead && <CardRowLead>{lead}</CardRowLead>}
       {children}
-    </div>
+    </Row>
   );
 }
 

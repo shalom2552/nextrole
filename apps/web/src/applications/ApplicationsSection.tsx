@@ -8,10 +8,11 @@ import { RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
 import { useEntityList } from "../entities/api";
 import { OptionCell } from "../entities/fields/cells";
+import { entityLooks } from "../entities/look";
 import { newLabel, newPath } from "../entities/paths";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
 
-const roleOf = (record: EntityRecord) => String(recordIdentity(applicationType, record).second?.value ?? "");
+const roleOf = (record: EntityRecord) => String(recordIdentity(applicationType, record).subtitle?.value ?? "");
 
 export const ApplicationStage = ({ values }: { values: EntityValues }) => <OptionCell field={stageField} value={values.stage} />;
 
@@ -45,7 +46,7 @@ export function ApplicationsSection({ id }: { id: string }) {
                   type={applicationType}
                   id={record.id}
                   title={roleOf(record)}
-                  emptyTitle="No role"
+                  emptyTitle={entityLooks.applications.noValue?.role}
                   avatar={false}
                   trailing={<ApplicationStage values={record.values} />}
                   inCard

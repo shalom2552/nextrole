@@ -90,6 +90,39 @@ test("columns share the table's width in proportion to their minimums; it scroll
   expect([...table.querySelectorAll("col")].map((col) => col.style.width)).toEqual(["40%", "20%", "20%", "20%"]);
 });
 
+test("a table a little wider than its box fits by narrowing every column a little, not by scrolling a few pixels", async () => {
+  const room = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(480);
+  renderTable();
+
+  const table = await screen.findByRole("table");
+  expect(table.style.minWidth).toBe("");
+  room.mockReturnValue(400);
+  renderTable();
+  await waitFor(() => expect(screen.getAllByRole("table")).toHaveLength(2));
+  expect((screen.getAllByRole("table")[1] as HTMLElement).style.minWidth).toBe("500px");
+  room.mockRestore();
+});
+
+test("a cut value shows in full on hover; one that fits gets no tooltip", async () => {
+  renderTable();
+
+  const [, city] = within((await screen.findAllByRole("row"))[2] as HTMLElement).getAllByRole("cell");
+  const box = (city as HTMLElement).firstElementChild as HTMLElement;
+  fireEvent.pointerEnter(box);
+  expect(box.title).toBe("");
+  Object.defineProperty(box, "scrollWidth", { value: 120, configurable: true });
+  Object.defineProperty(box, "clientWidth", { value: 80, configurable: true });
+  fireEvent.pointerEnter(box);
+  expect(box.title).toBe("New York");
+});
+
+test("loading on a desktop keeps the column headers over placeholder rows", async () => {
+  renderTable({ groups: { data: undefined, error: null, isFetching: true, refetch: onRetry } });
+
+  expect(await screen.findByRole("status", { name: "Loading" })).toBeDefined();
+  expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Name", "City", "Role", "Team"]);
+});
+
 test("the title column's header and cells are pinned, in groups too; no other cell is", async () => {
   renderTable({ groups: loaded(teams) });
 

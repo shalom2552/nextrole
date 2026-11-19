@@ -6,8 +6,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { EntityInlineField } from "../EntityInlineField";
 import { DateControl, EmailControl, PhoneControl, TextControl, UrlControl } from "./controls";
 import { WithQueries } from "../../test-queries";
+import { formatDay, formatInstant } from "./day";
 
 const noop = () => {};
+const saved = async () => null;
 
 test("an email field asks for the email keyboard and no autofill", () => {
   render(<EmailControl id="email" name="organizations-email" field={{ key: "email", label: "Email", kind: "email" }} value={null} invalid={false} onChange={noop} />);
@@ -119,6 +121,26 @@ test("clearing a date in place saves at once", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Clear Applied" }));
 
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ key: "applied" }), null);
+});
+
+test("a date in place reads in words at rest, as lists show it, and its box takes over once focused", () => {
+  render(
+    <TooltipProvider>
+      <EntityInlineField type={{ slug: "jobs" } as EntityType} id="applied" field={applied} value="2026-11-01" onSave={saved} />
+      <EntityInlineField type={{ slug: "jobs" } as EntityType} id="met" field={{ ...applied, key: "met", label: "Met", time: true }} value="2026-11-01T09:30:00.000Z" onSave={saved} />
+    </TooltipProvider>,
+    { wrapper: WithQueries },
+  );
+  const day = document.getElementById("applied") as HTMLInputElement;
+  const words = () => [...document.querySelectorAll("[data-slot=date-words]")].map((span) => span.textContent);
+  expect(words()).toEqual([formatDay("2026-11-01"), formatInstant("2026-11-01T09:30:00.000Z")]);
+  expect(day.value).toBe("2026-11-01");
+
+  fireEvent.focus(day);
+
+  expect(words()).toEqual([formatInstant("2026-11-01T09:30:00.000Z")]);
+  fireEvent.blur(day);
+  expect(words()).toHaveLength(2);
 });
 
 const salaryField = { id: "0190a1b2-0000-7000-8000-000000000001", entityType: "applications", label: "Salary", kind: "salary", position: 0, showInTable: true } as const;

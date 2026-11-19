@@ -50,7 +50,7 @@ interface FakeEntitiesApi {
 type Records = Record<string, EntityRecord[]>;
 
 // A record's one-line name with its title read as `titleIn` reads it (`recordIdentity`).
-const nameIn = (records: Records, type: EntityType, record: EntityRecord) => recordIdentity(type, { values: record.values, title: titleIn(records, type, record) }).oneLine;
+const oneLineIn = (records: Records, type: EntityType, record: EntityRecord) => recordIdentity(type, { values: record.values, title: titleIn(records, type, record) }).oneLine;
 
 // A title held by a relation is read from the record it names, as the real api does.
 function titleIn(records: Records, type: EntityType, record: EntityRecord): string {
@@ -140,7 +140,7 @@ export function fakeEntitiesApi({
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     const change = (how: "added" | "edited" | "deleted" | "duplicated", record: EntityRecord) => ({
       id: nextChangeId(),
-      label: changeLabel[how](type.labels.singular.toLowerCase(), nameIn(records, type, record)),
+      label: changeLabel[how](type.labels.singular.toLowerCase(), oneLineIn(records, type, record)),
     });
     if (method !== "GET") writes.push({ method, url, body });
 
@@ -211,7 +211,7 @@ function stageHistoryRoute(api: FakeEntitiesApi, applicationId: string, entryId:
   const synced = { ...application, values: { ...application.values, stage: entries[0]?.stageId ?? null } };
   api.records[applicationType.slug] = list.map((record) => (record.id === applicationId ? synced : record));
   // The real label names the Stage; the fake has no option names, so it gives the id.
-  const name = nameIn(api.records, applicationType, synced);
+  const name = oneLineIn(api.records, applicationType, synced);
   const entryName = { text: stageHistoryEntryName, user: false };
   const label =
     synced.values.stage !== application.values.stage
@@ -224,7 +224,7 @@ function stageHistoryRoute(api: FakeEntitiesApi, applicationId: string, entryId:
 
 // A text subtitle only; the real one, option names too, is tested in the api.
 function textSubtitle(type: EntityType, record: EntityRecord | undefined): string | null {
-  const subtitle = record && recordIdentity(type, record).second;
+  const subtitle = record && recordIdentity(type, record).subtitle;
   return subtitle?.field.kind === "text" && typeof subtitle.value === "string" ? subtitle.value : null;
 }
 
@@ -242,18 +242,18 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
     const record = find(side, id);
     return record ? titleIn(records, linkSideType(link, side), record) : "";
   };
-  const nameOf = (side: string, id: string) => {
+  const oneLineOf = (side: string, id: string) => {
     const record = find(side, id);
-    return record ? nameIn(records, linkSideType(link, side), record) : "";
+    return record ? oneLineIn(records, linkSideType(link, side), record) : "";
   };
   const end = (side: string, row: LinkOf) => {
     const id = idOf(row, side);
     const record = find(side, id);
-    return { id, title: titleOf(side, id), name: nameOf(side, id), subtitle: textSubtitle(linkSideType(link, side), record), values: record?.values ?? {} };
+    return { id, title: titleOf(side, id), oneLine: oneLineOf(side, id), subtitle: textSubtitle(linkSideType(link, side), record), values: record?.values ?? {} };
   };
   const roleOf = (id: string | null | undefined) => store.roles.find((role) => role.id === id) ?? null;
   const written = <T extends LinkOf>(how: "linked" | "unlinked" | "role", row: T) => {
-    const [from, to] = [nameOf(first, idOf(row, first)), nameOf(second, idOf(row, second))];
+    const [from, to] = [oneLineOf(first, idOf(row, first)), oneLineOf(second, idOf(row, second))];
     const label = how === "role" ? changeLabel.linkChanged(linkRoleWord(link), from, to) : changeLabel[how](from, to);
     return { data: row, change: { id: changeId(), label } };
   };

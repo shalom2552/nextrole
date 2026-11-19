@@ -1,13 +1,13 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
+import { isCurrentItem, type PageNavItem, useShownWhenCurrent } from "./PageNav";
 import { segmentedChoice, segmentedCurrent, segmentedTrack } from "./SegmentedControl";
 import { SegmentedScroller, segmentedScrollChoice } from "./SegmentedScroller";
 
 interface SegmentedNavProps {
   label: string;
-  // `under`: other paths the item is current on, when it stands for several routes.
-  items: readonly { label: string; to: string; under?: readonly string[] }[];
+  items: readonly PageNavItem[];
   // Views of one section (a type's fields) replace each other's entry, so Back leaves the section.
   replace?: boolean;
 }
@@ -21,23 +21,28 @@ export function SegmentedNav({ label, items, replace = false }: SegmentedNavProp
     <nav ref={nav} aria-label={label} className={cn(segmentedTrack, "flex w-fit items-center")}>
       <SegmentedScroller ref={scroller} over={nav}>
         <div className="flex items-center gap-segment">
-          {items.map((item) => {
-            const current = [item.to, ...(item.under ?? [])].some((path) => pathname === path || pathname.startsWith(`${path}/`));
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                replace={replace}
-                aria-current={current ? "page" : undefined}
-                data-slot="segmented-choice"
-                className={cn(segmentedChoice, segmentedScrollChoice, "text-view-tab", current && segmentedCurrent)}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
+          {items.map((item) => (
+            <SegmentedNavLink key={item.to} item={item} current={isCurrentItem(pathname, item)} replace={replace} />
+          ))}
         </div>
       </SegmentedScroller>
     </nav>
+  );
+}
+
+function SegmentedNavLink({ item, current, replace }: { item: PageNavItem; current: boolean; replace: boolean }) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  useShownWhenCurrent(ref, current);
+  return (
+    <Link
+      ref={ref}
+      to={item.to}
+      replace={replace}
+      aria-current={current ? "page" : undefined}
+      data-slot="segmented-choice"
+      className={cn(segmentedChoice, segmentedScrollChoice, "text-view-tab", current && segmentedCurrent)}
+    >
+      {item.label}
+    </Link>
   );
 }

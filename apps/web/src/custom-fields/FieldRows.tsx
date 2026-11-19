@@ -20,14 +20,15 @@ import { Loaded } from "../components/LoadError";
 export type OpenedField = FieldDefinition | CustomFieldListing;
 
 
-// On a phone the type goes under the name, since a column beside it left the type a few letters wide. From `md` the
+// On a phone the type goes under the name, since a column beside it left the type a few letters wide, in a row as tall as
+// every two-line row there. From `md` the
 // name, type and count columns share the room in fixed parts, so no column moves with what another holds (a long type,
 // another record type's fields).
 const grid =
   "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_auto_auto]";
 // Ends on a chevron, a plain icon, so the card's own inset puts it on the same edge as text. Pointed at or pressed it
 // fills, as every row does; a press on its move handle is a drag, not a press of the row.
-const row = cn(ruledRow, "pr-card relative max-md:py-0 transition-colors hover:bg-row-hover has-[>button:active]:bg-muted aria-[current=true]:bg-muted");
+const row = cn(ruledRow, "pr-card relative max-md:min-h-linked-row-min max-md:py-0 transition-colors hover:bg-row-hover has-[>button:active]:bg-muted aria-[current=true]:bg-muted");
 // The open button spans the row's columns so its marks, which sit above the overlay for their tooltips, still open the row.
 const open = "grid grid-cols-subgrid items-center text-left outline-none after:absolute after:inset-0";
 const kindText = "min-w-0 truncate text-help text-muted-foreground";

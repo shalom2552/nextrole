@@ -24,7 +24,7 @@ export const applicationType = defineEntityType({
   recordPage: { facts: ["role", "stage"], notes: "notes" },
   capabilities: { taggable: true, linkable: true, inNav: true },
   duplicate: { reset: ["stage"] },
-  nameSecond: "role",
+  subtitleField: "role",
   // Recent activity first, as the design opens.
   list: { sort: { field: "updatedAt", direction: "desc" } },
 });

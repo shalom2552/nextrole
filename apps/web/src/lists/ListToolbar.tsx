@@ -41,7 +41,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
 
   if (phone) {
     return (
-      <div data-slot="list-toolbar" className="flex flex-col gap-list-toolbar-rows py-list-toolbar-y">
+      <div data-slot="list-toolbar" className="flex flex-col gap-list-toolbar-rows pt-list-toolbar-y">
         {views?.tabs}
         <ActionRow>
           <div className="min-w-0 flex-1">{search}</div>
@@ -58,8 +58,9 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
         </ActionRow>
         {chips}
         {/* The count at the right, as the design's phone list and the desktop toolbar have it. As tall as Reset and Save
-            at all times, so the rows below do not jump as they come with the first change. */}
-        <div data-action-row="" className="flex min-h-control items-center gap-buttons">
+            at all times, so the rows below do not jump as they come with the first change; the toolbar's last row, it
+            is its own room above the rule. */}
+        <div data-action-row="" className="flex min-h-control-sm items-center gap-buttons">
           {views?.actions}
           <span aria-live="polite" className="ml-auto min-h-lh text-count text-faint">
             {matchedText}

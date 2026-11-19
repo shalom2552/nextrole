@@ -90,9 +90,10 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   recordPage: RecordPagePlacement<NoInfer<Key>>;
   capabilities: EntityCapabilities;
   duplicate?: { reset: readonly NoInfer<Key>[] };
-  // A text field whose value is the line under the title, and follows it wherever one line must hold the whole name (a
-  // toast, a sheet title, a mention), for a type whose title two records can share: an Application is "Acme · Engineer".
-  nameSecond?: NoInfer<Key>;
+  // A text field whose value is the line under the title (the subtitle), and follows it wherever one line must hold the
+  // whole name (a toast, a sheet title, a mention), for a type whose title two records can share: an Application is
+  // "Acme · Engineer".
+  subtitleField?: NoInfer<Key>;
   // How its list opens on All when that is not by title A to Z. The sort may name a list field that is no field of the
   // type (`updatedAt`).
   list?: { sort?: { field: string; direction: "asc" | "desc" } };

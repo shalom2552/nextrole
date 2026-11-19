@@ -176,6 +176,6 @@ test("a Contact's Application rows carry the Application's full name and its val
   const { dana, application } = await pair();
   await link({ contactId: dana.id, applicationId: application.id });
   const [row] = await linksOf("contact", dana.id);
-  expect(row?.other).toMatchObject({ title: "Acme", subtitle: "Engineer", name: "Acme · Engineer" });
+  expect(row?.other).toMatchObject({ title: "Acme", subtitle: "Engineer", oneLine: "Acme · Engineer" });
   expect(row?.other.values.stage).toBe(application.values.stage);
 });

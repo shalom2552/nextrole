@@ -139,7 +139,8 @@ export function RecordProperties({ title, fieldsPath, children }: RecordProperti
 }
 
 interface RecordPropertyProps {
-  label: string;
+  // A loading bar while the field is not known yet.
+  label: ReactNode;
   // None while the value is still loading.
   htmlFor?: string;
   wide?: boolean;

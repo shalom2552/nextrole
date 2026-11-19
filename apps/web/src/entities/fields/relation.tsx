@@ -26,7 +26,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
   const [picked, setPicked] = useState<Record<string, RelatedRecord>>({});
   const known = { ...related, ...picked };
   const ids = idsOf(value);
-  const nameOf = (recordId: string) => known[recordId]?.name ?? "";
+  const nameOf = (recordId: string) => known[recordId]?.oneLine ?? "";
 
   function take(record: RelatedRecord) {
     setPicked((current) => ({ ...current, [record.id]: record }));

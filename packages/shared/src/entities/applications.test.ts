@@ -35,17 +35,17 @@ test("every built-in relation points at a registered type", () => {
   }
 });
 
-const acme = { "org-1": { id: "org-1", title: "Acme", name: "Acme" } };
+const acme = { "org-1": { id: "org-1", title: "Acme", oneLine: "Acme" } };
 const role = applicationType.fields.find((field) => field.key === "role");
 
 test("an Application is named by its Organization, its Role on the second line and after it on one line", () => {
   const identity = recordIdentity(applicationType, { values: { organization: "org-1", role: "Engineer", stage: "s" }, related: acme });
-  expect(identity).toEqual({ name: "Acme", second: { field: role, value: "Engineer" }, oneLine: "Acme · Engineer" });
+  expect(identity).toEqual({ title: "Acme", subtitle: { field: role, value: "Engineer" }, oneLine: "Acme · Engineer" });
 });
 
 test("an Application with no Role is named by its Organization alone, with no second line", () => {
   for (const blank of [null, ""]) {
-    expect(recordIdentity(applicationType, { values: { organization: "org-1", role: blank }, related: acme })).toEqual({ name: "Acme", second: null, oneLine: "Acme" });
+    expect(recordIdentity(applicationType, { values: { organization: "org-1", role: blank }, related: acme })).toEqual({ title: "Acme", subtitle: null, oneLine: "Acme" });
   }
 });
 
@@ -54,7 +54,7 @@ test("a long Role comes last on one line, so it is what a cut shortens, and stay
   const identity = recordIdentity(applicationType, { values: { organization: "org-1", role: long }, related: acme });
   expect(identity.oneLine.startsWith("Acme · ")).toBe(true);
   expect(identity.oneLine.endsWith(long)).toBe(true);
-  expect(identity.second?.value).toBe(long);
+  expect(identity.subtitle?.value).toBe(long);
 });
 
 test("a Role comes first in an Application's header facts, then its Stage", () => {
@@ -64,11 +64,11 @@ test("a Role comes first in an Application's header facts, then its Stage", () =
 
 test("a Contact and an Organization are named by their name alone, their Kind on the second line", () => {
   const kind = (type: typeof contactType | typeof organizationType) => type.fields.find((field) => field.key === "kind");
-  expect(recordIdentity(contactType, { values: { name: "Ada", kind: "k" } })).toEqual({ name: "Ada", second: { field: kind(contactType), value: "k" }, oneLine: "Ada" });
-  expect(recordIdentity(organizationType, { values: { name: "Acme", kind: "k" } })).toEqual({ name: "Acme", second: { field: kind(organizationType), value: "k" }, oneLine: "Acme" });
-  expect(recordIdentity(organizationType, { values: { name: "Acme", kind: null } }).second).toBeNull();
+  expect(recordIdentity(contactType, { values: { name: "Ada", kind: "k" } })).toEqual({ title: "Ada", subtitle: { field: kind(contactType), value: "k" }, oneLine: "Ada" });
+  expect(recordIdentity(organizationType, { values: { name: "Acme", kind: "k" } })).toEqual({ title: "Acme", subtitle: { field: kind(organizationType), value: "k" }, oneLine: "Acme" });
+  expect(recordIdentity(organizationType, { values: { name: "Acme", kind: null } }).subtitle).toBeNull();
 });
 
 test("a record a relation points at carries its title and its one-line name", () => {
-  expect(relatedRecord(applicationType, { id: "a-1", values: { organization: "org-1", role: "Engineer" }, related: acme })).toEqual({ id: "a-1", title: "Acme", name: "Acme · Engineer" });
+  expect(relatedRecord(applicationType, { id: "a-1", values: { organization: "org-1", role: "Engineer" }, related: acme })).toEqual({ id: "a-1", title: "Acme", oneLine: "Acme · Engineer" });
 });

@@ -20,8 +20,11 @@ function Body({ dirty }: { dirty: boolean }) {
       <button type="button" onClick={view.close}>
         Done
       </button>
-      <button type="button" onClick={() => void navigate({ to: "/", search: { q: "a" }, replace: true })}>
+      <button type="button" onClick={() => void navigate({ to: "/", search: { q: "a" }, replace: true, state: true })}>
         Filter
+      </button>
+      <button type="button" onClick={() => void navigate({ to: "/", search: { q: "b" }, replace: true })}>
+        Reset
       </button>
       <Link to="/other">Other</Link>
       <PickerSurface open={picking} onOpenChange={setPicking} title="City" slot="test-picker" trigger={<button type="button">Pick</button>}>
@@ -179,6 +182,16 @@ test("a change to the page's URL made in the sheet keeps it open, and stays once
   userBack();
   await waitFor(() => expect(sheet()).toBeNull());
   await waitFor(() => expect(at()).toEqual({ path: "/?q=a", index: 0 }));
+});
+
+test("a replace that drops the entry's state closes the sheet and leaves the page one entry", async () => {
+  const { at } = renderPage();
+  await openSheet();
+  await waitFor(() => expect(at().index).toBe(1));
+
+  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  await waitFor(() => expect(at()).toEqual({ path: "/?q=b", index: 0 }));
+  expect(sheet()).toBeNull();
 });
 
 test("Back over typed text asks first, and the sheet keeps an entry while it stays", async () => {

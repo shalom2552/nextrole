@@ -79,9 +79,9 @@ export function ChoiceField<V extends string>({ id, label, value, placeholder = 
             trigger={trigger}
           >
             {() => (
-              <PickerCommand>
+              <PickerCommand defaultValue={control.value ?? undefined}>
                 {failure && <PickerError error={failure} fallback={more?.failed ?? ""} />}
-                <PickerList label={label} touch={touch} capped={false}>
+                <PickerList label={label} touch={touch}>
                   {pending && <PickerLoading label="Loading…" />}
                   {failure && <PickerRetry touch={touch} onRetry={() => void more?.load.refetch()} />}
                   {choices.map((choice) => (
@@ -133,7 +133,7 @@ function ChoiceView<V extends string>({ label, value, choices, footer, onPick }:
   return (
     <div data-slot="option-picker" className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-display-x pt-menu-pad pb-dialog-y [--picker-x:var(--spacing-display-x)]", sheetRules, sheetLists)}>
       <PickerCommand defaultValue={value ?? undefined}>
-        <PickerList label={label} touch capped={false}>
+        <PickerList label={label} touch>
           {choices.map((choice) => (
             <CommandItem
               key={choice.value}

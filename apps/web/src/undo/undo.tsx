@@ -22,13 +22,49 @@ const toastDuration = 2800;
 // A change that offers Undo took something away (a delete), which a success check would cheer, so it shows no icon.
 function showToast(label: string, { lost = false, ...data }: ExternalToast & { lost?: boolean } = {}) {
   toast.dismiss();
-  if (lost) toast.message(label, data);
-  else toast.success(label, data);
+  placeOnMainPanel();
+  const title = <ToastLabel label={label} />;
+  if (lost) toast.message(title, data);
+  else toast.success(title, data);
+}
+
+// Text the user gave sits in curly quotes. On a phone a long one is cut short on its own line (`index.css`), so the
+// words after it, which say what happened, still fit the toast's two lines. A screen reader reads the whole label once.
+function ToastLabel({ label }: { label: string }) {
+  if (!label.includes("“")) return label;
+  return (
+    <>
+      <span className="sr-only">{label}</span>
+      <span aria-hidden>
+        {label.split(/(“[^”]*”)/).map((part, index) =>
+          index % 2 === 1 ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed string, never reordered.
+            <span key={index} className="whitespace-nowrap">
+              “<span data-slot="toast-name">{part.slice(1, -1)}</span>”
+            </span>
+          ) : (
+            part
+          ),
+        )}
+      </span>
+    </>
+  );
 }
 
 // A failed write in the api's words, else `fallback`, for a failure with no field to show it at.
 export function showErrorToast(error: unknown, fallback: string) {
+  placeOnMainPanel();
   toast.error(errorMessage(error, fallback));
+}
+
+// A toast centers on the main panel, under the page it speaks of, not on the window, which the sidebar shares. The
+// toaster sits outside the shell, so the panel's place is handed to it as it shows (`index.css`).
+function placeOnMainPanel() {
+  const main = document.querySelector("[data-slot=sidebar-inset]")?.getBoundingClientRect();
+  if (!main) return;
+  const root = document.documentElement.style;
+  root.setProperty("--toast-center", `${main.left + main.width / 2}px`);
+  root.setProperty("--toast-room", `${main.width}px`);
 }
 
 // An undo or redo answers with no data, and may have rewritten anything in the cache. So nothing may keep showing

@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { FieldRows, type OpenedField } from "../custom-fields/FieldRows";
 import { BuiltInFieldSheet, CustomFieldSheet } from "../custom-fields/FieldSheet";
 import { Page, PageSection } from "../components/Page";
+import { useHeldWhileDocked } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
 import { SegmentedNav } from "../components/SegmentedNav";
 import { FixedListsSection } from "../fixed-lists/FixedListsSection";
@@ -33,6 +34,7 @@ function TypeSection({ type }: { type: EntityType }) {
   const openedHere = useLocation({ select: (location) => location.state.fieldSheet === true });
   const builtIn = type.fields.find((field) => field.key === opened) ?? null;
   const customId = opened !== undefined && !builtIn ? opened : null;
+  const marked = useHeldWhileDocked(opened);
 
   // Opening pushes a history entry so phone Back closes the sheet; switching to another field replaces it, and closing steps back over it.
   const open = (field: OpenedField) =>
@@ -46,7 +48,7 @@ function TypeSection({ type }: { type: EntityType }) {
   return (
     <PageSection id="fields" title="Fields">
       <RowGroup control={<SegmentedNav label="Record types" items={typeLinks} replace />}>
-        <FieldRows type={type} selected={opened} onOpen={(field) => void open(field)} />
+        <FieldRows type={type} selected={marked} onOpen={(field) => void open(field)} />
       </RowGroup>
       <CustomFieldSheet type={type} fieldId={customId} onClose={() => void close()} />
       <BuiltInFieldSheet field={builtIn} onClose={() => void close()} />

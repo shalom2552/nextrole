@@ -11,7 +11,7 @@ export type EntityValues = Record<string, unknown>;
 export interface RelatedRecord {
   id: string;
   title: string;
-  name: string;
+  oneLine: string;
 }
 
 // One record as the api sends it. `values` holds every field by key, in its wire form (rich text as its document;
@@ -46,31 +46,31 @@ export interface RecordSubtitle {
   value: unknown;
 }
 
-// How a record is named on every screen, so no screen builds the text itself. `name` is its title: the header's big
-// text and a row's first line. `second` is the line under it: an Application's Role (`nameSecond`), else the type's
-// first record-page fact (a Kind); each app words an option its own way, so only the field and value are shared.
-// `oneLine` is the whole name where one line must hold it (tab, toast, delete question, sheet title, @mention, chip):
+// How a record is named on every screen, so no screen builds the text itself. `title` is the header's big text and a
+// row's first line. `subtitle` is the line under it: an Application's Role (`subtitleField`), else the type's first
+// record-page fact (a Kind); each app words an option its own way, so only the field and value are shared. `oneLine` is
+// the whole name where one line must hold it (tab, toast, delete question, sheet title, @mention, chip, table cell):
 // "Acme · Engineer", the Organization first, so a long role is what gets cut.
 export interface RecordIdentity {
-  name: string;
-  second: RecordSubtitle | null;
+  title: string;
+  subtitle: RecordSubtitle | null;
   oneLine: string;
 }
 
 // `title` is for a caller that read the title already (the api reads a related record's in SQL).
 export function recordIdentity(type: EntityType, record: Pick<EntityRecord, "values" | "related"> & { title?: string }): RecordIdentity {
-  const name = record.title ?? entityTitle(type, record);
-  const field = type.fields.find((candidate) => candidate.key === (type.nameSecond ?? type.recordPage.facts[0]));
+  const title = record.title ?? entityTitle(type, record);
+  const field = type.fields.find((candidate) => candidate.key === (type.subtitleField ?? type.recordPage.facts[0]));
   const value = field && record.values[field.key];
-  const second = field && !isEmptyValue(value) ? { field, value } : null;
-  const tail = type.nameSecond !== undefined && typeof second?.value === "string" ? second.value : "";
-  return { name, second, oneLine: tail ? `${name} · ${tail}` : name };
+  const subtitle = field && !isEmptyValue(value) ? { field, value } : null;
+  const tail = type.subtitleField !== undefined && typeof subtitle?.value === "string" ? subtitle.value : "";
+  return { title, subtitle, oneLine: tail ? `${title} · ${tail}` : title };
 }
 
 // A record as a relation value pointing at it holds it.
 export function relatedRecord(type: EntityType, record: Pick<EntityRecord, "id" | "values" | "related"> & { title?: string }): RelatedRecord {
-  const { name, oneLine } = recordIdentity(type, record);
-  return { id: record.id, title: name, name: oneLine };
+  const { title, oneLine } = recordIdentity(type, record);
+  return { id: record.id, title, oneLine };
 }
 
 // The built-in list whose `initial` option a required field takes when a create leaves it empty.

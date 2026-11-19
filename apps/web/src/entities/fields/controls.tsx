@@ -12,7 +12,7 @@ import {
 } from "@nextrole/shared";
 import { ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { type ChangeEvent, type ReactElement, type Ref, useRef, useState } from "react";
+import { type ChangeEvent, type ComponentProps, type ReactElement, type Ref, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,7 @@ import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { nativeInput } from "../../components/native-input";
 import { useListDefinition } from "../../option-lists/api";
 import { OptionPicker } from "../../option-lists/OptionPicker";
+import { formatDay, formatInstant } from "./day";
 import { bareUrl, contactHref, linkText } from "./href";
 import { type Combobox, SuggestedInput } from "./suggest";
 
@@ -208,7 +209,7 @@ export function localDateTime(value: unknown): string {
 
 export const fromLocalDateTime = (text: string): string | null => (text === "" ? null : new Date(text).toISOString());
 
-interface DateTimeInputProps {
+interface DateTimeInputProps extends Pick<ComponentProps<"input">, "onFocus" | "onBlur"> {
   ref?: Ref<HTMLInputElement>;
   id: string;
   name: string;
@@ -219,10 +220,12 @@ interface DateTimeInputProps {
   onChange: (value: string | null) => void;
 }
 
-export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy, onChange }: DateTimeInputProps) {
+export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy, onChange, onFocus, onBlur }: DateTimeInputProps) {
   return (
     <Input
       ref={ref}
+      onFocus={onFocus}
+      onBlur={onBlur}
       id={id}
       name={name}
       type="datetime-local"
@@ -237,9 +240,13 @@ export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy,
   );
 }
 
-export function DateControl({ id, name, field, value, invalid, describedBy, onChange, onCommit }: FieldControlProps<"date">) {
+export function DateControl({ id, name, field, value, invalid, describedBy, inPlace, onChange, onCommit }: FieldControlProps<"date">) {
   const input = useRef<HTMLInputElement>(null);
+  const [focused, setFocused] = useState(false);
   const shown = field.time ? localDateTime(value) : asText(value);
+  // At rest a date in place reads in words, as lists show it; the box under them takes the keyboard and the pointer.
+  const focus = { onFocus: () => setFocused(true), onBlur: () => setFocused(false) };
+  const words = inPlace && !focused && shown !== "" && !invalid ? (field.time ? formatInstant(String(value)) : formatDay(shown)) : null;
   // In place a change waits for focus to leave the field, which a clear never does: focus goes back to the input.
   function clear() {
     void (onCommit ?? onChange)(null);
@@ -247,15 +254,21 @@ export function DateControl({ id, name, field, value, invalid, describedBy, onCh
   }
   return (
     // Clear sits inside the box's end, over room the box keeps free for it, as a search box's Clear does.
-    <div data-slot="date-input" className="relative flex min-w-0 items-center">
+    <div data-slot="date-input" data-worded={words !== null || undefined} className="relative flex min-w-0 items-center">
+      {words !== null && (
+        <span data-slot="date-words" aria-hidden className="pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate">
+          {words}
+        </span>
+      )}
       {field.time ? (
-        <DateTimeInput ref={input} id={id} name={name} value={value} invalid={invalid} describedBy={describedBy} onChange={onChange} />
+        <DateTimeInput ref={input} id={id} name={name} value={value} invalid={invalid} describedBy={describedBy} onChange={onChange} {...focus} />
       ) : (
         <Input
           ref={input}
           id={id}
           name={name}
           type="date"
+          {...focus}
           className="w-input-date"
           value={shown}
           data-empty={shown === "" || undefined}
@@ -318,7 +331,8 @@ function ContactInput({ id, name, field, value, invalid, placeholder, describedB
     ...native,
     placeholder,
     value: short ? bareUrl(href) : asText(value),
-    title: short ? href : undefined,
+    // A long one is cut at rest, so pointing at it shows it whole.
+    title: inPlace && !focused && href !== null ? (short ? href : asText(value)) : undefined,
     onFocus: () => setFocused(true),
     onBlur: () => setFocused(false),
     "aria-invalid": invalid || undefined,
@@ -337,7 +351,7 @@ function ContactInput({ id, name, field, value, invalid, placeholder, describedB
           short && linkText,
         )}
       />
-      {href && parsed.ok && <LinkButton href={href} label={linkName(field.label, String(parsed.value))} icon={Icon} newTab={field.kind === "url"} className="max-md:mr-inset" />}
+      {href && parsed.ok && <LinkButton href={href} label={linkName(field.label, String(parsed.value))} icon={Icon} newTab={field.kind === "url"} />}
     </div>
   );
 }

@@ -1,9 +1,8 @@
-import { CheckIcon } from "lucide-react";
 import { useState } from "react";
 import { CommandItem } from "@/components/ui/command";
 import { inputName } from "../../components/native-input";
 import { PickerSearch } from "../../components/picker/PickerSearch";
-import { matchesName, PickerCommand, PickerEmpty, PickerList, pickerItem } from "../../components/picker/PickerMenu";
+import { matchesName, PickerCheckBox, PickerCommand, PickerEmpty, PickerList, pickerItem } from "../../components/picker/PickerMenu";
 import { dropFilter, type FilterEditorProps, type FilterUi, filterFor, putFilter, searchPast } from "./filter-change";
 
 // Any of the checked options; each tap applies at once, and unchecking the last one removes the filter.
@@ -33,32 +32,13 @@ function OptionsFilter({ field, filter, context, touch, onChange }: FilterEditor
           const checked = chosen.includes(option.id);
           return (
             <CommandItem key={option.id} value={option.id} keywords={[option.name]} aria-checked={checked} onSelect={() => toggle(option.id)} className={item}>
-              <CheckMark checked={checked} />
+              <PickerCheckBox checked={checked} />
               <span className="min-w-0 truncate">{option.name}</span>
             </CommandItem>
           );
         })}
       </PickerList>
     </PickerCommand>
-  );
-}
-
-// Several can be picked, so each row shows a check box, as the Display panel's Columns do; drawn, not a control, since
-// the row is the control.
-function CheckMark({ checked }: { checked: boolean }) {
-  return (
-    <span
-      aria-hidden
-      data-slot="checkbox"
-      data-state={checked ? "checked" : "unchecked"}
-      className="flex size-control-icon shrink-0 items-center justify-center text-primary-foreground"
-    >
-      {checked && (
-        <span data-slot="checkbox-indicator" className="grid place-content-center">
-          <CheckIcon />
-        </span>
-      )}
-    </span>
   );
 }
 

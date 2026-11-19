@@ -26,7 +26,7 @@ export function createSubtitles({ lists }: ListsContext): Subtitles {
   }
 
   return async (db, store, records) => {
-    const found = records.map((record) => [record.id, recordIdentity(store.type, record).second] as const);
+    const found = records.map((record) => [record.id, recordIdentity(store.type, record).subtitle] as const);
     const field = found.find(([, subtitle]) => subtitle)?.[1]?.field;
     const picked = found.flatMap(([, subtitle]) => (subtitle ? [subtitle.value].flat() : [])) as string[];
     const names = field?.kind === "singleOption" || field?.kind === "multiOption" ? await optionNames(db, field, picked) : new Map<string, string>();

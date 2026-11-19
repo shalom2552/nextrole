@@ -34,6 +34,24 @@ interface DialogView {
 const StackContext = createContext<DialogStack | null>(null);
 const ViewContext = createContext<DialogView | null>(null);
 
+// The row a docked panel was opened from stays marked until the panel is gone, its exit included, so the mark does not
+// drop while the panel still shows that row's item. Elsewhere it is `value` as is.
+export function useHeldWhileDocked<T>(value: T | undefined): T | undefined {
+  const slot = useSidePanelSlot();
+  const [shown, setShown] = useState(false);
+  const [last, setLast] = useState(value);
+  if (value !== undefined && value !== last) setLast(value);
+  useEffect(() => {
+    if (!slot) return;
+    const update = () => setShown(slot.childElementCount > 0);
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(slot, { childList: true });
+    return () => observer.disconnect();
+  }, [slot]);
+  return value ?? (shown ? last : undefined);
+}
+
 export function useDialogStack(): DialogStack | null {
   return useContext(StackContext);
 }
@@ -113,6 +131,10 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
     },
     [focus.ref],
   );
+
+  // A docked panel stays while its exit plays; a modal's and a drawer's own parts keep theirs.
+  const [docked, setDocked] = useState(open);
+  if (open && !docked) setDocked(true);
 
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -214,10 +236,17 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
     };
   }, [area, viewAction]);
 
+  // With no exit to play (reduced motion, no CSS) the panel leaves at once.
+  useEffect(() => {
+    if (!open && docked && !contentNode.current?.getAnimations?.().length) setDocked(false);
+  }, [open, docked]);
+
   // A docked panel is no Radix dialog, so nothing hands focus back when it closes.
   const restoreFocus = focus.restore;
   useEffect(() => {
-    if (!open && dock && document.activeElement === document.body) restoreFocus();
+    // Focus still in the panel is in its exit, which takes no focus.
+    const active = document.activeElement;
+    if (!open && dock && (active === document.body || contentNode.current?.contains(active))) restoreFocus();
   }, [open, dock, restoreFocus]);
 
   const header = (
@@ -256,9 +285,19 @@ export function ResponsiveDialog({ open, onOpenChange, title, heading, side = fa
   return (
     <>
       {dock ? (
-        open &&
+        docked &&
         createPortal(
-          <section ref={contentRef} data-slot="side-panel" aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
+          <section
+            ref={contentRef}
+            data-slot="side-panel"
+            data-state={open ? "open" : "closed"}
+            inert={!open}
+            aria-labelledby={titleId}
+            className="flex min-h-0 flex-1 flex-col"
+            onAnimationEnd={(event) => {
+              if (!open && event.target === event.currentTarget) setDocked(false);
+            }}
+          >
             <div className="flex h-dialog-head shrink-0 items-center justify-between gap-buttons border-b px-dialog-x">
               {header}
               <IconButton label="Close" icon={XIcon} size="icon" data-edge="end" onClick={() => dismiss(false)} />

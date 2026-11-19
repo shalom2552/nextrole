@@ -45,7 +45,10 @@ function useListContext(refs: readonly OptionListRef[], lists: readonly (readonl
   return next.context;
 }
 
-export function useListData(builtIn: EntityType): LoadingQuery<ListData> {
+// A list's fields, known once the custom field definitions are in, before its records and option lists.
+export type ListShape = Pick<ListData, "type" | "fields">;
+
+export function useListData(builtIn: EntityType): LoadingQuery<ListData> & { shape: ListShape | undefined } {
   const { type, fields: definitions } = useResolvedType(builtIn);
   const records = useEntityList(builtIn);
   const refs = useMemo(() => listRefsOf(type), [type]);
@@ -66,5 +69,6 @@ export function useListData(builtIn: EntityType): LoadingQuery<ListData> {
     () => (ready && records.data ? { type, fields, records: records.data, context } : undefined),
     [ready, type, fields, records.data, context],
   );
-  return { ...loaded, data };
+  const shape = useMemo(() => (definitions.data !== undefined ? { type, fields } : undefined), [definitions.data, type, fields]);
+  return { ...loaded, data, shape };
 }

@@ -12,7 +12,7 @@ function CheckboxFilter({ field, filter, touch, onChange }: FilterEditorProps<"c
   const item = pickerItem(touch);
   return (
     <PickerCommand>
-      <PickerList label={field.label} touch={touch} capped={false}>
+      <PickerList label={field.label} touch={touch}>
         {choices.map(({ checked, label }) => (
           <CommandItem
             key={label}

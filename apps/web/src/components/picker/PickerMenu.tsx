@@ -1,5 +1,5 @@
 import { Command as CommandPrimitive } from "cmdk";
-import { ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
+import { CheckIcon, ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,25 @@ export function PickerItemName({ name }: { name: string }) {
   return (
     <span className="min-w-0 truncate max-md:whitespace-normal max-md:wrap-break-word" title={name}>
       {name}
+    </span>
+  );
+}
+
+// A row of a list where several can be picked starts with a check box, as the Display panel's Columns do; drawn, not a
+// control, since the row is the control. A list where one is picked marks it with a check at the end instead.
+export function PickerCheckBox({ checked }: { checked: boolean }) {
+  return (
+    <span
+      aria-hidden
+      data-slot="checkbox"
+      data-state={checked ? "checked" : "unchecked"}
+      className="flex size-control-icon shrink-0 items-center justify-center text-primary-foreground"
+    >
+      {checked && (
+        <span data-slot="checkbox-indicator" className="grid place-content-center">
+          <CheckIcon />
+        </span>
+      )}
     </span>
   );
 }
@@ -41,7 +60,6 @@ interface PickerListProps {
   // What a screen reader calls the list; cmdk's own is "Suggestions".
   label: string;
   touch: boolean;
-  capped?: boolean;
   children: ReactNode;
 }
 
@@ -51,9 +69,9 @@ function verticalEdges(box: HTMLElement) {
   return [box.scrollTop > 1 && "start", end > 1 && "end"].filter(Boolean).join(" ");
 }
 
-// A popover's list scrolls past a dozen rows unless it is short and fixed (`capped={false}`); a sheet's fills the sheet.
+// A popover's list scrolls past a dozen rows; a sheet's fills the sheet.
 // Its scrollbar is hidden, so an end with more past it fades out (`scroll-fade-y`).
-export function PickerList({ label, touch, capped = true, children }: PickerListProps) {
+export function PickerList({ label, touch, children }: PickerListProps) {
   const list = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState("");
   const measure = () => {
@@ -76,7 +94,7 @@ export function PickerList({ label, touch, capped = true, children }: PickerList
       label={label}
       data-more={more || undefined}
       onScroll={measure}
-      className={cn("min-h-0 scroll-py-0 scroll-fade-y", capped && !touch && "max-h-picker-list")}
+      className={cn("min-h-0 scroll-py-0 scroll-fade-y", !touch && "max-h-picker-list")}
     >
       {children}
     </CommandList>

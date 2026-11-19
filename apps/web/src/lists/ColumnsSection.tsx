@@ -31,7 +31,8 @@ export function ColumnsSection({ fields, state: { columns }, onChange, touch }: 
       <div id={heading} className="shrink-0 px-picker-item-x py-picker-item-y text-field-label text-faint">
         Columns
       </div>
-      <fieldset aria-labelledby={heading} className={cn("flex min-w-0 flex-col", !touch && "min-h-0 overflow-x-hidden overflow-y-auto")}>
+      {/* biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds, so the rows ran past the popover. */}
+      <div role="group" aria-labelledby={heading} className={cn("flex min-w-0 flex-col", !touch && "min-h-0 overflow-x-hidden overflow-y-auto")}>
         {columnFields(fields).map((field) => (
           <label key={field.key} htmlFor={`${heading}-${field.key}`} className={cn(pickerRow(touch), "shrink-0 cursor-pointer has-disabled:cursor-default")}>
             <Checkbox
@@ -43,7 +44,7 @@ export function ColumnsSection({ fields, state: { columns }, onChange, touch }: 
             <span className="min-w-0 truncate">{field.label}</span>
           </label>
         ))}
-      </fieldset>
+      </div>
       {!isDefaultColumns(columns, fields) && <PickerFooterAction label="Reset columns" icon={RotateCcwIcon} touch={touch} onSelect={reset} />}
     </div>
   );

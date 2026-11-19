@@ -1,7 +1,6 @@
 import type { ComponentProps, CSSProperties } from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { OverflowList } from "../components/OverflowList";
+import { HiddenNames, OverflowList } from "../components/OverflowList";
 
 export function colorStyle(hex: string | undefined): CSSProperties {
   return { "--option-color": hex ?? "var(--muted-foreground)" } as CSSProperties;
@@ -56,8 +55,7 @@ interface Badge {
   hex: string | undefined;
 }
 
-// Values on one line: as many as fit, then "+N" naming the rest on hover, and to a screen reader in words. It is not a
-// control: it often sits in a row that opens on a tap, where a button would be a control inside a control. `dots` draws
+// Values on one line: as many as fit, then "+N" naming the rest (`HiddenNames`). `dots` draws
 // each as a colored option (`ColorOption`) instead of a pill.
 export function BadgeLine({ items, dots = false }: { items: readonly Badge[]; dots?: boolean }) {
   return (
@@ -65,24 +63,15 @@ export function BadgeLine({ items, dots = false }: { items: readonly Badge[]; do
       items={items}
       getKey={(item) => item.id}
       renderItem={(item) => (dots ? <ColorOption name={item.name} hex={item.hex} className="shrink-0" /> : <OptionBadge name={item.name} hex={item.hex} />)}
-      renderMore={(hidden) => {
-        const names = hidden.map((item) => item.name).join(", ");
-        return (
-          <>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                {dots ? (
-                  <span aria-hidden className="text-muted-foreground">{`+${hidden.length}`}</span>
-                ) : (
-                  <OptionBadge name={`+${hidden.length}`} hex={undefined} aria-hidden />
-                )}
-              </TooltipTrigger>
-              <TooltipContent>{names}</TooltipContent>
-            </Tooltip>
-            <span className="sr-only">{`and ${names}`}</span>
-          </>
-        );
-      }}
+      renderMore={(hidden) => (
+        <HiddenNames names={hidden.map((item) => item.name)}>
+          {dots ? (
+            <span aria-hidden className="text-muted-foreground">{`+${hidden.length}`}</span>
+          ) : (
+            <OptionBadge name={`+${hidden.length}`} hex={undefined} aria-hidden />
+          )}
+        </HiddenNames>
+      )}
     />
   );
 }

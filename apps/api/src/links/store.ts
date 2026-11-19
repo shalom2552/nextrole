@@ -10,7 +10,7 @@ import {
   linkSideNames,
   linkSideType,
   otherLinkSide,
-  recordIdentity,
+  relatedRecord,
   sortLinks,
 } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
@@ -60,10 +60,7 @@ export function createLinkStore(link: LinkDefinition, table: LinkTable, entities
     const records = await store.getMany(db, [...new Set(ids)]);
     const subtitleOf = await subtitles(db, store, records);
     return new Map(
-      records.map((record) => {
-        const { name, oneLine } = recordIdentity(store.type, record);
-        return [record.id, { id: record.id, title: name, name: oneLine, subtitle: subtitleOf.get(record.id) ?? null, values: record.values }];
-      }),
+      records.map((record) => [record.id, { ...relatedRecord(store.type, record), subtitle: subtitleOf.get(record.id) ?? null, values: record.values }]),
     );
   }
 

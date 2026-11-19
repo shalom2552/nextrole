@@ -1,6 +1,5 @@
 import { ChevronDownIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -9,6 +8,7 @@ import { loadFailure } from "../api/query-client";
 import { IconButton } from "../components/IconButton";
 import { LoadError } from "../components/LoadError";
 import { useBelow } from "../hooks/use-below";
+import { showErrorToast } from "../undo/undo";
 import { segmentedChoice, segmentedCurrent, segmentedTrack } from "../components/SegmentedControl";
 import { SegmentedScroller, segmentedScrollChoice } from "../components/SegmentedScroller";
 import type { ViewsHandle } from "./use-views";
@@ -24,7 +24,7 @@ const keyOf = (id: string | null) => id ?? allKey;
 // Names the view and that the save failed, then why, when the api said.
 function saveFailed(error: unknown, name: string | null) {
   const failed = name === null ? "Couldn't save view." : `Couldn't save view “${name}”.`;
-  toast.error(error instanceof ApiError ? `${failed} ${error.message}` : failed);
+  showErrorToast(null, error instanceof ApiError ? `${failed} ${error.message}` : failed);
 }
 
 // The tabs and the Save and Reset buttons are two parts of the toolbar, in other rows on a phone, but share their state:
@@ -55,8 +55,9 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
   }
   const rovingKey = focusKey !== null && tabs.some((tab) => keyOf(tab.id) === focusKey) ? focusKey : keyOf(selected);
   const [busy, setBusy] = useState(false);
-  // On a phone Reset leads the status line, so its text sits on the page's edge.
+  // On a phone Reset leads the status line, so its text sits on the page's edge, and the two are the line's small size.
   const phone = useBelow("md");
+  const actionSize = phone ? "sm" : "default";
   const trackBox = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const actionsBox = useRef<HTMLDivElement>(null);
@@ -278,12 +279,13 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
     actions: dirty ? (
       // On All the list cannot be saved over, so Save makes a new view.
       <div ref={actionsBox} className="flex shrink-0 items-center gap-buttons">
-        <Button variant="ghost" aria-label="Reset changes" data-edge={phone ? "start" : undefined} onClick={reset}>
+        <Button variant="ghost" size={actionSize} aria-label="Reset changes" data-edge={phone ? "start" : undefined} onClick={reset}>
           Reset
         </Button>
         {saved !== undefined && (
           <Button
             variant="outline"
+            size={actionSize}
             aria-disabled={busy || undefined}
             aria-label={selected === null ? undefined : "Save changes"}
             onClick={() => void save()}

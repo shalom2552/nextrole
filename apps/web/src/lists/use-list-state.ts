@@ -122,6 +122,8 @@ export function useListState(type: EntityType, data: ListData | undefined, saved
         to: ".",
         search: next,
         replace: true,
+        // Keeps the entry's state, where a phone's open sheet (Filter, Display) is marked, so the sheet stays open.
+        state: true,
         // The router scrolls a new page to its top; a list setting is no new page.
         resetScroll: false,
       }),

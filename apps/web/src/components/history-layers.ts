@@ -16,47 +16,45 @@ interface Layer {
 
 type Location = RouterHistory["location"];
 
-const layersAt = (location: Location): string[] => location.state.layers ?? [];
-const pathnameOf = (path: string) => new URL(path, "http://x").pathname;
+export const layersAt = (location: Location): string[] => location.state.layers ?? [];
+const sameLayers = (a: string[], b: string[]) => a.length === b.length && a.every((id, at) => id === b[at]);
 const session = Math.random().toString(36).slice(2, 8);
 let lastId = 0;
 
 // On a phone each open overlay (a sheet, a sheet's pushed view, a picker, a menu) owns one history entry: the page's own
 // URL with the overlay added to `layers` in its state. Back pops that entry, which closes the overlay and nothing else.
-// Closing it any other way steps back over the entry, so none is left behind. A navigation made while overlays are open
-// first steps back over their entries, so Back from where it lands skips them; a replace that stays on the page (a list's
-// filter changed in its sheet) keeps them, and the page entry takes the URL they ended on.
+// Closing it any other way steps back over the entry, so none is left behind. A replace that keeps the state (a list's
+// filter changed in its sheet, `state: true`) keeps the overlays, and on closing the page entry takes the URL they ended on.
 class Layers {
   private readonly open: Layer[] = [];
   private readonly history: RouterHistory;
-  private readonly original: Pick<RouterHistory, "push" | "replace" | "back" | "go">;
   private seen: Location;
   private queue: Promise<void> = Promise.resolve();
   private queued = 0;
   private reconciling = false;
-  private opening = false;
-  private landed: (() => void)[] = [];
+  private waitingForPop: (() => void)[] = [];
 
   constructor(private readonly router: AnyRouter) {
     const history: RouterHistory = router.history;
     this.history = history;
     this.seen = history.location;
-    this.original = { push: history.push, replace: history.replace, back: history.back, go: history.go };
     history.subscribe(({ location, action }) => this.changed(location, action.type === "GO" || action.type === "BACK"));
-    history.push = (path, state, options) => {
-      if (this.opening) return this.original.push(path, state, options);
-      this.leave(() => this.original.push(path, state, options));
-    };
-    history.replace = (path, state, options) => {
-      if (pathnameOf(path) !== history.location.pathname) return this.leave(() => this.original.replace(path, state, options));
-      const stay = () => {
-        const layers = layersAt(history.location);
-        this.original.replace(path, layers.length > 0 ? { ...state, layers } : state, options);
-      };
-      if (this.queued === 0) stay();
-      else this.run(stay);
-    };
-    history.back = (options) => this.leave(() => this.original.back(options));
+    // Any other navigation made over overlay entries (a link in a sheet) would leave them behind it, where Back would land
+    // on a closed sheet. The router has no hook that runs before it writes history except a blocker, so this one holds
+    // the navigation, steps back over the entries and makes it again from the page's own entry.
+    history.block({
+      enableBeforeUnload: false,
+      blockerFn: ({ currentLocation, nextLocation, action }) => {
+        const had = layersAt(currentLocation);
+        if (had.length === 0 || (action !== "PUSH" && action !== "REPLACE")) return false;
+        if (action === "REPLACE" && sameLayers(had, layersAt(nextLocation))) return false;
+        this.run(async () => {
+          await this.unwind(layersAt(history.location).length);
+          (action === "PUSH" ? history.push : history.replace)(nextLocation.href, nextLocation.state);
+        });
+        return true;
+      },
+    });
   }
 
   add(onBack: () => void): string {
@@ -84,15 +82,6 @@ class Layers {
       });
   }
 
-  // Runs at once when no overlay entry is in the way, so plain navigation keeps the router's own timing.
-  private leave(navigate: () => void) {
-    if (this.queued === 0 && layersAt(this.history.location).length === 0) return navigate();
-    this.run(async () => {
-      await this.unwind(layersAt(this.history.location).length);
-      navigate();
-    });
-  }
-
   // Opening and closing in one go (a picker closing as the next view opens) settle together.
   private schedule() {
     if (this.reconciling) return;
@@ -106,35 +95,23 @@ class Layers {
     let kept = 0;
     while (kept < entries.length && entries[kept] === this.open[kept]?.id) kept += 1;
     await this.unwind(entries.length - kept);
-    for (const layer of this.open.slice(kept)) this.pushEntry(layer.id);
-  }
-
-  private pushEntry(id: string) {
-    const { location } = this.history;
-    this.opening = true;
-    try {
-      void this.router.navigate({
+    for (const layer of this.open.slice(kept)) {
+      const { location } = this.history;
+      // Awaited, so two entries are never written in one tick, which the browser history would merge into one.
+      await this.router.navigate({
         href: location.href,
-        state: { ...location.state, layers: [...layersAt(location), id] },
+        state: { ...location.state, layers: [...layersAt(location), layer.id] },
         resetScroll: false,
         ignoreBlocker: true,
       });
-    } finally {
-      this.opening = false;
     }
-    // The browser history batches writes made in one tick into one, which would merge two entries.
-    this.history.flush();
   }
 
   private unwind(count: number): Promise<void> {
-    const index = this.history.location.state.__TSR_index;
-    if (count <= 0 || count > index) return Promise.resolve();
-    this.history.flush();
+    if (count <= 0 || count > this.history.location.state.__TSR_index) return Promise.resolve();
     return new Promise((resolve) => {
-      this.landed.push(resolve);
-      this.original.go(-count, { ignoreBlocker: true });
-      // A traversal the browser drops sends no event, and navigation waits on this queue.
-      setTimeout(resolve, 1000);
+      this.waitingForPop.push(resolve);
+      this.history.go(-count, { ignoreBlocker: true });
     });
   }
 
@@ -144,8 +121,7 @@ class Layers {
     const now = layersAt(location);
     const had = layersAt(before);
     if (traversed && had.length > now.length && before.pathname === location.pathname && before.href !== location.href) {
-      this.original.replace(before.href, location.state, { ignoreBlocker: true });
-      this.history.flush();
+      this.history.replace(before.href, location.state, { ignoreBlocker: true });
     }
     // Only overlays whose entry was just left: one opened and still waiting for its entry stays.
     for (const layer of [...this.open].reverse()) {
@@ -153,14 +129,14 @@ class Layers {
       this.open.splice(this.open.indexOf(layer), 1);
       layer.onBack();
     }
-    if (traversed) for (const resolve of this.landed.splice(0)) resolve();
+    if (traversed) for (const resolve of this.waitingForPop.splice(0)) resolve();
   }
 }
 
 const installed = new WeakMap<AnyRouter, Layers>();
 
 // Installed with the router, so its history listener runs before the router's own and a URL carried back to the page
-// entry is the one the page renders.
+// entry is the one the page renders, and its blocker runs before any page's.
 export function installLayers(router: AnyRouter): Layers {
   let layers = installed.get(router);
   if (!layers) {

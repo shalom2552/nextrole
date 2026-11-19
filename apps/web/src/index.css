@@ -148,10 +148,6 @@
     --text-group--font-weight: 600;
     /* A list's view tab, the size of the buttons in its row as in the design, and the current one, heavier as the
        design marks it. Their line leaves room for descenders, which a cut-off name would clip. */
-    /* A section's sibling views (`SegmentedNav`): a step under the rows they switch, on a phone too. */
-    --text-segment-nav: var(--text-step-2);
-    --text-segment-nav--line-height: 1rem;
-    --text-segment-nav--font-weight: 500;
     --text-view-tab: var(--text-step-2);
     --text-view-tab--line-height: 1.25rem;
     --text-view-tab--font-weight: 500;
@@ -289,9 +285,9 @@
     --spacing-filter-chip: 16rem;
     /* How far a sideways scrolling row (phone filter chips, view tabs) fades out at an edge with more past it. */
     --spacing-scroll-fade: 1.5rem;
-    /* The dot on the phone's Display button while a menu inside it is set: its size and its inset from the corner. */
+    /* The dot on the Display button while something in it is set: its size and its inset from the corner. */
     --spacing-cue: 0.375rem;
-    --spacing-cue-inset: 0.375rem;
+    --spacing-cue-inset: 0.125rem;
     /* A list's view tabs (`ViewTabs`): a tab's widest, past which its name is cut; the view menu's popover. */
     --spacing-view-tab: 12rem;
     --spacing-view-menu: 16.25rem;
@@ -315,19 +311,20 @@
        it once the main panel is `record-panel-beside` wide, else below it: the panel's width, and beside the main
        column its own inset at the sides, top and bottom. */
     --container-record-panel-beside: 48rem;
+    --container-record-panel-wide: 65rem;
     --spacing-record-main: 56rem;
     --spacing-record-panel: 20rem;
     --spacing-record-panel-x: 1.125rem;
     --spacing-record-panel-y: 1.25rem;
     --spacing-record-panel-bottom: 1.75rem;
     /* A record's main column (`RecordLayout`): its padding at the top and bottom (tighter on phones; its sides are the
-       page's edge) and the gap between facts (the name to the facts is a title to its content, `label`). A typed fact
+       page's edge) and the gap between facts' text, wider than the two boxes that reach into it and a focus ring (the name to the facts is a title to its content, `label`). A typed fact
        is as wide as its value, but never narrower than `fact-min`, and pads its text by `fact-x` inside its box. */
     --spacing-record-y: 1.5rem;
     --spacing-record-bottom: 2rem;
     --spacing-record-phone-y: 1rem;
     --spacing-record-phone-bottom: 1.75rem;
-    --spacing-fact-gap: 0.5rem;
+    --spacing-fact-gap: 1.125rem;
     --spacing-fact-min: 2rem;
     --spacing-fact-x: 0.375rem;
     /* A card's corner. A record's fields (`RecordProperties`): the least width of a column of properties and the gap
@@ -401,6 +398,8 @@
     --spacing-record-menu: 14.375rem;
     --spacing-menu-pad: 0.25rem;
     --spacing-picker-list: calc(var(--spacing-picker-item) * 13.5);
+    /* The least room under its trigger a picker opens into, capped to it, before it opens above (`PickerSurface`). */
+    --spacing-picker-room: 15rem;
     --radius-menu: 0.625rem;
     --spacing-picker-item: 1.875rem;
     --spacing-picker-item-phone: 2.75rem;
@@ -438,6 +437,7 @@
     --spacing-loading-line: var(--text-body--line-height);
     --spacing-loading-name: 14rem;
     --spacing-loading-value: 8rem;
+    --spacing-loading-short: 4.5rem;
     /* Dialogs: width from `md`, and the most height, as a modal and as a phone's bottom drawer. */
     --spacing-dialog: 35rem;
     --spacing-dialog-height: 76dvh;
@@ -475,6 +475,9 @@
     --spacing-toast-top: calc(0.75rem + var(--spacing-safe-top));
     --spacing-toast-x: 0.875rem;
     --spacing-toast-y: 0.5625rem;
+    /* What a phone toast keeps beside a long name: its icon and a few words after it, or Undo and those words. */
+    --spacing-toast-tail: 7.5rem;
+    --spacing-toast-tail-undo: 10.5rem;
     /* The phone's tab bar (below `md`): a tab's height and corner, the bar's padding, a tab's icon and its gap to the
        label. The bar also pads the window's bottom safe area; the page ends `tab-bar-clear` above the window's edge,
        clear of the bar and its top border. */
@@ -587,7 +590,8 @@
         --spacing-list-toolbar-rows: 0.5rem;
         --text-page-title: var(--text-step-phone-title);
         --text-record-title: var(--text-step-phone-record);
-        --text-section-title: var(--text-step-phone-title);
+        /* A step over the bar's title, as on a desktop. */
+        --text-section-title: var(--text-step-phone-record);
         --text-card-title: var(--text-step-phone-body);
         --text-dialog-title: var(--text-step-phone-title);
         --text-body: var(--text-step-phone-body);
@@ -596,7 +600,6 @@
         --text-button: var(--text-step-phone-body);
         --text-count: var(--text-step-phone-label);
         --text-group: var(--text-step-phone-label);
-        --text-segment-nav: var(--text-step-phone-label);
         --text-view-tab: var(--text-step-phone-body);
         --text-view-tab-current: var(--text-step-phone-body);
         --text-toast: var(--text-step-phone-body);
@@ -675,10 +678,11 @@
     }
 }
 
-/* From a 1280 window the record panel is wide enough for an email, a website or a date and time whole; below it the
-   main column needs the room more. */
-:root {
-    @variant xl {
+/* Once the main panel is `record-panel-wide` (a 1280 window beside the full sidebar) the record panel is wide enough for
+   an email, a website or a date and time whole; below it the main column needs the room more. Set on the panel's
+   grid, inside the main panel's container. */
+:has(> [data-slot="record-panel"]) {
+    @container main (width >= --theme(--container-record-panel-wide)) {
         --spacing-record-panel: 24rem;
     }
 }
@@ -710,8 +714,8 @@
     transition-timing-function: var(--ease-out);
 }
 
-/* Toasts sit centered on the window and as wide as their message: unlayered, so it wins over Sonner's own fixed width,
-   its phone rule that stretches them edge to edge, and its own font. */
+/* Toasts sit centered on the main panel (`--toast-center`, `undo.tsx`) and as wide as their message: unlayered, so it
+   wins over Sonner's own fixed width, its phone rule that stretches them edge to edge, and its own font. */
 [data-sonner-toaster][data-x-position="center"] {
     left: 0;
     right: 0;
@@ -719,11 +723,26 @@
     transform: none;
 }
 [data-sonner-toaster][data-x-position="center"] [data-sonner-toast] {
-    left: 50%;
+    left: var(--toast-center, 50%);
     right: auto;
     width: max-content;
-    max-width: calc(100vw - 2 * var(--spacing-edge));
+    max-width: calc(var(--toast-room, 100vw) - 2 * var(--spacing-edge));
     translate: -50% 0;
+}
+/* On a phone a long name in a toast is cut short (`ToastLabel`), leaving room on its line for the words after it (what
+   happened) and the icon or Undo, so the toast's two lines never lose them. */
+@variant max-md {
+    [data-slot="toast-name"] {
+        display: inline-block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        vertical-align: top;
+        max-width: calc(100vw - 2 * var(--spacing-edge) - 2 * var(--spacing-toast-x) - var(--spacing-toast-tail));
+    }
+    [data-sonner-toast]:has(button) [data-slot="toast-name"] {
+        --spacing-toast-tail: var(--spacing-toast-tail-undo);
+    }
 }
 
 /* Text inputs, text areas and input groups on the page's own fill, with a stronger border while pointed at and the
@@ -1000,6 +1019,26 @@
         display: none;
     }
 }
+/* At rest a date in place reads in words (`DateControl`), laid over its box with the box's own text hidden, so a press or
+   Tab lands in the box as before; on focus the box's text shows instead. The words keep the box's text edges, clear of
+   Clear where it shows at rest, and of the picker icon while pointed at. */
+[data-slot="date-input"][data-worded] > input {
+    color: transparent;
+}
+[data-slot="date-words"] {
+    right: 0;
+    padding-inline: calc(var(--spacing-input-x) + var(--spacing-hairline));
+}
+@media (hover: none) {
+    [data-slot="date-input"]:has(> button) > [data-slot="date-words"] {
+        padding-inline-end: calc((var(--spacing-control-sm) + var(--spacing-icon)) / 2 + var(--spacing-hairline));
+    }
+}
+@media (hover: hover) {
+    [data-slot="date-input"]:hover > [data-slot="date-words"] {
+        padding-inline-end: calc(var(--spacing-input-x) + var(--spacing-icon) + var(--spacing-hairline));
+    }
+}
 
 /* An option picker's or a list toolbar menu's check on a chosen row: small, at the row's end, in the accent's ink. */
 :is([data-slot="option-picker"], [data-slot="toolbar-menu"]) [data-slot="command-item"] > svg:last-child {
@@ -1025,6 +1064,12 @@
     }
 }
 [data-slot="select-trigger"]:not([aria-invalid="true"]):focus-visible {
+    border-color: var(--ring);
+    box-shadow: var(--focus-field);
+}
+/* A boxed picker's trigger shows keyboard focus as a select and a text box do, not as an outline round its border. */
+[data-slot="option-picker-trigger"]:not([data-slot="inline-field"] *, [data-slot="record-name"] *, [aria-invalid="true"]):focus-visible {
+    outline: none;
     border-color: var(--ring);
     box-shadow: var(--focus-field);
 }
@@ -1161,6 +1206,11 @@ tbody [data-slot="table-row"]:not([data-state="selected"]) {
    read as a character: a screen reader meets an empty cell. */
 tbody [data-slot="table-cell"] > div:empty::before {
     content: "\2014" / "";
+    color: var(--faint);
+}
+/* A phone's stacked row whose line under the title has no value says so where its type names the missing value. */
+[data-none]:empty::before {
+    content: attr(data-none);
     color: var(--faint);
 }
 /* A table with more columns past its right edge fades out there, so it says it scrolls sideways before anyone tries;
@@ -1331,10 +1381,23 @@ tbody [data-slot="table-cell"] > div:empty::before {
     height: auto;
     padding-block: calc(var(--spacing-picker-item-y) + var(--spacing-hairline));
     margin-block: calc(-1 * var(--spacing-picker-item-y));
+    /* It reaches past its text as far as a typed name's box does, so both focus rings sit as far from the tile. */
+    padding-inline: calc(var(--spacing-fact-x) + var(--spacing-hairline));
+    margin-left: calc(-1 * var(--spacing-fact-x) - var(--spacing-hairline));
+    max-width: calc(100% + 2 * var(--spacing-fact-x) + 2 * var(--spacing-hairline));
     font-size: var(--text-record-title);
     line-height: var(--text-record-title--line-height);
     font-weight: var(--text-record-title--font-weight);
     letter-spacing: var(--text-record-title--letter-spacing);
+}
+/* Empty, it shows a typed name's box at rest, so the field a New page waits on reads as one to fill, not as a heading,
+   where nothing has focus yet (a phone, which keeps the keyboard down for a picker). The border takes the hairline back
+   from the padding, so the placeholder does not move. */
+[data-slot="record-name"] [data-slot="option-picker-trigger"]:has([data-placeholder]) {
+    border-width: var(--spacing-hairline);
+    border-color: var(--input);
+    padding: var(--spacing-picker-item-y) var(--spacing-fact-x);
+    width: calc(100% + 2 * var(--spacing-fact-x) + 2 * var(--spacing-hairline));
 }
 /* A name edited as a sheet's title (`ListTitleField`) reads at the title's size, its text where a plain title's sits. Its
    box reaches past the text on the left only, so its focus ring keeps clear of the Close button. */
@@ -1370,6 +1433,16 @@ tbody [data-slot="table-cell"] > div:empty::before {
    it does in Details (above). */
 [data-slot="record-facts"] [data-slot="option-picker-trigger"] svg {
     display: none;
+}
+/* A choice whose list is still loading holds a short bar, so the fact is not missing and the line does not wrap for it. */
+[data-slot="record-facts"] [data-slot="option-picker-trigger"][aria-busy="true"] > [data-slot="skeleton"] {
+    flex: 0 0 var(--spacing-loading-short);
+}
+/* Every fact's box reaches past its text on both sides and gives the room back, so the facts' text sits `fact-gap` apart,
+   the one gap, and a focused or hovered box keeps clear of its neighbor's. */
+[data-slot="record-facts"] [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"]) {
+    margin-right: calc(-1 * var(--spacing-choice-x));
+    max-width: calc(100% + 2 * var(--spacing-choice-x));
 }
 /* The box reaches past its text on both sides, but never past the line's right end, so a wrapped fact's box and focus
    ring stay inside the page's gutter. */
@@ -1474,9 +1547,31 @@ tbody [data-slot="table-cell"] > div:empty::before {
         width: auto;
     }
 }
-/* A checkbox has no text to give its row a baseline, so it centers on the line its label's text sits on. */
-[data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="checkbox"] {
-    vertical-align: middle;
+/* A value that ends in a small icon button (open, email, call, Clear) reaches past the row's end by the button's padding,
+   so its glyph ends on the edge the section's "+" and "Fields" end on. */
+[data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="contact-input"], [data-slot="date-input"]) {
+    width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline) + (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
+}
+[data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="relation-input"] {
+    width: calc(100% + (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
+}
+/* On a phone the contact box's border is inside it, beside the button. */
+@variant max-md {
+    [data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="contact-input"] {
+        width: calc(100% + var(--spacing-input-x) + 2 * var(--spacing-hairline) + (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
+    }
+}
+/* A checkbox, a set of chips and a loading bar give their row no text baseline to share with the label, so the row
+   centers both on its first line instead: the label's line and the value's first line each in the middle of a row's
+   height, the chips over as many lines as they take. */
+[data-slot="record-property"]:has(> div > [data-slot="skeleton"], > div > [data-slot="inline-field"] > :is([data-slot="checkbox"], fieldset, [aria-busy="true"]), > div > [data-slot="inline-field"] > [data-slot="relation-input"] > [aria-busy="true"]) {
+    align-items: start;
+    & > label {
+        padding-block: calc((var(--spacing-property) - 1lh) / 2) var(--spacing-property-label-y);
+    }
+}
+[data-slot="record-properties"] [data-slot="inline-field"] > fieldset {
+    padding-block: calc((var(--spacing-property) - var(--spacing-chip)) / 2);
 }
 @media (hover: hover) {
     [data-slot="record-properties"] [data-slot="inline-field"] [data-slot="checkbox"]:not(:disabled):hover {
@@ -1536,8 +1631,9 @@ tbody [data-slot="table-cell"] > div:empty::before {
 :is(button, a)[data-variant][data-size][data-add-chip]:not([data-slot="input-group"] *) {
     border-radius: var(--radius-chip);
 }
-/* A row in a card's flush body reaches the card's clipped edges, so its focus outline sits just inside it. */
-:is([data-slot="card-row"] > :is(a, button), button[data-slot="add-row"]):focus-visible {
+/* A row in a card's flush body reaches the card's clipped edges, and a tab in a row that scrolls sideways reaches the
+   row's clipped edges, so its focus outline sits just inside it. */
+:is([data-slot="card-row"] > :is(a, button), button[data-slot="add-row"], [data-slot="page-nav-link"], a[data-slot="segmented-choice"]):focus-visible {
     outline-offset: calc(-1 * var(--spacing-focus-outline));
 }
 
@@ -1553,27 +1649,29 @@ tbody [data-slot="table-cell"] > div:empty::before {
         [data-slot="tab-bar"] {
         display: none;
     }
-    body:has(:is(input:not([type="checkbox"], [type="radio"], [type="date"], [type="datetime-local"]), textarea, [contenteditable="true"]):focus)
-        [data-slot="record-form-bar"] {
-        bottom: 0;
-    }
 }
-/* A phone's New page keeps Save and Cancel in a bar on the tab bar (`EntityNewPage`), and the page ends above both. */
+/* A phone's New page keeps Save and Cancel in a bar at the window's bottom (`EntityNewPage`), in the tab bar's place for
+   the whole page, and the page ends above it. Were the tab bar to come back as a tap on Save takes focus from a field,
+   the bar would jump up from under the finger before the tap lands, and the tap would miss. */
+body:has([data-slot="record-form-bar"]) [data-slot="tab-bar"] {
+    display: none;
+}
 [data-slot="record-form-bar"] {
-    bottom: var(--spacing-tab-bar-clear);
+    bottom: 0;
+    padding-bottom: calc(var(--spacing-inset) + var(--spacing-safe-bottom));
 }
 body:has([data-slot="record-form-bar"]) [data-slot="sidebar-inset"] {
-    padding-bottom: calc(var(--spacing-tab-bar-clear) + var(--spacing-control) + 2 * var(--spacing-inset) + var(--spacing-hairline));
+    padding-bottom: calc(var(--spacing-control) + 2 * var(--spacing-inset) + var(--spacing-hairline) + var(--spacing-safe-bottom));
 }
 
 /* Keyboard focus as the design draws it: an outline just outside the control, in place of the generated ring. Text
-   inputs, text areas and select boxes keep their focus border and tint above. */
-:focus-visible:not(input, textarea, [data-slot="select-trigger"], [data-slot="input-group-control"]) {
+   inputs, text areas, select boxes and the notes' text keep their own box's focus border and tint. */
+:focus-visible:not(input, textarea, [contenteditable="true"], [data-slot="select-trigger"], [data-slot="input-group-control"]) {
     outline: var(--spacing-focus-outline) solid var(--ring);
     outline-offset: var(--spacing-focus-offset);
     --tw-ring-shadow: 0 0 #0000;
 }
-:is(input, textarea, [data-slot="select-trigger"], [data-slot="input-group-control"]):focus-visible {
+:is(input, textarea, [contenteditable="true"], [data-slot="select-trigger"], [data-slot="input-group-control"]):focus-visible {
     outline: none;
 }
 /* The page panel takes focus only from "Skip to content", as a starting point for Tab, and a dialog or sheet only to hold
@@ -1770,12 +1868,21 @@ body:has([data-slot="record-form-bar"]) [data-slot="sidebar-inset"] {
     transition-duration: var(--duration-sheet);
     animation-duration: var(--duration-sheet);
 }
-/* A config page's docked side panel fades in from the right as it opens. */
+/* A config page's docked side panel fades in from the right as it opens, and back out as it closes. */
 [data-slot="side-panel"] {
     animation: side-panel-in var(--duration-surface) var(--ease-out);
 }
+[data-slot="side-panel"][data-state="closed"] {
+    animation: side-panel-out var(--duration-surface) var(--ease-out) forwards;
+}
 @keyframes side-panel-in {
     from {
+        opacity: 0;
+        translate: var(--motion-panel-shift) 0;
+    }
+}
+@keyframes side-panel-out {
+    to {
         opacity: 0;
         translate: var(--motion-panel-shift) 0;
     }
@@ -1995,7 +2102,8 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: var(--primary-foreground);
-    --sidebar-accent: oklch(0.97 0 0);
+    /* A tint of the ink, as dark's is of white: a flat 0.97 vanished on the 0.985 sidebar and tab bar. */
+    --sidebar-accent: rgba(15, 20, 35, 0.075);
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
     --sidebar-ring: var(--ring);

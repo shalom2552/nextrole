@@ -16,11 +16,13 @@ interface LinkRowsProps {
   // A lead icon for every row, so the names start where the add row's words do.
   icon?: LucideIcon;
   add?: { label: string; onClick: () => void };
+  // The row whose item shows beside the rows, filled as the open one is, also while its panel closes.
+  marked?: string;
 }
 
 // One-line rows that each open something, the open one filled, for a card of rows (`RowGroup`); `add` ends them with
 // the row that adds one.
-export function LinkRows({ rows, icon: Icon, add }: LinkRowsProps) {
+export function LinkRows({ rows, icon: Icon, add, marked }: LinkRowsProps) {
   const inner = cn("flex min-w-0 flex-1 items-center gap-option-columns self-stretch text-body", Icon ? cardRowLed : cardRowText);
   return (
     <>
@@ -42,7 +44,7 @@ export function LinkRows({ rows, icon: Icon, add }: LinkRowsProps) {
               {row.to === undefined ? (
                 <div className={inner}>{content}</div>
               ) : (
-                <Link to={row.to} {...row.link} className={cn(inner, "outline-none hover:bg-row-hover aria-[current=page]:bg-muted")}>
+                <Link to={row.to} {...row.link} className={cn(inner, "outline-none hover:bg-row-hover aria-[current=page]:bg-muted", row.key === marked && "bg-muted")}>
                   {content}
                   <ChevronRightIcon aria-hidden className="size-icon shrink-0 text-faint" />
                 </Link>

@@ -69,7 +69,7 @@ test("a declared link reads from both sides by its own side names, an Applicatio
 
   expect(change.label).toMatch(/^“Dana” linked to “Acme · Engineer”/);
   expect(data).toMatchObject({ personId: dana.id, openingId: opening.id, role: { id: kind.id, name: kind.name } });
-  expect((await linksOf("person", dana.id))[0]?.other).toMatchObject({ id: opening.id, title: "Acme", name: "Acme · Engineer", subtitle: "Engineer" });
+  expect((await linksOf("person", dana.id))[0]?.other).toMatchObject({ id: opening.id, title: "Acme", oneLine: "Acme · Engineer", subtitle: "Engineer" });
   expect((await linksOf("opening", opening.id))[0]?.other).toMatchObject({ id: dana.id, title: "Dana", subtitle: null });
   expect((await request("GET", url)).json().message).toMatch(/\bperson\b.*\bopening\b/);
 });

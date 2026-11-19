@@ -9,6 +9,9 @@ interface EntityLook {
   stackedFacts?: readonly string[];
   // A column wider than its kind's, where the design reads it in full on a wide screen.
   columnWidths?: Readonly<Record<string, number>>;
+  // What an empty value says where a row shows it under the record's title (a phone's stacked row, an Organization's
+  // Applications card), in place of a blank line.
+  noValue?: Readonly<Record<string, string>>;
 }
 
 // Kept apart from the entity parts, which import the pages and cards that show these.
@@ -20,6 +23,7 @@ export const entityLooks: EntityParts<EntityLook> = {
     avatar: "icon",
     stackedFacts: ["stage"],
     columnWidths: { organization: 180, role: 200 },
+    noValue: { role: "No role" },
   },
 };
 

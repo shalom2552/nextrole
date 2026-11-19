@@ -2,10 +2,9 @@ import { type DeclaredFieldKind, type FieldOfKind, parseSalary, type RelatedReco
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { loadFailure } from "../../api/query-client";
-import { OverflowList } from "../../components/OverflowList";
+import { HiddenNames, OverflowList } from "../../components/OverflowList";
 import { optionsNotLoaded, useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
 import { BadgeLine, ColorOption } from "../../option-lists/OptionBadge";
@@ -104,7 +103,7 @@ export function OptionCell({ field, value, plain }: FieldCellProps<"singleOption
 export function RelationCell({ value, related, plain }: FieldCellProps<"relation">) {
   const records = idsOf(value).flatMap((id) => (related?.[id] ? [related[id]] : []));
   if (records.length === 0) return null;
-  const joined = records.map((record) => record.title).join(", ");
+  const joined = records.map((record) => record.oneLine).join(", ");
   if (plain || records.length === 1) return <span title={joined}>{joined}</span>;
   return <NameLine records={records} />;
 }
@@ -119,28 +118,19 @@ function NameLine({ records }: { records: readonly RelatedRecord[] }) {
         getKey={(record) => record.id}
         renderItem={(record) => (
           <span className="flex min-w-0">
-            <span className="truncate" title={record.title}>
-              {record.title}
+            <span className="truncate" title={record.oneLine}>
+              {record.oneLine}
             </span>
             <span aria-hidden data-name-sep="">
               ,
             </span>
           </span>
         )}
-        renderMore={(hidden) => {
-          const names = hidden.map((record) => record.title).join(", ");
-          return (
-            <>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span aria-hidden data-more-count="" className="text-muted-foreground">{`+${hidden.length}`}</span>
-                </TooltipTrigger>
-                <TooltipContent>{names}</TooltipContent>
-              </Tooltip>
-              <span className="sr-only">{`and ${names}`}</span>
-            </>
-          );
-        }}
+        renderMore={(hidden) => (
+          <HiddenNames names={hidden.map((record) => record.oneLine)}>
+            <span aria-hidden data-more-count="" className="text-muted-foreground">{`+${hidden.length}`}</span>
+          </HiddenNames>
+        )}
       />
     </div>
   );

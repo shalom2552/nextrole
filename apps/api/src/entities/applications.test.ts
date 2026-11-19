@@ -65,7 +65,7 @@ test("an Application is named by its Organization, and a create with no Stage st
   expect(change.label).toContain("“Acme · Backend engineer”");
   expect(change.label).toMatch(/added/);
   expect(data.values).toMatchObject({ organization: acme, role: "Backend engineer", stage: stage("Wishlist") });
-  expect(data.related).toEqual({ [acme]: { id: acme, title: "Acme", name: "Acme" } });
+  expect(data.related).toEqual({ [acme]: { id: acme, title: "Acme", oneLine: "Acme" } });
   expect((await get(data.id)).json()).toEqual(data);
 });
 
@@ -130,7 +130,7 @@ test("moving an Application to another Organization renames it in its label", as
 
   expect(response.statusCode, response.body).toBe(200);
   expect(response.json().change.label).toMatch(/^“Acme” renamed .*“Beta”/);
-  expect(response.json().data.related).toEqual({ [beta]: { id: beta, title: "Beta", name: "Beta" } });
+  expect(response.json().data.related).toEqual({ [beta]: { id: beta, title: "Beta", oneLine: "Beta" } });
 });
 
 test("the list is ordered by Organization name, ignoring case", async () => {

@@ -1,5 +1,5 @@
 import { Popover as PopoverPrimitive, Slot } from "radix-ui";
-import { type KeyboardEvent, type ReactElement, type ReactNode, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactElement, type ReactNode, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { useBelow } from "../../hooks/use-below";
@@ -81,6 +81,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
           next.focus();
         }}
         collisionPadding={pageGutter()}
+        style={belowRoom(open ? triggerRef.current : null)}
         className={cn(
           "w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-(--radix-popover-content-available-height) gap-0 rounded-menu p-menu-pad ring-0",
           className,
@@ -113,6 +114,21 @@ export const pickerStart = "[cmdk-input], input:not([tabindex='-1']), [cmdk-list
 
 function focusList(content: HTMLElement) {
   (content.querySelector<HTMLElement>(pickerStart) ?? content).focus();
+}
+
+// Radix opens a popover above its trigger whenever its full height does not fit below, even where a picker has ample
+// room below and would cover what it is picking for above (a record's Details). With `picker-room` or more below, it stays
+// below, capped to that room, its list scrolling; with less it may still go above.
+// The generated PopoverContent's own gap to its trigger.
+const popoverOffset = 4;
+
+function belowRoom(trigger: HTMLElement | null): CSSProperties | undefined {
+  if (!trigger) return undefined;
+  const root = getComputedStyle(document.documentElement);
+  const rem = parseFloat(root.fontSize) || 0;
+  const room = window.innerHeight - trigger.getBoundingClientRect().bottom - popoverOffset - pageGutter();
+  const least = (parseFloat(root.getPropertyValue("--spacing-picker-room")) || 0) * rem;
+  return room >= least ? { maxHeight: `min(var(--radix-popover-content-available-height), ${room}px)` } : undefined;
 }
 
 // Radix takes the gap kept from the screen's edge in pixels, so it is read from the page's own padding.

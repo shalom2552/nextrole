@@ -75,7 +75,9 @@ const organizationPicker = () => screen.getByRole("button", { name: "Organizatio
 test("the list names each Application by its Organization, with its role, Stage and salary", async () => {
   await openAddress("/applications");
 
-  const rows = await screen.findAllByRole("row");
+  // The header row shows while the records load, so wait for theirs.
+  await waitFor(() => expect(screen.getAllByRole("row").length).toBeGreaterThan(1));
+  const rows = screen.getAllByRole("row");
   const headers = within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent);
   expect(headers.slice(0, 3)).toEqual(["Organization", "Role", "Stage"]);
   expect(headers).toContain("Salary");
@@ -151,7 +153,7 @@ test("the Organization picker reaches past its first page of Organizations with 
 
 test("the Salary filter says it compares yearly amounts", async () => {
   await openAddress("/applications");
-  await screen.findAllByRole("row");
+  await waitFor(() => expect(screen.getAllByRole("row").length).toBeGreaterThan(1));
 
   fireEvent.click(screen.getByRole("button", { name: /^Filter/ }));
   fireEvent.click(await screen.findByRole("option", { name: /^Salary/ }));

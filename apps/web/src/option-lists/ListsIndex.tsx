@@ -9,6 +9,7 @@ import { LinkRows } from "../components/LinkRows";
 import { LoadError } from "../components/LoadError";
 import { loadFailure } from "../api/query-client";
 import { PageSection } from "../components/Page";
+import { useHeldWhileDocked } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
 import { SearchField } from "../lists/SearchField";
 import { useListDefinitions, useOptionLists } from "./api";
@@ -53,6 +54,7 @@ export function ListsIndex() {
   const open = (id: string) => navigate({ to: listPagePath(id), state: { listSheet: true }, resetScroll: false });
 
   const known = slug !== undefined && definitions.some((definition) => definition.slug === slug);
+  const marked = useHeldWhileDocked(known ? slug : undefined);
   // Only once the user's lists are in: before that, or when they failed, a user list's address is not yet known.
   const unknown = slug !== undefined && userLists.isSuccess && !known;
 
@@ -99,6 +101,7 @@ export function ListsIndex() {
             }))}
             icon={ListIcon}
             add={{ label: "New list", onClick: () => setCreating(true) }}
+            marked={marked}
           />
         )}
       </RowGroup>

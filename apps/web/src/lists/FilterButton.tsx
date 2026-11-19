@@ -2,7 +2,6 @@ import type { FilterOf, FilterType, ListField, ListFilter } from "@nextrole/shar
 import { FunnelIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { CommandItem } from "@/components/ui/command";
 import { IconButton } from "../components/IconButton";
 import { inputName } from "../components/native-input";
@@ -16,8 +15,6 @@ import type { ListControls } from "./list-controls";
 
 const title = "Filter";
 
-// A mark centered on a toolbar button's top-right corner: Filter's count, Display's dot.
-export const toolbarMark = (className: string) => cn("pointer-events-none absolute top-0 right-0 translate-x-1/2 -translate-y-1/2", className);
 
 interface FilterButtonProps extends ListControls {
   touch: boolean;
@@ -30,9 +27,9 @@ export function FilterButton({ touch, disabled, ...controls }: FilterButtonProps
   const count = controls.state.filters.length;
   // Holds the visible text, so a voice command naming what shows still finds the button.
   const name = count === 0 ? title : `${title}, ${count} active`;
-  // The same badge at every width, on the button's corner as Display's dot is, so neither button changes width and moves
-  // what sits beside it. Part of the one button, so focus stays on it as the count comes and goes.
-  const badge = count > 0 && <span className={toolbarMark("min-w-dot rounded-chip bg-primary px-hairline text-center text-chip leading-(--spacing-dot) text-primary-foreground")}>{count}</span>;
+  // The same badge at every width, on the button's corner, so the button does not change width and move what sits
+  // beside it. Part of the one button, so focus stays on it as the count comes and goes.
+  const badge = count > 0 && <span className="pointer-events-none absolute top-0 right-0 min-w-dot translate-x-1/2 -translate-y-1/2 rounded-chip bg-primary px-hairline text-center text-chip leading-(--spacing-dot) text-primary-foreground">{count}</span>;
   const trigger = touch ? (
     <IconButton label={name} tooltip={title} icon={FunnelIcon} variant="outline" size="icon" disabled={disabled} className="relative" badge={badge} />
   ) : (

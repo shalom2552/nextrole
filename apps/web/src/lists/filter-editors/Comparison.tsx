@@ -79,7 +79,7 @@ export function Comparison<Op extends string>({ ops, range, upper, draft, errors
 
   return (
     <div className="flex flex-col gap-icon-label px-picker-item-x py-picker-item-y">
-      <SegmentedControl label="Condition" options={ops} value={draft.op} onChange={choose} className="flex w-full shrink-0 *:flex-1" />
+      <SegmentedControl label="Condition" options={ops} value={draft.op} onChange={choose} className="flex w-full shrink-0 *:flex-auto" />
       {draft.op === range ? (
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-icon-label gap-y-rows">
           <Label htmlFor={`${id}-from`} className={label}>

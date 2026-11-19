@@ -38,7 +38,7 @@ export function SwatchControl({ id, definition, value, invalid, describedBy, onC
       {() => (
         // Opens on the current color, so arrows and Enter start from it.
         <PickerCommand defaultValue={value}>
-          <PickerList label={definition.label} touch={touch} capped={false}>
+          <PickerList label={definition.label} touch={touch}>
             {definition.swatches.map((swatch) => (
               <CommandItem
                 key={swatch.value}

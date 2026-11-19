@@ -57,7 +57,7 @@ function RecordMissing({ type, error, retry }: { type: EntityType; error: Error;
     return (
       <EmptyState icon={FileQuestionIcon} title={`${type.labels.singular} not found`} description="It may have been deleted, or the link is wrong.">
         <Button variant="outline" asChild>
-          <Link to={listParent(type).to}>Back to {type.labels.plural.toLowerCase()}</Link>
+          <Link to={listParent(type).to}>Back to {listParent(type).label}</Link>
         </Button>
       </EmptyState>
     );
@@ -79,7 +79,7 @@ function RecordPage({ type, icon, record, current, action, cards, related }: Rec
   const remove = useDeleteEntityAction(type, record);
   const duplicate = useDuplicateEntityAction(type, record);
   const save = useSaveEntityField(type, record.id);
-  const { name, oneLine } = recordIdentity(type, record);
+  const { title, oneLine } = recordIdentity(type, record);
 
   return (
     <EntityRecordView
@@ -87,7 +87,7 @@ function RecordPage({ type, icon, record, current, action, cards, related }: Rec
       icon={icon}
       // The bar is short, as the header under it gives the rest; the tab names the whole record, so two Applications at
       // one Organization tell apart.
-      title={name}
+      title={title}
       documentTitle={`${oneLine} - ${type.labels.plural}`}
       values={record.values}
       menu={[...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}

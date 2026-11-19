@@ -32,8 +32,9 @@ function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], s
     primary: field.key === type.titleField,
     fact: facts.includes(field.key),
     sortable: sortable.has(field.key),
+    none: look?.noValue?.[field.key],
     cell: (record, plain) =>
-      field.key === type.titleField ? recordIdentity(type, record).name : <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} />,
+      field.key === type.titleField ? recordIdentity(type, record).title : <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} />,
   }));
 }
 
@@ -66,11 +67,16 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
     () => result?.groups.map(({ color, ...group }): TableGroup<EntityRecord> => ({ ...group, color: color && colorOf(color.list, color.color) })),
     [result, colorOf],
   );
-  const type = data?.type;
   const fields = data?.fields;
+  // The columns show while the records load, so the table's header is in place before its rows; not while the view
+  // the URL names loads, whose columns may differ.
+  const { type, fields: columnFields } = data ?? (waiting ? {} : (query.shape ?? {}));
   // A new columns array rebuilds every cell, so it is keyed on the shown keys as text.
-  const shownKeys = fields ? visibleFields(state.columns, fields).map((field) => field.key).join("\n") : "";
-  const columns = useMemo(() => (type && fields ? entityColumns(type, fields, shownKeys.split("\n")) : []), [type, fields, shownKeys]);
+  const shownKeys = columnFields ? visibleFields(state.columns, columnFields).map((field) => field.key).join("\n") : "";
+  const columns = useMemo(
+    () => (type && columnFields ? entityColumns(type, columnFields, shownKeys.split("\n")) : []),
+    [type, columnFields, shownKeys],
+  );
   const labels = builtIn.labels;
   const plural = labels.plural.toLowerCase();
   // A new rowLink rebuilds the table's cells, which remounts them; their option list reads then refetch and render the

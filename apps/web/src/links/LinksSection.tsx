@@ -86,7 +86,7 @@ export function LinksSection<Side extends string>({ link, of, title, detail = "r
           )
         }
       </Loaded>
-      <ResponsiveDialog open={editing !== undefined} onOpenChange={(open) => !open && setEditingId(null)} title={editing?.other.name ?? ""}>
+      <ResponsiveDialog open={editing !== undefined} onOpenChange={(open) => !open && setEditingId(null)} title={editing?.other.oneLine ?? ""}>
         {editing && <EditLinkView link={link} row={editing} />}
       </ResponsiveDialog>
     </RecordSection>
@@ -113,7 +113,7 @@ function LinkedRow({ type, row, detail, trailing, onEdit }: LinkedRowProps) {
       trailing={trailing}
       actions={
         <IconButton
-          label={`Edit ${row.other.name}`}
+          label={`Edit ${row.other.oneLine}`}
           tooltip="Edit"
           icon={PencilIcon}
           size="icon-sm"

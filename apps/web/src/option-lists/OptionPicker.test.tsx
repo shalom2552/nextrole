@@ -184,7 +184,7 @@ test("Escape in a name being typed puts it back and keeps the editor's dialog op
   expect(api.saves).toEqual([]);
 });
 
-test("the menu lists the options by name, the chosen ones checked, then the Edit list row", async () => {
+test("the menu lists the options by name, each with a check box, the chosen ones checked, then the Edit list row", async () => {
   renderInApp(MultiPicker);
 
   const list = await open("Work modes");
@@ -193,9 +193,9 @@ test("the menu lists the options by name, the chosen ones checked, then the Edit
   const options = within(menu).getAllByRole("option");
   const edit = within(menu).getByRole("button", { name: "Edit list" });
 
-  expect(options.map((option) => [option.textContent, option.getAttribute("data-checked")])).toEqual([
-    ["Remote", "false"],
-    ["Office", "true"],
+  expect(options.map((option) => [option.textContent, option.getAttribute("aria-checked"), option.querySelector("[data-slot=checkbox]")?.getAttribute("data-state")])).toEqual([
+    ["Remote", "false", "unchecked"],
+    ["Office", "true", "checked"],
   ]);
   expect((options[1] as Node).compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByRole("combobox", { name: "Work modes" }).textContent).toBe("Office");

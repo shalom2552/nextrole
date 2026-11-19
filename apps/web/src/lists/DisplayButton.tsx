@@ -2,7 +2,6 @@ import { SlidersHorizontalIcon } from "lucide-react";
 import { type ComponentType, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "../components/IconButton";
-import { toolbarMark } from "./FilterButton";
 import { MenuRule } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
@@ -27,7 +26,8 @@ export function DisplayButton({ touch, disabled, ...controls }: DisplayProps) {
   // dot that something does.
   const changed = disabled ? [] : changes.flatMap((change) => change(controls.state, controls.fields) ?? []);
   const name = ["Display", ...changed].join(", ");
-  const cue = changed.length > 0 && <span data-slot="display-cue" className={toolbarMark("size-cue rounded-chip bg-primary-ink")} />;
+  // Inside the button's corner, where Filter's count sits on it: a dot that small on the corner read as a stray pixel.
+  const cue = changed.length > 0 && <span data-slot="display-cue" className="pointer-events-none absolute top-cue-inset right-cue-inset size-cue rounded-chip bg-primary-ink" />;
 
   const trigger = touch ? (
     <IconButton label={name} tooltip="Display" icon={SlidersHorizontalIcon} variant="outline" size="icon" disabled={disabled} className="relative" badge={cue} />

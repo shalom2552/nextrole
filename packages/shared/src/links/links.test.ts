@@ -39,8 +39,8 @@ test("a side whose title is not typed text cannot be created by name", () => {
 });
 
 test("a row on one side carries the other side's record", () => {
-  const person = { id: personId, title: "Ada", name: "Ada", subtitle: null, values: {} };
-  const opening = { id: openingId, title: "Acme", name: "Acme · Engineer", subtitle: "Engineer", values: {} };
+  const person = { id: personId, title: "Ada", oneLine: "Ada", subtitle: null, values: {} };
+  const opening = { id: openingId, title: "Acme", oneLine: "Acme · Engineer", subtitle: "Engineer", values: {} };
   const link = { id: roleId, personId, openingId, role: null, person, opening };
 
   expect(linkRowOnSide(fixture, "person", link)).toEqual({ id: roleId, personId, openingId, role: null, other: opening });

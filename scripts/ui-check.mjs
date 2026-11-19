@@ -1,4 +1,4 @@
-// Layout check on the live app: measures alignment rules from wiki/ui.md on every page kind at five widths.
+// Layout check on the live app: measures alignment rules on every page kind at five widths.
 // Run: docker compose run --rm browser node scripts/ui-check.mjs [/path-part ...] [360,412,...]
 // Exits 1 when it finds an issue. Reads only: every api request other than GET is blocked.
 import { chromium } from "playwright";
@@ -6,16 +6,22 @@ import { chromium } from "playwright";
 const BASE = "http://web:5173";
 const TYPES = ["organizations", "contacts", "applications"];
 const ALL_WIDTHS = [360, 412, 768, 1024, 1440];
+// Tailwind's `md`: below it the app lays out for a phone.
+const MD = 768;
 
 const args = process.argv.slice(2);
 const pathFilters = args.filter((a) => a.startsWith("/"));
 const widthArg = args.find((a) => /^\d+(,\d+)*$/.test(a));
 const widths = widthArg ? widthArg.split(",").map(Number) : ALL_WIDTHS;
 
-async function firstId(path) {
+async function getJson(path) {
   const res = await fetch(`${BASE}${path}`);
   if (!res.ok) throw new Error(`${path}: ${res.status}`);
-  return (await res.json())[0]?.id;
+  return res.json();
+}
+
+async function firstId(path) {
+  return (await getJson(path))[0]?.id;
 }
 
 // Sections in a config page's rail, read once at desktop width so new sections are picked up without editing this file.
@@ -48,7 +54,7 @@ async function targets(browser) {
   for (const path of await railLinks(browser, "/fields", "/fields/")) list.push({ path });
   const listId = await firstId("/api/option-lists");
   if (listId) list.push({ path: `/fields/lists/${listId}`, label: "/fields/lists/:id (list sheet)" });
-  const field = (await (await fetch(`${BASE}/api/custom-fields`)).json())[0];
+  const field = (await getJson("/api/custom-fields"))[0];
   if (field) list.push({ path: `/fields/${field.entityType}/${field.id}`, label: `/fields/${field.entityType}/:id (field sheet)` });
   list.push({ path: "/fields/lists", label: "/fields/lists (New list dialog)", open: "New list" });
   return list.filter((t) => !pathFilters.length || pathFilters.some((f) => (t.label ?? t.path).includes(f) || t.path.includes(f)));
@@ -61,7 +67,7 @@ function measure() {
     "input:not([type=checkbox]):not([type=radio]):not([type=hidden])", "textarea",
     "[data-slot=select-trigger]", "[data-slot=option-picker-trigger]", "[data-slot=segmented-control]", "[data-slot=view-tabs]",
   ].join(", ");
-  const r1 = (n) => Math.round(n * 10) / 10;
+  const tenths = (n) => Math.round(n * 10) / 10;
   const visible = (e) => {
     const r = e.getBoundingClientRect();
     const s = getComputedStyle(e);
@@ -78,6 +84,12 @@ function measure() {
     : e.matches("button, a") ? "other" : "field");
   const issues = [];
   const add = (rule, what) => issues.push({ rule, what });
+  // Controls side by side share one vertical center.
+  const sameCenter = (items) => {
+    const centers = items.map((i) => i.c);
+    const spread = Math.max(...centers) - Math.min(...centers);
+    if (spread > 0.5) add("row-center", `${items.map((i) => `${desc(i.e)} center ${tenths(i.c)}`).join(", ")}; off by ${tenths(spread)}px`);
+  };
 
   // Unscrolled left of an element: a tab row scrolled to its current tab would otherwise move the first tab off its edge.
   const restingLeft = (e) => {
@@ -109,14 +121,12 @@ function measure() {
       const r = e.getBoundingClientRect();
       return { e, c: r.top + r.height / 2, h: r.height };
     });
-    const centers = items.map((i) => i.c);
-    const spread = Math.max(...centers) - Math.min(...centers);
-    if (spread > 0.5) add("row-center", `${items.map((i) => `${desc(i.e)} center ${r1(i.c)}`).join(", ")}; off by ${r1(spread)}px`);
-    for (const k of ["button", "field", "segmented"]) {
-      const same = items.filter((i) => kind(i.e) === k);
-      const hs = same.map((i) => i.h);
-      if (same.length > 1 && Math.max(...hs) - Math.min(...hs) > 0.5) {
-        add("row-height", `${k}s ${same.map((i) => `${desc(i.e)} ${r1(i.h)}px`).join(", ")}`);
+    sameCenter(items);
+    for (const controlKind of ["button", "field", "segmented"]) {
+      const same = items.filter((i) => kind(i.e) === controlKind);
+      const heights = same.map((i) => i.h);
+      if (same.length > 1 && Math.max(...heights) - Math.min(...heights) > 0.5) {
+        add("row-height", `${controlKind}s ${same.map((i) => `${desc(i.e)} ${tenths(i.h)}px`).join(", ")}`);
       }
     }
   }
@@ -148,13 +158,12 @@ function measure() {
     }
   }
   for (const set of rows.values()) {
-    const items = [...set].map((e) => {
-      const r = e.getBoundingClientRect();
-      return { e, c: r.top + r.height / 2 };
-    });
-    const centers = items.map((i) => i.c);
-    const spread = Math.max(...centers) - Math.min(...centers);
-    if (spread > 0.5) add("row-center", `${items.map((i) => `${desc(i.e)} center ${r1(i.c)}`).join(", ")}; off by ${r1(spread)}px`);
+    sameCenter(
+      [...set].map((e) => {
+        const r = e.getBoundingClientRect();
+        return { e, c: r.top + r.height / 2 };
+      }),
+    );
   }
 
   // Icon buttons: the glyph centered in its box.
@@ -165,7 +174,7 @@ function measure() {
     const rs = svg.getBoundingClientRect();
     const dx = rs.left + rs.width / 2 - (rb.left + rb.width / 2);
     const dy = rs.top + rs.height / 2 - (rb.top + rb.height / 2);
-    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) add("icon-center", `${desc(b)} glyph off by x ${r1(dx)}px, y ${r1(dy)}px`);
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) add("icon-center", `${desc(b)} glyph off by x ${tenths(dx)}px, y ${tenths(dy)}px`);
   }
 
   // Clipping: by the viewport (unless inside a sideways scroller), or by the nearest ancestor that clips without scrolling.
@@ -174,7 +183,7 @@ function measure() {
     if (r.right > innerWidth + 0.5 || r.left < -0.5) {
       let scroller = false;
       for (let p = e.parentElement; p && !scroller; p = p.parentElement) scroller = /(auto|scroll)/.test(getComputedStyle(p).overflowX);
-      if (!scroller) add("clip-viewport", `${desc(e)} spans ${r1(r.left)} to ${r1(r.right)}, viewport is ${innerWidth}`);
+      if (!scroller) add("clip-viewport", `${desc(e)} spans ${tenths(r.left)} to ${tenths(r.right)}, viewport is ${innerWidth}`);
       continue;
     }
     for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
@@ -183,7 +192,7 @@ function measure() {
       if (/(auto|scroll)/.test(s.overflowX + s.overflowY)) break;
       const pr = p.getBoundingClientRect();
       const over = Math.max(r.right - pr.right, pr.left - r.left, r.bottom - pr.bottom, pr.top - r.top);
-      if (over > 0.5) add("clip-parent", `${desc(e)} cut by ${p.dataset.slot ?? p.tagName.toLowerCase()} by ${r1(over)}px`);
+      if (over > 0.5) add("clip-parent", `${desc(e)} cut by ${p.dataset.slot ?? p.tagName.toLowerCase()} by ${tenths(over)}px`);
       break;
     }
   }
@@ -198,15 +207,18 @@ function measure() {
     const title = header.querySelector("h1, nav");
     const bar = back ? back.getBoundingClientRect().left : title ? textLeft(title) : null;
     const toolbar = document.querySelector("[data-slot=list-toolbar]");
-    const railIcon = document.querySelector("[data-slot=config-page] nav a svg");
+    // As a rail beside the panel its icons sit under the bar's first glyph; as a row of tabs above the panel the tabs'
+    // fill starts on the panel's edge, which is the bar's.
+    const navLink = document.querySelector("[data-slot=config-page] [data-slot=page-nav-link]");
+    const navStart = navLink && (getComputedStyle(navLink.closest("ul")).flexDirection === "column" ? navLink.querySelector("svg") : navLink);
     const recordColumn = document.querySelector("main .max-w-record-main");
     let content = null;
     let what = "";
     if (toolbar) [content, what] = [toolbar.getBoundingClientRect().left, "list toolbar"];
-    else if (railIcon) [content, what] = [restingLeft(railIcon), "rail's first icon"];
+    else if (navStart) [content, what] = [restingLeft(navStart), "config nav's first item"];
     else if (recordColumn) [content, what] = [innerBox(recordColumn).left, "record column"];
     if (bar !== null && content !== null && Math.abs(bar - content) > 0.5) {
-      add("page-edge", `bar starts at ${r1(bar)}, ${what} at ${r1(content)}; off by ${r1(bar - content)}px`);
+      add("page-edge", `bar starts at ${tenths(bar)}, ${what} at ${tenths(content)}; off by ${tenths(bar - content)}px`);
     }
   }
 
@@ -220,7 +232,7 @@ function measure() {
       const bodyRight = innerBox(body).right;
       const right = last.getBoundingClientRect().right;
       if (Math.abs(right - bodyRight) > 0.5) {
-        add("dialog-edge", `footer's last ${desc(last)} ends at ${r1(right)}, body text edge at ${r1(bodyRight)}; off by ${r1(right - bodyRight)}px`);
+        add("dialog-edge", `footer's last ${desc(last)} ends at ${tenths(right)}, body text edge at ${tenths(bodyRight)}; off by ${tenths(right - bodyRight)}px`);
       }
     }
   }
@@ -247,7 +259,7 @@ const pages = await targets(browser);
 const found = [];
 const blocked = new Set();
 for (const width of widths) {
-  const phone = width < 768;
+  const phone = width < MD;
   const context = await browser.newContext({ viewport: { width, height: 900 }, isMobile: phone, hasTouch: phone });
   await context.route("**/api/**", (route) => {
     const req = route.request();
