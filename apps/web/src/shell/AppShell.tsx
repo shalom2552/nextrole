@@ -1,9 +1,10 @@
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { BriefcaseBusinessIcon } from "lucide-react";
-import { type CSSProperties, useId, useRef, useState } from "react";
+import { type CSSProperties, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { mainColumnSelector, pageScrollerProps } from "@/components/page-scroller";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
+import { placeOnMainPanel } from "../undo/undo";
 import { appName } from "@/lib/app-name";
 import {
   Sidebar,
@@ -54,6 +55,7 @@ export function AppShell({ nav }: AppShellProps) {
   const level = useShellLevel();
   const [expanded, setExpanded] = useState(true);
   const content = useRef<HTMLElement>(null);
+  useLayoutEffect(placeOnMainPanel, []);
   return (
     <TooltipProvider>
       <SidebarProvider

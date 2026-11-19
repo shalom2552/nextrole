@@ -1,8 +1,24 @@
 import type { ListGroup, ListSort, SortDirection } from "@nextrole/shared";
-import { type ColumnDef, type RowData, tableFeatures, useTable } from "@tanstack/react-table";
+import { type ColumnDef, FlexRender, type Row as TableRowModel, type RowData, tableFeatures, useTable } from "@tanstack/react-table";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon, type LucideIcon } from "lucide-react";
-import { Fragment, type MouseEvent, type PointerEvent, type ReactNode, type RefObject, type UIEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  type HTMLAttributes,
+  memo,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+  type UIEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -175,7 +191,7 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
 // A click that ends a text selection does nothing.
 function useOpenRow<Row>(rowLink: (row: Row) => string) {
   const navigate = useNavigate();
-  return (row: Row) => {
+  return useCallback((row: Row): RowOpeners => {
     const opens = (event: MouseEvent<HTMLElement>) => {
       const own = (event.target as Element).closest("a, button, input, select, textarea, label, [role=button]");
       return !event.defaultPrevented && !(own && event.currentTarget.contains(own)) && !window.getSelection()?.toString();
@@ -191,7 +207,38 @@ function useOpenRow<Row>(rowLink: (row: Row) => string) {
         if (event.button === 1 && opens(event)) window.open(rowLink(row), "_blank", "noopener");
       },
     };
-  };
+  }, [navigate, rowLink]);
+}
+
+type RowOpeners = Pick<HTMLAttributes<HTMLElement>, "onClick" | "onAuxClick">;
+
+// What a row needs of the selection, stable across renders: rows are memoized, so picking one redraws only that one.
+// Toggle reads the latest selection when pressed, as its range starts at the last row pressed.
+interface RowPicking<Row> {
+  toggle: (id: string, options: { range: boolean }) => void;
+  name: (row: Row) => string;
+  // While any row is picked, a phone row tap picks it.
+  picking: () => boolean;
+}
+
+function useRowPicking<Row>(selection: TableSelection<Row> | undefined): RowPicking<Row> | undefined {
+  const latest = useRef(selection);
+  useLayoutEffect(() => {
+    latest.current = selection;
+  });
+  const on = selection !== undefined;
+  const name = selection?.name;
+  return useMemo(
+    () =>
+      on && name
+        ? {
+            toggle: (id, options) => latest.current?.toggle(id, options),
+            name,
+            picking: () => latest.current !== undefined && latest.current.all !== false,
+          }
+        : undefined,
+    [on, name],
+  );
 }
 
 interface RowsProps<Row> {
@@ -241,8 +288,8 @@ function SelectAllBox<Row>({ selection, disabled }: { selection: TableSelection<
   return <SelectBox kind="all" label="Select all" checked={selection.all} disabled={disabled} onToggle={() => selection.setAll(selection.all !== true)} />;
 }
 
-function RowBox<Row>({ selection, row, id, className }: { selection: TableSelection<Row>; row: Row; id: string; className?: string }) {
-  return <SelectBox kind="row" label={`Select ${selection.name(row)}`} checked={selection.has(id)} className={className} onToggle={(range) => selection.toggle(id, { range })} />;
+function RowBox<Row>({ picking, row, id, checked, className }: { picking: RowPicking<Row>; row: Row; id: string; checked: boolean; className?: string }) {
+  return <SelectBox kind="row" label={`Select ${picking.name(row)}`} checked={checked} className={className} onToggle={(range) => picking.toggle(id, { range })} />;
 }
 
 const cellPadding = "px-cell-x first:pl-edge last:pr-edge";
@@ -339,6 +386,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   const table = useTable({ features, columns: definitions, data, getRowId: rowId });
   const tableRows = new Map(table.getRowModel().rows.map((row) => [row.id, row]));
   const openRow = useOpenRow(rowLink);
+  const picking = useRowPicking(selection);
   const tableRef = useRef<HTMLTableElement>(null);
   const boxShare = useBoxShare(tableRef, selection !== undefined);
   const widthOf = (column: DataTableColumn<Row>) => column.minWidth + (column === primary ? boxShare : 0);
@@ -453,21 +501,15 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
             const row = tableRows.get(rowId(original));
             return (
               row && (
-                <TableRow key={row.id} data-row data-state={selection?.has(row.id) ? "selected" : undefined} className="h-table-row cursor-pointer" {...openRow(original)}>
-                  {row.getAllCells().map((cell) => {
-                    const title = isTitle(cell.column.id);
-                    const box = boxed(cell.column.id) && selection && <RowBox selection={selection} row={original} id={row.id} />;
-                    return (
-                      <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", cellPadding, title && pinned, box && boxedCellPadding)}>
-                        {/* The title link truncates itself, so its focus ring is not clipped. */}
-                        <div className={cn(title ? oneLine : oneLineClipped, box && boxedLine)} onPointerEnter={title ? undefined : nameIfCut}>
-                          {box}
-                          <table.FlexRender cell={cell} />
-                        </div>
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
+                <BodyRow
+                  key={row.id}
+                  row={row}
+                  original={original}
+                  selected={selection?.has(row.id) ?? false}
+                  titleId={primary?.id}
+                  picking={picking}
+                  openRow={openRow}
+                />
               )
             );
           })}
@@ -477,60 +519,106 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   );
 }
 
-function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, groupedBy, selection, bar }: RowsProps<Row>) {
-  const others = columns.filter((column) => column !== primary);
-  const flagged = others.filter((column) => column.fact);
-  // Left out after the pick, so a grouped fact does not hand its place to a column that was not meant for it.
-  const [subtitle, fact, fact2] = (flagged.length ? [others.find((column) => !column.fact), ...flagged] : others.slice(0, stackedSecondary)).map((column) =>
-    column?.id === groupedBy ? undefined : column,
+interface BodyRowProps<Row extends RowData> {
+  row: TableRowModel<typeof features, Row>;
+  original: Row;
+  selected: boolean;
+  titleId: string | undefined;
+  picking: RowPicking<Row> | undefined;
+  openRow: (row: Row) => RowOpeners;
+}
+
+const BodyRow = memo(function BodyRow<Row extends RowData>({ row, original, selected, titleId, picking, openRow }: BodyRowProps<Row>) {
+  return (
+    <TableRow data-row data-state={selected ? "selected" : undefined} className="h-table-row cursor-pointer" {...openRow(original)}>
+      {row.getAllCells().map((cell) => {
+        const title = cell.column.id === titleId;
+        const box = title && picking && <RowBox picking={picking} row={original} id={row.id} checked={selected} />;
+        return (
+          <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", cellPadding, title && pinned, box && boxedCellPadding)}>
+            {/* The title link truncates itself, so its focus ring is not clipped. */}
+            <div className={cn(title ? oneLine : oneLineClipped, box && boxedLine)} onPointerEnter={title ? undefined : nameIfCut}>
+              {box}
+              <FlexRender cell={cell} />
+            </div>
+          </TableCell>
+        );
+      })}
+    </TableRow>
   );
-  const openRow = useOpenRow(rowLink);
-  const id = useId();
+}) as <Row extends RowData>(props: BodyRowProps<Row>) => ReactNode;
+
+interface StackedRowProps<Row> {
+  row: Row;
+  id: string;
+  selected: boolean;
+  parts: { primary: DataTableColumn<Row> | undefined; subtitle: DataTableColumn<Row> | undefined; fact: DataTableColumn<Row> | undefined; fact2: DataTableColumn<Row> | undefined };
+  rowLink: (row: Row) => string;
+  openRow: (row: Row) => RowOpeners;
+  picking: RowPicking<Row> | undefined;
+}
+
+const StackedRow = memo(function StackedRow<Row>({ row, id, selected, parts: { primary, subtitle, fact, fact2 }, rowLink, openRow, picking }: StackedRowProps<Row>) {
+  const second = fact2?.cell(row, true);
   // Once a row is picked a tap on a row picks it, as a phone's own lists do while selecting, so a stray tap does not
   // leave the list and lose the selection.
-  const picking = selection !== undefined && selection.all !== false;
-  const pickOnTap = (row: Row) => (event: MouseEvent<HTMLElement>) => {
-    if (!selection || (event.target as Element).closest("[data-select]")) return;
+  const pickOnTap = (event: MouseEvent<HTMLElement>) => {
+    if (!picking?.picking() || (event.target as Element).closest("[data-select]")) return;
     event.preventDefault();
-    selection.toggle(rowId(row), { range: false });
+    picking.toggle(id, { range: false });
   };
+  return (
+    // Each side is as wide as its text; when they meet, both give way in proportion, so a short name leaves a long
+    // email its room and neither is cut while the row has space. A lone value sits on the name's line, as the
+    // design's phone list puts the Stage.
+    <li
+      data-slot="stacked-row"
+      data-state={selected ? "selected" : undefined}
+      className="flex cursor-pointer items-start gap-x-stacked-gap px-edge py-stacked-y transition-colors hover:bg-row-hover active:bg-muted data-[state=selected]:bg-primary-tint"
+      {...openRow(row)}
+      onClickCapture={picking ? pickOnTap : undefined}
+    >
+      {picking && <RowBox picking={picking} row={row} id={id} checked={selected} className="self-center" />}
+      <div data-slot="stacked-name" className="flex min-w-0 flex-auto flex-col">
+        <Link to={rowLink(row)} className={cn("text-row-title", stackedLine)}>
+          {primary?.cell(row)}
+        </Link>
+        {subtitle && (
+          <div data-slot="stacked-subtitle" data-none={subtitle.none} className={cn("text-caption text-muted-foreground", stackedLine)}>
+            {subtitle.cell(row, true)}
+          </div>
+        )}
+      </div>
+      {(fact || second) && (
+        // As the design: the first line reads as a value beside the name, the second as a caption.
+        <div className="flex min-w-min flex-initial flex-col text-right">
+          {fact && <div className={cn("ml-auto text-body", stackedValueLine)}>{fact.cell(row, true)}</div>}
+          {second && <div className={cn("text-caption text-muted-foreground", stackedSecondLine)}>{second}</div>}
+        </div>
+      )}
+    </li>
+  );
+}) as <Row>(props: StackedRowProps<Row>) => ReactNode;
+
+function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, groupedBy, selection, bar }: RowsProps<Row>) {
+  const parts = useMemo(() => {
+    const others = columns.filter((column) => column !== primary);
+    const flagged = others.filter((column) => column.fact);
+    // Left out after the pick, so a grouped fact does not hand its place to a column that was not meant for it.
+    const [subtitle, fact, fact2] = (flagged.length ? [others.find((column) => !column.fact), ...flagged] : others.slice(0, stackedSecondary)).map((column) =>
+      column?.id === groupedBy ? undefined : column,
+    );
+    return { primary, subtitle, fact, fact2 };
+  }, [columns, primary, groupedBy]);
+  const openRow = useOpenRow(rowLink);
+  const picking = useRowPicking(selection);
+  const id = useId();
 
   const list = (rows: readonly Row[], name?: string) => (
     <ul aria-labelledby={name} className="divide-y border-b">
       {rows.map((row) => {
-        const second = fact2?.cell(row, true);
-        return (
-          // Each side is as wide as its text; when they meet, both give way in proportion, so a short name leaves a long
-          // email its room and neither is cut while the row has space. A lone value sits on the name's line, as the
-          // design's phone list puts the Stage.
-          <li
-            key={rowId(row)}
-            data-slot="stacked-row"
-            data-state={selection?.has(rowId(row)) ? "selected" : undefined}
-            className="flex cursor-pointer items-start gap-x-stacked-gap px-edge py-stacked-y transition-colors hover:bg-row-hover active:bg-muted data-[state=selected]:bg-primary-tint"
-            {...openRow(row)}
-            onClickCapture={picking ? pickOnTap(row) : undefined}
-          >
-            {selection && <RowBox selection={selection} row={row} id={rowId(row)} className="self-center" />}
-            <div data-slot="stacked-name" className="flex min-w-0 flex-auto flex-col">
-              <Link to={rowLink(row)} className={cn("text-row-title", stackedLine)}>
-                {primary?.cell(row)}
-              </Link>
-              {subtitle && (
-                <div data-slot="stacked-subtitle" data-none={subtitle.none} className={cn("text-caption text-muted-foreground", stackedLine)}>
-                  {subtitle.cell(row, true)}
-                </div>
-              )}
-            </div>
-            {(fact || second) && (
-              // As the design: the first line reads as a value beside the name, the second as a caption.
-              <div className="flex min-w-min flex-initial flex-col text-right">
-                {fact && <div className={cn("ml-auto text-body", stackedValueLine)}>{fact.cell(row, true)}</div>}
-                {second && <div className={cn("text-caption text-muted-foreground", stackedSecondLine)}>{second}</div>}
-              </div>
-            )}
-          </li>
-        );
+        const key = rowId(row);
+        return <StackedRow key={key} row={row} id={key} selected={selection?.has(key) ?? false} parts={parts} rowLink={rowLink} openRow={openRow} picking={picking} />;
       })}
     </ul>
   );

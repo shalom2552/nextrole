@@ -68,12 +68,15 @@ export function showErrorToast(error: unknown, fallback: string) {
 // A toast centers on the main panel, under the page it speaks of, not on the window, which the sidebar shares. The
 // toaster sits outside the shell, so the panel's place is handed to it as it shows (`index.css`). A list's bulk action
 // bar centers on the same place.
+// The shell places them as it mounts too: a change of a variable on the root restyles every element on the page, which
+// on a long list took seconds as the first row was picked. Set only when changed, for the same reason.
 export function placeOnMainPanel() {
   const main = document.querySelector("[data-slot=sidebar-inset]")?.getBoundingClientRect();
   if (!main) return;
   const root = document.documentElement.style;
-  root.setProperty("--toast-center", `${main.left + main.width / 2}px`);
-  root.setProperty("--toast-room", `${main.width}px`);
+  const place = (name: string, value: string) => root.getPropertyValue(name) !== value && root.setProperty(name, value);
+  place("--toast-center", `${main.left + main.width / 2}px`);
+  place("--toast-room", `${main.width}px`);
 }
 
 // An undo or redo answers with no data, and may have rewritten anything in the cache. So nothing may keep showing

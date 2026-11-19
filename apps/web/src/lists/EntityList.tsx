@@ -1,15 +1,28 @@
-import { applyListState, visibleFields, recordIdentity, type EntityRecord, type EntitySlug, type EntityType, type ListContext, type ListField, type ResolvedEntityType } from "@nextrole/shared";
+import {
+  applyListState,
+  visibleFields,
+  recordIdentity,
+  type EntityRecord,
+  type EntitySlug,
+  type EntityType,
+  type ListContext,
+  type ListField,
+  type OptionListRef,
+  type ResolvedEntityType,
+} from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon, SearchXIcon } from "lucide-react";
-import { useCallback, useDeferredValue, useMemo, useRef } from "react";
+import { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { type DataTableColumn, DataTable, type TableGroup } from "../components/DataTable";
 import { EmptyState } from "../components/EmptyState";
+import { type OptionSource, OptionSources } from "../entities/fields/cells";
 import { listedFields } from "../entities/fields/list-parts";
 import { entityLooks } from "../entities/look";
 import { useBelow } from "../hooks/use-below";
 import { newLabel, newPath, recordPath } from "../entities/paths";
 import { useRecordIdentity } from "../entities/use-record-identity";
+import { useListDefinitionOf } from "../option-lists/api";
 import { useOptionColors } from "../option-lists/colors";
 import { useSavedViews } from "../views/api";
 import { BulkBar } from "./bulk/BulkBar";
@@ -71,6 +84,19 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
     () => result?.groups.map(({ color, ...group }): TableGroup<EntityRecord> => ({ ...group, color: color && colorOf(color.list, color.color) })),
     [result, colorOf],
   );
+  const definitionOf = useListDefinitionOf();
+  const listContext = data?.context;
+  // The rows show only once every option list is in, so a cell's options are never loading or failed.
+  const optionSource = useMemo(
+    () =>
+      listContext &&
+      ((list: OptionListRef): OptionSource => ({
+        definition: definitionOf(list),
+        options: { data: listContext.options(list), error: null, isFetching: false },
+        hexOf: (color) => colorOf(list, color),
+      })),
+    [listContext, definitionOf, colorOf],
+  );
   const fields = data?.fields;
   // The columns show while the records load, so the table's header is in place before its rows; not while the view
   // the URL names loads, whose columns may differ.
@@ -92,6 +118,19 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
   const selection = useSelection(waiting ? undefined : shown, list.current);
   const identify = useRecordIdentity();
+  // `identify` is new each render; rows are memoized on `name`, so it changes only once the names can be whole.
+  const latestIdentify = useRef(identify);
+  useLayoutEffect(() => {
+    latestIdentify.current = identify;
+  });
+  const named = identify !== undefined;
+  const name = useCallback(
+    (record: EntityRecord) => {
+      const whole = named && latestIdentify.current;
+      return type ? (whole ? whole(type, record).oneLine : recordIdentity(type, record).title) : "";
+    },
+    [type, named],
+  );
   const picked = useMemo(() => {
     const byId = new Map(data?.records.map((record) => [record.id, record]));
     return selection.ids.flatMap((id) => byId.get(id) ?? []);
@@ -114,49 +153,51 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   const hiding = searched && filtered ? "search and filters" : filtered ? "filters" : "search";
 
   return (
-    <DataTable
-      selection={type && { ...selection, name: (record: EntityRecord) => (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) }}
-      groups={{ ...query, data: waiting ? undefined : groups }}
-      columns={columns}
-      rowId={rowId}
-      rowLink={rowLink}
-      errorTitle={`Couldn't load ${plural}`}
-      sort={state.sort}
-      onSort={sortBy}
-      groupedBy={state.group}
-      toolbar={
-        <ListToolbar
-          fields={fields ?? noFields}
-          state={state}
-          onChange={change}
-          context={data?.context ?? noContext}
-          matched={waiting ? undefined : result?.records.length}
-          labels={labels}
-          loading={!data || waiting}
-          searchRef={searchBox}
-          views={viewTabs}
-          create={result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
-        />
-      }
-      empty={
-        result && result.total > 0 ? (
-          <EmptyState icon={SearchXIcon} title="No matches" description={`No ${plural} match the ${hiding}.`}>
-            <Button variant="outline" onClick={clearFilters}>
-              {`Clear ${hiding}`}
-            </Button>
-          </EmptyState>
-        ) : (
-          <EmptyState icon={PlusIcon} title={`No ${plural} yet`} description={`${labels.plural} you add show up here.`}>
-            <Button asChild>
-              <Link to={newPath(builtIn)}>
-                <PlusIcon />
-                {newLabel(builtIn)}
-              </Link>
-            </Button>
-          </EmptyState>
-        )
-      }
-      bar={data && <BulkBar type={data.type} records={picked} selection={selection} actions={bulkActionsOf(data.type)} />}
-    />
+    <OptionSources value={optionSource ?? null}>
+      <DataTable
+        selection={type && { ...selection, name }}
+        groups={{ ...query, data: waiting ? undefined : groups }}
+        columns={columns}
+        rowId={rowId}
+        rowLink={rowLink}
+        errorTitle={`Couldn't load ${plural}`}
+        sort={state.sort}
+        onSort={sortBy}
+        groupedBy={state.group}
+        toolbar={
+          <ListToolbar
+            fields={fields ?? noFields}
+            state={state}
+            onChange={change}
+            context={data?.context ?? noContext}
+            matched={waiting ? undefined : result?.records.length}
+            labels={labels}
+            loading={!data || waiting}
+            searchRef={searchBox}
+            views={viewTabs}
+            create={result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
+          />
+        }
+        empty={
+          result && result.total > 0 ? (
+            <EmptyState icon={SearchXIcon} title="No matches" description={`No ${plural} match the ${hiding}.`}>
+              <Button variant="outline" onClick={clearFilters}>
+                {`Clear ${hiding}`}
+              </Button>
+            </EmptyState>
+          ) : (
+            <EmptyState icon={PlusIcon} title={`No ${plural} yet`} description={`${labels.plural} you add show up here.`}>
+              <Button asChild>
+                <Link to={newPath(builtIn)}>
+                  <PlusIcon />
+                  {newLabel(builtIn)}
+                </Link>
+              </Button>
+            </EmptyState>
+          )
+        }
+        bar={data && <BulkBar type={data.type} records={picked} selection={selection} actions={bulkActionsOf(data.type)} />}
+      />
+    </OptionSources>
   );
 }

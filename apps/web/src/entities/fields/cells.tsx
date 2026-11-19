@@ -1,9 +1,9 @@
-import { type DeclaredFieldKind, type FieldOfKind, parseSalary, type RelatedRecord, salaryText } from "@nextrole/shared";
+import { type DeclaredFieldKind, type FieldOfKind, type Option, type OptionListDefinition, type OptionListRef, parseSalary, type RelatedRecord, salaryText } from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { loadFailure } from "../../api/query-client";
+import { type LoadingQuery, loadFailure } from "../../api/query-client";
 import { HiddenNames, OverflowList } from "../../components/OverflowList";
 import { optionsNotLoaded, useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
@@ -81,12 +81,34 @@ export function ContactCell({ field, value, plain }: FieldCellProps<"email" | "p
   );
 }
 
+// What an option cell needs of its list: its definition, its options and their colors.
+export interface OptionSource {
+  definition: OptionListDefinition;
+  options: Omit<LoadingQuery<readonly Option[]>, "refetch">;
+  hexOf: (color: string) => string | undefined;
+}
+
+// A list hands its cells their option lists from its own reads. Three queries per cell were thousands of observers on
+// a long list, each refetching as its row mounted after the first answer.
+export const OptionSources = createContext<((list: OptionListRef) => OptionSource) | null>(null);
+
+function useOwnOptionSource(list: OptionListRef): OptionSource {
+  const definition = useListDefinition(list);
+  return { definition, options: useOptionList(definition), hexOf: useOptionHex(definition) };
+}
+
+function OwnOptionCell(props: FieldCellProps<"singleOption" | "multiOption">) {
+  return <OptionValue {...props} source={useOwnOptionSource(props.field.list)} />;
+}
+
 // A color shows as a dot before the name, as the design draws a Stage, so a list with its color off is plain text. A set value whose list is not in shows
 // that it is loading or failed, never an empty cell, as the record page's picker does.
-export function OptionCell({ field, value, plain }: FieldCellProps<"singleOption" | "multiOption">) {
-  const definition = useListDefinition(field.list);
-  const options = useOptionList(definition);
-  const hexOf = useOptionHex(definition);
+export function OptionCell(props: FieldCellProps<"singleOption" | "multiOption">) {
+  const sourceOf = useContext(OptionSources);
+  return sourceOf ? <OptionValue {...props} source={sourceOf(props.field.list)} /> : <OwnOptionCell {...props} />;
+}
+
+function OptionValue({ value, plain, source: { definition, options, hexOf } }: FieldCellProps<"singleOption" | "multiOption"> & { source: OptionSource }) {
   const ids = idsOf(value);
   if (ids.length === 0) return null;
   if (options.data === undefined) {
