@@ -73,7 +73,7 @@ export interface EntityStore {
   resolve: (db: JournalReader) => Promise<ResolvedEntityType>;
   list: (db: JournalDb) => Promise<EntityRecord[]>;
   get: (db: JournalReader, id: string, type?: ResolvedEntityType) => Promise<EntityRecord | undefined>;
-  getMany: (db: JournalReader, ids: readonly string[]) => Promise<EntityRecord[]>;
+  getMany: (db: JournalReader, ids: readonly string[], customFields?: readonly ResolvedField[]) => Promise<EntityRecord[]>;
   // As relation values name them, by id, without reading the whole records; a missing id is left out.
   related: (db: JournalReader, ids: readonly string[]) => Promise<Map<string, RelatedRecord>>;
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
@@ -421,10 +421,10 @@ export function createEntityStore(
 
     related: (db, ids) => relations.related(db, type.slug as EntitySlug, ids),
 
-    async getMany(db, ids) {
+    async getMany(db, ids, customFields) {
       if (ids.length === 0) return [];
       const rows = (await db.select().from(table).where(inArray(table.id, [...ids]))) as Row[];
-      return toRecords(db, rows);
+      return toRecords(db, rows, customFields);
     },
 
     async create(tx, given) {

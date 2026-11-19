@@ -16,7 +16,9 @@ export function createMentionStore(entities: readonly EntityStore[], relations: 
       const mentioned = await db.select({ type: mentions.fromType, id: mentions.fromId }).from(mentions).where(eq(mentions.toId, toId));
       const holders: Awaited<ReturnType<Relations["holding"]>> = [];
       for (const store of entities) {
-        if ((await store.related(db, [toId])).size > 0) holders.push(...(await relations.holding(db, store.type.slug, toId)));
+        if ((await store.related(db, [toId])).size === 0) continue;
+        holders.push(...(await relations.holding(db, store.type.slug, toId)));
+        break;
       }
       const rows = [...mentioned, ...holders];
       const viaOf = (id: string) => [...new Set(holders.filter((holder) => holder.id === id).map((holder) => holder.field))];
@@ -24,7 +26,8 @@ export function createMentionStore(entities: readonly EntityStore[], relations: 
       for (const store of entities) {
         const { type } = store;
         const ids = [...new Set(rows.filter((row) => row.type === type.slug).map((row) => row.id))];
-        const records = await store.getMany(db, ids);
+        // A title and subtitle come from built-in fields only, so no custom value is read.
+        const records = await store.getMany(db, ids, []);
         const subtitleOf = await subtitles.of(db, store.type, records);
         for (const record of records) {
           found.push({ type: type.slug, id: record.id, title: recordIdentity(type, record).title, subtitle: subtitleOf.get(record.id) ?? null, via: viaOf(record.id) });
