@@ -292,6 +292,30 @@ The undo journal keeps rows as JSON keyed by column name (`change_rows` `before`
 
 A table or column rename makes `db:generate` ask "create or rename?" in an interactive prompt. Instead, write the `RENAME` statements in a `--custom` migration (with `api` stopped), make its snapshot the previous one with the new names (keep the generated `id` and `prevId`), then run `db:generate`: it must say "No schema changes". Example: `0012_organization_types_to_kinds.sql`, which also renames the undo journal's table names and keys.
 
+## Speed checks
+
+Rules: `wiki/speed.md`. The harness is `scripts/perf/perf.sh`, run on the host from anywhere; it runs everything in containers. Output paths must be on the host.
+
+```sh
+scripts/perf/perf.sh seed s|l                 # once per size, again after a migration
+scripts/perf/perf.sh start s|l [prod]         # fresh copy of the seed, api and web on it
+scripts/perf/perf.sh api s|l out.json         # every api route, median of 5
+scripts/perf/perf.sh web s|l out.json [only]  # screens and flows on the phone profile
+scripts/perf/perf.sh bundle out.json          # production build: chunks raw and gzip, precache size
+scripts/perf/perf.sh report a.json b.json     # markdown tables
+scripts/perf/perf.sh stop
+```
+
+- Data: S is about 300 Applications, 100 Organizations, 200 Contacts; L is about 3,000, 1,000, 2,000. They live in the databases `perf_s` and `perf_l` (seeds `perf_s_seed`, `perf_l_seed`) on the dev Postgres server; the scripts refuse any other name, so the dev database is never touched. `seed` takes minutes at L.
+- `start` copies the seed into `perf_<size>` and runs the containers `nextrole-perf-api` (statement counter loaded) and `nextrole-perf-web` (port 5174, own Vite cache). Dev web by default, a production build with `prod`. After an api edit, run `start` again. `web` writes data, so `start` again before the next `web` run.
+- `api` resets `perf_<size>` from the seed itself, then reports per route: `statements`, `bytes`, `ms`. `web` reports per screen and flow: ready time, requests, bytes, long tasks.
+- Phone profile for `web`: 412x915, touch, CPU 6x slower, Slow 4G. Its `only` filter is `screens`, `flows`, `flows:<name part>`, `/<path part>` or `desktop` (1440x900, no throttling).
+- Switches (env vars on the command): `PERF_RUNS` samples per measure (default 5), `PERF_COLD=0` skips cold loads, `PERF_READY_MS` how long a screen may take to get ready before its sample fails (default 180000), `PERF_THROTTLE=0` keeps the phone layout but drops the throttling (for request counts), `PERF_MAX_LOAD` the 1-minute load average a measure waits to fall under before it starts (default 3 for `api`, 4 for each `web` sample); `PERF_MAX_LOAD=99` skips the wait.
+- Compare before and after a change with `report before.json after.json`. Read `statements`, `bytes` and request counts first.
+
+- Counts (statements, requests, bytes) are the same at any machine load. Timings are not: measure them on a quiet machine, and run before and after back to back.
+- One measured instance at a time: they share ports and the containers' names, and a measure takes a lock. A second `start` stops the first.
+
 ## Traps
 
 - Calls inside a container use `127.0.0.1`, not `localhost` (decisions D4).

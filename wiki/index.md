@@ -23,6 +23,7 @@ Read the pages whose "Read when" matches your task, and only those. On history p
 | [writing](writing.md) | current | before your first wiki write in a session, after rules |
 | [log](log.md) | history | you need what happened when |
 | [engineering](engineering.md) | current | before planning, writing or reviewing code |
+| [speed](speed.md) | current | adding or changing a list, a route, a write, a query hook or a dependency |
 | [glossary](glossary.md) | current | naming anything in the domain, or reading/writing product docs |
 | [ui](ui.md) | current | building, reviewing or briefing any UI work, or writing UI text |
 | [ui-catalog](ui-catalog.md) | current | building or refactoring UI; creating a reusable component or token |

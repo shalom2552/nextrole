@@ -48,6 +48,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - Tests find controls by role and stable name and never assert whole sentences of copy: a pinned sentence let a missing total pass review (2026-11-15). (user)
 - US English spelling everywhere: code, UI text, docs, wiki (color, behavior). History pages keep their old wording. (user)
 - Commit messages are a subject line only; the one exception is `Closes #<n>` in the body (see Roadmap upkeep). (user)
+- Speed rules for lists, routes, writes and dependencies: [speed](speed.md).
 - Frontend conventions (nav lists, `.browser/` scratch): docs/agents/development.md "UI" and "Browser checks".
 - Entity-type registry, its api and web parts, and `baseColumns()` on every table: docs/agents/development.md "Entity types" and "Migrations".
 - Settings, undo and web server data: docs/agents/development.md "Settings", "Change journal (undo)" and "Server data (web)".

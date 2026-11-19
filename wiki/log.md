@@ -209,3 +209,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-19] work | Bulk actions (#73)
 - docs/agents/development.md: the three bulk routes, `bulkLimit`, the partial failure rule, lock order for a delete of several. ui: Bulk actions and the phone row exception, the choices all the coordinator's. ui-catalog: bulk bar, selection, registry, delete confirm hook, `--control-edge`.
 - tech-debt: Checkbox edit, bulk set per record, bulk delete in the deadlock entry, `removedFrom` for a set. bugs B97, B98. index Open: #73 questions.
+
+## [2026-11-20] work | Speed rules
+- speed: new page, six rules from the speed run (statement counts, memoized rows, root custom properties, write refetch, no needless waits, measure per ticket). engineering and index point at it.
+- docs/agents/development.md: "Speed checks".
