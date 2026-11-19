@@ -68,7 +68,7 @@ export const listStateReaders: { [K in keyof ListState]: (input: unknown) => Par
   sort: (input) => {
     if (!isRecord(input) || !isKey(input.field)) return fail(lists.state.sortError);
     const { direction } = input;
-    if (!isOneOf(sortDirections, direction)) return fail(lists.state.sortDirectionError);
+    if (!isOneOf(sortDirections, direction)) return fail(lists.state.sortDirectionError(sortDirections));
     if (Object.keys(input).length !== 2) return fail(lists.state.sortShapeError);
     return ok({ field: input.field, direction });
   },

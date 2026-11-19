@@ -1,5 +1,5 @@
 import { common } from "./common.js";
-import { count, quote } from "./format.js";
+import { count, list, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 const { field, column, view, record, option } = terms;
@@ -144,7 +144,8 @@ export const lists = {
     filterError: `Each filter must name a ${field.sentence.one} and hold a complete value.`,
     filterOnce: `Each ${field.sentence.one} can have only one filter.`,
     sortError: `Sort must name a ${field.sentence.one}.`,
-    sortDirectionError: "Sort direction must be ascending or descending.",
+    // `directions` are the values a request may send: “asc” or “desc”.
+    sortDirectionError: (directions: readonly string[]) => `Sort direction must be ${list(directions.map(quote), "or")}.`,
     sortShapeError: `Sort can hold only a ${field.sentence.one} and a direction.`,
     groupError: `Group must name a ${field.sentence.one}, or be empty.`,
     viewTypeError: `${view.title.one} type must be one of the known types.`,
