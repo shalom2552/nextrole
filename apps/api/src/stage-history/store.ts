@@ -1,6 +1,7 @@
 import {
   applicationStageField,
   applicationType,
+  copy,
   type FieldsResult,
   parseStageHistoryEntry,
   type Settings,
@@ -17,8 +18,8 @@ import { Refusal } from "../errors.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { apiOptionListParts, holdOptions } from "../option-lists/parts.js";
 
-export const entryGone = "This Stage history entry was deleted. Reload the page.";
-export const lastEntry = "An Application always has a Stage, so its only Stage history entry can't be deleted.";
+export const entryGone = copy.server.stageHistory.entryGoneError;
+export const lastEntry = copy.server.stageHistory.lastEntryError;
 
 const stageKey = applicationStageField.key;
 

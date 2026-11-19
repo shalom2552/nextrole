@@ -37,8 +37,8 @@ interface ListScope {
   hold: (tx: JournalTx) => Promise<boolean>;
 }
 
-export const listGone = "This list was deleted. Reload the page.";
-const paletteEmpty = "Add a color to the Palette first.";
+export const listGone = copy.server.optionLists.listGoneError;
+const paletteEmpty = copy.server.optionLists.paletteEmptyError;
 
 export interface OptionListStore {
   definition: OptionListDefinition;
@@ -68,7 +68,6 @@ export function createOptionListStore(
   { palette, references, entities, linkTables }: StoreContext,
 ): OptionListStore {
   const inList = scope ? eq(scope.column, scope.id) : undefined;
-  const plural = definition.labels.sentence.many;
 
   const toOption = (row: Row): Option => optionOf(definition, row);
 
@@ -130,7 +129,7 @@ export function createOptionListStore(
     if (definition.color === "own") return;
     const known = new Set(await paletteIds(tx));
     if (options.some((option) => !known.has(option.color))) {
-      throw new Refusal(409, "A color was deleted from the Palette since this list was loaded. Reload and try again.");
+      throw new Refusal(409, copy.server.optionLists.colorGoneError);
     }
   }
 
@@ -183,7 +182,7 @@ export function createOptionListStore(
     for (const row of deleted) {
       if (cleared.includes(row.id)) {
         if (!references.clearable(table)) {
-          throw new Refusal(409, `${definition.labels.title.one} “${row.name}” can't be cleared from records. Choose what replaces it.`);
+          throw new Refusal(409, copy.server.optionLists.notClearableError(definition.labels, row.name));
         }
         await references.clear(tx, table, row.id);
         await clearCustom(tx, row.id);
@@ -192,7 +191,7 @@ export function createOptionListStore(
       const users = await usersOf(tx, row.id);
       const replacement = replacements[row.id];
       if (users.records + users.links > 0 && !replacement) {
-        throw new Refusal(409, `${definition.labels.title.one} “${row.name}” is used by ${copy.common.optionUsers(users)}. Choose what replaces it.`);
+        throw new Refusal(409, copy.server.optionLists.inUseError(definition.labels, row.name, users));
       }
       if (replacement) {
         await references.move(tx, table, row.id, replacement);
@@ -238,10 +237,10 @@ export function createOptionListStore(
       const byId = new Map(current.map((row) => [row.id, row]));
       const kept = new Set(options.flatMap((option) => (option.id ? [option.id] : [])));
       if ([...kept, ...deleted].some((id) => !byId.has(id))) {
-        throw new Refusal(409, `Some ${plural} were deleted since this list was loaded. Reload and try again.`);
+        throw new Refusal(409, copy.server.optionLists.optionsDeletedError(definition.labels));
       }
       if (current.some((row) => !kept.has(row.id) && !deleted.includes(row.id))) {
-        throw new Refusal(409, `Some ${plural} were added since this list was loaded. Reload and try again.`);
+        throw new Refusal(409, copy.server.optionLists.optionsAddedError(definition.labels));
       }
 
       await deleteOptions(

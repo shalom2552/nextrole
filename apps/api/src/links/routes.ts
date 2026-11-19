@@ -1,6 +1,6 @@
 import {
-  article,
   changeLabel,
+  copy,
   isUuid,
   type LinkOf,
   type LinkSide,
@@ -9,7 +9,6 @@ import {
   parseEntityValues,
   parseLinkEdit,
   parseNewLink,
-  quote,
 } from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
@@ -25,7 +24,7 @@ interface LinkParams {
   id: string;
 }
 
-const recordGone = "A record was deleted since this page was loaded. Reload and try again.";
+const recordGone = copy.server.links.recordGoneError;
 
 type Titles = readonly [string, string];
 
@@ -75,7 +74,7 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
     return refusingViolations(
       {
         ...Object.fromEntries(sideKeys.map((key) => [key, recordGone])),
-        [linkUniqueName(table)]: `${quote(first)} is already linked to ${quote(second)}.`,
+        [linkUniqueName(table)]: copy.server.links.alreadyLinkedError(first, second),
       },
       write,
     );
@@ -86,7 +85,7 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
       const named = sideNames.filter((side) => request.query[side] !== undefined);
       const [side] = named;
       if (named.length !== 1 || !side) {
-        return reply.code(400).send({ message: `Name either ${sideNames.map((name) => `${article(name)} ${name}`).join(" or ")}.` });
+        return reply.code(400).send({ message: copy.server.links.oneSideError(sideNames) });
       }
       const id = request.query[side] as string;
       const record = isUuid(id) ? await sideStore(side).get(db, id) : undefined;

@@ -1,4 +1,4 @@
-import { type ChangeSummary, isUuid, moveLabel, type Written } from "@nextrole/shared";
+import { type ChangeSummary, copy, isUuid, moveLabel, type Written } from "@nextrole/shared";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, max, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -61,13 +61,15 @@ const opposite = { before: "after", after: "before" } as const satisfies Record<
 // Its message is the reason alone; the refusal names the change around it.
 class UndoConflict extends Error {}
 
+const { reasons } = copy.changes.undo;
+
 // Postgres refusals that mean later data stands in the way of the undo, by the reason they give.
 const conflictReasons = new Map<string, string>([
-  [errorCodes.undoOutsideChange, "Later changes depend on it."],
-  [pgErrors.foreignKeyViolation, "Other records still point at it."],
-  [pgErrors.uniqueViolation, "It would duplicate a record that exists now."],
-  [pgErrors.notNullViolation, "Records have changed shape since."],
-  [pgErrors.checkViolation, "Records have changed shape since."],
+  [errorCodes.undoOutsideChange, reasons.laterChanges],
+  [pgErrors.foreignKeyViolation, reasons.stillPointedAt],
+  [pgErrors.uniqueViolation, reasons.wouldDuplicate],
+  [pgErrors.notNullViolation, reasons.changedShape],
+  [pgErrors.checkViolation, reasons.changedShape],
 ]);
 
 function setLocal(tx: JournalTx, name: string, value: string) {
@@ -122,7 +124,7 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
 
   function tableOf(row: RowChange) {
     const table = tablesByName.get(row.tableName);
-    if (!table) throw new UndoConflict("What it changed is no longer kept.");
+    if (!table) throw new UndoConflict(reasons.notKept);
     const stored = getTableConfig(table).columns.filter((column) => !column.generated);
     const list = (columns: typeof stored) => sql.join(columns.map((column) => sql.identifier(column.name)), sql`, `);
     return {
@@ -184,11 +186,11 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     ].toSorted((a, b) => a.rank - b.rank || compareKeys(a.tableName, b.tableName) || compareKeys(a.id, b.id));
     for (const { tableName, column, id, row } of locks) {
       if (row) {
-        if (!(await isStill(tx, row, opposite[to]))) throw new UndoConflict("Something it changed was changed again since.");
+        if (!(await isStill(tx, row, opposite[to]))) throw new UndoConflict(reasons.changedAgain);
         continue;
       }
       const found = await tx.execute(sql`SELECT 1 FROM ${sql.identifier(tableName)} WHERE ${sql.identifier(column)} = ${id} FOR KEY SHARE`);
-      if (found.rows.length === 0) throw new UndoConflict("Something it points at was deleted since.");
+      if (found.rows.length === 0) throw new UndoConflict(reasons.pointedAtGone);
     }
   }
 
@@ -290,7 +292,7 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     },
 
     undo(changeId): Promise<UndoResult> {
-      const missing = "That change can no longer be undone.";
+      const missing = copy.changes.undo.goneError;
       if (!isUuid(changeId)) return Promise.resolve({ ok: false, reason: "not_found", message: missing });
       return moveWhere(
         async (tx, since) => {
@@ -319,7 +321,7 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
             .for("update", { skipLocked: true });
           return change;
         },
-        "Nothing to undo.",
+        copy.changes.undo.nothingToUndoError,
         "before",
       );
     },
@@ -339,7 +341,7 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
             .for("update", { skipLocked: true });
           return change;
         },
-        "Nothing to redo.",
+        copy.changes.undo.nothingToRedoError,
         "after",
       );
     },

@@ -42,7 +42,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   const refusing = <T>(write: () => Promise<T>) =>
     refusingViolations(
       {
-        [fieldLabelUnique]: "A field with this name exists.",
+        [fieldLabelUnique]: copy.server.fields.nameTakenError,
         [userListTitleUnique]: new Refusal(409, listTitleTaken, { list: listTitleTaken }),
       },
       write,
@@ -53,11 +53,11 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   function splitBody(reply: FastifyReply, body: unknown) {
     const { timeZone = "UTC", lost = [], ...patch } = isRecord(body) ? body : {};
     if (!isTimeZone(timeZone)) {
-      reply.code(400).send({ message: "Unknown time zone.", errors: { timeZone: "Unknown time zone." } });
+      reply.code(400).send({ message: copy.server.fields.timeZoneError, errors: { timeZone: copy.server.fields.timeZoneError } });
       return undefined;
     }
     if (!isLossList(lost)) {
-      reply.code(400).send({ message: "lost must be the list the preview returned.", errors: { lost: "lost must be the list the preview returned." } });
+      reply.code(400).send({ message: copy.server.fields.lostError, errors: { lost: copy.server.fields.lostError } });
       return undefined;
     }
     return { patch: isRecord(body) ? patch : body, timeZone, lost };
@@ -73,7 +73,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   async function listRef(tx: JournalTx, list: ListChoice, seed: () => Promise<string[]>): Promise<OptionListRef> {
     if (!isNewList(list)) {
       if (isBuiltInList(list) || (await userLists.hold(tx, list))) return list;
-      throw invalid({ message: "Pick a list.", errors: { list: "Pick a list." } });
+      throw invalid({ message: copy.server.fields.pickListError, errors: { list: copy.server.fields.pickListError } });
     }
     try {
       const created = await userLists.create(tx, { title: list.new });
@@ -88,7 +88,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
 
   async function findDefinition(params: IdParams, reply: FastifyReply): Promise<CustomFieldDefinition | undefined> {
     const found = isUuid(params.id) ? await store.get(db, params.id) : undefined;
-    if (!found) reply.code(404).send({ message: "Field not found." });
+    if (!found) reply.code(404).send({ message: copy.server.fields.notFoundError });
     return found;
   }
 
@@ -166,10 +166,10 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       if (!type) return reply.code(400).send({ message: pickRecordType });
       const { ids } = body;
       if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string" && isUuid(id))) {
-        return reply.code(400).send({ message: "ids must be a list of field ids." });
+        return reply.code(400).send({ message: copy.server.fields.orderError });
       }
       return refusing(async () => {
-        const written = await journal.record(changeLabel.changedWhole({ text: `${type.labels.title.one} fields`, user: false }, "reordered"), (tx) =>
+        const written = await journal.record(changeLabel.changedWhole({ text: copy.changes.typeFields(type.labels), user: false }, "reordered"), (tx) =>
           store.reorder(tx, type.slug, ids as string[]),
         );
         return { ...written, data: await store.withFilled(db, written.data) };

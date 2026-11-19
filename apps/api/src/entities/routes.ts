@@ -1,5 +1,6 @@
 import {
   changeLabel,
+  copy,
   duplicateValues,
   type EntityRecord,
   type EntityValues,
@@ -39,7 +40,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
 
   function find(slug: string, reply: FastifyReply): EntityStore | undefined {
     const store = bySlug.get(slug);
-    if (!store) reply.code(404).send({ message: `There is no entity type ${slug}.` });
+    if (!store) reply.code(404).send({ message: copy.server.records.noTypeError(slug) });
     return store;
   }
 
@@ -211,7 +212,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const found = await findRecord(request.params, reply);
       if (!found) return reply;
       const { store, record } = found;
-      if (!store.type.duplicate) return reply.code(404).send({ message: `${store.type.labels.title.many} cannot be duplicated.` });
+      if (!store.type.duplicate) return reply.code(404).send({ message: copy.server.records.noDuplicateError(store.type.labels) });
       const type = await store.resolve(db);
       const parsed = parseEntityValues(type, duplicateValues(type, record.values), "create");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });

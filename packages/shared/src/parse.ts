@@ -1,3 +1,5 @@
+import { copy } from "./copy/index.js";
+
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; message: string };
 
 export const ok = <T>(value: T): ParseResult<T> => ({ ok: true, value });
@@ -28,5 +30,5 @@ export function cleanText(text: string): string {
 }
 
 export function tooLong(label: string, max: number): string {
-  return `${label} can be at most ${max.toLocaleString("en-US")} characters.`;
+  return copy.server.tooLongError(label, max);
 }

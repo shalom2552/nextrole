@@ -12,6 +12,7 @@ import type {
   ResolvedField,
 } from "@nextrole/shared";
 import {
+  copy,
   emptyFieldValue,
   initialListOf,
   isEmptyValue,
@@ -40,7 +41,7 @@ import type { OptionLinkTable } from "./table.js";
 
 // Writes from a stale page: the record is gone, an option it picks was deleted, a record a relation value names is gone
 // or is not of the field's target type, or a custom field it names was deleted or changed.
-export const noSuchRecord = (type: EntityType) => `There is no such ${type.labels.title.one}.`;
+export const noSuchRecord = (type: EntityType) => copy.server.records.noRecordError(type.labels);
 
 export class RecordGone extends Refusal {
   constructor(message: string) {
@@ -50,19 +51,19 @@ export class RecordGone extends Refusal {
 
 export class OptionGone extends Refusal {
   constructor() {
-    super(409, "An option was deleted since this page was loaded. Reload and try again.");
+    super(409, copy.server.records.optionGoneError);
   }
 }
 
 export class FieldGone extends Refusal {
   constructor() {
-    super(409, "A field was deleted or changed since this page was loaded. Reload and try again.");
+    super(409, copy.server.records.fieldGoneError);
   }
 }
 
 class RelationGone extends Refusal {
   constructor() {
-    super(409, "A linked record was deleted since this page was loaded, or is not of the right type. Reload and try again.");
+    super(409, copy.server.records.relationGoneError);
   }
 }
 
@@ -289,7 +290,7 @@ export function createEntityStore(
       const definition = initialListOf(field);
       if (!definition || !isEmptyValue(filled[field.key])) continue;
       const id = await startingOption(tx, lists, definition);
-      if (!id) throw new Refusal(400, `${field.label} is required.`, { [field.key]: `${field.label} is required.` });
+      if (!id) throw new Refusal(400, copy.server.records.requiredError(field.label), { [field.key]: copy.server.records.requiredError(field.label) });
       filled[field.key] = id;
     }
     return filled;

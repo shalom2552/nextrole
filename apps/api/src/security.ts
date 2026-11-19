@@ -1,4 +1,5 @@
 import helmet from "@fastify/helmet";
+import { copy } from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 const readMethods = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -18,7 +19,7 @@ async function refuseCrossSite(request: FastifyRequest, reply: FastifyReply) {
   const site = request.headers["sec-fetch-site"];
   const { origin } = request.headers;
   if (site === undefined ? origin === undefined || isOwnOrigin(origin, request.headers.host) : ownSite.has(String(site))) return;
-  return reply.code(403).send({ message: "Changes can only be made from the app itself." });
+  return reply.code(403).send({ message: copy.server.crossSiteError });
 }
 
 // Standard response headers (nosniff, no framing, same-origin resources); bodies are JSON only, so a cross-site form
