@@ -1,0 +1,324 @@
+// Builds the perf seed database perf_<size>_seed through the app's own routes (in process, app.inject), so every
+// record, Stage history entry, link, mention and journal row has the shape real use gives it. Same values every run.
+// Run: docker compose run --rm --no-deps deps npx tsx scripts/perf/seed.mjs <s|l>
+import { appParts, buildApp } from "../../apps/api/src/app.ts";
+import { createDatabase } from "../../apps/api/src/db/database.ts";
+import { config, recreate, seedName, sizeArg, withClient } from "./db.mjs";
+
+const size = sizeArg(process.argv[2]);
+const scale = size === "s" ? 1 : 10;
+const counts = { organizations: 100 * scale, contacts: 200 * scale, applications: 300 * scale };
+const name = seedName(size);
+
+// mulberry32: a fixed sequence, so every seed of a size holds the same values.
+let state = 0x9e3779b9;
+const random = () => {
+  state = (state + 0x6d2b79f5) | 0;
+  let t = Math.imul(state ^ (state >>> 15), 1 | state);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const chance = (p) => random() < p;
+const int = (min, max) => min + Math.floor(random() * (max - min + 1));
+const one = (list) => list[Math.floor(random() * list.length)];
+const some = (list, min, max) => {
+  const n = int(min, max);
+  const picked = new Set();
+  while (picked.size < Math.min(n, list.length)) picked.add(one(list));
+  return [...picked];
+};
+// Skewed toward the start: a few Organizations get many Applications, as in a real search.
+const skewed = (list, power = 2) => list[Math.floor(list.length * random() ** power)];
+
+let clock = new Date("2026-04-01T09:00:00Z");
+const day = 86_400_000;
+
+await recreate(name);
+const database = createDatabase(config(name));
+const { starterFieldsRefused } = await database.migrate();
+if (starterFieldsRefused) throw new Error(`starter fields refused: ${starterFieldsRefused.message}`);
+const app = buildApp(database, { logger: false }, appParts, () => new Date(clock));
+await app.ready();
+
+let calls = 0;
+async function call(method, url, body) {
+  calls++;
+  const response = await app.inject({ method, url, ...(body !== undefined && { payload: body }) });
+  if (response.statusCode >= 300) throw new Error(`${method} ${url} -> ${response.statusCode} ${response.body}`);
+  return response.json();
+}
+const written = async (method, url, body) => (await call(method, url, body)).data;
+
+async function optionIds(slug, names) {
+  const byName = new Map((await call("GET", `/api/option-lists/${slug}`)).map((option) => [option.name, option.id]));
+  for (const optionName of names) {
+    if (!byName.has(optionName)) byName.set(optionName, (await written("POST", `/api/option-lists/${slug}`, { name: optionName })).id);
+  }
+  return byName;
+}
+const ids = async (slug, names = []) => [...(await optionIds(slug, names)).values()];
+
+async function starter(entityType) {
+  const definitions = await call("GET", `/api/custom-fields?entityType=${entityType}`);
+  return (label) => {
+    const found = definitions.find((definition) => definition.label === label);
+    if (!found) throw new Error(`no ${entityType} field ${label}`);
+    return found;
+  };
+}
+const field = (entityType, definition) => written("POST", "/api/custom-fields", { entityType, ...definition });
+
+const words =
+  "team process round offer salary remote hybrid office manager recruiter interview loop system design take home follow up next week referral culture growth stack product platform data budget timeline equity benefits visa relocation onboarding mentor review feedback call email coffee chat portfolio".split(
+    " ",
+  );
+const sentence = () => {
+  const text = Array.from({ length: int(6, 16) }, () => one(words)).join(" ");
+  return `${text[0].toUpperCase()}${text.slice(1)}.`;
+};
+const paragraph = (content) => ({ type: "paragraph", content });
+const text = (value) => ({ type: "text", text: value });
+const mention = (type, record) => ({ type: "mention", attrs: { type, id: record.id, label: record.name } });
+// Notes with one to four paragraphs; some name other records, which writes mention rows.
+function note(mentionable) {
+  return {
+    type: "doc",
+    content: Array.from({ length: int(1, 4) }, () => {
+      const parts = [text(`${sentence()} `)];
+      if (mentionable.length && chance(0.3)) {
+        const [type, list] = one(mentionable);
+        if (list.length) parts.push(text("Ask "), mention(type, one(list)), text(` about it. ${sentence()}`));
+      }
+      return paragraph(parts);
+    }),
+  };
+}
+
+const orgKinds = await optionIds("organization-kinds", ["Employer", "Agency", "Startup", "Community", "Course"]);
+const contactKinds = await optionIds("contact-kinds", ["Friend", "Recruiter", "HR", "Engineer", "Hiring manager"]);
+const locations = await ids("locations", ["New York", "Toronto", "Amsterdam", "Berlin", "London", "Remote", "Paris", "Madrid", "Lisbon", "Dublin", "Austin", "Seattle", "Boston", "Chicago", "Denver", "Tel Aviv", "Singapore", "Sydney", "Zurich", "Stockholm"]);
+const roleNames = ["Recruiter", "Engineer", "Hiring manager", "Founder", "Team lead", "Software engineer", "Senior software engineer", "Staff engineer", "Backend engineer", "Frontend engineer", "Full stack engineer", "Platform engineer", "Data engineer", "ML engineer", "AI integration", "Embedded developer", "Mobile developer", "DevOps engineer", "Site reliability engineer", "Security engineer", "QA engineer", "Engineering manager", "Tech lead", "Solutions architect", "Developer advocate", "Product engineer", "Data scientist", "Analytics engineer", "Infrastructure engineer", "Game developer", "Firmware engineer", "Cloud engineer", "Database engineer", "Build engineer", "Release engineer", "Support engineer", "Research engineer", "Graphics engineer", "Compiler engineer", "Developer tooling and internal platform engineering for large distributed teams"];
+const roles = await ids("roles", roleNames);
+const stages = await optionIds("stages", []);
+const hiringRoles = await ids("hiring-roles", ["Recruiter", "Hiring manager", "Interviewer"]);
+const linkRoles = roles.slice(0, 5);
+
+const org = await starter("organizations");
+const contact = await starter("contacts");
+const application = await starter("applications");
+const orgFields = {
+  industry: org("Industry"),
+  size: org("Size"),
+  website: org("Website"),
+  linkedin: org("LinkedIn"),
+  careers: org("Careers page"),
+  interest: org("Interest"),
+  glassdoor: org("Glassdoor"),
+  techStack: org("Tech stack"),
+  ticker: await field("organizations", { label: "Stock ticker", kind: "text" }),
+  hr: await field("organizations", { label: "HR email", kind: "email" }),
+  switchboard: await field("organizations", { label: "Switchboard", kind: "phone" }),
+  offices: await field("organizations", { label: "Other offices", kind: "list", list: "locations", several: true }),
+  parent: await field("organizations", { label: "Parent company", kind: "relation", target: "organizations", several: false }),
+  keyContacts: await field("organizations", { label: "Key contacts", kind: "relation", target: "contacts", several: true, showInTable: true }),
+};
+const contactFields = {
+  role: contact("Role"),
+  linkedin: contact("LinkedIn"),
+  location: contact("Location"),
+  website: contact("Website"),
+  howWeMet: contact("How we met"),
+  introducedBy: contact("Introduced by"),
+  rating: await field("contacts", { label: "Closeness", kind: "number", min: 1, max: 5 }),
+  wouldRefer: await field("contacts", { label: "Would refer me", kind: "checkbox" }),
+  coffeeChat: await field("contacts", { label: "Coffee chat", kind: "date", time: true }),
+};
+const appFields = {
+  location: application("Location"),
+  workMode: application("Work mode"),
+  salary: application("Salary"),
+  source: application("Source"),
+  referrer: application("Referred by"),
+  posting: application("Posting"),
+  priority: application("Priority"),
+  deadline: application("Deadline"),
+  employmentType: application("Employment type"),
+  level: application("Level"),
+  questions: await field("applications", { label: "Questions to ask", kind: "longText" }),
+};
+const industries = await ids(orgFields.industry.list);
+const orgSizes = await ids(orgFields.size.list);
+const priorities = await ids(orgFields.interest.list);
+const techs = await ids(orgFields.techStack.list);
+const meetings = await ids(contactFields.howWeMet.list);
+const workModes = await ids(appFields.workMode.list);
+const channels = await ids(appFields.source.list);
+const employmentTypes = await ids(appFields.employmentType.list);
+const levels = await ids(appFields.level.list);
+
+const orgPrefixes = "Bright North Lumen Harbor Green Paper Cobalt Meridian Foxglove Open Tide Quartz Sparrow Nimbus Evergreen Silver Red Blue Iron Cedar Maple Granite Atlas Vertex Orbit Pixel Signal Summit Delta River Stone Falcon Aurora Beacon Copper Crystal Ember Frontier Horizon Juniper".split(" ");
+const orgCores = "Labs Software Analytics Systems Studio Robotics Health Logistics Cloud Payments Works Dynamics Networks Ventures Media Data Energy Bio Security Games Finance Mobility Learning Foods Retail".split(" ");
+const firstNames = "Maya Daniel Nora Liam Sofia Ethan Tara Oliver Yasmin Lena Omar Hannah Jonas Priya Evan Chloe Alex Grace Rachel Marcus Aisha Ben Clara David Elena Felix Gina Hugo Iris Jack Kira Leo Mila Noah Olga Paul Quinn Rosa Sam Tess Uma Victor Wren Xavi Yara Zane Ada Bruno Cleo Dmitri".split(" ");
+const lastNames = "Collins Ross Kent Becker Marino Brooks Abbott Grant Malik Fischer Haddad Weiss Keller Nair Shaw Dubois Lowe Turner Gold Lindqvist Novak Silva Rossi Kowalski Tanaka Okafor Larsen Moreau Costa Ivanova Park Nguyen Haas Berg Romano Duarte Walsh Byrne Kaur Mensah".split(" ");
+
+const started = Date.now();
+const orgs = [];
+for (let i = 0; i < counts.organizations; i++) {
+  clock = new Date(Date.parse("2026-03-01T09:00:00Z") + i * ((60 * day) / counts.organizations));
+  const orgName = `${orgPrefixes[i % orgPrefixes.length]} ${orgCores[Math.floor(i / orgPrefixes.length) % orgCores.length]}${i >= orgPrefixes.length * orgCores.length ? ` ${Math.floor(i / (orgPrefixes.length * orgCores.length)) + 1}` : ""}`;
+  const slug = orgName.toLowerCase().replaceAll(" ", "-");
+  const values = {
+    name: orgName,
+    kind: one([...orgKinds.values()]),
+    ...(chance(0.8) && { location: one(locations) }),
+    [orgFields.industry.id]: one(industries),
+    ...(chance(0.7) && { [orgFields.size.id]: one(orgSizes) }),
+    [orgFields.website.id]: `https://www.${slug}.example.com`,
+    ...(chance(0.8) && { [orgFields.linkedin.id]: `https://www.linkedin.com/company/${slug}-example` }),
+    ...(chance(0.5) && { [orgFields.careers.id]: `https://careers.${slug}.example.com` }),
+    ...(chance(0.5) && { [orgFields.glassdoor.id]: `https://www.glassdoor.com/Overview/Working-at-${slug}` }),
+    ...(chance(0.75) && { [orgFields.interest.id]: one(priorities) }),
+    ...(chance(0.6) && { [orgFields.techStack.id]: some(techs, 1, 4) }),
+    ...(chance(0.2) && { [orgFields.ticker.id]: slug.slice(0, 4).toUpperCase() }),
+    ...(chance(0.3) && { [orgFields.hr.id]: `hr@${slug}.example.com` }),
+    ...(chance(0.3) && { [orgFields.switchboard.id]: `+1 212 555 ${String(1000 + i).slice(-4)}` }),
+    ...(chance(0.2) && { [orgFields.offices.id]: some(locations, 1, 3) }),
+    ...(i > 10 && chance(0.05) && { [orgFields.parent.id]: one(orgs).id }),
+    ...(chance(0.3) && { notes: note([]) }),
+  };
+  orgs.push({ id: (await written("POST", "/api/entities/organizations", values)).id, name: orgName });
+}
+
+const people = [];
+for (let i = 0; i < counts.contacts; i++) {
+  clock = new Date(Date.parse("2026-03-15T09:00:00Z") + i * ((60 * day) / counts.contacts));
+  const personName = `${firstNames[i % firstNames.length]} ${lastNames[Math.floor(i / firstNames.length) % lastNames.length]}`;
+  const handle = `${personName.toLowerCase().replace(" ", ".")}${i >= firstNames.length * lastNames.length ? i : ""}`;
+  const values = {
+    name: personName,
+    kind: one([...contactKinds.values()]),
+    ...(chance(0.8) && { email: `${handle}@example.com` }),
+    ...(chance(0.5) && { phone: `+1 415 555 ${String(1000 + i).slice(-4)}` }),
+    ...(chance(0.75) && { [contactFields.role.id]: one(linkRoles) }),
+    ...(chance(0.7) && { [contactFields.linkedin.id]: `https://www.linkedin.com/in/${handle.replace(".", "-")}` }),
+    ...(chance(0.8) && { [contactFields.location.id]: one(locations) }),
+    ...(chance(0.2) && { [contactFields.website.id]: `https://${handle.replace(".", "")}.example.com` }),
+    ...(chance(0.66) && { [contactFields.howWeMet.id]: one(meetings) }),
+    ...(i > 10 && chance(0.15) && { [contactFields.introducedBy.id]: one(people).id }),
+    ...(chance(0.5) && { [contactFields.rating.id]: int(1, 5) }),
+    ...(chance(0.3) && { [contactFields.wouldRefer.id]: chance(0.5) }),
+    ...(chance(0.25) && { [contactFields.coffeeChat.id]: `2026-${String(int(4, 10)).padStart(2, "0")}-${String(int(1, 28)).padStart(2, "0")}T15:00:00.000Z` }),
+    ...(chance(0.4) && { notes: note([["organizations", orgs]]) }),
+  };
+  people.push({ id: (await written("POST", "/api/entities/contacts", values)).id, name: personName });
+  for (let link = 0; link < (chance(0.9) ? (chance(0.15) ? 2 : 1) : 0); link++) {
+    await call("POST", "/api/links/contact-organizations", { contactId: people.at(-1).id, organizationId: skewed(orgs, 1.5).id, ...(chance(0.8) && { roleId: one(linkRoles) }) });
+  }
+}
+
+// Key contacts need the contacts first; set on a fifth of Organizations, as an edit later on.
+for (const record of orgs) {
+  if (!chance(0.2)) continue;
+  clock = new Date(Date.parse("2026-05-20T09:00:00Z") + int(0, 30) * day);
+  await call("PATCH", `/api/entities/organizations/${record.id}`, { [orgFields.keyContacts.id]: some(people, 1, 3).map((person) => person.id) });
+}
+
+const stage = (stageName) => stages.get(stageName);
+function stagePath() {
+  if (chance(0.12)) return ["Wishlist"];
+  const path = chance(0.4) ? ["Wishlist", "Applied"] : ["Applied"];
+  const step = (options) => {
+    let r = random();
+    for (const [next, p] of options) {
+      if (r < p) return next;
+      r -= p;
+    }
+    return null;
+  };
+  const after = {
+    Applied: [["Rejected", 0.25], ["Ghosted", 0.1], [null, 0.3], ["Screening", 0.35]],
+    Screening: [["Rejected", 0.3], ["Withdrawn", 0.1], [null, 0.15], ["Interviewing", 0.45]],
+    Interviewing: [["Rejected", 0.35], ["Withdrawn", 0.1], [null, 0.15], ["Offer", 0.4]],
+    Offer: [["Accepted", 0.5], ["Declined", 0.3], [null, 0.2]],
+  };
+  for (let next = step(after.Applied); next; next = after[next] ? step(after[next]) : null) path.push(next);
+  return path;
+}
+
+const applications = [];
+let historyMoves = 0;
+for (let i = 0; i < counts.applications; i++) {
+  const path = stagePath();
+  let at = Date.parse("2026-04-01T09:00:00Z") + int(0, 120) * day + int(0, 600) * 60_000;
+  clock = new Date(at);
+  const values = {
+    organization: skewed(orgs).id,
+    ...(chance(0.9) && { role: one(roles) }),
+    stage: stage(path[0]),
+    ...(chance(0.8) && { [appFields.location.id]: one(locations) }),
+    ...(chance(0.8) && { [appFields.workMode.id]: one(workModes) }),
+    ...(chance(0.6) && { [appFields.salary.id]: chance(0.7) ? { amount: int(60, 250) * 1000, period: "year" } : { amount: int(40, 160) * 100, period: "month" } }),
+    ...(chance(0.85) && { [appFields.source.id]: one(channels) }),
+    ...(chance(0.1) && { [appFields.referrer.id]: one(people).id }),
+    ...(chance(0.7) && { [appFields.posting.id]: `https://careers.example.com/jobs/${10000 + i}` }),
+    ...(chance(0.8) && { [appFields.priority.id]: one(priorities) }),
+    ...(chance(0.5) && { [appFields.deadline.id]: `2026-${String(int(5, 12)).padStart(2, "0")}-${String(int(1, 28)).padStart(2, "0")}` }),
+    ...(chance(0.66) && { [appFields.employmentType.id]: one(employmentTypes) }),
+    ...(chance(0.75) && { [appFields.level.id]: one(levels) }),
+    ...(chance(0.25) && { [appFields.questions.id]: `${sentence()} ${sentence()}` }),
+    ...(chance(0.5) && { notes: note([["contacts", people], ["organizations", orgs]]) }),
+  };
+  const id = (await written("POST", "/api/entities/applications", values)).id;
+  applications.push(id);
+  for (const next of path.slice(1)) {
+    at += int(1, 14) * day + int(0, 600) * 60_000;
+    clock = new Date(at);
+    await call("PATCH", `/api/entities/applications/${id}`, { stage: stage(next) });
+    historyMoves++;
+  }
+  if (chance(0.5)) {
+    for (const person of some(people, 1, 2)) {
+      await call("POST", "/api/links/contact-applications", { contactId: person.id, applicationId: id, ...(chance(0.75) && { roleId: one(hiringRoles) }) });
+    }
+  }
+}
+
+clock = new Date("2026-11-01T09:00:00Z");
+const views = [
+  ["organizations", "Top interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [priorities[0]] }] }],
+  ["organizations", "By industry", { group: orgFields.industry.id, columns: [orgFields.industry.id, orgFields.size.id, orgFields.interest.id, "location"] }],
+  ["organizations", "Startups", { filters: [{ field: "kind", type: "options", ids: [orgKinds.get("Startup")] }], sort: { field: orgFields.size.id, direction: "desc" } }],
+  ["organizations", "Big companies", { filters: [{ field: orgFields.size.id, type: "options", ids: orgSizes.slice(-3) }], sort: { field: orgFields.size.id, direction: "desc" } }],
+  ["contacts", "Recruiters", { filters: [{ field: "kind", type: "options", ids: [contactKinds.get("Recruiter")] }], sort: { field: contactFields.rating.id, direction: "desc" } }],
+  ["contacts", "Would refer me", { filters: [{ field: contactFields.wouldRefer.id, type: "checkbox", checked: true }], sort: { field: contactFields.rating.id, direction: "desc" } }],
+  ["contacts", "By kind", { group: "kind", columns: ["email", contactFields.role.id, contactFields.location.id] }],
+  ["contacts", "By how we met", { group: contactFields.howWeMet.id, columns: [contactFields.howWeMet.id, contactFields.role.id] }],
+  ["contacts", "Close network", { filters: [{ field: contactFields.rating.id, type: "number", op: "between", from: 4, to: 5 }] }],
+  ["applications", "By priority", { group: appFields.priority.id }],
+  ["applications", "Active", { filters: [{ field: "stage", type: "options", ids: ["Applied", "Screening", "Interviewing", "Offer"].map(stage) }], sort: { field: "updatedAt", direction: "desc" } }],
+  ["applications", "By stage", { group: "stage" }],
+  ["applications", "Deadlines this year", { filters: [{ field: appFields.deadline.id, type: "date", op: "before", date: "2027-01-01" }], sort: { field: appFields.deadline.id, direction: "asc" } }],
+  ["applications", "Over 150k a year", { filters: [{ field: appFields.salary.id, type: "number", op: "gt", value: 150000 }], sort: { field: appFields.salary.id, direction: "desc" } }],
+];
+for (const [entityType, viewName, viewState] of views) await written("POST", "/api/views", { entityType, name: viewName, state: viewState });
+
+await app.close();
+// A database in use has been analyzed by autovacuum; a fresh one has not, and the planner would guess.
+await withClient(name, (client) => client.query("VACUUM ANALYZE"));
+const summary = await withClient(name, async (client) => {
+  const count = async (table) => Number((await client.query(`SELECT count(*) FROM ${table}`)).rows[0].count);
+  return {
+    organizations: await count("organizations"),
+    contacts: await count("contacts"),
+    applications: await count("applications"),
+    stageHistory: await count("application_stage_history"),
+    contactOrganizationLinks: await count("contact_organization_links"),
+    contactApplicationLinks: await count("contact_application_links"),
+    mentions: await count("mentions"),
+    views: await count("saved_views"),
+    customFields: await count("custom_field_definitions"),
+    changes: await count("changes"),
+    changeRows: await count("change_rows"),
+  };
+});
+console.log(JSON.stringify({ database: name, apiCalls: calls, historyMoves, seconds: Math.round((Date.now() - started) / 1000), ...summary }));

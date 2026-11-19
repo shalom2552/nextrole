@@ -1,0 +1,313 @@
+// Api measure: every route the api serves, against a fresh copy of perf_<size>, each case a median of 5 (reads after
+// one warm-up). Time is the round trip from a container on the same Docker network, so it is the server's time plus
+// well under a millisecond. Statements are what the pg driver sent for that request (sql-count.mjs).
+// Run: scripts/perf/perf.sh api <s|l> <out.json>  (the instance must be started on the same size)
+import { readFileSync, writeFileSync } from "node:fs";
+import { appParts, buildApp } from "../../apps/api/src/app.ts";
+import { createDatabase } from "../../apps/api/src/db/database.ts";
+import { config, measuredName, reset, sizeArg, withClient } from "./db.mjs";
+
+const size = sizeArg(process.argv[2]);
+const out = process.argv[3];
+const base = "http://nextrole-perf-api:3000";
+const counter = "http://nextrole-perf-api:3999";
+const runs = 5;
+const bulkSize = 500;
+
+// Every route the app registers, read from the app itself, so a new route shows up here as unmeasured.
+async function registeredRoutes() {
+  const app = buildApp(createDatabase(config(measuredName(size))), { logger: false }, appParts);
+  const routes = new Set(["GET /api/health"]);
+  app.addHook("onRoute", (route) => {
+    for (const method of [route.method].flat()) if (method !== "HEAD") routes.add(`${method} ${route.url}`);
+  });
+  await app.ready();
+  await app.close();
+  return routes;
+}
+
+async function request(method, path, body) {
+  await fetch(`${counter}/reset`);
+  const started = performance.now();
+  const response = await fetch(`${base}${path}`, {
+    method,
+    headers: body === undefined ? {} : { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const buffer = await response.arrayBuffer();
+  const ms = performance.now() - started;
+  const { statements, top } = await (await fetch(counter)).json();
+  const text = new TextDecoder().decode(buffer);
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {}
+  return { status: response.status, ms, bytes: buffer.byteLength, statements, top, json };
+}
+
+async function ok(method, path, body) {
+  const result = await request(method, path, body);
+  if (result.status >= 300) throw new Error(`${method} ${path} -> ${result.status} ${JSON.stringify(result.json)}`);
+  return result.json;
+}
+
+const median = (values) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+};
+
+const results = [];
+const covered = new Set();
+// `run(i)` sends the measured request (i from 0) and returns request()'s result; `before` and `after` are unmeasured
+// steps around each run.
+async function measure(route, label, run, { warm = route.startsWith("GET"), before, after } = {}) {
+  covered.add(route);
+  if (warm) await run(-1);
+  const samples = [];
+  for (let i = 0; i < runs; i++) {
+    // Other work on the host skews server times: wait (up to 5 minutes) for the 1-minute load to fall under
+    // PERF_MAX_LOAD (default 3).
+    for (let waited = 0; Number(readFileSync("/proc/loadavg", "utf8").split(" ")[0]) >= Number(process.env.PERF_MAX_LOAD || 3) && waited < 60; waited++) await new Promise((r) => setTimeout(r, 5000));
+    if (before) await before(i);
+    const sample = await run(i);
+    if (sample.status >= 300) throw new Error(`${route} (${label}) -> ${sample.status} ${JSON.stringify(sample.json)}`);
+    samples.push(sample);
+    if (after) await after(i, sample);
+  }
+  const ms = samples.map((s) => s.ms);
+  const middle = samples.find((s) => s.ms === median(ms));
+  const entry = {
+    route,
+    case: label,
+    ms: Math.round(median(ms) * 10) / 10,
+    min: Math.round(Math.min(...ms) * 10) / 10,
+    max: Math.round(Math.max(...ms) * 10) / 10,
+    bytes: median(samples.map((s) => s.bytes)),
+    statements: median(samples.map((s) => s.statements)),
+    top: middle.top.filter(([, n]) => n > 1),
+  };
+  results.push(entry);
+  console.log(`${entry.ms.toFixed(1).padStart(8)} ms ${String(entry.bytes).padStart(9)} B ${String(entry.statements).padStart(5)} sql  ${route}  ${label}`);
+  return samples;
+}
+
+const get = (path) => () => request("GET", path);
+
+const load = readFileSync("/proc/loadavg", "utf8").trim();
+const routes = await registeredRoutes();
+await reset(size);
+// The reset ended the api's pooled connections; the first queries after it reconnect.
+for (let i = 0; i < 20 && (await request("GET", "/api/health")).status !== 200; i++) await new Promise((r) => setTimeout(r, 250));
+
+const picks = await withClient(measuredName(size), async (client) => {
+  const one = async (sql) => (await client.query(sql)).rows[0];
+  return {
+    applications: Number((await one("SELECT count(*) FROM applications")).count),
+    // The Organization with the most Applications: the heaviest record page and delete.
+    bigOrg: (await one("SELECT organization_id AS id, count(*) FROM applications GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 1")).id,
+    // The Application with the longest Stage history.
+    longApp: (await one("SELECT application_id AS id FROM application_stage_history GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
+    // The record most often named in notes.
+    mentioned: (await one("SELECT to_id AS id FROM mentions GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
+    busyContact: (await one("SELECT contact_id AS id FROM contact_application_links GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
+  };
+});
+const expected = size === "s" ? 300 : 3000;
+if (Math.abs(picks.applications - expected) > expected * 0.1) throw new Error(`perf_${size} has ${picks.applications} applications; is the instance started on ${size}?`);
+
+const types = ["organizations", "contacts", "applications"];
+const lists = Object.fromEntries(await Promise.all(types.map(async (type) => [type, await ok("GET", `/api/entities/${type}`)])));
+const stages = await ok("GET", "/api/option-lists/stages");
+const stageId = (name) => stages.find((s) => s.name === name).id;
+const appFields = await ok("GET", "/api/custom-fields?entityType=applications");
+const orgFields = await ok("GET", "/api/custom-fields?entityType=organizations");
+const priority = appFields.find((f) => f.label === "Priority");
+const priorities = await ok("GET", `/api/option-lists/${priority.list}`);
+const contact = lists.contacts[Math.floor(lists.contacts.length / 2)];
+const inApplied = lists.applications.filter((a) => a.values.stage === stageId("Applied"));
+
+// Reads
+await measure("GET /api/health", "", get("/api/health"));
+await measure("GET /api/settings", "", get("/api/settings"));
+for (const type of types) await measure("GET /api/entities/:slug", type, get(`/api/entities/${type}`));
+await measure("GET /api/entities/:slug/:id", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}`));
+await measure("GET /api/entities/:slug/:id", "contact", get(`/api/entities/contacts/${contact.id}`));
+await measure("GET /api/entities/:slug/:id", "application", get(`/api/entities/applications/${picks.longApp}`));
+await measure("GET /api/entities/:slug/:id/references", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}/references`));
+await measure("GET /api/entities/:slug/:id/references", "contact", get(`/api/entities/contacts/${picks.busyContact}/references`));
+await measure("GET /api/entities/applications/:id/stage-history", "longest history", get(`/api/entities/applications/${picks.longApp}/stage-history`));
+await measure("GET /api/links/contact-organizations", "organization with most applications", get(`/api/links/contact-organizations?organization=${picks.bigOrg}`));
+await measure("GET /api/links/contact-organizations", "contact", get(`/api/links/contact-organizations?contact=${contact.id}`));
+await measure("GET /api/links/contact-applications", "application", get(`/api/links/contact-applications?application=${picks.longApp}`));
+await measure("GET /api/links/contact-applications", "busiest contact", get(`/api/links/contact-applications?contact=${picks.busyContact}`));
+await measure("GET /api/mentions", "most mentioned record", get(`/api/mentions?to=${picks.mentioned}`));
+await measure("GET /api/search", "picker, empty term, organizations", get("/api/search?q=&types=organizations&limit=20&offset=0"));
+await measure("GET /api/search", "picker, 'an', all types", get("/api/search?q=an&types=organizations%2Ccontacts%2Capplications&limit=20&offset=0"));
+await measure("GET /api/search", "'labs', contacts, page 2", get("/api/search?q=labs&types=organizations%2Ccontacts%2Capplications&limit=20&offset=20"));
+await measure("GET /api/views", "applications", get("/api/views?entityType=applications"));
+await measure("GET /api/custom-fields", "all types", get("/api/custom-fields"));
+await measure("GET /api/custom-fields", "applications", get("/api/custom-fields?entityType=applications"));
+await measure("GET /api/option-lists", "user lists", get("/api/option-lists"));
+await measure("GET /api/option-lists/:slug", "stages", get("/api/option-lists/stages"));
+await measure("GET /api/option-lists/:slug", "roles", get("/api/option-lists/roles"));
+await measure("GET /api/option-lists/:slug", "palette", get("/api/option-lists/palette"));
+await measure("GET /api/option-lists/:slug/:id/usages", "stage Applied", get(`/api/option-lists/stages/${stageId("Applied")}/usages`));
+await measure("GET /api/option-lists/:slug/:id/usages", "priority High", get(`/api/option-lists/${priority.list}/${priorities[0].id}/usages`));
+
+// Record writes
+const created = [];
+await measure("POST /api/entities/:slug", "contact, name only", async (i) => {
+  const result = await request("POST", "/api/entities/contacts", { name: `Perf contact ${i}` });
+  if (i >= 0) created.push(result.json?.data?.id);
+  return result;
+});
+const createdApps = [];
+await measure("POST /api/entities/:slug", "application (adds first Stage history entry)", async () => {
+  const result = await request("POST", "/api/entities/applications", { organization: picks.bigOrg, stage: stageId("Applied") });
+  createdApps.push(result.json?.data?.id);
+  return result;
+});
+await measure("PATCH /api/entities/:slug/:id", "save a field (contact email)", (i) => request("PATCH", `/api/entities/contacts/${contact.id}`, { email: `perf${i}@example.com` }));
+await measure("PATCH /api/entities/:slug/:id", "save notes", (i) =>
+  request("PATCH", `/api/entities/contacts/${contact.id}`, { notes: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `Perf note ${i}` }] }] } }),
+);
+await measure("PATCH /api/entities/:slug/:id", "change Stage (a different application each run)", (i) =>
+  request("PATCH", `/api/entities/applications/${inApplied[i].id}`, { stage: stageId("Screening") }),
+);
+await measure("POST /api/changes/undo-latest", "undo a Stage change", () => request("POST", "/api/changes/undo-latest", {}), {
+  before: (i) => ok("PATCH", `/api/entities/applications/${inApplied[i + runs].id}`, { stage: stageId("Screening") }),
+});
+await measure("POST /api/changes/redo-latest", "redo a Stage change", () => request("POST", "/api/changes/redo-latest", {}), {
+  before: (i) => ok("PATCH", `/api/entities/applications/${inApplied[i + 2 * runs].id}`, { stage: stageId("Screening") }).then(() => ok("POST", "/api/changes/undo-latest", {})),
+});
+const changeIds = [];
+await measure("POST /api/changes/:id/undo", "undo a field save by id", async (i) => request("POST", `/api/changes/${changeIds[i]}/undo`, {}), {
+  before: async (i) => {
+    changeIds[i] = (await ok("PATCH", `/api/entities/contacts/${contact.id}`, { phone: `+1 415 555 ${2000 + i}` })).change.id;
+  },
+});
+await measure("POST /api/entities/:slug/:id/duplicate", "application", () => request("POST", `/api/entities/applications/${picks.longApp}/duplicate`, {}));
+await measure("DELETE /api/entities/:slug/:id", "contact with no links", (i) => request("DELETE", `/api/entities/contacts/${created[i]}`, {}));
+await measure("DELETE /api/entities/:slug/:id", "application", (i) => request("DELETE", `/api/entities/applications/${createdApps[i]}`, {}));
+await measure("DELETE /api/entities/:slug/:id", "organization with most applications, then undo", () => request("DELETE", `/api/entities/organizations/${picks.bigOrg}`, {}), {
+  after: () => ok("POST", "/api/changes/undo-latest", {}),
+});
+await measure("POST /api/changes/undo-latest", "undo delete of organization with most applications", () => request("POST", "/api/changes/undo-latest", {}), {
+  before: () => ok("DELETE", `/api/entities/organizations/${picks.bigOrg}`, {}),
+});
+
+// Bulk, on the first bulkSize Applications by title (fewer when the size has fewer)
+const bulkIds = lists.applications.slice(0, bulkSize).map((a) => a.id);
+const bulkLabel = `${bulkIds.length} applications`;
+await measure("POST /api/entities/:slug/references", bulkLabel, () => request("POST", "/api/entities/applications/references", { ids: bulkIds }));
+await measure("POST /api/entities/:slug/references", `${Math.min(bulkSize, lists.contacts.length)} contacts`, () =>
+  request("POST", "/api/entities/contacts/references", { ids: lists.contacts.slice(0, bulkSize).map((c) => c.id) }),
+);
+await measure("PATCH /api/entities/:slug", `bulk set Stage, ${bulkLabel}`, (i) => request("PATCH", "/api/entities/applications", { ids: bulkIds, values: { stage: stageId(i % 2 ? "Offer" : "Interviewing") } }), {
+  after: () => ok("POST", "/api/changes/undo-latest", {}),
+});
+await measure("PATCH /api/entities/:slug", `bulk set a custom field, ${bulkLabel}`, (i) => request("PATCH", "/api/entities/applications", { ids: bulkIds, values: { [priority.id]: priorities[i % 2].id } }), {
+  after: () => ok("POST", "/api/changes/undo-latest", {}),
+});
+await measure("POST /api/changes/undo-latest", `undo bulk set Stage, ${bulkLabel}`, () => request("POST", "/api/changes/undo-latest", {}), {
+  before: (i) => ok("PATCH", "/api/entities/applications", { ids: bulkIds, values: { stage: stageId(i % 2 ? "Offer" : "Interviewing") } }),
+});
+await measure("POST /api/entities/:slug/delete", `bulk delete, ${bulkLabel}`, () => request("POST", "/api/entities/applications/delete", { ids: bulkIds }), {
+  after: () => ok("POST", "/api/changes/undo-latest", {}),
+});
+await measure("POST /api/changes/undo-latest", `undo bulk delete, ${bulkLabel}`, () => request("POST", "/api/changes/undo-latest", {}), {
+  before: () => ok("POST", "/api/entities/applications/delete", { ids: bulkIds }),
+});
+await measure("POST /api/changes/redo-latest", `redo bulk delete, ${bulkLabel}`, () => request("POST", "/api/changes/redo-latest", {}), {
+  before: () => ok("POST", "/api/entities/applications/delete", { ids: bulkIds }).then(() => ok("POST", "/api/changes/undo-latest", {})),
+  after: () => ok("POST", "/api/changes/undo-latest", {}),
+});
+
+// Stage history
+const historyUrl = `/api/entities/applications/${picks.longApp}/stage-history`;
+const entries = [];
+await measure("POST /api/entities/applications/:id/stage-history", "add a past entry", async (i) => {
+  const result = await request("POST", historyUrl, { stageId: stageId("Screening"), enteredAt: `2026-0${(i + 2) % 9 + 1}-1${(i + 2) % 9}T10:00:00.000Z` });
+  entries.push(result.json?.data?.entries?.find((e) => e.enteredAt.startsWith(`2026-0${(i + 2) % 9 + 1}-1${(i + 2) % 9}`))?.id);
+  return result;
+}, { warm: true });
+await measure("PATCH /api/entities/applications/:id/stage-history/:entryId", "move an entry's date", (i) =>
+  request("PATCH", `${historyUrl}/${entries[i + 1]}`, { enteredAt: `2026-0${(i + 3) % 9 + 1}-1${(i + 3) % 9}T11:00:00.000Z` }),
+);
+await measure("DELETE /api/entities/applications/:id/stage-history/:entryId", "", (i) => request("DELETE", `${historyUrl}/${entries[i + 1]}`, {}));
+
+// Links
+for (const [slug, body] of [
+  ["contact-organizations", (i) => ({ contactId: lists.contacts[i + 1].id, organizationId: picks.bigOrg })],
+  ["contact-applications", (i) => ({ contactId: lists.contacts[i + 1].id, applicationId: picks.longApp })],
+]) {
+  const made = [];
+  await measure(`POST /api/links/${slug}`, "", async (i) => {
+    const result = await request("POST", `/api/links/${slug}`, body(i + 1));
+    made.push(result.json?.data?.id);
+    return result;
+  }, { warm: true });
+  const roleList = slug === "contact-organizations" ? "roles" : "hiring-roles";
+  const roleIds = (await ok("GET", `/api/option-lists/${roleList}`)).map((o) => o.id);
+  await measure(`PATCH /api/links/${slug}/:id`, "set role", (i) => request("PATCH", `/api/links/${slug}/${made[i + 1]}`, { roleId: roleIds[i % roleIds.length] }));
+  await measure(`DELETE /api/links/${slug}/:id`, "", (i) => request("DELETE", `/api/links/${slug}/${made[i + 1]}`, {}));
+}
+
+// Option lists
+const asSaved = (options) => options.map(({ id, name, color, extras }) => ({ id, name, color, extras }));
+await measure("POST /api/option-lists/:slug", "quick-add a role", (i) => request("POST", "/api/option-lists/roles", { name: `Perf role ${i}` }), { warm: true });
+await measure("PUT /api/option-lists/:slug", "reorder roles (swap first two)", async () => {
+  const current = await ok("GET", "/api/option-lists/roles");
+  const [a, b, ...rest] = asSaved(current);
+  return request("PUT", "/api/option-lists/roles", { options: [b, a, ...rest], deleted: [], replacements: {} });
+});
+await measure("PUT /api/option-lists/:slug", "delete a used role, move its records", async (i) => {
+  const current = asSaved(await ok("GET", "/api/option-lists/roles"));
+  const gone = current[i + 1];
+  return request("PUT", "/api/option-lists/roles", { options: current.filter((o) => o !== gone), deleted: [gone.id], replacements: { [gone.id]: current[0].id } });
+}, { after: () => ok("POST", "/api/changes/undo-latest", {}) });
+const madeLists = [];
+await measure("POST /api/option-lists", "new user list", async (i) => {
+  const result = await request("POST", "/api/option-lists", { title: `Perf list ${i}` });
+  madeLists.push(result.json?.data?.id);
+  return result;
+}, { warm: true });
+await measure("PATCH /api/option-lists/:slug", "rename user list", (i) => request("PATCH", `/api/option-lists/${madeLists[i + 1]}`, { title: `Perf list renamed ${i}` }));
+await measure("DELETE /api/option-lists/:slug", "unused user list", (i) => request("DELETE", `/api/option-lists/${madeLists[i + 1]}`, {}));
+
+// Custom fields
+const madeFields = [];
+await measure("POST /api/custom-fields", "text field on contacts", async (i) => {
+  const result = await request("POST", "/api/custom-fields", { entityType: "contacts", label: `Perf field ${i}`, kind: "text" });
+  madeFields.push(result.json?.data?.id);
+  return result;
+}, { warm: true });
+await measure("PATCH /api/custom-fields/:id", "rename", (i) => request("PATCH", `/api/custom-fields/${madeFields[i + 1]}`, { label: `Perf renamed ${i}` }));
+const ticker = orgFields.find((f) => f.label === "Stock ticker");
+await measure("POST /api/custom-fields/:id/preview", "text to long text, organizations", () => request("POST", `/api/custom-fields/${ticker.id}/preview`, { kind: "longText" }));
+await measure("PATCH /api/custom-fields/:id", "change kind with values (text and long text in turn)", (i) =>
+  request("PATCH", `/api/custom-fields/${ticker.id}`, { kind: i % 2 ? "text" : "longText", lost: [] }),
+);
+const contactFieldIds = (await ok("GET", "/api/custom-fields?entityType=contacts")).map((f) => f.id);
+await measure("PUT /api/custom-fields/order", "reverse contact fields", (i) =>
+  request("PUT", "/api/custom-fields/order", { entityType: "contacts", ids: i % 2 ? contactFieldIds : [...contactFieldIds].reverse() }),
+);
+await measure("DELETE /api/custom-fields/:id", "unused field", (i) => request("DELETE", `/api/custom-fields/${madeFields[i + 1]}`, {}));
+
+// Views and settings
+const madeViews = [];
+await measure("POST /api/views", "", async (i) => {
+  const result = await request("POST", "/api/views", { entityType: "applications", name: `Perf view ${i}`, state: { search: "labs" } });
+  madeViews.push(result.json?.data?.id);
+  return result;
+}, { warm: true });
+await measure("PATCH /api/views/:id", "rename", (i) => request("PATCH", `/api/views/${madeViews[i + 1]}`, { name: `Perf view renamed ${i}` }));
+await measure("DELETE /api/views/:id", "", (i) => request("DELETE", `/api/views/${madeViews[i + 1]}`, {}));
+const grace = (await ok("GET", "/api/settings")).stageGraceMinutes;
+await measure("PATCH /api/settings", "stage grace minutes", (i) => request("PATCH", "/api/settings", { stageGraceMinutes: i % 2 ? grace : grace + 1 }));
+
+const missed = [...routes].filter((route) => !covered.has(route));
+const extra = [...covered].filter((route) => !routes.has(route));
+if (extra.length) console.log(`\nmeasured but not registered (rename in api.mjs): ${extra.join(", ")}`);
+console.log(missed.length ? `\nNOT MEASURED: ${missed.join(", ")}` : `\nall ${routes.size} registered routes measured`);
+writeFileSync(out, JSON.stringify({ measure: "api", size, measuredAt: new Date().toISOString(), load, runs, picks, missed, results }, null, 2));
