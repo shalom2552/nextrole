@@ -295,6 +295,7 @@ A table or column rename makes `db:generate` ask "create or rename?" in an inter
 ## Traps
 
 - Calls inside a container use `127.0.0.1`, not `localhost` (decisions D4).
+- Api answers of 1 KiB or more go compressed (`apps/api/src/compress.ts`): brotli, else gzip, as the request's `Accept-Encoding` allows, with `Vary: Accept-Encoding`. Smaller answers, HEAD, an answer already encoded and a stream go plain. `wget` and `curl` send no `Accept-Encoding`, so they get plain JSON; to see the bytes on the wire send it yourself (`wget -S -O /dev/null --header="Accept-Encoding: br" <url>`, read `content-length`).
 - The api refuses a write whose `Sec-Fetch-Site` names another site, or, from a browser that sends no fetch metadata, whose `Origin` is not the request's host (403). It takes JSON bodies only (415 otherwise; `apps/api/src/security.ts`). A script that calls it sends JSON and neither header, as the seed does.
 - Keep the dev proxy in object form (`apiProxy`, `apps/web/vite.config.ts`): Vite's string shorthand rewrites `Host`, and the api's Origin check needs the browser's.
 - `apps/web/vite.config.ts` skips dev server settings in Vitest's `test` mode, so tests run without the dev server env vars.
