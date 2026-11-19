@@ -1,4 +1,4 @@
-import { type ListField, type ListSort, type ListState, openingSort } from "@nextrole/shared";
+import { type ListField, type ListSort, type ListState, openingSort, copy } from "@nextrole/shared";
 import { sortDirectionFaces } from "../components/DataTable";
 import { IconButton } from "../components/IconButton";
 import { CheckList } from "./CheckList";
@@ -15,7 +15,7 @@ export function sortChanged(state: ListState, fields: readonly ListField[]): str
   const { direction } = state.sort;
   const opening = openingSort(fields);
   if (!field || (field.key === opening?.field && direction === opening.direction)) return null;
-  return `sorted by ${field.label}${direction === "desc" ? " descending" : ""}`;
+  return copy.lists.display.sortChanged(field.label, direction === "desc");
 }
 
 // Its arrow is the column header's, so it says which way the list runs.
@@ -48,7 +48,7 @@ export function SortPicker({ fields, state: { sort }, onChange, touch, close }: 
   const choices = fields.filter((field) => field.sortKey !== null).map((field) => ({ value: field.key, label: field.label }));
   return (
     <CheckList
-      label="Sort by"
+      label={copy.lists.display.sortBy}
       name="sort"
       choices={choices}
       checked={sort.field}

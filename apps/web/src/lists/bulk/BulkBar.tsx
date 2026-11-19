@@ -1,4 +1,4 @@
-import { bulkLimit, type EntityRecord, type ResolvedEntityType } from "@nextrole/shared";
+import { bulkLimit, type EntityRecord, type ResolvedEntityType, copy } from "@nextrole/shared";
 import { LoaderCircleIcon, type LucideIcon, XIcon } from "lucide-react";
 import { type ComponentProps, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
@@ -101,14 +101,14 @@ export function BulkBar({ type, records, selection, actions }: BulkBarProps) {
   return (
     <>
       <span role="status" className="sr-only">
-        {shown ? `${count} selected` : ""}
+        {shown ? copy.lists.bulk.selected(count) : ""}
       </span>
       {shown && (
         // From `md` it sits in the table's header cell (`DataTable` `bar`), so it sets the type it would inherit.
         <div
           ref={barRef}
           role="toolbar"
-          aria-label={`${count} selected`}
+          aria-label={copy.lists.bulk.selected(count)}
           data-slot="bulk-bar"
           onFocus={() => {
             holdsFocus.current = true;
@@ -120,11 +120,11 @@ export function BulkBar({ type, records, selection, actions }: BulkBarProps) {
         >
           {phone && (
             <div className="flex size-control shrink-0 items-center justify-center">
-              <SelectBox kind="bar" label="Select all" checked={all} onToggle={() => setAll(all !== true)} />
+              <SelectBox kind="bar" label={copy.lists.bulk.selectAll} checked={all} onToggle={() => setAll(all !== true)} />
             </div>
           )}
           <span aria-hidden className={cn("shrink-0 whitespace-nowrap text-button text-foreground", !phone && "ps-button-x")}>
-            {`${count} selected`}
+            {copy.lists.bulk.selected(count)}
           </span>
           {/* Reaches over the bar's padding and gaps, so the actions' phone tap areas and focus outlines are not cut, and
               a tap area past the last action does not make the row scroll. */}
@@ -135,14 +135,14 @@ export function BulkBar({ type, records, selection, actions }: BulkBarProps) {
             className="scroll-fade -mx-bulk-bar-reach -my-bulk-bar-y min-w-0 overflow-x-auto overflow-y-hidden px-bulk-bar-reach py-bulk-bar-y [scrollbar-width:none] empty:hidden"
           >
             {/* First in the row, so a phone shows it while the actions it turns off scroll after it. */}
-            {overLimit && <span className="shrink-0 whitespace-nowrap px-button-x text-button text-muted-foreground">{`${bulkLimit} at most`}</span>}
+            {overLimit && <span className="shrink-0 whitespace-nowrap px-button-x text-button text-muted-foreground">{copy.lists.bulk.atMost(bulkLimit)}</span>}
             <OverLimit value={overLimit}>
               {actions.map(({ key, Control }) => (
                 <Control key={key} type={type} records={records} done={clear} />
               ))}
             </OverLimit>
           </ActionRow>
-          <IconButton label="Clear selection" icon={XIcon} size="icon" onClick={clear} />
+          <IconButton label={copy.lists.bulk.clearSelection} icon={XIcon} size="icon" onClick={clear} />
         </div>
       )}
     </>

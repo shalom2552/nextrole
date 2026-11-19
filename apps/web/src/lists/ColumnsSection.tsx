@@ -1,4 +1,4 @@
-import { columnFields, isDefaultColumns, type ListField, type ListState, toggleColumn, visibleFields } from "@nextrole/shared";
+import { columnFields, isDefaultColumns, type ListField, type ListState, toggleColumn, visibleFields, copy } from "@nextrole/shared";
 import { RotateCcwIcon } from "lucide-react";
 import { useId, useRef } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -8,7 +8,7 @@ import type { ListControls } from "./list-controls";
 
 export function columnsChanged({ columns }: ListState, fields: readonly ListField[]): string | null {
   if (fields.length === 0 || isDefaultColumns(columns, fields)) return null;
-  return `${visibleFields(columns, fields).length} of ${columnFields(fields).length} columns shown`;
+  return copy.lists.columns.shown(visibleFields(columns, fields).length, columnFields(fields).length);
 }
 
 type ColumnsProps = Pick<ListControls, "fields" | "state" | "onChange"> & { touch: boolean };
@@ -29,7 +29,7 @@ export function ColumnsSection({ fields, state: { columns }, onChange, touch }: 
   return (
     <div ref={root} className="flex min-h-0 flex-1 flex-col">
       <div id={heading} className="shrink-0 px-picker-item-x py-picker-item-y text-field-label text-faint">
-        Columns
+        {copy.lists.columns.title}
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds, so the rows ran past the popover. */}
       <div role="group" aria-labelledby={heading} className={cn("flex min-w-0 flex-col", !touch && "min-h-0 overflow-x-hidden overflow-y-auto")}>
@@ -45,7 +45,7 @@ export function ColumnsSection({ fields, state: { columns }, onChange, touch }: 
           </label>
         ))}
       </div>
-      {!isDefaultColumns(columns, fields) && <PickerFooterAction label="Reset columns" icon={RotateCcwIcon} touch={touch} onSelect={reset} />}
+      {!isDefaultColumns(columns, fields) && <PickerFooterAction label={copy.lists.columns.reset} icon={RotateCcwIcon} touch={touch} onSelect={reset} />}
     </div>
   );
 }

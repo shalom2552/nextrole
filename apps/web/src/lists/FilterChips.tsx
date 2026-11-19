@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import type { ListField, ListFilter } from "@nextrole/shared";
 import { XIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -75,7 +76,7 @@ export function FilterChips(controls: ListControls) {
     // `md` they wrap onto more lines.
     <ul
       ref={root}
-      aria-label="Filters"
+      aria-label={copy.lists.filter.filters}
       data-slot="filter-chips"
       data-more={more}
       onScroll={measure}
@@ -97,7 +98,7 @@ export function FilterChips(controls: ListControls) {
                 if (!open && !chip.filter) leaving(at, (keys) => !keys.includes(chip.field.key));
                 setEditing(open ? { field: chip.field.key, at } : null);
               }}
-              title="Filter"
+              title={copy.lists.filter.title}
               slot="toolbar-menu"
               className="w-filter-menu"
               trigger={
@@ -137,7 +138,7 @@ export function FilterChips(controls: ListControls) {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={`Remove ${chip.field.label} filter`}
+              aria-label={copy.lists.filter.removeChip(chip.field.label)}
               className="rounded-l-none! rounded-r-chip! text-faint"
               onClick={() => remove(chip, at)}
             >
