@@ -1458,7 +1458,7 @@ test("Contacts lists a created Contact", async () => {
   expect(await screen.findByRole("link", { name: "Jane Doe" })).toBeDefined();
 });
 
-test("a Contact's page: kind under the name, email and phone in Details with their links, and the About box", async () => {
+test("a Contact's page: kind under the name, email and phone in Details with their links, and the Notes box", async () => {
   setupContacts();
   await openJane();
 

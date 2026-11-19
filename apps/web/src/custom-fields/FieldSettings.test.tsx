@@ -71,7 +71,7 @@ test("a date field's Include time switch saves at once", async () => {
   await waitFor(() => expect(onSetting).toHaveBeenCalledWith({ time: true }));
 });
 
-test("a select field's Allow multiple switch and list save at once, and the list never offers the Palette", async () => {
+test("a List field's Allow Multiple switch and list save at once, and the list never offers the Palette", async () => {
   const onSetting = await show(testCustomField(3, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false }));
 
   fireEvent.click(screen.getByRole("switch", { name: copy.fields.settings.several }));

@@ -96,7 +96,7 @@ test("Salary is a type to pick", async () => {
   await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ label: "Pay", kind: "salary" })]));
 });
 
-test("a Select field defaults to a new list named after the field, made on save", async () => {
+test("a List field defaults to a new list named after the field, made on save", async () => {
   const sheet = await openNewSheet();
 
   fireEvent.change(within(sheet).getByLabelText(copy.fields.settings.label), { target: { value: "Stage" } });
@@ -126,7 +126,7 @@ test("choosing an existing list instead makes no new list", async () => {
   await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ label: "Stage", kind: "list", list: "locations" })]));
 });
 
-test("a Select field can allow multiple from the start", async () => {
+test("a List field can allow multiple from the start", async () => {
   const sheet = await openNewSheet();
 
   expect(within(sheet).queryByRole("switch", { name: copy.fields.settings.several })).toBeNull();

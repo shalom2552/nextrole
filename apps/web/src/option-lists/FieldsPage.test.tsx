@@ -49,7 +49,7 @@ const names = (card: HTMLElement) =>
     .getAllByRole("textbox", { name: copy.optionLists.name })
     .map((input) => (input as HTMLTextAreaElement).value);
 
-test("Fields & lists has Fields, Stages, Lists, Colors and Built-in, and opens Fields on the first record type", async () => {
+test("Fields & Lists has Fields, Stages, Lists, Colors and Built-In, and opens Fields on the first record type", async () => {
   const tabs = await openFields();
 
   expect(screen.getByRole("heading", { level: 1, name: copy.terms.fieldsAndLists.title })).toBeDefined();
@@ -88,7 +88,7 @@ test("Palette rows show each color as a control named for its row, never as a he
   expect(within(palette).queryByText(/#[0-9a-f]{6}/i)).toBeNull();
 });
 
-test("the bare Fields & lists address opens the first record type", async () => {
+test("the bare Fields & Lists address opens the first record type", async () => {
   window.history.replaceState(null, "", "/fields");
   render(<App />);
 
@@ -114,7 +114,7 @@ test("every option list is on the page: the Palette on Colors, Stages on Stages,
   expect(within(lists).queryByRole("link", { name: paletteRow })).toBeNull();
 });
 
-test("the Built-in tab shows the fixed lists", async () => {
+test("the Built-In tab shows the fixed lists", async () => {
   const tabs = await openFields();
   fireEvent.click(within(tabs).getByRole("link", { name: copy.optionLists.sections.builtIn }));
 
