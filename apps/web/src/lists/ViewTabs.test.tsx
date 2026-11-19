@@ -366,7 +366,7 @@ test("while views load the row shows All and a placeholder, and offers no Save a
 test("views that failed to load say so with Retry, never reading as none", () => {
   const views = loaded(undefined, new Error("down"));
   const { container } = render(<ViewTabs views={handle({ views })} />, { wrapper: WithQueries });
-  expect(screen.getByRole("alert").textContent).toContain(`${copy.lists.views.loadError}.`);
+  expect(screen.getByRole("alert").textContent).toContain(copy.lists.views.loadError);
   expect(container.querySelector('[data-slot="skeleton"]')).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: copy.common.retry }));
   expect(views.refetch).toHaveBeenCalledOnce();

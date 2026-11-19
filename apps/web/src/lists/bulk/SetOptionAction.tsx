@@ -3,7 +3,7 @@ import { KanbanIcon, type LucideIcon, PencilLineIcon } from "lucide-react";
 import { useState } from "react";
 import { CommandItem } from "@/components/ui/command";
 import { inputName } from "../../components/native-input";
-import { matchesName, PickerCommand, PickerList, pickerItem } from "../../components/picker/PickerMenu";
+import { matchesName, PickerCommand, PickerEmpty, PickerList, pickerItem } from "../../components/picker/PickerMenu";
 import { PickerSearch } from "../../components/picker/PickerSearch";
 import { PickerSurface, pickerStart } from "../../components/picker/PickerSurface";
 import { useBulkUpdateEntities } from "../../entities/api";
@@ -34,7 +34,7 @@ function useSetOption({ type, records, done }: BulkActionProps) {
       await update.mutateAsync({ ids: records.map((record) => record.id), values: { [field.key]: value } });
       done();
     } catch (error) {
-      showErrorToast(error, copy.lists.bulk.changeError);
+      showErrorToast(error, copy.lists.bulk.changeError(records.length, type.labels));
     }
   };
 }
@@ -125,9 +125,10 @@ function FieldList({ fields, records, touch, onPick }: FieldListProps) {
       list={(open) => (
         <PickerCommand filter={matchesName} value={active} onValueChange={setActive}>
           {fields.length > searchPast && (
-            <PickerSearch value={search} onValueChange={setSearch} name={inputName("set-field", "search")} label={copy.lists.searchFields} placeholder={copy.lists.searchFields} />
+            <PickerSearch value={search} onValueChange={setSearch} name={inputName("set-field", "search")} label={copy.lists.searchFields} placeholder={copy.common.search} />
           )}
           <PickerList label={setFieldLabel} touch={touch}>
+            <PickerEmpty>{fields.length === 0 ? copy.lists.bulk.noFields : undefined}</PickerEmpty>
             {fields.map((field) => (
               <CommandItem key={field.key} value={field.key} keywords={[field.label]} onSelect={() => open(field.key)} className={item}>
                 <span className="min-w-0 truncate">{field.label}</span>

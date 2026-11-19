@@ -7,12 +7,11 @@ import { showErrorToast } from "../../undo/undo";
 import { BulkButton } from "./BulkBar";
 import type { BulkAction, BulkActionProps } from "./registry";
 
-const failed = copy.lists.bulk.deleteError;
-
 function DeleteControl({ type, records, done }: BulkActionProps) {
   const remove = useBulkDeleteEntities(type);
   const identify = useRecordIdentity();
   const count = records.length;
+  const failed = copy.lists.bulk.deleteError(count, type.labels);
   // Unnamed only while the lists a name reads are loading.
   const name = count === 1 && records[0] ? identify?.(type, records[0]).oneLine : undefined;
   const ids = records.map((record) => record.id);
@@ -22,7 +21,7 @@ function DeleteControl({ type, records, done }: BulkActionProps) {
     count,
     subject: ids.join(),
     title: name ? copy.lists.bulk.deleteTitleOne(name) : copy.lists.bulk.deleteTitleMany(count, type.labels),
-    confirmLabel: name ? copy.lists.bulk.delete : copy.lists.bulk.deleteButtonMany(count),
+    confirmLabel: copy.lists.bulk.delete,
     failed,
     deleteNow: () => {
       remove.mutateAsync(ids).then(done, (error: unknown) => showErrorToast(error, failed));

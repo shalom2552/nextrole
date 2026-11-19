@@ -120,7 +120,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
       columns={columns}
       rowId={rowId}
       rowLink={rowLink}
-      errorTitle={copy.common.loadError(plural)}
+      errorTitle={copy.common.loadError(labels.title.many)}
       sort={state.sort}
       onSort={sortBy}
       groupedBy={state.group}
@@ -146,7 +146,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
             </Button>
           </EmptyState>
         ) : (
-          <EmptyState icon={PlusIcon} title={copy.lists.empty.none(plural)} description={copy.lists.empty.noneBody(labels.title.many)}>
+          <EmptyState icon={PlusIcon} title={copy.lists.empty.none(labels.title.many)} description={copy.lists.empty.noneBody(labels.title.many)}>
             <Button asChild>
               <Link to={newPath(builtIn)}>
                 <PlusIcon />

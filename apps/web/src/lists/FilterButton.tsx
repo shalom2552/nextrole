@@ -104,7 +104,7 @@ function FilterBody({ touch, ...controls }: ListControls & { touch: boolean }) {
       list={(open) => (
         <PickerCommand filter={matchesName} value={active} onValueChange={setActive}>
           {filterable.length > searchPast && (
-            <PickerSearch value={search} onValueChange={setSearch} name={inputName("filters", "search")} label={copy.lists.searchFields} placeholder={copy.lists.searchFields} />
+            <PickerSearch value={search} onValueChange={setSearch} name={inputName("filters", "search")} label={copy.lists.searchFields} placeholder={copy.common.search} />
           )}
           <PickerList label={filterBy} touch={touch}>
             <PickerEmpty>{filterable.length === 0 ? copy.lists.filter.noFields : undefined}</PickerEmpty>

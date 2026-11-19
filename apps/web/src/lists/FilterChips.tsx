@@ -3,6 +3,7 @@ import type { ListField, ListFilter } from "@nextrole/shared";
 import { XIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "../components/IconButton";
 import { follows, PickerSurface, tabStops } from "../components/picker/PickerSurface";
 import { useScrollEdges, useSidewaysWheel } from "../components/scroll-edges";
 import { focusFirst } from "../components/return-focus";
@@ -135,15 +136,14 @@ export function FilterChips(controls: ListControls) {
                 />
               )}
             </PickerSurface>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={copy.lists.filter.removeChip(chip.field.label)}
+            <IconButton
+              label={copy.lists.filter.removeChip(chip.field.label)}
+              tooltip={copy.lists.filter.remove}
+              icon={XIcon}
+              tone="default"
               className="rounded-l-none! rounded-r-chip! text-faint"
               onClick={() => remove(chip, at)}
-            >
-              <XIcon />
-            </Button>
+            />
           </li>
         );
       })}

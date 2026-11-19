@@ -87,7 +87,7 @@ test("Escape first puts back a name being typed, then closes the menu", async ()
 });
 
 test.each([
-  ["taken", "Remote ROLES", copy.lists.views.nameTakenAtField(copy.common.nameTakenError(copy.terms.view))],
+  ["taken", "Remote ROLES", copy.common.nameTakenError(copy.terms.view)],
   ["empty", "", copy.common.requiredError(copy.lists.views.name)],
 ])("a %s name is refused at the field in the api's words, and the menu stays open on it", async (_, typed, reason) => {
   const props = actions({ onRename: vi.fn(() => Promise.reject(new ApiError(reason, 409, { name: reason }))) });

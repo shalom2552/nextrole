@@ -27,7 +27,7 @@ export const viewNameLimit = 60;
 
 export const viewNameTaken = common.nameTakenError(terms.view);
 // At the name field, where it also says what to do; the undo refusal keeps the fact alone.
-export const viewNameTakenAtField = lists.views.nameTakenAtField(viewNameTaken);
+export const viewNameTakenAtField = viewNameTaken;
 
 export const viewGone = lists.views.gone;
 

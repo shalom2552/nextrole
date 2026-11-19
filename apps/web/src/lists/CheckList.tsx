@@ -22,7 +22,7 @@ export function CheckList({ label, name, choices, checked, onSelect, touch }: Ch
   return (
     <PickerCommand defaultValue={checked} filter={matchesName}>
       {choices.length > searchPast && (
-        <PickerSearch value={query} onValueChange={setQuery} name={inputName(name, "search")} label={copy.lists.searchFields} placeholder={copy.lists.searchFields} />
+        <PickerSearch value={query} onValueChange={setQuery} name={inputName(name, "search")} label={copy.lists.searchFields} placeholder={copy.common.search} />
       )}
       <PickerList label={label} touch={touch}>
         <PickerEmpty />

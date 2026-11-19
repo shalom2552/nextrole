@@ -91,7 +91,7 @@ export function SearchField({ value, onChange, ref }: SearchFieldProps) {
       />
       <div className="absolute inset-y-0 right-0 flex w-control items-center justify-center">
         {text !== "" ? (
-          <IconButton label={copy.lists.search.clear} tooltip={copy.lists.search.clearTooltip} icon={XIcon} onMouseDown={(event) => event.preventDefault()} onClick={clear} />
+          <IconButton label={copy.lists.search.clear} tooltip={copy.common.clear} icon={XIcon} onMouseDown={(event) => event.preventDefault()} onClick={clear} />
         ) : (
           !touch && (
             <kbd aria-hidden className="rounded-key border bg-muted px-key-x font-sans text-key text-faint">

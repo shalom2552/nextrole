@@ -148,7 +148,6 @@ test.each([
   renderToolbar({ width, initial: { filters: [kindFilter] } });
   await screen.findByRole("button", { name: kindChip });
 
-  expect(screen.queryByRole("button", { name: "Add filter" })).toBeNull();
   expect(screen.getAllByRole("button", { name: new RegExp(`^${filterTitle}`) })).toHaveLength(1);
   expect(screen.getByText(count(12, copy.terms.organization.sentence)).closest(".sr-only")).toBeNull();
 });

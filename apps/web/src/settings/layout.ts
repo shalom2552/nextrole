@@ -20,10 +20,11 @@ export const settingsLayout: readonly [SettingsSectionLayout, ...SettingsSection
   {
     id: "general",
     title: copy.app.settings.general,
+    description: copy.app.settings.generalDescription,
     icon: SettingsIcon,
     groups: [
-      { title: copy.app.settings.appearance, keys: ["accentColor", "reduceMotion"] },
-      { title: copy.app.settings.pipeline, keys: ["stageGraceMinutes"] },
+      { title: copy.app.settings.appearance, description: copy.app.settings.appearanceDescription, keys: ["accentColor", "reduceMotion"] },
+      { title: copy.app.settings.pipeline, description: copy.app.settings.pipelineDescription, keys: ["stageGraceMinutes"] },
     ],
   },
 ];

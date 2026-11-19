@@ -59,7 +59,7 @@ export const settingDefinitions = defineSettings({
     kind: "integer",
     label: copy.app.settings.stageGraceMinutes.label,
     description: copy.app.settings.stageGraceMinutes.description,
-    unit: { one: "minute", other: "minutes" },
+    unit: copy.app.settings.minutes,
     min: 0,
     max: 60,
     default: 5,

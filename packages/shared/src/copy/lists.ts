@@ -24,7 +24,6 @@ export const lists = {
     label: common.search,
     placeholder: common.search,
     clear: "Clear Search",
-    clearTooltip: common.clear,
   },
 
   empty: {
@@ -46,9 +45,8 @@ export const lists = {
     group: "Group",
     sortBy: "Sort By",
     groupBy: "Group By",
-    // Button names start with `sortBy` and `groupBy`, which the list tests find them by: "Sort By Name".
-    sortedBy: (label: string) => `Sort By ${label}`,
-    groupedBy: (label: string) => `Group By ${label}`,
+    sortedBy: (label: string) => `Sort by ${label}`,
+    groupedBy: (label: string) => `Group by ${label}`,
     sortChanged: (label: string, descending: boolean) => `sorted by ${label}${descending ? " descending" : ""}`,
     groupChanged: (label: string) => `grouped by ${label}`,
     noGrouping: "No Grouping",
@@ -114,8 +112,6 @@ export const lists = {
     saveNamedError: (name: string) => `Couldn’t save ${quote(name)}.`,
     deleteError: `Couldn’t delete the ${view.sentence.one}.`,
     gone: `This ${view.sentence.one} was deleted. Reload the page.`,
-    // Retired: the name field shows `common.nameTakenError` as it is.
-    nameTakenAtField: (taken: string) => taken,
     mustBeObject: `A ${view.sentence.one} must be a set of named values.`,
     unknownSetting: (name: string) => `Unknown ${view.sentence.one} setting ${quote(name)}.`,
   },
@@ -130,13 +126,11 @@ export const lists = {
     delete: common.delete,
     deleteTitleOne: (name: string) => `Delete ${quote(name)}?`,
     deleteTitleMany: (n: number, thing: Noun) => `Delete ${count(n, thing.title)}?`,
-    // The count is in the title.
-    deleteButtonMany: (_n: number) => common.delete,
-    deleteError: `Couldn’t delete the selected ${record.sentence.many}.`,
-    changeError: `Couldn’t change the selected ${record.sentence.many}.`,
+    deleteError: (n: number, thing: Noun) => `Couldn’t delete ${count(n, thing.sentence)}.`,
+    changeError: (n: number, thing: Noun) => `Couldn’t change ${count(n, thing.sentence)}.`,
     idsError: `The selection must be a list of ${record.sentence.one} IDs.`,
     limitError: (limit: number) => `Select 1 to ${limit} ${record.sentence.many}.`,
-    // The bulk Set Field menu with nothing to show: no field matches the search, or the type has no field it can set.
+    // The bulk Set Field menu when the type has no field it can set; a search with no hits shows `common.noMatches`.
     noFields: `No ${field.sentence.many} to set`,
   },
 
