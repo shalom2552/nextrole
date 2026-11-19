@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { type ComponentType, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -25,16 +26,16 @@ export function DisplayButton({ touch, disabled, ...controls }: DisplayProps) {
   // The panel's choices are not shown on the button, so its name says what differs from the list's default, and a
   // dot that something does.
   const changed = disabled ? [] : changes.flatMap((change) => change(controls.state, controls.fields) ?? []);
-  const name = ["Display", ...changed].join(", ");
+  const name = [copy.lists.display.title, ...changed].join(", ");
   // Inside the button's corner, where Filter's count sits on it: a dot that small on the corner read as a stray pixel.
   const cue = changed.length > 0 && <span data-slot="display-cue" className="pointer-events-none absolute top-cue-inset right-cue-inset size-cue rounded-chip bg-primary-ink" />;
 
   const trigger = touch ? (
-    <IconButton label={name} tooltip="Display" icon={SlidersHorizontalIcon} variant="outline" size="icon" disabled={disabled} className="relative" badge={cue} />
+    <IconButton label={name} tooltip={copy.lists.display.tooltip} icon={SlidersHorizontalIcon} variant="outline" size="icon" disabled={disabled} className="relative" badge={cue} />
   ) : (
     <Button variant="outline" aria-label={name} disabled={disabled} className="relative">
       <SlidersHorizontalIcon aria-hidden />
-      Display
+      {copy.lists.display.title}
       {cue}
     </Button>
   );
@@ -42,7 +43,7 @@ export function DisplayButton({ touch, disabled, ...controls }: DisplayProps) {
   // On a desktop opening focuses the popover itself (the panel has no search or list for `PickerSurface` to start on),
   // so Tab walks it from the top. As wide as the Filter menu beside it.
   return (
-    <PickerSurface open={open && !disabled} onOpenChange={setOpen} title="Display" slot="toolbar-menu" className="w-filter-menu" trigger={trigger}>
+    <PickerSurface open={open && !disabled} onOpenChange={setOpen} title={copy.lists.display.title} slot="toolbar-menu" className="w-filter-menu" trigger={trigger}>
       {(inSheet) =>
         inSheet ? (
           // Not a flex box, so nothing in it shrinks to scroll on its own: the sheet scrolls the panel as one.
@@ -60,8 +61,8 @@ export function DisplayButton({ touch, disabled, ...controls }: DisplayProps) {
 type DisplayPicker = "sort" | "group";
 
 const pickers: Record<DisplayPicker, { title: string; Picker: ComponentType<PanelPickerProps> }> = {
-  sort: { title: "Sort", Picker: SortPicker },
-  group: { title: "Group", Picker: GroupPicker },
+  sort: { title: copy.lists.display.sort, Picker: SortPicker },
+  group: { title: copy.lists.display.group, Picker: GroupPicker },
 };
 
 // A box opens its picker in place of the panel, with Back, as the Filter menu opens a field: one way at every width,
@@ -84,16 +85,16 @@ function DisplayPanel({ touch, ...controls }: ListControls & { touch: boolean })
             {/* Not rows, so set in to the rows' text edge on both sides. */}
             <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-picker-x gap-y-buttons px-picker-item-x">
               <span aria-hidden className={label}>
-                Sort
+                {copy.lists.display.sort}
               </span>
-              <PickerTrigger {...box("sort")} aria-label={sort === undefined ? "Sort" : `Sort by ${sort}`} text={sort} placeholder="" />
+              <PickerTrigger {...box("sort")} aria-label={sort === undefined ? copy.lists.display.sort : copy.lists.display.sortedBy(sort)} text={sort} placeholder="" />
               <SortDirection {...controls} />
               <span aria-hidden className={label}>
-                Group
+                {copy.lists.display.group}
               </span>
               <PickerTrigger
                 {...box("group")}
-                aria-label={group === undefined ? noGrouping : `Group by ${group}`}
+                aria-label={group === undefined ? noGrouping : copy.lists.display.groupedBy(group)}
                 text={group ?? noGrouping}
                 placeholder={noGrouping}
                 className="col-span-2"

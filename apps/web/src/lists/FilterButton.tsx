@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import type { FilterOf, FilterType, ListField, ListFilter } from "@nextrole/shared";
 import { FunnelIcon } from "lucide-react";
 import { useState } from "react";
@@ -13,8 +14,7 @@ import { filterCondition, filterUiOf } from "./filter-editors/filter-ui";
 import { SubViewHeader, SubViews } from "./SubViews";
 import type { ListControls } from "./list-controls";
 
-const title = "Filter";
-
+const title = copy.lists.filter.title;
 
 interface FilterButtonProps extends ListControls {
   touch: boolean;
@@ -26,7 +26,7 @@ export function FilterButton({ touch, disabled, ...controls }: FilterButtonProps
   const [open, setOpen] = useState(false);
   const count = controls.state.filters.length;
   // Holds the visible text, so a voice command naming what shows still finds the button.
-  const name = count === 0 ? title : `${title}, ${count} active`;
+  const name = count === 0 ? title : copy.lists.filter.active(title, count);
   // The same badge at every width, on the button's corner, so the button does not change width and move what sits
   // beside it. Part of the one button, so focus stays on it as the count comes and goes.
   const badge = count > 0 && <span className="pointer-events-none absolute top-0 right-0 min-w-dot translate-x-1/2 -translate-y-1/2 rounded-chip bg-primary px-hairline text-center text-chip leading-(--spacing-dot) text-primary-foreground">{count}</span>;
@@ -68,7 +68,7 @@ export function FilterEditor({ field, controls, touch, onBack, onRemoved }: Filt
         onRemoved();
       }}
     >
-      Remove filter
+      {copy.lists.filter.remove}
     </Button>
   );
   return (
@@ -86,7 +86,7 @@ function TypeEditor<T extends FilterType>({ type, filter, ...props }: TypeEditor
   return <Editor {...props} filter={filter?.type === type ? (filter as FilterOf<T>) : undefined} />;
 }
 
-const filterBy = "Filter by";
+const filterBy = copy.lists.filter.filterBy;
 
 // The filterable fields, each with what its filter keeps; choosing one opens its editor.
 function FilterBody({ touch, ...controls }: ListControls & { touch: boolean }) {
@@ -104,10 +104,10 @@ function FilterBody({ touch, ...controls }: ListControls & { touch: boolean }) {
       list={(open) => (
         <PickerCommand filter={matchesName} value={active} onValueChange={setActive}>
           {filterable.length > searchPast && (
-            <PickerSearch value={search} onValueChange={setSearch} name={inputName("filters", "search")} label="Search fields" placeholder="Search fields" />
+            <PickerSearch value={search} onValueChange={setSearch} name={inputName("filters", "search")} label={copy.lists.searchFields} placeholder={copy.lists.searchFields} />
           )}
           <PickerList label={filterBy} touch={touch}>
-            <PickerEmpty>{filterable.length === 0 ? "No fields to filter by" : undefined}</PickerEmpty>
+            <PickerEmpty>{filterable.length === 0 ? copy.lists.filter.noFields : undefined}</PickerEmpty>
             {filterable.map((candidate) => {
               const applied = filterFor(state, candidate.key);
               return (

@@ -1,4 +1,4 @@
-import { applyListState, visibleFields, recordIdentity, type EntityRecord, type EntitySlug, type EntityType, type ListContext, type ListField, type ResolvedEntityType } from "@nextrole/shared";
+import { applyListState, visibleFields, recordIdentity, type EntityRecord, type EntitySlug, type EntityType, type ListContext, type ListField, type ResolvedEntityType, copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon, SearchXIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useRef } from "react";
@@ -111,7 +111,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   const searched = !!deferredState && deferredState.search.trim() !== "";
   const filtered = !!deferredState && deferredState.filters.length > 0;
   // The sentence and the button name what hides the rows, and the button clears just that.
-  const hiding = searched && filtered ? "search and filters" : filtered ? "filters" : "search";
+  const hiding = searched && filtered ? copy.lists.empty.hiding.both : filtered ? copy.lists.empty.hiding.filters : copy.lists.empty.hiding.search;
 
   return (
     <DataTable
@@ -120,7 +120,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
       columns={columns}
       rowId={rowId}
       rowLink={rowLink}
-      errorTitle={`Couldn't load ${plural}`}
+      errorTitle={copy.common.loadError(plural)}
       sort={state.sort}
       onSort={sortBy}
       groupedBy={state.group}
@@ -140,13 +140,13 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
       }
       empty={
         result && result.total > 0 ? (
-          <EmptyState icon={SearchXIcon} title="No matches" description={`No ${plural} match the ${hiding}.`}>
+          <EmptyState icon={SearchXIcon} title={copy.lists.empty.noMatches} description={copy.lists.empty.noMatchesBody(plural, hiding)}>
             <Button variant="outline" onClick={clearFilters}>
-              {`Clear ${hiding}`}
+              {copy.lists.empty.clear(hiding)}
             </Button>
           </EmptyState>
         ) : (
-          <EmptyState icon={PlusIcon} title={`No ${plural} yet`} description={`${labels.title.many} you add show up here.`}>
+          <EmptyState icon={PlusIcon} title={copy.lists.empty.none(plural)} description={copy.lists.empty.noneBody(labels.title.many)}>
             <Button asChild>
               <Link to={newPath(builtIn)}>
                 <PlusIcon />

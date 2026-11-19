@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { ArrowLeftIcon } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -23,7 +24,7 @@ export function SubViewHeader({ title, onBack, action, sheet = false }: SubViewH
         data-sub-view-header={sheet ? "sheet" : ""}
         className={cn("flex shrink-0 items-center gap-buttons", sheet && "-mx-display-x -mt-menu-pad mb-menu-pad h-dialog-head border-b px-display-x")}
       >
-        {onBack && <IconButton data-sub-view-back="" label="Back" icon={ArrowLeftIcon} size="icon" onClick={onBack} />}
+        {onBack && <IconButton data-sub-view-back="" label={copy.common.back} icon={ArrowLeftIcon} size="icon" onClick={onBack} />}
         <span className={cn("min-w-0 flex-1 truncate", !onBack && "px-picker-item-x", sheet ? "text-dialog-title" : "text-row-title")}>{title}</span>
         {action}
       </div>

@@ -1,4 +1,4 @@
-import { count as countOf } from "@nextrole/shared";
+import { copy } from "@nextrole/shared";
 import { Trash2Icon } from "lucide-react";
 import { fetchBulkReferences, useBulkDeleteEntities } from "../../entities/api";
 import { useDeleteConfirm } from "../../entities/use-delete-confirm";
@@ -7,7 +7,7 @@ import { showErrorToast } from "../../undo/undo";
 import { BulkButton } from "./BulkBar";
 import type { BulkAction, BulkActionProps } from "./registry";
 
-const failed = "Couldn't delete them.";
+const failed = copy.lists.bulk.deleteError;
 
 function DeleteControl({ type, records, done }: BulkActionProps) {
   const remove = useBulkDeleteEntities(type);
@@ -21,8 +21,8 @@ function DeleteControl({ type, records, done }: BulkActionProps) {
     alwaysAsk: true,
     count,
     subject: ids.join(),
-    title: name ? `Delete “${name}”?` : `Delete ${countOf(count, type.labels.sentence)}?`,
-    confirmLabel: name ? "Delete" : `Delete ${count}`,
+    title: name ? copy.lists.bulk.deleteTitleOne(name) : copy.lists.bulk.deleteTitleMany(count, type.labels),
+    confirmLabel: name ? copy.lists.bulk.delete : copy.lists.bulk.deleteButtonMany(count),
     failed,
     deleteNow: () => {
       remove.mutateAsync(ids).then(done, (error: unknown) => showErrorToast(error, failed));
@@ -31,7 +31,7 @@ function DeleteControl({ type, records, done }: BulkActionProps) {
 
   return (
     <>
-      <BulkButton label="Delete" icon={Trash2Icon} destructive busy={checking || remove.isPending} onClick={start} />
+      <BulkButton label={copy.lists.bulk.delete} icon={Trash2Icon} destructive busy={checking || remove.isPending} onClick={start} />
       {dialog}
     </>
   );
