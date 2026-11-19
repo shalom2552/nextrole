@@ -137,7 +137,7 @@ function CustomRow({ field, selected, onOpen }: { field: CustomFieldListing; sel
     <li {...rowProps} data-row aria-current={selected || undefined} className={cn(row, "bg-card", isDragging && "z-10 rounded-control shadow-md")}>
       <span className="relative z-10">{handle}</span>
       <OpenButton label={field.label} kind={customKindText(field, listTitle)} onClick={() => onOpen(field)}>
-        <span className="min-w-0 truncate text-help text-muted-foreground tabular-nums max-md:hidden">{field.filled} {copy.fields.sheet.filled}</span>
+        <span className="min-w-0 truncate text-help text-muted-foreground tabular-nums max-md:hidden">{copy.fields.sheet.filled(field.filled)}</span>
         {field.showInTable ? shownInTable : <span aria-hidden className="max-md:hidden" />}
       </OpenButton>
     </li>

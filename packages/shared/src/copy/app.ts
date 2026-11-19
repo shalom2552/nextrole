@@ -1,4 +1,5 @@
 import { common } from "./common.js";
+import { quote } from "./format.js";
 import { terms } from "./terms.js";
 
 const { color, pipeline, stage } = terms;
@@ -55,13 +56,13 @@ export const app = {
     pipeline: pipeline.title,
     pipelineDescription: `How ${stage.sentence.one} changes are recorded.`,
     mustBeObject: "Settings must be a set of named values.",
-    unknown: (key: string) => `Unknown setting “${key}”.`,
+    unknown: (key: string) => `Unknown setting ${quote(key)}.`,
     wholeNumber: (min: number, max: number) => `Enter a whole number from ${min} to ${max}.`,
     mustBeOnOrOff: (label: string) => `${label} must be on or off.`,
     mustBeOneOfChoices: (label: string) => `${label} must be one of its choices.`,
     mustBeOneOfColors: (label: string) => `${label} must be one of its ${color.sentence.many}.`,
     // The unit after a number setting's box: "5 minutes".
-    minutes: { one: "minute", other: "minutes" },
+    minutes: { one: "minute", many: "minutes" },
     accentColor: {
       label: `Accent ${color.title.one}`,
       description: "Used for buttons, switches, and focus rings.",

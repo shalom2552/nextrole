@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { copy } from "../copy/index.js";
+import { copy, list } from "../copy/index.js";
 import { salaryPeriods } from "../fixed-lists.js";
 import { isSalaryPeriod, maxSalaryAmount, parseSalary, salaryText, yearlySalary } from "./salary.js";
 
@@ -42,7 +42,7 @@ test("a period is told apart from anything else", () => {
 
 test("the period is one of the fixed salary periods", () => {
   expect(salaryPeriods.values.map((entry) => entry.value)).toEqual(["year", "month"]);
-  expect(parseSalary("Salary", { amount: 1, period: "week" })).toEqual({ ok: false, message: copy.fields.salary.period("Salary", salaryPeriods.values.map((entry) => copy.optionLists.fixed.salaryPeriods.sentence[entry.value]).join(" or ")) });
+  expect(parseSalary("Salary", { amount: 1, period: "week" })).toEqual({ ok: false, message: copy.fields.salary.period("Salary", list(salaryPeriods.values.map((entry) => copy.optionLists.fixed.salaryPeriods.sentence[entry.value]), "or")) });
 });
 
 test("the yearly value counts a month twelve times", () => {

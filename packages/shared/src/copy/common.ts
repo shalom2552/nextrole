@@ -1,4 +1,4 @@
-import { article, count, list } from "./format.js";
+import { article, count, list, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 const checkConnection = "Check your connection and try again.";
@@ -74,7 +74,7 @@ export const common = {
       searchError: "Couldn’t search.",
       searching: "Searching…",
       // `thing` is the type in its title form: New Contact “Amit Levi”.
-      create: (thing: string, typed: string) => `New ${thing} “${typed}”`,
+      create: (thing: string, typed: string) => `New ${thing} ${quote(typed)}`,
     },
     rowDelete: { label: (name: string) => `Delete ${name}` },
     sortable: {

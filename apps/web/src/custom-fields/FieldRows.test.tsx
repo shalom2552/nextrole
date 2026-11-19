@@ -63,7 +63,7 @@ test("a row shows its kind, filled count and a quiet column icon", async () => {
 
   const [salary, excitement, workMode] = screen.getAllByRole("listitem").slice(-3) as HTMLElement[];
   expect(within(salary as HTMLElement).getByText(copy.fields.types.text)).toBeDefined();
-  expect(within(salary as HTMLElement).getByText(`4 ${copy.fields.sheet.filled}`)).toBeDefined();
+  expect(within(salary as HTMLElement).getByText(copy.fields.sheet.filled(4))).toBeDefined();
   expect(within(salary as HTMLElement).queryByRole("img", { name: copy.fields.rows.shownInTable })).toBeNull();
   expect(within(excitement as HTMLElement).getByRole("img", { name: copy.fields.rows.shownInTable })).toBeDefined();
   expect(within(workMode as HTMLElement).getByText(copy.fields.kindWith(copy.fields.types.list, copy.terms.location.title.many))).toBeDefined();

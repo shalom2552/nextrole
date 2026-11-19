@@ -1,9 +1,9 @@
-import { copy } from "../copy/index.js";
+import { copy, type Forms } from "../copy/index.js";
 import type { SettingBase } from "./base.js";
 
 export interface IntegerSetting extends SettingBase {
   kind: "integer";
-  unit?: { one: string; other: string };
+  unit?: Forms;
   min: number;
   max: number;
   default: number;

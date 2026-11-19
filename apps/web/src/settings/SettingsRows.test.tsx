@@ -11,7 +11,7 @@ const definitions = defineSettings({
     kind: "integer",
     label: "Quiet after",
     description: "Waiting on them turns Quiet after this.",
-    unit: { one: "day", other: "days" },
+    unit: { one: "day", many: "days" },
     min: 1,
     max: 90,
     default: 14,

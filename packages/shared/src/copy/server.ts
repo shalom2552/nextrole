@@ -19,7 +19,7 @@ export const server = {
   unreadableError: "The server couldn’t read the request.",
   notFoundError: common.notFoundError,
   crossSiteError: "Changes can be made only from the app itself.",
-  pickRecordTypeError: `Choose a ${recordType.sentence.one}.`,
+  pickRecordTypeError: `Choose ${article(recordType.sentence.one)} ${recordType.sentence.one}.`,
   // `value` is the type as the query gave it.
   unknownRecordTypeError: (value: string) => `Unknown ${recordType.sentence.one} ${quote(value)}.`,
   // `label` names the field: "Name can be at most 200 characters."
@@ -28,13 +28,13 @@ export const server = {
 
   records: {
     // `slug` is the type as the url gave it.
-    noTypeError: (slug: string) => `${quote(slug)} isn’t a ${recordType.sentence.one}.`,
+    noTypeError: (slug: string) => `${quote(slug)} isn’t ${article(recordType.sentence.one)} ${recordType.sentence.one}.`,
     noRecordError: (type: Noun) => `${type.title.one} not found.`,
     noDuplicateError: (type: Noun) => `${type.title.many} can’t be duplicated.`,
     // An id from a stale page or a broken client may have been deleted or never made, so each refusal of a missing
     // thing says it doesn’t exist, which holds either way.
     optionGoneError: `A chosen ${option.sentence.one} doesn’t exist. ${reloadAndRetry}`,
-    fieldGoneError: `A ${field.sentence.one} doesn’t exist or was changed. ${reloadAndRetry}`,
+    fieldGoneError: `${article(field.sentence.one, { start: true })} ${field.sentence.one} doesn’t exist or was changed. ${reloadAndRetry}`,
     relationGoneError: `A linked ${record.sentence.one} doesn’t exist or isn’t the right type. ${reloadAndRetry}`,
     requiredError: common.requiredError,
   },
@@ -57,7 +57,7 @@ export const server = {
     recordGoneError: `A chosen ${record.sentence.one} doesn’t exist. ${reloadAndRetry}`,
     alreadyLinkedError: (first: string, second: string) => `${quote(first)} is already added to ${quote(second)}.`,
     // `sides` are the code names of a link's two sides, as the query takes them.
-    oneSideError: (sides: readonly string[]) => `Name either ${sides.map((name) => `${article(name)} ${name}`).join(" or ")}.`,
+    oneSideError: (sides: readonly string[]) => `Name either ${joined(sides.map((name) => `${article(name)} ${name}`), "or")}.`,
     noLinkError: `${link.title.one} not found.`,
   },
 
@@ -66,12 +66,12 @@ export const server = {
   optionLists: {
     // `slug` is the list as the url gave it.
     noListError: (slug: string) => `${list.title.one} ${quote(slug)} not found.`,
-    builtInError: (how: keyof typeof listChanges) => `A ${builtIn.sentence} ${list.sentence.one} can’t be ${listChanges[how]}.`,
+    builtInError: (how: keyof typeof listChanges) => `${article(builtIn.sentence, { start: true })} ${builtIn.sentence} ${list.sentence.one} can’t be ${listChanges[how]}.`,
     // `name` is the list's name as a change label gives it.
     changedError: (name: string) => `${name} was changed. ${reloadAndRetry}`,
     noOptionError: `${option.title.one} not found.`,
     listGoneError: `This ${list.sentence.one} doesn’t exist. ${reloadPage}`,
-    paletteEmptyError: `Add a ${color.sentence.one} under ${palette.sentence} in ${terms.fieldsAndLists.title} first.`,
+    paletteEmptyError: `Add ${article(color.sentence.one)} ${color.sentence.one} under ${palette.sentence} in ${terms.fieldsAndLists.title} first.`,
     colorGoneError: `A chosen ${color.sentence.one} isn’t in ${palette.sentence}. ${reloadAndRetry}`,
     notClearableError: (option: Noun, name: string) => `${capitalized(option.sentence.one)} ${quote(name)} can’t be cleared from ${record.sentence.many}. Choose what replaces it.`,
     inUseError: (option: Noun, name: string, users: { records: number; links: number }) =>
@@ -85,7 +85,7 @@ export const server = {
 
   search: {
     // `slug` is the type as the query gave it.
-    typeError: (slug: string) => `${quote(slug)} isn’t a ${recordType.sentence.one} you can search.`,
+    typeError: (slug: string) => `${quote(slug)} isn’t ${article(recordType.sentence.one)} ${recordType.sentence.one} you can search.`,
     limitError: "The search limit must be a whole number from 1.",
     offsetError: "The search offset must be a whole number from 0.",
   },

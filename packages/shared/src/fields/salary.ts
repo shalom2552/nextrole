@@ -1,4 +1,4 @@
-import { copy } from "../copy/index.js";
+import { copy, list } from "../copy/index.js";
 import { type SalaryPeriod, salaryPeriods } from "../fixed-lists.js";
 import { fail, isRecord, ok, type ParseResult } from "../parse.js";
 
@@ -14,7 +14,10 @@ export const isSalaryPeriod = (value: unknown): value is SalaryPeriod => salaryP
 // Room for a year's pay in a currency with small units (ten billion dong is a senior engineer's), but not for a key held down.
 export const maxSalaryAmount = 10_000_000_000;
 
-const periodWords = salaryPeriods.values.map((entry) => copy.optionLists.fixed.salaryPeriods.sentence[entry.value]).join(" or ");
+const periodWords = list(
+  salaryPeriods.values.map((entry) => copy.optionLists.fixed.salaryPeriods.sentence[entry.value]),
+  "or",
+);
 
 // An amount and its period come together or not at all, so a value is never half a salary.
 export function parseSalary(label: string, input: unknown): ParseResult<Salary | null> {

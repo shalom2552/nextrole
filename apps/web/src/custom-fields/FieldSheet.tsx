@@ -59,7 +59,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
 
   return (
     <DialogViewBody
-      note={<span className="text-help text-muted-foreground tabular-nums">{field.filled} {copy.fields.sheet.filled}</span>}
+      note={<span className="text-help text-muted-foreground tabular-nums">{copy.fields.sheet.filled(field.filled)}</span>}
       footer={
         <Button variant="destructive" onClick={onDelete}>
           <Trash2Icon data-icon="inline-start" />

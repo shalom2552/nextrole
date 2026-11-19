@@ -41,14 +41,14 @@ export const optionLists = {
 
   fields: {
     title: terms.field.title.many,
-    description: `What each ${terms.recordType.sentence.one} holds. A ${terms.field.sentence.one} you add shows on every ${terms.record.sentence.one} of its type.`,
+    description: `What each ${terms.recordType.sentence.one} holds. ${article(terms.field.sentence.one, { start: true })} ${terms.field.sentence.one} you add shows on every ${terms.record.sentence.one} of its type.`,
   },
 
   stages: {
     title: terms.stage.title.many,
     // `categories` is the stage categories in sentence form, joined with "or".
     description: (categories: string) =>
-      `The steps of an ${terms.application.sentence.one}, in order. Each ${terms.stage.sentence.one} counts as ${categories}.`,
+      `The steps of ${article(terms.application.sentence.one)} ${terms.application.sentence.one}, in order. Each ${terms.stage.sentence.one} counts as ${categories}.`,
     addLabel: `Add ${terms.stage.title.one}`,
     rule: `Keep at least one open ${terms.stage.sentence.one}.`,
     categoryLabel: "Category",
@@ -57,7 +57,7 @@ export const optionLists = {
 
   colors: {
     title: terms.color.title.many,
-    description: `The ${terms.color.sentence.many} ${terms.stage.sentence.many} can use.`,
+    description: `The ${terms.color.sentence.many} a ${terms.stage.sentence.one} can use.`,
     addLabel: `Add ${terms.color.title.one}`,
     loadError: common.loadError(terms.color.title.many),
     pickerLabel: terms.palette.title,
@@ -94,7 +94,7 @@ export const optionLists = {
     builtInLabel: `${terms.builtIn.title} ${terms.list.title.one}`,
     nameLabel: `${terms.list.title.one} Name`,
     // The sheet of a list of the user's own; a built-in list's sheet shows its hint.
-    description: `Renaming an ${terms.option.sentence.one} changes it on every ${terms.record.sentence.one}.`,
+    description: `Renaming ${article(terms.option.sentence.one)} ${terms.option.sentence.one} changes it on every ${terms.record.sentence.one}.`,
     deleteButton: `Delete ${terms.list.title.one}`,
     // The api's reason follows: “Sizes” is used by Size (Organizations).
     deleteError: `Couldn’t delete the ${terms.list.sentence.one}.`,
@@ -137,11 +137,11 @@ export const optionLists = {
 
   // The hints under the built-in lists' titles.
   hints: {
-    organizationKinds: `What an ${terms.organization.sentence.one} is, like an employer, an agency, or a course.`,
-    contactKinds: `Who a ${terms.contact.sentence.one} is, like a recruiter, a hiring manager, or a friend.`,
-    locations: `Where an ${terms.organization.sentence.one}, ${terms.contact.sentence.one}, or job is.`,
-    roles: `What a ${terms.contact.sentence.one} does at an ${terms.organization.sentence.one}, or the job an ${terms.application.sentence.one} is for.`,
-    hiringRoles: `What a ${terms.contact.sentence.one} does in an ${terms.application.sentence.one}.`,
+    organizationKinds: `What ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one} is, like an employer, an agency, or a course.`,
+    contactKinds: `Who ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} is, like a recruiter, a hiring manager, or a friend.`,
+    locations: `Where ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one}, ${terms.contact.sentence.one}, or job is.`,
+    roles: `What ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} does at ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one}, or the job ${article(terms.application.sentence.one)} ${terms.application.sentence.one} is for.`,
+    hiringRoles: `What ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} does in ${article(terms.application.sentence.one)} ${terms.application.sentence.one}.`,
   },
 
   fixed: {
@@ -157,14 +157,14 @@ export const optionLists = {
     },
     interactionKinds: {
       title: `${terms.interaction.title.one} Kinds`,
-      why: `What an ${terms.interaction.sentence.one} was. Follow-ups and stats count them by kind.`,
+      why: `What ${article(terms.interaction.sentence.one)} ${terms.interaction.sentence.one} was. Follow-ups and stats count them by kind.`,
       message: "Message",
       call: "Call",
       meeting: "Meeting",
     },
     interactionDirections: {
       title: `${terms.interaction.title.one} Directions`,
-      why: `Who started an ${terms.interaction.sentence.one}. A reply is an incoming message.`,
+      why: `Who started ${article(terms.interaction.sentence.one)} ${terms.interaction.sentence.one}. A reply is an incoming message.`,
       outgoing: "Outgoing",
       incoming: "Incoming",
     },
@@ -189,16 +189,16 @@ export const optionLists = {
     unknownExtra: (label: string, key: string) => `${label} has an unknown setting ${quote(key)}.`,
     extra: (label: string, error: string) => `${label}: ${error}`,
     notAList: `The ${terms.option.sentence.many} must be sent as a list.`,
-    invalidId: `An ${terms.option.sentence.one} in the ${terms.list.sentence.one} has an ID that isn’t valid.`,
+    invalidId: `${article(terms.option.sentence.one, { start: true })} ${terms.option.sentence.one} in the ${terms.list.sentence.one} has an ID that isn’t valid.`,
     sameOptionTwice: `The ${terms.list.sentence.one} has the same ${terms.option.sentence.one} twice.`,
-    keptAndDeleted: `An ${terms.option.sentence.one} can’t both stay and be deleted.`,
+    keptAndDeleted: `${article(terms.option.sentence.one, { start: true })} ${terms.option.sentence.one} can’t both stay and be deleted.`,
     replacedNotDeleted: `Only a deleted ${terms.option.sentence.one} can be replaced.`,
-    replacementNotKept: `A replacement must be an ${terms.option.sentence.one} that stays.`,
+    replacementNotKept: `A replacement must be ${article(terms.option.sentence.one)} ${terms.option.sentence.one} that stays.`,
     clearedNotDeleted: `Only a deleted ${terms.option.sentence.one} can be cleared.`,
-    replacedAndCleared: `An ${terms.option.sentence.one} is either replaced or cleared, not both.`,
+    replacedAndCleared: `${article(terms.option.sentence.one, { start: true })} ${terms.option.sentence.one} is either replaced or cleared, not both.`,
     duplicateName: (option: Noun, name: string) => `There are two ${option.sentence.many} named ${quote(name)}.`,
     nameTaken: (option: Noun, name: string) => `${article(option.sentence.one, { start: true })} ${option.sentence.one} named ${quote(name)} already exists.`,
-    listNotObject: `A ${terms.list.sentence.one} must be a set of named values.`,
+    listNotObject: `${article(terms.list.sentence.one, { start: true })} ${terms.list.sentence.one} must be a set of named values.`,
     unknownSetting: (key: string) => `Unknown ${terms.list.sentence.one} setting ${quote(key)}.`,
   },
 } as const;

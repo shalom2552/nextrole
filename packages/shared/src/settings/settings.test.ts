@@ -3,7 +3,7 @@ import { copy } from "../copy/index.js";
 import { defineSettings, parseSettingsPatch, settingDefinitions } from "./settings.js";
 
 const definitions = defineSettings({
-  quietDays: { kind: "integer", label: "Quiet after", unit: { one: "day", other: "days" }, min: 1, max: 90, default: 14 },
+  quietDays: { kind: "integer", label: "Quiet after", unit: { one: "day", many: "days" }, min: 1, max: 90, default: 14 },
   weekStartsMonday: { kind: "boolean", label: "Week starts on Monday", default: true },
   snapStep: {
     kind: "select",

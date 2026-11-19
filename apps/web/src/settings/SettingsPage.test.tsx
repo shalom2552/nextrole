@@ -200,7 +200,7 @@ test("merging quick Stage changes saves in minutes, with its help once", async (
   const box = (await screen.findByRole("textbox", { name: definition.label })) as HTMLTextAreaElement;
   await waitFor(() => expect(box.value).toBe("5"));
   expect(screen.getAllByText(definition.description as string)).toHaveLength(1);
-  expect(within(box.closest("[data-slot=field]") as HTMLElement).getByText(definition.unit?.other as string)).toBeDefined();
+  expect(within(box.closest("[data-slot=field]") as HTMLElement).getByText(definition.unit?.many as string)).toBeDefined();
   box.focus();
   fireEvent.change(box, { target: { value: "0" } });
   fireEvent.keyDown(box, { key: "Enter" });

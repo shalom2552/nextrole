@@ -75,7 +75,7 @@ export const records = {
     adding: "Adding…",
     addError: "Couldn’t add the entry.",
     deleteError: "Couldn’t delete the entry.",
-    onlyEntry: `${article(application.sentence.one, { start: true })} ${application.sentence.one} always has a ${stage.sentence.one}, so its only entry can’t be deleted.`,
+    onlyEntry: `${article(application.sentence.one, { start: true })} ${application.sentence.one} always has ${article(stage.sentence.one)} ${stage.sentence.one}, so its only entry can’t be deleted.`,
     currentStage: `This is the current ${stage.sentence.one}.`,
     futureError: (label: string) => `${label} can’t be in the future.`,
     notObjectError: "An entry must be a set of named values.",
@@ -87,7 +87,7 @@ export const records = {
     linkError: (name: string) => `Couldn’t add ${quote(name)}.`,
     removeError: (name: string) => `Couldn’t remove ${quote(name)}.`,
     // A list with its own name (Hiring Role) reads as that; the plain Role list reads with the side it belongs to.
-    roleLabel: (list: Noun, side: Noun) => (list === role ? `${side.title.one} ${role.title.one}` : list.title.one),
+    roleLabel: (list: Noun, side: Noun) => (list.title.one === role.title.one ? `${side.title.one} ${role.title.one}` : list.title.one),
     roleOptionError: (what: Noun) => `${what.title.one} must be one of its options.`,
     sideBothError: (label: string) => `${label} must be an existing or a new ${record.sentence.one}, not both.`,
     sideExistingError: (label: string) => `${label} must be an existing ${record.sentence.one}.`,

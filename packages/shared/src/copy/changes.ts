@@ -1,4 +1,4 @@
-import { capitalized, count, quote } from "./format.js";
+import { article, capitalized, count, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 const hows = { added: "added", deleted: "deleted", changed: "changed", edited: "edited", reordered: "reordered" } as const;
@@ -53,7 +53,7 @@ export const changes = {
     reasons: {
       laterChanges: "Later changes depend on it.",
       stillPointedAt: `Other ${terms.record.sentence.many} still point at it.`,
-      wouldDuplicate: `It would duplicate a ${terms.record.sentence.one} that exists now.`,
+      wouldDuplicate: `It would duplicate ${article(terms.record.sentence.one)} ${terms.record.sentence.one} that exists now.`,
       changedShape: `The ${terms.field.sentence.many} of these ${terms.record.sentence.many} have changed since.`,
       notKept: "What it changed is no longer kept.",
       changedAgain: "Something it changed was changed again since.",

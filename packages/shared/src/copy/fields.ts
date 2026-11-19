@@ -1,5 +1,5 @@
 import { common } from "./common.js";
-import { count, quote } from "./format.js";
+import { article, count, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 const { field, record, option, value, list } = terms;
@@ -43,17 +43,15 @@ export const fields = {
   // "List: Work Modes", "Relation: Organizations".
   kindWith: (kind: string, detail: string) => `${kind}: ${detail}`,
   yes: "Yes",
-  // The label of the stand-in field a stored value is checked against.
-  standInLabel: value.title.one,
 
   errors: {
-    mustBeObject: `A ${field.sentence.one} must be a set of named values.`,
-    recordMustBeObject: `A ${record.sentence.one} must be a set of named values.`,
+    mustBeObject: `${article(field.sentence.one, { start: true })} ${field.sentence.one} must be a set of named values.`,
+    recordMustBeObject: `${article(record.sentence.one, { start: true })} ${record.sentence.one} must be a set of named values.`,
     nameRequired: common.requiredError(settings.label),
     nameSubject: settings.label,
     nameTaken: common.nameTakenError(field),
-    pickType: `Choose a ${terms.fieldType.sentence.one}.`,
-    pickList: `Choose a ${list.sentence.one}.`,
+    pickType: `Choose ${article(terms.fieldType.sentence.one)} ${terms.fieldType.sentence.one}.`,
+    pickList: `Choose ${article(list.sentence.one)} ${list.sentence.one}.`,
     unknownSetting: (key: string) => `Unknown ${field.sentence.one} setting ${quote(key)}.`,
     unknownField: (key: string) => `Unknown ${field.sentence.one} ${quote(key)}.`,
     showInTableOnOff: `${settings.showInTable} must be on or off.`,
@@ -80,7 +78,7 @@ export const fields = {
     oneOption: (label: string) => `${label} must be one of its ${option.sentence.many}.`,
     optionList: (label: string) => `${label} must be a list of ${option.sentence.many}.`,
     optionTwice: (label: string) => `${label} has the same ${option.sentence.one} twice.`,
-    oneRecord: (label: string) => `${label} must be a ${record.sentence.one}.`,
+    oneRecord: (label: string) => `${label} must be ${article(record.sentence.one)} ${record.sentence.one}.`,
     recordList: (label: string) => `${label} must be a list of ${record.sentence.many}.`,
     recordTwice: (label: string) => `${label} has the same ${record.sentence.one} twice.`,
   },
@@ -120,14 +118,15 @@ export const fields = {
   sheet: {
     // A field's label is the user's text.
     changeTitle: (label: string) => `Change ${quote(label)}`,
-    filled: "filled",
+    // How many records have a value in the field: "4 filled".
+    filled: (n: number) => `${n} filled`,
     deleteButton: `${common.delete} ${field.title.one}`,
     fallbackTitle: field.title.one,
     builtInLabel: terms.builtIn.title,
     builtInField: `${terms.builtIn.title} ${field.title.one}`,
     // A custom field's sheet: `type` is the record type it belongs to.
     description: (type: Noun) => `Changes apply to every ${type.sentence.one}.`,
-    builtInDescription: `A ${terms.builtIn.sentence} ${field.sentence.one} can’t be changed or deleted.`,
+    builtInDescription: `${article(terms.builtIn.sentence, { start: true })} ${terms.builtIn.sentence} ${field.sentence.one} can’t be changed or deleted.`,
     gone: `This ${field.sentence.one} was deleted.`,
   },
 
