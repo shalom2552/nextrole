@@ -484,6 +484,29 @@ test("a typed value saves alone on Enter and shows itself, with no toast", async
   expect(box("Name").value).toBe("Acme Labs");
 });
 
+test("a save reads the custom fields again only when it wrote a custom value", async () => {
+  await openAcme();
+  const reads = { record: 0, fields: 0 };
+  const served = globalThis.fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+    if (!init?.method || init.method === "GET") {
+      if (url === `/api/entities/organizations/${acme.id}`) reads.record++;
+      if (url.startsWith("/api/custom-fields")) reads.fields++;
+    }
+    return served(url, init);
+  });
+
+  typeInto("Name", "Acme Labs");
+  fireEvent.keyDown(box("Name"), { key: "Enter" });
+  await waitFor(() => expect(reads.record).toBe(1));
+  expect(reads.fields).toBe(0);
+
+  typeInto("Website", "https://acme.io");
+  fireEvent.keyDown(box("Website"), { key: "Enter" });
+  await waitFor(() => expect(reads.record).toBe(2));
+  await waitFor(() => expect(reads.fields).toBe(1));
+});
+
 test("a value whose save went through stays shown as saved when the refetch after it fails", async () => {
   await openAcme();
   const status = within(screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement).getByRole("status");

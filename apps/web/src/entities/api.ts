@@ -1,4 +1,13 @@
-import { type BulkSet, type EntityRecord, type EntityReferences, type EntityType, type EntityValues, entityTitle, type Written } from "@nextrole/shared";
+import {
+  type BulkSet,
+  type EntityRecord,
+  type EntityReferences,
+  type EntityType,
+  type EntityValues,
+  entityTitle,
+  entityTypeOf,
+  type Written,
+} from "@nextrole/shared";
 import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
@@ -50,6 +59,13 @@ export const useEntityReadSincePageOpened = (type: EntityType, id: string) => us
 // each field's filled count, so they refetch too.
 export const entityWrites = [entitiesKey, customFieldsKey];
 
+// A custom field's filled count changes only with its values, and an update naming none writes no custom value. Read
+// from the registry: a resolved type lists the custom fields among its own.
+const updateWrites = (type: EntityType) => {
+  const builtIn = new Set<string>(entityTypeOf(type.slug)?.fields.map((field) => field.key));
+  return ({ values }: { values: EntityValues }) => (Object.keys(values).every((key) => builtIn.has(key)) ? [entitiesKey] : entityWrites);
+};
+
 // A record as written: the api answers a create or edit with the record as its GET reads it. Two edits of one record
 // may answer out of order, so an edit's answer gives only the values it `sent`; the rest stay as cached, where a
 // later edit's answer may already be.
@@ -88,7 +104,7 @@ export function useUpdateEntity(type: EntityType) {
       apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "PATCH", body: values }),
     toastLabel: () => null,
     cache: (queryClient, record, { values }) => cacheRecord(queryClient, type, record, values),
-    refetch: entityWrites,
+    refetch: updateWrites(type),
   });
 }
 
@@ -99,7 +115,7 @@ export function useBulkUpdateEntities(type: EntityType) {
     cache: (queryClient, records, { values }) => {
       for (const record of records) cacheRecord(queryClient, type, record, values);
     },
-    refetch: entityWrites,
+    refetch: updateWrites(type),
   });
 }
 

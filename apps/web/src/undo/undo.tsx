@@ -103,7 +103,7 @@ const resetFailedSince = (queryClient: QueryClient, since: number) =>
 // A write cancels the reads in flight under `refetch` before its answer goes in, an undo's refetch too, which puts back
 // what the undo took away. So after a write that did, its own refetch stands in for the undo's: a query on screen whose
 // refetch fails loads afresh.
-async function refetchAfterWrite(queryClient: QueryClient, refetch: readonly QueryKey[] | "all", overMove: boolean) {
+async function refetchAfterWrite(queryClient: QueryClient, refetch: Refetch, overMove: boolean) {
   const refetchedAt = Date.now();
   await (refetch === "all" ? queryClient.invalidateQueries() : Promise.all(refetch.map((queryKey) => queryClient.invalidateQueries({ queryKey }))));
   if (overMove) await resetFailedSince(queryClient, refetchedAt);
@@ -122,6 +122,8 @@ function useUndo() {
   });
 }
 
+type Refetch = readonly QueryKey[] | "all";
+
 interface UndoableMutationOptions<Data, Variables> {
   mutationFn: (variables: Variables) => Promise<Written<Data>>;
   // Puts the write's answer in the queries that hold what it wrote, before `refetch` runs. A refetch that fails keeps
@@ -131,7 +133,7 @@ interface UndoableMutationOptions<Data, Variables> {
   // What the write may have changed beyond its answer (prefixes of query keys), refetched once the answer is in. The
   // refetch also replaces an answer that arrived after an undo of it. Covers every key `cache` writes, as reads under
   // it are cancelled before the answer goes in.
-  refetch: readonly QueryKey[] | "all";
+  refetch: Refetch | ((variables: Variables) => Refetch);
   // Runs between the two.
   onSuccess?: (data: Data) => unknown;
   undoable?: boolean | ((variables: Variables) => boolean);
@@ -158,10 +160,9 @@ export function useUndoableMutation<Data, Variables>({
     mutationFn,
     onSuccess: async ({ data, change }, variables) => {
       const overMove = (moving.get(queryClient) ?? 0) > 0;
+      const keys = typeof refetch === "function" ? refetch(variables) : refetch;
       // A read sent before the write and answered after it would put back what the answer replaced.
-      await (refetch === "all"
-        ? queryClient.cancelQueries()
-        : Promise.all(refetch.map((queryKey) => queryClient.cancelQueries({ queryKey }))));
+      await (keys === "all" ? queryClient.cancelQueries() : Promise.all(keys.map((queryKey) => queryClient.cancelQueries({ queryKey }))));
       cache(queryClient, data, variables);
       const named = toastLabel?.(variables, data);
       if (change && named !== null) {
@@ -192,7 +193,7 @@ export function useUndoableMutation<Data, Variables>({
       await onSuccess?.(data);
       // Not awaited: with the answer in, the write is done, and leaving (which waits for saves) or the next save need
       // not wait for the refetch and its retries.
-      void refetchAfterWrite(queryClient, refetch, overMove);
+      void refetchAfterWrite(queryClient, keys, overMove);
     },
     onError: errorToast === undefined ? undefined : (error) => showErrorToast(error, errorToast),
   });
