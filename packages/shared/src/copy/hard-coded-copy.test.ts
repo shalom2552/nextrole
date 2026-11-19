@@ -1,8 +1,7 @@
 // Every string a user sees or hears lives in this folder. This test finds text written anywhere else: user-facing
 // literals in source, test files that type out catalog text, and catalog text that breaks a mechanical style rule.
 //
-// Each check reports until it is strict. `strict` below is the switch: `true` makes the whole check fail on any hit, a
-// list of path prefixes makes only those folders or files fail, so a batch that moved its folders can prove them clean.
+// Each check fails on any hit, naming each one, except a text in `allowed` below.
 //
 // What it cannot see: words built from code-looking fragments ("on", "field" joined into a sentence), text from data
 // (option, starter and saved view names already stored), text from browsers and libraries, SQL seeds, Intl output, a
@@ -10,13 +9,6 @@
 import { parse } from "@babel/parser";
 import { describe, expect, test } from "vitest";
 import { copy } from "./index.js";
-
-// Prefixes are paths from the repo root, such as "apps/web/src/lists/" or "packages/shared/src/bulk.ts".
-const strict: Record<"hardCoded" | "testLiterals" | "catalogStyle", boolean | string[]> = {
-  hardCoded: true,
-  testLiterals: true,
-  catalogStyle: true,
-};
 
 // Text that stays typed out, in source or a test, each with its reason.
 const allowed: { file: string; text: string; why: string }[] = [
@@ -471,7 +463,6 @@ const allFiles = roots.flatMap((dir) =>
     .filter((name) => /\.tsx?$/.test(name))
     .map((name) => `${dir}/${name}`),
 );
-const isStrict = (setting: boolean | string[], file: string) => setting === true || (Array.isArray(setting) && setting.some((prefix) => file.startsWith(prefix)));
 
 // Each fixed catalog string with the first key that holds it, to name in a failure.
 function catalogKeys(): Map<string, string> {
@@ -486,18 +477,16 @@ function catalogKeys(): Map<string, string> {
   return out;
 }
 
-// Report mode prints a count; a strict check fails with each of its hits once, at most 40 of them.
-function judge(check: keyof typeof strict, title: string, hits: Hit[]) {
-  const failing = hits.filter((hit) => isStrict(strict[check], hit.file));
-  if (hits.length > failing.length) console.log(`${title}: ${hits.length - failing.length} (report only)`);
-  if (failing.length === 0) return;
+// Fails with each hit once, at most 40 of them.
+function judge(title: string, hits: Hit[]) {
+  if (hits.length === 0) return;
   const keys = catalogKeys();
-  const lines = failing.slice(0, 40).map((hit) => {
+  const lines = hits.slice(0, 40).map((hit) => {
     const key = keys.get(hit.text);
     return `${hit.file}:${hit.line}  ${JSON.stringify(hit.text)}  -> ${key ?? (hit.kind === "test" ? "use the key" : `move to the catalog (${hit.kind})`)}`;
   });
-  if (failing.length > 40) lines.push(`and ${failing.length - 40} more`);
-  throw new Error(`${title}: ${failing.length}\n${lines.join("\n")}`);
+  if (hits.length > 40) lines.push(`and ${hits.length - 40} more`);
+  throw new Error(`${title}: ${hits.length}\n${lines.join("\n")}`);
 }
 
 describe("the scan finds", () => {
@@ -558,30 +547,25 @@ describe("text lives in the catalog", () => {
     const hits = files
       .flatMap((file) => scan(file, read(file)))
       .filter((hit) => !isAllowed(hit));
-    judge("hardCoded", "Text outside the catalog", hits);
+    judge("Text outside the catalog", hits);
   });
 
   test("no test types out catalog text", { timeout: 60_000 }, () => {
     const catalog = fixedCopy();
     const hits = allFiles.filter((file) => /\.test\.tsx?$/.test(file) && !skipDir.test(file)).flatMap((file) => testLiterals(file, read(file), catalog))
       .filter((hit) => !isAllowed(hit));
-    judge("testLiterals", "Tests that type out catalog text (use the key)", hits);
+    judge("Tests that type out catalog text (use the key)", hits);
   });
 
   test("the catalog keeps the mechanical style rules", () => {
     const files = allFiles.filter((file) => file.startsWith(catalogDir) && !notSource.test(file));
-    judge("catalogStyle", "Catalog text that breaks a style rule", files.flatMap((file) => catalogStyle(file, read(file))));
+    judge("Catalog text that breaks a style rule", files.flatMap((file) => catalogStyle(file, read(file))));
   });
 
   test("the page title and the installed app's name are the catalog's app name", () => {
-    const appName = (copy.app as { appName?: unknown }).appName;
+    const { appName } = copy.app;
     const title = /<title>([^<]*)<\/title>/.exec(read("apps/web/index.html"))?.[1];
     const manifest = manifestNames(read("apps/web/vite.config.ts"));
-    if (typeof appName !== "string") {
-      console.log("No copy.app.appName yet: the page title and manifest name are not checked.");
-      expect(strict.hardCoded).not.toBe(true);
-      return;
-    }
     expect({ title, ...manifest }).toEqual({ title: appName, name: appName, short_name: appName });
   });
 });
