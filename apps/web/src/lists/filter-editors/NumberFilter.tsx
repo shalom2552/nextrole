@@ -1,4 +1,4 @@
-import { type FilterOf, type NumberFilterOp, numberFilterOps } from "@nextrole/shared";
+import { type FilterOf, type NumberFilterOp, numberFilterOps, copy } from "@nextrole/shared";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { inputName, nativeInput } from "../../components/native-input";
@@ -6,7 +6,7 @@ import { Comparison, type ComparisonInputProps } from "./Comparison";
 import { applyDraft, type ComparisonDraft, draftErrors, type FilterEditorProps, type FilterUi, notReadMessage, readDraft } from "./filter-change";
 
 // Short words, so all four fit side by side on a 360-wide phone.
-const opLabels: Record<NumberFilterOp, string> = { lt: "Under", gt: "Over", eq: "Equals", between: "Between" };
+const opLabels: Record<NumberFilterOp, string> = { lt: copy.lists.filter.ops.lt, gt: copy.lists.filter.ops.gt, eq: copy.lists.filter.ops.eq, between: copy.lists.filter.ops.between };
 
 const ops = numberFilterOps.map((value) => ({ value, label: opLabels[value] }));
 
@@ -41,7 +41,7 @@ function NumberInput({ id, name, label, value, touch, invalid, describedBy, onCh
       name={name}
       {...nativeInput.decimal}
       aria-label={label}
-      placeholder="Number"
+      placeholder={copy.lists.filter.number}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       value={value}
@@ -89,11 +89,11 @@ function NumberFilter({ field, filter, touch, onChange }: FilterEditorProps<"num
 const numberText = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 20 });
 
 function condition(filter: FilterOf<"number">): string {
-  if (filter.op !== "between") return filter.op === "eq" ? numberText(filter.value) : `${filter.op === "lt" ? "under" : "over"} ${numberText(filter.value)}`;
-  if (filter.from === null) return `at most ${numberText(filter.to)}`;
-  if (filter.to === null) return `at least ${numberText(filter.from)}`;
+  if (filter.op !== "between") return filter.op === "eq" ? numberText(filter.value) : (filter.op === "lt" ? copy.lists.filter.under : copy.lists.filter.over)(numberText(filter.value));
+  if (filter.from === null) return copy.lists.filter.atMost(numberText(filter.to));
+  if (filter.to === null) return copy.lists.filter.atLeast(numberText(filter.from));
   const [low, high] = filter.from <= filter.to ? [filter.from, filter.to] : [filter.to, filter.from];
-  return `${numberText(low)} to ${numberText(high)}`;
+  return copy.lists.filter.range(numberText(low), numberText(high));
 }
 
 export const numberFilter: FilterUi<"number"> = { condition, Editor: NumberFilter };

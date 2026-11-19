@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import type { EntityType, SavedView, SavedViewDraft, SavedViewPatch, Written } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { dropRow, putRow } from "../api/cache";
@@ -44,7 +45,7 @@ export function useDeleteView(type: EntityType) {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<SavedView>>(`/api/views/${id}`, { method: "DELETE" }),
     undoable: true,
-    errorToast: "Couldn't delete view.",
+    errorToast: copy.lists.views.deleteError,
     cache: (queryClient, view) => dropRow(queryClient, typeKey(type), view.id),
     refetch: [typeKey(type)],
   });

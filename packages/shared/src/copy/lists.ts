@@ -1,1 +1,148 @@
-export const lists = {} as const;
+import { common } from "./common.js";
+import { count, quote } from "./format.js";
+import { type Noun, terms } from "./terms.js";
+
+const { field, column, view, record, option } = terms;
+
+export const lists = {
+  // The search box of the Display panel, the Filter menu and the bulk Set field menu.
+  searchFields: `Search ${field.sentence.many}`,
+
+  toolbar: {
+    new: "New",
+  },
+
+  search: {
+    label: common.search,
+    placeholder: common.search,
+    clear: "Clear search",
+    clearTooltip: "Clear",
+  },
+
+  empty: {
+    noMatches: common.noMatches,
+    // `what` is what hides the rows, as `hiding` words it.
+    noMatchesBody: (plural: string, what: string) => `No ${plural} match the ${what}.`,
+    clear: (what: string) => `Clear ${what}`,
+    hiding: { both: "search and filters", filters: "filters", search: "search" },
+    none: (plural: string) => `No ${plural} yet`,
+    noneBody: (plural: string) => `${plural} you add show up here.`,
+  },
+
+  display: {
+    title: "Display",
+    tooltip: "Display",
+    sort: "Sort",
+    group: "Group",
+    sortBy: "Sort by",
+    groupBy: "Group by",
+    sortedBy: (label: string) => `Sort by ${label}`,
+    groupedBy: (label: string) => `Group by ${label}`,
+    sortChanged: (label: string, descending: boolean) => `sorted by ${label}${descending ? " descending" : ""}`,
+    groupChanged: (label: string) => `grouped by ${label}`,
+    noGrouping: "No grouping",
+  },
+
+  columns: {
+    title: column.title.many,
+    reset: `Reset ${column.sentence.many}`,
+    shown: (shown: number, all: number) => `${shown} of ${all} ${column.sentence.many} shown`,
+  },
+
+  filter: {
+    title: "Filter",
+    filters: "Filters",
+    filterBy: "Filter by",
+    active: (title: string, n: number) => `${title}, ${n} active`,
+    remove: "Remove filter",
+    removeChip: (label: string) => `Remove ${label} filter`,
+    noFields: `No ${field.sentence.many} to filter by`,
+    searchOptions: (label: string) => `Search ${label}`,
+    noOptions: `No ${option.sentence.many} yet`,
+    chosen: (n: number) => `${n} chosen`,
+    checked: "Checked",
+    notChecked: "Not checked",
+    checkedCondition: "checked",
+    notCheckedCondition: "not checked",
+    condition: "Condition",
+    from: "From",
+    to: "To",
+    number: "Number",
+    ops: { before: "Before", after: "After", between: "Between", lt: "Under", gt: "Over", eq: "Equals" },
+    before: (day: string) => `before ${day}`,
+    after: (day: string) => `after ${day}`,
+    onOrBefore: (day: string) => `on or before ${day}`,
+    onOrAfter: (day: string) => `on or after ${day}`,
+    under: (n: string) => `under ${n}`,
+    over: (n: string) => `over ${n}`,
+    atMost: (n: string) => `at most ${n}`,
+    atLeast: (n: string) => `at least ${n}`,
+    range: (low: string, high: string) => `${low} to ${high}`,
+    salaryHint: "Per year: a monthly salary counts 12 times.",
+  },
+
+  views: {
+    all: "All",
+    tabs: view.title.many,
+    new: `New ${view.sentence.one}`,
+    options: `${view.title.one} options`,
+    opensOptions: `Opens ${view.sentence.one} options`,
+    unsaved: "Unsaved changes",
+    name: "Name",
+    defaultName: (n: number) => `${view.title.one} ${n}`,
+    saveAsNew: `Save as new ${view.sentence.one}`,
+    delete: `Delete ${view.sentence.one}`,
+    saveAs: `Save as ${view.sentence.one}`,
+    save: common.save,
+    saveChanges: "Save changes",
+    reset: "Reset",
+    resetChanges: "Reset changes",
+    loadError: common.loadError(view.sentence.many),
+    renameError: `Couldn't rename ${view.sentence.one}.`,
+    saveError: `Couldn't save ${view.sentence.one}.`,
+    saveNamedError: (name: string) => `Couldn't save ${view.sentence.one} ${quote(name)}.`,
+    deleteError: `Couldn't delete ${view.sentence.one}.`,
+    gone: `This ${view.sentence.one} was deleted.`,
+    nameTakenAtField: (taken: string) => `${taken} Choose another name.`,
+    mustBeObject: `A ${view.sentence.one} must be an object.`,
+    unknownSetting: (name: string) => `Unknown setting: ${name}.`,
+  },
+
+  bulk: {
+    selected: (n: number) => `${n} selected`,
+    selectAll: "Select all",
+    clearSelection: "Clear selection",
+    atMost: (limit: number) => `${limit} at most`,
+    moveToStage: `Move to ${terms.stage.sentence.one}`,
+    setField: `Set ${field.sentence.one}`,
+    delete: common.delete,
+    deleteTitleOne: (name: string) => `Delete ${quote(name)}?`,
+    deleteTitleMany: (n: number, thing: Noun) => `Delete ${count(n, thing.sentence)}?`,
+    deleteButtonMany: (n: number) => `Delete ${n}`,
+    deleteError: "Couldn't delete them.",
+    changeError: "Couldn't change them.",
+    idsError: `ids must be a list of ${record.sentence.one} ids.`,
+    limitError: (limit: number) => `Select 1 to ${limit} ${record.sentence.many}.`,
+  },
+
+  state: {
+    updated: "Updated",
+    searchLabel: common.search,
+    tooManyColumns: (n: string) => `A list can have at most ${n} ${column.sentence.many}.`,
+    tooManyFilters: (n: string) => `A list can have at most ${n} filters.`,
+    columnsError: `${column.title.many} must be a list of ${field.sentence.many} or empty.`,
+    columnOnce: `Each ${column.sentence.one} can be listed once.`,
+    searchError: "Search must be text.",
+    filtersError: "Filters must be a list of filters.",
+    filterError: `Each filter must name a ${field.sentence.one} and hold a complete value.`,
+    filterOnce: `Only one filter per ${field.sentence.one}.`,
+    sortError: `Sort must name a ${field.sentence.one}.`,
+    sortDirectionError: "Sort direction must be asc or desc.",
+    sortShapeError: `Sort holds only a ${field.sentence.one} and a direction.`,
+    groupError: `Group must name a ${field.sentence.one} or be empty.`,
+    viewTypeError: `${view.title.one} type must be one of the known types.`,
+    mustBeObject: "A list state must be an object.",
+    unknownSetting: (name: string) => `Unknown list setting: ${name}.`,
+    noValue: (label: string) => `No ${label}`,
+  },
+} as const;

@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { type ComponentType, useId, useState } from "react";
 import { Label } from "@/components/ui/label";
 import { ErrorText } from "../../components/ErrorText";
@@ -79,15 +80,15 @@ export function Comparison<Op extends string>({ ops, range, upper, draft, errors
 
   return (
     <div className="flex flex-col gap-icon-label px-picker-item-x py-picker-item-y">
-      <SegmentedControl label="Condition" options={ops} value={draft.op} onChange={choose} className="flex w-full shrink-0 *:flex-auto" />
+      <SegmentedControl label={copy.lists.filter.condition} options={ops} value={draft.op} onChange={choose} className="flex w-full shrink-0 *:flex-auto" />
       {draft.op === range ? (
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-icon-label gap-y-rows">
           <Label htmlFor={`${id}-from`} className={label}>
-            From
+            {copy.lists.filter.from}
           </Label>
           {box("first", `${id}-from`, `${name}-from`)}
           <Label htmlFor={`${id}-to`} className={label}>
-            To
+            {copy.lists.filter.to}
           </Label>
           {box("second", `${id}-to`, `${name}-to`)}
         </div>
