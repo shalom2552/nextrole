@@ -88,7 +88,7 @@ beforeEach(async () => {
 });
 
 test("an unused option has no usages", async () => {
-  expect(await usages.count(db, modes, remote)).toBe(0);
+  expect(await usages.count(db, modes, [remote])).toBe(0);
 });
 
 test("every row of every column pointing at the option counts", async () => {
@@ -102,8 +102,8 @@ test("every row of every column pointing at the option counts", async () => {
   if (!job) throw new Error("no job");
   await db.insert(jobModes).values({ jobId: job.id, modeId: remote });
 
-  expect(await usages.count(db, modes, remote)).toBe(3);
-  expect(await usages.count(db, modes, hybrid)).toBe(1);
+  expect(await usages.count(db, modes, [remote])).toBe(3);
+  expect(await usages.count(db, modes, [hybrid])).toBe(1);
 });
 
 test("moving points every column at the replacement", async () => {
@@ -118,7 +118,7 @@ test("moving points every column at the replacement", async () => {
     { title: "A", modeId: office, fallbackModeId: office },
     { title: "B", modeId: hybrid, fallbackModeId: office },
   ]);
-  expect(await usages.count(db, modes, remote)).toBe(0);
+  expect(await usages.count(db, modes, [remote])).toBe(0);
 });
 
 test("a record holding both options keeps one link after the move", async () => {
@@ -153,7 +153,7 @@ test("columns pointing at other tables are left alone", async () => {
   if (!other) throw new Error("no row");
   await db.insert(jobs).values({ title: "A", otherId: other.id });
 
-  expect(await usages.count(db, modes, other.id)).toBe(0);
+  expect(await usages.count(db, modes, [other.id])).toBe(0);
 });
 
 test("a list is clearable only when every column pointing at it may be empty", async () => {
@@ -187,12 +187,12 @@ test("rows that belong to a record count as that record, once, whether or not it
     { jobId: past.id, modeId: office },
   ]);
 
-  expect(await owned.count(db, modes, remote)).toBe(2);
-  expect(await owned.count(db, modes, office)).toBe(1);
+  expect(await owned.count(db, modes, [remote])).toBe(2);
+  expect(await owned.count(db, modes, [office])).toBe(1);
 
   await owned.move(db, modes, remote, hybrid);
 
-  expect(await owned.count(db, modes, remote)).toBe(0);
-  expect(await owned.count(db, modes, hybrid)).toBe(2);
+  expect(await owned.count(db, modes, [remote])).toBe(0);
+  expect(await owned.count(db, modes, [hybrid])).toBe(2);
   expect(await db.select().from(jobSteps).where(eq(jobSteps.modeId, hybrid))).toHaveLength(4);
 });

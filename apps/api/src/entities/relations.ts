@@ -5,7 +5,7 @@ import { readDefinitions } from "../custom-fields/store.js";
 import { customFieldDefinitions } from "../custom-fields/table.js";
 import { holds, stripped } from "../custom-fields/values-sql.js";
 import { inIdOrder } from "../db/lock-order.js";
-import { staying } from "../db/references.js";
+import { anyOf, staying } from "../db/references.js";
 import type { JournalReader, JournalTx, NamedRows } from "../journal/journal.js";
 import { type EntityRegistration, recordsTable, registrationOf, relatedRecords } from "./registration.js";
 
@@ -20,9 +20,10 @@ export interface Relations {
   hold: (tx: JournalTx, target: EntitySlug, ids: readonly string[]) => Promise<boolean>;
   // Locks the definitions; call it before deleting a record of the type.
   pointingAt: (tx: JournalTx, target: EntitySlug) => Promise<RelationField[]>;
-  count: (db: JournalReader, target: EntitySlug, id: string, going?: readonly PgColumn[]) => Promise<number>;
+  // Records holding any of `ids`, records of the set itself left out.
+  count: (db: JournalReader, target: EntitySlug, ids: readonly string[], going?: readonly PgColumn[]) => Promise<number>;
   holding: (db: JournalReader, target: string, id: string) => Promise<{ type: EntitySlug; id: string; field: string }[]>;
-  strip: (tx: JournalTx, fields: readonly RelationField[], id: string) => Promise<void>;
+  strip: (tx: JournalTx, fields: readonly RelationField[], ids: readonly string[]) => Promise<void>;
   // The records a journaled row's relation values name, for undo to hold.
   named: NamedRows;
 }
@@ -32,14 +33,14 @@ const definitionsTable = getTableConfig(customFieldDefinitions).name;
 export function createRelations(entities: readonly EntityRegistration[]): Relations {
   const registration = (slug: string) => registrationOf(entities, slug);
 
-  // Per relation field pointing at the type, the rows of its records holding the id, the record itself left out.
-  async function holders(db: JournalReader, target: string, id: string, select: SQL, going: readonly PgColumn[] = []) {
+  // Per relation field pointing at the type, the rows of its records holding any of the ids, those records left out.
+  async function holders(db: JournalReader, target: string, ids: readonly string[], select: SQL, going: readonly PgColumn[] = []) {
     const fields = (await readDefinitions(db)).filter((field): field is RelationField => field.kind === "relation" && field.target === target);
     const found: { type: EntitySlug; field: RelationField; rows: unknown[] }[] = [];
     for (const field of fields) {
       const owner = registration(field.entityType);
       const rows = await db.execute(
-        sql`SELECT ${select} FROM ${recordsTable(owner)} WHERE id <> ${id} AND ${holds(field.id, id)}${staying(going, getTableConfig(owner.table).name, id)}`,
+        sql`SELECT ${select} FROM ${recordsTable(owner)} WHERE id NOT IN ${anyOf(ids)} AND ${holds(field.id, ids)}${staying(going, getTableConfig(owner.table).name, ids)}`,
       );
       found.push({ type: field.entityType, field, rows: rows.rows });
     }
@@ -68,13 +69,13 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
       return definitions.filter((field): field is RelationField => field.kind === "relation" && field.target === target);
     },
 
-    async count(db, target, id, going = []) {
-      const found = await holders(db, target, id, sql`count(*)::int AS n`, going);
+    async count(db, target, ids, going = []) {
+      const found = await holders(db, target, ids, sql`count(*)::int AS n`, going);
       return found.reduce((total, { rows }) => total + Number((rows[0] as { n: number }).n), 0);
     },
 
     async holding(db, target, id) {
-      const found = await holders(db, target, id, sql`id`);
+      const found = await holders(db, target, [id], sql`id`);
       return found.flatMap(({ type, field, rows }) => (rows as { id: string }[]).map((row) => ({ type, id: row.id, field: field.label })));
     },
 
@@ -101,10 +102,11 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
       });
     },
 
-    async strip(tx, fields, id) {
+    async strip(tx, fields, ids) {
+      if (ids.length === 0) return;
       for (const field of fields) {
         const records = recordsTable(registration(field.entityType));
-        await tx.execute(sql`UPDATE ${records} SET custom = ${stripped(field.id, id)} WHERE ${inIdOrder(records, holds(field.id, id))}`);
+        await tx.execute(sql`UPDATE ${records} SET custom = ${stripped(field.id, ids)} WHERE ${inIdOrder(records, holds(field.id, ids))}`);
       }
     },
   };

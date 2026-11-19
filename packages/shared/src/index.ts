@@ -1,4 +1,5 @@
 export * from "./mentions.js";
+export * from "./bulk.js";
 export * from "./entities/applications.js";
 export * from "./entities/contacts.js";
 export * from "./entities/organizations.js";

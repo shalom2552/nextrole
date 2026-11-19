@@ -26,6 +26,7 @@ import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import { merged } from "../custom-fields/values-sql.js";
 import type { References } from "../db/references.js";
+import { inIdOrder } from "../db/lock-order.js";
 import { updateChanged } from "../db/update.js";
 import { Refusal } from "../errors.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
@@ -71,14 +72,15 @@ export interface EntityStore {
   resolve: (db: JournalReader) => Promise<ResolvedEntityType>;
   list: (db: JournalDb) => Promise<EntityRecord[]>;
   get: (db: JournalReader, id: string) => Promise<EntityRecord | undefined>;
-  getMany: (db: JournalDb, ids: readonly string[]) => Promise<EntityRecord[]>;
+  getMany: (db: JournalReader, ids: readonly string[]) => Promise<EntityRecord[]>;
   // As relation values name them, by id, without reading the whole records; a missing id is left out.
   related: (db: JournalReader, ids: readonly string[]) => Promise<Map<string, RelatedRecord>>;
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
-  remove: (tx: JournalTx, id: string) => Promise<void>;
-  // What deleting it does to other records; its own option links are part of it and do not count.
-  references: (db: JournalDb, id: string) => Promise<EntityReferences>;
+  // Deletes those of the records that exist; answers their ids.
+  remove: (tx: JournalTx, ids: readonly string[]) => Promise<string[]>;
+  // What deleting them does to other records; their own option links, and records of the set, do not count.
+  references: (db: JournalDb, ids: readonly string[]) => Promise<EntityReferences>;
   // The values with `related` naming the records their relation values point at, for a label written before the write.
   describe: (db: JournalReader, values: EntityValues) => Promise<Pick<EntityRecord, "values" | "related">>;
   oneLine: (db: JournalReader, record: Pick<EntityRecord, "values" | "related">) => Promise<string>;
@@ -393,7 +395,8 @@ export function createEntityStore(
       return record;
     },
 
-    async remove(tx, id) {
+    async remove(tx, ids) {
+      if (ids.length === 0) return [];
       const pointing = await relations.pointingAt(tx, type.slug as EntitySlug);
       const dependentPointing = [];
       for (const dependent of dependents) dependentPointing.push(await relations.pointingAt(tx, dependent.registration.type.slug as EntitySlug));
@@ -401,28 +404,33 @@ export function createEntityStore(
       if ([pointing, ...dependentPointing].some((fields) => fields.length > 0)) {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('relation_strip'))`);
       }
-      // Its own row first, as the delete would take it, so no record joins its dependents before they are read.
-      if (dependents.length > 0) await tx.select({ id: table.id }).from(table).where(eq(table.id, id)).for("update");
-      const going: { id: string; pointing: (typeof pointing)[number][] }[] = [];
-      for (const [index, { registration: dependent, column }] of dependents.entries()) {
-        const rows = await tx.select({ id: dependent.table.id }).from(dependent.table).where(eq(column, id)).orderBy(asc(dependent.table.id));
-        for (const row of rows) going.push({ id: row.id as string, pointing: dependentPointing[index] ?? [] });
+      // Its own rows first, in id order, as the delete would take them, so no record joins their dependents before
+      // they are read.
+      const held = (await tx.select({ id: table.id }).from(table).where(inArray(table.id, [...ids])).orderBy(asc(table.id)).for("update")).map(
+        (row) => row.id as string,
+      );
+      if (held.length === 0) return [];
+      const going: string[][] = [];
+      for (const { registration: dependent, column } of dependents) {
+        const rows = await tx.select({ id: dependent.table.id }).from(dependent.table).where(inArray(column, held)).orderBy(asc(dependent.table.id));
+        going.push(rows.map((row) => row.id as string));
       }
-      // The row (and the dependents its delete takes with it) before their mention rows, as a notes save takes them.
-      await tx.delete(table).where(eq(table.id, id));
-      await tx.delete(mentions).where(inArray(mentions.fromId, [id, ...going.map((record) => record.id)]));
-      await relations.strip(tx, pointing, id);
-      for (const record of going) await relations.strip(tx, record.pointing, record.id);
+      // The rows (and the dependents their delete takes with them) before their mention rows, as a notes save takes them.
+      await tx.delete(table).where(inArray(table.id, held));
+      await tx.delete(mentions).where(inIdOrder(mentions, inArray(mentions.fromId, [...held, ...going.flat()]), "update"));
+      await relations.strip(tx, pointing, held);
+      for (const [index, fields] of dependentPointing.entries()) await relations.strip(tx, fields, going[index] ?? []);
+      return held;
     },
 
-    async references(db, id) {
+    async references(db, ids) {
       const deleted: EntityReferences["deleted"] = [];
       for (const { registration: dependent, column } of dependents) {
-        const [row] = await db.select({ count: count() }).from(dependent.table).where(eq(column, id));
+        const [row] = await db.select({ count: count() }).from(dependent.table).where(inArray(column, [...ids]));
         if (row && row.count > 0) deleted.push({ type: dependent.type.slug as EntitySlug, count: row.count });
       }
       const going = dependents.map((dependent) => dependent.column);
-      return { removedFrom: (await references.count(db, table, id)) + (await relations.count(db, type.slug as EntitySlug, id, going)), deleted };
+      return { removedFrom: (await references.count(db, table, ids)) + (await relations.count(db, type.slug as EntitySlug, ids, going)), deleted };
     },
 
     async describe(db, values) {

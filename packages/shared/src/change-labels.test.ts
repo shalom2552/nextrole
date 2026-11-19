@@ -51,6 +51,12 @@ test("each label names its thing in quotes and says what happened", () => {
   expect(changeLabel.linkChanged("role", "Amit Levi", "Acme")).toMatch(/^Role of “Amit Levi” .*“Acme”/);
 });
 
+test("a bulk change names the value, how many records, and the new value", () => {
+  expect(changeLabel.changedCount({ text: "Stage", user: false }, 3, "applications", "Screening")).toMatch(/^Stage of 3 applications .*“Screening”$/);
+  expect(changeLabel.changedCount({ text: "Work mode", user: true }, 3, "applications", null)).toMatch(/^“Work mode” of 3 applications .*cleared$/);
+  expect(changeLabel.editedCount(3, "applications")).toMatch(/^3 applications .*edited$/);
+});
+
 test("a field's setting is named with its new value in the user's words", () => {
   const base = { id: "f", entityType: "organizations", label: "Score", position: 0, showInTable: false } as const;
   const noList = () => undefined;

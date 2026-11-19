@@ -23,8 +23,16 @@ export const isFilled = (fieldId: string, known?: SQL): SQL =>
 
 export const storedValue = (fieldId: string): SQL => sql`custom -> ${key(fieldId)}`;
 
-// Whether the value holds `id`, alone or among several: `?` matches a string as it does an array element.
-export const holds = (fieldId: string, id: string): SQL => sql`custom -> ${key(fieldId)} ? ${id}::text`;
+const texts = (ids: readonly string[]): SQL =>
+  sql`ARRAY[${sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `,
+  )}]::text[]`;
+
+// Whether the value holds `id`, or any of `ids`, alone or among several: `?` and `?|` match a string as they do an
+// array element.
+export const holds = (fieldId: string, id: string | readonly string[]): SQL =>
+  typeof id === "string" ? sql`custom -> ${key(fieldId)} ? ${id}::text` : sql`custom -> ${key(fieldId)} ?| ${texts(id)}`;
 
 export const without = (fieldId: string): SQL => sql`custom - ${key(fieldId)}`;
 
@@ -35,9 +43,10 @@ export const withValue = (fieldId: string, value: unknown): SQL =>
 // value of the other shape, and the array forms fail on a lone id. CASE, unlike AND, tests its branches in order.
 const isArray = (fieldId: string): SQL => sql`jsonb_typeof(custom -> ${key(fieldId)}) = 'array'`;
 
-// The value without `id`, on a row whose value holds it; a value left empty goes, since an empty value is no key.
-export function stripped(fieldId: string, id: string): SQL {
-  const rest = sql`(custom -> ${key(fieldId)}) - ${id}::text`;
+// The value without `id` (or any of `ids`), on a row whose value holds it; a value left empty goes, since an empty
+// value is no key.
+export function stripped(fieldId: string, id: string | readonly string[]): SQL {
+  const rest = sql`(custom -> ${key(fieldId)}) - ${typeof id === "string" ? sql`${id}::text` : texts(id)}`;
   return sql`CASE WHEN NOT ${isArray(fieldId)} THEN ${without(fieldId)} WHEN ${rest} = '[]'::jsonb THEN ${without(fieldId)} ELSE jsonb_set(custom, ARRAY[${key(fieldId)}], ${rest}) END`;
 }
 

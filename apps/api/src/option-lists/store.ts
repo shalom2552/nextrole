@@ -163,8 +163,8 @@ export function createOptionListStore(
 
   async function usersOf(db: JournalReader, optionId: string): Promise<OptionUsers> {
     return {
-      records: (await references.count(db, table, optionId, (name) => !isLink(name))) + (await countCustom(db, optionId)),
-      links: await references.count(db, table, optionId, isLink),
+      records: (await references.count(db, table, [optionId], (name) => !isLink(name))) + (await countCustom(db, optionId)),
+      links: await references.count(db, table, [optionId], isLink),
     };
   }
 

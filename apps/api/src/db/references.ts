@@ -6,8 +6,8 @@ import type { JournalDb } from "../journal/journal.js";
 type Executor = Pick<JournalDb, "execute">;
 
 export interface References {
-  // `of` judges an owned row by its record's table, as the row counts as that record.
-  count: (db: Executor, table: PgTable, id: string, of?: (table: string) => boolean) => Promise<number>;
+  // Rows pointing at any of `ids`. `of` judges an owned row by its record's table, as the row counts as that record.
+  count: (db: Executor, table: PgTable, ids: readonly string[], of?: (table: string) => boolean) => Promise<number>;
   // Points every reference at `to`. A record that already holds `to` where a unique key forbids two
   // links loses its link to `from` instead.
   move: (db: Executor, table: PgTable, from: string, to: string) => Promise<void>;
@@ -76,20 +76,29 @@ function referencesTo(tables: readonly PgTable[], target: PgTable, ignore: Reado
   return [...found.filter((reference) => !reference.owner), ...found.filter((reference) => reference.owner)];
 }
 
-// A row of `table` whose `going` column also holds `id` goes with the delete, so it is not one the record is removed from.
-export function staying(going: readonly PgColumn[], table: string, id: string): SQL {
+export const anyOf = (ids: readonly string[]): SQL =>
+  sql`(${sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `,
+  )})`;
+
+// A row of `table` whose `going` column also holds one of `ids` goes with the delete, so it is not one the records are
+// removed from.
+export function staying(going: readonly PgColumn[], table: string, ids: readonly string[]): SQL {
   return sql.join(
-    going.filter((column) => getTableConfig(column.table).name === table).map((column) => sql` AND ${sql.identifier(column.name)} IS DISTINCT FROM ${id}`),
+    going
+      .filter((column) => getTableConfig(column.table).name === table)
+      .map((column) => sql` AND (${sql.identifier(column.name)} IS NULL OR ${sql.identifier(column.name)} NOT IN ${anyOf(ids)})`),
   );
 }
 
-function countOwners(owner: Owner, all: readonly Reference[], table: SQLWrapper, where: SQL, id: string): SQL {
+function countOwners(owner: Owner, all: readonly Reference[], table: SQLWrapper, where: SQL, ids: readonly string[]): SQL {
   const ownerColumn = sql`${table}.${sql.identifier(owner.column)}`;
   const holding = all.filter((reference) => !reference.owner && reference.table === owner.table);
   const records = sql.identifier(owner.table);
   const counted = holding.length
     ? sql` AND NOT EXISTS (SELECT 1 FROM ${records} WHERE ${records}.id = ${ownerColumn} AND (${sql.join(
-        holding.map((reference) => sql`${records}.${sql.identifier(reference.column)} = ${id}`),
+        holding.map((reference) => sql`${records}.${sql.identifier(reference.column)} IN ${anyOf(ids)}`),
         sql` OR `,
       )}))`
     : sql``;
@@ -124,14 +133,14 @@ export function createReferences(tables: readonly PgTable[], ignore: readonly Pg
       }
     },
 
-    async count(db, target, id, of = () => true) {
+    async count(db, target, ids, of = () => true) {
       const all = references(target);
       let total = 0;
       for (const reference of all.filter((candidate) => of(candidate.owner?.table ?? candidate.table))) {
         const table = sql.identifier(reference.table);
-        const where = sql`${table}.${sql.identifier(reference.column)} = ${id}${staying(ignore, reference.table, id)}`;
+        const where = sql`${table}.${sql.identifier(reference.column)} IN ${anyOf(ids)}${staying(ignore, reference.table, ids)}`;
         const result = await db.execute<{ count: number }>(
-          reference.owner ? countOwners(reference.owner, all, table, where, id) : sql`SELECT count(*)::int AS count FROM ${table} WHERE ${where}`,
+          reference.owner ? countOwners(reference.owner, all, table, where, ids) : sql`SELECT count(*)::int AS count FROM ${table} WHERE ${where}`,
         );
         total += result.rows[0]?.count ?? 0;
       }

@@ -4,15 +4,21 @@ import {
   type EntityRecord,
   type EntityValues,
   entityTitle,
+  isEmptyValue,
   isRecord,
   isUuid,
+  parseBulkIds,
   parseEntityValues,
   type ResolvedEntityType,
+  type ResolvedField,
 } from "@nextrole/shared";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
-import type { Journal } from "../journal/journal.js";
-import { type EntityStore, FieldGone, noSuchRecord } from "./store.js";
+import { compareKeys } from "../db/lock-order.js";
+import type { Journal, JournalReader, JournalTx } from "../journal/journal.js";
+import { apiOptionListParts, optionSource } from "../option-lists/parts.js";
+import { type EntityStore, FieldGone, noSuchRecord, RecordGone } from "./store.js";
 
 interface TypeParams {
   slug: string;
@@ -62,6 +68,35 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return was === now ? changeLabel.changed({ text: field.label, user: field.custom !== null }, await store.oneLine(db, after)) : changeLabel.renamed(was, now);
   }
 
+  const fieldName = (field: ResolvedField) => ({ text: field.label, user: field.custom !== null });
+
+  // A value as a bulk label names it: null when cleared, an option by its name, undefined for any other value.
+  async function valueName(db: JournalReader, field: ResolvedField, value: unknown): Promise<string | null | undefined> {
+    if (isEmptyValue(value)) return null;
+    if (field.kind !== "singleOption" || typeof value !== "string") return undefined;
+    const { table: options, scope } = optionSource(apiOptionListParts, field.list);
+    const [option] = await db
+      .select({ name: options.name })
+      .from(options)
+      .where(and(eq(options.id, value), scope));
+    return option?.name as string | undefined;
+  }
+
+  // Counts only the records written, so a record deleted since is not in it.
+  async function setLabel(tx: JournalTx, type: ResolvedEntityType, store: EntityStore, values: EntityValues, written: EntityRecord[]) {
+    const keys = Object.keys(values);
+    const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
+    const to = field && (await valueName(tx, field, values[field.key]));
+    const [only] = written;
+    if (written.length === 1 && only) {
+      const name = await store.oneLine(tx, only);
+      if (!field) return changeLabel.edited(type.labels.singular.toLowerCase(), name);
+      return typeof to === "string" ? changeLabel.nowIs(fieldName(field), name, to) : changeLabel.changed(fieldName(field), name);
+    }
+    const things = type.labels.plural.toLowerCase();
+    return field && to !== undefined ? changeLabel.changedCount(fieldName(field), written.length, things, to) : changeLabel.editedCount(written.length, things);
+  }
+
   // A record's title may be another record's (a relation), so the label reads it before the write.
   async function create(store: EntityStore, values: EntityValues, how: "added" | "duplicated" = "added") {
     return journal.record(await label(how, store, await store.describe(db, values)), (tx) => store.create(tx, values));
@@ -81,6 +116,63 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const parsed = parseEntityValues(type, request.body, "create");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       return create(store, parsed.value);
+    });
+
+    // The same values on several records, as one change. A record deleted since is skipped; any other refusal writes
+    // nothing. Rows of one table lock in id order.
+    app.patch<{ Params: TypeParams }>("/api/entities/:slug", async (request, reply) => {
+      const store = find(request.params.slug, reply);
+      if (!store) return reply;
+      const ids = parseBulkIds(request.body);
+      if (!ids.ok) return reply.code(400).send({ message: ids.message });
+      const type = await store.resolve(db);
+      const given = (request.body as { values?: unknown }).values;
+      if (namesGoneField(type, given)) throw new FieldGone();
+      const parsed = parseEntityValues(type, given, "update");
+      if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
+      const values = parsed.value;
+      return journal.record(
+        (tx, written: EntityRecord[]) => setLabel(tx, type, store, values, written),
+        async (tx) => {
+          const written: EntityRecord[] = [];
+          for (const id of ids.value.toSorted(compareKeys)) {
+            try {
+              written.push(await store.update(tx, id, values));
+            } catch (error) {
+              if (!(error instanceof RecordGone)) throw error;
+            }
+          }
+          return written;
+        },
+      );
+    });
+
+    // Answers the records as they were; one that is gone already is left out.
+    app.post<{ Params: TypeParams }>("/api/entities/:slug/delete", async (request, reply) => {
+      const store = find(request.params.slug, reply);
+      if (!store) return reply;
+      const ids = parseBulkIds(request.body);
+      if (!ids.ok) return reply.code(400).send({ message: ids.message });
+      const { singular, plural } = store.type.labels;
+      return journal.record(
+        async (tx, removed: EntityRecord[]) =>
+          removed.length === 1 && removed[0]
+            ? changeLabel.deleted(singular.toLowerCase(), await store.oneLine(tx, removed[0]))
+            : changeLabel.deletedCount(removed.length, plural.toLowerCase()),
+        async (tx) => {
+          const records = await store.getMany(tx, ids.value);
+          const removed = new Set(await store.remove(tx, ids.value));
+          return records.filter((record) => removed.has(record.id));
+        },
+      );
+    });
+
+    // A POST, since a long list of ids does not fit a URL.
+    app.post<{ Params: TypeParams }>("/api/entities/:slug/references", async (request, reply) => {
+      const store = find(request.params.slug, reply);
+      if (!store) return reply;
+      const ids = parseBulkIds(request.body);
+      return ids.ok ? store.references(db, ids.value) : reply.code(400).send({ message: ids.message });
     });
 
     app.get<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request, reply) => {
@@ -106,14 +198,14 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       if (!found) return reply;
       const { store, record } = found;
       return journal.record(await label("deleted", store, record), async (tx) => {
-        await store.remove(tx, record.id);
+        await store.remove(tx, [record.id]);
         return record;
       });
     });
 
     app.get<{ Params: RecordParams }>("/api/entities/:slug/:id/references", async (request, reply) => {
       const found = await findRecord(request.params, reply);
-      return found ? found.store.references(db, found.record.id) : reply;
+      return found ? found.store.references(db, [found.record.id]) : reply;
     });
 
     // A new record with the record's own values; its reset fields take their create default, and link rows stay.
