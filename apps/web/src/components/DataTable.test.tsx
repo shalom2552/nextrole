@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { UsersIcon } from "lucide-react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
+import { useSelection } from "../lists/bulk/use-selection";
 import { EmptyState } from "./EmptyState";
 import { type DataTableColumn, DataTable, type DataTableProps, type TableGroup } from "./DataTable";
 
@@ -41,20 +42,32 @@ function loaded<T>(data: T) {
 
 const oneGroup: TableGroup<Person>[] = [{ key: null, label: null, rows: people }];
 
-function renderTable(props: Partial<DataTableProps<Person>> = {}) {
+function PeopleTable(props: Partial<DataTableProps<Person>>) {
+  return (
+    <DataTable
+      groups={loaded(oneGroup)}
+      columns={columns}
+      rowId={(person) => person.id}
+      rowLink={(person) => `/people/${person.id}`}
+      errorTitle="Couldn't load people"
+      empty={<EmptyState icon={UsersIcon} title="No people yet" description="People you add show up here." />}
+      {...props}
+    />
+  );
+}
+
+function SelectableTable(props: Partial<DataTableProps<Person>>) {
+  const selection = useSelection(
+    people.map((person) => person.id),
+    null,
+  );
+  return <PeopleTable selection={{ ...selection, name: (person) => person.name }} {...props} />;
+}
+
+function renderTable(props: Partial<DataTableProps<Person>> = {}, { selectable = false } = {}) {
   const root = createRootRoute({
     notFoundComponent: () => null,
-    component: () => (
-      <DataTable
-        groups={loaded(oneGroup)}
-        columns={columns}
-        rowId={(person) => person.id}
-        rowLink={(person) => `/people/${person.id}`}
-        errorTitle="Couldn't load people"
-        empty={<EmptyState icon={UsersIcon} title="No people yet" description="People you add show up here." />}
-        {...props}
-      />
-    ),
+    component: () => (selectable ? <SelectableTable {...props} /> : <PeopleTable {...props} />),
   });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
   const { container } = render(<RouterProvider router={router} />);
@@ -368,4 +381,63 @@ test("the grouped field's value is left out of a stacked row", async () => {
 
   const row = (await screen.findAllByRole("listitem"))[0] as HTMLElement;
   expect(row.textContent).toBe("AdaLondon");
+});
+
+const box = (name: string) => screen.getByRole("checkbox", { name });
+
+test("each row's box is named after its record, and Select all picks every row, reading as mixed when some are picked", async () => {
+  renderTable({}, { selectable: true });
+
+  const all = await screen.findByRole("checkbox", { name: "Select all" });
+  expect(within(screen.getAllByRole("row")[0] as HTMLElement).getByRole("checkbox")).toBe(all);
+  expect(screen.getByRole("columnheader", { name: "Name" })).toBeDefined();
+  expect(all.getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(box("Select Ada"));
+  expect(box("Select Ada").getAttribute("aria-checked")).toBe("true");
+  expect(all.getAttribute("aria-checked")).toBe("mixed");
+  expect(screen.getAllByRole("row")[1]?.getAttribute("data-state")).toBe("selected");
+
+  fireEvent.click(all);
+  expect(box("Select Grace").getAttribute("aria-checked")).toBe("true");
+  expect(all.getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(all);
+  expect(box("Select Ada").getAttribute("aria-checked")).toBe("false");
+  expect(box("Select Grace").getAttribute("aria-checked")).toBe("false");
+});
+
+test("a box click picks its row and does not open it; Shift picks the rows between", async () => {
+  const router = renderTable({}, { selectable: true });
+
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Select Grace" }));
+  fireEvent.click(box("Select Grace"));
+  fireEvent.click(box("Select Ada"), { shiftKey: true });
+
+  expect(box("Select Grace").getAttribute("aria-checked")).toBe("true");
+  expect(box("Select Ada").getAttribute("aria-checked")).toBe("true");
+  expect(router.state.location.pathname).toBe("/");
+});
+
+test("on a phone a row has its box, and once something is picked a tap on a row picks it instead of opening it", async () => {
+  window.innerWidth = 400;
+  const router = renderTable({}, { selectable: true });
+
+  expect(screen.queryByRole("checkbox", { name: "Select all" })).toBeNull();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Select Ada" }));
+  expect(router.state.location.pathname).toBe("/");
+
+  fireEvent.click(screen.getByText("Admiral"));
+  fireEvent.click(screen.getByRole("link", { name: "Grace" }));
+  expect(box("Select Grace").getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(screen.getByRole("link", { name: "Grace" }));
+  expect(box("Select Grace").getAttribute("aria-checked")).toBe("true");
+  expect(router.state.location.pathname).toBe("/");
+});
+
+test("on a phone a row opens on a tap while nothing is picked", async () => {
+  window.innerWidth = 400;
+  const router = renderTable({}, { selectable: true });
+
+  fireEvent.click(await screen.findByText("Admiral"));
+
+  await waitFor(() => expect(router.state.location.pathname).toBe("/people/p2"));
 });

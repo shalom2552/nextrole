@@ -262,6 +262,8 @@
     --shadow-pin-edge: inset -1px 0 0 var(--border);
     --spacing-table-row: 2.5rem;
     --spacing-cell-x: 0.75rem;
+    /* A table row's box to its name: the box's tap area clear of the name's link. */
+    --spacing-select-gap: 1.5rem;
     --spacing-sort-arrow: 0.75rem;
     --spacing-sort-gap: 0.25rem;
     /* A group's band over its rows: the gap between its parts, and its option's color dot. The band is as tall as the
@@ -482,6 +484,15 @@
     /* What a phone toast keeps beside a long name: its icon and a few words after it, or Undo and those words. */
     --spacing-toast-tail: 7.5rem;
     --spacing-toast-tail-undo: 10.5rem;
+    /* A list's bulk action bar (`BulkBar`): its padding around a row of controls, and its height. It floats where toasts
+       do, so while it shows they sit `buttons` above it, and the list leaves room under its last row to scroll it clear. */
+    --spacing-bulk-bar-x: 0.375rem;
+    --spacing-bulk-bar-y: 0.375rem;
+    --spacing-bulk-bar: calc(var(--spacing-control) + 2 * var(--spacing-bulk-bar-y));
+    --spacing-toast-over-bar: calc(var(--spacing-toast-offset) + var(--spacing-bulk-bar) + var(--spacing-buttons));
+    --spacing-bulk-bar-clear: var(--spacing-toast-over-bar);
+    /* How far a control's phone tap area reaches past it, so the bar's scrolling actions make room for it. */
+    --spacing-bulk-bar-reach: max(0px, (var(--spacing-button-hit) - var(--spacing-control)) / 2);
     /* The phone's tab bar (below `md`): a tab's height and corner, the bar's padding, a tab's icon and its gap to the
        label. The bar also pads the window's bottom safe area; the page ends `tab-bar-clear` above the window's edge,
        clear of the bar and its top border. */
@@ -621,6 +632,8 @@
         --spacing-setting-label: 6rem;
         --spacing-option-row: var(--spacing-picker-item-phone);
         --spacing-toast-offset: calc(var(--spacing-tab-bar-clear) + 0.75rem);
+        /* The page already ends clear of the tab bar. */
+        --spacing-bulk-bar-clear: calc(var(--spacing-toast-over-bar) - var(--spacing-tab-bar-clear));
     }
 }
 
@@ -740,6 +753,31 @@
     max-width: calc(var(--toast-room, 100vw) - 2 * var(--spacing-edge));
     translate: -50% 0;
 }
+/* A list's bulk action bar floats where toasts do, centered on the main panel (`placeOnMainPanel`) and as wide as its
+   controls; past the panel's room its actions scroll sideways. */
+[data-slot="bulk-bar"] {
+    left: var(--toast-center, 50%);
+    bottom: var(--spacing-toast-offset);
+    max-width: calc(var(--toast-room, 100vw) - 2 * var(--spacing-edge));
+    translate: -50% 0;
+}
+/* While rows are picked, the list leaves room under its last row to scroll it clear of the bar: in the table's own
+   scroller from `md`, under the stacked rows below it, where the page scrolls. */
+[data-slot="table-frame"][data-selecting] {
+    @variant max-md {
+        padding-bottom: var(--spacing-bulk-bar-clear);
+    }
+    & > [data-slot="table-container"] {
+        padding-bottom: var(--spacing-bulk-bar-clear);
+    }
+}
+/* A row's box, and the bar's Select all, take taps a finger wide and tall on a phone. */
+[data-select]::after {
+    @variant max-md {
+        inset: min(0px, 50% - var(--spacing-button-hit) / 2);
+    }
+}
+
 /* On a phone a long name in a toast is cut short (`ToastLabel`), leaving room on its line for the words after it (what
    happened) and the icon or Undo, so the toast's two lines never lose them. */
 @variant max-md {
@@ -1216,6 +1254,9 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):has([aria-expanded="t
 tbody [data-slot="table-row"]:not([data-state="selected"]) {
     background-color: var(--row-fill);
 }
+tbody [data-slot="table-row"][data-state="selected"] {
+    --row-fill: var(--muted);
+}
 
 /* The pinned title column (`DataTable`) is opaque, so cells scrolling under it never show through: the page's fill,
    with the row's see-through hover fill laid over it. Its edge line shows only while the table is scrolled sideways
@@ -1279,9 +1320,14 @@ tbody [data-slot="table-cell"] > div:empty::before {
 [data-slot="checkbox"][data-state="unchecked"]:not([aria-invalid="true"], :focus-visible) {
     border-color: var(--rule-strong);
 }
-[data-slot="checkbox"][data-state="checked"] {
+[data-slot="checkbox"]:is([data-state="checked"], [data-state="indeterminate"]) {
     border-color: var(--primary);
     background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+[data-slot="checkbox"]:not([data-state="checked"]) [data-mark="checked"],
+[data-slot="checkbox"]:not([data-state="indeterminate"]) [data-mark="indeterminate"] {
+    display: none;
 }
 [data-slot="checkbox-indicator"] svg {
     width: var(--spacing-checkbox-check);

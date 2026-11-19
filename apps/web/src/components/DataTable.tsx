@@ -3,6 +3,7 @@ import { type ColumnDef, type RowData, tableFeatures, useTable } from "@tanstack
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon, type LucideIcon } from "lucide-react";
 import { Fragment, type MouseEvent, type PointerEvent, type ReactNode, type RefObject, type UIEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,16 @@ export const sortDirectionFaces: Record<SortDirection, { word: "ascending" | "de
 // The color is the hex to draw, resolved by the caller, so the table only draws.
 export type TableGroup<Row> = Omit<ListGroup<Row>, "color"> & { color?: string | undefined };
 
+// Rows picked for a bulk action. The table draws a box per row, and from `md` "Select all" in the header.
+export interface TableSelection<Row> {
+  has: (id: string) => boolean;
+  toggle: (id: string, options: { range: boolean }) => void;
+  all: boolean | "some";
+  setAll: (on: boolean) => void;
+  // The record's one-line name, for its box's.
+  name: (row: Row) => string;
+}
+
 export interface DataTableProps<Row> {
   groups: LoadingQuery<readonly TableGroup<Row>[]>;
   columns: readonly DataTableColumn<Row>[];
@@ -45,6 +56,7 @@ export interface DataTableProps<Row> {
   onSort?: (column: string) => void;
   // The field the groups are of: the band names it, so its column and value are left out of the rows.
   groupedBy?: string | null;
+  selection?: TableSelection<Row> | undefined;
 }
 
 const oneLine = "h-line leading-(--spacing-line)";
@@ -80,7 +92,7 @@ const stackedSecondLine = "h-stacked-line line-clamp-1 text-ellipsis leading-(--
 // Registered once: the list toolkit adds sorting, filtering and grouping here.
 const features = tableFeatures({});
 
-export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, toolbar, sort, onSort, groupedBy }: DataTableProps<Row>) {
+export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, toolbar, sort, onSort, groupedBy, selection }: DataTableProps<Row>) {
   const stacked = useBelow("md");
   const primary = columns.find((column) => column.primary) ?? columns[0];
   const [more, setMore] = useState("");
@@ -116,6 +128,7 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
         ref={frame}
         data-slot="table-frame"
         data-more={more || undefined}
+        data-selecting={(selection && selection.all !== false) || undefined}
         onScrollCapture={scrolled}
         className="relative md:flex md:min-h-0 md:flex-1 md:flex-col *:data-[slot=table-container]:scroll-pt-table-head"
       >
@@ -131,13 +144,13 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
               </div>
             ) : (
               // In the table's own header and rows, so nothing moves when the records come in.
-              <TableRows groups={[]} primary={primary} columns={columns} rowId={rowId} rowLink={rowLink} groupedBy={null} sort={sort} onSort={onSort} loading />
+              <TableRows groups={[]} primary={primary} columns={columns} rowId={rowId} rowLink={rowLink} groupedBy={null} sort={sort} onSort={onSort} selection={selection} loading />
             )
           }
         >
           {(groups) => {
             const drawn = groups.filter((group) => group.rows.length > 0);
-            const rowsProps = { groups: drawn, primary, columns, rowId, rowLink, groupedBy: drawn.some((group) => group.label !== null) ? groupedBy : null };
+            const rowsProps = { groups: drawn, primary, columns, rowId, rowLink, groupedBy: drawn.some((group) => group.label !== null) ? groupedBy : null, selection };
             const none = drawn.length === 0;
             if (stacked) return none ? empty : <StackedRows {...rowsProps} />;
             // The header stays, as the design draws it, so a search that matches nothing leaves the columns in place.
@@ -183,6 +196,47 @@ interface RowsProps<Row> {
   rowId: (row: Row) => string;
   rowLink: (row: Row) => string;
   groupedBy: string | null | undefined;
+  selection: TableSelection<Row> | undefined;
+}
+
+type SelectBoxKind = "all" | "row" | "bar";
+
+// Where focus goes once the bulk action bar leaves, so it never falls to the page: the header's Select all, or on a
+// phone, which has no header, the first row's box.
+export function focusSelectAll() {
+  document.querySelector<HTMLElement>('[data-select="all"], [data-select="row"]')?.focus();
+}
+
+interface SelectBoxProps {
+  kind: SelectBoxKind;
+  label: string;
+  checked: boolean | "some";
+  onToggle: (range: boolean) => void;
+  disabled?: boolean;
+  className?: string;
+}
+
+export function SelectBox({ kind, label, checked, onToggle, disabled, className }: SelectBoxProps) {
+  return (
+    <Checkbox
+      data-select={kind}
+      aria-label={label}
+      checked={checked === "some" ? "indeterminate" : checked}
+      disabled={disabled}
+      className={className}
+      // Shift+click would also select the page's text between the two boxes.
+      onMouseDown={(event) => event.shiftKey && event.preventDefault()}
+      onClick={(event) => onToggle(event.shiftKey)}
+    />
+  );
+}
+
+function SelectAllBox<Row>({ selection, disabled }: { selection: TableSelection<Row>; disabled: boolean }) {
+  return <SelectBox kind="all" label="Select all" checked={selection.all} disabled={disabled} onToggle={() => selection.setAll(selection.all !== true)} />;
+}
+
+function RowBox<Row>({ selection, row, id, className }: { selection: TableSelection<Row>; row: Row; id: string; className?: string }) {
+  return <SelectBox kind="row" label={`Select ${selection.name(row)}`} checked={selection.has(id)} className={className} onToggle={(range) => selection.toggle(id, { range })} />;
 }
 
 const cellPadding = "px-cell-x first:pl-edge last:pr-edge";
@@ -222,6 +276,21 @@ const loadingRows = ["first", "second", "third"];
 
 const titleOf = (content: ReactNode) => (typeof content === "string" ? content : undefined);
 
+// The generated cell drops its right padding around a checkbox; the title cell holding the row's box keeps it.
+const boxedCellPadding = "[&:has([role=checkbox])]:pr-cell-x [&:has([role=checkbox])]:last:pr-edge";
+
+const boxedLine = "flex items-center gap-select-gap";
+
+function BoxedLine({ box, children }: { box: ReactNode; children: ReactNode }) {
+  if (!box) return children;
+  return (
+    <div className={boxedLine}>
+      {box}
+      {children}
+    </div>
+  );
+}
+
 // A value cut by its column shows in full on hover, whatever its kind; one whose cell names itself keeps that name.
 function nameIfCut({ currentTarget: box }: PointerEvent<HTMLElement>) {
   const cut = [box, ...box.querySelectorAll<HTMLElement>("*")].some((part) => part.scrollWidth > part.clientWidth);
@@ -229,7 +298,7 @@ function nameIfCut({ currentTarget: box }: PointerEvent<HTMLElement>) {
   else box.removeAttribute("title");
 }
 
-function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, rowLink, sort, onSort, groupedBy, loading = false }: TableRowsProps<Row>) {
+function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, rowLink, sort, onSort, groupedBy, selection, loading = false }: TableRowsProps<Row>) {
   const columns = useMemo(() => all.filter((column) => column.id !== groupedBy || column === primary), [all, groupedBy, primary]);
   const definitions = useMemo<ColumnDef<typeof features, Row>[]>(
     () =>
@@ -238,7 +307,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
         header: column.header,
         cell: ({ row }) =>
           column === primary ? (
-            <Link to={rowLink(row.original)} title={titleOf(column.cell(row.original))} className="block truncate text-row-title leading-(--spacing-line)">
+            <Link to={rowLink(row.original)} title={titleOf(column.cell(row.original))} className="block min-w-0 truncate text-row-title leading-(--spacing-line)">
               {column.cell(row.original)}
             </Link>
           ) : (
@@ -260,6 +329,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   const fits = room !== undefined && room >= widths * shrinkBeforeScroll;
   const id = useId();
   const isTitle = (columnId: string) => columnId === primary?.id;
+  const boxed = (columnId: string) => selection !== undefined && isTitle(columnId);
 
   return (
     // Fixed layout with each column's share as a percentage: widths come from the columns, never the content.
@@ -281,25 +351,37 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                 <TableHead
                   key={header.id}
                   aria-sort={sorted?.word}
+                  // Named by its label alone, not with the Select all box beside it.
+                  aria-labelledby={boxed(header.column.id) ? `${id}-title` : undefined}
                   data-pinned={title || undefined}
                   // The button truncates its own label, so the cell does not clip the button's focus ring; it reaches into the
                   // cell's padding as a value edited in place does, so the ring clears the label.
-                  className={cn("h-table-head text-field-label text-faint shadow-table-head", !sortable && "truncate", cellPadding, title && pinned)}
+                  className={cn("h-table-head text-field-label text-faint shadow-table-head", !sortable && "truncate", cellPadding, title && pinned, boxed(header.column.id) && boxedCellPadding)}
                 >
-                  {sortable ? (
-                    <button
-                      type="button"
-                      onClick={() => onSort(column.id)}
-                      className="-mx-choice-x flex w-[calc(100%+2*var(--spacing-choice-x))] min-w-0 cursor-pointer items-center gap-sort-gap rounded-item px-choice-x text-left transition-colors hover:text-foreground"
-                    >
-                      <span className="truncate">
+                  <BoxedLine box={boxed(header.column.id) && selection && <SelectAllBox selection={selection} disabled={loading || data.length === 0} />}>
+                    {sortable ? (
+                      <button
+                        type="button"
+                        id={boxed(header.column.id) ? `${id}-title` : undefined}
+                        onClick={() => onSort(column.id)}
+                        className={cn(
+                          "-mx-choice-x flex min-w-0 cursor-pointer items-center gap-sort-gap rounded-item px-choice-x text-left transition-colors hover:text-foreground",
+                          boxed(header.column.id) ? "flex-1" : "w-[calc(100%+2*var(--spacing-choice-x))]",
+                        )}
+                      >
+                        <span className="truncate">
+                          <table.FlexRender header={header} />
+                        </span>
+                        {sorted && <sorted.icon aria-hidden className="size-sort-arrow shrink-0" />}
+                      </button>
+                    ) : boxed(header.column.id) ? (
+                      <span id={`${id}-title`} className="truncate">
                         <table.FlexRender header={header} />
                       </span>
-                      {sorted && <sorted.icon aria-hidden className="size-sort-arrow shrink-0" />}
-                    </button>
-                  ) : (
-                    <table.FlexRender header={header} />
-                  )}
+                    ) : (
+                      <table.FlexRender header={header} />
+                    )}
+                  </BoxedLine>
                 </TableHead>
               );
             })}
@@ -311,8 +393,9 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
           {loadingRows.map((row) => (
             <TableRow key={row} aria-hidden className="h-table-row hover:bg-transparent">
               {columns.map((column) => (
-                <TableCell key={column.id} data-pinned={isTitle(column.id) || undefined} className={cn("py-0", cellPadding, isTitle(column.id) && pinned)}>
-                  <div className={cn(oneLine, "flex items-center")}>
+                <TableCell key={column.id} data-pinned={isTitle(column.id) || undefined} className={cn("py-0", cellPadding, isTitle(column.id) && pinned, boxed(column.id) && boxedCellPadding)}>
+                  <div className={cn(oneLine, "flex items-center", boxed(column.id) && boxedLine)}>
+                    {boxed(column.id) && <Checkbox disabled />}
                     <Skeleton className="h-loading-line w-loading-value max-w-full" />
                   </div>
                 </TableCell>
@@ -339,13 +422,15 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
             const row = tableRows.get(rowId(original));
             return (
               row && (
-                <TableRow key={row.id} data-row className="h-table-row cursor-pointer" {...openRow(original)}>
+                <TableRow key={row.id} data-row data-state={selection?.has(row.id) ? "selected" : undefined} className="h-table-row cursor-pointer" {...openRow(original)}>
                   {row.getAllCells().map((cell) => {
                     const title = isTitle(cell.column.id);
+                    const box = boxed(cell.column.id) && selection && <RowBox selection={selection} row={original} id={row.id} />;
                     return (
-                      <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", cellPadding, title && pinned)}>
+                      <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", cellPadding, title && pinned, box && boxedCellPadding)}>
                         {/* The title link truncates itself, so its focus ring is not clipped. */}
-                        <div className={title ? oneLine : oneLineClipped} onPointerEnter={title ? undefined : nameIfCut}>
+                        <div className={cn(title ? oneLine : oneLineClipped, box && boxedLine)} onPointerEnter={title ? undefined : nameIfCut}>
+                          {box}
                           <table.FlexRender cell={cell} />
                         </div>
                       </TableCell>
@@ -361,7 +446,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   );
 }
 
-function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, groupedBy }: RowsProps<Row>) {
+function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, groupedBy, selection }: RowsProps<Row>) {
   const others = columns.filter((column) => column !== primary);
   const flagged = others.filter((column) => column.fact);
   // Left out after the pick, so a grouped fact does not hand its place to a column that was not meant for it.
@@ -370,6 +455,14 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
   );
   const openRow = useOpenRow(rowLink);
   const id = useId();
+  // Once a row is picked a tap on a row picks it, as a phone's own lists do while selecting, so a stray tap does not
+  // leave the list and lose the selection.
+  const picking = selection !== undefined && selection.all !== false;
+  const pickOnTap = (row: Row) => (event: MouseEvent<HTMLElement>) => {
+    if (!selection || (event.target as Element).closest("[data-select]")) return;
+    event.preventDefault();
+    selection.toggle(rowId(row), { range: false });
+  };
 
   const list = (rows: readonly Row[], name?: string) => (
     <ul aria-labelledby={name} className="divide-y border-b">
@@ -381,9 +474,12 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
           // design's phone list puts the Stage.
           <li
             key={rowId(row)}
-            className="flex cursor-pointer items-start gap-x-stacked-gap px-edge py-stacked-y transition-colors hover:bg-row-hover active:bg-muted"
+            data-state={selection?.has(rowId(row)) ? "selected" : undefined}
+            className="flex cursor-pointer items-start gap-x-stacked-gap px-edge py-stacked-y transition-colors hover:bg-row-hover active:bg-muted data-[state=selected]:bg-muted"
             {...openRow(row)}
+            onClickCapture={picking ? pickOnTap(row) : undefined}
           >
+            {selection && <RowBox selection={selection} row={row} id={rowId(row)} className="self-center" />}
             <div className="flex min-w-0 flex-auto flex-col">
               <Link to={rowLink(row)} className={cn("text-row-title", stackedLine)}>
                 {primary?.cell(row)}

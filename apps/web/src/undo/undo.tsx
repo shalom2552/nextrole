@@ -3,7 +3,7 @@ import { type QueryClient, type QueryKey, useMutation, useQueryClient } from "@t
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { type ExternalToast, toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { useSheetOpen } from "@/components/open-sheets";
+import { useBulkBarShown, useSheetOpen } from "@/components/open-sheets";
 import { Toaster } from "@/components/ui/sonner";
 import { apiRequest, errorMessage } from "../api/client";
 import { documentTheme } from "../theme";
@@ -58,8 +58,9 @@ export function showErrorToast(error: unknown, fallback: string) {
 }
 
 // A toast centers on the main panel, under the page it speaks of, not on the window, which the sidebar shares. The
-// toaster sits outside the shell, so the panel's place is handed to it as it shows (`index.css`).
-function placeOnMainPanel() {
+// toaster sits outside the shell, so the panel's place is handed to it as it shows (`index.css`). A list's bulk action
+// bar centers on the same place.
+export function placeOnMainPanel() {
   const main = document.querySelector("[data-slot=sidebar-inset]")?.getBoundingClientRect();
   if (!main) return;
   const root = document.documentElement.style;
@@ -207,7 +208,7 @@ export function useUndoableMutation<Data, Variables>({
 const nonTextInputs = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"]);
 
 // Text fields keep Ctrl+Z and Ctrl+Shift+Z for their own typing undo and redo.
-function isTextEntry(target: EventTarget | null): boolean {
+export function isTextEntry(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
   return target instanceof HTMLInputElement && !nonTextInputs.has(target.type);
@@ -231,10 +232,12 @@ function UndoShortcut() {
 }
 
 const toastOffset = { bottom: "var(--spacing-toast-offset)", top: "var(--spacing-toast-top)" };
+const toastOverBarOffset = { ...toastOffset, bottom: "var(--spacing-toast-over-bar)" };
 
 export function UndoProvider({ children }: { children: ReactNode }) {
   // Only phones open sheets, and a sheet covers the bottom, so its toasts go to the top (above the sheet's top margin).
   const sheetOpen = useSheetOpen();
+  const offset = useBulkBarShown() ? toastOverBarOffset : toastOffset;
   return (
     <>
       {children}
@@ -242,8 +245,8 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       <Toaster
         theme={documentTheme()}
         position={sheetOpen ? "top-center" : "bottom-center"}
-        offset={toastOffset}
-        mobileOffset={toastOffset}
+        offset={offset}
+        mobileOffset={offset}
         visibleToasts={1}
         duration={toastDuration}
         toastOptions={{

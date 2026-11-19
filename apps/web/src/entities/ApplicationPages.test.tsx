@@ -400,7 +400,7 @@ test("on a phone a row shows the role under the Organization and the Stage on th
 
   const name = await screen.findByRole("link", { name: "Acme" });
   const row = name.closest("li") as HTMLElement;
-  const [left, right] = [...row.children] as HTMLElement[];
+  const [left, right] = [...row.children].filter((part) => !part.matches("[data-select]")) as HTMLElement[];
   expect(left?.textContent).toBe("AcmeBackend Engineer");
   await waitFor(() => expect(right?.textContent).toBe("Applied"));
 });
