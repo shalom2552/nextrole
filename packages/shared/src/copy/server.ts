@@ -15,6 +15,8 @@ const listChanges = { renamed: "renamed", deleted: "deleted" } as const;
 export const server = {
   busyError: "The app is busy. Try again in a moment.",
   tooLargeError: "This is too long to save. Shorten it and try again.",
+  // Fastify's own refusal of a request it couldn't parse or that its schema refuses (bad JSON, a wrong content type).
+  unreadableError: "The server couldn’t read the request.",
   notFoundError: common.notFoundError,
   crossSiteError: "Changes can be made only from the app itself.",
   pickRecordTypeError: `Choose a ${recordType.sentence.one}.`,

@@ -73,8 +73,10 @@ function expectPlainMessage(body: unknown) {
   expect((body as { message: string }).message).not.toMatch(/json|body|content-type|media type|FST_|querystring|must be (string|number|object|array)/i);
 }
 
-test("Fastify's own client errors answer in plain words", async () => {
-  const response = await testApp.app.inject({
+test("Fastify's own client errors answer in plain words, and the log keeps Fastify's own error", async () => {
+  const lines: string[] = [];
+  const app = buildApp(testApp.database, { logger: { level: "info", stream: { write: (line: string) => lines.push(line) } } });
+  const response = await app.inject({
     method: "PATCH",
     url: "/api/settings",
     headers: { "content-type": "application/json" },
@@ -83,6 +85,10 @@ test("Fastify's own client errors answer in plain words", async () => {
 
   expect(response.statusCode).toBe(400);
   expectPlainMessage(response.json());
+  expect(response.json()).toEqual({ message: copy.server.unreadableError });
+  const refused = lines.map((line) => JSON.parse(line)).find((entry) => entry.msg === "request refused");
+  expect(refused?.err?.code).toBe("FST_ERR_CTP_INVALID_JSON_BODY");
+  await app.close();
 });
 
 test("a query its schema refuses answers in plain words", async () => {
@@ -90,6 +96,7 @@ test("a query its schema refuses answers in plain words", async () => {
 
   expect(response.statusCode).toBe(400);
   expectPlainMessage(response.json());
+  expect(response.json()).toEqual({ message: copy.server.unreadableError });
 });
 
 test("an unknown route answers 404 with a message, like every other refusal", async () => {
@@ -145,6 +152,7 @@ test("a body sent as plain text is refused, so a cross-site form cannot post one
 
   expect(response.statusCode).toBe(415);
   expectPlainMessage(response.json());
+  expect(response.json()).toEqual({ message: copy.server.unreadableError });
 });
 
 test("a body over Fastify's 1 MiB limit is refused before any route reads it, saying it is too long", async () => {
