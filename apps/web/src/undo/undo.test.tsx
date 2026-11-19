@@ -1,4 +1,4 @@
-import type { Written } from "@nextrole/shared";
+import { copy, type Written } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -230,6 +230,6 @@ test("a toast keeps the user's text apart, so a phone can cut a long name and ke
 
   fireEvent.keyDown(window, { key: "z", ctrlKey: true });
 
-  const label = await screen.findByText(/^Undone: Contact “A very long name indeed” deleted/);
+  const label = await screen.findByText(new RegExp(`^${copy.changes.undo.undoneToast("Contact “A very long name indeed” deleted").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
   expect(label.closest("[data-sonner-toast]")?.querySelector("[data-slot=toast-name]")?.textContent).toBe("A very long name indeed");
 });

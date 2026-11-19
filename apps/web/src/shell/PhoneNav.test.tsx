@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -31,7 +32,7 @@ function renderApp(path = "/") {
 }
 
 async function tabBar() {
-  return screen.findByRole("navigation", { name: "Main" });
+  return screen.findByRole("navigation", { name: copy.app.nav.main });
 }
 
 test("below md a tab bar holds the phone tabs, then More, and the page bar has no sidebar trigger", async () => {
@@ -39,41 +40,41 @@ test("below md a tab bar holds the phone tabs, then More, and the page bar has n
 
   const bar = await tabBar();
   const names = [...within(bar).getAllByRole("link"), within(bar).getByRole("button")].map((item) => item.textContent);
-  expect(names).toEqual(["Dashboard", "Calendar", "Pipeline", "More"]);
-  expect(screen.queryByRole("button", { name: "Toggle Sidebar" })).toBeNull();
+  expect(names).toEqual([copy.app.nav.dashboard, copy.app.nav.calendar, copy.app.nav.pipeline, copy.app.nav.more]);
+  expect(screen.queryByRole("button", { name: copy.common.components.sidebar.toggle })).toBeNull();
 });
 
 test("the tab for the current page is marked current", async () => {
   renderApp("/calendar");
 
   const bar = await tabBar();
-  expect(within(bar).getByRole("link", { name: "Calendar" }).getAttribute("aria-current")).toBe("page");
-  expect(within(bar).getByRole("link", { name: "Dashboard" }).getAttribute("aria-current")).toBeNull();
-  expect(within(bar).getByRole("button", { name: "More" }).getAttribute("aria-current")).toBeNull();
+  expect(within(bar).getByRole("link", { name: copy.app.nav.calendar }).getAttribute("aria-current")).toBe("page");
+  expect(within(bar).getByRole("link", { name: copy.app.nav.dashboard }).getAttribute("aria-current")).toBeNull();
+  expect(within(bar).getByRole("button", { name: copy.app.nav.more }).getAttribute("aria-current")).toBeNull();
 });
 
 test("a tab opens its page", async () => {
   renderApp();
 
-  fireEvent.click(within(await tabBar()).getByRole("link", { name: "Pipeline" }));
+  fireEvent.click(within(await tabBar()).getByRole("link", { name: copy.app.nav.pipeline }));
 
-  expect(await screen.findByRole("heading", { level: 1, name: "Pipeline" })).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.pipeline })).toBeDefined();
 });
 
 // jsdom never ends the sheet's closing animation, so it stays mounted, closed, and keeps the page aria-hidden.
 test("More opens a sheet with every other entry, and an entry there opens its page and closes the sheet", async () => {
   const router = renderApp();
 
-  fireEvent.click(within(await tabBar()).getByRole("button", { name: "More" }));
+  fireEvent.click(within(await tabBar()).getByRole("button", { name: copy.app.nav.more }));
 
-  const sheet = await screen.findByRole("dialog", { name: "More" });
-  expect(within(sheet).getAllByRole("link").map((link) => link.textContent)).toEqual(["Docs", "Stats", "Organizations", "Fields & lists", "Settings"]);
+  const sheet = await screen.findByRole("dialog", { name: copy.app.nav.more });
+  expect(within(sheet).getAllByRole("link").map((link) => link.textContent)).toEqual([copy.app.nav.docs, copy.app.nav.stats, "Organizations", copy.terms.fieldsAndLists.title, copy.app.nav.settings]);
 
-  fireEvent.click(within(sheet).getByRole("link", { name: "Stats" }));
+  fireEvent.click(within(sheet).getByRole("link", { name: copy.app.nav.stats }));
 
   await vi.waitFor(() => expect(router.state.location.pathname).toBe("/stats"));
   expect(sheet.getAttribute("data-state")).toBe("closed");
-  const more = screen.getByRole("button", { name: "More", hidden: true });
+  const more = screen.getByRole("button", { name: copy.app.nav.more, hidden: true });
   expect(more.getAttribute("aria-current")).toBe("page");
   expect(more.getAttribute("aria-expanded")).toBe("false");
 });
@@ -82,6 +83,6 @@ test("from md there is no tab bar", async () => {
   window.innerWidth = desktopWidth;
   renderApp();
 
-  await screen.findByRole("heading", { level: 1, name: "Dashboard" });
-  expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
+  await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard });
+  expect(screen.queryByRole("navigation", { name: copy.app.nav.main })).toBeNull();
 });

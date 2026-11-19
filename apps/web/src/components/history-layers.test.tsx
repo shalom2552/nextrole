@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Link, Outlet, RouterProvider, useNavigate } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
@@ -200,7 +201,7 @@ test("Back over typed text asks first, and the sheet keeps an entry while it sta
   await waitFor(() => expect(at().index).toBe(1));
 
   userBack();
-  fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.common.components.discardChanges.cancelButton }));
   expect(sheet()).not.toBeNull();
   await waitFor(() => expect(at().index).toBe(1));
 });

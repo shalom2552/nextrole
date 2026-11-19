@@ -1,4 +1,4 @@
-import { applicationType, emptyEntityValues, optionLists, type RichTextDoc } from "@nextrole/shared";
+import { applicationType, contactType, copy, organizationType, emptyEntityValues, optionLists, type RichTextDoc } from "@nextrole/shared";
 import type { Editor } from "@tiptap/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
@@ -49,19 +49,19 @@ test("the toolbar bolds the selection and shows it as pressed", async () => {
   const { textbox, onChange } = renderEditor(notes("Met Dana"));
 
   selectAll(textbox);
-  fireEvent.click(screen.getByRole("button", { name: "Bold" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.components.richText.bold }));
 
   expect(onChange).toHaveBeenLastCalledWith({
     type: "doc",
     content: [{ type: "paragraph", content: [{ type: "text", text: "Met Dana", marks: [{ type: "bold" }] }] }],
   });
-  await waitFor(() => expect(screen.getByRole("button", { name: "Bold" }).getAttribute("aria-pressed")).toBe("true"));
+  await waitFor(() => expect(screen.getByRole("button", { name: copy.common.components.richText.bold }).getAttribute("aria-pressed")).toBe("true"));
 });
 
 test.each([
-  ["Bullet list", "bulletList"],
-  ["Numbered list", "orderedList"],
-  ["Quote", "blockquote"],
+  [copy.common.components.richText.bulletList, "bulletList"],
+  [copy.common.components.richText.numberedList, "orderedList"],
+  [copy.common.components.richText.quote, "blockquote"],
 ])("the toolbar's %s button wraps the paragraph", (name, type) => {
   const { textbox, onChange } = renderEditor(notes("Salary"));
 
@@ -184,9 +184,9 @@ test("typing @ and a name lists matching records and Enter inserts a mention", a
 
   const textbox = await typeInNotes("Met @a");
   await screen.findByRole("option", { name: /Ada/ });
-  expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(["AcmeOrganization", "AdaContact"]);
+  expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual([`Acme${organizationType.labels.title.one}`, `Ada${contactType.labels.title.one}`]);
   await typeInNotes("c");
-  await waitFor(() => expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(["AcmeOrganization"]));
+  await waitFor(() => expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual([`Acme${organizationType.labels.title.one}`]));
   fireEvent.keyDown(textbox, { key: "Enter" });
 
   const mention = onChange.mock.lastCall?.[0].content[0].content[1];
@@ -237,7 +237,7 @@ test("@ alone lists records by title", async () => {
 
   await typeInNotes("@");
   await screen.findByRole("option", { name: /Acme/ });
-  expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(["AcmeOrganization", "AdaContact", "GlobexOrganization"]);
+  expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual([`Acme${organizationType.labels.title.one}`, `Ada${contactType.labels.title.one}`, `Globex${organizationType.labels.title.one}`]);
 });
 
 test("Down moves the highlight and Tab picks it", async () => {

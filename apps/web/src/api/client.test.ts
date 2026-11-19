@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError, apiRequest, errorMessage, isTransient } from "./client";
 
@@ -18,7 +19,7 @@ test("a request that never reaches the server says so in plain words, not the br
 
   expect(error.status).toBe(0);
   expect(error.message).not.toContain("fetch");
-  expect(error.message).toMatch(/^Couldn't reach the server/);
+  expect(error.message).toBe(copy.common.unreachableError);
   expect(isTransient(error)).toBe(true);
 });
 
@@ -27,14 +28,14 @@ test("offline, the failure says the device is offline", async () => {
   const error = await failure(() => Promise.reject(new TypeError("Failed to fetch")));
 
   expect(error.status).toBe(0);
-  expect(error.message).toMatch(/offline/);
+  expect(error.message).toBe(copy.common.offlineError);
 });
 
 test("a request with no answer in time is given up and says so", async () => {
   const error = await failure(() => Promise.reject(new DOMException("signal timed out", "TimeoutError")));
 
   expect(error.status).toBe(0);
-  expect(error.message).toMatch(/too long/);
+  expect(error.message).toBe(copy.common.timedOutError);
 });
 
 test("every request carries a timeout", async () => {
@@ -50,14 +51,14 @@ test("a gateway error page with no api body reads as the server not answering", 
   const error = await failure(async () => new Response("<html>Bad Gateway</html>", { status: 502 }));
 
   expect(error.status).toBe(502);
-  expect(error.message).not.toMatch(/502|Request failed/);
+  expect(error.message).toBe(copy.common.serverDownError);
   expect(isTransient(error)).toBe(true);
 });
 
 test("an error with no message never shows its status code", async () => {
   const error = await failure(async () => new Response(null, { status: 500 }));
 
-  expect(error.message).not.toMatch(/500|Request failed/);
+  expect(error.message).toBe(copy.common.unexpectedError);
   expect(isTransient(error)).toBe(false);
 });
 
@@ -78,9 +79,9 @@ test("the api's busy answer is worth trying again", async () => {
 });
 
 test("errorMessage shows only the api's words; any other error gets the fallback", () => {
-  expect(errorMessage(new ApiError("Name is taken.", 409), "Couldn't save.")).toBe("Name is taken.");
-  expect(errorMessage(new TypeError("Cannot read properties of undefined"), "Couldn't save.")).toBe("Couldn't save.");
-  expect(errorMessage("nope", "Couldn't save.")).toBe("Couldn't save.");
+  expect(errorMessage(new ApiError("Name is taken.", 409), copy.common.saveError)).toBe("Name is taken.");
+  expect(errorMessage(new TypeError("Cannot read properties of undefined"), copy.common.saveError)).toBe(copy.common.saveError);
+  expect(errorMessage("nope", copy.common.saveError)).toBe(copy.common.saveError);
 });
 
 test("a write outlives the page that sent it, as long as its body fits the browser's keepalive budget", async () => {

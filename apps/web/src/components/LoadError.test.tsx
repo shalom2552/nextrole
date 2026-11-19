@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -10,7 +11,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const refused = () => new ApiError("Something went wrong. Try again.", 500);
+const refused = () => new ApiError(copy.common.unexpectedError, 500);
 
 function Rows({ queryFn }: { queryFn: () => Promise<string[]> }) {
   const query = useQuery({ queryKey: ["rows"], queryFn });
@@ -61,7 +62,7 @@ test("a first load that fails shows the failure, and Retry shows loading until i
     .mockImplementation(() => new Promise((resolve) => (answer = resolve)));
   renderRows(queryFn);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.common.retry }));
 
   expect(await screen.findByRole("status")).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
