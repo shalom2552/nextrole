@@ -2,55 +2,58 @@ import { common } from "./common.js";
 import { article, count, list, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
-const { application, stage, stageHistoryEntry, record, link, role, mention, field } = terms;
+const { application, stage, record, link, role, mention, field, contact, organization } = terms;
 
 export const records = {
   fields: {
-    name: "Name",
-    email: "Email",
-    phone: "Phone",
+    name: common.name,
+    email: common.email,
+    phone: common.phone,
     notePlaceholder: "Add a note",
     // What a box to type in shows while empty, by field type.
     urlPlaceholder: "https://…",
     emailPlaceholder: "name@example.com",
-    phonePlaceholder: "+1 555 000 0000",
+    phonePlaceholder: "+1 555 123 4567",
     amountPlaceholder: "Amount",
-    empty: "Empty",
+    empty: common.none,
     clear: (label: string) => `Clear ${label}`,
-    clearTooltip: "Clear",
-    salaryPeriod: (label: string) => `${label} period`,
+    clearTooltip: common.clear,
+    salaryPeriod: (label: string) => `${label} Period`,
     openLink: (label: string) => `Open ${label}`,
-    emailLink: (address: string) => `Email ${address}`,
+    emailLink: (address: string) => `Send Email to ${address}`,
     callLink: (number: string) => `Call ${number}`,
+    // The tooltips of a link value's buttons; their screen reader names are the three above.
+    openLinkTooltip: "Open Link",
+    emailLinkTooltip: "Send Email",
+    callLinkTooltip: "Call",
     underAMinute: "Under a minute",
   },
 
   relation: {
-    createError: (type: Noun) => `Couldn't create the ${type.sentence.one}.`,
-    // `label` may be the user's own field name, so it is lowercased here, not as a term.
-    setPlaceholder: (label: string) => `Set ${label.toLowerCase()}`,
+    createError: (type: Noun) => `Couldn’t add the ${type.sentence.one}.`,
+    setPlaceholder: (_label: string) => common.none,
     open: (name: string) => `Open ${name}`,
     remove: (name: string) => `Remove ${name}`,
   },
 
   page: {
-    notFoundTitle: "Not found",
-    notFound: (type: Noun) => `${type.title.one} not found`,
-    notFoundBody: "It may have been deleted, or the link is wrong.",
+    notFoundTitle: "Not Found",
+    notFound: (type: Noun) => `${type.title.one} Not Found`,
+    notFoundBody: "It may have been deleted, or the link may be old.",
     backTo: (label: string) => `Back to ${label}`,
-    loadFieldsError: (type: Noun) => common.loadError(`${type.sentence.one} ${field.sentence.many}`),
-    createError: "Couldn't create it.",
-    new: (type: Noun) => `New ${type.sentence.one}`,
+    loadFieldsError: (type: Noun) => common.loadError(`${type.title.one} ${field.title.many}`),
+    createError: `Couldn’t save the ${record.sentence.one}.`,
+    new: (type: Noun) => `New ${type.title.one}`,
     detailsTitle: "Details",
-    noRole: `No ${role.sentence.one}`,
+    noRole: `No ${role.title.one}`,
   },
 
   delete: {
     confirmTitle: (oneLine: string) => `Delete ${quote(oneLine)}?`,
-    action: (type: Noun) => `Delete ${type.sentence.one}`,
-    error: "Couldn't delete it.",
-    duplicate: (type: Noun) => `Duplicate ${type.sentence.one}`,
-    duplicateError: "Couldn't duplicate it.",
+    action: (type: Noun) => `Delete ${type.title.one}`,
+    error: `Couldn’t delete the ${record.sentence.one}.`,
+    duplicate: (type: Noun) => `Duplicate ${type.title.one}`,
+    duplicateError: `Couldn’t duplicate the ${record.sentence.one}.`,
     // `going` holds counted names ("2 applications"); one record reads "Its application".
     deletedToo: (one: boolean, going: readonly string[]) => `${one ? "Its" : "Their"} ${list(going, "and")} will be deleted too.`,
     removedFromOne: (n: number) => `It will also be removed from ${count(n, record.sentence)}.`,
@@ -58,41 +61,46 @@ export const records = {
   },
 
   applications: {
-    empty: `No ${application.sentence.many} yet.`,
+    empty: `No ${application.sentence.many}`,
   },
 
   stageHistory: {
-    add: `Add ${stageHistoryEntry.title.one}`,
-    addTooltip: "Add entry",
-    addTitle: "Add entry",
-    editTitle: "Edit entry",
+    add: "Add Entry",
+    addTooltip: "Add Entry",
+    addTitle: "New Entry",
+    editTitle: "Edit Entry",
+    // The New Entry and Edit Entry sheets.
+    description: `Which ${stage.sentence.one} the ${application.sentence.one} entered, and when.`,
     soFar: (length: string) => `${length} so far`,
     editEntry: (stageName: string, day: string, length: string) => `Edit ${stageName}, ${day}, ${length}`,
-    stagePlaceholder: `Set ${stage.title.one}`,
-    date: "Date",
+    stagePlaceholder: "Choose",
+    date: common.date,
     adding: "Adding…",
-    addError: "Couldn't add it.",
-    deleteError: "Couldn't delete it.",
-    onlyEntry: `${article(application.title.one, { start: true })} ${application.title.one} always has a ${stage.title.one}, so its only entry can't be deleted.`,
-    currentStage: `This is the current ${stage.title.one}.`,
-    futureError: (label: string) => `${label} can't be in the future.`,
-    notObjectError: "An entry must be an object.",
+    addError: "Couldn’t add the entry.",
+    deleteError: "Couldn’t delete the entry.",
+    onlyEntry: `${article(application.sentence.one, { start: true })} ${application.sentence.one} always has a ${stage.sentence.one}, so its only entry can’t be deleted.`,
+    currentStage: `This is the current ${stage.sentence.one}.`,
+    futureError: (label: string) => `${label} can’t be in the future.`,
+    notObjectError: "An entry must be a set of named values.",
   },
 
   links: {
-    add: (names: Noun) => `Add ${names.sentence.one}`,
+    add: (names: Noun) => `Add ${names.title.one}`,
     edit: (oneLine: string) => `Edit ${oneLine}`,
-    linkError: "Couldn't link it.",
-    removeError: "Couldn't remove it.",
-    roleLabel: (side: Noun) => `${side.title.one} ${role.sentence.one}`,
+    linkError: `Couldn’t add the ${link.sentence.one}.`,
+    removeError: `Couldn’t remove the ${link.sentence.one}.`,
+    roleLabel: (side: Noun) => `${side.title.one} ${role.title.one}`,
     roleOptionError: (what: Noun) => `${what.title.one} must be one of its options.`,
-    sideBothError: (label: string) => `${label} must be an existing or a new record, not both.`,
-    sideExistingError: (label: string) => `${label} must be an existing record.`,
-    notObjectError: `${article(link.sentence.one, { start: true })} ${link.sentence.one} must be an object.`,
+    sideBothError: (label: string) => `${label} must be an existing or a new ${record.sentence.one}, not both.`,
+    sideExistingError: (label: string) => `${label} must be an existing ${record.sentence.one}.`,
+    notObjectError: `${article(link.sentence.one, { start: true })} ${link.sentence.one} must be a set of named values.`,
+    // The edit sheet of a Contact's link to an Organization, and of a Contact's link to an Application.
+    organizationDescription: `The ${contact.sentence.one}’s ${role.sentence.one} at this ${organization.sentence.one}.`,
+    applicationDescription: `The ${contact.sentence.one}’s ${role.sentence.one} in this ${application.sentence.one}.`,
   },
 
   mentions: {
-    title: "Mentioned in",
-    loadError: common.loadError(mention.sentence.many),
+    title: "Mentioned In",
+    loadError: common.loadError(mention.title.many),
   },
 } as const;

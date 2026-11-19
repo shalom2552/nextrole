@@ -18,6 +18,8 @@ export interface Term {
   readonly sentence: string;
 }
 
+const notes = { title: "Notes", sentence: "notes" } as const;
+
 export const terms = {
   application: { title: { one: "Application", many: "Applications" }, sentence: { one: "application", many: "applications" } },
   organization: { title: { one: "Organization", many: "Organizations" }, sentence: { one: "organization", many: "organizations" } },
@@ -25,46 +27,50 @@ export const terms = {
   // An Application's or Organization's Contacts, as its record page names them.
   person: { title: { one: "Person", many: "People" }, sentence: { one: "person", many: "people" } },
   record: { title: { one: "Record", many: "Records" }, sentence: { one: "record", many: "records" } },
-  recordType: { title: { one: "Record type", many: "Record types" }, sentence: { one: "record type", many: "record types" } },
+  recordType: { title: { one: "Record Type", many: "Record Types" }, sentence: { one: "record type", many: "record types" } },
 
   stage: { title: { one: "Stage", many: "Stages" }, sentence: { one: "stage", many: "stages" } },
-  stageCategory: { title: { one: "Stage category", many: "Stage categories" }, sentence: { one: "stage category", many: "stage categories" } },
-  stageHistory: { title: "Stage history", sentence: "stage history" },
+  stageCategory: { title: { one: "Stage Category", many: "Stage Categories" }, sentence: { one: "stage category", many: "stage categories" } },
+  stageHistory: { title: "Stage History", sentence: "stage history" },
   stageHistoryEntry: {
-    title: { one: "Stage history entry", many: "Stage history entries" },
+    title: { one: "Stage History Entry", many: "Stage History Entries" },
     sentence: { one: "stage history entry", many: "stage history entries" },
   },
   pipeline: { title: "Pipeline", sentence: "pipeline" },
 
   role: { title: { one: "Role", many: "Roles" }, sentence: { one: "role", many: "roles" } },
-  hiringRole: { title: { one: "Hiring role", many: "Hiring roles" }, sentence: { one: "hiring role", many: "hiring roles" } },
+  hiringRole: { title: { one: "Hiring Role", many: "Hiring Roles" }, sentence: { one: "hiring role", many: "hiring roles" } },
   organizationKind: {
-    title: { one: "Organization kind", many: "Organization kinds" },
+    title: { one: "Organization Kind", many: "Organization Kinds" },
     sentence: { one: "organization kind", many: "organization kinds" },
   },
-  contactKind: { title: { one: "Contact kind", many: "Contact kinds" }, sentence: { one: "contact kind", many: "contact kinds" } },
+  contactKind: { title: { one: "Contact Kind", many: "Contact Kinds" }, sentence: { one: "contact kind", many: "contact kinds" } },
   location: { title: { one: "Location", many: "Locations" }, sentence: { one: "location", many: "locations" } },
   interaction: { title: { one: "Interaction", many: "Interactions" }, sentence: { one: "interaction", many: "interactions" } },
 
   // The built-in Kind field of Organizations and Contacts.
   kind: { title: { one: "Kind", many: "Kinds" }, sentence: { one: "kind", many: "kinds" } },
-  // A record's rich-text notes field: "About" on Organizations and Contacts, "Notes" on Applications.
-  about: { title: "About", sentence: "about" },
-  notes: { title: "Notes", sentence: "notes" },
+  // A record's rich-text notes field, on every record type. `about` is retired: it was the name on Organizations and
+  // Contacts, and points at `notes` until its uses move.
+  about: notes,
+  notes,
   link: { title: { one: "Link", many: "Links" }, sentence: { one: "link", many: "links" } },
   mention: { title: { one: "Mention", many: "Mentions" }, sentence: { one: "mention", many: "mentions" } },
 
-  fieldsAndLists: { title: "Fields & lists", sentence: "Fields & lists" },
-  builtIn: { title: "Built-in", sentence: "built-in" },
+  fieldsAndLists: { title: "Fields & Lists", sentence: "Fields & Lists" },
+  builtIn: { title: "Built-In", sentence: "built-in" },
   field: { title: { one: "Field", many: "Fields" }, sentence: { one: "field", many: "fields" } },
   // A field's kind, which the UI calls its type.
   fieldType: { title: { one: "Type", many: "Types" }, sentence: { one: "type", many: "types" } },
   value: { title: { one: "Value", many: "Values" }, sentence: { one: "value", many: "values" } },
   list: { title: { one: "List", many: "Lists" }, sentence: { one: "list", many: "lists" } },
-  // The field type that picks from a list.
-  select: { title: "Select", sentence: "select" },
+  // The field type that picks from a list, named as the Type menu shows it, capital included, in sentences too.
+  // To become "List". As "List" a field sheet shows the word twice, as the type and as the List row's label, so
+  // FieldSheet.test.tsx must first look for the type within its Type row.
+  select: { title: "Select", sentence: "Select" },
   option: { title: { one: "Option", many: "Options" }, sentence: { one: "option", many: "options" } },
-  palette: { title: "Palette", sentence: "Palette" },
+  // The built-in list of colors and its section, named as a place, so capitalized in sentences too.
+  palette: { title: "Colors", sentence: "Colors" },
   color: { title: { one: "Color", many: "Colors" }, sentence: { one: "color", many: "colors" } },
 
   view: { title: { one: "View", many: "Views" }, sentence: { one: "view", many: "views" } },

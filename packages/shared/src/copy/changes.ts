@@ -5,7 +5,7 @@ const hows = { added: "added", deleted: "deleted", changed: "changed", edited: "
 const moves = { undo: "undo", redo: "redo" } as const;
 
 // Every change's label, which is also its toast and what Undo's toast names. The thing comes first, then what happened
-// to it ("Field “Founded” deleted", "“Founded” is now Text"); text the user gave is in curly quotes, the app's own
+// to it ("Field “Founded” deleted", "Type of “Founded” is now Text"); text the user gave is in curly quotes, the app's own
 // words are not. A `what` or `list` arrives named already: quoted when the user typed it, an app word in title form.
 export const changes = {
   added: (thing: Noun, name: string) => `${thing.title.one} ${quote(name)} added`,
@@ -23,14 +23,15 @@ export const changes = {
   partOf: (what: string, of: string, how: "added" | "deleted") => `${what} of ${quote(of)} ${hows[how]}`,
   // A value of something named, with its new value: "Stage of “Acme · Engineer” is now “Screening”".
   nowIs: (what: string, of: string, to: string) => `${what} of ${quote(of)} is now ${quote(to)}`,
-  // A setting of something named, with its new value: "“Referrer”: Links to Organizations", "“Tags”: Allow multiple off".
+  // A setting of something named, with its new value: "“Referrer”: Links To Organizations", "“Tags”: Allow Multiple off".
   set: (what: string, of: string, to: string) => `${quote(of)}: ${what} ${to}`,
-  // Something with no one name: "Accent color changed", "Organization fields reordered", "“Sizes” reordered".
+  // Something with no one name: "Accent Color changed", "Organization fields reordered", "“Sizes” reordered".
   changedWhole: (what: string, how: "changed" | "edited" | "reordered") => `${what} ${hows[how]}`,
   addedTo: (name: string, list: string) => `${quote(name)} added to ${list}`,
-  isNow: (field: string, kind: string) => `${quote(field)} is now ${kind}`,
-  linked: (from: string, to: string) => `${quote(from)} linked to ${quote(to)}`,
-  unlinked: (from: string, to: string) => `${quote(from)} unlinked from ${quote(to)}`,
+  // A field's new type: "Type of “Priority” is now List".
+  isNow: (field: string, kind: string) => `${terms.fieldType.title.one} of ${quote(field)} is now ${kind}`,
+  linked: (from: string, to: string) => `${quote(from)} added to ${quote(to)}`,
+  unlinked: (from: string, to: string) => `${quote(from)} removed from ${quote(to)}`,
   linkChanged: (what: Noun, from: string, to: string) => `${what.title.one} of ${quote(from)} at ${quote(to)} changed`,
   // The whole of a record type's fields, as a reorder names them: "Organization fields".
   typeFields: (type: Noun) => `${type.title.one} ${terms.field.sentence.many}`,
@@ -42,8 +43,8 @@ export const changes = {
   undo: {
     undoneToast: (label: string) => `Undone: ${label}`,
     redoneToast: (label: string) => `Redone: ${label}`,
-    refusedToast: (move: keyof typeof moves, label: string, reason: string) => `Can't ${moves[move]}: ${label}. ${reason}`,
-    alreadyUndoneToast: (label: string) => `Already undone: ${label}.`,
+    refusedToast: (move: keyof typeof moves, label: string, reason: string) => `Can’t ${moves[move]}: ${label}. ${reason}`,
+    alreadyUndoneToast: (label: string) => `Already undone: ${label}`,
     goneError: "That change can no longer be undone.",
     nothingToUndoError: "Nothing to undo.",
     nothingToRedoError: "Nothing to redo.",
@@ -52,7 +53,7 @@ export const changes = {
       laterChanges: "Later changes depend on it.",
       stillPointedAt: `Other ${terms.record.sentence.many} still point at it.`,
       wouldDuplicate: `It would duplicate a ${terms.record.sentence.one} that exists now.`,
-      changedShape: `${terms.record.title.many} have changed shape since.`,
+      changedShape: `The ${terms.field.sentence.many} of these ${terms.record.sentence.many} have changed since.`,
       notKept: "What it changed is no longer kept.",
       changedAgain: "Something it changed was changed again since.",
       pointedAtGone: "Something it points at was deleted since.",

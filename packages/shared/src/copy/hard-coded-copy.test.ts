@@ -15,7 +15,8 @@ import { copy } from "./index.js";
 const strict: Record<"hardCoded" | "testLiterals" | "catalogStyle", boolean | string[]> = {
   hardCoded: [],
   testLiterals: [],
-  catalogStyle: false,
+  // starter.ts waits for the default data migration, which rewrites its names.
+  catalogStyle: ["app", "changes", "common", "fields", "format", "index", "lists", "option-lists", "records", "server", "terms"].map((f) => `packages/shared/src/copy/${f}.ts`),
 };
 
 // Hard-coded text that stays, each with its reason.
@@ -409,7 +410,8 @@ function catalogStyle(file: string, source: string): Hit[] {
   const rules: [string, RegExp][] = [
     ["straight quote", /['"]/],
     ["three dots", /\.\.\./],
-    ["banned word", /\b(we|please|sorry|oops|successfully|cannot)\b/i],
+    ["banned word", /\b(we|please|sorry|oops|successfully|invalid|cannot)\b/i],
+    ["banned mark", /[—!;]/],
   ];
   const hits: Hit[] = [];
   walkAll(parseFile(file, source), (node, stack) => {
@@ -473,11 +475,11 @@ describe("the scan finds", () => {
   });
   test("a test that types out catalog text", () => {
     const source = `screen.getByRole("button", { name: "Cancel" }); screen.getByText(/^more actions$/i); render(<p>Acme</p>);`;
-    expect(testLiterals("apps/web/src/x/A.test.tsx", source, fixedCopy()).map((hit) => hit.text)).toEqual(["Cancel", "More actions"]);
+    expect(testLiterals("apps/web/src/x/A.test.tsx", source, fixedCopy()).map((hit) => hit.text)).toEqual(["Cancel", "More Actions"]);
   });
   test("catalog text that breaks a style rule", () => {
-    const source = `export const x = { a: "Don't do that.", b: "Saving...", c: \`We saved \${name}.\`, d: "Saved." };`;
-    expect(catalogStyle(`${catalogDir}x.ts`, source).map((hit) => hit.kind)).toEqual(["straight quote", "three dots", "banned word"]);
+    const source = `export const x = { a: "Don't do that.", b: "Saving...", c: \`We saved \${name}.\`, d: "Saved.", e: "Saved!" };`;
+    expect(catalogStyle(`${catalogDir}x.ts`, source).map((hit) => hit.kind)).toEqual(["straight quote", "three dots", "banned word", "banned mark"]);
   });
 });
 

@@ -14,49 +14,60 @@ export const common = {
   retry: "Retry",
   undo: "Undo",
   search: "Search",
-  moreActions: "More actions",
+  // The tooltip of every clear button; its screen reader name says what it clears.
+  clear: "Clear",
+  moreActions: "More Actions",
   none: "None",
-  noMatches: "No matches",
+  // Words several areas label a field, setting or column with.
+  name: "Name",
+  email: "Email",
+  phone: "Phone",
+  date: "Date",
+  // Inline, in a picker or menu. `noMatchesTitle` is an empty state's title.
+  noMatches: "No results",
+  noMatchesTitle: "No Results",
   loading: "Loading…",
   loadingLabel: "Loading",
 
   unexpectedError: "Something went wrong. Try again.",
-  offlineError: "You're offline. Check your connection and try again.",
-  unreachableError: "Couldn't reach the server. Check your connection and try again.",
-  timedOutError: "The server took too long to answer. Try again.",
-  serverDownError: "The server isn't answering right now. Try again in a moment.",
-  saveError: "Couldn't save.",
+  offlineError: "You’re offline. Check your connection and try again.",
+  unreachableError: "Couldn’t reach the server. Check your connection and try again.",
+  timedOutError: "The server took too long to respond. Try again.",
+  serverDownError: "The server isn’t responding. Try again in a moment.",
+  saveError: "Couldn’t save.",
   notFoundError: "Not found.",
-  // `what` is a name in its sentence form: "Couldn't load stages".
-  loadError: (what: string) => `Couldn't load ${what}`,
+  // `what` is a name in its title form: "Couldn’t Load Stages".
+  loadError: (what: string) => `Couldn’t Load ${what}`,
   // `label` is the field's label as shown: "Name is required."
   requiredError: (label: string) => `${label} is required.`,
   // What holds an option, for its delete: records that have it in a field, links that have it as their role. Records
   // are named even at 0 when nothing else is.
   optionUsers: ({ records, links }: { records: number; links: number }) =>
     list([...(records > 0 || links === 0 ? [count(records, terms.record.sentence)] : []), ...(links > 0 ? [count(links, terms.link.sentence)] : [])], "and"),
-  nameTakenError: (thing: Noun) => `${article(thing.sentence.one, { start: true })} ${thing.sentence.one} with this name exists.`,
+  nameTakenError: (thing: Noun) => `${article(thing.sentence.one, { start: true })} ${thing.sentence.one} with this name already exists.`,
 
   // The text of the shared components (dialogs, pickers, tables, the page frame).
   components: {
     discardChanges: {
-      title: "Discard unsaved changes?",
-      confirmBody: "Your edits haven't been saved.",
+      title: "Discard Unsaved Changes?",
+      // Retired: the title says what is lost, so the dialog has no body.
+      confirmBody: "",
       confirmButton: "Discard",
-      cancelButton: "Keep editing",
+      cancelButton: "Keep Editing",
     },
-    inlineField: { changedError: "Not saved: this changed since you typed it." },
+    inlineField: { changedError: "Not saved. This was changed elsewhere while you typed." },
     sortDirection: { ascending: "Ascending", descending: "Descending" },
-    selectAll: "Select all",
+    selectAll: "Select All",
     selectRow: (name: string) => `Select ${name}`,
     overflowList: { hidden: (joined: string) => `and ${joined}` },
-    pageStatus: { saving: "Saving…", refreshError: "Couldn't refresh", offline: "Offline" },
-    record: { noFields: "No fields yet." },
+    pageStatus: { saving: "Saving…", refreshError: "Couldn’t refresh", offline: "Offline" },
+    record: { noFields: `No ${terms.field.sentence.many}` },
     relationPicker: {
-      searchOrCreate: (thing: string) => `Search or create ${thing}`,
-      searchError: "Couldn't search.",
+      searchOrCreate: (_thing: string) => "Search or add",
+      searchError: "Couldn’t search.",
       searching: "Searching…",
-      create: (thing: string, typed: string) => `Create ${thing} “${typed}”`,
+      // `thing` is the type in its title form: New Contact “Amit Levi”.
+      create: (thing: string, typed: string) => `New ${thing} “${typed}”`,
     },
     rowDelete: { label: (name: string) => `Delete ${name}` },
     sortable: {
@@ -65,21 +76,23 @@ export const common = {
       moved: (name: string, place: string) => `${name} moved to ${place}.`,
       droppedAt: (name: string, place: string) => `${name} dropped at ${place}.`,
       dropped: (name: string) => `${name} dropped.`,
-      cancelled: (name: string, place: string) => `Move cancelled. ${name} is back at ${place}.`,
+      cancelled: (name: string, place: string) => `Move canceled. ${name} is back at ${place}.`,
       move: (name: string) => `Move ${name}`,
+      // The drag handle's tooltip.
+      moveTooltip: "Drag to Reorder",
     },
-    picker: { showMore: "Show more" },
+    picker: { showMore: "Show More" },
     richText: {
       bold: "Bold",
       italic: "Italic",
       strikethrough: "Strikethrough",
-      bulletList: "Bullet list",
-      numberedList: "Numbered list",
+      bulletList: "Bullet List",
+      numberedList: "Numbered List",
       quote: "Quote",
       toolbar: "Formatting",
     },
     breadcrumb: { more: "More" },
-    commandDialog: { title: "Command Palette", description: "Search for a command to run..." },
-    sidebar: { title: "Sidebar", description: "Displays the mobile sidebar.", toggle: "Toggle Sidebar" },
+    commandDialog: { title: "Commands", description: "Search for a command to run." },
+    sidebar: { title: "Sidebar", description: "Go to any page of the app.", toggle: "Show or Hide Sidebar" },
   },
 } as const;
