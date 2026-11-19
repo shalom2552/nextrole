@@ -82,7 +82,6 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
     [type, columnFields, shownKeys],
   );
   const labels = builtIn.labels;
-  const plural = labels.sentence.many;
   // A new rowLink rebuilds the table's cells, which remounts them; their option list reads then refetch and render the
   // list again, in a loop.
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
@@ -111,7 +110,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   const searched = !!deferredState && deferredState.search.trim() !== "";
   const filtered = !!deferredState && deferredState.filters.length > 0;
   // The sentence and the button name what hides the rows, and the button clears just that.
-  const hiding = searched && filtered ? copy.lists.empty.hiding.both : filtered ? copy.lists.empty.hiding.filters : copy.lists.empty.hiding.search;
+  const hiding = searched && filtered ? "both" : filtered ? "filters" : "search";
 
   return (
     <DataTable
@@ -140,7 +139,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
       }
       empty={
         result && result.total > 0 ? (
-          <EmptyState icon={SearchXIcon} title={copy.lists.empty.noMatches} description={copy.lists.empty.noMatchesBody(plural, hiding)}>
+          <EmptyState icon={SearchXIcon} title={copy.lists.empty.noMatches} description={copy.lists.empty.noMatchesBody(labels, hiding)}>
             <Button variant="outline" onClick={clearFilters}>
               {copy.lists.empty.clear(hiding)}
             </Button>

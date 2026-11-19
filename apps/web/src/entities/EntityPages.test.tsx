@@ -1690,9 +1690,9 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     search("zzz");
 
     expect(await screen.findByText(copy.lists.empty.noMatches)).toBeDefined();
-    expect(screen.getByText(copy.lists.empty.noMatchesBody(type.labels.sentence.many, copy.lists.empty.hiding.search))).toBeDefined();
+    expect(screen.getByText(copy.lists.empty.noMatchesBody(type.labels, "search"))).toBeDefined();
     expect(screen.queryByText(copy.lists.empty.none(type.labels.sentence.many))).toBeNull();
-    const clear = emptyAction(copy.lists.empty.clear(copy.lists.empty.hiding.search));
+    const clear = emptyAction(copy.lists.empty.clear("search"));
     act(() => clear.focus());
     fireEvent.click(clear);
     await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]));
@@ -1705,7 +1705,7 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     search("zzz");
 
     await screen.findByText(copy.lists.empty.noMatches);
-    fireEvent.click(emptyAction(copy.lists.empty.clear(copy.lists.empty.hiding.search)));
+    fireEvent.click(emptyAction(copy.lists.empty.clear("search")));
 
     await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]));
     expect(box(copy.lists.search.label).value).toBe("");
@@ -2053,9 +2053,9 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
   });
 
   test.each([
-    [copy.lists.empty.hiding.filters, false, copy.lists.empty.clear(copy.lists.empty.hiding.filters)],
-    [copy.lists.empty.hiding.both, true, copy.lists.empty.clear(copy.lists.empty.hiding.both)],
-  ])("no matches names %s, and its button clears them", async (words, searching, button) => {
+    ["filters" as const, false, copy.lists.empty.clear("filters")],
+    ["both" as const, true, copy.lists.empty.clear("both")],
+  ])("no matches names %s, and its button clears them", async (hiding, searching, button) => {
     await openTypeList();
     await filterBoth();
     if (searching) typeInto(copy.lists.search.label, "beta");
@@ -2063,7 +2063,7 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     fireEvent.change(screen.getByRole("textbox", { name: copy.lists.filter.ops.gt }), { target: { value: "500" } });
     closeFilterMenu();
 
-    expect(await screen.findByText(copy.lists.empty.noMatchesBody(type.labels.sentence.many, words))).toBeDefined();
+    expect(await screen.findByText(copy.lists.empty.noMatchesBody(type.labels, hiding))).toBeDefined();
     fireEvent.click(emptyAction(button));
 
     await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs", "Gamma Labs"]));

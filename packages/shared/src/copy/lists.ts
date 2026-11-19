@@ -1,15 +1,14 @@
 import { common } from "./common.js";
-import { count, list, quote } from "./format.js";
+import { article, count, list, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 const { field, column, view, record, option } = terms;
 
+// What hides a list's rows: its search, its filters, or both.
+type Hiding = "search" | "filters" | "both";
 const hiding = { both: "search and filters", filters: "filters", search: "search" } as const;
-const clearHiding: Record<string, string> = {
-  [hiding.both]: "Clear Search and Filters",
-  [hiding.filters]: "Clear Filters",
-  [hiding.search]: "Clear Search",
-};
+const clearSearch = "Clear Search";
+const clearHiding = { both: "Clear Search and Filters", filters: "Clear Filters", search: clearSearch } as const;
 
 export const lists = {
   // The screen reader name of the search box in the Display panel, the Filter menu and the bulk Set Field menu. Its
@@ -23,16 +22,13 @@ export const lists = {
   search: {
     label: common.search,
     placeholder: common.search,
-    clear: "Clear Search",
+    clear: clearSearch,
   },
 
   empty: {
     noMatches: common.noMatchesTitle,
-    // `what` is what hides the rows, as `hiding` words it.
-    noMatchesBody: (plural: string, what: string) => `No ${plural} match the ${what}.`,
-    // A button, so title form; Clear Search must equal `search.clear`, which the list tests find it by.
-    clear: (what: string) => clearHiding[what] ?? `Clear ${what}`,
-    hiding,
+    noMatchesBody: (type: Noun, what: Hiding) => `No ${type.sentence.many} match the ${hiding[what]}.`,
+    clear: (what: Hiding) => clearHiding[what],
     // `plural` is the type in its title form: "No Applications".
     none: (plural: string) => `No ${plural}`,
     noneBody: (plural: string) => `${plural} you add show up here.`,
@@ -116,7 +112,7 @@ export const lists = {
     saveNamedError: (name: string) => `Couldn’t save ${quote(name)}.`,
     deleteError: `Couldn’t delete the ${view.sentence.one}.`,
     gone: `This ${view.sentence.one} doesn’t exist. Reload the page.`,
-    mustBeObject: `A ${view.sentence.one} must be a set of named values.`,
+    mustBeObject: `${article(view.sentence.one, { start: true })} ${view.sentence.one} must be a set of named values.`,
     unknownSetting: (name: string) => `Unknown ${view.sentence.one} setting ${quote(name)}.`,
   },
 
@@ -139,19 +135,19 @@ export const lists = {
   state: {
     updated: "Updated",
     searchLabel: common.search,
-    tooManyColumns: (n: string) => `A ${view.sentence.one} can have at most ${n} ${column.sentence.many}.`,
-    tooManyFilters: (n: string) => `A ${view.sentence.one} can have at most ${n} filters.`,
+    tooManyColumns: (n: string) => `${article(view.sentence.one, { start: true })} ${view.sentence.one} can have at most ${n} ${column.sentence.many}.`,
+    tooManyFilters: (n: string) => `${article(view.sentence.one, { start: true })} ${view.sentence.one} can have at most ${n} filters.`,
     columnsError: `${column.title.many} must be a list of ${field.sentence.many}, or empty.`,
     columnOnce: `Each ${column.sentence.one} can be shown only once.`,
     searchError: "Search must be text.",
     filtersError: "Filters must be a list of filters.",
-    filterError: `Each filter must name a ${field.sentence.one} and hold a complete value.`,
+    filterError: `Each filter must name ${article(field.sentence.one)} ${field.sentence.one} and hold a complete value.`,
     filterOnce: `Each ${field.sentence.one} can have only one filter.`,
-    sortError: `Sort must name a ${field.sentence.one}.`,
+    sortError: `Sort must name ${article(field.sentence.one)} ${field.sentence.one}.`,
     // `directions` are the values a request may send: “asc” or “desc”.
     sortDirectionError: (directions: readonly string[]) => `Sort direction must be ${list(directions.map(quote), "or")}.`,
-    sortShapeError: `Sort can hold only a ${field.sentence.one} and a direction.`,
-    groupError: `Group must name a ${field.sentence.one}, or be empty.`,
+    sortShapeError: `Sort can hold only ${article(field.sentence.one)} ${field.sentence.one} and a direction.`,
+    groupError: `Group must name ${article(field.sentence.one)} ${field.sentence.one}, or be empty.`,
     viewTypeError: `${view.title.one} type must be one of the known types.`,
     mustBeObject: "Display settings must be a set of named values.",
     unknownSetting: (name: string) => `Unknown display setting ${quote(name)}.`,
