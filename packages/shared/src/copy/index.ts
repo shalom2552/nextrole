@@ -17,7 +17,7 @@
 //   named in the report, not added here.
 // - Look in common.ts first; when it has the wording, use it or point a key at it (`search: common.search`), so one
 //   idea keeps one wording.
-// - Keys are camelCase, grouped by place (`bulk.delete.confirmTitle`), and the last part names the role: title,
+// - Keys are camelCase, grouped by place (`lists.bulk.deleteTitleOne`), and the last part names the role: title,
 //   description, hint, placeholder, label, tooltip, empty, error, toast, confirmTitle, confirmBody, confirmButton.
 //   A key names the purpose, never the words, and is never renamed once made: rewording edits only the value.
 // - Fixed text is a plain string. Text with values is a function of typed values: a count as a number, a domain name

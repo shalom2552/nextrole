@@ -30,7 +30,7 @@ Apple's interface voice, in the user's words: "short, plain and calm, saying wha
 | Role | Pattern | Example |
 | --- | --- | --- |
 | Title | Noun phrase naming the thing | New Field |
-| Description | One or two sentences: what it is for, or what changing it does; never repeats the title | Used for buttons, switches and focus rings. |
+| Description | One or two sentences: what it is for, or what changing it does; never repeats the title | Used for buttons, switches, and focus rings. |
 | Hint | Under its field or setting: what the value does, or its format; one sentence | Follows your device’s setting. |
 | Placeholder | A format example; "None" for an empty optional picker, "Choose" for a required one; "Search", or "Search or add" where typing adds. Never the label again, never the only label | name@example.com |
 | Label | A noun, no colon, no record type spliced in | Allow Multiple |
@@ -59,7 +59,7 @@ Apple's interface voice, in the user's words: "short, plain and calm, saying wha
 - Every string a user sees or hears is in `packages/shared/src/copy/`, read through `copy` from `@nextrole/shared` by web and api alike. No screen, component, route or store file holds its own text. Data a user stores (field labels, list and option names) is not text. Which file holds what: the header of `copy/index.ts`.
 - Two places outside the catalog name the app before any code runs, and stay as they are: the `<title>` in `apps/web/index.html` and the web manifest in `apps/web/vite.config.ts`.
 - A thing's name is written once in `copy/terms.ts`, with its title form and sentence form both spelled out; strings build from it, so a rename is one edit there plus the glossary.
-- Keys are camelCase, grouped by place, the last part naming the role (`bulk.delete.confirmTitle`). A key names the purpose, never the words, and is never renamed. Text with values is a function of typed values; counts, lists and quotes go through `copy/format.ts`.
+- Keys are camelCase, grouped by place, the last part naming the role (`lists.bulk.deleteTitleOne`). A key names the purpose, never the words, and is never renamed. Text with values is a function of typed values; counts, lists and quotes go through `copy/format.ts`.
 - To add or change a text: find its key in the file for its place (`copy/index.ts` says which), reword the value, and keep the key. A new text gets a key in that file, or reuses one from `common.ts`. A sentence start built from a name uses `capitalized()`.
 - Tests refer to text by key (`copy.common.delete`), never by typed-out words. Fixture data stays literal.
 - `packages/shared/src/copy/hard-coded-copy.test.ts` fails `npm run check` on user-facing text in source outside `copy/`, on a test literal equal to catalog text, and on catalog text with a straight quote, "...", a banned word or mark. In tests: two or more words count anywhere; one word counts only where the test reads it off the screen or a server message, and not when the same test file also writes that word as its own fixture. Text passed into a `copy.*` function is the caller's data, never a hit. A literal that must stay typed out, in source or a test, goes in its `allowed` list with the reason.
