@@ -1,4 +1,4 @@
-import { maxListTitleLength, type OptionListRef } from "@nextrole/shared";
+import { copy, maxListTitleLength, type OptionListRef } from "@nextrole/shared";
 import { InlineField } from "../components/InlineField";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
@@ -22,7 +22,7 @@ export function ListTitleField({ listRef }: { listRef: OptionListRef }) {
             id={control.id}
             {...nativeInput.text}
             name={inputName("lists", "list-name")}
-            aria-label="List name"
+            aria-label={copy.optionLists.sheet.nameLabel}
             maxLength={maxListTitleLength}
             value={control.value}
             aria-invalid={control.invalid || undefined}

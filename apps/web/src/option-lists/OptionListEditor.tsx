@@ -1,4 +1,4 @@
-import type { OptionListDefinition } from "@nextrole/shared";
+import { copy, type OptionListDefinition } from "@nextrole/shared";
 import type { ReactNode } from "react";
 import { DialogViewBody } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
@@ -38,8 +38,8 @@ export function OptionListDialogView({ definition }: { definition: OptionListDef
 // A list's options as its sheet shows them, in an "Options" group, wherever the list opens.
 export function OptionsGroup({ draft }: { draft: OptionListDraft }) {
   return (
-    <RowGroup title="Options">
-      <OptionListRows draft={draft} addLabel="Add option" />
+    <RowGroup title={copy.optionLists.options.title}>
+      <OptionListRows draft={draft} addLabel={copy.optionLists.options.addLabel} />
     </RowGroup>
   );
 }

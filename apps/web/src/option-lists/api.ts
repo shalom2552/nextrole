@@ -1,4 +1,5 @@
 import {
+  copy,
   isBuiltInList,
   type Option,
   type OptionListDefinition,
@@ -34,7 +35,7 @@ export function optionListKey(definition: OptionListDefinition) {
 
 // What a set option shows when its list failed to load. Short, since it sits beside its field's label or under its
 // column's header, and a user list that failed has no name to give.
-export const optionsNotLoaded = "Couldn't load";
+export const optionsNotLoaded = copy.optionLists.picker.notLoaded;
 
 export function useOptionList(definition: OptionListDefinition) {
   return useQuery({

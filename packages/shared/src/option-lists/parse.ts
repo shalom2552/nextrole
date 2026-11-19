@@ -1,8 +1,10 @@
-import { article } from "../copy/format.js";
+import { optionLists } from "../copy/option-lists.js";
 import { isUuid } from "../ids.js";
 import { cleanText, fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import { settingValueError } from "../settings/kinds.js";
 import type { OptionDraft, OptionListDefinition, OptionListSave } from "./definition.js";
+
+const { errors } = optionLists;
 
 export const maxOptionNameLength = 80;
 
@@ -15,22 +17,22 @@ class Invalid extends Error {}
 
 function parseName(definition: OptionListDefinition, value: unknown): string {
   const name = typeof value === "string" ? cleanText(value) : "";
-  if (!name) throw new Invalid(`Every ${definition.labels.sentence.one} needs a name.`);
-  if (name.length > maxOptionNameLength) throw new Invalid(tooLong(`${definition.labels.title.one} names`, maxOptionNameLength));
+  if (!name) throw new Invalid(errors.nameRequired(definition.labels));
+  if (name.length > maxOptionNameLength) throw new Invalid(tooLong(errors.namesLabel(definition.labels), maxOptionNameLength));
   return name;
 }
 
 function optionLabel(definition: OptionListDefinition, name: string): string {
-  return `${definition.labels.title.one} “${name}”`;
+  return errors.optionLabel(definition.labels, name);
 }
 
 function parseColor(definition: OptionListDefinition, name: string, value: unknown): string {
   const label = optionLabel(definition, name);
   if (definition.color === "own") {
-    if (typeof value !== "string" || !hexPattern.test(value)) throw new Invalid(`${label} must be a hex color like #3b82f6.`);
+    if (typeof value !== "string" || !hexPattern.test(value)) throw new Invalid(errors.hexColor(label));
     return value.toLowerCase();
   }
-  if (!isUuid(value)) throw new Invalid(`${label} needs a color from the Palette.`);
+  if (!isUuid(value)) throw new Invalid(errors.paletteColor(label));
   return value;
 }
 
@@ -38,18 +40,18 @@ function parseExtras(definition: OptionListDefinition, name: string, value: unkn
   const label = optionLabel(definition, name);
   const extras = isRecord(value) ? value : {};
   for (const key of Object.keys(extras)) {
-    if (!Object.hasOwn(definition.extras, key)) throw new Invalid(`${label}: unknown field ${key}.`);
+    if (!Object.hasOwn(definition.extras, key)) throw new Invalid(errors.unknownExtra(label, key));
   }
   for (const [key, extra] of Object.entries(definition.extras)) {
     const error = settingValueError(extra, extras[key]);
-    if (error) throw new Invalid(`${label}: ${error}`);
+    if (error) throw new Invalid(errors.extra(label, error));
   }
   return extras;
 }
 
 function parseDraft(definition: OptionListDefinition, input: unknown): OptionDraft {
-  if (!isRecord(input)) throw new Invalid("The list must be a list of options.");
-  if (input.id !== undefined && !isUuid(input.id)) throw new Invalid("The list has an option with an invalid id.");
+  if (!isRecord(input)) throw new Invalid(errors.notAList);
+  if (input.id !== undefined && !isUuid(input.id)) throw new Invalid(errors.invalidId);
   const name = parseName(definition, input.name);
   const draft: OptionDraft = {
     name,
@@ -60,14 +62,14 @@ function parseDraft(definition: OptionListDefinition, input: unknown): OptionDra
 }
 
 function parseIds(input: unknown): string[] {
-  if (!Array.isArray(input)) throw new Invalid("The list must be a list of options.");
-  if (!input.every(isUuid)) throw new Invalid("The list has an option with an invalid id.");
+  if (!Array.isArray(input)) throw new Invalid(errors.notAList);
+  if (!input.every(isUuid)) throw new Invalid(errors.invalidId);
   return input;
 }
 
 function parseSave(definition: OptionListDefinition, input: unknown): OptionListSave {
   if (!isRecord(input) || !Array.isArray(input.options) || !isRecord(input.replacements)) {
-    throw new Invalid("The list must be a list of options.");
+    throw new Invalid(errors.notAList);
   }
   const options = input.options.map((option) => parseDraft(definition, option));
   const deleted = parseIds(input.deleted);
@@ -76,25 +78,25 @@ function parseSave(definition: OptionListDefinition, input: unknown): OptionList
   const names = new Set<string>();
   for (const option of options) {
     if (option.id !== undefined) {
-      if (ids.has(option.id)) throw new Invalid("The list has the same option twice.");
+      if (ids.has(option.id)) throw new Invalid(errors.sameOptionTwice);
       ids.add(option.id);
     }
     const key = option.name.toLowerCase();
-    if (names.has(key)) throw new Invalid(`There are two ${definition.labels.sentence.many} named “${key}”.`);
+    if (names.has(key)) throw new Invalid(errors.duplicateName(definition.labels, key));
     names.add(key);
   }
-  if (deleted.some((id) => ids.has(id))) throw new Invalid("An option can't both stay and be deleted.");
+  if (deleted.some((id) => ids.has(id))) throw new Invalid(errors.keptAndDeleted);
 
   const replacements: Record<string, string> = {};
   for (const [from, to] of Object.entries(input.replacements)) {
-    if (!deleted.includes(from)) throw new Invalid("Only a deleted option can be replaced.");
-    if (!isUuid(to) || !ids.has(to)) throw new Invalid("A replacement must be an option that stays.");
+    if (!deleted.includes(from)) throw new Invalid(errors.replacedNotDeleted);
+    if (!isUuid(to) || !ids.has(to)) throw new Invalid(errors.replacementNotKept);
     replacements[from] = to;
   }
   const cleared = input.cleared === undefined ? [] : parseIds(input.cleared);
   for (const id of cleared) {
-    if (!deleted.includes(id)) throw new Invalid("Only a deleted option can be cleared.");
-    if (replacements[id]) throw new Invalid("An option is either replaced or cleared.");
+    if (!deleted.includes(id)) throw new Invalid(errors.clearedNotDeleted);
+    if (replacements[id]) throw new Invalid(errors.replacedAndCleared);
   }
   const broken = definition.rule?.(options);
   if (broken) throw new Invalid(broken);
@@ -116,8 +118,7 @@ export function parseOptionListSave(definition: OptionListDefinition, input: unk
 
 // Names match without case, as the api's unique index on lower(name) does.
 export function optionNameTaken(definition: OptionListDefinition, name: string): string {
-  const singular = definition.labels.sentence.one;
-  return `${article(singular, { start: true })} ${singular} named “${name}” exists.`;
+  return errors.nameTaken(definition.labels, name);
 }
 
 // A new option's name; `taken` holds the names the list already has, when known.

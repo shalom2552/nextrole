@@ -1,4 +1,5 @@
 import { common } from "../copy/common.js";
+import { optionLists as copy } from "../copy/option-lists.js";
 import { terms } from "../copy/terms.js";
 import { cleanText, fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import type { OptionListDefinition } from "./definition.js";
@@ -16,7 +17,7 @@ export type UserOptionListPatch = Partial<UserOptionListDraft>;
 
 export const maxListTitleLength = 80;
 
-const nameRequired = "Name is required.";
+const nameRequired = common.requiredError(copy.name);
 
 export const listTitleTaken = common.nameTakenError(terms.list);
 
@@ -34,7 +35,7 @@ export function userListDefinition(list: UserOptionList): OptionListDefinition {
 export function parseListTitle(input: unknown): ParseResult<string> {
   const title = typeof input === "string" ? cleanText(input) : "";
   if (!title) return fail(nameRequired);
-  if (title.length > maxListTitleLength) return fail(tooLong("Name", maxListTitleLength));
+  if (title.length > maxListTitleLength) return fail(tooLong(copy.name, maxListTitleLength));
   const lower = title.toLowerCase();
   if (optionLists.some((list) => list.title.toLowerCase() === lower)) return fail(listTitleTaken);
   return ok(title);
@@ -44,9 +45,9 @@ const listKeys = ["title"];
 
 // A patch names only what changes; a create needs a title.
 export function parseUserListPatch(input: unknown): ParseResult<UserOptionListPatch> {
-  if (!isRecord(input)) return fail("A list must be an object.");
+  if (!isRecord(input)) return fail(copy.errors.listNotObject);
   const unknown = Object.keys(input).find((key) => !listKeys.includes(key));
-  if (unknown) return fail(`Unknown setting: ${unknown}.`);
+  if (unknown) return fail(copy.errors.unknownSetting(unknown));
   const patch: UserOptionListPatch = {};
   if (Object.hasOwn(input, "title")) {
     const title = parseListTitle(input.title);

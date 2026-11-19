@@ -27,36 +27,28 @@ const clearValue = "clear";
 
 export function DeleteOptionDialog({ definition, name, users, clearable, candidates, onConfirm, onCancel }: DeleteOptionDialogProps) {
   const [chosen, setChosen] = useState("");
-  const singular = definition.labels.sentence.one;
   const hasChoice = candidates.length > 0 || clearable;
-  const one = users.records + users.links === 1;
-  const counted = copy.common.optionUsers(users);
-  const inUse = `${counted} ${one ? "uses" : "use"} it.`;
-  const those = one ? `that ${users.links ? "link" : "record"}` : users.records && users.links ? "them" : `those ${users.links ? "links" : "records"}`;
+  const text = copy.optionLists.deleteOption;
 
   return (
     <ConfirmDialog
       open
-      title={`Delete “${name}”?`}
-      body={
-        hasChoice
-          ? `${inUse} Move ${those} to:`
-          : `${inUse} Add and save another ${singular} first, so ${those} ${one ? "has" : "have"} somewhere to go.`
-      }
-      confirmLabel="Delete"
+      title={text.confirmTitle(name)}
+      body={hasChoice ? text.moveBody(users) : text.noReplacementBody(users, definition.labels)}
+      confirmLabel={text.confirmButton}
       confirmDisabled={!chosen}
       onConfirm={() => chosen && onConfirm(chosen === clearValue ? { clear: true } : { replacement: chosen })}
       onCancel={onCancel}
     >
       {hasChoice && (
         <Select value={chosen} onValueChange={setChosen}>
-          <SelectTrigger aria-label="Replacement" className="mt-confirm-gap w-full">
-            <SelectValue placeholder="Choose one" />
+          <SelectTrigger aria-label={text.replacementLabel} className="mt-confirm-gap w-full">
+            <SelectValue placeholder={text.replacementPlaceholder} />
           </SelectTrigger>
           <SelectContent position="popper" align="start">
             {clearable && (
               <>
-                <SelectItem value={clearValue}>{`Clear from ${counted}`}</SelectItem>
+                <SelectItem value={clearValue}>{text.clear(users)}</SelectItem>
                 {candidates.length > 0 && <SelectSeparator />}
               </>
             )}

@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
 import { type Ref, useState } from "react";
@@ -42,11 +43,11 @@ export function PalettePicker({ value, label, disabled, onChange, ref }: Palette
       <PopoverContent aria-label={label} align="start" className="w-auto p-swatch-gap">
         <Loaded
           query={palette}
-          title="Couldn't load colors"
+          title={copy.optionLists.colors.loadError}
           inline
           className="w-relation-picker"
           loading={
-            <div role="status" aria-label="Loading" className="grid grid-cols-6 gap-swatch-gap">
+            <div role="status" aria-label={copy.common.loadingLabel} className="grid grid-cols-6 gap-swatch-gap">
               {loadingSwatches.map((key) => (
                 <Skeleton key={key} className="size-swatch" />
               ))}
@@ -55,7 +56,7 @@ export function PalettePicker({ value, label, disabled, onChange, ref }: Palette
         >
           {(colors) => (
             // Arrow keys move between colors and Enter or a tap picks one: a radio group with roving focus.
-            <ToggleGroup.Root type="single" value={value} onValueChange={choose} aria-label="Palette" className="grid grid-cols-6 gap-swatch-gap">
+            <ToggleGroup.Root type="single" value={value} onValueChange={choose} aria-label={copy.optionLists.colors.pickerLabel} className="grid grid-cols-6 gap-swatch-gap">
               {colors.map((color) => (
                 <ToggleGroup.Item
                   key={color.id}
