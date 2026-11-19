@@ -168,6 +168,21 @@ test("a link that fails says why", async () => {
   expect(await screen.findByText(`${copy.records.links.linkError("Globex")} That Organization was deleted.`)).toBeDefined();
 });
 
+test("a link that fails says why, though a second link went out before its answer", async () => {
+  let answer = (_: Response) => {};
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method !== "POST") return api.fetch(url, init);
+    const posted = JSON.parse(String(init.body)) as { contactId: string };
+    return posted.contactId === ada.id ? new Promise<Response>((resolve) => (answer = resolve)) : new Promise<Response>(() => {});
+  });
+  renderSection({ organization: globex.id });
+  await pick(copy.terms.contact, copy.common.components.relationPicker.searchOrCreate, "Ada", /Ada Lovelace/);
+  await pick(copy.terms.contact, copy.common.components.relationPicker.searchOrCreate, "Grace", /Grace/);
+  answer(Response.json({ message: copy.server.links.recordGoneError }, { status: 409 }));
+
+  expect(await screen.findByText(`${copy.records.links.linkError("Ada Lovelace")} ${copy.server.links.recordGoneError}`)).toBeDefined();
+});
+
 test("a Remove that fails says why, though its dialog has closed", async () => {
   failWrites("DELETE", "The link changed since the page was loaded.");
   renderSection({ organization: acme.id });

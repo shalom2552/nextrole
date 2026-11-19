@@ -71,7 +71,7 @@ test("creating a link with a new Contact by name sends it in one request and ref
   await waitFor(() => expect(result.current.acmeLinks.data).toEqual([]));
   await waitFor(() => expect(result.current.contacts.data).toHaveLength(1));
 
-  await act(() => result.current.create.mutateAsync({ contact: { name: "Grace" }, organization: { id: acme.id }, roleId: engineer.id }));
+  await act(() => result.current.create.mutateAsync({ body: { contact: { name: "Grace" }, organization: { id: acme.id }, roleId: engineer.id }, name: "Grace" }));
 
   expect(api.writes).toEqual([
     { method: "POST", url: "/api/links/contact-organizations", body: { newContact: { name: "Grace" }, organizationId: acme.id, roleId: engineer.id } },
@@ -90,7 +90,7 @@ test("a new link shows on both sides even when the refetch after it fails", asyn
     init?.method === "POST" ? api.fetch(url, init) : Promise.resolve(Response.json({ message: "The server is busy." }, { status: 500 })),
   );
 
-  await act(() => result.current.create.mutateAsync({ contact: { id: ada.id }, organization: { id: beta.id }, roleId: null }));
+  await act(() => result.current.create.mutateAsync({ body: { contact: { id: ada.id }, organization: { id: beta.id }, roleId: null }, name: "Ada" }));
 
   await waitFor(() => expect(result.current.links.isError).toBe(true));
   expect(titles(result.current.links.data)).toEqual(["Acme", "Beta", "Globex"]);

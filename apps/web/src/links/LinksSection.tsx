@@ -22,7 +22,6 @@ import { RecordSection } from "../components/RecordLayout";
 import { RelationPicker } from "../components/RelationPicker";
 import { SettingRow } from "../components/SettingRow";
 import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
-import { showErrorToast } from "../undo/undo";
 import { OptionPicker } from "../option-lists/OptionPicker";
 import { linkedSide, type NewLink, useCreateLink, useLinks, useRemoveLink, useUpdateLink } from "./api";
 import { LinkedRecordRow } from "./LinkedRecordRow";
@@ -53,10 +52,7 @@ export function LinksSection<Side extends string>({ link, of, noun, detail = "ro
   const editing = rows.find((row) => row.id === editingId);
 
   function add(picked: LinkSide, name: string) {
-    create.mutate({ [side]: { id }, [otherSide]: picked } as NewLink<Side>, {
-      onSuccess: ({ data }) => setEditingId(data.id),
-      onError: (error) => showErrorToast(error, copy.records.links.linkError(name)),
-    });
+    create.mutate({ body: { [side]: { id }, [otherSide]: picked } as NewLink<Side>, name }, { onSuccess: ({ data }) => setEditingId(data.id) });
   }
 
   const addLabel = copy.records.links.add(names);

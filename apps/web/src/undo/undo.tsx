@@ -140,9 +140,9 @@ interface UndoableMutationOptions<Data, Variables> {
   // Names the change in the toast; null shows no toast, undefined keeps the api's label. A value edited in place shows
   // itself, so its write passes null; Undo's toast still names it from the api's label.
   toastLabel?: (variables: Variables, data: Data) => string | null | undefined;
-  // Toasts a failure, in these words when the api gave none. For writes sent with no one waiting on the answer (the
-  // sheet or row that sent it may be gone by then); a caller that awaits the write shows its failure itself.
-  errorToast?: string;
+  // Toasts a failure, led by these words ("Couldn’t …"). For writes sent with no one waiting on the answer (the sheet
+  // or row that sent it may be gone by then); a caller that awaits the write shows its failure itself.
+  errorToast?: string | ((variables: Variables) => string);
 }
 
 export function useUndoableMutation<Data, Variables>({
@@ -196,7 +196,10 @@ export function useUndoableMutation<Data, Variables>({
       // not wait for the refetch and its retries.
       void refetchAfterWrite(queryClient, refetch, overMove);
     },
-    onError: errorToast === undefined ? undefined : (error) => showErrorToast(error, errorToast),
+    onError:
+      errorToast === undefined
+        ? undefined
+        : (error, variables) => showErrorToast(error, typeof errorToast === "function" ? errorToast(variables) : errorToast),
   });
 
   // A call with the same variables as one still out joins it instead of writing again: a double click or double tap
