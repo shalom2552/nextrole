@@ -249,20 +249,25 @@ interface PageSectionProps {
 export function PageSection({ id, title, description, children }: PageSectionProps) {
   const anchor = sectionAnchor(id);
   const headingId = `${anchor}-heading`;
+  const descriptionId = description ? `${anchor}-description` : undefined;
   return (
-    <section id={anchor} aria-labelledby={headingId} className="flex flex-col gap-cards">
+    <section id={anchor} aria-labelledby={headingId} aria-describedby={descriptionId} className="flex flex-col gap-cards">
       <div className="flex flex-col gap-chips">
         <h2 id={headingId} className="text-section-title">
           {title}
         </h2>
-        {description && <SectionDescription>{description}</SectionDescription>}
+        {description && <SectionDescription id={descriptionId}>{description}</SectionDescription>}
       </div>
       {children}
     </section>
   );
 }
 
-// The one line under a section's title (or a list sheet's) that says what the title cannot.
-export function SectionDescription({ children }: { children: ReactNode }) {
-  return <p className="max-w-prose text-help text-muted-foreground">{children}</p>;
+// The short line under a title: a section's, a group's, a card's or a sheet's. One look for all of them.
+export function SectionDescription({ id, className, children }: { id?: string; className?: string; children: ReactNode }) {
+  return (
+    <p id={id} className={cn("max-w-prose text-help text-muted-foreground", className)}>
+      {children}
+    </p>
+  );
 }

@@ -4,13 +4,13 @@ import { type LucideIcon, SettingsIcon } from "lucide-react";
 export interface SettingsGroupLayout {
   // A section with one group leaves it untitled, as the section's own title names it.
   title?: string;
+  description?: string;
   keys: readonly [SettingKey, ...SettingKey[]];
 }
 
 export interface SettingsSectionLayout {
   id: string;
   title: string;
-  // Only where it says what the title cannot.
   description?: string;
   icon: LucideIcon;
   groups: readonly [SettingsGroupLayout, ...SettingsGroupLayout[]];

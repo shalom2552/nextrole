@@ -28,7 +28,7 @@ export function SettingsPage({ section }: { section: SettingsSectionLayout }) {
         <Loaded query={settings} title={copy.app.settings.loadError} loading={<Skeleton className="h-loading-card" />}>
           {(values) =>
             section.groups.map((group, index) => (
-              <RowGroup key={group.title ?? index} title={group.title}>
+              <RowGroup key={group.title ?? index} title={group.title} description={group.description}>
                 <SettingsRows definitions={settingDefinitions} keys={group.keys} values={values} onSave={(patch) => update.mutateAsync(patch)} />
               </RowGroup>
             ))
