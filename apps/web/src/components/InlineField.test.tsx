@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
@@ -111,13 +112,13 @@ test("leaving it unchanged saves nothing", async () => {
 
 test("an invalid value shows why at the field, keeps the draft and saves nothing", async () => {
   const onSave = vi.fn();
-  render(<Harness onSave={onSave} reject={(value) => (value === "" ? "Name is required." : null)} />, { wrapper: WithQueries });
+  render(<Harness onSave={onSave} reject={(value) => (value === "" ? copy.fields.errors.nameRequired : null)} />, { wrapper: WithQueries });
 
   type("");
   fireEvent.keyDown(nameBox(), { key: "Enter" });
 
   const error = await screen.findByRole("alert");
-  expect(error.textContent).toBe("Name is required.");
+  expect(error.textContent).toBe(copy.fields.errors.nameRequired);
   expect(nameBox().getAttribute("aria-invalid")).toBe("true");
   expect(nameBox().getAttribute("aria-describedby")).toBe(error.id);
   expect(nameBox().value).toBe("");

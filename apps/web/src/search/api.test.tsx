@@ -1,4 +1,4 @@
-import { organizationType } from "@nextrole/shared";
+import { copy, organizationType } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -52,7 +52,7 @@ test("hits count as current only once they arrived for the very term typed", asy
 test("a search that fails is never current, so no empty result is judged on it", async () => {
   const { result } = renderHook(() => search("ac"), { wrapper });
 
-  await answer("ac", Response.json({ message: "Something went wrong. Try again." }, { status: 500 }));
+  await answer("ac", Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
 
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(result.current.current).toBe(false);
@@ -65,7 +65,7 @@ test("hits a refetch failed to refresh stay current", async () => {
 
   pending.delete("ac");
   void result.current.refetch();
-  await answer("ac", Response.json({ message: "Something went wrong. Try again." }, { status: 500 }));
+  await answer("ac", Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
 
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(result.current).toMatchObject({ current: true, data: [acme] });
