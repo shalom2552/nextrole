@@ -1,5 +1,7 @@
 // Dev seed: fills an empty database with made-up data through the running api, so validation and the change journal run as for any user write.
-import type { CustomFieldDefinition, SalaryPeriod } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, type SalaryPeriod } from "@nextrole/shared";
+
+const names = copy.starter.fields;
 
 const base = process.env.SEED_API_URL ?? "http://api:3000";
 
@@ -172,14 +174,14 @@ async function main() {
     written<Record_ & { list?: string }>("POST", "/api/custom-fields", { entityType, ...definition });
 
   const orgFields = {
-    industry: orgStarter.list("Industry"),
-    size: orgStarter.list("Size"),
-    website: orgStarter.field("Website"),
-    linkedin: orgStarter.field("LinkedIn"),
-    careers: orgStarter.field("Careers page"),
-    interest: orgStarter.list("Interest"),
-    glassdoor: orgStarter.field("Glassdoor"),
-    techStack: orgStarter.list("Tech stack"),
+    industry: orgStarter.list(names.industry),
+    size: orgStarter.list(names.size),
+    website: orgStarter.field(names.website),
+    linkedin: orgStarter.field(names.linkedin),
+    careers: orgStarter.field(names.careers),
+    interest: orgStarter.list(names.interest),
+    glassdoor: orgStarter.field(names.glassdoor),
+    techStack: orgStarter.list(names.techStack),
     ticker: await field("organizations", { label: "Stock ticker", kind: "text" }),
     hr: await field("organizations", { label: "HR email", kind: "email" }),
     switchboard: await field("organizations", { label: "Switchboard", kind: "phone" }),
@@ -190,15 +192,15 @@ async function main() {
   const industries = await listOptions(orgFields.industry.list);
   const sizes = await listOptions(orgFields.size.list);
   const priorities = await optionIds(orgFields.interest.list, []);
-  const priorityNames = ["High", "Medium", "Low"];
+  const priorityNames = copy.starter.lists.priorities.options;
   const techs = await listOptions(orgFields.techStack.list);
   const contactFields = {
-    role: contactStarter.list("Role"),
-    linkedin: contactStarter.field("LinkedIn"),
-    location: contactStarter.field("Location"),
-    website: contactStarter.field("Website"),
-    howWeMet: contactStarter.list("How we met"),
-    introducedBy: contactStarter.field("Introduced by"),
+    role: contactStarter.list(names.role),
+    linkedin: contactStarter.field(names.linkedin),
+    location: contactStarter.field(names.location),
+    website: contactStarter.field(names.website),
+    howWeMet: contactStarter.list(names.howWeMet),
+    introducedBy: contactStarter.field(names.introducedBy),
     rating: await field("contacts", { label: "Closeness", kind: "number", min: 1, max: 5 }),
     wouldRefer: await field("contacts", { label: "Would refer me", kind: "checkbox" }),
     coffeeChat: await field("contacts", { label: "Coffee chat", kind: "date", time: true }),
@@ -272,20 +274,21 @@ async function main() {
 
   const stages = await optionIds("stages", []);
   const appFields = {
-    location: appStarter.field("Location"),
-    workMode: appStarter.list("Work mode"),
-    salary: appStarter.field("Salary"),
-    source: appStarter.list("Source"),
-    referrer: appStarter.field("Referred by"),
-    posting: appStarter.field("Posting"),
-    priority: appStarter.list("Priority"),
-    deadline: appStarter.field("Deadline"),
-    employmentType: appStarter.list("Employment type"),
-    level: appStarter.list("Level"),
+    location: appStarter.field(names.location),
+    workMode: appStarter.list(names.workMode),
+    salary: appStarter.field(names.salary),
+    source: appStarter.list(names.source),
+    referrer: appStarter.field(names.referrer),
+    posting: appStarter.field(names.posting),
+    priority: appStarter.list(names.priority),
+    deadline: appStarter.field(names.deadline),
+    employmentType: appStarter.list(names.employmentType),
+    level: appStarter.list(names.level),
     questions: await field("applications", { label: "Questions to ask", kind: "longText" }),
   };
   const workModes = await optionIds(appFields.workMode.list, []);
   const channels = await optionIds(appFields.source.list, []);
+  const employmentNames = copy.starter.lists.employmentTypes.options;
   const employmentTypes = await optionIds(appFields.employmentType.list, []);
   const levels = await listOptions(appFields.level.list);
   const applicationIds: string[] = [];
@@ -303,7 +306,7 @@ async function main() {
       ...(index % 3 !== 2 && { [appFields.posting.id]: `https://careers.${slug}.example.com/jobs/${1000 + index}` }),
       ...(index % 5 !== 4 && { [appFields.priority.id]: pick(priorities, priorityNames[index % 3] as string) }),
       ...(index % 2 === 0 && { [appFields.deadline.id]: `2026-12-${String(1 + index).padStart(2, "0")}` }),
-      ...(index % 3 !== 1 && { [appFields.employmentType.id]: pick(employmentTypes, index % 6 === 0 ? "Contract" : "Full-time") }),
+      ...(index % 3 !== 1 && { [appFields.employmentType.id]: pick(employmentTypes, index % 6 === 0 ? employmentNames[2] : employmentNames[0]) }),
       ...(index % 4 !== 3 && { [appFields.level.id]: levels[index % levels.length] }),
       ...(index % 4 === 0 && { [appFields.questions.id]: "How is on-call shared? How big is the team, and how do they review code?" }),
     };
@@ -336,7 +339,7 @@ async function main() {
   for (const [type, id, doc] of notes) await call("PATCH", `/api/entities/${type}/${id}`, { notes: doc });
 
   const views: [entityType: string, name: string, state: Json][] = [
-    ["organizations", "Top interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [pick(priorities, "High")] }] }],
+    ["organizations", "Top interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [pick(priorities, priorityNames[0])] }] }],
     ["organizations", "By industry", { group: orgFields.industry.id, columns: [orgFields.industry.id, orgFields.size.id, orgFields.interest.id, "location"] }],
     ["organizations", "Startups", { filters: [{ field: "kind", type: "options", ids: [pick(orgKinds, "Startup")] }], sort: { field: orgFields.size.id, direction: "desc" } }],
     ["organizations", "Big companies", { filters: [{ field: orgFields.size.id, type: "options", ids: sizes.slice(-3) }], sort: { field: orgFields.size.id, direction: "desc" } }],

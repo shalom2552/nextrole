@@ -1,1 +1,42 @@
-export const starter = {} as const;
+export const starter = {
+  fields: {
+    industry: "Industry",
+    size: "Size",
+    website: "Website",
+    linkedin: "LinkedIn",
+    careers: "Careers page",
+    interest: "Interest",
+    glassdoor: "Glassdoor",
+    techStack: "Tech stack",
+    role: "Role",
+    location: "Location",
+    howWeMet: "How we met",
+    introducedBy: "Introduced by",
+    workMode: "Work mode",
+    salary: "Salary",
+    source: "Source",
+    referrer: "Referred by",
+    posting: "Posting",
+    priority: "Priority",
+    deadline: "Deadline",
+    employmentType: "Employment type",
+    level: "Level",
+  },
+  lists: {
+    priorities: { title: "Priorities", options: ["High", "Medium", "Low"] },
+    industries: {
+      title: "Industries",
+      options: ["Software", "Finance", "Healthcare", "Education", "Retail", "Manufacturing", "Consulting", "Media", "Government", "Nonprofit", "Telecom", "Energy"],
+    },
+    companySizes: { title: "Company sizes", options: ["1–10", "11–50", "51–200", "201–500", "501–1,000", "1,001–5,000", "5,001+"] },
+    techStack: {
+      title: "Tech stack",
+      options: ["TypeScript", "JavaScript", "Python", "Go", "Java", "C#", "C++", "Rust", "Ruby", "Kotlin", "Swift", "React", "Node.js", "AWS", "Kubernetes"],
+    },
+    howWeMet: { title: "How we met", options: ["Former colleague", "School", "Meetup", "Conference", "LinkedIn", "Friend of a friend", "Online community"] },
+    workModes: { title: "Work modes", options: ["Onsite", "Hybrid", "Remote"] },
+    sourceChannels: { title: "Source channels", options: ["Referral", "LinkedIn", "Academy", "Agency", "Direct", "Meetup"] },
+    employmentTypes: { title: "Employment types", options: ["Full-time", "Part-time", "Contract", "Freelance", "Internship"] },
+    levels: { title: "Levels", options: ["Junior", "Mid", "Senior", "Lead", "Staff", "Principal"] },
+  },
+} as const;

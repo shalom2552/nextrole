@@ -1,6 +1,9 @@
+import { copy } from "../copy/index.js";
 import type { OptionListRef } from "../option-lists/registry.js";
 import type { EntityParts } from "../registry.js";
 import type { CustomFieldDraft, NewList } from "./custom-fields.js";
+
+const { fields: names, lists: starterLists } = copy.starter;
 
 // A list made with its starter field, or the user's list of that title when one exists.
 export type StarterList = NewList & { options: readonly string[] };
@@ -10,93 +13,87 @@ export type StarterList = NewList & { options: readonly string[] };
 export type StarterField = { key: string } & CustomFieldDraft<OptionListRef | StarterList>;
 
 // Organization Interest and Application Priority share it: Applications install last and find it by title.
-const priorities: StarterList = { new: "Priorities", options: ["High", "Medium", "Low"] };
+const priorities: StarterList = { new: starterLists.priorities.title, options: starterLists.priorities.options };
 
 // The custom fields a fresh install brings to each record type, in this order. They are ordinary custom fields.
 export const starterFields: EntityParts<readonly StarterField[]> = {
   organizations: [
     {
       key: "industry",
-      label: "Industry",
+      label: names.industry,
       kind: "list",
-      list: {
-        new: "Industries",
-        options: ["Software", "Finance", "Healthcare", "Education", "Retail", "Manufacturing", "Consulting", "Media", "Government", "Nonprofit", "Telecom", "Energy"],
-      },
+      list: { new: starterLists.industries.title, options: starterLists.industries.options },
       several: false,
       showInTable: true,
     },
     {
       key: "size",
-      label: "Size",
+      label: names.size,
       kind: "list",
-      list: { new: "Company sizes", options: ["1–10", "11–50", "51–200", "201–500", "501–1,000", "1,001–5,000", "5,001+"] },
+      list: { new: starterLists.companySizes.title, options: starterLists.companySizes.options },
       several: false,
       showInTable: false,
     },
-    { key: "website", label: "Website", kind: "url", showInTable: true },
-    { key: "linkedin", label: "LinkedIn", kind: "url", showInTable: false },
-    { key: "careers", label: "Careers page", kind: "url", showInTable: false },
-    { key: "interest", label: "Interest", kind: "list", list: priorities, several: false, showInTable: false },
-    { key: "glassdoor", label: "Glassdoor", kind: "url", showInTable: false },
+    { key: "website", label: names.website, kind: "url", showInTable: true },
+    { key: "linkedin", label: names.linkedin, kind: "url", showInTable: false },
+    { key: "careers", label: names.careers, kind: "url", showInTable: false },
+    { key: "interest", label: names.interest, kind: "list", list: priorities, several: false, showInTable: false },
+    { key: "glassdoor", label: names.glassdoor, kind: "url", showInTable: false },
     {
       key: "techStack",
-      label: "Tech stack",
+      label: names.techStack,
       kind: "list",
-      list: {
-        new: "Tech stack",
-        options: ["TypeScript", "JavaScript", "Python", "Go", "Java", "C#", "C++", "Rust", "Ruby", "Kotlin", "Swift", "React", "Node.js", "AWS", "Kubernetes"],
-      },
+      list: { new: starterLists.techStack.title, options: starterLists.techStack.options },
       several: true,
       showInTable: false,
     },
   ],
   contacts: [
-    { key: "role", label: "Role", kind: "list", list: "roles", several: false, showInTable: true },
-    { key: "linkedin", label: "LinkedIn", kind: "url", showInTable: true },
-    { key: "location", label: "Location", kind: "list", list: "locations", several: false, showInTable: false },
-    { key: "website", label: "Website", kind: "url", showInTable: false },
+    { key: "role", label: names.role, kind: "list", list: "roles", several: false, showInTable: true },
+    { key: "linkedin", label: names.linkedin, kind: "url", showInTable: true },
+    { key: "location", label: names.location, kind: "list", list: "locations", several: false, showInTable: false },
+    { key: "website", label: names.website, kind: "url", showInTable: false },
     {
       key: "howWeMet",
-      label: "How we met",
+      label: names.howWeMet,
       kind: "list",
-      list: { new: "How we met", options: ["Former colleague", "School", "Meetup", "Conference", "LinkedIn", "Friend of a friend", "Online community"] },
+      list: { new: starterLists.howWeMet.title, options: starterLists.howWeMet.options },
       several: false,
       showInTable: false,
     },
-    { key: "introducedBy", label: "Introduced by", kind: "relation", target: "contacts", several: false, showInTable: false },
+    { key: "introducedBy", label: names.introducedBy, kind: "relation", target: "contacts", several: false, showInTable: false },
   ],
   // The first six were made by the migration that moved them off the Applications table, which also records them as
   // installed, so they hold their places; a field added here goes after them.
   applications: [
-    { key: "location", label: "Location", kind: "list", list: "locations", several: false, showInTable: true },
-    { key: "workMode", label: "Work mode", kind: "list", list: { new: "Work modes", options: ["Onsite", "Hybrid", "Remote"] }, several: false, showInTable: true },
-    { key: "salary", label: "Salary", kind: "salary", showInTable: true },
+    { key: "location", label: names.location, kind: "list", list: "locations", several: false, showInTable: true },
+    { key: "workMode", label: names.workMode, kind: "list", list: { new: starterLists.workModes.title, options: starterLists.workModes.options }, several: false, showInTable: true },
+    { key: "salary", label: names.salary, kind: "salary", showInTable: true },
     {
       key: "source",
-      label: "Source",
+      label: names.source,
       kind: "list",
-      list: { new: "Source channels", options: ["Referral", "LinkedIn", "Academy", "Agency", "Direct", "Meetup"] },
+      list: { new: starterLists.sourceChannels.title, options: starterLists.sourceChannels.options },
       several: false,
       showInTable: true,
     },
-    { key: "referrer", label: "Referred by", kind: "relation", target: "contacts", several: false, showInTable: true },
-    { key: "posting", label: "Posting", kind: "url", showInTable: false },
-    { key: "priority", label: "Priority", kind: "list", list: priorities, several: false, showInTable: true },
-    { key: "deadline", label: "Deadline", kind: "date", time: false, showInTable: false },
+    { key: "referrer", label: names.referrer, kind: "relation", target: "contacts", several: false, showInTable: true },
+    { key: "posting", label: names.posting, kind: "url", showInTable: false },
+    { key: "priority", label: names.priority, kind: "list", list: priorities, several: false, showInTable: true },
+    { key: "deadline", label: names.deadline, kind: "date", time: false, showInTable: false },
     {
       key: "employmentType",
-      label: "Employment type",
+      label: names.employmentType,
       kind: "list",
-      list: { new: "Employment types", options: ["Full-time", "Part-time", "Contract", "Freelance", "Internship"] },
+      list: { new: starterLists.employmentTypes.title, options: starterLists.employmentTypes.options },
       several: false,
       showInTable: false,
     },
     {
       key: "level",
-      label: "Level",
+      label: names.level,
       kind: "list",
-      list: { new: "Levels", options: ["Junior", "Mid", "Senior", "Lead", "Staff", "Principal"] },
+      list: { new: starterLists.levels.title, options: starterLists.levels.options },
       several: false,
       showInTable: false,
     },
