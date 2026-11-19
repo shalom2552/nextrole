@@ -2560,3 +2560,103 @@ describe.each(entityTypes.map((type) => [type.labels.plural, type] as const))("%
     expect(selected()).toBe("Mine");
   });
 });
+
+describe("bulk actions", () => {
+  async function pick(...names: string[]) {
+    await openList();
+    for (const name of names) fireEvent.click(await screen.findByRole("checkbox", { name: `Select ${name}` }));
+    return screen.getByRole("toolbar", { name: `${names.length} selected` });
+  }
+
+  test("Set field picks a field, then an option, and writes it to every picked record at once, with Undo", async () => {
+    const bar = await pick("Acme", "Bootcamp");
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Set field" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Kind" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Course" }));
+
+    await waitFor(() =>
+      expect(api.writes).toEqual([{ method: "PATCH", url: "/api/entities/organizations", body: { ids: [acme.id, bootcamp.id], values: { kind: course.id } } }]),
+    );
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    expect(toastOf(undo).textContent).toMatch(/2 organizations/);
+    await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+  });
+
+  test("a failed Set field keeps the selection and says why", async () => {
+    const rest = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+      url === "/api/entities/organizations" && init?.method === "PATCH" ? Response.json({ message: "Refused." }, { status: 409 }) : rest(url, init),
+    );
+    const bar = await pick("Acme");
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Set field" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Location" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Haifa" }));
+
+    expect(await screen.findByText("Refused.")).toBeDefined();
+    expect(screen.getByRole("toolbar", { name: "1 selected" })).toBeDefined();
+  });
+
+  test("Delete asks first, naming the count and what goes with them, and Cancel sends nothing", async () => {
+    setup([acme, bootcamp], { [acme.id]: { removedFrom: 1, deleted: [{ type: "applications", count: 2 }] }, [bootcamp.id]: { deleted: [{ type: "applications", count: 1 }] } });
+    const bar = await pick("Acme", "Bootcamp");
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Delete" }));
+
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete 2 organizations?" });
+    expect(within(confirm).getByText(/3 applications/)).toBeDefined();
+    expect(api.writes).toEqual([]);
+    fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(api.writes).toEqual([]);
+    expect(screen.getByRole("toolbar", { name: "2 selected" })).toBeDefined();
+  });
+
+  test("confirming a bulk Delete sends one write for every picked record, and the toast offers Undo", async () => {
+    const bar = await pick("Acme", "Bootcamp");
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog", { name: "Delete 2 organizations?" })).getByRole("button", { name: "Delete 2" }));
+
+    await waitFor(() => expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/organizations/delete", body: { ids: [acme.id, bootcamp.id] } }]));
+    const undo = await screen.findByRole("button", { name: "Undo" });
+    expect(toastOf(undo).textContent).toMatch(/2 organizations/);
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Acme" })).toBeNull());
+    expect(screen.queryByRole("link", { name: "Bootcamp" })).toBeNull();
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  test("the confirm goes when the selection changes under it, since what it says goes would be stale", async () => {
+    setup([acme, bootcamp], { [acme.id]: { deleted: [{ type: "applications", count: 2 }] }, [bootcamp.id]: { deleted: [{ type: "applications", count: 2 }] } });
+    const bar = await pick("Acme", "Bootcamp");
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Delete" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete 2 organizations?" });
+    expect(within(confirm).getByText(/4 applications/)).toBeDefined();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Bootcamp", hidden: true }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(api.writes).toEqual([]);
+    expect(screen.getByRole("toolbar", { name: "1 selected" })).toBeDefined();
+  });
+
+  test("the confirm goes once nothing is left picked", async () => {
+    const bar = await pick("Acme");
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Delete" }));
+    await screen.findByRole("alertdialog");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Acme", hidden: true }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(api.writes).toEqual([]);
+  });
+
+  test("a bulk Delete of one record names it", async () => {
+    const bar = await pick("Acme");
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByRole("alertdialog", { name: "Delete “Acme”?" })).toBeDefined();
+  });
+});

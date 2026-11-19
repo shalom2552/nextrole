@@ -76,11 +76,13 @@ function referencesTo(tables: readonly PgTable[], target: PgTable, ignore: Reado
   return [...found.filter((reference) => !reference.owner), ...found.filter((reference) => reference.owner)];
 }
 
-export const anyOf = (ids: readonly string[]): SQL =>
-  sql`(${sql.join(
+export const idList = (ids: readonly string[]): SQL =>
+  sql.join(
     ids.map((id) => sql`${id}`),
     sql`, `,
-  )})`;
+  );
+
+export const anyOf = (ids: readonly string[]): SQL => sql`(${idList(ids)})`;
 
 // A row of `table` whose `going` column also holds one of `ids` goes with the delete, so it is not one the records are
 // removed from.

@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { bulkLimit, type EntityRecord, type Option, type StageHistoryEntry } from "@nextrole/shared";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, customFieldDefinitions, organizations, settings } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
 let testApp: TestApp;
 let kinds: Option[];
@@ -110,6 +111,24 @@ test("moving Applications to a Stage adds a history entry to each, and one undo 
   expect(response.json().change.label).toMatch(/^Stage of 2 applications .*“Screening”$/);
   expect(await historyOf(first.id)).toEqual([named(stages, "Screening"), first.values.stage]);
   expect(await historyOf(second.id)).toEqual([named(stages, "Screening"), second.values.stage]);
+
+  expect((await undoLatest()).statusCode).toBe(200);
+  expect(await historyOf(first.id)).toEqual([first.values.stage]);
+  expect(await historyOf(second.id)).toEqual([second.values.stage]);
+  expect((await get("applications", first.id)).json()).toEqual(first);
+  expect((await get("applications", second.id)).json()).toEqual(second);
+});
+
+test("a bulk Stage move inside the merge window replaces each newest entry, and one undo puts both back", async () => {
+  const acme = await organization("Acme");
+  const first = await create("applications", { organization: acme.id });
+  const second = await create("applications", { organization: acme.id });
+
+  const response = await request("PATCH", "/api/entities/applications", { ids: [first.id, second.id], values: { stage: named(stages, "Screening") } });
+
+  expect(response.statusCode, response.body).toBe(200);
+  expect(await historyOf(first.id)).toEqual([named(stages, "Screening")]);
+  expect(await historyOf(second.id)).toEqual([named(stages, "Screening")]);
 
   expect((await undoLatest()).statusCode).toBe(200);
   expect(await historyOf(first.id)).toEqual([first.values.stage]);
@@ -236,4 +255,42 @@ test("a set's references count each dependent once, and leave out records of the
 
   expect(response.statusCode, response.body).toBe(200);
   expect(response.json()).toEqual({ removedFrom: 1, deleted: [{ type: "applications", count: 2 }] });
+});
+
+// The cascade would take each Organization's Applications in turn, so it held the later one and waited on the earlier
+// one while a set held the earlier one and wanted the later: a deadlock.
+test("a bulk delete takes the Applications it cascades to in id order", async () => {
+  const later = await organization("Later");
+  const earlier = await organization("Earlier");
+  const first = await create("applications", { organization: earlier.id });
+  const second = await create("applications", { organization: later.id });
+
+  const response = await whileHeld(
+    testApp.database.db,
+    async (tx) => {
+      await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
+      await tx.execute(sql`SELECT id FROM applications WHERE id = ${first.id} FOR UPDATE`);
+    },
+    () => request("POST", "/api/entities/organizations/delete", { ids: [later.id, earlier.id] }),
+    (tx) => tx.execute(sql`SELECT id FROM applications WHERE id = ${second.id} FOR UPDATE`),
+  );
+
+  expect(response.statusCode, response.body).toBe(200);
+  for (const record of [first, second]) expect((await get("applications", record.id)).statusCode).toBe(404);
+});
+
+// The count is of rows pointing at the set, not of records, so it is no number to show for several records.
+test("a set's references count a Contact linked to two of its Organizations once per link", async () => {
+  const acme = await organization("Acme");
+  const beta = await organization("Beta");
+  const dana = await create("contacts", { name: "Dana" });
+  for (const organizationId of [acme.id, beta.id]) {
+    const linked = await request("POST", "/api/links/contact-organizations", { contactId: dana.id, organizationId });
+    expect(linked.statusCode, linked.body).toBe(200);
+  }
+
+  const response = await request("POST", "/api/entities/organizations/references", { ids: [acme.id, beta.id] });
+
+  expect(response.statusCode, response.body).toBe(200);
+  expect(response.json()).toEqual({ removedFrom: 2, deleted: [] });
 });

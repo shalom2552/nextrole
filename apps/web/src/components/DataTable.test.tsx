@@ -405,6 +405,22 @@ test("each row's box is named after its record, and Select all picks every row, 
   expect(box("Select Grace").getAttribute("aria-checked")).toBe("false");
 });
 
+const follows = (from: Element, to: Element) => (from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+test.each([
+  ["a desktop", undefined],
+  ["a phone", 400],
+])("on %s the bar comes in the page right after Select all, ahead of the rows, so Tab reaches it next", async (_, width) => {
+  if (width) window.innerWidth = width;
+  renderTable({ bar: <button type="button">Act</button> }, { selectable: true });
+
+  const act = await screen.findByRole("button", { name: "Act" });
+  const first = box("Select Ada");
+  expect(follows(act, first)).toBe(true);
+  const all = screen.queryByRole("checkbox", { name: "Select all" });
+  if (!width) expect(all && follows(all, act)).toBe(true);
+});
+
 test("a box click picks its row and does not open it; Shift picks the rows between", async () => {
   const router = renderTable({}, { selectable: true });
 

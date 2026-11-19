@@ -77,7 +77,6 @@ export interface EntityStore {
   related: (db: JournalReader, ids: readonly string[]) => Promise<Map<string, RelatedRecord>>;
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
-  // Deletes those of the records that exist; answers their ids.
   remove: (tx: JournalTx, ids: readonly string[]) => Promise<string[]>;
   // What deleting them does to other records; their own option links, and records of the set, do not count.
   references: (db: JournalDb, ids: readonly string[]) => Promise<EntityReferences>;
@@ -412,7 +411,7 @@ export function createEntityStore(
       if (held.length === 0) return [];
       const going: string[][] = [];
       for (const { registration: dependent, column } of dependents) {
-        const rows = await tx.select({ id: dependent.table.id }).from(dependent.table).where(inArray(column, held)).orderBy(asc(dependent.table.id));
+        const rows = await tx.select({ id: dependent.table.id }).from(dependent.table).where(inArray(column, held)).orderBy(asc(dependent.table.id)).for("update");
         going.push(rows.map((row) => row.id as string));
       }
       // The rows (and the dependents their delete takes with them) before their mention rows, as a notes save takes them.

@@ -56,6 +56,8 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
 
   type Named = Pick<EntityRecord, "values" | "related">;
 
+  const fieldName = (field: ResolvedField) => ({ text: field.label, user: field.custom !== null });
+
   async function label(how: "added" | "edited" | "deleted" | "duplicated", store: EntityStore, record: Named) {
     return changeLabel[how](store.type.labels.singular.toLowerCase(), await store.oneLine(db, record));
   }
@@ -65,10 +67,8 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
     if (!field) return label("edited", store, after);
     const [was, now] = [entityTitle(type, before), entityTitle(type, after)];
-    return was === now ? changeLabel.changed({ text: field.label, user: field.custom !== null }, await store.oneLine(db, after)) : changeLabel.renamed(was, now);
+    return was === now ? changeLabel.changed(fieldName(field), await store.oneLine(db, after)) : changeLabel.renamed(was, now);
   }
-
-  const fieldName = (field: ResolvedField) => ({ text: field.label, user: field.custom !== null });
 
   // A value as a bulk label names it: null when cleared, an option by its name, undefined for any other value.
   async function valueName(db: JournalReader, field: ResolvedField, value: unknown): Promise<string | null | undefined> {

@@ -205,3 +205,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - decisions D68: the starter set the user chose (core in the table, extras off it, Selects for recurring values, Referring organization dropped). glossary: Role, Source.
 - index Open: #90 questions trimmed (How we met and dropped Last talked settle two), fields in the main column floated. docs/agents/development.md: the 0052 drop, test database lists.
 - ui "Data stays on screen": failed loads come back once the server answers any read (the page's other Retry used to leave them up). docs/agents/development.md: the same, under `createQueryClient`.
+
+## [2026-11-19] work | Bulk actions (#73)
+- docs/agents/development.md: the three bulk routes, `bulkLimit`, the partial failure rule, lock order for a delete of several. ui: Bulk actions and the phone row exception, the choices all the coordinator's. ui-catalog: bulk bar, selection, registry, delete confirm hook, `--control-edge`.
+- tech-debt: Checkbox edit, bulk set per record, bulk delete in the deadlock entry, `removedFrom` for a set. bugs B97, B98. index Open: #73 questions.

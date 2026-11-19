@@ -1,6 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
 
-// How many of a thing that moves the toasts are showing.
 class Shown {
   private count = 0;
   private readonly listeners = new Set<() => void>();

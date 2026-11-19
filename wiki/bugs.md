@@ -481,3 +481,13 @@ Date: 2026-11-17 · Status: fixed
 Date: 2026-11-17 · Status: fixed
 - Cause: the row's name and trailing badge shrank in proportion to their width, and a 70-character name is many times wider than a badge.
 - Fix: the trailing part keeps its width up to the note's 60% cap and the name gives way first (`links/LinkedRecordRow.tsx`).
+
+## B97 In a list, a picked or hovered row's rule line was nearly invisible under the pinned title cell
+Date: 2026-11-19 · Status: fixed
+- Cause: the sticky title cell does not paint the row's fill at the collapsed border's pixel, so that pixel showed page fill plus the border against the row's tint (measured 44 against 60 in the other columns). First guessed as the collapsed border under the sticky cell; it is the missing fill.
+- Fix: the pinned cell paints its own hairline above the row, border over the row fill (`tbody tr:not(:first-child) > td[data-pinned]::before`, `apps/web/src/index.css`).
+
+## B98 A bulk delete and a bulk Stage move together ended in 503
+Date: 2026-11-19 · Status: fixed
+- Cause: the cascade took each Organization's Applications as it deleted that Organization, so a write holding a later Application and waiting on an earlier one deadlocked with it.
+- Fix: `remove` reads the dependents `FOR UPDATE` in id order before the cascade (`apps/api/src/entities/store.ts`); `bulk.test.ts` "a bulk delete takes the Applications it cascades to in id order" got 503 before and 200 after.

@@ -146,7 +146,7 @@ export function createOptionListStore(
   async function countCustom(db: JournalReader, optionId: string): Promise<number> {
     let total = 0;
     for (const { field, table: records } of await customFields(db)) {
-      const result = await db.execute<{ count: number }>(sql`SELECT count(*)::int AS count FROM ${records} WHERE ${holds(field.id, optionId)}`);
+      const result = await db.execute<{ count: number }>(sql`SELECT count(*)::int AS count FROM ${records} WHERE ${holds(field.id, [optionId])}`);
       total += result.rows[0]?.count ?? 0;
     }
     return total;
@@ -154,7 +154,7 @@ export function createOptionListStore(
 
   async function moveCustom(tx: JournalTx, from: string, to: string) {
     for (const { field, table: records } of await customFields(tx)) {
-      await tx.execute(sql`UPDATE ${records} SET custom = ${replaced(field.id, from, to)} WHERE ${inIdOrder(records, holds(field.id, from))}`);
+      await tx.execute(sql`UPDATE ${records} SET custom = ${replaced(field.id, from, to)} WHERE ${inIdOrder(records, holds(field.id, [from]))}`);
     }
   }
 
@@ -170,7 +170,7 @@ export function createOptionListStore(
 
   async function clearCustom(tx: JournalTx, optionId: string) {
     for (const { field, table: records } of await customFields(tx)) {
-      await tx.execute(sql`UPDATE ${records} SET custom = ${stripped(field.id, optionId)} WHERE ${inIdOrder(records, holds(field.id, optionId))}`);
+      await tx.execute(sql`UPDATE ${records} SET custom = ${stripped(field.id, [optionId])} WHERE ${inIdOrder(records, holds(field.id, [optionId]))}`);
     }
   }
 

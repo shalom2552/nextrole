@@ -20,7 +20,6 @@ export interface Relations {
   hold: (tx: JournalTx, target: EntitySlug, ids: readonly string[]) => Promise<boolean>;
   // Locks the definitions; call it before deleting a record of the type.
   pointingAt: (tx: JournalTx, target: EntitySlug) => Promise<RelationField[]>;
-  // Records holding any of `ids`, records of the set itself left out.
   count: (db: JournalReader, target: EntitySlug, ids: readonly string[], going?: readonly PgColumn[]) => Promise<number>;
   holding: (db: JournalReader, target: string, id: string) => Promise<{ type: EntitySlug; id: string; field: string }[]>;
   strip: (tx: JournalTx, fields: readonly RelationField[], ids: readonly string[]) => Promise<void>;

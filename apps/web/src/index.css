@@ -474,6 +474,8 @@
     --spacing-confirm-gap: 0.75rem;
     --spacing-confirm-note: 0.25rem;
     --spacing-confirm-foot-y: 0.875rem;
+    /* The narrowest confirmation that keeps its icon beside the title (narrower: above it). */
+    --container-confirm-beside: 23rem;
     /* A record list's frame and an editor's frame: the rich-text frame. */
     --radius-frame: 0.5rem;
     /* Toasts: the gap to the window's bottom edge (or its top while a sheet is open) and the toast's padding. Its corner is the menu's, as both float. */
@@ -761,9 +763,9 @@
     max-width: calc(var(--toast-room, 100vw) - 2 * var(--spacing-edge));
     translate: -50% 0;
 }
-/* While rows are picked, the list leaves room under its last row to scroll it clear of the bar: in the table's own
+/* Once rows have been picked, the list leaves room under its last row to scroll it clear of the bar: in the table's own
    scroller from `md`, under the stacked rows below it, where the page scrolls. */
-[data-slot="table-frame"][data-selecting] {
+[data-slot="table-frame"][data-bar-room] {
     @variant max-md {
         padding-bottom: var(--spacing-bulk-bar-clear);
     }
@@ -791,6 +793,10 @@
     }
     [data-sonner-toast]:has(button) [data-slot="toast-name"] {
         --spacing-toast-tail: var(--spacing-toast-tail-undo);
+    }
+    [data-slot="toast-name"][data-end] {
+        display: inline;
+        white-space: normal;
     }
 }
 
@@ -1251,11 +1257,12 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):has([aria-expanded="t
         --row-fill: var(--row-hover);
     }
 }
-tbody [data-slot="table-row"]:not([data-state="selected"]) {
+tbody [data-slot="table-row"] {
     background-color: var(--row-fill);
 }
+/* A picked row takes the accent's tint, clearly stronger than hover, as the design draws it. */
 tbody [data-slot="table-row"][data-state="selected"] {
-    --row-fill: var(--muted);
+    --row-fill: var(--primary-tint);
 }
 
 /* The pinned title column (`DataTable`) is opaque, so cells scrolling under it never show through: the page's fill,
@@ -1264,6 +1271,17 @@ tbody [data-slot="table-row"][data-state="selected"] {
 [data-pinned] {
     background-color: var(--background);
     background-image: linear-gradient(var(--row-fill), var(--row-fill));
+}
+/* The rule above a row, where the cells take the lower row's fill under it. A sticky cell does not paint that pixel, so
+   under the pinned cell it showed the bare page and the line all but vanished between two picked or hovered rows. */
+tbody tr:not(:first-child) > td[data-pinned]::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: calc(-1 * var(--spacing-hairline));
+    height: var(--spacing-hairline);
+    background: linear-gradient(var(--border), var(--border)), linear-gradient(var(--row-fill), var(--row-fill)), var(--background);
+    pointer-events: none;
 }
 [data-more~="start"] [data-pinned] {
     box-shadow: var(--shadow-pin-edge);
@@ -1281,6 +1299,18 @@ tbody [data-slot="table-cell"] > div:empty::before {
 [data-none]:empty::before {
     content: attr(data-none);
     color: var(--faint);
+}
+/* One whose line under the title is blank shows the title alone, in the middle of the row's two lines, so it shares a
+   center with the row's box and with a lone value beside it. */
+[data-slot="stacked-row"]:has([data-slot="stacked-subtitle"]:empty:not([data-none])) {
+    align-items: center;
+    & [data-slot="stacked-name"] {
+        min-height: calc(2 * var(--spacing-stacked-line));
+        justify-content: center;
+    }
+    & [data-slot="stacked-subtitle"] {
+        display: none;
+    }
 }
 /* A table with more columns past its right edge fades out there, so it says it scrolls sideways before anyone tries;
    drawn over the table and its sticky header, clear of the table's own scrollbars (`DataTable` measures them). */
@@ -1318,7 +1348,7 @@ tbody [data-slot="table-cell"] > div:empty::before {
     transition: none;
 }
 [data-slot="checkbox"][data-state="unchecked"]:not([aria-invalid="true"], :focus-visible) {
-    border-color: var(--rule-strong);
+    border-color: var(--control-edge);
 }
 [data-slot="checkbox"]:is([data-state="checked"], [data-state="indeterminate"]) {
     border-color: var(--primary);
@@ -1648,8 +1678,8 @@ tbody [data-slot="table-cell"] > div:empty::before {
     padding-block: calc((var(--spacing-property) - var(--spacing-chip)) / 2);
 }
 @media (hover: hover) {
-    [data-slot="record-properties"] [data-slot="inline-field"] [data-slot="checkbox"]:not(:disabled):hover {
-        border-color: var(--rule-strong);
+    [data-slot="record-properties"] [data-slot="inline-field"] [data-slot="checkbox"][data-state="unchecked"]:not(:disabled):hover {
+        border-color: var(--control-edge);
     }
 }
 
@@ -2006,6 +2036,7 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
     right: var(--spacing-dialog-close-inset);
 }
 [data-slot="alert-dialog-content"] {
+    container: confirm / inline-size;
     max-width: min(var(--spacing-confirm), calc(100% - 2 * var(--spacing-dialog-gutter)));
     gap: 0;
     padding: 0;
@@ -2041,6 +2072,19 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
 }
 [data-slot="alert-dialog-header"] > :not([data-slot="alert-dialog-media"]) {
     grid-column: 2;
+}
+/* On a narrow phone the icon sits above the title, so a 70-character name in it keeps to 3 lines. */
+@container confirm (width < --theme(--container-confirm-beside)) {
+    [data-slot="alert-dialog-header"] {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    [data-slot="alert-dialog-media"] {
+        grid-row: auto;
+        margin-bottom: calc(var(--spacing-confirm-gap) - var(--spacing-confirm-note));
+    }
+    [data-slot="alert-dialog-header"] > :not([data-slot="alert-dialog-media"]) {
+        grid-column: 1;
+    }
 }
 [data-slot="alert-dialog-title"] {
     font-size: var(--text-dialog-title);
@@ -2162,6 +2206,8 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --surface-2: #eef0f3;
     --destructive-tint: rgba(207, 52, 52, 0.08);
     --rule-strong: rgba(15, 20, 35, 0.28);
+    /* An unchecked box's edge: 3:1 against the page and a hovered row (WCAG 1.4.11). */
+    --control-edge: rgba(15, 20, 35, 0.5);
     --row-hover: color-mix(in oklab, var(--muted) 50%, transparent);
     /* The chosen segment's raised fill. */
     --segment-thumb: #ffffff;
@@ -2222,6 +2268,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --warning: oklch(0.8 0.16 80);
     --border: rgba(255, 255, 255, 0.09);
     --rule-strong: rgba(255, 255, 255, 0.2);
+    --control-edge: rgba(255, 255, 255, 0.4);
     --input: rgba(255, 255, 255, 0.09);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);

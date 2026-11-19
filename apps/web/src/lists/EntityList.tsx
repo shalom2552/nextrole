@@ -114,51 +114,49 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   const hiding = searched && filtered ? "search and filters" : filtered ? "filters" : "search";
 
   return (
-    <>
-      <DataTable
-        selection={type && { ...selection, name: (record: EntityRecord) => (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) }}
-        groups={{ ...query, data: waiting ? undefined : groups }}
-        columns={columns}
-        rowId={rowId}
-        rowLink={rowLink}
-        errorTitle={`Couldn't load ${plural}`}
-        sort={state.sort}
-        onSort={sortBy}
-        groupedBy={state.group}
-        toolbar={
-          <ListToolbar
-            fields={fields ?? noFields}
-            state={state}
-            onChange={change}
-            context={data?.context ?? noContext}
-            matched={waiting ? undefined : result?.records.length}
-            labels={labels}
-            loading={!data || waiting}
-            searchRef={searchBox}
-            views={viewTabs}
-            create={result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
-          />
-        }
-        empty={
-          result && result.total > 0 ? (
-            <EmptyState icon={SearchXIcon} title="No matches" description={`No ${plural} match the ${hiding}.`}>
-              <Button variant="outline" onClick={clearFilters}>
-                {`Clear ${hiding}`}
-              </Button>
-            </EmptyState>
-          ) : (
-            <EmptyState icon={PlusIcon} title={`No ${plural} yet`} description={`${labels.plural} you add show up here.`}>
-              <Button asChild>
-                <Link to={newPath(builtIn)}>
-                  <PlusIcon />
-                  {newLabel(builtIn)}
-                </Link>
-              </Button>
-            </EmptyState>
-          )
-        }
-      />
-      {data && <BulkBar type={data.type} records={picked} selection={selection} actions={bulkActionsOf(data.type)} />}
-    </>
+    <DataTable
+      selection={type && { ...selection, name: (record: EntityRecord) => (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) }}
+      groups={{ ...query, data: waiting ? undefined : groups }}
+      columns={columns}
+      rowId={rowId}
+      rowLink={rowLink}
+      errorTitle={`Couldn't load ${plural}`}
+      sort={state.sort}
+      onSort={sortBy}
+      groupedBy={state.group}
+      toolbar={
+        <ListToolbar
+          fields={fields ?? noFields}
+          state={state}
+          onChange={change}
+          context={data?.context ?? noContext}
+          matched={waiting ? undefined : result?.records.length}
+          labels={labels}
+          loading={!data || waiting}
+          searchRef={searchBox}
+          views={viewTabs}
+          create={result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
+        />
+      }
+      empty={
+        result && result.total > 0 ? (
+          <EmptyState icon={SearchXIcon} title="No matches" description={`No ${plural} match the ${hiding}.`}>
+            <Button variant="outline" onClick={clearFilters}>
+              {`Clear ${hiding}`}
+            </Button>
+          </EmptyState>
+        ) : (
+          <EmptyState icon={PlusIcon} title={`No ${plural} yet`} description={`${labels.plural} you add show up here.`}>
+            <Button asChild>
+              <Link to={newPath(builtIn)}>
+                <PlusIcon />
+                {newLabel(builtIn)}
+              </Link>
+            </Button>
+          </EmptyState>
+        )
+      }
+      bar={data && <BulkBar type={data.type} records={picked} selection={selection} actions={bulkActionsOf(data.type)} />}
+    />
   );
 }

@@ -1,6 +1,6 @@
 import { type Option, type OptionListDefinition, optionGroups } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { showErrorToast } from "../undo/undo";
 import { inputName } from "../components/native-input";
@@ -38,13 +38,16 @@ interface PickerBase {
   // Picks from the list as it is: no create row, no "Edit list" (a Stage history fix is no place to make a Stage).
   pickOnly?: boolean;
   className?: string;
+  // Opens the menu in place of the boxed trigger (a bulk action's button). It names itself.
+  trigger?: ReactElement;
 }
 
 interface SinglePickerProps extends PickerBase {
   multiple?: false;
   // Never empty once saved, so None is no choice.
   required?: boolean;
-  value: string | null;
+  // Undefined when the records it sets hold different values, so no row reads as checked.
+  value: string | null | undefined;
   onChange: (value: string | null) => void;
 }
 
@@ -85,7 +88,7 @@ export function OptionPicker(props: OptionPickerProps) {
     else setEditing(true);
   }
 
-  const trigger = (
+  const trigger = props.trigger ?? (
     <PickerTrigger
       role="combobox"
       id={id}
@@ -114,6 +117,12 @@ export function OptionPicker(props: OptionPickerProps) {
   );
 }
 
+// The menu alone, for a surface that holds more than one picker (a bulk Set field's list of fields).
+export function OptionPickerMenu(props: SinglePickerProps & { touch: boolean }) {
+  const list = useOptionList(props.definition);
+  return <PickerMenu {...props} options={list.data ?? []} list={list} />;
+}
+
 // A heading over each group's rows (a Stage's category), set as a menu's note so the rows keep their own edges.
 const groupLook =
   "p-0 **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:pt-picker-item-y **:[[cmdk-group-heading]]:pb-0 **:[[cmdk-group-heading]]:text-menu-note **:[[cmdk-group-heading]]:text-faint";
@@ -122,7 +131,8 @@ type PickerMenuProps = OptionPickerProps & {
   options: Option[];
   list: ReturnType<typeof useOptionList>;
   touch: boolean;
-  close: () => void;
+  // Absent where the surface around the menu closes on a pick itself (a bulk Set field).
+  close?: () => void;
   // Absent in the phone's sheet, which is its own dialog and so pushes the editor onto its own stack.
   onEdit?: () => void;
 };
@@ -168,7 +178,7 @@ function PickerMenu(props: PickerMenuProps) {
       return;
     }
     props.onChange(id);
-    close();
+    close?.();
   }
 
   async function create() {

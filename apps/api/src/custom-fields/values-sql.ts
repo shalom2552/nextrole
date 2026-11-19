@@ -1,5 +1,6 @@
 import { emptyValues } from "@nextrole/shared";
 import { type SQL, sql } from "drizzle-orm";
+import { idList } from "../db/references.js";
 
 // SQL on custom values. A record's `custom` JSONB holds each field's value under the field's id: one option or record
 // id as a string, several as an array. Each fragment names the bare `custom` column of the one records table in its
@@ -23,16 +24,10 @@ export const isFilled = (fieldId: string, known?: SQL): SQL =>
 
 export const storedValue = (fieldId: string): SQL => sql`custom -> ${key(fieldId)}`;
 
-const texts = (ids: readonly string[]): SQL =>
-  sql`ARRAY[${sql.join(
-    ids.map((id) => sql`${id}`),
-    sql`, `,
-  )}]::text[]`;
+const texts = (ids: readonly string[]): SQL => sql`ARRAY[${idList(ids)}]::text[]`;
 
-// Whether the value holds `id`, or any of `ids`, alone or among several: `?` and `?|` match a string as they do an
-// array element.
-export const holds = (fieldId: string, id: string | readonly string[]): SQL =>
-  typeof id === "string" ? sql`custom -> ${key(fieldId)} ? ${id}::text` : sql`custom -> ${key(fieldId)} ?| ${texts(id)}`;
+// Whether the value holds any of `ids`, alone or among several: `?|` matches a string as it does an array element.
+export const holds = (fieldId: string, ids: readonly string[]): SQL => sql`custom -> ${key(fieldId)} ?| ${texts(ids)}`;
 
 export const without = (fieldId: string): SQL => sql`custom - ${key(fieldId)}`;
 
@@ -43,10 +38,10 @@ export const withValue = (fieldId: string, value: unknown): SQL =>
 // value of the other shape, and the array forms fail on a lone id. CASE, unlike AND, tests its branches in order.
 const isArray = (fieldId: string): SQL => sql`jsonb_typeof(custom -> ${key(fieldId)}) = 'array'`;
 
-// The value without `id` (or any of `ids`), on a row whose value holds it; a value left empty goes, since an empty
-// value is no key.
-export function stripped(fieldId: string, id: string | readonly string[]): SQL {
-  const rest = sql`(custom -> ${key(fieldId)}) - ${typeof id === "string" ? sql`${id}::text` : texts(id)}`;
+// The value without any of `ids`, on a row whose value holds one; a value left empty goes, since an empty value is no
+// key.
+export function stripped(fieldId: string, ids: readonly string[]): SQL {
+  const rest = sql`(custom -> ${key(fieldId)}) - ${texts(ids)}`;
   return sql`CASE WHEN NOT ${isArray(fieldId)} THEN ${without(fieldId)} WHEN ${rest} = '[]'::jsonb THEN ${without(fieldId)} ELSE jsonb_set(custom, ARRAY[${key(fieldId)}], ${rest}) END`;
 }
 

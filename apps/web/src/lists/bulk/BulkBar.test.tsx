@@ -1,4 +1,4 @@
-import { organizationType, resolveEntityType } from "@nextrole/shared";
+import { bulkLimit, organizationType, resolveEntityType } from "@nextrole/shared";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { StarIcon } from "lucide-react";
 import { useState } from "react";
@@ -103,4 +103,23 @@ test("on a phone the bar holds Select all", () => {
   expect(all.getAttribute("aria-checked")).toBe("mixed");
   fireEvent.click(all);
   expect(screen.getByRole("status").textContent).toBe("2 selected");
+});
+
+test("past the most one action takes, the actions are off and the bar says why", () => {
+  const many = Array.from({ length: bulkLimit + 1 }, (_, index) => testRecord(index + 1, { name: `Org ${index + 1}` }));
+  render(<Harness initial={many} />);
+
+  expect(screen.getByRole("button", { name: "Star" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("toolbar").textContent).toContain(String(bulkLimit));
+  expect(screen.getByRole("button", { name: "Clear selection" }).hasAttribute("disabled")).toBe(false);
+});
+
+test("a busy action ignores presses and says it is busy", () => {
+  const press = vi.fn();
+  render(<BulkButton label="Delete" icon={StarIcon} busy onClick={press} />);
+
+  const button = screen.getByRole("button", { name: "Delete" });
+  fireEvent.click(button);
+  expect(press).not.toHaveBeenCalled();
+  expect(button.getAttribute("aria-disabled")).toBe("true");
 });

@@ -1,6 +1,6 @@
-import type { EntityRecord, ResolvedEntityType } from "@nextrole/shared";
-import { type LucideIcon, XIcon } from "lucide-react";
-import { type ComponentProps, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { bulkLimit, type EntityRecord, type ResolvedEntityType } from "@nextrole/shared";
+import { LoaderCircleIcon, type LucideIcon, XIcon } from "lucide-react";
+import { type ComponentProps, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ActionRow } from "../../components/Actions";
@@ -17,18 +17,29 @@ type BulkButtonProps = Omit<ComponentProps<typeof Button>, "children" | "variant
   label: string;
   icon: LucideIcon;
   destructive?: boolean;
+  // Waiting on its write: it stays focusable and ignores presses.
+  busy?: boolean;
 };
 
-// The one look of a bulk action's trigger: a labeled ghost button, icon only on a narrow phone, where the bar has room
-// for little more than the count. Pass it any trigger's props (a menu's, a picker's).
-export function BulkButton({ label, icon: Icon, destructive = false, className, ...props }: BulkButtonProps) {
-  const narrow = useBelow("sm");
-  // Marked important to win over the unlayered ghost color in `index.css`.
-  const tone = destructive && "text-destructive!";
-  if (narrow) return <IconButton label={label} icon={Icon} size="icon" className={cn(tone, className)} {...props} />;
+// Set while more rows are picked than one action takes, so every action's button is off without the action knowing.
+const OverLimit = createContext(false);
+
+export function BulkButton({ label, icon: Icon, destructive = false, busy = false, className, disabled, onClick, ...props }: BulkButtonProps) {
+  const overLimit = useContext(OverLimit);
   return (
-    <Button variant="ghost" className={cn("shrink-0", tone, className)} {...props}>
-      <Icon />
+    <Button
+      variant="ghost"
+      // Marked important to win over the unlayered ghost color in `index.css`.
+      className={cn("shrink-0", destructive && "text-destructive!", className)}
+      disabled={overLimit || disabled}
+      aria-disabled={busy || undefined}
+      onClick={(event) => {
+        if (busy) event.preventDefault();
+        else onClick?.(event);
+      }}
+      {...props}
+    >
+      {busy ? <LoaderCircleIcon aria-hidden className="animate-spin" /> : <Icon />}
       {label}
     </Button>
   );
@@ -36,16 +47,15 @@ export function BulkButton({ label, icon: Icon, destructive = false, className, 
 
 interface BulkBarProps {
   type: ResolvedEntityType;
-  // The picked records, in the order shown; the bar shows while there are any.
   records: readonly EntityRecord[];
   selection: Pick<Selection, "all" | "setAll" | "clear">;
   actions: readonly BulkAction[];
 }
 
-// Floats where toasts do while rows are picked: the count, the type's actions, and Clear selection. Escape clears too.
 export function BulkBar({ type, records, selection, actions }: BulkBarProps) {
   const count = records.length;
   const shown = count > 0;
+  const overLimit = count > bulkLimit;
   const { clear, setAll, all } = selection;
   const phone = useBelow("md");
   const row = useRef<HTMLDivElement>(null);
@@ -94,7 +104,7 @@ export function BulkBar({ type, records, selection, actions }: BulkBarProps) {
         {shown ? `${count} selected` : ""}
       </span>
       {shown && (
-        // On a narrow phone its icon buttons sit as close as a toolbar's, so three actions fit beside the count at 360.
+        // From `md` it sits in the table's header cell (`DataTable` `bar`), so it sets the type it would inherit.
         <div
           ref={barRef}
           role="toolbar"
@@ -106,7 +116,7 @@ export function BulkBar({ type, records, selection, actions }: BulkBarProps) {
           onBlur={() => {
             holdsFocus.current = false;
           }}
-          className="fixed z-30 flex w-max items-center gap-buttons rounded-menu max-sm:gap-toolbar-gap bg-popover px-bulk-bar-x py-bulk-bar-y text-popover-foreground shadow-lg"
+          className="fixed z-30 flex w-max items-center text-body gap-buttons rounded-menu bg-popover px-bulk-bar-x py-bulk-bar-y text-popover-foreground shadow-lg"
         >
           {phone && (
             <div className="flex size-control shrink-0 items-center justify-center">
@@ -122,11 +132,15 @@ export function BulkBar({ type, records, selection, actions }: BulkBarProps) {
             ref={row}
             data-more={more}
             onScroll={measure}
-            className="scroll-fade -mx-bulk-bar-reach -my-bulk-bar-y min-w-0 max-sm:gap-toolbar-gap overflow-x-auto overflow-y-hidden px-bulk-bar-reach py-bulk-bar-y [scrollbar-width:none] empty:hidden"
+            className="scroll-fade -mx-bulk-bar-reach -my-bulk-bar-y min-w-0 overflow-x-auto overflow-y-hidden px-bulk-bar-reach py-bulk-bar-y [scrollbar-width:none] empty:hidden"
           >
-            {actions.map(({ key, Control }) => (
-              <Control key={key} type={type} records={records} done={clear} />
-            ))}
+            {/* First in the row, so a phone shows it while the actions it turns off scroll after it. */}
+            {overLimit && <span className="shrink-0 whitespace-nowrap px-button-x text-button text-muted-foreground">{`${bulkLimit} at most`}</span>}
+            <OverLimit value={overLimit}>
+              {actions.map(({ key, Control }) => (
+                <Control key={key} type={type} records={records} done={clear} />
+              ))}
+            </OverLimit>
           </ActionRow>
           <IconButton label="Clear selection" icon={XIcon} size="icon" onClick={clear} />
         </div>

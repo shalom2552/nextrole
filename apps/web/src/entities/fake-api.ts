@@ -143,6 +143,8 @@ export function fakeEntitiesApi({
     }
     const history = url.match(/^\/api\/entities\/applications\/([^/]+)\/stage-history(?:\/([^/]+))?$/);
     if (history) return stageHistoryRoute(api, history[1] as string, history[2], init, () => nextId++, nextChangeId);
+    const bulk = init?.method === "POST" && url.match(/^\/api\/entities\/([^/]+)\/(delete|references)$/);
+    if (bulk) return bulkRoute(api, bulk[1] as string, bulk[2] as "delete" | "references", JSON.parse(String(init?.body)), references, nextChangeId);
     const match = url.match(/^\/api\/entities\/([^/]+)(?:\/([^/]+))?(\/references|\/duplicate)?$/);
     if (!match) return fallback(url, init);
     const [, slug = "", id, subPath] = match;
@@ -159,6 +161,7 @@ export function fakeEntitiesApi({
 
     if (!id) {
       if (method === "GET") return Response.json(list.map((item) => withRelated(item, api)));
+      if (method === "PATCH") return bulkSet(api, type, body, () => nextId++, nextChangeId);
       const values = { ...emptyEntityValues(type), ...body };
       const record = testRecord(nextId++, values);
       records[slug] = [...list, record];
@@ -176,11 +179,7 @@ export function fakeEntitiesApi({
     if (method === "GET") return Response.json(withRelated(record, api));
     if (method === "PATCH") {
       const updated = { ...record, values: { ...record.values, ...body } };
-      // No grace window here: every Stage change adds an entry. The api's tests cover the window.
-      if (type === applicationType && "stage" in body && body.stage !== record.values.stage) {
-        const entries = historyOf(api, record);
-        entries.unshift({ id: testId(nextId++), stageId: body.stage, enteredAt: new Date().toISOString() });
-      }
+      noteStage(api, type, record, body, () => nextId++);
       records[slug] = list.map((candidate) => (candidate.id === id ? updated : candidate));
       return Response.json({ data: withRelated(updated, api), change: change("edited", updated) });
     }
@@ -190,6 +189,59 @@ export function fakeEntitiesApi({
 
   api.fetch = fetch;
   return api;
+}
+
+// No grace window here: every Stage change adds an entry. The api's tests cover the window.
+function noteStage(api: FakeEntitiesApi, type: EntityType, record: EntityRecord, values: EntityRecord["values"], nextNumber: () => number) {
+  if (type !== applicationType || !("stage" in values) || values.stage === record.values.stage) return;
+  historyOf(api, record).unshift({ id: testId(nextNumber()), stageId: String(values.stage), enteredAt: new Date().toISOString() });
+}
+
+// Ids no longer there are left out, as the api leaves them.
+function bulkSet(api: FakeEntitiesApi, type: EntityType, { ids, values }: { ids: string[]; values: EntityRecord["values"] }, nextNumber: () => number, changeId: () => string): Response {
+  const list = api.records[type.slug] ?? [];
+  const written: EntityRecord[] = [];
+  api.records[type.slug] = list.map((record) => {
+    if (!ids.includes(record.id)) return record;
+    noteStage(api, type, record, values, nextNumber);
+    const updated = { ...record, values: { ...record.values, ...values } };
+    written.push(updated);
+    return updated;
+  });
+  return Response.json({ data: written.map((record) => withRelated(record, api)), change: written.length === 0 ? null : { id: changeId(), label: countedLabel(api, type, written, "edited") } });
+}
+
+function countedLabel(api: FakeEntitiesApi, type: EntityType, records: readonly EntityRecord[], how: "edited" | "deleted"): string {
+  const [one] = records;
+  if (records.length === 1 && one) return changeLabel[how](type.labels.singular.toLowerCase(), oneLineIn(api, type, one));
+  return changeLabel[how === "edited" ? "editedCount" : "deletedCount"](records.length, type.labels.plural.toLowerCase());
+}
+
+// The references of a set add up each record's; a record linked to two of the set counts twice, as the api counts it.
+function bulkRoute(
+  api: FakeEntitiesApi,
+  slug: string,
+  route: "delete" | "references",
+  { ids }: { ids: string[] },
+  references: Record<string, Partial<EntityReferences>>,
+  changeId: () => string,
+): Response {
+  const type = entityTypeOf(slug);
+  if (!type) return Response.json({ message: `There is no entity type ${slug}.` }, { status: 404 });
+  if (route === "references") {
+    const deleted = new Map<string, number>();
+    let removedFrom = 0;
+    for (const id of ids) {
+      removedFrom += references[id]?.removedFrom ?? 0;
+      for (const { type: going, count } of references[id]?.deleted ?? []) deleted.set(going, (deleted.get(going) ?? 0) + count);
+    }
+    return Response.json({ removedFrom, deleted: [...deleted].map(([going, count]) => ({ type: going, count })) } as EntityReferences);
+  }
+  api.writes.push({ method: "POST", url: `/api/entities/${slug}/delete`, body: { ids } });
+  const list = api.records[slug] ?? [];
+  const gone = list.filter((record) => ids.includes(record.id));
+  api.records[slug] = list.filter((record) => !ids.includes(record.id));
+  return Response.json({ data: gone, change: gone.length === 0 ? null : { id: changeId(), label: countedLabel(api, type, gone, "deleted") } });
 }
 
 function historyOf(api: FakeEntitiesApi, application: EntityRecord): StageHistoryEntry[] {

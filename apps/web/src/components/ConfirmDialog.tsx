@@ -18,7 +18,7 @@ const icons = { delete: Trash2Icon, discard: TriangleAlertIcon };
 interface ConfirmDialogProps {
   open: boolean;
   title: ReactNode;
-  body: ReactNode;
+  body?: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
   confirmDisabled?: boolean;
@@ -57,6 +57,8 @@ export function ConfirmDialog({
     >
       <AlertDialogContent
         ref={focus.ref}
+        // Radix warns of a dialog with no description unless told there is none.
+        {...(body ? {} : { "aria-describedby": undefined })}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           focus.restore(cancelToField && cancelled.current);
@@ -68,7 +70,7 @@ export function ConfirmDialog({
             <Icon />
           </AlertDialogMedia>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{body}</AlertDialogDescription>
+          {body && <AlertDialogDescription>{body}</AlertDialogDescription>}
           {children}
         </AlertDialogHeader>
         <AlertDialogFooter>

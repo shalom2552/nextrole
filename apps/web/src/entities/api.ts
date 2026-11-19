@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityReferences, type EntityType, type EntityValues, entityTitle, type Written } from "@nextrole/shared";
+import { type BulkSet, type EntityRecord, type EntityReferences, type EntityType, type EntityValues, entityTitle, type Written } from "@nextrole/shared";
 import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
@@ -6,7 +6,6 @@ import { useReadSinceMount } from "../api/query-client";
 import { dropDraftCopies } from "../components/draft-copy";
 import { customFieldsKey, entitiesKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
-
 
 function typePath(type: EntityType): string {
   return `/api/entities/${type.slug}`;
@@ -93,22 +92,53 @@ export function useUpdateEntity(type: EntityType) {
   });
 }
 
-// The refetch waits for `onDeleted`, so a page showing the record has left before it could read as missing. The
-// record's own query goes then too, so coming back to it loads it and finds it gone instead of showing it from cache;
-// dropped while its page still shows, it would load again there.
+export function useBulkUpdateEntities(type: EntityType) {
+  return useUndoableMutation({
+    mutationFn: (set: BulkSet) => apiRequest<Written<EntityRecord[]>>(typePath(type), { method: "PATCH", body: set }),
+    undoable: true,
+    cache: (queryClient, records, { values }) => {
+      for (const record of records) cacheRecord(queryClient, type, record, values);
+    },
+    refetch: entityWrites,
+  });
+}
+
+// A deleted record's own query goes too, so coming back to it loads it and finds it gone instead of showing it from cache.
+function forgetRecord(queryClient: QueryClient, type: EntityType, id: string) {
+  queryClient.removeQueries({ queryKey: recordKey(type, id), exact: true });
+}
+
+function dropDeleted(queryClient: QueryClient, type: EntityType, id: string) {
+  dropRow(queryClient, listKey(type), id);
+  dropDraftCopies(recordCopyPrefix(type, id));
+}
+
+export function useBulkDeleteEntities(type: EntityType) {
+  return useUndoableMutation({
+    mutationFn: (ids: readonly string[]) => apiRequest<Written<EntityRecord[]>>(`${typePath(type)}/delete`, { method: "POST", body: { ids } }),
+    undoable: true,
+    cache: (queryClient, records) => {
+      for (const record of records) {
+        dropDeleted(queryClient, type, record.id);
+        forgetRecord(queryClient, type, record.id);
+      }
+    },
+    refetch: entityWrites,
+  });
+}
+
+// The refetch waits for `onDeleted`, so a page showing the record has left before it could read as missing. Its own
+// query goes only then: dropped while its page still shows, it would load again there.
 export function useDeleteEntity(type: EntityType, onDeleted: () => Promise<unknown>) {
   const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "DELETE" }),
     undoable: true,
     errorToast: "Couldn't delete it.",
-    cache: (queryClient, record) => {
-      dropRow(queryClient, listKey(type), record.id);
-      dropDraftCopies(recordCopyPrefix(type, record.id));
-    },
+    cache: (queryClient, record) => dropDeleted(queryClient, type, record.id),
     onSuccess: async (record) => {
       await onDeleted();
-      queryClient.removeQueries({ queryKey: recordKey(type, record.id), exact: true });
+      forgetRecord(queryClient, type, record.id);
     },
     refetch: entityWrites,
   });
@@ -116,4 +146,8 @@ export function useDeleteEntity(type: EntityType, onDeleted: () => Promise<unkno
 
 export function fetchEntityReferences(type: EntityType, id: string): Promise<EntityReferences> {
   return apiRequest<EntityReferences>(`${recordApiPath(type, id)}/references`);
+}
+
+export function fetchBulkReferences(type: EntityType, ids: readonly string[]): Promise<EntityReferences> {
+  return apiRequest<EntityReferences>(`${typePath(type)}/references`, { method: "POST", body: { ids } });
 }

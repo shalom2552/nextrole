@@ -5,7 +5,6 @@ import { fail, isRecord, ok, type ParseResult } from "./parse.js";
 // The most records one bulk action takes. One action is one change, and its request must finish before the web gives up.
 export const bulkLimit = 500;
 
-// A bulk edit: the same values written to every record.
 export interface BulkSet {
   ids: string[];
   values: EntityValues;

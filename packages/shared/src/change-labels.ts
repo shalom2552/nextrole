@@ -28,7 +28,6 @@ export const changeLabel = {
   duplicated: (thing: string, name: string) => `${capital(thing)} ${quote(name)} duplicated`,
   deletedCount: (count: number, things: string) => `${count} ${things} deleted`,
   editedCount: (count: number, things: string) => `${count} ${things} edited`,
-  // One value set on several records: "Stage of 3 applications is now “Screening”", "“Work mode” of 3 applications cleared".
   changedCount: (what: LabelName, count: number, things: string, to: string | null) =>
     `${capital(named(what))} of ${count} ${things} ${to === null ? "cleared" : `is now ${quote(to)}`}`,
   renamed: (was: string, now: string) => `${quote(was)} renamed to ${quote(now)}`,

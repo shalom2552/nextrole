@@ -504,3 +504,38 @@ test("the Organization picker offers no None, as it is required", async () => {
   await screen.findByRole("option", { name: /Bootcamp/ });
   expect(screen.queryByRole("option", { name: "None" })).toBeNull();
 });
+
+test("Move to stage moves every picked Application in one write, each gets a Stage history entry, and the toast offers Undo", async () => {
+  setup([backend, elsewhere]);
+  await openAddress("/applications");
+  fireEvent.click(await screen.findByRole("checkbox", { name: /^Select Acme/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /^Select Bootcamp/ }));
+  const bar = screen.getByRole("toolbar", { name: "2 selected" });
+
+  fireEvent.click(within(bar).getByRole("button", { name: "Move to stage" }));
+  // Pick only: a bulk move makes no Stage, and a Stage is never cleared.
+  await screen.findByRole("option", { name: "Wishlist" });
+  expect(screen.queryByRole("option", { name: "None" })).toBeNull();
+  expect(screen.queryByRole("option", { name: "Edit list" })).toBeNull();
+  fireEvent.click(screen.getByRole("option", { name: "Rejected" }));
+
+  const rejected = stages[3] as Option;
+  await waitFor(() =>
+    expect(api.writes).toEqual([{ method: "PATCH", url: "/api/entities/applications", body: { ids: [backend.id, elsewhere.id], values: { stage: rejected.id } } }]),
+  );
+  expect(api.stageHistory[backend.id]?.[0]?.stageId).toBe(rejected.id);
+  expect(api.stageHistory[elsewhere.id]?.[0]?.stageId).toBe(rejected.id);
+  const undo = await screen.findByRole("button", { name: "Undo" });
+  expect(undo.closest("li")?.textContent).toMatch(/2 applications/);
+});
+
+test("Set field on Applications offers the other single choices but not Stage, which has its own action", async () => {
+  setup([backend, elsewhere]);
+  await openAddress("/applications");
+  fireEvent.click(await screen.findByRole("checkbox", { name: /^Select Acme/ }));
+
+  fireEvent.click(within(screen.getByRole("toolbar", { name: "1 selected" })).getByRole("button", { name: "Set field" }));
+
+  await screen.findByRole("option", { name: "Location" });
+  expect(screen.queryByRole("option", { name: "Stage" })).toBeNull();
+});
