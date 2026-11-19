@@ -19,7 +19,7 @@ const targetOf = (slug: string) => entityTypeOf(slug) as EntityType;
 
 export const RelationControl: FieldControl<"relation"> = ({ id, field, value, related, placeholder, describedBy, required, recordId, onChange }) => {
   const target = targetOf(field.target);
-  // A record never points at itself (Referred by on its own person); ids are unique across types, so any record's goes.
+  // A record never points at itself (Referred By on its own person); ids are unique across types, so any record's goes.
   const self = recordId ? [recordId] : [];
   const create = useCreateEntity(target);
   const toRelated = useRelatedRecord();

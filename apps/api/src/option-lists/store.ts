@@ -47,7 +47,7 @@ export interface OptionListStore {
   list: (db: JournalDb) => Promise<Option[]>;
   add: (tx: JournalTx, name: string) => Promise<Option>;
   save: (tx: JournalTx, save: OptionListSave) => Promise<Option[]>;
-  // Appends options by name, each with the next Palette color, for a list a field change fills.
+  // Appends options by name, each with the next color in Colors, for a list a field change fills.
   seed: (tx: JournalTx, names: readonly string[]) => Promise<Option[]>;
   usages: (db: JournalDb, optionId: string) => Promise<OptionUsers>;
   clearable: () => boolean;
@@ -104,13 +104,13 @@ export function createOptionListStore(
 
   // Held until the write ends, so no color it picks is deleted under it.
   async function paletteIds(tx: JournalTx): Promise<string[]> {
-    // Locked in id order, as every write locks several rows of one table, then read in the Palette's order.
+    // Locked in id order, as every write locks several rows of one table, then read in the order of Colors.
     await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.id)).for("key share");
     const colors = await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.position), asc(palette.name));
     return colors.map((row) => row.id as string);
   }
 
-  // New options go after the last one, each with the next Palette color in turn.
+  // New options go after the last one, each with the next color in Colors in turn.
   async function append(tx: JournalTx, names: readonly string[]): Promise<Option[]> {
     await hold(tx);
     if (names.length === 0) return [];
@@ -230,7 +230,7 @@ export function createOptionListStore(
       // meanwhile is counted, and no lock waits on another the other way round.
       await readDefinitions(tx, undefined, { lock: true });
       await hold(tx);
-      // The Palette before this list's options: a Palette save holds its colors, then recolors the options that used
+      // Colors before this list's options: a save of Colors holds its colors, then recolors the options that used
       // the ones it deletes.
       await checkColors(tx, options);
       const current = (await tx.select().from(table).where(inList).orderBy(asc(table.id)).for("update")) as Row[];

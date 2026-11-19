@@ -58,7 +58,7 @@ export function usePalette() {
   return useOptionList(paletteList);
 }
 
-// A new option goes last. Any write can move records between lists (a deleted Palette color recolors options), so all
+// A new option goes last. Any write can move records between lists (a color deleted from Colors recolors options), so all
 // lists refetch.
 export function useAddOption(definition: OptionListDefinition) {
   return useUndoableMutation({
@@ -153,7 +153,7 @@ interface ListDefinitions {
   userLists: Pick<ReturnType<typeof useUserLists>, "data" | "isSuccess" | "error" | "isFetching" | "refetch">;
 }
 
-// Every list a field can hold, built-in and the user's, A to Z. A list with its own section (the Palette, Stages) is not one.
+// Every list a field can hold, built-in and the user's, A to Z. A list with its own section (Colors, Stages) is not one.
 export function useListDefinitions(): ListDefinitions {
   const { data, isSuccess, error, isFetching, refetch } = useUserLists();
   return useMemo(

@@ -8,7 +8,7 @@ const { errors } = optionLists;
 
 export const maxOptionNameLength = 80;
 
-// The color a new Palette color starts with, until the user picks one.
+// The value a new color in Colors starts with, until the user picks one.
 export const newColorHex = "#9ca3af";
 
 const hexPattern = /^#[0-9a-f]{6}$/i;

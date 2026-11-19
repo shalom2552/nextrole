@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { InlineField } from "../components/InlineField";
 import { ColorDot } from "./OptionBadge";
 
-// A Palette color's own value, picked natively: a ghost button's look, holding the color as a dot. The input lies
+// The own value of a color in Colors, picked natively: a ghost button's look, holding the color as a dot. The input lies
 // invisible over the whole hit area, so a click anywhere on it opens the picker there. It saves when the picker closes.
 export function ColorInput({
   value,

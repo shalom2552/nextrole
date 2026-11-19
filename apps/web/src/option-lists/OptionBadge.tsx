@@ -33,7 +33,7 @@ export function ColorOption({ name, hex, className }: { name: string; hex: strin
 
 type OptionBadgeProps = Omit<ComponentProps<"span">, "children"> & { name: string; hex: string | undefined };
 
-// A pill tinted with the option's color; its text mixes that color with the foreground, so any Palette color reads.
+// A pill tinted with the option's color; its text mixes that color with the foreground, so any color in Colors reads.
 export function OptionBadge({ name, hex, className, style, ...props }: OptionBadgeProps) {
   return (
     <span

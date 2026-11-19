@@ -8,7 +8,7 @@ import { InRowsCard } from "./RowsCard";
 export const InSettingRow = createContext(false);
 
 // "wrap": the control goes under its label only when the two do not fit side by side, and ends on the row's end either
-// way. "under-on-phone": under its label on a phone, for a right side that is read rather than set (Built-in's values),
+// way. "under-on-phone": under its label on a phone, for a right side that is read rather than set (the values on Built-In),
 // which beside a narrow label squeezed both.
 export type SettingRowLayout = "inline" | "wrap" | "under-on-phone";
 

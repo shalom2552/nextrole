@@ -43,7 +43,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
     return null;
   }
 
-  // Select needs a list and Relation a target first. Any other type saves at once unless values would clear (or the check fails), then the view shows.
+  // List needs a list and Relation a target first. Any other type saves at once unless values would clear (or the check fails), then the view shows.
   async function changeType(kind: CustomFieldKind): Promise<string | null> {
     if (kind !== "list" && kind !== "relation") {
       // A failed check opens the view anyway: it checks again and shows why it failed.

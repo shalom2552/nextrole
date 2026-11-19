@@ -5,7 +5,7 @@ import { RowGroup } from "../components/RowGroup";
 import { OptionListRows, type OptionReadout } from "./OptionListRows";
 import { type OptionListDraft, useOptionListDraft } from "./use-option-list-draft";
 
-// A list with its own page section (the Palette, Stages): the section's title names it, so the card has none. `children`
+// A list with its own page section (Colors, Stages): the section's title names it, so the card has none. `children`
 // go in the card under the rows.
 interface OptionListEditorProps {
   definition: OptionListDefinition;

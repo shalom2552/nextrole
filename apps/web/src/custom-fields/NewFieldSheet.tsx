@@ -40,7 +40,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
   const listNameId = useId();
   const [label, setLabel] = useState("");
   const [kind, setKind] = useState<CustomFieldKind>("text");
-  // Select starts on a new list named after the field until a list is picked or the name is typed.
+  // List starts on a new list named after the field until a list is picked or the name is typed.
   const [picked, setPicked] = useState<ListChoice | null>(null);
   const [several, setSeveral] = useState(false);
   const [target, setTarget] = useState<EntitySlug>(defaultTarget(type));
