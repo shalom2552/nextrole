@@ -40,7 +40,6 @@ class OrderStale extends Refusal {
   }
 }
 
-
 // What a change would clear differs from what the client was shown.
 class LossesChanged extends Refusal {
   constructor(lost: number) {
