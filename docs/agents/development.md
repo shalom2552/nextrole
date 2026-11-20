@@ -19,7 +19,7 @@ On a fresh clone, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a
 
 - `db`: PostgreSQL, data in the external `nextrole_db_data` volume (decisions D6). Not published to the host. Credentials come from `.env` (template `.env.example`); compose passes them to `deps` and `api` as `PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`.
 - `deps`: runs `npm install` into the `node_modules` volume, then exits. The node services wait for it, so a changed lockfile is picked up on every `docker compose up`. Waits for `db`, so commands run through it can reach the database.
-- `web-build`: runs `vite build` into `apps/web/dist` (gitignored), then exits. `api` waits for it.
+- `web-build`: runs `vite build` into `apps/web/dist` (gitignored), then exits. Only `./start` runs it (profile `build`), so a check or a `docker compose run` never replaces the files the live app serves. Checks at `http://api:3000` see the app as `./start` last built it.
 - `api`: Fastify, `tsx` without a watcher. Applies pending migrations, then listens. Also serves `apps/web/dist` (`apps/api/src/web-files.ts`): `/assets/*` cached a year as `immutable` (Vite hashes those names), everything else `no-cache`, so a new build reaches an installed app on its next open; any other GET outside `/api/` answers `index.html`. Text goes through the compression hook. Not published to the host; health check at `/api/health` reports the database too (503 when down), and compose's health check uses it.
 - `api-dev`: the api under `tsx watch`, profile `dev`. Starts once `api` is healthy, since migrations take no lock and two at once could clash.
 - `web-dev`: Vite, profile `dev`, published on `127.0.0.1:5173`, proxies `/api` to `api-dev`.
@@ -61,7 +61,7 @@ docker compose run --rm browser npx playwright screenshot --device "Pixel 7" htt
 docker compose run --rm browser node .browser/<script>.mjs
 ```
 
-Browser checks act on the live app and its real data. Undo only changes the script itself made (one Ctrl+Z per save it made, or the toast's Undo); Ctrl+Z beyond that undoes the user's own changes. The built app is at `http://api:3000` from inside `browser`, the dev server (in dev mode) at `http://web-dev:5173`. Put scripts and screenshots in `.browser/` (gitignored); scripts there can `import { chromium, devices } from "playwright"`. Starts `api` if it is not running, and rebuilds the web app first (`api` depends on `web-build`), so it checks the current source. The first run pulls a large image.
+Browser checks act on the live app and its real data. Undo only changes the script itself made (one Ctrl+Z per save it made, or the toast's Undo); Ctrl+Z beyond that undoes the user's own changes. The built app is at `http://api:3000` from inside `browser`, the dev server (in dev mode) at `http://web-dev:5173`. Put scripts and screenshots in `.browser/` (gitignored); scripts there can `import { chromium, devices } from "playwright"`. Starts `api` if it is not running. It does not rebuild: it checks the app as `./start` last built it, so check unfinished work on the dev server or a copy (`scripts/perf/perf.sh start s prod`). The first run pulls a large image.
 
 To click through the app yourself, use the Playwright MCP servers in `.mcp.json`: `playwright-phone` (Pixel 7, touch) for phone checks, `playwright` for desktop (resize to 1440x900). Open `http://api:3000`; `127.0.0.1` and `localhost` reach the browser's own container, not the app. They need `api` running (`./start`) and join the `nextrole_default` network. Same real-data and Undo rules as above.
 
