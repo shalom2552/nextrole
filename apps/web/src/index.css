@@ -2315,6 +2315,9 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   }
   html {
     @apply font-sans;
+    @media (width >= 48rem) {
+      font-size: 112.5%;
+    }
   }
   ::selection {
     background-color: var(--primary-tint);
