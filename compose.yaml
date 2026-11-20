@@ -38,7 +38,9 @@ services:
   web-build:
     <<: *node
     profiles: [build]
-    command: npm run build -w @nextrole/web
+    command: npm run build --silent -w @nextrole/web -- --logLevel warn
+    environment:
+      NPM_CONFIG_UPDATE_NOTIFIER: "false"
     depends_on:
       deps:
         condition: service_completed_successfully

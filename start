@@ -4,12 +4,17 @@
 set -eu
 cd "$(dirname "$0")"
 
+if [ -t 1 ]; then
+  link() { printf '  %-11s \033[1;36m%s\033[0m\n' "$1" "$2"; }
+else
+  link() { printf '  %-11s %s\n' "$1" "$2"; }
+fi
+
 docker volume create nextrole_db_data >/dev/null
 docker volume create nextrole_tailscale_state >/dev/null
 docker compose run --rm web-build
 if [ "${1:-}" = dev ]; then
   docker compose --profile dev up -d
-  echo "Dev server: http://127.0.0.1:5173"
 else
   docker compose stop web-dev api-dev 2>/dev/null
   docker compose up -d
@@ -24,13 +29,16 @@ while :; do
   ts_status=$(docker compose exec -T tailscale tailscale status --json --peers=false 2>/dev/null) || ts_status=""
   case "$(field BackendState)" in
     Running)
-      echo "NextRole: https://$(field DNSName | sed 's/\.$//')"
+      echo
+      [ "${1:-}" = dev ] && link "Dev server" "http://127.0.0.1:5173"
+      link "NextRole" "https://$(field DNSName | sed 's/\.$//')"
       exit 0
       ;;
     NeedsLogin)
       url=$(field AuthURL)
       if [ -n "$url" ] && [ "$url" != "$shown" ]; then
-        echo "Join your tailnet (link expires in about a minute): $url"
+        echo "Join your tailnet (link expires in about a minute):"
+        link "Join" "$url"
         shown=$url
       fi
       ;;
