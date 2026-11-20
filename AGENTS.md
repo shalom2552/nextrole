@@ -21,7 +21,7 @@ The user is not a web designer or developer, and often names a solution when the
 ## Safety
 
 - Git is read-only unless the user asks: no commits, branches, resets or pushes without it. (user)
-- Never drop databases or overwrite data without asking. Deleting files that the work leaves unused needs no asking. (user)
+- Ask before deleting data worth keeping. Test data and unused files need no asking. (user)
 - Never run sudo; ask the user to run it.
 
 ## Wiki

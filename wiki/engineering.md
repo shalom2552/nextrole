@@ -8,6 +8,7 @@ How all code here is built, whatever the feature or stack. Page types named belo
 
 - Production-grade: single-user is no reason to cut corners. (user)
 - Each value, rule or schema is defined once and everything else derives from it, so a change lands in one place. (user)
+- The repo holds only what the app needs to run and what people or agents will use again, so nobody reads or maintains leftovers. Before a task is reported done, what it made for itself alone (a one-off script, helper, data fix, flag, fixture, plan) is deleted. What will be used again stays and gets its line in [scripts](scripts.md) in the same change. (user)
 
 ## Built to expand
 
@@ -49,9 +50,8 @@ How all code here is built, whatever the feature or stack. Page types named belo
 - US English spelling everywhere: code, UI text, docs, wiki (color, behavior). History pages keep their old wording. (user)
 - Commit messages are a subject line only; the one exception is `Closes #<n>` in the body (see Roadmap upkeep). (user)
 - Speed rules for lists, routes, writes and dependencies: [speed](speed.md).
-- Frontend conventions (nav lists, `.browser/` scratch): docs/agents/development.md "UI" and "Browser checks".
-- Entity-type registry, its api and web parts, and `baseColumns()` on every table: docs/agents/development.md "Entity types" and "Migrations".
-- Settings, undo and web server data: docs/agents/development.md "Settings", "Change journal (undo)" and "Server data (web)".
+- Conventions by area live in docs/agents/development.md: "UI" and "Browser checks" (nav lists, `.browser/` scratch), "Entity types" and "Schema changes" (the registry, its parts, `baseColumns()` on every table), "Settings", "Change journal (undo)" and "Server data (web)".
+- While the database is development only, the schema has one generated baseline and no migrations, data fixes or backfills: no database exists for them to update. A schema or default-data change regenerates the baseline and resets the dev database (docs/agents/development.md "Schema changes"). This ends when the user says the database holds data to keep. (user)
 - Api stores throw a `Refusal` (status, message, optional field errors) and `answerErrors` answers it; a route may answer a request it cannot parse, or a lookup that finds nothing, directly in the same `{ message }` shape. A Postgres constraint refusal is translated by the constraint's name with `refusingViolations` (`apps/api/src/errors.ts`). Per-route catch blocks drifted and missed cases (2026-11-16).
 - An api update that may change nothing goes through `updateChanged` (`apps/api/src/db/update.ts`) or skips unchanged rows itself (the option list save, the field reorder), so a save that changes nothing makes no undo step; raw SQL that must keep `updatedAt` says why.
 

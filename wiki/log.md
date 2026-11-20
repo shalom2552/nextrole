@@ -234,3 +234,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-20] work | List picker search
 - ui-catalog "Field sheets": `ChoiceField` `search` and its create row; the List picker of a field uses both (user).
+
+## [2026-11-20] work | migrations replaced by a baseline, leftovers removed, scripts page
+- engineering "Quality" and "Consistency": leftovers go before a task is done; one baseline, no migrations, while the database is development only (user). decisions D6, D68.
+- New page [scripts](scripts.md): every kept script and when to run it (user).

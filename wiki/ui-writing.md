@@ -63,7 +63,7 @@ Apple's interface voice, in the user's words: "short, plain and calm, saying wha
 - To add or change a text: find its key in the file for its place (`copy/index.ts` says which), reword the value, and keep the key. A new text gets a key in that file, or reuses one from `common.ts`. A sentence start built from a name uses `capitalized()`.
 - Tests refer to text by key (`copy.common.delete`), never by typed-out words. Fixture data stays literal.
 - `packages/shared/src/copy/hard-coded-copy.test.ts` fails `npm run check` on user-facing text in source outside `copy/`, on a test literal equal to catalog text, and on catalog text with a straight quote, "...", a banned word or mark. In tests: two or more words count anywhere; one word counts only where the test reads it off the screen or a server message, and not when the same test file also writes that word as its own fixture. Text passed into a `copy.*` function is the caller's data, never a hit. A literal that must stay typed out, in source or a test, goes in its `allowed` list with the reason.
-- Names a fresh install creates (starter fields, their lists and options) are in `copy/starter.ts`. Changing one there reaches new installs only; stored names need a migration that changes only names still exactly as the app made them.
+- Names a fresh install creates (starter fields, their lists and options) are in `copy/starter.ts`. Changing one there reaches new databases only: the dev database gets it on its next reset.
 
 ## Fit
 

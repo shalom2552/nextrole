@@ -48,7 +48,7 @@ _Kind: current. Cap: 80 lines._
 
 **Source**: how an Application came about: a channel (referral, LinkedIn, agency, ...) plus optionally the referring Contact. Not built in: preinstalled custom fields on Applications (Source, Referred By) over an ordinary Source Channels list. (user, 2026-11-18; Referring organization dropped 2026-11-19) _Avoid_: Origin.
 
-**Starter field**: a custom field a fresh install brings to a record type, declared in `starterFields` (`packages/shared`). Ordinary in every way: rename, retype, reorder or delete it. _Avoid_: preset, default field, preinstalled field.
+**Starter field**, **starter option**: a custom field, or a built-in list's option, that a fresh install brings, declared in `starterFields` and `starterOptions` (`packages/shared`). Ordinary in every way: rename, retype, reorder or delete it. _Avoid_: preset, default field, preinstalled field.
 
 **Option list**: a user-editable list of values a field picks from (Stages, Work Modes, Source Channels, Organization Kinds, Contact Kinds, Interaction mediums, ...): add, rename, reorder, color, quick-add from any picker. (user) _Avoid_: Enum (fixed in code), Lookup, Dropdown.
 
