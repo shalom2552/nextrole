@@ -71,6 +71,8 @@ export default defineConfig(({ command, mode }) => ({
     // Generated shadcn pieces import the bare `cn`; this gives them the app's merger, which knows the tokens.
     alias: [{ find: /^cn$/, replacement: fileURLToPath(new URL("./src/lib/utils.ts", import.meta.url)) }],
   },
+  // One chunk on purpose: the service worker caches the whole app. The speed harness tracks its size.
+  build: { chunkSizeWarningLimit: 2000 },
   server: command === "build" || mode === "test" ? {} : devServer(),
   test: {
     projects: [
