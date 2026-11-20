@@ -623,6 +623,17 @@ test("below md a long list draws only the rows near the screen, each saying its 
   expect(items[1]?.getAttribute("aria-posinset")).toBe("2");
 });
 
+test("below md a list that starts down the page leaves no gap above its first row", async () => {
+  window.innerWidth = 400;
+  const placed = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 200 } as DOMRect);
+  renderCrowd();
+
+  const first = (await screen.findAllByRole("listitem"))[0];
+  expect(first?.previousElementSibling).toBeNull();
+  expect(first?.parentElement?.previousElementSibling).toBeNull();
+  placed.mockRestore();
+});
+
 test("Select all and a Shift range pick rows that are not drawn; the focused row stays drawn while scrolled away", async () => {
   renderCrowd();
 

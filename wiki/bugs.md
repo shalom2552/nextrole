@@ -491,3 +491,8 @@ Date: 2026-11-19 · Status: fixed
 Date: 2026-11-19 · Status: fixed
 - Cause: the cascade took each Organization's Applications as it deleted that Organization, so a write holding a later Application and waiting on an earlier one deadlocked with it.
 - Fix: `remove` reads the dependents `FOR UPDATE` in id order before the cascade (`apps/api/src/entities/store.ts`); `bulk.test.ts` "a bulk delete takes the Applications it cascades to in id order" got 503 before and 200 after.
+
+## B99 On a phone a list sometimes opened with an empty gap between its toolbar and its first row
+Date: 2026-11-20 · Status: fixed
+- Cause: `windowOf` took `virtualizer.measurementsCache` before `getVirtualItems()`. That call rebuilds the measurements into a new cache, so the old one still said the rows start at 0 while the drawn rows started at the list's place in the page, and the difference was drawn as a spacer. It stayed whenever the row height was already learned, since nothing drew the list again.
+- Fix: `windowOf` reads the drawn rows first, then the cache (`apps/web/src/components/DataTable.tsx`); `DataTable.test.tsx` "below md a list that starts down the page leaves no gap above its first row" failed before.

@@ -187,6 +187,8 @@ interface GroupWindow {
 }
 
 function windowOf<Row, Scroller extends Element | Window>(virtualizer: Virtualizer<Scroller, Element>, items: readonly ListItem<Row>[], firsts: readonly number[]) {
+  // Read first: it rebuilds the measurements, and the cache from before still holds the old starts.
+  const drawn = virtualizer.getVirtualItems();
   const at = virtualizer.measurementsCache;
   const start = (index: number) => at[index]?.start ?? 0;
   const end = (index: number) => at[index]?.end ?? 0;
@@ -198,7 +200,7 @@ function windowOf<Row, Scroller extends Element | Window>(virtualizer: Virtualiz
     if (groupEnd > cursor) open.rows.push({ gap: groupEnd - cursor, key: "end" });
     cursor = Math.max(cursor, groupEnd);
   };
-  for (const item of virtualizer.getVirtualItems()) {
+  for (const item of drawn) {
     const entry = items[item.index];
     if (!entry) continue;
     let current = groups.at(-1);
