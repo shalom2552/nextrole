@@ -15,7 +15,7 @@ Rules that keep the app fast as records grow. A speed run (2026-11-19) found slo
 - A list row is memoized and gets only stable props. A list cell never calls a query hook: the list reads once and hands the data down. Why: 3 queries per option cell, and picking one row re-rendered every row (16,005 renders, 1,611 after; 2026-11-19, `d9ff86f`).
 - No runtime write to a CSS custom property on `:root` while a page is in use: it restyles every element. Set it when the shell mounts, and only when it changes (`placeOnMainPanel`, `apps/web/src/undo/undo.tsx`).
 - In CSS, never put `[data-slot=...]`, `[role=...]` or a class every row carries right after a `:has()`: the browser then restyles every element with it when one row changes. Give the target its own hook attribute. Why: picking one row restyled 7,572 elements at 200 records, 257 after (2026-11-20).
-- A long list's rows carry `content-visibility: auto` with their size kept, so rows off screen are not laid out. Why: Applications at 3,000 records, 36,454 layout objects in one pass, 3,553 after (2026-11-20).
+- A list of records draws only the rows near the screen (`DataTable`, windowed), short lists too, so there is one code path. Why: Applications at 3,000 records had 21,135 elements on a phone and 74,358 at 1440, all in the page; `content-visibility` on rows only skipped their layout, and table rows cannot take it (2026-11-20).
 - A write's refetch names only the query keys it can change, with a one-line reason per key, and a test counts the GETs after the write. Why: a field save was followed by 5 GETs, most for data it could not have changed (2026-11-19).
 
 ## Every ticket

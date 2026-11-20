@@ -463,7 +463,6 @@ test("on a phone a row opens on a tap while nothing is picked", async () => {
   await waitFor(() => expect(router.state.location.pathname).toBe("/people/p2"));
 });
 
-// Rows are memoized: these record which rows drew, and show the teams as options a list hands its cells.
 const drawn: string[] = [];
 const teamOption = (id: string, name: string): Option => ({ id, name, position: 0, color: "", extras: {} });
 const teamField = { key: "team", label: "Team", kind: "singleOption", list: "organization-kinds" } as const;
@@ -567,4 +566,77 @@ test("a hidden column or a new grouping redraws every row's cells at once, while
     ["Ada", "Core"],
     ["Grace", "Navy"],
   ]);
+});
+
+const crowd: Person[] = Array.from({ length: 1000 }, (_, index) => ({ id: `c${index}`, name: `Person ${index}`, city: "Lyon", role: "Clerk", team: "Ops" }));
+const crowdIds = crowd.map((person) => person.id);
+
+function CrowdTable() {
+  const selection = useSelection(crowdIds, null);
+  return (
+    <>
+      <output>{selection.ids.length}</output>
+      <PeopleTable groups={loaded([{ key: null, label: null, rows: crowd }])} selection={{ ...selection, name: personName }} rowId={personId} rowLink={personLink} />
+    </>
+  );
+}
+
+function renderCrowd() {
+  const root = createRootRoute({ component: CrowdTable });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
+  render(<RouterProvider router={router} />);
+}
+
+const picked = () => Number(screen.getByRole("status").textContent);
+
+function scrollRows(top: number) {
+  const box = document.querySelector<HTMLElement>("[data-slot=table-container]") as HTMLElement;
+  act(() => {
+    box.scrollTop = top;
+    fireEvent.scroll(box);
+  });
+}
+
+test("a long list draws only the rows near the screen, and tells assistive tech the whole count", async () => {
+  renderCrowd();
+
+  await screen.findByRole("checkbox", { name: "Select Person 0" });
+  const rows = document.querySelectorAll("tbody tr[data-row]");
+  expect(rows.length).toBeGreaterThan(10);
+  expect(rows.length).toBeLessThan(100);
+  expect(screen.queryByText("Person 999")).toBeNull();
+  expect(screen.getByRole("table").getAttribute("aria-rowcount")).toBe("1001");
+  expect(rows[1]?.getAttribute("aria-rowindex")).toBe("3");
+
+  scrollRows(999 * 40);
+  expect(screen.getByText("Person 999").closest("tr")?.getAttribute("aria-rowindex")).toBe("1001");
+  expect(screen.queryByText("Person 0")).toBeNull();
+});
+
+test("below md a long list draws only the rows near the screen, each saying its place in the whole list", async () => {
+  window.innerWidth = 400;
+  renderCrowd();
+
+  const items = await screen.findAllByRole("listitem");
+  expect(items.length).toBeLessThan(100);
+  expect(items[0]?.getAttribute("aria-setsize")).toBe("1000");
+  expect(items[1]?.getAttribute("aria-posinset")).toBe("2");
+});
+
+test("Select all and a Shift range pick rows that are not drawn; the focused row stays drawn while scrolled away", async () => {
+  renderCrowd();
+
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Select all" }));
+  expect(picked()).toBe(1000);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
+  expect(picked()).toBe(0);
+
+  const first = box("Select Person 0");
+  act(() => first.focus());
+  fireEvent.click(first);
+  scrollRows(900 * 40);
+  fireEvent.click(box("Select Person 900"), { shiftKey: true });
+  expect(picked()).toBe(901);
+  expect(screen.queryByText("Person 450")).toBeNull();
+  expect(document.activeElement).toBe(box("Select Person 0"));
 });

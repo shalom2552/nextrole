@@ -213,3 +213,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-20] work | Speed rules
 - speed: new page, six rules from the speed run (statement counts, memoized rows, root custom properties, write refetch, no needless waits, measure per ticket). engineering and index point at it.
 - docs/agents/development.md: "Speed checks".
+
+## [2026-11-20] work | List windowing
+- speed: the `content-visibility` rule became the windowing rule; decisions D35 records `@tanstack/react-virtual` and the find in page loss.
+- docs/agents/development.md: "Fields and records" says how rows are drawn and how tests size them.

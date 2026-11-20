@@ -1302,10 +1302,8 @@ tbody [data-slot="table-cell"] > div:empty::before {
     color: var(--faint);
 }
 /* One whose line under the title is blank shows the title alone, in the middle of the row's two lines, so it shares a
-   center with the row's box and with a lone value beside it. Each part tests its own children: Chrome restyles every
-   element carrying the attribute named after a `:has()` (here nearly all, `data-slot`) on any change in the page,
-   which on a list of hundreds of rows is a whole-page restyle per row picked. So the part after a `:has()` is never a
-   `data-slot` anywhere in this file: it gets a hook attribute of its own (`data-tab-bar`). */
+   center with the row's box and with a lone value beside it. */
+/* Never `x:has(y) [data-slot=z]`: Chrome then restyles every element with a `data-slot` when one row changes. */
 [data-slot="stacked-row"]:has([data-slot="stacked-subtitle"]:empty:not([data-none])) {
     align-items: center;
 }
@@ -1315,12 +1313,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
 }
 [data-slot="stacked-subtitle"]:empty:not([data-none]) {
     display: none;
-}
-/* A list of thousands draws only the rows near the screen. The others hold a row's height, two lines, so the page's
-   length, find in page and Tab order stay; only a row with a line under its title is sure to be two lines. */
-[data-slot="stacked-row"]:has(> [data-slot="stacked-name"] > [data-slot="stacked-subtitle"]) {
-    content-visibility: auto;
-    contain-intrinsic-size: auto calc(2 * var(--spacing-stacked-line));
 }
 /* A table with more columns past its right edge fades out there, so it says it scrolls sideways before anyone tries;
    drawn over the table and its sticky header, clear of the table's own scrollbars (`DataTable` measures them). */

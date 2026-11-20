@@ -49,3 +49,20 @@ window.ResizeObserver = class {
   unobserve() {}
   disconnect() {}
 };
+
+// jsdom has no layout, and a windowed list (`DataTable`) draws only the rows that fit its scroller.
+const rowHeight = 40;
+const offsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+  configurable: true,
+  get(this: HTMLElement) {
+    return this.hasAttribute("data-index") ? rowHeight : (offsetHeight?.get?.call(this) ?? 0);
+  },
+});
+const clientHeight = Object.getOwnPropertyDescriptor(Element.prototype, "clientHeight");
+Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+  configurable: true,
+  get(this: HTMLElement) {
+    return this.dataset.slot === "table-container" ? window.innerHeight : (clientHeight?.get?.call(this) ?? 0);
+  },
+});

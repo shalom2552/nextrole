@@ -3,7 +3,7 @@
 // Exits 1 when it finds an issue. Reads only: every api request other than GET is blocked.
 import { chromium } from "playwright";
 
-const BASE = "http://api:3000";
+const BASE = process.env.UI_CHECK_BASE || "http://api:3000";
 const TYPES = ["organizations", "contacts", "applications"];
 const ALL_WIDTHS = [360, 412, 768, 1024, 1440];
 // Tailwind's `md`: below it the app lays out for a phone.
