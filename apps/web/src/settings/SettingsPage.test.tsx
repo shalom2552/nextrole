@@ -101,15 +101,6 @@ test("General holds the settings in titled groups, each a region named by its ti
   expect(within(pipeline).getByRole("textbox", { name: settingDefinitions.stageGraceMinutes.label })).toBeDefined();
 });
 
-test("the section and each group carry their description", async () => {
-  await openSettings();
-
-  const section = screen.getByRole("region", { name: copy.app.settings.general });
-  expect(within(section).getByText(copy.app.settings.generalDescription)).toBeDefined();
-  expect(within(within(section).getByRole("region", { name: copy.app.settings.appearance })).getByText(copy.app.settings.appearanceDescription)).toBeDefined();
-  expect(within(within(section).getByRole("region", { name: copy.app.settings.pipeline })).getByText(copy.app.settings.pipelineDescription)).toBeDefined();
-});
-
 test("every setting appears in exactly one section", async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole("link", { name: copy.app.nav.settings }));

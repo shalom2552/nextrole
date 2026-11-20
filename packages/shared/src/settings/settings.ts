@@ -31,7 +31,6 @@ export const settingDefinitions = defineSettings({
   accentColor: {
     kind: "swatch",
     label: copy.app.settings.accentColor.label,
-    description: copy.app.settings.accentColor.description,
     swatches: [
       // White on a white page would read as a secondary button, so the light theme's "white" is its near-black ink.
       { value: "white", label: copy.app.settings.accentColor.white, color: { dark: "oklch(0.922 0 0)", light: "oklch(0.205 0 0)" } },
@@ -49,7 +48,7 @@ export const settingDefinitions = defineSettings({
     kind: "select",
     label: copy.app.settings.reduceMotion.label,
     options: [
-      { value: "system", label: copy.app.settings.reduceMotion.system, description: copy.app.settings.reduceMotion.systemDescription },
+      { value: "system", label: copy.app.settings.reduceMotion.system },
       { value: "on", label: copy.app.settings.reduceMotion.on, description: copy.app.settings.reduceMotion.onDescription },
       { value: "off", label: copy.app.settings.reduceMotion.off, description: copy.app.settings.reduceMotion.offDescription },
     ],

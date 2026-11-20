@@ -12,7 +12,7 @@ Apple's interface voice, in the user's words: "short, plain and calm, saying wha
 - **Plain**: everyday words. No code names (kind, several, entity, asc), no jargon, no idioms. The glossary's "UI label" notes say which word shows.
 - **Calm**: no jokes, no blame, no exclamation marks. Never "please", "sorry", "oops", "successfully", "invalid", or "Error" as a title.
 - **Says what happened**: a result in the past tense ("Field “Founded” deleted"); a failure says what failed, then why, then what to do.
-- **No "we"**: the app never speaks as a person. "You" and "your" only where the meaning needs them ("Follows your device’s setting.").
+- **No "we"**: the app never speaks as a person. "You" and "your" only where the meaning needs them ("Animations play, even if your device asks for less.").
 - **One word per idea**: use the catalog's word before adding one. Delete ends a thing; Remove takes it out of somewhere and it lives on. New opens a blank page or sheet; Add puts a thing into a set, and confirms a New sheet. Choose picks from a menu; Select picks rows. Edit opens several values; Change swaps one. Couldn’t means a try failed; Can’t means it is not allowed.
 
 ## Capitals and punctuation
@@ -20,7 +20,7 @@ Apple's interface voice, in the user's words: "short, plain and calm, saying wha
 - **Title-style** (user, 2026-11-19: "Use Apple capitals"): buttons, menu items, tabs, segmented choices, field and setting labels, an icon button's name and tooltip, page, section, group, sheet and dialog titles, confirm titles, empty-state and load-error titles, names the app gives (built-in lists, starter fields, lists and options). Capitalize every word but a, an, the, and, but, or, for, nor, as, "to" before a verb, and prepositions of four letters or fewer; the first and last word always ("Sort By", "Mentioned In"); both halves of a hyphenated word ("Built-In", "Full-Time").
 - **Sentence-style**: descriptions, hints, placeholders, empty-state bodies, field errors, toasts, confirm bodies, status text, server messages, screen reader announcements.
 - Inside sentence-style text a thing's name is an ordinary noun, lowercase ("Keep at least one open stage."). A place in the app keeps the title it shows ("under Colors in Fields & Lists"). A field label and the user's own text appear exactly as given; never lowercase them.
-- Descriptions, hints, errors, confirm bodies and server messages end with a period, fragments too ("Used for buttons, switches, and focus rings."). Titles, labels, buttons, toasts, placeholders and inline empty text do not. A confirm title ends with "?".
+- Descriptions, hints, errors, confirm bodies and server messages end with a period, fragments too ("Animations are off."). Titles, labels, buttons, toasts, placeholders and inline empty text do not. A confirm title ends with "?".
 - The user's text inside a sentence or title goes in curly quotes (Delete “Acme Corp”?); no quotes in lists, rows, chips or screen reader names. The app's own words are never quoted, and a field label leading an error is not either ("Priority must be a number.").
 - Three or more items take a comma before "and" or "or" ("open, active, won, or lost"); two take none. `list()` in `copy/format.ts` does this.
 - Write ’ for every apostrophe, “ ” for quotes, … for progress and cut text. Never ', ", "...", an em dash, "!", a semicolon or "cannot". "&" only inside a name that has it. US spelling ("canceled"). Counts in digits ("3 selected").
@@ -30,8 +30,8 @@ Apple's interface voice, in the user's words: "short, plain and calm, saying wha
 | Role | Pattern | Example |
 | --- | --- | --- |
 | Title | Noun phrase naming the thing | New Field |
-| Description | One or two sentences: what it is for, or what changing it does; never repeats the title | Used for buttons, switches, and focus rings. |
-| Hint | Under its field or setting: what the value does, or its format; one sentence | Follows your device’s setting. |
+| Description | One or two sentences: what it is for, or what changing it does; never repeats the title; left out when the title says enough | The link may be old or mistyped. |
+| Hint | Under its field or setting: what the value does, or its format; one sentence | Changes within this time merge into one history entry. 0 turns it off. |
 | Placeholder | A format example; "None" for an empty optional picker, "Choose" for a required one; "Search", or "Search or add" where typing adds. Never the label again, never the only label | name@example.com |
 | Label | A noun, no colon, no record type spliced in | Allow Multiple |
 | Button, menu item | A verb, plus a noun when the verb alone is unclear | Save as View |

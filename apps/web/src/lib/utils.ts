@@ -18,6 +18,7 @@ export const typeRoles = [
   "section-title",
   "setting-title",
   "card-title",
+  "group-title",
   "field-label",
   "body",
   "row-title",

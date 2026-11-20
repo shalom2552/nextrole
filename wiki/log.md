@@ -238,3 +238,7 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-20] work | migrations replaced by a baseline, leftovers removed, scripts page
 - engineering "Quality" and "Consistency": leftovers go before a task is done; one baseline, no migrations, while the database is development only (user). decisions D6, D68.
 - New page [scripts](scripts.md): every kept script and when to run it (user).
+
+## [2026-11-20] work | louder group titles, leaner Settings text
+- ui "Config pages": group titles a step over row names, on the card edge; Settings drops section and group descriptions and needless hints (user).
+- ui-writing: examples swapped for copy that still exists.

@@ -73,6 +73,9 @@
     --text-card-title: var(--text-step-3);
     --text-card-title--line-height: 1.25rem;
     --text-card-title--font-weight: 600;
+    --text-group-title: var(--text-step-4);
+    --text-group-title--line-height: 1.45;
+    --text-group-title--font-weight: 600;
     /* Field labels, column headers and nav group labels. */
     --text-field-label: var(--text-step-2);
     --text-field-label--line-height: 1rem;
@@ -610,6 +613,7 @@
         /* A step over the bar's title, as on a desktop. */
         --text-section-title: var(--text-step-phone-record);
         --text-card-title: var(--text-step-phone-body);
+        --text-group-title: var(--text-step-phone-title);
         --text-dialog-title: var(--text-step-phone-title);
         --text-body: var(--text-step-phone-body);
         --text-row-title: var(--text-step-phone-body);
