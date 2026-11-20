@@ -99,6 +99,19 @@ test("the List picker starts with a New list row that names the list after the f
   await waitFor(() => expect(onSetting).toHaveBeenCalledWith({ list: { new: "Work mode" } }));
 });
 
+test("typing a name no list has in the List picker offers a new list by that name", async () => {
+  const onSetting = await show(testCustomField(3, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false }));
+
+  fireEvent.click(screen.getByRole("combobox", { name: copy.fields.settings.list }));
+  const search = await screen.findByPlaceholderText(copy.optionLists.picker.searchOrCreate);
+  fireEvent.change(search, { target: { value: "Perks" } });
+
+  expect(screen.queryByRole("option", { name: copy.fields.list.newTitle })).toBeNull();
+  fireEvent.click(await screen.findByRole("option", { name: copy.fields.list.create("Perks") }));
+
+  await waitFor(() => expect(onSetting).toHaveBeenCalledWith({ list: { new: "Perks" } }));
+});
+
 test("on a phone in a sheet the List picker opens as the sheet's next view, as every picker there does", async () => {
   const width = window.innerWidth;
   window.innerWidth = 500;

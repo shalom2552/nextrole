@@ -93,6 +93,7 @@ export const fields = {
 
   list: {
     newTitle: `New ${list.title.one}`,
+    create: (typed: string) => `New ${list.title.one} ${quote(typed)}`,
     placeholder: "Choose",
     loadError: common.loadError(list.title.many),
     nameLabel: `${list.title.one} Name`,

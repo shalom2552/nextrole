@@ -231,3 +231,6 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-20] work | Select all stops at the bulk limit
 - ui "Bulk actions": Select all picks the first `bulkLimit` rows (user), where it picked every row and left the actions off. At the limit on a longer list the bar reads "500 of 1600 selected" beside "500 at most" (user).
+
+## [2026-11-20] work | List picker search
+- ui-catalog "Field sheets": `ChoiceField` `search` and its create row; the List picker of a field uses both (user).
