@@ -187,7 +187,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
             </EmptyState>
           )
         }
-        bar={data && <BulkBar type={data.type} records={picked} selection={selection} actions={bulkActionsOf(data.type)} />}
+        bar={data && <BulkBar type={data.type} records={picked} total={shown?.length ?? 0} selection={selection} actions={bulkActionsOf(data.type)} />}
       />
     </OptionSources>
   );

@@ -118,6 +118,7 @@ export const lists = {
 
   bulk: {
     selected: (n: number) => `${n} selected`,
+    selectedOf: (n: number, total: number) => `${n} of ${total} selected`,
     selectAll: "Select All",
     clearSelection: "Clear Selection",
     atMost: (limit: number) => `${limit} at most`,

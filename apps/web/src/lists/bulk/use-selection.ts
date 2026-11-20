@@ -1,3 +1,4 @@
+import { bulkLimit } from "@nextrole/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 export interface Selection {
@@ -6,6 +7,7 @@ export interface Selection {
   has: (id: string) => boolean;
   // With `range`, every row from the last one pressed to this one turns as this one does.
   toggle: (id: string, options: { range: boolean }) => void;
+  // Select all picks the first rows up to the most one action takes, and reads as checked once that many are picked.
   all: boolean | "some";
   setAll: (on: boolean) => void;
   clear: () => void;
@@ -51,12 +53,12 @@ export function useSelection(shown: readonly string[] | undefined, view: string 
     },
     [anchor, order],
   );
-  const setAll = useCallback((on: boolean) => setPicked(on ? new Set(order) : none), [order]);
+  const setAll = useCallback((on: boolean) => setPicked(on ? new Set(order.slice(0, bulkLimit)) : none), [order]);
   const clear = useCallback(() => setPicked(none), []);
   const has = useMemo(() => {
     const shownPicked = new Set(ids);
     return (id: string) => shownPicked.has(id);
   }, [ids]);
 
-  return { ids, has, toggle, all: ids.length === 0 ? false : ids.length === order.length || "some", setAll, clear };
+  return { ids, has, toggle, all: ids.length === 0 ? false : ids.length >= Math.min(order.length, bulkLimit) || "some", setAll, clear };
 }

@@ -1,4 +1,4 @@
-import { copy, type Option, organizationKindsList } from "@nextrole/shared";
+import { bulkLimit, copy, type Option, organizationKindsList } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { UsersIcon } from "lucide-react";
@@ -638,7 +638,7 @@ test("Select all and a Shift range pick rows that are not drawn; the focused row
   renderCrowd();
 
   fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectAll }));
-  expect(picked()).toBe(1000);
+  expect(picked()).toBe(bulkLimit);
   fireEvent.click(screen.getByRole("checkbox", { name: copy.common.components.selectAll }));
   expect(picked()).toBe(0);
 

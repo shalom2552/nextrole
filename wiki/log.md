@@ -228,3 +228,6 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-20] work | Phone list gap
 - bugs B99: a stale row measurement cache drew a gap above a phone list's first row.
+
+## [2026-11-20] work | Select all stops at the bulk limit
+- ui "Bulk actions": Select all picks the first `bulkLimit` rows (user), where it picked every row and left the actions off. At the limit on a longer list the bar reads "500 of 1600 selected" beside "500 at most" (user).

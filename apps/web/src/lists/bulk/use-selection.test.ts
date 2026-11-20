@@ -1,3 +1,4 @@
+import { bulkLimit } from "@nextrole/shared";
 import { act, renderHook } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { useSelection } from "./use-selection";
@@ -56,4 +57,12 @@ test("nothing shown means nothing selected", () => {
   act(() => result.current.toggle("a", { range: false }));
   rerender({ shown: undefined, view: null });
   expect(result.current.ids).toEqual([]);
+});
+
+test("Select all on a list longer than one action takes picks the first rows up to that many, and reads as checked", () => {
+  const rows = Array.from({ length: bulkLimit + 3 }, (_, index) => `r${index}`);
+  const { result } = render(rows);
+  act(() => result.current.setAll(true));
+  expect(result.current.ids).toEqual(rows.slice(0, bulkLimit));
+  expect(result.current.all).toBe(true);
 });

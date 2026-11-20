@@ -48,14 +48,19 @@ export function BulkButton({ label, icon: Icon, destructive = false, busy = fals
 interface BulkBarProps {
   type: ResolvedEntityType;
   records: readonly EntityRecord[];
+  // How many rows the list shows.
+  total: number;
   selection: Pick<Selection, "all" | "setAll" | "clear">;
   actions: readonly BulkAction[];
 }
 
-export function BulkBar({ type, records, selection, actions }: BulkBarProps) {
+export function BulkBar({ type, records, total, selection, actions }: BulkBarProps) {
   const count = records.length;
   const shown = count > 0;
   const overLimit = count > bulkLimit;
+  // The list holds more than one action takes and the pick has reached that, so the bar says why it stops there.
+  const atLimit = count >= bulkLimit && total > bulkLimit;
+  const selected = atLimit ? copy.lists.bulk.selectedOf(count, total) : copy.lists.bulk.selected(count);
   const { clear, setAll, all } = selection;
   const phone = useBelow("md");
   const row = useRef<HTMLDivElement>(null);
@@ -101,14 +106,14 @@ export function BulkBar({ type, records, selection, actions }: BulkBarProps) {
   return (
     <>
       <span role="status" className="sr-only">
-        {shown ? copy.lists.bulk.selected(count) : ""}
+        {shown ? selected : ""}
       </span>
       {shown && (
         // From `md` it sits in the table's header cell (`DataTable` `bar`), so it sets the type it would inherit.
         <div
           ref={barRef}
           role="toolbar"
-          aria-label={copy.lists.bulk.selected(count)}
+          aria-label={selected}
           data-slot="bulk-bar"
           onFocus={() => {
             holdsFocus.current = true;
@@ -124,7 +129,7 @@ export function BulkBar({ type, records, selection, actions }: BulkBarProps) {
             </div>
           )}
           <span aria-hidden className={cn("shrink-0 whitespace-nowrap text-button text-foreground", !phone && "ps-button-x")}>
-            {copy.lists.bulk.selected(count)}
+            {selected}
           </span>
           {/* Reaches over the bar's padding and gaps, so the actions' phone tap areas and focus outlines are not cut, and
               a tap area past the last action does not make the row scroll. */}
@@ -135,7 +140,7 @@ export function BulkBar({ type, records, selection, actions }: BulkBarProps) {
             className="scroll-fade -mx-bulk-bar-reach -my-bulk-bar-y min-w-0 overflow-x-auto overflow-y-hidden px-bulk-bar-reach py-bulk-bar-y [scrollbar-width:none] empty:hidden"
           >
             {/* First in the row, so a phone shows it while the actions it turns off scroll after it. */}
-            {overLimit && <span className="shrink-0 whitespace-nowrap px-button-x text-button text-muted-foreground">{copy.lists.bulk.atMost(bulkLimit)}</span>}
+            {atLimit && <span className="shrink-0 whitespace-nowrap px-button-x text-button text-muted-foreground">{copy.lists.bulk.atMost(bulkLimit)}</span>}
             <OverLimit value={overLimit}>
               {actions.map(({ key, Control }) => (
                 <Control key={key} type={type} records={records} done={clear} />
