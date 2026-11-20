@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { copy } from "@nextrole/shared";
+import { copy, listTitleTaken } from "@nextrole/shared";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { pgErrorCode, pgErrors } from "../db/errors.js";
@@ -453,4 +453,27 @@ test("the database refuses a field naming a record type or kind the registry lac
     const insert = withoutJournal(testApp.database.db, (tx) => tx.insert(customFieldDefinitions).values({ ...row, label: "Odd", position: 0 }));
     await expect(insert).rejects.toMatchObject({ cause: { code: "23514" } });
   }
+});
+
+test("the app refuses a new field named Notes on Contacts or Organizations and a new list titled Colors, and still saves one made before", async () => {
+  const notes = copy.terms.notes.title;
+  const colors = copy.terms.palette.title;
+
+  for (const entityType of ["contacts", "organizations"]) {
+    const refused = await inject("POST", "/api/custom-fields", { entityType, label: notes.toUpperCase(), kind: "text" });
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json().errors.label).toBe(copy.fields.errors.nameTaken);
+  }
+  const list = await inject("POST", "/api/option-lists", { title: colors.toLowerCase() });
+  expect(list.statusCode).toBe(400);
+  expect(list.json().message).toBe(listTitleTaken);
+
+  const [field] = (
+    await withoutJournal(testApp.database.db, (tx) =>
+      tx.execute(sql`INSERT INTO custom_field_definitions (entity_type, label, position, kind) VALUES ('contacts', ${notes}, 99, 'text') RETURNING id`),
+    )
+  ).rows;
+  const [own] = (await withoutJournal(testApp.database.db, (tx) => tx.execute(sql`INSERT INTO user_lists (title) VALUES (${colors}) RETURNING id`))).rows;
+  expect((await inject("PATCH", `/api/custom-fields/${field?.id}`, { showInTable: true })).statusCode).toBe(200);
+  expect((await inject("POST", `/api/option-lists/${own?.id}`, { name: "Navy" })).statusCode).toBe(200);
 });

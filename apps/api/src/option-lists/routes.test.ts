@@ -103,15 +103,6 @@ async function addJob(title: string, modeId: string) {
   await withoutJournal(testApp.database.db, (tx) => tx.insert(jobs).values({ title, modeId }));
 }
 
-test("the Palette starts with its default colors, in order", () => {
-  expect(seededPalette.slice(0, 3).map(({ name, color, position, extras }) => ({ name, color, position, extras }))).toEqual([
-    { name: "Gray", color: "#6b7280", position: 0, extras: {} },
-    { name: "Red", color: "#ef4444", position: 1, extras: {} },
-    { name: "Orange", color: "#f97316", position: 2, extras: {} },
-  ]);
-  expect(seededPalette).toHaveLength(13);
-});
-
 test("an unknown list is not found", async () => {
   const response = await testApp.app.inject({ method: "GET", url: "/api/option-lists/moods" });
 

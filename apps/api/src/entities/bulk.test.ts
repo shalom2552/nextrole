@@ -105,12 +105,12 @@ test("moving Applications to a Stage adds a history entry to each, and one undo 
   const second = await create("applications", { organization: acme.id });
   clock = new Date(start.getTime() + 24 * 60 * 60_000);
 
-  const response = await request("PATCH", "/api/entities/applications", { ids: [first.id, second.id], values: { stage: named(stages, "Screening") } });
+  const response = await request("PATCH", "/api/entities/applications", { ids: [first.id, second.id], values: { stage: named(stages, "Interviewing") } });
 
   expect(response.statusCode, response.body).toBe(200);
-  expect(response.json().change.label).toBe(copy.changes.changedCount(copy.terms.stage.title.one, 2, copy.terms.application, "Screening"));
-  expect(await historyOf(first.id)).toEqual([named(stages, "Screening"), first.values.stage]);
-  expect(await historyOf(second.id)).toEqual([named(stages, "Screening"), second.values.stage]);
+  expect(response.json().change.label).toBe(copy.changes.changedCount(copy.terms.stage.title.one, 2, copy.terms.application, "Interviewing"));
+  expect(await historyOf(first.id)).toEqual([named(stages, "Interviewing"), first.values.stage]);
+  expect(await historyOf(second.id)).toEqual([named(stages, "Interviewing"), second.values.stage]);
 
   expect((await undoLatest()).statusCode).toBe(200);
   expect(await historyOf(first.id)).toEqual([first.values.stage]);
@@ -124,11 +124,11 @@ test("a bulk Stage move inside the merge window replaces each newest entry, and 
   const first = await create("applications", { organization: acme.id });
   const second = await create("applications", { organization: acme.id });
 
-  const response = await request("PATCH", "/api/entities/applications", { ids: [first.id, second.id], values: { stage: named(stages, "Screening") } });
+  const response = await request("PATCH", "/api/entities/applications", { ids: [first.id, second.id], values: { stage: named(stages, "Interviewing") } });
 
   expect(response.statusCode, response.body).toBe(200);
-  expect(await historyOf(first.id)).toEqual([named(stages, "Screening")]);
-  expect(await historyOf(second.id)).toEqual([named(stages, "Screening")]);
+  expect(await historyOf(first.id)).toEqual([named(stages, "Interviewing")]);
+  expect(await historyOf(second.id)).toEqual([named(stages, "Interviewing")]);
 
   expect((await undoLatest()).statusCode).toBe(200);
   expect(await historyOf(first.id)).toEqual([first.values.stage]);

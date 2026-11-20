@@ -74,7 +74,7 @@ test("an Application is named by its Organization, and a create with no Stage st
 test("the first open Stage is by position, not the seeded one", async () => {
   const acme = await organization("Acme");
   const reordered = stages.map((option) =>
-    option.name === "Wishlist" ? { ...option, position: 9 } : option.name === "Declined" ? { ...option, position: 0, extras: { category: "open" } } : option,
+    option.name === "Wishlist" ? { ...option, position: 9 } : option.name === "Rejected" ? { ...option, position: 0, extras: { category: "open" } } : option,
   );
   const saved = await request("PUT", "/api/option-lists/stages", {
     options: reordered.toSorted((a, b) => a.position - b.position),
@@ -84,7 +84,7 @@ test("the first open Stage is by position, not the seeded one", async () => {
   expect(saved.statusCode, saved.body).toBe(200);
 
   try {
-    expect((await create({ organization: acme })).values.stage).toBe(stage("Declined"));
+    expect((await create({ organization: acme })).values.stage).toBe(stage("Rejected"));
   } finally {
     await undo(saved.json().change.id);
   }

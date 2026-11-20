@@ -1,4 +1,0 @@
-ALTER TABLE "custom_field_definitions" ADD CONSTRAINT "custom_field_definitions_entity_type_known" CHECK ("custom_field_definitions"."entity_type" IN ('organizations', 'contacts'));--> statement-breakpoint
-ALTER TABLE "custom_field_definitions" ADD CONSTRAINT "custom_field_definitions_kind_known" CHECK ("custom_field_definitions"."kind" IN ('text', 'longText', 'number', 'date', 'checkbox', 'url', 'email', 'phone', 'list', 'relation'));--> statement-breakpoint
-ALTER TABLE "mentions" ADD CONSTRAINT "mentions_from_type_known" CHECK ("mentions"."from_type" IN ('organizations', 'contacts'));--> statement-breakpoint
-ALTER TABLE "mentions" ADD CONSTRAINT "mentions_to_type_known" CHECK ("mentions"."to_type" IN ('organizations', 'contacts'));

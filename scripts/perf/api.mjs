@@ -158,13 +158,13 @@ await measure("PATCH /api/entities/:slug/:id", "save notes", (i) =>
   request("PATCH", `/api/entities/contacts/${contact.id}`, { notes: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `Perf note ${i}` }] }] } }),
 );
 await measure("PATCH /api/entities/:slug/:id", "change Stage (a different application each run)", (i) =>
-  request("PATCH", `/api/entities/applications/${inApplied[i].id}`, { stage: stageId("Screening") }),
+  request("PATCH", `/api/entities/applications/${inApplied[i].id}`, { stage: stageId("Interviewing") }),
 );
 await measure("POST /api/changes/undo-latest", "undo a Stage change", () => request("POST", "/api/changes/undo-latest", {}), {
-  before: (i) => ok("PATCH", `/api/entities/applications/${inApplied[i + runs].id}`, { stage: stageId("Screening") }),
+  before: (i) => ok("PATCH", `/api/entities/applications/${inApplied[i + runs].id}`, { stage: stageId("Interviewing") }),
 });
 await measure("POST /api/changes/redo-latest", "redo a Stage change", () => request("POST", "/api/changes/redo-latest", {}), {
-  before: (i) => ok("PATCH", `/api/entities/applications/${inApplied[i + 2 * runs].id}`, { stage: stageId("Screening") }).then(() => ok("POST", "/api/changes/undo-latest", {})),
+  before: (i) => ok("PATCH", `/api/entities/applications/${inApplied[i + 2 * runs].id}`, { stage: stageId("Interviewing") }).then(() => ok("POST", "/api/changes/undo-latest", {})),
 });
 const changeIds = [];
 await measure("POST /api/changes/:id/undo", "undo a field save by id", async (i) => request("POST", `/api/changes/${changeIds[i]}/undo`, {}), {
@@ -211,7 +211,7 @@ await measure("POST /api/changes/redo-latest", `redo bulk delete, ${bulkLabel}`,
 const historyUrl = `/api/entities/applications/${picks.longApp}/stage-history`;
 const entries = [];
 await measure("POST /api/entities/applications/:id/stage-history", "add a past entry", async (i) => {
-  const result = await request("POST", historyUrl, { stageId: stageId("Screening"), enteredAt: `2026-0${(i + 2) % 9 + 1}-1${(i + 2) % 9}T10:00:00.000Z` });
+  const result = await request("POST", historyUrl, { stageId: stageId("Interviewing"), enteredAt: `2026-0${(i + 2) % 9 + 1}-1${(i + 2) % 9}T10:00:00.000Z` });
   entries.push(result.json?.data?.entries?.find((e) => e.enteredAt.startsWith(`2026-0${(i + 2) % 9 + 1}-1${(i + 2) % 9}`))?.id);
   return result;
 }, { warm: true });

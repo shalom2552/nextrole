@@ -1,0 +1,285 @@
+CREATE TABLE "application_stage_history" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"application_id" uuid NOT NULL,
+	"stage_id" uuid NOT NULL,
+	"entered_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "applications" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"custom" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"organization_id" uuid NOT NULL,
+	"role_id" uuid,
+	"stage_id" uuid NOT NULL,
+	"notes" jsonb,
+	"notes_text" text
+);
+--> statement-breakpoint
+CREATE TABLE "change_rows" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"seq" bigint GENERATED ALWAYS AS IDENTITY (sequence name "change_rows_seq_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"change_id" uuid NOT NULL,
+	"table_name" text NOT NULL,
+	"row_id" uuid NOT NULL,
+	"before" jsonb,
+	"after" jsonb
+);
+--> statement-breakpoint
+CREATE TABLE "changes" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"label" text NOT NULL,
+	"undone_at" timestamp with time zone
+);
+--> statement-breakpoint
+CREATE TABLE "contact_application_links" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"contact_id" uuid NOT NULL,
+	"application_id" uuid NOT NULL,
+	"role_id" uuid
+);
+--> statement-breakpoint
+CREATE TABLE "contact_kinds" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"name" text NOT NULL,
+	"position" integer NOT NULL,
+	"color_id" uuid NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "contact_organization_links" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"contact_id" uuid NOT NULL,
+	"organization_id" uuid NOT NULL,
+	"role_id" uuid
+);
+--> statement-breakpoint
+CREATE TABLE "contacts" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"custom" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"name" text NOT NULL,
+	"kind_id" uuid,
+	"email" text,
+	"phone" text,
+	"notes" jsonb,
+	"notes_text" text
+);
+--> statement-breakpoint
+CREATE TABLE "custom_field_definitions" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"entity_type" text NOT NULL,
+	"label" text NOT NULL,
+	"position" integer NOT NULL,
+	"show_in_table" boolean DEFAULT false NOT NULL,
+	"kind" text NOT NULL,
+	"settings" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"user_list_id" uuid,
+	CONSTRAINT "custom_field_definitions_entity_type_known" CHECK ("custom_field_definitions"."entity_type" IN ('organizations', 'contacts', 'applications')),
+	CONSTRAINT "custom_field_definitions_kind_known" CHECK ("custom_field_definitions"."kind" IN ('text', 'longText', 'number', 'date', 'checkbox', 'url', 'email', 'phone', 'list', 'relation', 'salary'))
+);
+--> statement-breakpoint
+CREATE TABLE "hiring_roles" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"name" text NOT NULL,
+	"position" integer NOT NULL,
+	"color_id" uuid NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "installed_starter_fields" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"entity_type" text NOT NULL,
+	"key" text NOT NULL,
+	CONSTRAINT "installed_starter_fields_entity_type_known" CHECK ("installed_starter_fields"."entity_type" IN ('organizations', 'contacts', 'applications'))
+);
+--> statement-breakpoint
+CREATE TABLE "locations" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"name" text NOT NULL,
+	"position" integer NOT NULL,
+	"color_id" uuid NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "mentions" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"from_type" text NOT NULL,
+	"from_id" uuid NOT NULL,
+	"to_type" text NOT NULL,
+	"to_id" uuid NOT NULL,
+	CONSTRAINT "mentions_from_type_known" CHECK ("mentions"."from_type" IN ('organizations', 'contacts', 'applications')),
+	CONSTRAINT "mentions_to_type_known" CHECK ("mentions"."to_type" IN ('organizations', 'contacts', 'applications'))
+);
+--> statement-breakpoint
+CREATE TABLE "organization_kinds" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"name" text NOT NULL,
+	"position" integer NOT NULL,
+	"color_id" uuid NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "organizations" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"custom" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"name" text NOT NULL,
+	"kind_id" uuid,
+	"location_id" uuid,
+	"notes" jsonb,
+	"notes_text" text
+);
+--> statement-breakpoint
+CREATE TABLE "palette" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"name" text NOT NULL,
+	"position" integer NOT NULL,
+	"hex" text NOT NULL,
+	CONSTRAINT "palette_hex" CHECK ("palette"."hex" ~ '^#[0-9a-f]{6}$')
+);
+--> statement-breakpoint
+CREATE TABLE "roles" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"name" text NOT NULL,
+	"position" integer NOT NULL,
+	"color_id" uuid NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "saved_views" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"entity_type" text NOT NULL,
+	"name" text NOT NULL,
+	"state" jsonb NOT NULL,
+	CONSTRAINT "saved_views_entity_type_known" CHECK ("saved_views"."entity_type" IN ('organizations', 'contacts', 'applications'))
+);
+--> statement-breakpoint
+CREATE TABLE "settings" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"accent_color" text DEFAULT 'white' NOT NULL,
+	"reduce_motion" text DEFAULT 'system' NOT NULL,
+	"stage_grace_minutes" integer DEFAULT 5 NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "stages" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"name" text NOT NULL,
+	"position" integer NOT NULL,
+	"category" text DEFAULT 'active' NOT NULL,
+	"color_id" uuid NOT NULL,
+	CONSTRAINT "stages_category_known" CHECK ("stages"."category" IN ('open', 'active', 'won', 'lost'))
+);
+--> statement-breakpoint
+CREATE TABLE "user_list_options" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"list_id" uuid NOT NULL,
+	"name" text NOT NULL,
+	"position" integer NOT NULL,
+	"color_id" uuid NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "user_lists" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"title" text NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "application_stage_history" ADD CONSTRAINT "application_stage_history_application_id_applications_id_fk" FOREIGN KEY ("application_id") REFERENCES "public"."applications"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "application_stage_history" ADD CONSTRAINT "application_stage_history_stage_id_stages_id_fk" FOREIGN KEY ("stage_id") REFERENCES "public"."stages"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "applications" ADD CONSTRAINT "applications_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "applications" ADD CONSTRAINT "applications_role_id_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "public"."roles"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "applications" ADD CONSTRAINT "applications_stage_id_stages_id_fk" FOREIGN KEY ("stage_id") REFERENCES "public"."stages"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "change_rows" ADD CONSTRAINT "change_rows_change_id_changes_id_fk" FOREIGN KEY ("change_id") REFERENCES "public"."changes"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "contact_application_links" ADD CONSTRAINT "contact_application_links_contact_id_contacts_id_fk" FOREIGN KEY ("contact_id") REFERENCES "public"."contacts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "contact_application_links" ADD CONSTRAINT "contact_application_links_application_id_applications_id_fk" FOREIGN KEY ("application_id") REFERENCES "public"."applications"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "contact_application_links" ADD CONSTRAINT "contact_application_links_role_id_hiring_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "public"."hiring_roles"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "contact_kinds" ADD CONSTRAINT "contact_kinds_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "contact_organization_links" ADD CONSTRAINT "contact_organization_links_contact_id_contacts_id_fk" FOREIGN KEY ("contact_id") REFERENCES "public"."contacts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "contact_organization_links" ADD CONSTRAINT "contact_organization_links_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "contact_organization_links" ADD CONSTRAINT "contact_organization_links_role_id_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "public"."roles"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "contacts" ADD CONSTRAINT "contacts_kind_id_contact_kinds_id_fk" FOREIGN KEY ("kind_id") REFERENCES "public"."contact_kinds"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "custom_field_definitions" ADD CONSTRAINT "custom_field_definitions_user_list_id_user_lists_id_fk" FOREIGN KEY ("user_list_id") REFERENCES "public"."user_lists"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "hiring_roles" ADD CONSTRAINT "hiring_roles_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "locations" ADD CONSTRAINT "locations_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "organization_kinds" ADD CONSTRAINT "organization_kinds_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "organizations" ADD CONSTRAINT "organizations_kind_id_organization_kinds_id_fk" FOREIGN KEY ("kind_id") REFERENCES "public"."organization_kinds"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "organizations" ADD CONSTRAINT "organizations_location_id_locations_id_fk" FOREIGN KEY ("location_id") REFERENCES "public"."locations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "roles" ADD CONSTRAINT "roles_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "stages" ADD CONSTRAINT "stages_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_list_options" ADD CONSTRAINT "user_list_options_list_id_user_lists_id_fk" FOREIGN KEY ("list_id") REFERENCES "public"."user_lists"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "user_list_options" ADD CONSTRAINT "user_list_options_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "application_stage_history_application_id_entered_at" ON "application_stage_history" USING btree ("application_id","entered_at");--> statement-breakpoint
+CREATE INDEX "application_stage_history_stage_id" ON "application_stage_history" USING btree ("stage_id");--> statement-breakpoint
+CREATE INDEX "applications_organization_id" ON "applications" USING btree ("organization_id");--> statement-breakpoint
+CREATE INDEX "applications_role_id" ON "applications" USING btree ("role_id");--> statement-breakpoint
+CREATE INDEX "applications_stage_id" ON "applications" USING btree ("stage_id");--> statement-breakpoint
+CREATE INDEX "change_rows_change_seq" ON "change_rows" USING btree ("change_id","seq");--> statement-breakpoint
+CREATE INDEX "changes_created_at" ON "changes" USING btree ("created_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "contact_application_links_unique" ON "contact_application_links" USING btree ("contact_id","application_id");--> statement-breakpoint
+CREATE INDEX "contact_application_links_application_id" ON "contact_application_links" USING btree ("application_id");--> statement-breakpoint
+CREATE INDEX "contact_application_links_role_id" ON "contact_application_links" USING btree ("role_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "contact_kinds_name_unique" ON "contact_kinds" USING btree (lower("name"));--> statement-breakpoint
+CREATE INDEX "contact_kinds_color_id" ON "contact_kinds" USING btree ("color_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "contact_organization_links_unique" ON "contact_organization_links" USING btree ("contact_id","organization_id");--> statement-breakpoint
+CREATE INDEX "contact_organization_links_organization_id" ON "contact_organization_links" USING btree ("organization_id");--> statement-breakpoint
+CREATE INDEX "contact_organization_links_role_id" ON "contact_organization_links" USING btree ("role_id");--> statement-breakpoint
+CREATE INDEX "contacts_kind_id" ON "contacts" USING btree ("kind_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "custom_field_definitions_label_unique" ON "custom_field_definitions" USING btree ("entity_type",lower("label"));--> statement-breakpoint
+CREATE INDEX "custom_field_definitions_user_list_id" ON "custom_field_definitions" USING btree ("user_list_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "hiring_roles_name_unique" ON "hiring_roles" USING btree (lower("name"));--> statement-breakpoint
+CREATE INDEX "hiring_roles_color_id" ON "hiring_roles" USING btree ("color_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "installed_starter_fields_key" ON "installed_starter_fields" USING btree ("entity_type","key");--> statement-breakpoint
+CREATE UNIQUE INDEX "locations_name_unique" ON "locations" USING btree (lower("name"));--> statement-breakpoint
+CREATE INDEX "locations_color_id" ON "locations" USING btree ("color_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "mentions_unique" ON "mentions" USING btree ("from_id","to_id");--> statement-breakpoint
+CREATE INDEX "mentions_to_id" ON "mentions" USING btree ("to_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "organization_kinds_name_unique" ON "organization_kinds" USING btree (lower("name"));--> statement-breakpoint
+CREATE INDEX "organization_kinds_color_id" ON "organization_kinds" USING btree ("color_id");--> statement-breakpoint
+CREATE INDEX "organizations_kind_id" ON "organizations" USING btree ("kind_id");--> statement-breakpoint
+CREATE INDEX "organizations_location_id" ON "organizations" USING btree ("location_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "palette_name_unique" ON "palette" USING btree (lower("name"));--> statement-breakpoint
+CREATE UNIQUE INDEX "roles_name_unique" ON "roles" USING btree (lower("name"));--> statement-breakpoint
+CREATE INDEX "roles_color_id" ON "roles" USING btree ("color_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "saved_views_name_unique" ON "saved_views" USING btree ("entity_type",lower("name"));--> statement-breakpoint
+CREATE UNIQUE INDEX "settings_single_row" ON "settings" USING btree ((true));--> statement-breakpoint
+CREATE UNIQUE INDEX "stages_name_unique" ON "stages" USING btree (lower("name"));--> statement-breakpoint
+CREATE INDEX "stages_color_id" ON "stages" USING btree ("color_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "user_list_options_name_unique" ON "user_list_options" USING btree ("list_id",lower("name"));--> statement-breakpoint
+CREATE INDEX "user_list_options_color_id" ON "user_list_options" USING btree ("color_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "user_lists_title_unique" ON "user_lists" USING btree (lower("title"));

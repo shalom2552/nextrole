@@ -1,1 +1,0 @@
-ALTER TABLE "settings" ADD COLUMN "accent_color" text DEFAULT 'white' NOT NULL;

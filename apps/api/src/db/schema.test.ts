@@ -23,11 +23,11 @@ test("every foreign key column leads an index, so finding or deleting what point
 });
 
 // What `db:generate` would write: an edit that changes the schema (a new field kind or record type changes a CHECK)
-// without its migration passes typecheck, then every write of it fails on the database.
-test("the migrations build the schema as it is, so db:generate has nothing to write", async () => {
-  const journal = JSON.parse(await readFile(new URL("meta/_journal.json", migrations), "utf8")) as { entries: { idx: number }[] };
-  const latest = String(journal.entries.at(-1)?.idx).padStart(4, "0");
-  const snapshot = JSON.parse(await readFile(new URL(`meta/${latest}_snapshot.json`, migrations), "utf8"));
+// without a new baseline passes typecheck, then every write of it fails. While the database is dev only, one baseline.
+test("the one baseline builds the schema as it is, so db:generate has nothing to write", async () => {
+  const journal = JSON.parse(await readFile(new URL("meta/_journal.json", migrations), "utf8")) as { entries: unknown[] };
+  const snapshot = JSON.parse(await readFile(new URL("meta/0000_snapshot.json", migrations), "utf8"));
 
+  expect(journal.entries).toHaveLength(1);
   expect(await generateMigration(snapshot, generateDrizzleJson(schema)), "run db:generate").toEqual([]);
 });

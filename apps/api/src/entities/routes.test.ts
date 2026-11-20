@@ -61,10 +61,6 @@ async function get(id: string) {
   return request("GET", `/api/entities/organizations/${id}`);
 }
 
-test("Organization kinds start with the defaults", () => {
-  expect(kinds.map((kind) => kind.name)).toEqual(["Employer", "Academy/Bootcamp", "Course", "Association", "Recruiting Agency"]);
-});
-
 test("creating an Organization stores every field and is one undoable change", async () => {
   const response = await request("POST", "/api/entities/organizations", {
     name: "Acme",

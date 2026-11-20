@@ -1,1 +1,0 @@
-CREATE INDEX "contacts_methods_values_record_id" ON "contacts_methods_values" USING btree ("record_id");

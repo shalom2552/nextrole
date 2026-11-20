@@ -57,10 +57,6 @@ async function pair() {
   return { dana, acme, application };
 }
 
-test("Hiring roles are seeded", () => {
-  expect(roles.map((role) => role.name)).toEqual(["Recruiter", "Hiring Manager", "Interviewer"]);
-});
-
 test("add, change the role, and remove a person on an Application", async () => {
   const { dana, application } = await pair();
   const [recruiter, manager] = roles as [Option, Option];

@@ -1,1 +1,0 @@
-DROP TABLE "organizations_kind_links" CASCADE;

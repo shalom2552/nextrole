@@ -3,11 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --include ./drizzle src/server.ts",
+    "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:generate": "drizzle-kit generate",
+    "db:generate": "rm -rf drizzle && drizzle-kit generate --name baseline",
     "db:seed": "tsx src/seed/seed.ts"
   },
   "dependencies": {

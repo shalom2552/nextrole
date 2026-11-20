@@ -4,7 +4,7 @@
 // Each check fails on any hit, naming each one, except a text in `allowed` below.
 //
 // What it cannot see: words built from code-looking fragments ("on", "field" joined into a sentence), text from data
-// (option, starter and saved view names already stored), text from browsers and libraries, SQL seeds, Intl output, a
+// (option, starter and saved view names already stored), text from browsers and libraries, Intl output, a
 // test that pins part of a sentence or a sentence from a catalog function, and whether the words are good or fit.
 import { parse } from "@babel/parser";
 import { describe, expect, test } from "vitest";

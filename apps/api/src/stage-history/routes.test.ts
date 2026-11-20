@@ -99,7 +99,7 @@ test("a Stage change after the grace window adds an entry, newest first", async 
 test("a change inside the grace window replaces the last entry and keeps its time", async () => {
   const created = await application();
   await moveTo(created.id, "Applied", minutes(10));
-  await moveTo(created.id, "Screening", minutes(12));
+  await moveTo(created.id, "Offer", minutes(12));
   await moveTo(created.id, "Interviewing", minutes(14.5));
   expect(await history(created.id)).toEqual([
     { stage: "Interviewing", at: iso(minutes(10)) },
@@ -127,9 +127,9 @@ test("the window ends exactly at the grace setting", async () => {
   const created = await application();
   await moveTo(created.id, "Applied", minutes(5) - 1);
   expect(await history(created.id)).toEqual([{ stage: "Applied", at: iso(0) }]);
-  await moveTo(created.id, "Screening", minutes(5));
+  await moveTo(created.id, "Offer", minutes(5));
   expect(await history(created.id)).toEqual([
-    { stage: "Screening", at: iso(minutes(5)) },
+    { stage: "Offer", at: iso(minutes(5)) },
     { stage: "Applied", at: iso(0) },
   ]);
 });
@@ -154,7 +154,7 @@ test("a save that leaves the Stage as it is writes no entry", async () => {
 
 test("a duplicate starts its own history at its reset Stage; the original's is not copied", async () => {
   const created = await application("Applied");
-  await moveTo(created.id, "Screening", minutes(10));
+  await moveTo(created.id, "Offer", minutes(10));
   clock = at(minutes(20));
   const copy = await request("POST", `/api/entities/applications/${created.id}/duplicate`, {});
   expect(copy.statusCode, copy.body).toBe(200);
@@ -173,21 +173,21 @@ test("undo and redo of an added, replaced or removed entry put the history back"
   expect((await redo()).statusCode).toBe(200);
   expect(await history(created.id)).toEqual(afterAdd);
 
-  const replaced = await moveTo(created.id, "Screening", minutes(11));
+  const replaced = await moveTo(created.id, "Offer", minutes(11));
   expect((await undo(replaced.change.id)).statusCode).toBe(200);
   expect(await history(created.id)).toEqual(afterAdd);
   expect(await currentStage(created.id)).toBe("Applied");
   expect((await redo()).statusCode).toBe(200);
   expect(await history(created.id)).toEqual([
-    { stage: "Screening", at: iso(minutes(10)) },
+    { stage: "Offer", at: iso(minutes(10)) },
     { stage: "Wishlist", at: iso(0) },
   ]);
 
   const removed = await moveTo(created.id, "Wishlist", minutes(12));
   expect(await history(created.id)).toEqual(before);
   expect((await undo(removed.change.id)).statusCode).toBe(200);
-  expect((await history(created.id))[0]).toEqual({ stage: "Screening", at: iso(minutes(10)) });
-  expect(await currentStage(created.id)).toBe("Screening");
+  expect((await history(created.id))[0]).toEqual({ stage: "Offer", at: iso(minutes(10)) });
+  expect(await currentStage(created.id)).toBe("Offer");
 });
 
 test("undoing an Application's delete brings its history back, and undoing its create takes it away", async () => {
@@ -289,13 +289,13 @@ test("an entry can be added at any past time; the Application takes the newest e
   expect(stages.find((option) => option.id === backdated.json().data.record.values.stage)?.name).toBe("Wishlist");
 
   const newest = await request("POST", `/api/entities/applications/${created.id}/stage-history`, {
-    stageId: stage("Screening"),
+    stageId: stage("Offer"),
     enteredAt: iso(minutes(1)),
   });
   expect(newest.statusCode, newest.body).toBe(200);
-  expect(await currentStage(created.id)).toBe("Screening");
+  expect(await currentStage(created.id)).toBe("Offer");
   expect(await history(created.id)).toEqual([
-    { stage: "Screening", at: iso(minutes(1)) },
+    { stage: "Offer", at: iso(minutes(1)) },
     { stage: "Wishlist", at: iso(0) },
     { stage: "Applied", at: iso(-minutes(60)) },
   ]);
@@ -315,8 +315,8 @@ test("a write's label says what it did to which entry, or the Stage it moved the
   const redated = await request("PATCH", `${url}/${old.id}`, { enteredAt: iso(-minutes(30)) });
   expect(labelOf(redated)).toBe(copy.changes.changed(copy.terms.stageHistoryEntry.title.one, "Acme · Backend engineer"));
 
-  const newest = await request("POST", url, { stageId: stage("Screening"), enteredAt: iso(minutes(1)) });
-  expect(labelOf(newest)).toBe(copy.changes.nowIs(copy.terms.stage.title.one, "Acme · Backend engineer", "Screening"));
+  const newest = await request("POST", url, { stageId: stage("Offer"), enteredAt: iso(minutes(1)) });
+  expect(labelOf(newest)).toBe(copy.changes.nowIs(copy.terms.stage.title.one, "Acme · Backend engineer", "Offer"));
 
   const [top] = newest.json().data.entries as StageHistoryEntry[];
   const removed = await request("DELETE", `${url}/${top?.id}`);

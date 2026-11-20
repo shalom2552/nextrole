@@ -1,1 +1,0 @@
-ALTER TABLE "organization_types" DROP COLUMN "can_employ";

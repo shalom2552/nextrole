@@ -18,12 +18,10 @@ const stageHolders = pgTable("stage_holders", {
 
 let testApp: TestApp;
 let seeded: Option[];
-let palette: Option[];
 
 beforeAll(async () => {
   testApp = await createTestApp({ schema: { stageHolders } });
   seeded = await list("stages");
-  palette = await list("palette");
 });
 
 afterAll(async () => {
@@ -62,30 +60,13 @@ function holders() {
   return testApp.database.db.select({ title: stageHolders.title, stageId: stageHolders.stageId }).from(stageHolders);
 }
 
-test("a fresh database holds the ten default Stages in order, each with its category and color", () => {
-  const colorName = new Map(palette.map((color) => [color.id, color.name]));
-
-  expect(seeded.map(({ name, position, extras, color }) => [position, name, extras.category, colorName.get(color)])).toEqual([
-    [0, "Wishlist", "open", "Gray"],
-    [1, "Applied", "active", "Blue"],
-    [2, "Screening", "active", "Cyan"],
-    [3, "Interviewing", "active", "Indigo"],
-    [4, "Offer", "active", "Violet"],
-    [5, "Accepted", "won", "Green"],
-    [6, "Rejected", "lost", "Red"],
-    [7, "Ghosted", "lost", "Gray"],
-    [8, "Withdrawn", "lost", "Amber"],
-    [9, "Declined", "lost", "Orange"],
-  ]);
-});
-
 test("a category outside the four is refused by the api and by the database", async () => {
   const response = await save(seeded.map((option) => (option.name === "Offer" ? { ...option, extras: { category: "closed" } } : option)));
   expect(response.statusCode).toBe(400);
   expect(response.json().message).toContain(copy.optionLists.stages.categoryLabel);
 
   const insert = withoutJournal(testApp.database.db, (tx) =>
-    tx.execute(sql`INSERT INTO stages (name, position, category, color_id) VALUES ('Closed', 10, 'closed', ${stage("Offer").color})`),
+    tx.execute(sql`INSERT INTO stages (name, position, category, color_id) VALUES ('Closed', 6, 'closed', ${stage("Offer").color})`),
   );
   await expect(insert).rejects.toMatchObject({ cause: { constraint: "stages_category_known" } });
 });
@@ -94,7 +75,7 @@ test("a quick-added Stage goes last as active", async () => {
   const response = await testApp.app.inject({ method: "POST", url: "/api/option-lists/stages", payload: { name: "Phone call" } });
 
   expect(response.statusCode).toBe(200);
-  expect(response.json().data).toMatchObject({ name: "Phone call", position: 10, extras: { category: "active" } });
+  expect(response.json().data).toMatchObject({ name: "Phone call", position: seeded.length, extras: { category: "active" } });
 });
 
 test("a category change saves as one labeled change and undoes", async () => {
@@ -111,7 +92,7 @@ test("a category change saves as one labeled change and undoes", async () => {
 
 test("a Stage a required field holds can only be moved, and undo puts it back", async () => {
   const applied = stage("Applied");
-  const screening = stage("Screening");
+  const interviewing = stage("Interviewing");
   await withoutJournal(testApp.database.db, (tx) => tx.insert(stageHolders).values({ title: "A", stageId: applied.id }));
 
   const usages = await testApp.app.inject({ method: "GET", url: `/api/option-lists/stages/${applied.id}/usages` });
@@ -122,9 +103,9 @@ test("a Stage a required field holds can only be moved, and undo puts it back", 
   expect(refused.statusCode).toBe(409);
   expect(refused.json().message).toBe(copy.server.optionLists.inUseError(copy.terms.stage, "Applied", { records: 1, links: 0 }));
 
-  const moved = await save(rest, { deleted: [applied.id], replacements: { [applied.id]: screening.id } });
+  const moved = await save(rest, { deleted: [applied.id], replacements: { [applied.id]: interviewing.id } });
   expect(moved.statusCode).toBe(200);
-  expect(await holders()).toEqual([{ title: "A", stageId: screening.id }]);
+  expect(await holders()).toEqual([{ title: "A", stageId: interviewing.id }]);
 
   const undo = await testApp.app.inject({ method: "POST", url: `/api/changes/${moved.json().change.id}/undo` });
   expect(undo.statusCode).toBe(200);

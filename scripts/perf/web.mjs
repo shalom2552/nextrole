@@ -476,7 +476,7 @@ if (flowsWanted) {
       await page.locator("[role=option]").nth(3).waitFor();
       await page.waitForTimeout(400);
     },
-    act: (i) => tap(page.getByRole("option", { name: i % 2 ? "Screening" : "Interviewing", exact: true })),
+    act: (i) => tap(page.getByRole("option", { name: i % 2 ? "Offer" : "Interviewing", exact: true })),
     done: answered("PATCH", "/api/entities/applications/"),
   });
   const contactsCount = () => page.locator("[data-slot=list-toolbar] [aria-live=polite]").textContent();

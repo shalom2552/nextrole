@@ -1,11 +1,13 @@
 import { appParts, buildApp } from "../../apps/api/src/app.ts";
 import { createDatabase } from "../../apps/api/src/db/database.ts";
+import { copy } from "../../packages/shared/src/index.ts";
 import { config, recreate, seedName, sizeArg, withClient } from "./db.mjs";
 
 const size = sizeArg(process.argv[2]);
 const scale = size === "s" ? 1 : 10;
 const counts = { organizations: 100 * scale, contacts: 200 * scale, applications: 300 * scale };
 const name = seedName(size);
+const names = copy.starter.fields;
 
 let state = 0x9e3779b9;
 const random = () => {
@@ -89,26 +91,26 @@ function note(mentionable) {
 }
 
 const orgKinds = await optionIds("organization-kinds", ["Employer", "Agency", "Startup", "Community", "Course"]);
-const contactKinds = await optionIds("contact-kinds", ["Friend", "Recruiter", "HR", "Engineer", "Hiring manager"]);
+const contactKinds = await optionIds("contact-kinds", ["Friend", "Recruiter", "HR", "Engineer", "Hiring Manager"]);
 const locations = await ids("locations", ["New York", "Toronto", "Amsterdam", "Berlin", "London", "Remote", "Paris", "Madrid", "Lisbon", "Dublin", "Austin", "Seattle", "Boston", "Chicago", "Denver", "Tel Aviv", "Singapore", "Sydney", "Zurich", "Stockholm"]);
 const roleNames = ["Recruiter", "Engineer", "Hiring manager", "Founder", "Team lead", "Software engineer", "Senior software engineer", "Staff engineer", "Backend engineer", "Frontend engineer", "Full stack engineer", "Platform engineer", "Data engineer", "ML engineer", "AI integration", "Embedded developer", "Mobile developer", "DevOps engineer", "Site reliability engineer", "Security engineer", "QA engineer", "Engineering manager", "Tech lead", "Solutions architect", "Developer advocate", "Product engineer", "Data scientist", "Analytics engineer", "Infrastructure engineer", "Game developer", "Firmware engineer", "Cloud engineer", "Database engineer", "Build engineer", "Release engineer", "Support engineer", "Research engineer", "Graphics engineer", "Compiler engineer", "Developer tooling and internal platform engineering for large distributed teams"];
 const roles = await ids("roles", roleNames);
 const stages = await optionIds("stages", []);
-const hiringRoles = await ids("hiring-roles", ["Recruiter", "Hiring manager", "Interviewer"]);
+const hiringRoles = await ids("hiring-roles", ["Recruiter", "Hiring Manager", "Interviewer"]);
 const linkRoles = roles.slice(0, 5);
 
 const org = await starter("organizations");
 const contact = await starter("contacts");
 const application = await starter("applications");
 const orgFields = {
-  industry: org("Industry"),
-  size: org("Size"),
-  website: org("Website"),
-  linkedin: org("LinkedIn"),
-  careers: org("Careers page"),
-  interest: org("Interest"),
-  glassdoor: org("Glassdoor"),
-  techStack: org("Tech stack"),
+  industry: org(names.industry),
+  size: org(names.size),
+  website: org(names.website),
+  linkedin: org(names.linkedin),
+  careers: org(names.careers),
+  interest: org(names.interest),
+  glassdoor: org(names.glassdoor),
+  techStack: org(names.techStack),
   ticker: await field("organizations", { label: "Stock ticker", kind: "text" }),
   hr: await field("organizations", { label: "HR email", kind: "email" }),
   switchboard: await field("organizations", { label: "Switchboard", kind: "phone" }),
@@ -117,27 +119,27 @@ const orgFields = {
   keyContacts: await field("organizations", { label: "Key contacts", kind: "relation", target: "contacts", several: true, showInTable: true }),
 };
 const contactFields = {
-  role: contact("Role"),
-  linkedin: contact("LinkedIn"),
-  location: contact("Location"),
-  website: contact("Website"),
-  howWeMet: contact("How we met"),
-  introducedBy: contact("Introduced by"),
+  role: contact(names.role),
+  linkedin: contact(names.linkedin),
+  location: contact(names.location),
+  website: contact(names.website),
+  howWeMet: contact(names.howWeMet),
+  introducedBy: contact(names.introducedBy),
   rating: await field("contacts", { label: "Closeness", kind: "number", min: 1, max: 5 }),
   wouldRefer: await field("contacts", { label: "Would refer me", kind: "checkbox" }),
   coffeeChat: await field("contacts", { label: "Coffee chat", kind: "date", time: true }),
 };
 const appFields = {
-  location: application("Location"),
-  workMode: application("Work mode"),
-  salary: application("Salary"),
-  source: application("Source"),
-  referrer: application("Referred by"),
-  posting: application("Posting"),
-  priority: application("Priority"),
-  deadline: application("Deadline"),
-  employmentType: application("Employment type"),
-  level: application("Level"),
+  location: application(names.location),
+  workMode: application(names.workMode),
+  salary: application(names.salary),
+  source: application(names.source),
+  referrer: application(names.referrer),
+  posting: application(names.posting),
+  priority: application(names.priority),
+  deadline: application(names.deadline),
+  employmentType: application(names.employmentType),
+  level: application(names.level),
   questions: await field("applications", { label: "Questions to ask", kind: "longText" }),
 };
 const industries = await ids(orgFields.industry.list);
@@ -230,10 +232,9 @@ function stagePath() {
     return null;
   };
   const after = {
-    Applied: [["Rejected", 0.25], ["Ghosted", 0.1], [null, 0.3], ["Screening", 0.35]],
-    Screening: [["Rejected", 0.3], ["Withdrawn", 0.1], [null, 0.15], ["Interviewing", 0.45]],
-    Interviewing: [["Rejected", 0.35], ["Withdrawn", 0.1], [null, 0.15], ["Offer", 0.4]],
-    Offer: [["Accepted", 0.5], ["Declined", 0.3], [null, 0.2]],
+    Applied: [["Rejected", 0.35], [null, 0.3], ["Interviewing", 0.35]],
+    Interviewing: [["Rejected", 0.45], [null, 0.15], ["Offer", 0.4]],
+    Offer: [["Accepted", 0.5], ["Rejected", 0.3], [null, 0.2]],
   };
   for (let next = step(after.Applied); next; next = after[next] ? step(after[next]) : null) path.push(next);
   return path;
@@ -289,7 +290,7 @@ const views = [
   ["contacts", "By how we met", { group: contactFields.howWeMet.id, columns: [contactFields.howWeMet.id, contactFields.role.id] }],
   ["contacts", "Close network", { filters: [{ field: contactFields.rating.id, type: "number", op: "between", from: 4, to: 5 }] }],
   ["applications", "By priority", { group: appFields.priority.id }],
-  ["applications", "Active", { filters: [{ field: "stage", type: "options", ids: ["Applied", "Screening", "Interviewing", "Offer"].map(stage) }], sort: { field: "updatedAt", direction: "desc" } }],
+  ["applications", "Active", { filters: [{ field: "stage", type: "options", ids: ["Applied", "Interviewing", "Offer"].map(stage) }], sort: { field: "updatedAt", direction: "desc" } }],
   ["applications", "By stage", { group: "stage" }],
   ["applications", "Deadlines this year", { filters: [{ field: appFields.deadline.id, type: "date", op: "before", date: "2027-01-01" }], sort: { field: appFields.deadline.id, direction: "asc" } }],
   ["applications", "Over 150k a year", { filters: [{ field: appFields.salary.id, type: "number", op: "gt", value: 150000 }], sort: { field: appFields.salary.id, direction: "desc" } }],

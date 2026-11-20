@@ -1,7 +1,17 @@
-import { copy, type CustomFieldDefinition, type EntitySlug, isNewList, type Option, starterFields, type UserOptionList } from "@nextrole/shared";
+import {
+  copy,
+  type CustomFieldDefinition,
+  type EntitySlug,
+  isNewList,
+  type Option,
+  optionLists,
+  type StarterOption,
+  starterFields,
+  starterOptions,
+  type UserOptionList,
+} from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterEach, expect, test } from "vitest";
-import { migratedBefore } from "../db/test-database.js";
 import { withoutJournal } from "../journal/journal.js";
 import { palette } from "../option-lists/palette.js";
 import { createTestApp, type TestApp } from "../test-app.js";
@@ -58,12 +68,35 @@ test.each(["organizations", "contacts", "applications"] as const)("a fresh insta
   expect(installed).toEqual(starterFields[type].map(({ key: _key, ...draft }) => draft));
 });
 
-test("a fresh database counts every Application starter field as installed before the first start", async () => {
+test("a fresh database has each built-in list's starter options in order, each with its color", async () => {
+  await freshApp();
+  const colors = await request<Option[]>("GET", "/api/option-lists/palette");
+  const colorName = new Map(colors.map((color) => [color.id, color.name]));
+
+  expect(colors.map(({ name, color }) => ({ name, hex: color }))).toEqual(starterOptions.palette);
+  for (const { slug } of optionLists) {
+    if (slug === "palette") continue;
+    const declared: readonly StarterOption[] = starterOptions[slug];
+    const options = await request<Option[]>("GET", `/api/option-lists/${slug}`);
+    expect(
+      options.map(({ name, color, extras }) => ({ name, color: colorName.get(color), extras })),
+      slug,
+    ).toEqual(declared.map(({ name, color, extras }) => ({ name, color, extras: extras ?? {} })));
+  }
+});
+
+test("a starter option the user deleted, or a list they emptied, stays that way after a restart", async () => {
   const { database } = await freshApp();
+  const roles = await request<Option[]>("GET", "/api/option-lists/roles");
+  const stages = await request<Option[]>("GET", "/api/option-lists/stages");
+  const kept = stages.slice(0, -1);
+  await request("PUT", "/api/option-lists/roles", { options: [], deleted: roles.map((role) => role.id), replacements: {} });
+  await request("PUT", "/api/option-lists/stages", { options: kept, deleted: [stages.at(-1)?.id], replacements: {} });
 
-  const { rows } = await database.db.execute(`SELECT key FROM installed_starter_fields WHERE entity_type = 'applications'`);
+  await database.migrate();
 
-  expect(rows.map((row) => row.key).sort()).toEqual(starterFields.applications.map((field) => field.key).sort());
+  expect(await request<Option[]>("GET", "/api/option-lists/roles")).toEqual([]);
+  expect((await request<Option[]>("GET", "/api/option-lists/stages")).map((stage) => stage.name)).toEqual(kept.map((stage) => stage.name));
 });
 
 test("starter fields install once: a second start adds nothing", async () => {
@@ -123,18 +156,6 @@ test("starter fields that pick a list made with them start with its options", as
     expect(options.map((option) => option.name)).toEqual(field.list.options);
     expect(new Set(options.map((option) => option.color)).size).toBeGreaterThan(1);
   }
-});
-
-// Migrates two throwaway databases, which runs past the default timeout when the whole suite shares the machine.
-test("an Application field deleted before this release stays deleted: the release counts them as installed", { timeout: 30_000 }, async () => {
-  await migratedBefore("0047", async (one, client, migrate) => {
-    await one(`DELETE FROM custom_field_definitions WHERE entity_type = 'applications' AND label = 'Posting'`);
-
-    await migrate();
-
-    const { rows } = await client.query(`SELECT label FROM custom_field_definitions WHERE entity_type = 'applications' ORDER BY position`);
-    expect(rows.map((row) => row.label)).toEqual(declaredLabels("applications").filter((label) => label !== copy.starter.fields.posting));
-  });
 });
 
 test("two starts at once both succeed and install each starter field once", async () => {

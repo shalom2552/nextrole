@@ -63,8 +63,6 @@ export const starterFields: EntityParts<readonly StarterField[]> = {
     },
     { key: "introducedBy", label: names.introducedBy, kind: "relation", target: "contacts", several: false, showInTable: false },
   ],
-  // The first six were made by the migration that moved them off the Applications table, which also records them as
-  // installed, so they hold their places; a field added here goes after them.
   applications: [
     { key: "location", label: names.location, kind: "list", list: "locations", several: false, showInTable: true },
     { key: "workMode", label: names.workMode, kind: "list", list: { new: starterLists.workModes.title, options: starterLists.workModes.options }, several: false, showInTable: true },

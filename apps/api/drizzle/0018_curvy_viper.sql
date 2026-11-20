@@ -1,1 +1,0 @@
-ALTER TABLE "settings" DROP COLUMN "journal_retention_days";
