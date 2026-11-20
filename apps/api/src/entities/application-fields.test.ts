@@ -1,4 +1,4 @@
-import type { CustomFieldDefinition, Option } from "@nextrole/shared";
+import { type CustomFieldDefinition, copy, type Option } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "../app.js";
 import { createDatabase } from "../db/database.js";
@@ -30,7 +30,7 @@ test("an Application holds its Salary, Source and Referred by in the preinstalle
   const referral = (await request<Option[]>("GET", `/api/option-lists/${source?.kind === "list" ? source.list : ""}`))[0]?.id;
   const acme = (await request<{ data: { id: string } }>("POST", "/api/entities/organizations", { name: "Acme" })).data.id;
   const dana = (await request<{ data: { id: string } }>("POST", "/api/entities/contacts", { name: "Dana" })).data.id;
-  const values = { [id("Salary")]: { amount: 9500, period: "month" }, [id("Source")]: referral, [id("Referred by")]: dana };
+  const values = { [id("Salary")]: { amount: 9500, period: "month" }, [id("Source")]: referral, [id(copy.starter.fields.referrer)]: dana };
 
   const { data } = await request<{ data: { values: Record<string, unknown> } }>("POST", "/api/entities/applications", { organization: acme, ...values });
 
@@ -67,17 +67,17 @@ test("the move copies each Application's values into its custom fields and point
     const custom = async (id: string) => (await one(`SELECT custom FROM applications WHERE id = $1`, [id])).custom;
     expect(await custom(full)).toEqual({
       [ids.Location]: city,
-      [ids["Work mode"]]: hybrid,
+      [ids[copy.starter.fields.workMode]]: hybrid,
       [ids.Salary]: { amount: 120000, period: "year" },
       [ids.Source]: referral,
-      [ids["Referred by"]]: dana,
+      [ids[copy.starter.fields.referrer]]: dana,
       [ids.Posting]: "https://acme.example.com/jobs/1",
     });
     expect(await custom(bare)).toEqual({});
     expect(await one(`SELECT count(*)::int AS n FROM user_list_options WHERE id IN ($1, $2)`, [hybrid, referral])).toEqual({ n: 2 });
     expect((await one(`SELECT state FROM saved_views WHERE name = 'Mine'`)).state).toEqual({
       ...state,
-      filters: [{ field: ids["Work mode"], type: "options", ids: [hybrid] }],
+      filters: [{ field: ids[copy.starter.fields.workMode], type: "options", ids: [hybrid] }],
       sort: { field: ids.Salary, direction: "desc" },
       group: ids.Source,
       columns: ["role", ids.Posting],
@@ -103,8 +103,8 @@ test("the move points the user's own fields that pick Work modes or Source chann
 
     const lists = Object.fromEntries((await client.query(`SELECT title, id FROM user_lists`)).rows.map((row) => [row.title, row.id]));
     const read = (id: string) => one(`SELECT settings, user_list_id FROM custom_field_definitions WHERE id = $1`, [id]);
-    expect(await read(prefers)).toEqual({ settings: { list: lists["Work modes"], several: true }, user_list_id: lists["Work modes"] });
-    expect(await read(foundVia)).toEqual({ settings: { list: lists["Source channels"], several: true }, user_list_id: lists["Source channels"] });
+    expect(await read(prefers)).toEqual({ settings: { list: lists[copy.starter.lists.workModes.title], several: true }, user_list_id: lists[copy.starter.lists.workModes.title] });
+    expect(await read(foundVia)).toEqual({ settings: { list: lists[copy.starter.lists.sourceChannels.title], several: true }, user_list_id: lists[copy.starter.lists.sourceChannels.title] });
     expect(await read(where)).toEqual({ settings: { list: "locations", several: true }, user_list_id: null });
   });
 });

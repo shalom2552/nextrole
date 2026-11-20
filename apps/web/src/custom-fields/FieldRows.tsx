@@ -1,6 +1,6 @@
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
-import type { EntityType, FieldDefinition } from "@nextrole/shared";
+import { copy, type EntityType, type FieldDefinition } from "@nextrole/shared";
 import { ChevronRightIcon, Columns3Icon, LockIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { IconMark } from "../components/IconMark";
@@ -73,14 +73,14 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
         <ul className="col-span-full grid grid-cols-subgrid">
           {type.fields.map((field) => (
             <li key={field.key} aria-current={field.key === selected || undefined} className={row}>
-              <OpenButton label={field.label} kind={builtInKindText(field)} mark={<IconMark label="Built-in" tip="Built-in field" icon={LockIcon} className="relative z-10 size-option-handle" />} onClick={() => onOpen(field)}>
+              <OpenButton label={field.label} kind={builtInKindText(field)} mark={<IconMark label={copy.fields.sheet.builtInLabel} tip={copy.fields.sheet.builtInField} icon={LockIcon} className="relative z-10 size-option-handle" />} onClick={() => onOpen(field)}>
                 <span aria-hidden className="max-md:hidden" />
                 {listPart(field) ? shownInTable : <span aria-hidden className="max-md:hidden" />}
               </OpenButton>
             </li>
           ))}
         </ul>
-        <Loaded query={list} title="Couldn't load fields" loading={<Skeleton className="col-span-full h-option-row" />} className="col-span-full">
+        <Loaded query={list} title={copy.fields.rows.loadError} loading={<Skeleton className="col-span-full h-option-row" />} className="col-span-full">
           {() => (
             <SortableRows ids={custom.map((field) => field.id)} onMove={move}>
               {custom.map((field) => (
@@ -90,7 +90,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
           )}
         </Loaded>
       </div>
-      <AddRow label="New field" onClick={() => setAdding(true)} />
+      <AddRow label={copy.fields.rows.newLabel} onClick={() => setAdding(true)} />
       <NewFieldSheet
         type={type}
         open={adding}
@@ -128,7 +128,7 @@ function OpenButton({ label, kind, mark, onClick, children }: { label: string; k
   );
 }
 
-const shownInTable = <IconMark label="Shown in table" icon={Columns3Icon} className="relative z-10 size-option-handle max-md:hidden" />;
+const shownInTable = <IconMark label={copy.fields.rows.shownInTable} icon={Columns3Icon} className="relative z-10 size-option-handle max-md:hidden" />;
 
 function CustomRow({ field, selected, onOpen }: { field: CustomFieldListing; selected: boolean; onOpen: (field: OpenedField) => void }) {
   const { rowProps, isDragging, handle } = useSortableRow(field.id, field.label);
@@ -137,7 +137,7 @@ function CustomRow({ field, selected, onOpen }: { field: CustomFieldListing; sel
     <li {...rowProps} data-row aria-current={selected || undefined} className={cn(row, "bg-card", isDragging && "z-10 rounded-control shadow-md")}>
       <span className="relative z-10">{handle}</span>
       <OpenButton label={field.label} kind={customKindText(field, listTitle)} onClick={() => onOpen(field)}>
-        <span className="min-w-0 truncate text-help text-muted-foreground tabular-nums max-md:hidden">{field.filled} filled</span>
+        <span className="min-w-0 truncate text-help text-muted-foreground tabular-nums max-md:hidden">{copy.fields.sheet.filled(field.filled)}</span>
         {field.showInTable ? shownInTable : <span aria-hidden className="max-md:hidden" />}
       </OpenButton>
     </li>

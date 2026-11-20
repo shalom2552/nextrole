@@ -47,7 +47,7 @@ _Kind: current. Cap: 60 lines._
 
 ## Api
 
-- An api test fixture list with a real list's slug (`organization-kinds`) makes a second table of that name and the suite dies at import; fixtures use other slugs (`desk-modes`). A link fixture's side names must also differ from a real link's (`person`, `opening`): they name its table (`<side>_<side>_links`). A test that empties the Palette must also empty every built-in list table (`hiring_roles`, and every other built-in list table; `option-lists/routes.test.ts`).
+- An api test fixture list with a real list's slug (`organization-kinds`) makes a second table of that name and the suite dies at import; fixtures use other slugs (`desk-modes`). A link fixture's side names must also differ from a real link's (`person`, `opening`): they name its table (`<side>_<side>_links`). A test that empties Colors must also empty every built-in list table (`hiring_roles`, and every other built-in list table; `option-lists/routes.test.ts`).
 - Drizzle prints a column bare, with no table, when it sits directly in a `sql` select field of a one-table select, so a correlated subquery binds by luck. Write qualified identifiers (`qualified`, `apps/api/src/entities/table.ts`).
 - `packages/shared/src/entity-types.ts` must not import `registry.ts` (an import cycle), so a built-in relation's target is checked by a test, not by type.
 - `db:generate` can emit DROP TABLE ... CASCADE before the foreign keys that point at the table are dropped, and the migration fails. Write a custom migration for such a change (`apps/api/drizzle/0044_core_application_fields.sql`). It also names them randomly: rename the file to a descriptive name and update its `tag` in `apps/api/drizzle/meta/_journal.json`.

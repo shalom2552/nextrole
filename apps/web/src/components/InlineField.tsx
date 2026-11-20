@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { type FocusEvent, type KeyboardEvent, type ReactNode, useContext, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { errorMessage, isTransient } from "../api/client";
@@ -8,7 +9,7 @@ import { InSettingRow } from "./SettingRow";
 import { keepDraftCopy, releaseDraftCopy, takeDraftCopy } from "./draft-copy";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
 
-const changedSince = "Not saved: this changed since you typed it.";
+const changedSince = copy.common.components.inlineField.changedError;
 
 export type InlineSaveOn = "commit" | "change";
 

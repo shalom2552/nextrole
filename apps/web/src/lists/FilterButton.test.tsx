@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { FilterButton } from "./FilterButton";
@@ -15,39 +16,39 @@ function renderMenu(filters: Parameters<typeof renderControls>[1] = [], listFiel
 }
 
 async function openField(label: string) {
-  fireEvent.click(await screen.findByRole("button", { name: /^Filter/ }));
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.lists.filter.title}`) }));
   fireEvent.click(await screen.findByRole("option", { name: new RegExp(`^${label}`) }));
 }
 
-const condition = () => screen.getByRole("radiogroup", { name: "Condition" });
+const condition = () => screen.getByRole("radiogroup", { name: copy.lists.filter.condition });
 const choose = (label: string) => fireEvent.click(within(condition()).getByRole("radio", { name: label }));
 const type = (box: HTMLElement, value: string) => fireEvent.change(box, { target: { value } });
 
 test("lists only the fields that filter, built-in and custom, in a popover a screen reader names", async () => {
   renderMenu();
-  fireEvent.click(await screen.findByRole("button", { name: "Filter" }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.lists.filter.title }));
 
-  const popover = await screen.findByRole("dialog", { name: "Filter" });
-  const rows = within(within(popover).getByRole("listbox", { name: "Filter by" })).getAllByRole("option");
-  expect(rows.map((row) => row.textContent)).toEqual(["Kind", "Location", "Headcount", "Founded", "Stage", "Remote"]);
+  const popover = await screen.findByRole("dialog", { name: copy.lists.filter.title });
+  const rows = within(within(popover).getByRole("listbox", { name: copy.lists.filter.filterBy })).getAllByRole("option");
+  expect(rows.map((row) => row.textContent)).toEqual([copy.terms.kind.title.one, copy.terms.location.title.one, "Headcount", "Founded", "Stage", "Remote"]);
 });
 
 test("each kind of field opens its own editor", async () => {
   renderMenu();
   await openField("Headcount");
   expect(within(condition()).getAllByRole("radio")).toHaveLength(4);
-  expect(screen.getByRole("textbox", { name: "Under" })).toBe(document.activeElement);
+  expect(screen.getByRole("textbox", { name: copy.lists.filter.ops.lt })).toBe(document.activeElement);
 
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
   fireEvent.click(await screen.findByRole("option", { name: "Founded" }));
   expect(within(condition()).getAllByRole("radio")).toHaveLength(3);
   expect(document.activeElement?.getAttribute("type")).toBe("date");
 
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
   fireEvent.click(await screen.findByRole("option", { name: "Stage" }));
   expect(within(screen.getByRole("listbox", { name: "Stage" })).getAllByRole("option").map((row) => row.textContent)).toEqual(["Seed", "Series A"]);
 
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
   fireEvent.click(await screen.findByRole("option", { name: "Remote" }));
   expect(within(screen.getByRole("listbox", { name: "Remote" })).getAllByRole("option")).toHaveLength(2);
 });
@@ -55,39 +56,39 @@ test("each kind of field opens its own editor", async () => {
 test("a number applies as it is typed, a comma reads as the decimal mark, and a new condition keeps the value", async () => {
   const list = renderMenu();
   await openField("Headcount");
-  type(screen.getByRole("textbox", { name: "Under" }), "2,5");
+  type(screen.getByRole("textbox", { name: copy.lists.filter.ops.lt }), "2,5");
   expect(list.filters()).toEqual([{ field: ids.headcount, type: "number", op: "lt", value: 2.5 }]);
 
-  choose("Over");
+  choose(copy.lists.filter.ops.gt);
   expect(list.filters()).toEqual([{ field: ids.headcount, type: "number", op: "gt", value: 2.5 }]);
 });
 
 test("a range applies with one end as at least or at most, and with both as between", async () => {
   const list = renderMenu();
   await openField("Headcount");
-  choose("Between");
-  type(screen.getByRole("textbox", { name: "From" }), "10");
+  choose(copy.lists.filter.ops.between);
+  type(screen.getByRole("textbox", { name: copy.lists.filter.from }), "10");
   expect(list.filters()).toEqual([{ field: ids.headcount, type: "number", op: "between", from: 10, to: null }]);
 
-  type(screen.getByRole("textbox", { name: "To" }), "20");
+  type(screen.getByRole("textbox", { name: copy.lists.filter.to }), "20");
   expect(list.filters()).toEqual([{ field: ids.headcount, type: "number", op: "between", from: 10, to: 20 }]);
 
-  type(screen.getByRole("textbox", { name: "From" }), "");
+  type(screen.getByRole("textbox", { name: copy.lists.filter.from }), "");
   expect(list.filters()).toEqual([{ field: ids.headcount, type: "number", op: "between", from: null, to: 20 }]);
-  expect(screen.getByText(/at most 20/)).toBeDefined();
+  expect(screen.getByText(new RegExp(copy.lists.filter.atMost("20")))).toBeDefined();
 });
 
 test("clearing the box takes the filter off, so the list never filters by what the box does not show", async () => {
   const list = renderMenu([{ field: ids.headcount, type: "number", op: "lt", value: 5 }]);
   await openField("Headcount");
-  type(screen.getByRole("textbox", { name: "Under" }), "");
+  type(screen.getByRole("textbox", { name: copy.lists.filter.ops.lt }), "");
   expect(list.filters()).toEqual([]);
 });
 
 test("a box that does not read takes the filter off and, once left, says what is wrong at the box", async () => {
   const list = renderMenu([{ field: ids.headcount, type: "number", op: "lt", value: 5 }]);
   await openField("Headcount");
-  const box = screen.getByRole("textbox", { name: "Under" });
+  const box = screen.getByRole("textbox", { name: copy.lists.filter.ops.lt });
   type(box, "-");
   expect(list.filters()).toEqual([]);
   expect(box.getAttribute("aria-invalid")).toBeNull();
@@ -104,30 +105,30 @@ test("a box that does not read takes the filter off and, once left, says what is
 test("switching to a range carries the value to the end its condition bounds, and back", async () => {
   const list = renderMenu([{ field: ids.headcount, type: "number", op: "lt", value: 5 }]);
   await openField("Headcount");
-  choose("Between");
-  expect(screen.getByRole("textbox", { name: "To" })).toHaveProperty("value", "5");
+  choose(copy.lists.filter.ops.between);
+  expect(screen.getByRole("textbox", { name: copy.lists.filter.to })).toHaveProperty("value", "5");
   expect(list.filters()).toEqual([{ field: ids.headcount, type: "number", op: "between", from: null, to: 5 }]);
 
-  choose("Over");
-  expect(screen.getByRole("textbox", { name: "Over" })).toHaveProperty("value", "5");
+  choose(copy.lists.filter.ops.gt);
+  expect(screen.getByRole("textbox", { name: copy.lists.filter.ops.gt })).toHaveProperty("value", "5");
   expect(list.filters()).toEqual([{ field: ids.headcount, type: "number", op: "gt", value: 5 }]);
 
-  choose("Between");
-  expect(screen.getByRole("textbox", { name: "From" })).toHaveProperty("value", "5");
+  choose(copy.lists.filter.ops.between);
+  expect(screen.getByRole("textbox", { name: copy.lists.filter.from })).toHaveProperty("value", "5");
 });
 
 test("a date applies as a day, and a range with one day is on or after it", async () => {
   const list = renderMenu();
   await openField("Founded");
-  choose("After");
+  choose(copy.lists.filter.ops.after);
   const day = document.activeElement as HTMLElement;
   type(day, "2020-03-01");
   expect(list.filters()).toEqual([{ field: ids.founded, type: "date", op: "after", date: "2020-03-01" }]);
 
-  choose("Between");
-  expect(screen.getByLabelText("From")).toHaveProperty("value", "2020-03-01");
+  choose(copy.lists.filter.ops.between);
+  expect(screen.getByLabelText(copy.lists.filter.from)).toHaveProperty("value", "2020-03-01");
   expect(list.filters()).toEqual([{ field: ids.founded, type: "date", op: "between", from: "2020-03-01", to: null }]);
-  type(screen.getByLabelText("To"), "2021-01-01");
+  type(screen.getByLabelText(copy.lists.filter.to), "2021-01-01");
   expect(list.filters()).toEqual([{ field: ids.founded, type: "date", op: "between", from: "2020-03-01", to: "2021-01-01" }]);
 });
 
@@ -146,9 +147,9 @@ test("a date the list's reader would refuse takes the filter off and is called w
 test("Escape in a field's filter goes back to the fields before it closes the menu", async () => {
   renderMenu();
   await openField("Headcount");
-  fireEvent.keyDown(screen.getByRole("textbox", { name: "Under" }), { key: "Escape" });
-  expect(await screen.findByRole("listbox", { name: "Filter by" })).toBeDefined();
-  expect(screen.getByRole("dialog", { name: "Filter" })).toBeDefined();
+  fireEvent.keyDown(screen.getByRole("textbox", { name: copy.lists.filter.ops.lt }), { key: "Escape" });
+  expect(await screen.findByRole("listbox", { name: copy.lists.filter.filterBy })).toBeDefined();
+  expect(screen.getByRole("dialog", { name: copy.lists.filter.title })).toBeDefined();
 });
 
 test("options are any of, two quick taps both land, and unchecking the last removes the filter", async () => {
@@ -177,17 +178,17 @@ test("an option's name, cut in a narrow menu, shows in full on hover", async () 
 test("a checkbox field filters by checked or not", async () => {
   const list = renderMenu();
   await openField("Remote");
-  fireEvent.click(screen.getByRole("option", { name: "Not checked" }));
+  fireEvent.click(screen.getByRole("option", { name: copy.lists.filter.notChecked }));
   expect(list.filters()).toEqual([{ field: ids.remote, type: "checkbox", checked: false }]);
 });
 
 test("Back returns to the field's row, which shows what its filter keeps", async () => {
   renderMenu();
   await openField("Headcount");
-  type(screen.getByRole("textbox", { name: "Under" }), "50");
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  type(screen.getByRole("textbox", { name: copy.lists.filter.ops.lt }), "50");
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
 
-  const list = await screen.findByRole("listbox", { name: "Filter by" });
+  const list = await screen.findByRole("listbox", { name: copy.lists.filter.filterBy });
   await waitFor(() => expect(document.activeElement).toBe(list));
   const row = within(list).getByRole("option", { name: /^Headcount/ });
   expect(row.getAttribute("aria-selected")).toBe("true");
@@ -198,12 +199,12 @@ test("on a phone Back after a change lands on the list, the field's row active",
   window.innerWidth = 500;
   const list = renderMenu();
   await openField("Remote");
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Back" })));
-  fireEvent.click(screen.getByRole("option", { name: "Checked" }));
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: copy.common.back })));
+  fireEvent.click(screen.getByRole("option", { name: copy.lists.filter.checked }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
 
   expect(list.filters()).toEqual([{ field: ids.remote, type: "checkbox", checked: true }]);
-  const fieldList = await screen.findByRole("listbox", { name: "Filter by" });
+  const fieldList = await screen.findByRole("listbox", { name: copy.lists.filter.filterBy });
   await waitFor(() => expect(document.activeElement).toBe(fieldList));
   expect(within(fieldList).getByRole("option", { name: /^Remote/ }).getAttribute("aria-selected")).toBe("true");
 });
@@ -211,10 +212,10 @@ test("on a phone Back after a change lands on the list, the field's row active",
 test("Remove filter takes the field's filter off and goes back to the fields", async () => {
   const list = renderMenu([{ field: ids.remote, type: "checkbox", checked: true }]);
   await openField("Remote");
-  fireEvent.click(screen.getByRole("button", { name: "Remove filter" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.filter.remove }));
 
   expect(list.filters()).toEqual([]);
-  expect(await screen.findByRole("listbox", { name: "Filter by" })).toBeDefined();
+  expect(await screen.findByRole("listbox", { name: copy.lists.filter.filterBy })).toBeDefined();
 });
 
 test("the button counts the filters, and its name says the count", async () => {
@@ -222,39 +223,39 @@ test("the button counts the filters, and its name says the count", async () => {
     { field: ids.remote, type: "checkbox", checked: true },
     { field: ids.stage, type: "options", ids: [ids.seed] },
   ]);
-  const button = await screen.findByRole("button", { name: "Filter, 2 active" });
-  expect(button.textContent).toBe("Filter2");
+  const button = await screen.findByRole("button", { name: copy.lists.filter.active(copy.lists.filter.title, 2) });
+  expect(button.textContent).toBe(`${copy.lists.filter.title}2`);
 });
 
 test("on a phone the menu is a sheet whose editor raises no keyboard, and its button counts too", async () => {
   window.innerWidth = 400;
   renderMenu([{ field: ids.remote, type: "checkbox", checked: true }]);
-  const button = await screen.findByRole("button", { name: "Filter, 1 active" });
+  const button = await screen.findByRole("button", { name: copy.lists.filter.active(copy.lists.filter.title, 1) });
   expect(button.textContent).toBe("1");
   fireEvent.click(button);
-  const sheet = await screen.findByRole("dialog", { name: "Filter" });
+  const sheet = await screen.findByRole("dialog", { name: copy.lists.filter.title });
   fireEvent.click(within(sheet).getByRole("option", { name: /^Headcount/ }));
 
-  const box = within(sheet).getByRole("textbox", { name: "Under" });
+  const box = within(sheet).getByRole("textbox", { name: copy.lists.filter.ops.lt });
   expect(box).not.toBe(document.activeElement);
-  expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Back" }));
+  expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: copy.common.back }));
   expect(box.getAttribute("inputmode")).toBe("decimal");
 });
 
 test("past seven fields the list gets a search, focused on a desktop and left alone on a phone", async () => {
   renderMenu();
-  fireEvent.click(await screen.findByRole("button", { name: "Filter" }));
-  expect(screen.queryByPlaceholderText("Search fields")).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: copy.lists.filter.title }));
+  expect(screen.queryByPlaceholderText(copy.common.search)).toBeNull();
   cleanup();
 
   renderMenu([], manyFields);
-  fireEvent.click(await screen.findByRole("button", { name: "Filter" }));
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByPlaceholderText("Search fields")));
+  fireEvent.click(await screen.findByRole("button", { name: copy.lists.filter.title }));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByPlaceholderText(copy.common.search)));
   cleanup();
 
   window.innerWidth = 400;
   renderMenu([], manyFields);
-  fireEvent.click(await screen.findByRole("button", { name: "Filter" }));
-  const search = await screen.findByPlaceholderText("Search fields");
+  fireEvent.click(await screen.findByRole("button", { name: copy.lists.filter.title }));
+  const search = await screen.findByPlaceholderText(copy.common.search);
   expect(search).not.toBe(document.activeElement);
 });

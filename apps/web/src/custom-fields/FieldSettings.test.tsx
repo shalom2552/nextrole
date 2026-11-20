@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -24,7 +25,7 @@ const show = async (field: CustomFieldListing, onSetting = vi.fn(async (_setting
       <QueryClientProvider client={client}>
         <TooltipProvider>
           {inSheet ? (
-            <ResponsiveDialog open onOpenChange={() => {}} title="Field">
+            <ResponsiveDialog open onOpenChange={() => {}} title={copy.terms.field.title.one}>
               {settings}
             </ResponsiveDialog>
           ) : (
@@ -45,16 +46,23 @@ const number = (extra = {}) => testCustomField(1, { entityType: "organizations",
 test("a number field's Min saves alone, and empty means none", async () => {
   const onSetting = await show(number());
 
-  const min = screen.getByLabelText("Min");
+  const min = screen.getByLabelText(copy.fields.settings.min);
   fireEvent.change(min, { target: { value: "1" } });
   fireEvent.blur(min);
   await waitFor(() => expect(onSetting).toHaveBeenCalledWith({ min: 1 }));
 });
 
+test("a number field's Min box reads its description", async () => {
+  await show(number());
+
+  const describedBy = screen.getByLabelText(copy.fields.settings.min).getAttribute("aria-describedby") ?? "";
+  expect(describedBy.split(" ").map((id) => document.getElementById(id)?.textContent)).toContain(copy.fields.settingDescriptions.min);
+});
+
 test("a Min the save refuses shows its message at the field", async () => {
   const onSetting = await show(number({ max: 5 }), vi.fn(async () => "Refused."));
 
-  const min = screen.getByLabelText("Min");
+  const min = screen.getByLabelText(copy.fields.settings.min);
   fireEvent.change(min, { target: { value: "9" } });
   fireEvent.blur(min);
 
@@ -65,28 +73,28 @@ test("a Min the save refuses shows its message at the field", async () => {
 test("a date field's Include time switch saves at once", async () => {
   const onSetting = await show(testCustomField(2, { entityType: "contacts", label: "Birthday", kind: "date", time: false }));
 
-  fireEvent.click(screen.getByRole("switch", { name: "Include time" }));
+  fireEvent.click(screen.getByRole("switch", { name: copy.fields.settings.time }));
 
   await waitFor(() => expect(onSetting).toHaveBeenCalledWith({ time: true }));
 });
 
-test("a select field's Allow multiple switch and list save at once, and the list never offers the Palette", async () => {
+test("a List field's Allow Multiple switch and list save at once, and the list never offers the Palette", async () => {
   const onSetting = await show(testCustomField(3, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false }));
 
-  fireEvent.click(screen.getByRole("switch", { name: "Allow multiple" }));
+  fireEvent.click(screen.getByRole("switch", { name: copy.fields.settings.several }));
   await waitFor(() => expect(onSetting).toHaveBeenCalledWith({ several: true }));
 
-  fireEvent.click(screen.getByRole("combobox", { name: "List" }));
-  expect((await screen.findAllByRole("option")).map((option) => option.textContent)).not.toContain("Palette");
-  fireEvent.click(await screen.findByRole("option", { name: "Roles" }));
+  fireEvent.click(screen.getByRole("combobox", { name: copy.fields.settings.list }));
+  expect((await screen.findAllByRole("option")).map((option) => option.textContent)).not.toContain(copy.terms.palette.title);
+  fireEvent.click(await screen.findByRole("option", { name: copy.terms.role.title.many }));
   await waitFor(() => expect(onSetting).toHaveBeenCalledWith({ list: "roles" }));
 });
 
 test("the List picker starts with a New list row that names the list after the field", async () => {
   const onSetting = await show(testCustomField(3, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false }));
 
-  fireEvent.click(screen.getByRole("combobox", { name: "List" }));
-  fireEvent.click(await screen.findByRole("option", { name: "New list" }));
+  fireEvent.click(screen.getByRole("combobox", { name: copy.fields.settings.list }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.fields.list.newTitle }));
 
   await waitFor(() => expect(onSetting).toHaveBeenCalledWith({ list: { new: "Work mode" } }));
 });
@@ -100,11 +108,11 @@ test("on a phone in a sheet the List picker opens as the sheet's next view, as e
     await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-    fireEvent.click(screen.getByRole("combobox", { name: "List" }));
+    fireEvent.click(screen.getByRole("combobox", { name: copy.fields.settings.list }));
 
-    const view = await screen.findByRole("dialog", { name: "List" });
-    expect(within(view).getByRole("button", { name: "Back" })).toBeDefined();
-    expect(within(view).getByRole("option", { name: "New list" })).toBeDefined();
+    const view = await screen.findByRole("dialog", { name: copy.fields.settings.list });
+    expect(within(view).getByRole("button", { name: copy.common.back })).toBeDefined();
+    expect(within(view).getByRole("option", { name: copy.fields.list.newTitle })).toBeDefined();
   } finally {
     window.innerWidth = width;
   }
@@ -114,5 +122,5 @@ test("a text field has no settings", async () => {
   await show(testCustomField(0, { entityType: "organizations", label: "Salary range", kind: "text" }));
 
   expect(screen.queryByRole("switch")).toBeNull();
-  expect(screen.queryByLabelText("Min")).toBeNull();
+  expect(screen.queryByLabelText(copy.fields.settings.min)).toBeNull();
 });

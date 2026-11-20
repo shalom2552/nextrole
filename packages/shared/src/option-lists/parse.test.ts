@@ -1,14 +1,15 @@
 import { expect, test } from "vitest";
+import { copy } from "../copy/index.js";
 import { defineSettings } from "../settings/settings.js";
 import { defineOptionList, initialOption, type Option, optionGroups } from "./definition.js";
-import { countText, extrasDefaults, nextColor, optionNameTaken, optionUsersText, parseOptionListSave, parseOptionName, usageText } from "./parse.js";
+import { extrasDefaults, nextColor, optionNameTaken, parseOptionListSave, parseOptionName } from "./parse.js";
 import { stagesList } from "./registry.js";
 
 const stages = defineOptionList({
   slug: "stages",
   title: "Stages",
   hint: "",
-  labels: { singular: "Stage", plural: "Stages" },
+  labels: { title: { one: "Stage", many: "Stages" }, sentence: { one: "stage", many: "stages" } },
   color: "palette",
   extras: defineSettings({
     category: {
@@ -27,10 +28,12 @@ const palette = defineOptionList({
   slug: "palette",
   title: "Palette",
   hint: "",
-  labels: { singular: "Color", plural: "Colors" },
+  labels: { title: { one: "Color", many: "Colors" }, sentence: { one: "color", many: "colors" } },
   color: "own",
   extras: {},
 });
+
+const optionLabel = (list: { labels: typeof stages.labels }, name: string) => copy.optionLists.errors.optionLabel(list.labels, name);
 
 const red = "0190a1b2-0000-7000-8000-000000000001";
 const blue = "0190a1b2-0000-7000-8000-000000000002";
@@ -67,7 +70,7 @@ test("Palette colors are hex values, stored lowercase", () => {
   for (const color of ["red", "#fff", "#12345g", red]) {
     expect(parseOptionListSave(palette, { options: [{ name: "Red", color, extras: {} }], deleted: [], replacements: {} })).toEqual({
       ok: false,
-      message: expect.stringMatching(/“Red”.*#3b82f6/),
+      message: copy.optionLists.errors.hexColor(optionLabel(palette, "Red")),
     });
   }
 });
@@ -75,25 +78,25 @@ test("Palette colors are hex values, stored lowercase", () => {
 test("a list option's color must be a Palette color id", () => {
   expect(
     parseOptionListSave(stages, { options: [{ name: "Applied", color: "#ef4444", extras: { category: "open" } }], deleted: [], replacements: {} }),
-  ).toEqual({ ok: false, message: expect.stringMatching(/“Applied”.*Palette/) });
+  ).toEqual({ ok: false, message: copy.optionLists.errors.paletteColor(optionLabel(stages, "Applied")) });
 });
 
 test("names must be present, short and unique ignoring case", () => {
   const save = (names: string[]) =>
     parseOptionListSave(palette, { options: names.map((name) => ({ name, color: "#ef4444", extras: {} })), deleted: [], replacements: {} });
 
-  expect(save(["  "])).toEqual({ ok: false, message: "Every color needs a name." });
-  expect(save(["x".repeat(81)])).toEqual({ ok: false, message: "Color names can be at most 80 characters." });
-  expect(save(["Red", "red "])).toEqual({ ok: false, message: expect.stringContaining("“red”") });
+  expect(save(["  "])).toEqual({ ok: false, message: copy.optionLists.errors.nameRequired(palette.labels) });
+  expect(save(["x".repeat(81)])).toEqual({ ok: false, message: copy.server.tooLongError(copy.optionLists.errors.namesLabel(palette.labels), 80) });
+  expect(save(["Red", "red "])).toEqual({ ok: false, message: copy.optionLists.errors.duplicateName(palette.labels, "red") });
 });
 
 test("extras must be exactly the list's extras, each valid", () => {
   const save = (extras: unknown) =>
     parseOptionListSave(stages, { options: [{ name: "Applied", color: red, extras }], deleted: [], replacements: {} });
 
-  expect(save({ category: "won" })).toEqual({ ok: false, message: expect.stringMatching(/“Applied”.*Category/) });
-  expect(save({})).toEqual({ ok: false, message: expect.stringMatching(/“Applied”.*Category/) });
-  expect(save({ category: "open", colorful: true })).toEqual({ ok: false, message: expect.stringMatching(/“Applied”.*colorful/) });
+  expect(save({ category: "won" })).toEqual({ ok: false, message: copy.optionLists.errors.extra(optionLabel(stages, "Applied"), copy.app.settings.mustBeOneOfChoices("Category")) });
+  expect(save({})).toEqual({ ok: false, message: copy.optionLists.errors.extra(optionLabel(stages, "Applied"), copy.app.settings.mustBeOneOfChoices("Category")) });
+  expect(save({ category: "open", colorful: true })).toEqual({ ok: false, message: copy.optionLists.errors.unknownExtra(optionLabel(stages, "Applied"), "colorful") });
 });
 
 test("ids are uuids and appear once", () => {
@@ -101,14 +104,14 @@ test("ids are uuids and appear once", () => {
 
   expect(parseOptionListSave(stages, { options: [option("1")], deleted: [], replacements: {} })).toEqual({
     ok: false,
-    message: "The list has an option with an invalid id.",
+    message: copy.optionLists.errors.invalidId,
   });
   expect(
     parseOptionListSave(stages, {
       options: [option(applied), { ...option(applied), name: "Other" }],
       deleted: [], replacements: {},
     }),
-  ).toEqual({ ok: false, message: "The list has the same option twice." });
+  ).toEqual({ ok: false, message: copy.optionLists.errors.sameOptionTwice });
 });
 
 test("deleted options are named, and only they can be replaced, by an option that stays", () => {
@@ -120,13 +123,13 @@ test("deleted options are named, and only they can be replaced, by an option tha
     ok: true,
     value: { options, deleted: [ghosted], replacements: { [ghosted]: applied } },
   });
-  expect(save([applied], {})).toEqual({ ok: false, message: "An option can't both stay and be deleted." });
-  expect(save([], { [ghosted]: applied })).toEqual({ ok: false, message: "Only a deleted option can be replaced." });
+  expect(save([applied], {})).toEqual({ ok: false, message: copy.optionLists.errors.keptAndDeleted });
+  expect(save([], { [ghosted]: applied })).toEqual({ ok: false, message: copy.optionLists.errors.replacedNotDeleted });
   expect(save([ghosted], { [ghosted]: wishlist })).toEqual({
     ok: false,
-    message: "A replacement must be an option that stays.",
+    message: copy.optionLists.errors.replacementNotKept,
   });
-  expect(save(["1"], {})).toEqual({ ok: false, message: "The list has an option with an invalid id." });
+  expect(save(["1"], {})).toEqual({ ok: false, message: copy.optionLists.errors.invalidId });
 });
 
 test("a save that is not a list of options is rejected", () => {
@@ -137,8 +140,8 @@ test("a save that is not a list of options is rejected", () => {
 
 test("a quick-add takes a trimmed name", () => {
   expect(parseOptionName(stages, { name: " Screening " })).toEqual({ ok: true, value: "Screening" });
-  expect(parseOptionName(stages, { name: "" })).toEqual({ ok: false, message: "Every stage needs a name." });
-  expect(parseOptionName(stages, "Screening")).toEqual({ ok: false, message: "Every stage needs a name." });
+  expect(parseOptionName(stages, { name: "" })).toEqual({ ok: false, message: copy.optionLists.errors.nameRequired(stages.labels) });
+  expect(parseOptionName(stages, "Screening")).toEqual({ ok: false, message: copy.optionLists.errors.nameRequired(stages.labels) });
 });
 
 test("a quick-add refuses a name the list has, whatever its case", () => {
@@ -148,9 +151,9 @@ test("a quick-add refuses a name the list has, whatever its case", () => {
 });
 
 test("the taken-name refusal names the option with a or an", () => {
-  const offices = { ...stages, labels: { singular: "Office", plural: "Offices" } };
-  expect(optionNameTaken(stages, "applied")).toMatch(/^A stage .*applied/);
-  expect(optionNameTaken(offices, "Paris")).toMatch(/^An office .*Paris/);
+  const offices = { ...stages, labels: { title: { one: "Office", many: "Offices" }, sentence: { one: "office", many: "offices" } } };
+  expect(optionNameTaken(stages, "applied")).toBe(copy.optionLists.errors.nameTaken(stages.labels, "applied"));
+  expect(optionNameTaken(offices, "Paris")).toBe(copy.optionLists.errors.nameTaken(offices.labels, "Paris"));
 });
 
 test("new options take Palette colors in turn", () => {
@@ -165,23 +168,6 @@ test("a new option's extras start at their defaults", () => {
   expect(extrasDefaults(palette)).toEqual({});
 });
 
-test("usage is told in records", () => {
-  expect(usageText(1)).toBe("1 record");
-  expect(usageText(3)).toBe("3 records");
-});
-
-test("an option's users name records and links apart, as a list like Roles has both", () => {
-  expect(optionUsersText({ records: 2, links: 1 })).toBe("2 records and 1 link");
-  expect(optionUsersText({ records: 0, links: 3 })).toBe("3 links");
-  expect(optionUsersText({ records: 1, links: 0 })).toBe("1 record");
-});
-
-test("a count takes the word its number needs, in lower case", () => {
-  const labels = { singular: "Application", plural: "Applications" };
-  expect(countText(1, labels)).toBe("1 application");
-  expect(countText(0, labels)).toBe("0 applications");
-});
-
 test("a NUL in an option name is dropped", () => {
   expect(parseOptionName(stages, { name: `Ap${String.fromCharCode(0)}plied` })).toEqual({ ok: true, value: "Applied" });
 });
@@ -189,10 +175,10 @@ test("a NUL in an option name is dropped", () => {
 test("the Stages list takes its category choices from the fixed Stage categories", () => {
   const { category } = stagesList.extras;
   expect(category).toMatchObject({ kind: "select", options: [
-      { value: "open", label: "Open" },
-      { value: "active", label: "Active" },
-      { value: "won", label: "Won" },
-      { value: "lost", label: "Lost" },
+      { value: "open", label: copy.optionLists.fixed.stageCategories.open },
+      { value: "active", label: copy.optionLists.fixed.stageCategories.active },
+      { value: "won", label: copy.optionLists.fixed.stageCategories.won },
+      { value: "lost", label: copy.optionLists.fixed.stageCategories.lost },
     ], default: "active" });
   expect(extrasDefaults(stagesList)).toEqual({ category: "active" });
 });
@@ -218,10 +204,10 @@ test("the Stages list keeps at least one open stage", () => {
   expect(save([stage("Applied", "active", applied), stage("Wishlist", "open", wishlist)])).toMatchObject({ ok: true });
   expect(save([stage("Applied", "active", applied), stage("Wishlist", "won", wishlist)])).toEqual({
     ok: false,
-    message: "Keep at least one open stage.",
+    message: copy.optionLists.stages.rule,
   });
-  expect(save([stage("Applied", "active", applied)], [wishlist])).toEqual({ ok: false, message: "Keep at least one open stage." });
-  expect(save([], [applied, wishlist])).toEqual({ ok: false, message: "Keep at least one open stage." });
+  expect(save([stage("Applied", "active", applied)], [wishlist])).toEqual({ ok: false, message: copy.optionLists.stages.rule });
+  expect(save([], [applied, wishlist])).toEqual({ ok: false, message: copy.optionLists.stages.rule });
 });
 
 test("a list with no rule takes any options", () => {
@@ -243,10 +229,10 @@ test("the Stage picker groups stages by category, in category order, each by pos
   expect(
     optionGroups(stagesList, options)?.map((group) => ({ value: group.value, label: group.label, names: group.options.map((one) => one.name) })),
   ).toEqual([
-    { value: "open", label: "Open", names: ["Wishlist", "Saved"] },
-    { value: "active", label: "Active", names: ["Applied"] },
-    { value: "won", label: "Won", names: [] },
-    { value: "lost", label: "Lost", names: [] },
+    { value: "open", label: copy.optionLists.fixed.stageCategories.open, names: ["Wishlist", "Saved"] },
+    { value: "active", label: copy.optionLists.fixed.stageCategories.active, names: ["Applied"] },
+    { value: "won", label: copy.optionLists.fixed.stageCategories.won, names: [] },
+    { value: "lost", label: copy.optionLists.fixed.stageCategories.lost, names: [] },
   ]);
   expect(optionGroups(palette, options)).toBeNull();
 });

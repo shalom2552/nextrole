@@ -1,4 +1,4 @@
-import { maxListTitleLength, parseListTitle } from "@nextrole/shared";
+import { copy, maxListTitleLength, parseListTitle } from "@nextrole/shared";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LineInput } from "../components/LineInput";
@@ -7,8 +7,10 @@ import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from 
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
 import { useCreateList } from "./api";
-import { errorMessage } from "../api/client";
+import { ApiError, failureMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
+
+const text = copy.optionLists.newList;
 
 interface NewListDialogProps {
   open: boolean;
@@ -19,7 +21,7 @@ interface NewListDialogProps {
 
 export function NewListDialog({ open, onClose, onCreated, initialName }: NewListDialogProps) {
   return (
-    <ResponsiveDialog open={open} onOpenChange={(next) => !next && onClose()} title="New list">
+    <ResponsiveDialog open={open} onOpenChange={(next) => !next && onClose()} title={text.title} description={text.description}>
       <NewListView onCreated={onCreated} initialName={initialName} />
     </ResponsiveDialog>
   );
@@ -43,7 +45,8 @@ function NewListView({ onCreated, initialName = "" }: Pick<NewListDialogProps, "
       view.close();
       onCreated(data.id);
     } catch (failure) {
-      setError(errorMessage(failure, "Couldn't create list."));
+      // A taken name is the name's own error; anything else says the add failed, then why.
+      setError(failure instanceof ApiError && failure.status === 409 ? failure.message : failureMessage(failure, text.error));
     }
   }
 
@@ -52,10 +55,10 @@ function NewListView({ onCreated, initialName = "" }: Pick<NewListDialogProps, "
       footer={
         <>
           <Button type="button" variant="outline" onClick={view.close}>
-            Cancel
+            {copy.common.cancel}
           </Button>
           <Button type="submit" form={formId} disabled={create.isPending}>
-            {create.isPending ? "Creating…" : "Create list"}
+            {create.isPending ? text.creating : text.createButton}
           </Button>
         </>
       }
@@ -69,7 +72,7 @@ function NewListView({ onCreated, initialName = "" }: Pick<NewListDialogProps, "
         }}
       >
         <RowGroup>
-          <SettingRow label="Name" htmlFor={nameId} grow>
+          <SettingRow label={copy.optionLists.name} htmlFor={nameId} grow>
             <LineInput
               id={nameId}
               {...nativeInput.text}

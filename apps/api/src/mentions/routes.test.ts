@@ -1,4 +1,4 @@
-import type { CustomFieldDefinition, EntityRecord, MentionedBy } from "@nextrole/shared";
+import { type CustomFieldDefinition, copy, type EntityRecord, type MentionedBy } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, mentions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -77,16 +77,16 @@ test("a record a relation field names lists the record holding it with the field
   const application = await create("applications", {
     organization: acme.id,
     role: await optionNamed(testApp, "roles", "Engineer"),
-    [field("Referred by")]: dana.id,
+    [field(copy.starter.fields.referrer)]: dana.id,
     [field("Agency")]: harbor.id,
     notes: notes(harbor),
   });
   const row = { type: "applications", id: application.id, title: "Acme", subtitle: "Engineer" };
 
-  expect(await mentionedBy(dana.id)).toEqual([{ ...row, via: ["Referred by"] }]);
+  expect(await mentionedBy(dana.id)).toEqual([{ ...row, via: [copy.starter.fields.referrer] }]);
   expect(await mentionedBy(harbor.id)).toEqual([{ ...row, via: ["Agency"] }]);
 
-  await request("PATCH", `/api/entities/applications/${application.id}`, { [field("Referred by")]: null });
+  await request("PATCH", `/api/entities/applications/${application.id}`, { [field(copy.starter.fields.referrer)]: null });
   expect(await mentionedBy(dana.id)).toEqual([]);
 });
 

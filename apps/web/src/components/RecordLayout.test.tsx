@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { render, screen, within } from "@testing-library/react";
 import { Building2 } from "lucide-react";
@@ -64,13 +65,13 @@ test("Details is a region named by its small label, with a link to the type's fi
   const section = await screen.findByRole("region", { name: "Details" });
   expect(within(section).getByRole("heading", { name: "Details" })).toBeDefined();
   expect(within(section).getByRole("textbox", { name: "LinkedIn page" })).toBeDefined();
-  expect(within(section).getByRole("link", { name: "Fields" }).getAttribute("href")).toBe("/fields/things");
+  expect(within(section).getByRole("link", { name: copy.terms.field.title.many }).getAttribute("href")).toBe("/fields/things");
 });
 
 test("Details with no fields says so", () => {
   render(<RecordProperties title="Details">{[]}</RecordProperties>);
 
-  expect(within(screen.getByRole("region", { name: "Details" })).getByText("No fields yet.")).toBeDefined();
+  expect(within(screen.getByRole("region", { name: "Details" })).getByText(copy.common.components.record.noFields)).toBeDefined();
 });
 
 test("a panel section is a region named by its title, with its control beside it", () => {

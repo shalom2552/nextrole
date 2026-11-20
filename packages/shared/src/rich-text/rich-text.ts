@@ -1,3 +1,4 @@
+import { copy } from "../copy/index.js";
 import { getSchema, getTextSerializersFromSchema, isNodeEmpty, type JSONContent } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { isAllowedUri } from "@tiptap/extension-link";
@@ -97,7 +98,7 @@ function plainText(doc: ProseMirrorNode): string {
 export function parseRichText(label: string, input: unknown): ParseResult<RichText | null> {
   if (input === null) return ok(null);
   const node = documentNode(input);
-  if (!node) return fail(`${label} must be a rich-text document.`);
+  if (!node) return fail(copy.server.richTextError(label));
   if (isNodeEmpty(node)) return ok(null);
   return ok({ doc: node.toJSON(), text: plainText(node) });
 }

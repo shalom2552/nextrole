@@ -1,8 +1,7 @@
-import { type EntityType, entityTypeOf, namedByText, type RelatedRecord } from "@nextrole/shared";
+import { copy, type EntityType, entityTypeOf, namedByText, type RelatedRecord } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { ExternalLinkIcon, XIcon } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { AddButton } from "../../components/AddButton";
 import { IconButton } from "../../components/IconButton";
 import { PickerTrigger } from "../../components/picker/PickerTrigger";
@@ -20,7 +19,7 @@ const targetOf = (slug: string) => entityTypeOf(slug) as EntityType;
 
 export const RelationControl: FieldControl<"relation"> = ({ id, field, value, related, placeholder, describedBy, required, recordId, onChange }) => {
   const target = targetOf(field.target);
-  // A record never points at itself (Referred by on its own person); ids are unique across types, so any record's goes.
+  // A record never points at itself (Referred By on its own person); ids are unique across types, so any record's goes.
   const self = recordId ? [recordId] : [];
   const create = useCreateEntity(target);
   const toRelated = useRelatedRecord();
@@ -45,7 +44,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
       const { data } = await create.mutateAsync({ [target.titleField]: title });
       take(toRelated(target, data));
     } catch (error) {
-      showErrorToast(error, `Couldn't create the ${target.labels.singular.toLowerCase()}.`);
+      showErrorToast(error, copy.records.relation.createError(title));
     }
   }
   const onCreate = namedByText(target) ? (title: string) => void createNamed(title) : undefined;
@@ -69,12 +68,12 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
               aria-label={field.label}
               aria-describedby={describedBy}
               text={name}
-              placeholder={placeholder ?? `Set ${field.label.toLowerCase()}`}
+              placeholder={placeholder ?? copy.common.none}
               loading={current !== undefined && name === ""}
             />
           }
         />
-        {current && <IconButton label={`Open ${name}`} tooltip="Open" icon={ExternalLinkIcon} to={recordPath(target, current)} />}
+        {current && <IconButton label={copy.records.relation.open(name)} tooltip={copy.common.open} icon={ExternalLinkIcon} to={recordPath(target, current)} />}
       </div>
     );
   }
@@ -92,16 +91,15 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
             <span className="truncate">{nameOf(recordId)}</span>
           </Link>
           {/* As tall as the chip, so the tap meant for the name never lands on it, and no wider. */}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="size-chip shrink-0 text-option-ink"
-            aria-label={`Remove ${nameOf(recordId)}`}
+          <IconButton
+            label={copy.records.relation.remove(nameOf(recordId))}
+            tooltip={copy.common.remove}
+            icon={XIcon}
+            tone="default"
+            className="size-chip text-option-ink"
             data-hit-area="none"
             onClick={() => onChange(ids.filter((other) => other !== recordId))}
-          >
-            <XIcon />
-          </Button>
+          />
         </span>
       ))}
       <RelationPicker

@@ -1,4 +1,4 @@
-import { type Option, organizationKindsList } from "@nextrole/shared";
+import { copy, type Option, organizationKindsList } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { UsersIcon } from "lucide-react";
@@ -137,7 +137,7 @@ test("a cut value shows in full on hover; one that fits gets no tooltip", async 
 test("loading on a desktop keeps the column headers over placeholder rows", async () => {
   renderTable({ groups: { data: undefined, error: null, isFetching: true, refetch: onRetry } });
 
-  expect(await screen.findByRole("status", { name: "Loading" })).toBeDefined();
+  expect(await screen.findByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
   expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Name", "City", "Role", "Team"]);
 });
 
@@ -229,7 +229,7 @@ test("below md a click anywhere on a row opens it", async () => {
 test("loading shows a placeholder and no rows", async () => {
   renderTable({ groups: { data: undefined, error: null, isFetching: true, refetch: onRetry } });
 
-  expect(await screen.findByRole("status", { name: "Loading" })).toBeDefined();
+  expect(await screen.findByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
   expect(screen.queryByText("No people yet")).toBeNull();
 });
 
@@ -238,7 +238,7 @@ test("an error names what failed, keeps the server text as detail and retries", 
 
   expect(await screen.findByText("Couldn't load people")).toBeDefined();
   expect(screen.getByText("The server is down.")).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.retry }));
   expect(onRetry).toHaveBeenCalledTimes(1);
   expect(screen.queryByText("No people yet")).toBeNull();
 });
@@ -393,21 +393,21 @@ const box = (name: string) => screen.getByRole("checkbox", { name });
 test("each row's box is named after its record, and Select all picks every row, reading as mixed when some are picked", async () => {
   renderTable({}, { selectable: true });
 
-  const all = await screen.findByRole("checkbox", { name: "Select all" });
+  const all = await screen.findByRole("checkbox", { name: copy.common.components.selectAll });
   expect(within(screen.getAllByRole("row")[0] as HTMLElement).getByRole("checkbox")).toBe(all);
   expect(screen.getByRole("columnheader", { name: "Name" })).toBeDefined();
   expect(all.getAttribute("aria-checked")).toBe("false");
-  fireEvent.click(box("Select Ada"));
-  expect(box("Select Ada").getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(box(copy.common.components.selectRow("Ada")));
+  expect(box(copy.common.components.selectRow("Ada")).getAttribute("aria-checked")).toBe("true");
   expect(all.getAttribute("aria-checked")).toBe("mixed");
   expect(screen.getAllByRole("row")[1]?.getAttribute("data-state")).toBe("selected");
 
   fireEvent.click(all);
-  expect(box("Select Grace").getAttribute("aria-checked")).toBe("true");
+  expect(box(copy.common.components.selectRow("Grace")).getAttribute("aria-checked")).toBe("true");
   expect(all.getAttribute("aria-checked")).toBe("true");
   fireEvent.click(all);
-  expect(box("Select Ada").getAttribute("aria-checked")).toBe("false");
-  expect(box("Select Grace").getAttribute("aria-checked")).toBe("false");
+  expect(box(copy.common.components.selectRow("Ada")).getAttribute("aria-checked")).toBe("false");
+  expect(box(copy.common.components.selectRow("Grace")).getAttribute("aria-checked")).toBe("false");
 });
 
 const follows = (from: Element, to: Element) => (from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
@@ -420,21 +420,21 @@ test.each([
   renderTable({ bar: <button type="button">Act</button> }, { selectable: true });
 
   const act = await screen.findByRole("button", { name: "Act" });
-  const first = box("Select Ada");
+  const first = box(copy.common.components.selectRow("Ada"));
   expect(follows(act, first)).toBe(true);
-  const all = screen.queryByRole("checkbox", { name: "Select all" });
+  const all = screen.queryByRole("checkbox", { name: copy.common.components.selectAll });
   if (!width) expect(all && follows(all, act)).toBe(true);
 });
 
 test("a box click picks its row and does not open it; Shift picks the rows between", async () => {
   const router = renderTable({}, { selectable: true });
 
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Select Grace" }));
-  fireEvent.click(box("Select Grace"));
-  fireEvent.click(box("Select Ada"), { shiftKey: true });
+  fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectRow("Grace") }));
+  fireEvent.click(box(copy.common.components.selectRow("Grace")));
+  fireEvent.click(box(copy.common.components.selectRow("Ada")), { shiftKey: true });
 
-  expect(box("Select Grace").getAttribute("aria-checked")).toBe("true");
-  expect(box("Select Ada").getAttribute("aria-checked")).toBe("true");
+  expect(box(copy.common.components.selectRow("Grace")).getAttribute("aria-checked")).toBe("true");
+  expect(box(copy.common.components.selectRow("Ada")).getAttribute("aria-checked")).toBe("true");
   expect(router.state.location.pathname).toBe("/");
 });
 
@@ -442,15 +442,15 @@ test("on a phone a row has its box, and once something is picked a tap on a row 
   window.innerWidth = 400;
   const router = renderTable({}, { selectable: true });
 
-  expect(screen.queryByRole("checkbox", { name: "Select all" })).toBeNull();
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Select Ada" }));
+  expect(screen.queryByRole("checkbox", { name: copy.common.components.selectAll })).toBeNull();
+  fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectRow("Ada") }));
   expect(router.state.location.pathname).toBe("/");
 
   fireEvent.click(screen.getByText("Admiral"));
   fireEvent.click(screen.getByRole("link", { name: "Grace" }));
-  expect(box("Select Grace").getAttribute("aria-checked")).toBe("false");
+  expect(box(copy.common.components.selectRow("Grace")).getAttribute("aria-checked")).toBe("false");
   fireEvent.click(screen.getByRole("link", { name: "Grace" }));
-  expect(box("Select Grace").getAttribute("aria-checked")).toBe("true");
+  expect(box(copy.common.components.selectRow("Grace")).getAttribute("aria-checked")).toBe("true");
   expect(router.state.location.pathname).toBe("/");
 });
 
@@ -626,9 +626,9 @@ test("below md a long list draws only the rows near the screen, each saying its 
 test("Select all and a Shift range pick rows that are not drawn; the focused row stays drawn while scrolled away", async () => {
   renderCrowd();
 
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Select all" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectAll }));
   expect(picked()).toBe(1000);
-  fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: copy.common.components.selectAll }));
   expect(picked()).toBe(0);
 
   const first = box("Select Person 0");

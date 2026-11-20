@@ -1,4 +1,4 @@
-import { type EntityType, entityTitle } from "@nextrole/shared";
+import { type EntityType, entityTitle, copy } from "@nextrole/shared";
 import { type ReactElement, useState } from "react";
 import { loadFailure } from "../api/query-client";
 import { type RecordHit, useRecordSearch } from "../search/api";
@@ -86,12 +86,12 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
         onValueChange={setSearch}
         name={inputName(types.map((type) => type.slug).join("-"), "search")}
         label={label}
-        placeholder={createType ? `Search or create ${createType.labels.singular.toLowerCase()}` : "Search"}
+        placeholder={createType ? copy.common.components.relationPicker.searchOrCreate : copy.common.search}
       />
-      {failure && <PickerError error={failure} fallback="Couldn't search." />}
+      {failure && <PickerError error={failure} fallback={copy.common.components.relationPicker.searchError} />}
       <PickerList label={label} touch={touch}>
         {!canCreate && found.current && <PickerEmpty />}
-        {hits.length === 0 && !found.current && !failure && <PickerLoading label="Searching…" />}
+        {hits.length === 0 && !found.current && !failure && <PickerLoading label={copy.common.components.relationPicker.searching} />}
         {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}
         {none && <PickerNoneItem touch={touch} checked={current === undefined} onSelect={clear} />}
         {hits.map((hit) => (
@@ -115,7 +115,7 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
             }}
           />
         )}
-        {canCreate && createType && <PickerCreateItem label={`Create ${createType.labels.singular.toLowerCase()} “${typed}”`} touch={touch} onSelect={create} />}
+        {canCreate && createType && <PickerCreateItem label={copy.common.components.relationPicker.create(createType.labels.title.one, typed)} touch={touch} onSelect={create} />}
       </PickerList>
     </PickerCommand>
   );

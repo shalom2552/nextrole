@@ -1,15 +1,17 @@
+import { records } from "../copy/records.js";
+import { terms } from "../copy/terms.js";
 import { defineEntityType } from "../entity-types.js";
 
 export const contactType = defineEntityType({
   slug: "contacts",
-  labels: { singular: "Contact", plural: "Contacts" },
+  labels: terms.contact,
   titleField: "name",
   fields: [
-    { key: "name", label: "Name", kind: "text" },
-    { key: "kind", label: "Kind", kind: "singleOption", list: "contact-kinds" },
-    { key: "email", label: "Email", kind: "email" },
-    { key: "phone", label: "Phone", kind: "phone" },
-    { key: "notes", label: "About", kind: "richText", placeholder: "Add a note" },
+    { key: "name", label: records.fields.name, kind: "text" },
+    { key: "kind", label: terms.kind.title.one, kind: "singleOption", list: "contact-kinds" },
+    { key: "email", label: records.fields.email, kind: "email" },
+    { key: "phone", label: records.fields.phone, kind: "phone" },
+    { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["name", "email", "phone", "notes"],
   recordPage: { facts: ["kind"], notes: "notes" },

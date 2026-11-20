@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { copy } from "../copy/index.js";
 import { type ConvertContext, convertValue, isTimeZone, seedOptionNames, valueText } from "./convert.js";
 import type { CustomFieldSettings } from "./custom-fields.js";
 
@@ -36,6 +37,11 @@ const context = (from: CustomFieldSettings, to: CustomFieldSettings): ConvertCon
   timeZone: "Asia/Jerusalem",
 });
 
+const yes = copy.fields.yes;
+const { year, month } = copy.optionLists.fixed.salaryPeriods;
+const perYear = year.toLowerCase();
+const perMonth = month.toLowerCase();
+
 const kept = (value: unknown) => ({ value, lost: null });
 const lostAll = (shown: string) => ({ value: null, lost: shown });
 
@@ -67,12 +73,12 @@ test.each([
   ["local text to date and time", "2026-03-04 10:30", text, dateTime, kept("2026-03-04T08:30:00.000Z")],
   ["date and time stays as is", "2026-03-04T08:30:15.000Z", dateTime, dateTime, kept("2026-03-04T08:30:15.000Z")],
   ["date to number", "2026-03-04", date, number, lostAll("2026-03-04")],
-  ["checkbox to text", true, checkbox, text, kept("Yes")],
+  ["checkbox to text", true, checkbox, text, kept(yes)],
   ["text yes to checkbox", "YES", text, checkbox, kept(true)],
   ["text no to checkbox is empty", "no", text, checkbox, kept(null)],
   ["text to checkbox otherwise", "maybe", text, checkbox, lostAll("maybe")],
   ["number 1 to checkbox", 1, number, checkbox, kept(true)],
-  ["checkbox to number", true, checkbox, number, lostAll("Yes")],
+  ["checkbox to number", true, checkbox, number, lostAll(yes)],
   ["text to single by name, any case", "remote", text, single, kept(remote.id)],
   ["text to single with no match", "Office", text, single, lostAll("Office")],
   ["text to several splits on commas", "hybrid, Remote, Mars", text, several, { value: [hybrid.id, remote.id], lost: "Mars" }],
@@ -96,10 +102,10 @@ test.each([
   ["number to salary is per year", 165000, number, salary, kept({ amount: 165000, period: "year" })],
   ["negative number to salary", -5, number, salary, lostAll("-5")],
   ["yearly salary to number keeps the amount", { amount: 165000, period: "year" }, salary, number, kept(165000)],
-  ["monthly salary to number keeps the amount and reports the period lost", { amount: 7000, period: "month" }, salary, number, { value: 7000, lost: "per month" }],
-  ["salary to number out of range", { amount: 9, period: "year" }, salary, oneToFive, lostAll("9 per year")],
-  ["salary to text reads as the cell does", { amount: 165000, period: "year" }, salary, text, kept("165,000 per year")],
-  ["salary to date", { amount: 1, period: "year" }, salary, date, lostAll("1 per year")],
+  ["monthly salary to number keeps the amount and reports the period lost", { amount: 7000, period: "month" }, salary, number, { value: 7000, lost: perMonth }],
+  ["salary to number out of range", { amount: 9, period: "year" }, salary, oneToFive, lostAll(`9 ${perYear}`)],
+  ["salary to text reads as the cell does", { amount: 165000, period: "year" }, salary, text, kept(`${(165000).toLocaleString()} ${perYear}`)],
+  ["salary to date", { amount: 1, period: "year" }, salary, date, lostAll(`1 ${perYear}`)],
   ["text to salary", "165000", text, salary, lostAll("165000")],
   ["salary stays as is", { amount: 7000, period: "month" }, salary, salary, kept({ amount: 7000, period: "month" })],
   ["an empty value stays empty", null, text, number, kept(null)],
@@ -107,9 +113,9 @@ test.each([
   expect(convertValue(value, from, to, context(from, to))).toEqual(expected);
 });
 
-test("valueText reads options by name and a checked box as Yes", () => {
+test("valueText reads options by name and a checked box as its yes word", () => {
   expect(valueText([hybrid.id, remote.id], several, locations, "UTC")).toBe("Remote, Hybrid");
-  expect(valueText(true, checkbox, [], "UTC")).toBe("Yes");
+  expect(valueText(true, checkbox, [], "UTC")).toBe(yes);
   expect(valueText("2026-03-04T08:30:00.000Z", dateTime, [], "UTC")).toBe("2026-03-04 08:30");
 });
 

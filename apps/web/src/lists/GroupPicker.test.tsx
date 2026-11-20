@@ -1,4 +1,4 @@
-import { defaultListState, type ListField, type ListState, listFieldsOf, organizationType, resolveEntityType } from "@nextrole/shared";
+import { copy, defaultListState, type ListField, type ListState, listFieldsOf, organizationType, resolveEntityType } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
@@ -44,20 +44,20 @@ function renderDisplay({ width = desktopWidth, initial = {}, listFields = fields
 }
 
 async function openPanel() {
-  fireEvent.click(await screen.findByRole("button", { name: /^Display/ }));
-  return within(await screen.findByRole("dialog", { name: "Display" }));
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.lists.display.title}`) }));
+  return within(await screen.findByRole("dialog", { name: copy.lists.display.title }));
 }
 
 test("the Group box opens a list of no grouping and the groupable fields, no grouping checked", async () => {
   renderDisplay();
   const panel = await openPanel();
-  expect(panel.getByRole("button", { name: "No grouping" }).textContent).toBe("No grouping");
-  fireEvent.click(panel.getByRole("button", { name: "No grouping" }));
+  expect(panel.getByRole("button", { name: copy.lists.display.noGrouping }).textContent).toBe(copy.lists.display.noGrouping);
+  fireEvent.click(panel.getByRole("button", { name: copy.lists.display.noGrouping }));
 
-  const options = within(panel.getByRole("listbox", { name: "Group by" })).getAllByRole("option");
+  const options = within(panel.getByRole("listbox", { name: copy.lists.display.groupBy })).getAllByRole("option");
   const groupable = fields.filter((field) => field.grouping !== null).map((field) => field.label);
   expect(groupable.length).toBeGreaterThan(0);
-  expect(options.map((option) => option.textContent)).toEqual(["No grouping", ...groupable]);
+  expect(options.map((option) => option.textContent)).toEqual([copy.lists.display.noGrouping, ...groupable]);
   expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(["true", ...groupable.map(() => "false")]);
 });
 
@@ -66,27 +66,27 @@ test("a choice sets the group, goes back to the panel and shows in the Group box
   const field = fields.find((candidate) => candidate.grouping !== null);
   if (!field) throw new Error("no groupable field");
   const panel = await openPanel();
-  fireEvent.click(panel.getByRole("button", { name: "No grouping" }));
+  fireEvent.click(panel.getByRole("button", { name: copy.lists.display.noGrouping }));
   fireEvent.click(panel.getByRole("option", { name: field.label }));
 
   expect(state().group).toBe(field.key);
-  const box = panel.getByRole("button", { name: `Group by ${field.label}` });
+  const box = panel.getByRole("button", { name: copy.lists.display.groupedBy(field.label) });
   expect(box.textContent).toBe(field.label);
-  expect(screen.getByRole("button", { name: `Display, grouped by ${field.label}` })).toBeDefined();
+  expect(screen.getByRole("button", { name: `${copy.lists.display.title}, ${copy.lists.display.groupChanged(field.label)}` })).toBeDefined();
 
   fireEvent.click(box);
   expect(panel.getByRole("option", { name: field.label }).getAttribute("aria-checked")).toBe("true");
-  fireEvent.click(panel.getByRole("option", { name: "No grouping" }));
+  fireEvent.click(panel.getByRole("option", { name: copy.lists.display.noGrouping }));
   expect(state().group).toBeNull();
-  expect(panel.getByRole("button", { name: "No grouping" })).toBeDefined();
+  expect(panel.getByRole("button", { name: copy.lists.display.noGrouping })).toBeDefined();
 });
 
 test("with no groupable field the list offers only no grouping", async () => {
   renderDisplay({ listFields: fields.map((field) => ({ ...field, grouping: null })) });
   const panel = await openPanel();
-  fireEvent.click(panel.getByRole("button", { name: "No grouping" }));
+  fireEvent.click(panel.getByRole("button", { name: copy.lists.display.noGrouping }));
 
-  const options = within(panel.getByRole("listbox", { name: "Group by" })).getAllByRole("option");
-  expect(options.map((option) => option.textContent)).toEqual(["No grouping"]);
+  const options = within(panel.getByRole("listbox", { name: copy.lists.display.groupBy })).getAllByRole("option");
+  expect(options.map((option) => option.textContent)).toEqual([copy.lists.display.noGrouping]);
   expect(options[0]?.getAttribute("aria-checked")).toBe("true");
 });

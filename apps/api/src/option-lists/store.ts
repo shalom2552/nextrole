@@ -1,4 +1,5 @@
 import {
+  copy,
   extrasDefaults,
   newColorHex,
   nextColor,
@@ -7,7 +8,6 @@ import {
   type OptionListDefinition,
   type OptionListSave,
   type OptionUsers,
-  optionUsersText,
 } from "@nextrole/shared";
 import { and, asc, count, eq, getTableName, inArray, max, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
@@ -37,8 +37,8 @@ interface ListScope {
   hold: (tx: JournalTx) => Promise<boolean>;
 }
 
-export const listGone = "This list was deleted. Reload the page.";
-const paletteEmpty = "Add a color to the Palette first.";
+export const listGone = copy.server.optionLists.listGoneError;
+const paletteEmpty = copy.server.optionLists.paletteEmptyError;
 
 export interface OptionListStore {
   definition: OptionListDefinition;
@@ -47,7 +47,7 @@ export interface OptionListStore {
   list: (db: JournalDb) => Promise<Option[]>;
   add: (tx: JournalTx, name: string) => Promise<Option>;
   save: (tx: JournalTx, save: OptionListSave) => Promise<Option[]>;
-  // Appends options by name, each with the next Palette color, for a list a field change fills.
+  // Appends options by name, each with the next color in Colors, for a list a field change fills.
   seed: (tx: JournalTx, names: readonly string[]) => Promise<Option[]>;
   usages: (db: JournalDb, optionId: string) => Promise<OptionUsers>;
   clearable: () => boolean;
@@ -68,7 +68,6 @@ export function createOptionListStore(
   { palette, references, entities, linkTables }: StoreContext,
 ): OptionListStore {
   const inList = scope ? eq(scope.column, scope.id) : undefined;
-  const plural = definition.labels.plural.toLowerCase();
 
   const toOption = (row: Row): Option => optionOf(definition, row);
 
@@ -105,13 +104,13 @@ export function createOptionListStore(
 
   // Held until the write ends, so no color it picks is deleted under it.
   async function paletteIds(tx: JournalTx): Promise<string[]> {
-    // Locked in id order, as every write locks several rows of one table, then read in the Palette's order.
+    // Locked in id order, as every write locks several rows of one table, then read in the order of Colors.
     await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.id)).for("key share");
     const colors = await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.position), asc(palette.name));
     return colors.map((row) => row.id as string);
   }
 
-  // New options go after the last one, each with the next Palette color in turn.
+  // New options go after the last one, each with the next color in Colors in turn.
   async function append(tx: JournalTx, names: readonly string[]): Promise<Option[]> {
     await hold(tx);
     if (names.length === 0) return [];
@@ -130,7 +129,7 @@ export function createOptionListStore(
     if (definition.color === "own") return;
     const known = new Set(await paletteIds(tx));
     if (options.some((option) => !known.has(option.color))) {
-      throw new Refusal(409, "A color was deleted from the Palette since this list was loaded. Reload and try again.");
+      throw new Refusal(409, copy.server.optionLists.colorGoneError);
     }
   }
 
@@ -183,7 +182,7 @@ export function createOptionListStore(
     for (const row of deleted) {
       if (cleared.includes(row.id)) {
         if (!references.clearable(table)) {
-          throw new Refusal(409, `${definition.labels.singular} “${row.name}” can't be cleared from records. Choose what replaces it.`);
+          throw new Refusal(409, copy.server.optionLists.notClearableError(definition.labels, row.name));
         }
         await references.clear(tx, table, row.id);
         await clearCustom(tx, row.id);
@@ -192,7 +191,7 @@ export function createOptionListStore(
       const users = await usersOf(tx, row.id);
       const replacement = replacements[row.id];
       if (users.records + users.links > 0 && !replacement) {
-        throw new Refusal(409, `${definition.labels.singular} “${row.name}” is used by ${optionUsersText(users)}. Choose what replaces it.`);
+        throw new Refusal(409, copy.server.optionLists.inUseError(definition.labels, row.name, users));
       }
       if (replacement) {
         await references.move(tx, table, row.id, replacement);
@@ -231,17 +230,17 @@ export function createOptionListStore(
       // meanwhile is counted, and no lock waits on another the other way round.
       await readDefinitions(tx, undefined, { lock: true });
       await hold(tx);
-      // The Palette before this list's options: a Palette save holds its colors, then recolors the options that used
+      // Colors before this list's options: a save of Colors holds its colors, then recolors the options that used
       // the ones it deletes.
       await checkColors(tx, options);
       const current = (await tx.select().from(table).where(inList).orderBy(asc(table.id)).for("update")) as Row[];
       const byId = new Map(current.map((row) => [row.id, row]));
       const kept = new Set(options.flatMap((option) => (option.id ? [option.id] : [])));
       if ([...kept, ...deleted].some((id) => !byId.has(id))) {
-        throw new Refusal(409, `Some ${plural} were deleted since this list was loaded. Reload and try again.`);
+        throw new Refusal(409, copy.server.optionLists.optionsDeletedError(definition.labels));
       }
       if (current.some((row) => !kept.has(row.id) && !deleted.includes(row.id))) {
-        throw new Refusal(409, `Some ${plural} were added since this list was loaded. Reload and try again.`);
+        throw new Refusal(409, copy.server.optionLists.optionsAddedError(definition.labels));
       }
 
       await deleteOptions(

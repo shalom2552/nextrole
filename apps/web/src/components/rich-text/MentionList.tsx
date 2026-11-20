@@ -1,4 +1,4 @@
-import { type EntityType, linkableTypeOf, linkableTypes } from "@nextrole/shared";
+import { type EntityType, linkableTypeOf, linkableTypes, copy } from "@nextrole/shared";
 import type { MentionNodeAttrs } from "@tiptap/extension-mention";
 import type { SuggestionOptions, SuggestionPositionData, SuggestionProps } from "@tiptap/suggestion";
 import { ReactRenderer } from "@tiptap/react";
@@ -68,12 +68,12 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
       shouldFilter={false}
       value={highlighted}
       onValueChange={setActive}
-      label="Mention"
+      label={copy.terms.mention.title.one}
       // Keeps focus, and the phone keyboard, in the editor while a row is tapped.
       onMouseDown={(event) => event.preventDefault()}
       className="h-auto w-relation-picker rounded-menu! p-menu-pad text-body shadow-md"
     >
-      {failure && <PickerError error={failure} fallback="Couldn't search." />}
+      {failure && <PickerError error={failure} fallback={copy.common.components.relationPicker.searchError} />}
       <CommandList className="max-h-picker-list scroll-py-0">
         {hits.map((hit) => (
           <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} className={pickerItem(touch)} onSelect={() => pick(hit)} />

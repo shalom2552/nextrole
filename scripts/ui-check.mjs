@@ -56,7 +56,7 @@ async function targets(browser) {
   if (listId) list.push({ path: `/fields/lists/${listId}`, label: "/fields/lists/:id (list sheet)" });
   const field = (await getJson("/api/custom-fields"))[0];
   if (field) list.push({ path: `/fields/${field.entityType}/${field.id}`, label: `/fields/${field.entityType}/:id (field sheet)` });
-  list.push({ path: "/fields/lists", label: "/fields/lists (New list dialog)", open: "New list" });
+  list.push({ path: "/fields/lists", label: "/fields/lists (New List dialog)", open: "New List" });
   return list.filter((t) => !pathFilters.length || pathFilters.some((f) => (t.label ?? t.path).includes(f) || t.path.includes(f)));
 }
 

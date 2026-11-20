@@ -1,4 +1,4 @@
-import type { EntityRecord, LinkRowOf, LinkWithSidesOf, Option } from "@nextrole/shared";
+import { copy, type EntityRecord, type LinkRowOf, type LinkWithSidesOf, type Option } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { applications, contacts, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -58,7 +58,7 @@ async function pair() {
 }
 
 test("Hiring roles are seeded", () => {
-  expect(roles.map((role) => role.name)).toEqual(["Recruiter", "Hiring manager", "Interviewer"]);
+  expect(roles.map((role) => role.name)).toEqual(["Recruiter", "Hiring Manager", "Interviewer"]);
 });
 
 test("add, change the role, and remove a person on an Application", async () => {
@@ -71,7 +71,7 @@ test("add, change the role, and remove a person on an Application", async () => 
 
   const changed = await request("PATCH", `${url}/${data.id}`, { roleId: manager.id });
   expect(changed.statusCode, changed.body).toBe(200);
-  expect((await linksOf("application", application.id))[0]?.role?.name).toBe("Hiring manager");
+  expect((await linksOf("application", application.id))[0]?.role?.name).toBe("Hiring Manager");
 
   expect((await request("DELETE", `${url}/${data.id}`)).statusCode).toBe(200);
   expect(await linksOf("application", application.id)).toEqual([]);
@@ -130,7 +130,7 @@ test("a Hiring role in use counts as a usage, and deleting it moves its links to
 
   const refused = await request("PUT", "/api/option-lists/hiring-roles", { options: kept, deleted: [temp.id], replacements: {} });
   expect(refused.statusCode).toBe(409);
-  expect(refused.json().message).toMatch(/\b1 link\b/);
+  expect(refused.json().message).toBe(copy.server.optionLists.inUseError(copy.terms.hiringRole, "Temp role", { records: 0, links: 1 }));
 
   const saved = await request("PUT", "/api/option-lists/hiring-roles", { options: kept, deleted: [temp.id], replacements: { [temp.id]: keep.id } });
   expect(saved.statusCode, saved.body).toBe(200);
@@ -155,10 +155,10 @@ test("a Hiring role in use can be cleared instead: the person stays on the Appli
 test("link toasts name an Application by its role and Organization, since an Organization can have several", async () => {
   const { dana, application } = await pair();
   const made = await link({ contactId: dana.id, applicationId: application.id });
-  expect((await request("PATCH", `${url}/${made.data.id}`, { roleId: roles[0]?.id })).json().change.label).toContain("“Dana” at “Acme · Engineer”");
+  expect((await request("PATCH", `${url}/${made.data.id}`, { roleId: roles[0]?.id })).json().change.label).toBe(copy.changes.linkChanged(copy.terms.hiringRole, "Dana", "Acme · Engineer"));
 
   const removed = await request("DELETE", `${url}/${made.data.id}`);
-  expect(removed.json().change.label).toContain("“Acme · Engineer”");
+  expect(removed.json().change.label).toBe(copy.changes.unlinked("Dana", "Acme · Engineer"));
 });
 
 test("an Application with no role is named by its Organization alone", async () => {
@@ -168,7 +168,7 @@ test("an Application with no role is named by its Organization alone", async () 
   const made = await link({ contactId: dana.id, applicationId: bare.id });
 
   const label: string = (await request("DELETE", `${url}/${made.data.id}`)).json().change.label;
-  expect(label).toContain("“Acme”");
+  expect(label).toBe(copy.changes.unlinked("Dana", "Acme"));
   expect(label).not.toContain(",");
 });
 

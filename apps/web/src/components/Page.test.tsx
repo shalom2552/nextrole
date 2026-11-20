@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { onlineManager, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -51,7 +52,7 @@ test("the page bar's breadcrumb links the parent, then shows the title", async (
   renderPages("/things/1");
 
   const title = await screen.findByRole("heading", { level: 1, name: "Thing one" });
-  const breadcrumb = screen.getByRole("navigation", { name: "breadcrumb" });
+  const breadcrumb = screen.getByRole("navigation", { name: copy.common.components.breadcrumb.label });
   const parent = within(breadcrumb).getByRole("link", { name: "Things" });
   expect(parent.getAttribute("href")).toBe("/things");
   expect(breadcrumb.contains(title)).toBe(true);
@@ -64,50 +65,50 @@ test("the page bar's breadcrumb links the parent, then shows the title", async (
 
 test("the back arrow returns to the page the user came from, not the parent", async () => {
   const router = renderPages("/");
-  await screen.findByRole("heading", { level: 1, name: "Dashboard" });
+  await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard });
   await router.navigate({ to: "/things/1" });
 
-  fireEvent.click(await screen.findByRole("button", { name: "Back" }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.common.back }));
 
-  expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard })).toBeDefined();
 });
 
 test("opened with no history, the back arrow goes to the parent", async () => {
   renderPages("/things/1");
 
-  fireEvent.click(await screen.findByRole("button", { name: "Back" }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.common.back }));
 
   expect(await screen.findByRole("heading", { level: 1, name: "Things" })).toBeDefined();
 });
 
 test("a config page has a back arrow beside its plain title, going back in history", async () => {
   const router = renderPages("/");
-  await screen.findByRole("heading", { level: 1, name: "Dashboard" });
+  await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard });
   await router.navigate({ to: "/setup" });
   await screen.findByRole("heading", { level: 1, name: "Setup" });
-  expect(screen.queryByRole("navigation", { name: "breadcrumb" })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: copy.common.components.breadcrumb.label })).toBeNull();
 
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
 
-  expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard })).toBeDefined();
 });
 
 test("a page without a parent shows the title alone", async () => {
   renderPages("/things");
 
   expect(await screen.findByRole("heading", { level: 1, name: "Things" })).toBeDefined();
-  expect(screen.queryByRole("navigation", { name: "breadcrumb" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: copy.common.components.breadcrumb.label })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.common.back })).toBeNull();
 });
 
 test("the document title follows the page: title, then its parent, then the app", async () => {
   const router = renderPages("/things");
   await screen.findByRole("heading", { level: 1, name: "Things" });
-  expect(document.title).toBe("Things - NextRole");
+  expect(document.title).toBe(`Things - ${copy.app.appName}`);
 
   await router.navigate({ to: "/things/1" });
   await screen.findByRole("heading", { level: 1, name: "Thing one" });
-  expect(document.title).toBe("Thing one - Things - NextRole");
+  expect(document.title).toBe(`Thing one - Things - ${copy.app.appName}`);
 });
 
 function Thing({ queryFn }: { queryFn: () => Promise<string> }) {
@@ -123,7 +124,7 @@ test("the bar says quietly when data on screen failed to refresh, and goes once 
   const client = createQueryClient();
   let fail = false;
   const queryFn = async () => {
-    if (fail) throw new ApiError("Something went wrong. Try again.", 500);
+    if (fail) throw new ApiError(copy.common.unexpectedError, 500);
     return "Loaded thing";
   };
   render(

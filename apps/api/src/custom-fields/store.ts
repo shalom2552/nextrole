@@ -5,6 +5,7 @@ import {
   type CustomFieldLoss,
   type CustomFieldSettings,
   convertValue,
+  copy,
   type EntitySlug,
   isBuiltInList,
   isNewList,
@@ -29,22 +30,20 @@ type Row = typeof table.$inferSelect;
 
 export class CustomFieldGone extends Refusal {
   constructor() {
-    super(404, "This field was deleted. Reload the page.");
+    super(404, copy.server.fields.goneError);
   }
 }
 
 class OrderStale extends Refusal {
   constructor() {
-    super(409, "Fields changed elsewhere. Reload the page.");
+    super(409, copy.server.fields.orderStaleError);
   }
 }
-
-const plural = (count: number) => (count === 1 ? "1 value" : `${count} values`);
 
 // What a change would clear differs from what the client was shown.
 class LossesChanged extends Refusal {
   constructor(lost: number) {
-    super(409, `Values changed. This change would now clear ${plural(lost)}. Review and try again.`);
+    super(409, copy.server.fields.lossesChangedError(lost));
   }
 }
 

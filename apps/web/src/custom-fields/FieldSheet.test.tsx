@@ -1,4 +1,4 @@
-import { entityTypes, type FieldDefinition, optionLists } from "@nextrole/shared";
+import { changeLabel, copy, customFieldKindLabels, entityTypes, type FieldDefinition, optionLists, quote } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -6,7 +6,6 @@ import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
-import { optionsNotLoaded } from "../option-lists/api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { UndoProvider } from "../undo/undo";
 import { fakeCustomFieldsApi, testCustomField } from "./fake-api";
@@ -68,41 +67,45 @@ const patches = () => api.fetch.mock.calls.filter(([, init]) => init?.method ===
 test("a custom row opens a sheet with name, type and the filled count", async () => {
   const sheet = await openSheet("Salary range");
 
-  expect(within(sheet).getByLabelText("Name")).toHaveProperty("value", "Salary range");
-  expect(within(sheet).getByRole("combobox", { name: "Type" }).textContent).toContain("Text");
+  expect(within(sheet).getByLabelText(copy.fields.settings.label)).toHaveProperty("value", "Salary range");
+  expect(within(sheet).getByRole("combobox", { name: copy.fields.settings.kind }).textContent).toContain(copy.fields.types.text);
   expect(within(sheet).getByText(/\b4\b/)).toBeDefined();
+  expect(within(sheet).getByText(copy.fields.sheet.description(organizations.labels))).toBeDefined();
+  expect(within(sheet).getByText(copy.fields.settingDescriptions.showInTable)).toBeDefined();
 });
 
 test("opening a field leaves focus off Name, so a phone keyboard stays down", async () => {
   const sheet = await openSheet("Salary range");
 
-  expect(document.activeElement).not.toBe(within(sheet).getByLabelText("Name"));
+  expect(document.activeElement).not.toBe(within(sheet).getByLabelText(copy.fields.settings.label));
   expect(sheet.contains(document.activeElement)).toBe(true);
 });
 
 test("a built-in row opens a read-only sheet with no edit controls", async () => {
-  const sheet = await openSheet("Name");
+  const sheet = await openSheet(copy.records.fields.name);
 
-  expect(within(sheet).getByRole("img", { name: "Built-in field" })).toBeDefined();
-  expect(within(sheet).getByText("Text")).toBeDefined();
+  expect(within(sheet).getByRole("img", { name: copy.fields.sheet.builtInField })).toBeDefined();
+  expect(within(sheet).getByText(copy.fields.sheet.builtInDescription)).toBeDefined();
+  expect(within(sheet).getByText(copy.fields.types.text)).toBeDefined();
   expect(within(sheet).queryByRole("textbox")).toBeNull();
   expect(within(sheet).queryByRole("combobox")).toBeNull();
   expect(within(sheet).queryByRole("switch")).toBeNull();
-  expect(within(sheet).queryByRole("button", { name: "Delete field" })).toBeNull();
+  expect(within(sheet).queryByRole("button", { name: copy.fields.sheet.deleteButton })).toBeNull();
   expect(within(sheet).queryByRole("link")).toBeNull();
 });
 
-test("a built-in select field's List row opens its list page", async () => {
-  const sheet = await openSheet("Kind");
+test("a built-in List field's List row opens its list page", async () => {
+  const sheet = await openSheet(copy.terms.kind.title.one);
 
-  expect(within(sheet).getByText("Select")).toBeDefined();
-  expect(within(sheet).getByRole("link", { name: /Organization kinds/ }).getAttribute("href")).toBe("/fields/lists/organization-kinds");
+  const typeRow = within(sheet).getByText(copy.fields.settings.kind).closest<HTMLElement>("[data-setting-row]")!;
+  expect(within(typeRow).getByText(copy.fields.types.list)).toBeDefined();
+  expect(within(sheet).getByRole("link", { name: new RegExp(copy.terms.organizationKind.title.many) }).getAttribute("href")).toBe("/fields/lists/organization-kinds");
 });
 
 test("a rename saves and the row follows", async () => {
   const sheet = await openSheet("Salary range");
 
-  const name = within(sheet).getByLabelText("Name");
+  const name = within(sheet).getByLabelText(copy.fields.settings.label);
   fireEvent.change(name, { target: { value: "Pay" } });
   fireEvent.blur(name);
 
@@ -113,7 +116,7 @@ test("a rename saves and the row follows", async () => {
 test("a number field's Min saves from the sheet", async () => {
   const sheet = await openSheet("Excitement");
 
-  const min = within(sheet).getByLabelText("Min");
+  const min = within(sheet).getByLabelText(copy.fields.settings.min);
   fireEvent.change(min, { target: { value: "2" } });
   fireEvent.blur(min);
 
@@ -123,7 +126,7 @@ test("a number field's Min saves from the sheet", async () => {
 test("the Show in table switch saves at once", async () => {
   const sheet = await openSheet("Salary range");
 
-  fireEvent.click(within(sheet).getByRole("switch", { name: "Show in table" }));
+  fireEvent.click(within(sheet).getByRole("switch", { name: copy.fields.settings.showInTable }));
 
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ showInTable: true })]));
 });
@@ -131,36 +134,37 @@ test("the Show in table switch saves at once", async () => {
 test("deleting a field with values does not ask, since Undo brings back the field and its values: it closes the sheet and offers Undo", async () => {
   const sheet = await openSheet("Salary range");
 
-  fireEvent.click(within(sheet).getByRole("button", { name: "Delete field" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.sheet.deleteButton }));
 
   expect(screen.queryByRole("alertdialog")).toBeNull();
-  const toast = (await screen.findByText(/^Field “Salary range”.* deleted/)).closest("li") as HTMLElement;
-  fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
+  const toast = (await screen.findByText(changeLabel.deleted(copy.terms.field, "Salary range"))).closest("li") as HTMLElement;
+  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   expect(screen.queryByRole("dialog")).toBeNull();
   await waitFor(() => expect(api.fetch.mock.calls.some(([url]) => /\/api\/changes\/.+\/undo/.test(String(url)))).toBe(true));
 });
 
 test("a delete that fails says so, though the sheet has closed", async () => {
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    init?.method === "DELETE" ? Response.json({ message: "The app is busy. Try again in a moment." }, { status: 503 }) : api.fetch(url, init),
+    init?.method === "DELETE" ? Response.json({ message: copy.common.serverDownError }, { status: 503 }) : api.fetch(url, init),
   );
   const sheet = await openSheet("Notes to self");
 
-  fireEvent.click(within(sheet).getByRole("button", { name: "Delete field" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.sheet.deleteButton }));
 
-  expect(await screen.findByText("The app is busy. Try again in a moment.")).toBeDefined();
+  expect(await screen.findByText(`${copy.fields.deleteError("Notes to self")} ${copy.common.serverDownError}`)).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("an unused field is deleted without asking", async () => {
   const sheet = await openSheet("Notes to self");
 
-  fireEvent.click(within(sheet).getByRole("button", { name: "Delete field" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.sheet.deleteButton }));
 
-  await screen.findByText(/^Field “Notes to self”.* deleted/);
+  await screen.findByText(changeLabel.deleted(copy.terms.field, "Notes to self"));
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
+const changeHeading = new RegExp(`^${copy.fields.sheet.changeTitle("").slice(0, -1)}`);
 const salary = { id: "r1", title: "Acme", value: "about 100k" };
 
 async function confirmButton(name: string) {
@@ -170,7 +174,7 @@ async function confirmButton(name: string) {
 }
 
 async function pickType(sheet: HTMLElement, name: string) {
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Type" }));
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.kind }));
   fireEvent.click(await screen.findByRole("option", { name }));
 }
 
@@ -178,18 +182,18 @@ test("pressing Type lists the types, marks the current one, and a pick that clea
   api.losses = (patch) => (patch.kind === "number" ? [salary] : []);
   const sheet = await openSheet("Salary range");
 
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Type" }));
-  expect(await screen.findByRole("option", { name: "Text" })).toHaveProperty("dataset.checked", "true");
-  expect(screen.getByRole("option", { name: "Relation" })).toBeDefined();
-  expect(screen.queryByRole("button", { name: /change/i })).toBeNull();
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.kind }));
+  expect(await screen.findByRole("option", { name: copy.fields.types.text })).toHaveProperty("dataset.checked", "true");
+  expect(screen.getByRole("option", { name: copy.fields.types.relation })).toBeDefined();
+  expect(screen.queryByRole("button", { name: new RegExp(`${copy.fields.convert.changeTypeLabel}|${copy.fields.convert.changeAndClear}`, "i") })).toBeNull();
 
-  fireEvent.click(screen.getByRole("option", { name: "Number" }));
-  expect(await screen.findByRole("heading", { name: /^Change “/ })).toBeDefined();
+  fireEvent.click(screen.getByRole("option", { name: copy.fields.types.number }));
+  expect(await screen.findByRole("heading", { name: changeHeading })).toBeDefined();
   expect(patches()).toEqual([]);
 
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
   expect(await screen.findByRole("heading", { name: "Salary range" })).toBeDefined();
-  expect(within(sheet).getByLabelText("Name")).toBeDefined();
+  expect(within(sheet).getByLabelText(copy.fields.settings.label)).toBeDefined();
   expect(patches()).toEqual([]);
 });
 
@@ -197,19 +201,20 @@ test("a type change previews the values it would clear, saves on confirm and off
   api.losses = (patch) => (patch.kind === "number" ? [salary, { id: "r2", title: "Globex", value: "ask later" }] : []);
   const sheet = await openSheet("Salary range");
 
-  await pickType(sheet, "Number");
+  await pickType(sheet, copy.fields.types.number);
 
-  const lost = await screen.findByRole("list", { name: "Values to clear" });
+  const lost = await screen.findByRole("list", { name: copy.fields.convert.clearedLabel });
   expect(within(lost).getAllByRole("listitem")).toHaveLength(2);
   expect(within(lost).getByText("Acme")).toBeDefined();
+  expect(screen.getByText(copy.fields.convert.clearedTitle(2))).toBeDefined();
   expect(patches()).toEqual([]);
 
-  fireEvent.click(screen.getByRole("button", { name: "Change and clear 2" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.fields.convert.changeAndClear }));
   await waitFor(() =>
     expect(patches()).toEqual([{ kind: "number", lost: [salary, { id: "r2", title: "Globex", value: "ask later" }], timeZone: expect.any(String) }]),
   );
-  expect(await screen.findByRole("button", { name: "Undo" })).toBeDefined();
-  await waitFor(() => expect(within(screen.getByRole("dialog")).getByRole("combobox", { name: "Type" }).textContent).toContain("Number"));
+  expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
+  await waitFor(() => expect(within(screen.getByRole("dialog")).getByRole("combobox", { name: copy.fields.settings.kind }).textContent).toContain(copy.fields.types.number));
 });
 
 test("a preview that fails offers Retry, and the change can go ahead once it works", async () => {
@@ -219,33 +224,33 @@ test("a preview that fails offers Retry, and the change can go ahead once it wor
     fail && url.endsWith("/preview") ? Response.json({ message: "The server is busy." }, { status: 500 }) : api.fetch(url, init),
   );
   const sheet = await openSheet("Salary range");
-  await pickType(sheet, "Number");
+  await pickType(sheet, copy.fields.types.number);
 
   const alert = await screen.findByRole("alert");
   fail = false;
-  fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+  fireEvent.click(within(alert).getByRole("button", { name: copy.common.retry }));
 
-  expect(await screen.findByRole("button", { name: "Change and clear 1" })).toHaveProperty("disabled", false);
+  expect(await screen.findByRole("button", { name: copy.fields.convert.changeAndClear })).toHaveProperty("disabled", false);
 });
 
 test("a type change that loses nothing saves at once, names the new type and offers Undo", async () => {
   const sheet = await openSheet("Salary range");
 
-  await pickType(sheet, "Long text");
+  await pickType(sheet, copy.fields.types.longText);
 
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ kind: "longText" })]));
-  await screen.findByText(/^“Salary range” .*Long text/);
-  expect(await screen.findByRole("button", { name: "Undo" })).toBeDefined();
-  expect(screen.queryByRole("heading", { name: /^Change “/ })).toBeNull();
+  await screen.findByText(changeLabel.isNow("Salary range", customFieldKindLabels.longText));
+  expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
+  expect(screen.queryByRole("heading", { name: changeHeading })).toBeNull();
 });
 
 test("a plain switch saves without a toast", async () => {
   const sheet = await openSheet("Salary range");
 
-  fireEvent.click(within(sheet).getByRole("switch", { name: "Show in table" }));
+  fireEvent.click(within(sheet).getByRole("switch", { name: copy.fields.settings.showInTable }));
 
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ showInTable: true })]));
-  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.common.undo })).toBeNull();
   expect(document.querySelector("[data-sonner-toast]")).toBeNull();
 });
 
@@ -253,7 +258,7 @@ test("a Min above Max shows the refusal under Min", async () => {
   api.refuse = { status: 400, message: "Max can't be below Min." };
   const sheet = await openSheet("Excitement");
 
-  const min = within(sheet).getByLabelText("Min");
+  const min = within(sheet).getByLabelText(copy.fields.settings.min);
   fireEvent.change(min, { target: { value: "20" } });
   fireEvent.blur(min);
 
@@ -264,27 +269,27 @@ test("a Min above Max shows the refusal under Min", async () => {
 test("a change to Select defaults to a new list named after the field and says the values become options", async () => {
   const sheet = await openSheet("Salary range");
 
-  await pickType(sheet, "Select");
+  await pickType(sheet, copy.fields.types.list);
 
-  expect(screen.getByRole("combobox", { name: "List" }).textContent).toBe("New list");
-  expect((screen.getByLabelText("List name") as HTMLTextAreaElement).value).toBe("Salary range");
-  expect(await screen.findByText("Its values become options.")).toBeDefined();
-  fireEvent.click(await confirmButton("Change type"));
+  expect(screen.getByRole("combobox", { name: copy.fields.settings.list }).textContent).toBe(copy.fields.list.newTitle);
+  expect((screen.getByLabelText(copy.fields.list.nameLabel) as HTMLTextAreaElement).value).toBe("Salary range");
+  expect(await screen.findByText(copy.fields.convert.becomeOptions)).toBeDefined();
+  fireEvent.click(await confirmButton(copy.fields.convert.changeTypeLabel));
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ kind: "list", list: { new: "Salary range" }, several: false })]));
 });
 
 test("the new list's name is editable, and picking an existing list makes no new list", async () => {
   const sheet = await openSheet("Salary range");
-  await pickType(sheet, "Select");
+  await pickType(sheet, copy.fields.types.list);
 
-  fireEvent.change(await screen.findByLabelText("List name"), { target: { value: "Pay bands" } });
-  expect((screen.getByLabelText("List name") as HTMLTextAreaElement).value).toBe("Pay bands");
+  fireEvent.change(await screen.findByLabelText(copy.fields.list.nameLabel), { target: { value: "Pay bands" } });
+  expect((screen.getByLabelText(copy.fields.list.nameLabel) as HTMLTextAreaElement).value).toBe("Pay bands");
 
-  fireEvent.click(screen.getByRole("combobox", { name: "List" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Locations" }));
-  expect(screen.queryByLabelText("List name")).toBeNull();
-  expect(screen.queryByText("Its values become options.")).toBeNull();
-  fireEvent.click(await confirmButton("Change type"));
+  fireEvent.click(screen.getByRole("combobox", { name: copy.fields.settings.list }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.terms.location.title.many }));
+  expect(screen.queryByLabelText(copy.fields.list.nameLabel)).toBeNull();
+  expect(screen.queryByText(copy.fields.convert.becomeOptions)).toBeNull();
+  fireEvent.click(await confirmButton(copy.fields.convert.changeTypeLabel));
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ kind: "list", list: "locations" })]));
 });
 
@@ -294,8 +299,8 @@ test("pressing List offers a New list row that names the list after the field", 
   api.definitions = [...api.definitions, workMode()];
   const sheet = await openSheet("Work mode");
 
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "List" }));
-  fireEvent.click(await screen.findByRole("option", { name: "New list" }));
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.list }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.fields.list.newTitle }));
 
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ list: { new: "Work mode" } })]));
 });
@@ -304,12 +309,12 @@ test("Edit list pushes the list editor inside the sheet, and Back returns to the
   api.definitions = [...api.definitions, workMode()];
   const sheet = await openSheet("Work mode");
 
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "List" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Edit list" }));
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.list }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.fields.list.editFooter }));
 
-  expect(await screen.findByRole("heading", { name: "Locations" })).toBeDefined();
-  expect(screen.queryByRole("link", { name: "Edit list" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
+  expect(await screen.findByRole("heading", { name: copy.terms.location.title.many })).toBeDefined();
+  expect(screen.queryByRole("link", { name: copy.fields.list.editFooter })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
   expect(await screen.findByRole("heading", { name: "Work mode" })).toBeDefined();
 });
 
@@ -320,12 +325,12 @@ test("a user list shows its name, not its id, in the type text and the undo toas
   api.losses = (patch) => (patch.list === sources.id ? [salary] : []);
   const sheet = await openSheet("Work mode");
 
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "List" }));
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.list }));
   fireEvent.click(await screen.findByRole("option", { name: "Sources" }));
-  fireEvent.click(await confirmButton("Change and clear 1"));
+  fireEvent.click(await confirmButton(copy.fields.convert.changeAndClear));
 
-  await screen.findByText(/^“Work mode”: List .*“Sources”/);
-  expect((await screen.findAllByText("Select: Sources")).length).toBeGreaterThan(0);
+  await screen.findByText(changeLabel.set({ text: copy.fields.settings.list, user: false }, "Work mode", quote("Sources")));
+  expect((await screen.findAllByText(copy.fields.kindWith(copy.fields.types.list, "Sources"))).length).toBeGreaterThan(0);
 });
 
 test("when the user's lists fail to load, a field on one says so in its row and List, which offers Retry", async () => {
@@ -334,40 +339,40 @@ test("when the user's lists fail to load, a field on one says so in its row and 
   api.definitions = [...api.definitions, { ...workMode(), list: sources.id, filled: 2 } as typeof api.definitions[number]];
   let fail = true;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    fail && url === "/api/option-lists" ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 }) : api.fetch(url, init),
+    fail && url === "/api/option-lists" ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : api.fetch(url, init),
   );
   const sheet = await openSheet("Work mode");
 
-  expect(await screen.findAllByText(`Select: ${optionsNotLoaded}`)).not.toHaveLength(0);
-  const list = within(sheet).getByRole("combobox", { name: "List" });
-  expect(list.textContent).toBe(optionsNotLoaded);
+  expect(await screen.findAllByText(copy.fields.kindWith(copy.fields.types.list, copy.optionLists.picker.notLoaded))).not.toHaveLength(0);
+  const list = within(sheet).getByRole("combobox", { name: copy.fields.settings.list });
+  expect(list.textContent).toBe(copy.optionLists.picker.notLoaded);
   fireEvent.click(list);
   expect(await screen.findByRole("alert")).toBeDefined();
 
   fail = false;
-  fireEvent.click(await screen.findByRole("option", { name: "Retry" }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.common.retry }));
   expect(await screen.findByRole("option", { name: "Sources" })).toBeDefined();
 });
 
 test("a refused type change that clears nothing shows the server's message at Type", async () => {
   api.refuse = { status: 409, message: "The field changed since the page was loaded. Reload and try again." };
   const sheet = await openSheet("Salary range");
-  await pickType(sheet, "Long text");
+  await pickType(sheet, copy.fields.types.longText);
 
   expect((await within(sheet).findAllByRole("alert")).map((alert) => alert.textContent)).toContain(api.refuse.message);
-  expect(screen.queryByRole("heading", { name: /^Change “/ })).toBeNull();
+  expect(screen.queryByRole("heading", { name: changeHeading })).toBeNull();
 });
 
-test("a refused save shows the server's message and keeps the view", async () => {
+test("a refused save says what failed, then the server's message, and keeps the view", async () => {
   api.refuse = { status: 409, message: "The field changed since the page was loaded. Reload and try again." };
   api.losses = () => [salary];
   const sheet = await openSheet("Salary range");
-  await pickType(sheet, "Long text");
+  await pickType(sheet, copy.fields.types.longText);
 
-  fireEvent.click(await confirmButton("Change and clear 1"));
+  fireEvent.click(await confirmButton(copy.fields.convert.changeAndClear));
 
-  expect((await screen.findAllByRole("alert")).map((alert) => alert.textContent)).toContain(api.refuse.message);
-  expect(screen.getByRole("heading", { name: /^Change “/ })).toBeDefined();
+  expect((await screen.findAllByRole("alert")).map((alert) => alert.textContent)).toContain(`${copy.fields.convert.saveError("Salary range")} ${api.refuse.message}`);
+  expect(screen.getByRole("heading", { name: changeHeading })).toBeDefined();
 });
 
 const excitementFilled = (filled: number) => {
@@ -378,12 +383,12 @@ const minFive = (patch: Record<string, unknown>) => (patch.min === 5 ? [{ id: "r
 test("Cancel in the outcomes view of a type change puts focus back on Type", async () => {
   api.losses = (patch) => (patch.kind === "number" ? [salary] : []);
   const sheet = await openSheet("Salary range");
-  const type = within(sheet).getByRole("combobox", { name: "Type" });
+  const type = within(sheet).getByRole("combobox", { name: copy.fields.settings.kind });
 
   fireEvent.click(type);
-  fireEvent.click(await screen.findByRole("option", { name: "Number" }));
-  expect(await screen.findByRole("heading", { name: /^Change “/ })).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.fields.types.number }));
+  expect(await screen.findByRole("heading", { name: changeHeading })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: copy.common.cancel }));
 
   await waitFor(() => expect(document.activeElement).toBe(type));
 });
@@ -393,16 +398,16 @@ test("a setting that would clear values goes through the outcomes view, and Canc
   excitementFilled(3);
   const sheet = await openSheet("Excitement");
 
-  const min = within(sheet).getByLabelText("Min");
+  const min = within(sheet).getByLabelText(copy.fields.settings.min);
   fireEvent.change(min, { target: { value: "5" } });
   fireEvent.blur(min);
 
-  expect(await screen.findByRole("heading", { name: "Change “Excitement”" })).toBeDefined();
-  expect(await screen.findByRole("list", { name: "Values to clear" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: copy.fields.sheet.changeTitle("Excitement") })).toBeDefined();
+  expect(await screen.findByRole("list", { name: copy.fields.convert.clearedLabel })).toBeDefined();
   expect(patches()).toEqual([]);
 
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(await screen.findByLabelText("Min")).toHaveProperty("value", "");
+  fireEvent.click(screen.getByRole("button", { name: copy.common.cancel }));
+  expect(await screen.findByLabelText(copy.fields.settings.min)).toHaveProperty("value", "");
   expect(patches()).toEqual([]);
 });
 
@@ -410,11 +415,11 @@ test("a setting is previewed even when the cached count says nothing is filled",
   api.losses = minFive;
   const sheet = await openSheet("Excitement");
 
-  const min = within(sheet).getByLabelText("Min");
+  const min = within(sheet).getByLabelText(copy.fields.settings.min);
   fireEvent.change(min, { target: { value: "5" } });
   fireEvent.blur(min);
 
-  expect(await screen.findByRole("heading", { name: "Change “Excitement”" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: copy.fields.sheet.changeTitle("Excitement") })).toBeDefined();
   expect(patches()).toEqual([]);
 });
 
@@ -423,27 +428,27 @@ test("confirming a setting that clears values saves it and offers Undo", async (
   excitementFilled(3);
   const sheet = await openSheet("Excitement");
 
-  const min = within(sheet).getByLabelText("Min");
+  const min = within(sheet).getByLabelText(copy.fields.settings.min);
   fireEvent.change(min, { target: { value: "5" } });
   fireEvent.blur(min);
-  fireEvent.click(await screen.findByRole("button", { name: "Change and clear 1" }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.fields.convert.changeAndClear }));
 
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ min: 5 })]));
-  expect(await screen.findByRole("button", { name: "Undo" })).toBeDefined();
-  expect(await screen.findByLabelText("Min")).toHaveProperty("value", "5");
+  expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
+  expect(await screen.findByLabelText(copy.fields.settings.min)).toHaveProperty("value", "5");
 });
 
 test("a setting that clears nothing saves without the view or an Undo toast", async () => {
   excitementFilled(3);
   const sheet = await openSheet("Excitement");
 
-  const max = within(sheet).getByLabelText("Max");
+  const max = within(sheet).getByLabelText(copy.fields.settings.max);
   fireEvent.change(max, { target: { value: "10" } });
   fireEvent.blur(max);
 
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ max: 10 })]));
-  expect(screen.queryByRole("heading", { name: "Change “Excitement”" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: copy.fields.sheet.changeTitle("Excitement") })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.common.undo })).toBeNull();
 });
 
 test("a Relation field shows what it links to, and changing it previews the links it clears", async () => {
@@ -451,27 +456,27 @@ test("a Relation field shows what it links to, and changing it previews the link
   api.losses = (patch) => (patch.target === "organizations" ? [{ id: "r1", title: "Acme", value: "Ada" }] : []);
   const sheet = await openSheet("Referrer");
 
-  expect(within(sheet).getByRole("combobox", { name: "Links to" }).textContent).toBe("Contacts");
-  expect(within(sheet).getByRole("switch", { name: "Allow multiple" })).toBeDefined();
+  expect(within(sheet).getByRole("combobox", { name: copy.fields.settings.target }).textContent).toBe(copy.terms.contact.title.many);
+  expect(within(sheet).getByRole("switch", { name: copy.fields.settings.several })).toBeDefined();
 
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Links to" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Organizations" }));
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.target }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.terms.organization.title.many }));
 
-  expect(await screen.findByRole("list", { name: "Values to clear" })).toBeDefined();
+  expect(await screen.findByRole("list", { name: copy.fields.convert.clearedLabel })).toBeDefined();
   expect(patches()).toEqual([]);
-  fireEvent.click(screen.getByRole("button", { name: "Change and clear 1" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.fields.convert.changeAndClear }));
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ target: "organizations" })]));
-  expect(await screen.findByText(/^“Referrer”: Links to .*Organizations/)).toBeDefined();
+  expect(await screen.findByText(changeLabel.set({ text: copy.fields.settings.target, user: false }, "Referrer", copy.terms.organization.title.many))).toBeDefined();
 });
 
 test("picking Relation as the type asks what it links to before saving", async () => {
   const sheet = await openSheet("Salary range");
 
-  await pickType(sheet, "Relation");
+  await pickType(sheet, copy.fields.types.relation);
 
-  expect(await screen.findByRole("heading", { name: /^Change “/ })).toBeDefined();
-  expect(screen.getByRole("combobox", { name: "Links to" }).textContent).toBe("Contacts");
+  expect(await screen.findByRole("heading", { name: changeHeading })).toBeDefined();
+  expect(screen.getByRole("combobox", { name: copy.fields.settings.target }).textContent).toBe(copy.terms.contact.title.many);
   expect(patches()).toEqual([]);
-  fireEvent.click(await screen.findByRole("button", { name: "Change type" }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.fields.convert.changeTypeLabel }));
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ kind: "relation", target: "contacts", several: false })]));
 });

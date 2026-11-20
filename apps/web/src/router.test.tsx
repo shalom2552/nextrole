@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { defineEntityType } from "@nextrole/shared";
+import { copy, defineEntityType } from "@nextrole/shared";
 import { Building2, MessageSquare, Users } from "lucide-react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { entityNavItems, entityPageRoutes } from "./entities/parts";
@@ -33,7 +33,7 @@ function renderApp(entityNav: readonly NavItem[] = [], entityPages: readonly Pag
 function fixtureType<const Slug extends string>(slug: Slug, singular: string, plural: string, inNav: boolean) {
   return defineEntityType({
     slug,
-    labels: { singular, plural },
+    labels: { title: { one: singular, many: plural }, sentence: { one: singular.toLowerCase(), many: plural.toLowerCase() } },
     titleField: "name",
     fields: [{ key: "name", label: "Name", kind: "text" }],
     searchable: ["name"],
@@ -45,7 +45,7 @@ function fixtureType<const Slug extends string>(slug: Slug, singular: string, pl
 test("each Workspace entry opens its page", async () => {
   renderApp();
 
-  for (const name of ["Calendar", "Pipeline", "Docs", "Stats", "Dashboard"]) {
+  for (const name of [copy.app.nav.calendar, copy.app.nav.pipeline, copy.app.nav.docs, copy.app.nav.stats, copy.app.nav.dashboard]) {
     fireEvent.click(await screen.findByRole("link", { name }));
     expect(await screen.findByRole("heading", { level: 1, name })).toBeDefined();
   }
@@ -64,7 +64,7 @@ test("each entity type in nav gets a Collections entry that opens its page", asy
   };
   renderApp(entityNavItems(types, parts), entityPageRoutes(types, parts));
 
-  const collections = await screen.findByRole("group", { name: "Collections" });
+  const collections = await screen.findByRole("group", { name: copy.app.nav.collections });
   expect(screen.queryByRole("link", { name: "Interactions" })).toBeNull();
   for (const name of ["Organizations", "Contacts"]) {
     fireEvent.click(within(collections).getByRole("link", { name }));
@@ -76,7 +76,7 @@ function Broken(): never {
   throw new Error("render failed");
 }
 
-test("a page that fails to render shows an error inside the shell, and Retry renders it again", async () => {
+test("a page that fails to render shows an error inside the shell, and retrying renders it again", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
   let broken = true;
@@ -87,22 +87,22 @@ test("a page that fails to render shows an error inside the shell, and Retry ren
 
   const alert = await screen.findByRole("alert");
   expect(within(alert).queryByText(/render failed/)).toBeNull();
-  expect(screen.getByRole("link", { name: "Dashboard" })).toBeDefined();
+  expect(screen.getByRole("link", { name: copy.app.nav.dashboard })).toBeDefined();
   // The bar's title, the error's title and its sentence each say something of their own.
   const lines = [screen.getByRole("heading", { level: 1 }), ...within(alert).getAllByRole("paragraph")].map((line) => line.textContent);
   expect(lines).toHaveLength(3);
   expect(lines.some((line, index) => lines.some((other, at) => at !== index && other && line?.includes(other)))).toBe(false);
   broken = false;
-  fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+  fireEvent.click(within(alert).getByRole("button", { name: copy.common.retry }));
   expect(await screen.findByRole("heading", { name: "Recovered" })).toBeDefined();
 });
 
-test("when the shell itself fails, the app shows an error with Retry instead of a blank page", async () => {
+test("when the shell itself fails, the app shows an error with a retry button instead of a blank page", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
   renderApp([{ path: "/broken", label: "Broken", icon: Broken as unknown as typeof Users }]);
 
   const alert = await screen.findByRole("alert");
-  expect(within(alert).getByRole("button", { name: "Retry" })).toBeDefined();
+  expect(within(alert).getByRole("button", { name: copy.common.retry })).toBeDefined();
   expect(within(alert).queryByText(/render failed/)).toBeNull();
 });

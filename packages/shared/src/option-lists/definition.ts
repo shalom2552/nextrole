@@ -1,15 +1,11 @@
+import type { Noun } from "../copy/terms.js";
 import type { SettingDefinitions } from "../settings/settings.js";
 
-// "palette": each option picks a Palette color. "own": the list is the Palette, each option holds its hex.
+// "palette": each option picks a color from Colors. "own": the list is Colors, each option holds its hex.
 export type ColorSource = "palette" | "own";
 
-export interface OptionListLabels {
-  singular: string;
-  plural: string;
-}
-
 // `owner` is the slug of the entity type the list belongs to; a list with none is shared by every type.
-// `colored` lists show each option in its Palette color; the rest show plain text and keep the stored color.
+// `colored` lists show each option in its color from Colors; the rest show plain text and keep the stored color.
 // `ownSection` lists have their own settings section, so they stay off the Lists index and custom field list choices.
 // `initial` picks, from the options in list order, the one a required field starts on (see initialOption).
 // `rule` refuses a save that would leave the list unusable, in words; `parseOptionListSave` runs it.
@@ -18,7 +14,7 @@ export interface OptionListDefinition<Slug extends string = string, Color extend
   slug: Slug;
   title: string;
   hint?: string;
-  labels: OptionListLabels;
+  labels: Noun;
   color: Color;
   owner?: string;
   extras: SettingDefinitions;
@@ -35,7 +31,7 @@ export function defineOptionList<const Slug extends string, const Color extends 
   return definition;
 }
 
-// `color` is a Palette color id, or the hex itself for the Palette (see ColorSource).
+// `color` is the id of a color in Colors, or the hex itself for Colors (see ColorSource).
 export interface Option {
   id: string;
   name: string;

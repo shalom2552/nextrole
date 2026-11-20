@@ -1,8 +1,8 @@
-import { maxListTitleLength, type OptionListRef } from "@nextrole/shared";
+import { copy, isBuiltInList, maxListTitleLength, type OptionListDefinition, type OptionListRef } from "@nextrole/shared";
 import { InlineField } from "../components/InlineField";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
-import { useListDefinition, useUpdateList } from "./api";
+import { listDescription, useListDefinition, useUpdateList } from "./api";
 import { OptionListDialogView } from "./OptionListEditor";
 
 export function ListTitleField({ listRef }: { listRef: OptionListRef }) {
@@ -22,7 +22,7 @@ export function ListTitleField({ listRef }: { listRef: OptionListRef }) {
             id={control.id}
             {...nativeInput.text}
             name={inputName("lists", "list-name")}
-            aria-label="List name"
+            aria-label={copy.optionLists.sheet.nameLabel}
             maxLength={maxListTitleLength}
             value={control.value}
             aria-invalid={control.invalid || undefined}
@@ -35,6 +35,12 @@ export function ListTitleField({ listRef }: { listRef: OptionListRef }) {
   );
 }
 
-export function ListEditView({ listRef }: { listRef: OptionListRef }) {
-  return <OptionListDialogView definition={useListDefinition(listRef)} />;
+// A list's sheet as a picker or a field's sheet opens it, worded as the one on Fields & Lists.
+export function listEditView(definition: OptionListDefinition) {
+  return {
+    title: definition.title || copy.optionLists.sheet.fallbackTitle,
+    description: listDescription(definition),
+    heading: isBuiltInList(definition.slug) ? undefined : <ListTitleField listRef={definition.slug} />,
+    content: <OptionListDialogView definition={definition} />,
+  };
 }

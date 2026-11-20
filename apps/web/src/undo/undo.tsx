@@ -1,11 +1,11 @@
-import { type ChangeSummary, moveLabel, type Written } from "@nextrole/shared";
+import { type ChangeSummary, copy, moveLabel, type Written } from "@nextrole/shared";
 import { type QueryClient, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { type ExternalToast, toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useBulkBarShown, useSheetOpen } from "@/components/open-sheets";
 import { Toaster } from "@/components/ui/sonner";
-import { apiRequest, errorMessage } from "../api/client";
+import { ApiError, apiRequest, failureMessage } from "../api/client";
 import { documentTheme } from "../theme";
 
 type UndoTarget = { kind: "change"; id: string } | { kind: "latest" };
@@ -59,10 +59,10 @@ function ToastLabel({ label }: { label: string }) {
   );
 }
 
-// A failed write in the api's words, else `fallback`, for a failure with no field to show it at.
-export function showErrorToast(error: unknown, fallback: string) {
+// A failed write with no field to show it at: `failed` ("Couldn’t …"), then why (`failureMessage`).
+export function showErrorToast(error: unknown, failed: string) {
   placeOnMainPanel();
-  toast.error(errorMessage(error, fallback));
+  toast.error(failureMessage(error, failed));
 }
 
 // A toast centers on the main panel, under the page it speaks of, not on the window, which the sidebar shares. The
@@ -117,7 +117,14 @@ function useUndo() {
       showToast("undone" in moved ? moveLabel.undone(moved.undone.label) : moveLabel.redone(moved.redone.label));
       await refetchAfterMove(queryClient);
     },
-    onError: (error) => showErrorToast(error, "Couldn't undo."),
+    // The api's refusal of an undo is a whole toast already ("Can’t undo: <label>. <reason>", "Nothing to undo.").
+    onError: (error, target) => {
+      if (!(error instanceof ApiError && error.status >= 400 && error.status < 500)) {
+        return showErrorToast(error, target.kind === "redo" ? copy.app.undo.redoError : copy.app.undo.error);
+      }
+      placeOnMainPanel();
+      toast.error(error.message);
+    },
   });
 }
 
@@ -139,9 +146,9 @@ interface UndoableMutationOptions<Data, Variables> {
   // Names the change in the toast; null shows no toast, undefined keeps the api's label. A value edited in place shows
   // itself, so its write passes null; Undo's toast still names it from the api's label.
   toastLabel?: (variables: Variables, data: Data) => string | null | undefined;
-  // Toasts a failure, in these words when the api gave none. For writes sent with no one waiting on the answer (the
-  // sheet or row that sent it may be gone by then); a caller that awaits the write shows its failure itself.
-  errorToast?: string;
+  // Toasts a failure, led by these words ("Couldn’t …"). For writes sent with no one waiting on the answer (the sheet
+  // or row that sent it may be gone by then); a caller that awaits the write shows its failure itself.
+  errorToast?: string | ((variables: Variables) => string);
 }
 
 export function useUndoableMutation<Data, Variables>({
@@ -181,7 +188,7 @@ export function useUndoableMutation<Data, Variables>({
                       undo.mutate({ kind: "change", id: change.id });
                     }}
                   >
-                    Undo
+                    {copy.app.undo.button}
                   </Button>
                 ),
                 duration: undoToastDuration,
@@ -194,7 +201,10 @@ export function useUndoableMutation<Data, Variables>({
       // not wait for the refetch and its retries.
       void refetchAfterWrite(queryClient, keys, overMove);
     },
-    onError: errorToast === undefined ? undefined : (error) => showErrorToast(error, errorToast),
+    onError:
+      errorToast === undefined
+        ? undefined
+        : (error, variables) => showErrorToast(error, typeof errorToast === "function" ? errorToast(variables) : errorToast),
   });
 
   // A call with the same variables as one still out joins it instead of writing again: a double click or double tap

@@ -12,7 +12,7 @@ import { installedStarterFields } from "./table.js";
 
 // Runs on every start, after migrations. A system write: the user never made it, so it is no undo step. A field whose
 // name the type already has counts as installed, so a database that made its own copy gets no second one. A refusal
-// the user can fix in the app (an empty Palette) installs nothing and is returned, so the api still starts and the
+// the user can fix in the app (an empty Colors list) installs nothing and is returned, so the api still starts and the
 // next start tries again.
 export async function installStarterFields(db: JournalDb): Promise<Refusal | null> {
   const { customFields, userLists: lists } = createFieldStores({ tables: journaledTables, entities: entityRegistrations, links: linkRegistrations });

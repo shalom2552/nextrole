@@ -34,7 +34,7 @@ async function compressBody(request: FastifyRequest, reply: FastifyReply, payloa
   const body = typeof payload === "string" ? Buffer.from(payload) : payload;
   if (body.length < minBytes || reply.hasHeader("content-encoding") || compressedTypes.test(String(reply.getHeader("content-type") ?? ""))) return payload;
   const vary = reply.getHeader("vary");
-  reply.header("vary", vary ? `${vary}, Accept-Encoding` : "Accept-Encoding");
+  reply.header("vary", [vary, "accept-encoding"].filter(Boolean).join(", "));
   const encoding = chosen(request.headers["accept-encoding"]);
   if (!encoding) return payload;
   let encoded: Buffer;

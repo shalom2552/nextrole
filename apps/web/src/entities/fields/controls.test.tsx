@@ -1,4 +1,4 @@
-import { applicationType, type EntityType, resolveEntityType } from "@nextrole/shared";
+import { applicationType, copy, type EntityType, resolveEntityType } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
@@ -35,14 +35,22 @@ test("a text field turns autofill off", () => {
 });
 
 test("a website's open button sits after its box, not inside it", () => {
-  render(<UrlControl id="site" name="organizations-website" field={{ key: "website", label: "Website", kind: "url" }} value="https://acme.com" invalid={false} onChange={noop} />);
-  const open = screen.getByRole("link", { name: "Open Website" });
+  render(
+    <TooltipProvider>
+      <UrlControl id="site" name="organizations-website" field={{ key: "website", label: "Website", kind: "url" }} value="https://acme.com" invalid={false} onChange={noop} />
+    </TooltipProvider>,
+  );
+  const open = screen.getByRole("link", { name: copy.records.fields.openLink("Website") });
   expect(screen.getByRole("textbox").nextElementSibling).toBe(open);
 });
 
 test("a phone's call button is named by the number it calls", () => {
-  render(<PhoneControl id="phone" name="contacts-phone" field={{ key: "phone", label: "Phone", kind: "phone" }} value="+1 555 123 4567" invalid={false} onChange={noop} />);
-  expect(screen.getByRole("link", { name: "Call +1 555 123 4567" }).getAttribute("href")).toMatch(/^tel:/);
+  render(
+    <TooltipProvider>
+      <PhoneControl id="phone" name="contacts-phone" field={{ key: "phone", label: "Phone", kind: "phone" }} value="+1 555 123 4567" invalid={false} onChange={noop} />
+    </TooltipProvider>,
+  );
+  expect(screen.getByRole("link", { name: copy.records.fields.callLink("+1 555 123 4567") }).getAttribute("href")).toMatch(/^tel:/);
 });
 
 const applied = { key: "applied", label: "Applied", kind: "date" } as const;
@@ -69,14 +77,14 @@ function DateForm({ initial, onChange }: { initial: string | null; onChange: (va
 
 test("an empty date has no clear button", () => {
   render(<DateForm initial={null} onChange={noop} />);
-  expect(screen.queryByRole("button", { name: "Clear Applied" })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.records.fields.clear("Applied") })).toBeNull();
 });
 
 test("a set date clears from the button after it, and focus goes back to the input", () => {
   const onChange = vi.fn();
   render(<DateForm initial="2026-11-01" onChange={onChange} />);
   const input = screen.getByLabelText("Applied") as HTMLInputElement;
-  const clear = screen.getByRole("button", { name: "Clear Applied" });
+  const clear = screen.getByRole("button", { name: copy.records.fields.clear("Applied") });
   expect(input.nextElementSibling).toBe(clear);
 
   fireEvent.click(clear);
@@ -84,7 +92,7 @@ test("a set date clears from the button after it, and focus goes back to the inp
   expect(onChange).toHaveBeenLastCalledWith(null);
   expect(input.value).toBe("");
   expect(document.activeElement).toBe(input);
-  expect(screen.queryByRole("button", { name: "Clear Applied" })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.records.fields.clear("Applied") })).toBeNull();
 });
 
 test("an empty date shows its mm/dd/yyyy as a placeholder, a set one as its value", () => {
@@ -118,7 +126,7 @@ test("clearing a date in place saves at once", async () => {
     { wrapper: WithQueries },
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Clear Applied" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.records.fields.clear("Applied") }));
 
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ key: "applied" }), null);
 });
@@ -188,8 +196,8 @@ test("a salary's amount reads with thousands separators, and edits as plain digi
 test("a salary's period saves as it is picked", async () => {
   const onSave = renderSalary({ amount: 7000, period: "year" });
 
-  fireEvent.click(screen.getByRole("combobox", { name: "Salary period" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Per month" }));
+  fireEvent.click(screen.getByRole("combobox", { name: copy.records.fields.salaryPeriod("Salary") }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.optionLists.fixed.salaryPeriods.month }));
 
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(salary, { amount: 7000, period: "month" }));
 });
@@ -197,8 +205,8 @@ test("a salary's period saves as it is picked", async () => {
 test("an empty salary keeps the period picked for the amount typed next, and saves nothing until then", async () => {
   const onSave = renderSalary(null);
 
-  fireEvent.click(screen.getByRole("combobox", { name: "Salary period" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Per month" }));
+  fireEvent.click(screen.getByRole("combobox", { name: copy.records.fields.salaryPeriod("Salary") }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.optionLists.fixed.salaryPeriods.month }));
   expect(onSave).not.toHaveBeenCalled();
   typeAmount("7000");
   fireEvent.keyDown(screen.getByLabelText("Salary"), { key: "Enter" });

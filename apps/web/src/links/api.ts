@@ -1,4 +1,5 @@
 import {
+  copy,
   type LinkDefinition,
   type LinkedFrom,
   type LinkOf,
@@ -28,6 +29,9 @@ const sideKey = (link: LinkDefinition, side: string, id: string) => [...linksKey
 
 export type NewLink<Side extends string> = { [S in Side]: LinkSide } & LinkPatch;
 
+// `name` is the other side's, for the failure toast.
+export type LinkToAdd<Side extends string> = { body: NewLink<Side>; name: string };
+
 export function linkedSide<Side extends string>(of: LinkedFrom<Side>): [Side, string] {
   const [entry] = Object.entries(of) as [Side, string][];
   if (!entry) throw new Error("a link list names no record");
@@ -48,7 +52,7 @@ function sideEntry(side: string, given: LinkSide): [string, unknown] {
 
 export function useCreateLink<Side extends string>(link: LinkDefinition<string, Side>) {
   return useUndoableMutation({
-    mutationFn: ({ roleId, ...sides }: NewLink<Side>) =>
+    mutationFn: ({ body: { roleId, ...sides } }: LinkToAdd<Side>) =>
       apiRequest<Written<LinkWithSidesOf<Side>>>(urlOf(link), {
         method: "POST",
         body: {
@@ -56,7 +60,7 @@ export function useCreateLink<Side extends string>(link: LinkDefinition<string, 
           ...(roleId !== undefined && { roleId }),
         },
       }),
-    errorToast: "Couldn't link it.",
+    errorToast: ({ name }) => copy.records.links.linkError(name),
     cache: (queryClient, written) => {
       for (const side of linkSideNames(link)) {
         putRow(queryClient, sideKey(link, side, (written as LinkWithSidesOf)[linkIdKey(side)] as string), linkRowOnSide(link, side, written), linkOrder);
@@ -75,11 +79,11 @@ export function useUpdateLink(link: LinkDefinition) {
   });
 }
 
-export function useRemoveLink(link: LinkDefinition) {
+export function useRemoveLink(link: LinkDefinition, name: string) {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<LinkOf>>(`${urlOf(link)}/${id}`, { method: "DELETE" }),
     undoable: true,
-    errorToast: "Couldn't remove it.",
+    errorToast: copy.records.links.removeError(name),
     cache: (queryClient, written) => dropRow(queryClient, linksKey(link), written.id),
     refetch: entityWrites,
   });

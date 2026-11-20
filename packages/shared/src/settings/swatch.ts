@@ -1,3 +1,4 @@
+import { copy } from "../copy/index.js";
 import type { SettingBase } from "./base.js";
 
 export interface Swatch<Value extends string = string> {
@@ -14,5 +15,5 @@ export interface SwatchSetting<Value extends string = string> extends SettingBas
 
 export function swatchError(definition: SwatchSetting, value: unknown): string | null {
   const valid = definition.swatches.some((swatch) => swatch.value === value);
-  return valid ? null : `${definition.label} must be one of its colors.`;
+  return valid ? null : copy.app.settings.mustBeOneOfColors(definition.label);
 }

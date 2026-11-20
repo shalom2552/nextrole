@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { bulkLimit, type EntityRecord, type Option, type StageHistoryEntry } from "@nextrole/shared";
+import { bulkLimit, copy, type EntityRecord, type Option, type StageHistoryEntry } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, customFieldDefinitions, mentions, organizations, settings } from "../db/schema.js";
@@ -69,7 +69,7 @@ test("setting a value on several records writes each one in one change, and one 
 
   expect(response.statusCode, response.body).toBe(200);
   const { data, change } = response.json();
-  expect(change.label).toMatch(/^Kind of 2 organizations .*“Association”$/);
+  expect(change.label).toBe(copy.changes.changedCount(copy.terms.kind.title.one, 2, copy.terms.organization, "Association"));
   expect((data as EntityRecord[]).map((record) => record.id).sort()).toEqual([acme.id, beta.id].sort());
   for (const record of data as EntityRecord[]) {
     expect(record.values.kind).toBe(named(kinds, "Association"));
@@ -86,7 +86,7 @@ test("a set on one record names the record", async () => {
 
   const response = await request("PATCH", "/api/entities/organizations", { ids: [acme.id], values: { kind: named(kinds, "Course") } });
 
-  expect(response.json().change.label).toMatch(/^Kind of “Acme”.* “Course”$/);
+  expect(response.json().change.label).toBe(copy.changes.nowIs(copy.terms.kind.title.one, "Acme", "Course"));
 });
 
 test("clearing a value on several records says it was cleared", async () => {
@@ -96,7 +96,7 @@ test("clearing a value on several records says it was cleared", async () => {
   const response = await request("PATCH", "/api/entities/organizations", { ids: [acme.id, beta.id], values: { kind: null } });
 
   expect(response.statusCode, response.body).toBe(200);
-  expect(response.json().change.label).toMatch(/^Kind of 2 organizations .*cleared$/);
+  expect(response.json().change.label).toBe(copy.changes.changedCount(copy.terms.kind.title.one, 2, copy.terms.organization, null));
 });
 
 test("moving Applications to a Stage adds a history entry to each, and one undo takes back both entries and Stages", async () => {
@@ -108,7 +108,7 @@ test("moving Applications to a Stage adds a history entry to each, and one undo 
   const response = await request("PATCH", "/api/entities/applications", { ids: [first.id, second.id], values: { stage: named(stages, "Screening") } });
 
   expect(response.statusCode, response.body).toBe(200);
-  expect(response.json().change.label).toMatch(/^Stage of 2 applications .*“Screening”$/);
+  expect(response.json().change.label).toBe(copy.changes.changedCount(copy.terms.stage.title.one, 2, copy.terms.application, "Screening"));
   expect(await historyOf(first.id)).toEqual([named(stages, "Screening"), first.values.stage]);
   expect(await historyOf(second.id)).toEqual([named(stages, "Screening"), second.values.stage]);
 
@@ -145,7 +145,7 @@ test("a record deleted since is skipped, and a set where every record is gone wr
 
   expect(response.statusCode, response.body).toBe(200);
   expect((response.json().data as EntityRecord[]).map((record) => record.id)).toEqual([acme.id]);
-  expect(response.json().change.label).toMatch(/^Kind of “Acme”/);
+  expect(response.json().change.label).toBe(copy.changes.nowIs(copy.terms.kind.title.one, "Acme", "Course"));
 
   const none = await request("PATCH", "/api/entities/organizations", { ids: [gone], values: { kind: named(kinds, "Course") } });
   expect(none.statusCode, none.body).toBe(200);
@@ -229,7 +229,7 @@ test("deleting several Organizations takes their Applications too, in one change
 
   expect(response.statusCode, response.body).toBe(200);
   const { data, change } = response.json();
-  expect(change.label).toMatch(/^2 organizations .*deleted$/);
+  expect(change.label).toBe(copy.changes.deletedCount(2, copy.terms.organization));
   expect((data as EntityRecord[]).map((record) => record.id).sort()).toEqual([acme.id, beta.id].sort());
   for (const record of [acme, beta]) expect((await get("organizations", record.id)).statusCode).toBe(404);
   for (const record of applications) expect((await get("applications", record.id)).statusCode).toBe(404);
@@ -246,7 +246,7 @@ test("deleting one record through the bulk route names it", async () => {
 
   const response = await request("POST", "/api/entities/organizations/delete", { ids: [acme.id] });
 
-  expect(response.json().change.label).toMatch(/^Organization “Acme”.* deleted$/);
+  expect(response.json().change.label).toBe(copy.changes.deleted(copy.terms.organization, "Acme"));
 });
 
 test("a bulk delete strips relation values naming any of the records, and undo puts them back", async () => {

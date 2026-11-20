@@ -1,4 +1,4 @@
-import { entityTypes, optionLists } from "@nextrole/shared";
+import { copy, entityTypes, optionLists } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -46,43 +46,44 @@ async function renderRows() {
   await screen.findByRole("button", { name: "Work mode" });
 }
 
-const names = () => screen.getAllByRole("listitem").filter((item) => item.tagName === "LI" && !item.hasAttribute("data-sonner-toast")).map((item) => document.getElementById(within(item).getByRole("button", { name: /^(?!Move)/ }).getAttribute("aria-labelledby") ?? "")?.textContent);
+const move = copy.common.components.sortable.move;
+const names = () => screen.getAllByRole("listitem").filter((item) => item.tagName === "LI" && !item.hasAttribute("data-sonner-toast")).map((item) => document.getElementById(within(item).getByRole("button", { name: new RegExp(`^(?!${move("")})`) }).getAttribute("aria-labelledby") ?? "")?.textContent);
 
 test("built-in fields come first, locked, then the custom ones in order, with no header row", async () => {
   await renderRows();
 
-  expect(names()).toEqual(["Name", "Kind", "Location", "About", "Salary range", "Excitement", "Work mode"]);
-  expect(screen.getAllByRole("img", { name: "Built-in" })).toHaveLength(organizations.fields.length);
-  expect(screen.getAllByRole("button", { name: /^Move / })).toHaveLength(3);
-  expect(screen.queryByText("Values")).toBeNull();
+  expect(names()).toEqual([copy.records.fields.name, copy.terms.kind.title.one, copy.terms.location.title.one, copy.terms.notes.title, "Salary range", "Excitement", "Work mode"]);
+  expect(screen.getAllByRole("img", { name: copy.fields.sheet.builtInLabel })).toHaveLength(organizations.fields.length);
+  expect(screen.getAllByRole("button", { name: new RegExp(`^${move("")}`) })).toHaveLength(3);
+  expect(screen.queryByText(copy.terms.value.title.many)).toBeNull();
 });
 
 test("a row shows its kind, filled count and a quiet column icon", async () => {
   await renderRows();
 
   const [salary, excitement, workMode] = screen.getAllByRole("listitem").slice(-3) as HTMLElement[];
-  expect(within(salary as HTMLElement).getByText("Text")).toBeDefined();
-  expect(within(salary as HTMLElement).getByText("4 filled")).toBeDefined();
-  expect(within(salary as HTMLElement).queryByRole("img", { name: "Shown in table" })).toBeNull();
-  expect(within(excitement as HTMLElement).getByRole("img", { name: "Shown in table" })).toBeDefined();
-  expect(within(workMode as HTMLElement).getByText("Select: Locations")).toBeDefined();
+  expect(within(salary as HTMLElement).getByText(copy.fields.types.text)).toBeDefined();
+  expect(within(salary as HTMLElement).getByText(copy.fields.sheet.filled(4))).toBeDefined();
+  expect(within(salary as HTMLElement).queryByRole("img", { name: copy.fields.rows.shownInTable })).toBeNull();
+  expect(within(excitement as HTMLElement).getByRole("img", { name: copy.fields.rows.shownInTable })).toBeDefined();
+  expect(within(workMode as HTMLElement).getByText(copy.fields.kindWith(copy.fields.types.list, copy.terms.location.title.many))).toBeDefined();
 });
 
 test("built-in rows name their kind, a list with its list", async () => {
   await renderRows();
 
   const kind = screen.getAllByRole("listitem")[1] as HTMLElement;
-  expect(within(kind).getByText("Select: Organization kinds")).toBeDefined();
-  expect(within(screen.getAllByRole("listitem")[3] as HTMLElement).getByText("Rich text")).toBeDefined();
+  expect(within(kind).getByText(copy.fields.kindWith(copy.fields.types.list, copy.terms.organizationKind.title.many))).toBeDefined();
+  expect(within(screen.getAllByRole("listitem")[3] as HTMLElement).getByText(copy.fields.types.richText)).toBeDefined();
 });
 
 test("clicking a row opens its field", async () => {
   await renderRows();
 
   fireEvent.click(screen.getByRole("button", { name: "Excitement" }));
-  fireEvent.click(screen.getByRole("button", { name: "Name" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.records.fields.name }));
 
-  expect(onOpen.mock.calls.map(([field]) => field.label)).toEqual(["Excitement", "Name"]);
+  expect(onOpen.mock.calls.map(([field]) => field.label)).toEqual(["Excitement", copy.records.fields.name]);
 });
 
 // jsdom has no layout: each row gets a 40px slot so the keyboard drag has somewhere to move.
@@ -91,7 +92,7 @@ async function dragSalaryDown() {
     const index = this.tagName === "LI" ? [...(this.parentElement?.children ?? [])].indexOf(this) : 0;
     return { x: 0, y: index * 40, top: index * 40, bottom: index * 40 + 40, left: 0, right: 200, width: 200, height: 40, toJSON: () => ({}) };
   });
-  const handle = screen.getByRole("button", { name: "Move Salary range" });
+  const handle = screen.getByRole("button", { name: move("Salary range") });
   handle.focus();
   const press = async (code: string) => {
     fireEvent.keyDown(handle, { code });
@@ -139,8 +140,8 @@ test("a failed load shows the message with Retry and keeps the built-in rows", a
     </QueryClientProvider>,
   );
 
-  expect((await screen.findByRole("alert")).textContent).toContain("Retry");
-  expect(screen.getByRole("button", { name: "Name" })).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect((await screen.findByRole("alert")).textContent).toContain(copy.common.retry);
+  expect(screen.getByRole("button", { name: copy.records.fields.name })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: copy.common.retry }));
   expect(await screen.findByRole("button", { name: "Work mode" })).toBeDefined();
 });

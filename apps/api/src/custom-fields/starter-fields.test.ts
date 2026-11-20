@@ -1,4 +1,4 @@
-import { type CustomFieldDefinition, type EntitySlug, isNewList, type Option, starterFields, type UserOptionList } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, type EntitySlug, isNewList, type Option, starterFields, type UserOptionList } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterEach, expect, test } from "vitest";
 import { migratedBefore } from "../db/test-database.js";
@@ -81,7 +81,7 @@ test("a deleted or renamed starter field stays as the user left it after a resta
   const { database } = await freshApp();
   const [industry, size] = await fields("organizations");
   const lists = await request<UserOptionList[]>("GET", "/api/option-lists");
-  const industries = lists.find((list) => list.title === "Industries")?.id as string;
+  const industries = lists.find((list) => list.title === copy.starter.lists.industries.title)?.id as string;
   await request("DELETE", `/api/custom-fields/${industry?.id}`);
   await request("DELETE", `/api/option-lists/${industries}`);
   await request("PATCH", `/api/custom-fields/${size?.id}`, { label: "Headcount", kind: "text" });
@@ -91,7 +91,7 @@ test("a deleted or renamed starter field stays as the user left it after a resta
   await install();
 
   expect(await labels("organizations")).toEqual(["Headcount", ...declaredLabels("organizations").slice(2)]);
-  expect((await request<UserOptionList[]>("GET", "/api/option-lists")).map((list) => list.title)).not.toContain("Industries");
+  expect((await request<UserOptionList[]>("GET", "/api/option-lists")).map((list) => list.title)).not.toContain(copy.starter.lists.industries.title);
 });
 
 test("a starter field the database already has by name, in any case, is not added again; its list title is reused", async () => {
@@ -103,14 +103,14 @@ test("a starter field the database already has by name, in any case, is not adde
   await install();
 
   expect(await labels("organizations")).toEqual(["industry", ...declaredLabels("organizations").slice(1)]);
-  const size = (await fields("organizations")).find((field) => field.label === "Size");
+  const size = (await fields("organizations")).find((field) => field.label === copy.starter.fields.size);
   expect(size?.kind === "list" && size.list).toBe(list.data.id);
   expect((await request<UserOptionList[]>("GET", "/api/option-lists")).filter((one) => one.title.toLowerCase() === "industries")).toEqual([]);
 
   const industry = (await fields("organizations"))[0];
   await request("DELETE", `/api/custom-fields/${industry?.id}`);
   await install();
-  expect(await labels("organizations")).not.toContain("Industry");
+  expect(await labels("organizations")).not.toContain(copy.starter.fields.industry);
 });
 
 test("starter fields that pick a list made with them start with its options", async () => {
@@ -133,7 +133,7 @@ test("an Application field deleted before this release stays deleted: the releas
     await migrate();
 
     const { rows } = await client.query(`SELECT label FROM custom_field_definitions WHERE entity_type = 'applications' ORDER BY position`);
-    expect(rows.map((row) => row.label)).toEqual(declaredLabels("applications").filter((label) => label !== "Posting"));
+    expect(rows.map((row) => row.label)).toEqual(declaredLabels("applications").filter((label) => label !== copy.starter.fields.posting));
   });
 });
 
@@ -156,7 +156,7 @@ test("an empty Palette stops the install, not the start: nothing is installed, a
 
   const { starterFieldsRefused } = await database.migrate();
 
-  expect(starterFieldsRefused?.message).toMatch(/Palette/);
+  expect(starterFieldsRefused?.message).toBe(copy.server.optionLists.paletteEmptyError);
   expect(await labels("organizations")).toEqual([]);
 
   await withoutJournal(database.db, (tx) => tx.insert(palette).values(colors));
@@ -176,15 +176,15 @@ test("a starter field reordered by the user keeps its place after a restart", as
 
 test("a starter field declared after a database's first start installs once there, after the fields it has", async () => {
   const { database } = await freshApp();
-  const careers = (await fields("organizations")).find((field) => field.label === "Careers page");
+  const careers = (await fields("organizations")).find((field) => field.label === copy.starter.fields.careers);
   await request("DELETE", `/api/custom-fields/${careers?.id}`);
   await uninstall("organizations", "careers");
 
   await database.migrate();
   await database.migrate();
 
-  const others = declaredLabels("organizations").filter((label) => label !== "Careers page");
-  expect(await labels("organizations")).toEqual([...others, "Careers page"]);
+  const others = declaredLabels("organizations").filter((label) => label !== copy.starter.fields.careers);
+  expect(await labels("organizations")).toEqual([...others, copy.starter.fields.careers]);
 });
 
 test("the install record is not journaled, so no undo can bring back a deleted starter field", async () => {

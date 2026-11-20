@@ -210,6 +210,14 @@ Entries before the 2026-11-15 lint: `git log -p -- wiki/log.md`.
 - docs/agents/development.md: the three bulk routes, `bulkLimit`, the partial failure rule, lock order for a delete of several. ui: Bulk actions and the phone row exception, the choices all the coordinator's. ui-catalog: bulk bar, selection, registry, delete confirm hook, `--control-edge`.
 - tech-debt: Checkbox edit, bulk set per record, bulk delete in the deadlock entry, `removedFrom` for a set. bugs B97, B98. index Open: #73 questions.
 
+## [2026-11-19] work | UI writing rules (Apple voice)
+- ui-writing: new page with the voice, capitals, patterns, descriptions, where text lives and fit (user). Server refusals keep their own exact wording (user).
+- ui: "Formats" keeps only the behavior rules and points at ui-writing; Fields & Lists, Built-In and List field renamed. index: ui-writing row.
+
+## [2026-11-19] work | UI text: final editor pass
+- ui-writing: comma before the last of three, "doesn’t exist" for a missing thing, the short reason in a failure toast, how to change a text, the strict hard-coded text check. glossary: Merge Stage Changes, `terms.select`.
+- Old names (Palette, Select, About, Fields & lists, Built-in as a place, sentence-style labels) replaced in ui, ui-catalog, decisions, gotchas, index and `docs/agents/development.md`, which gains a Text section. index Open: the "name exists" item closed.
+
 ## [2026-11-20] work | Speed rules
 - speed: new page, six rules from the speed run (statement counts, memoized rows, root custom properties, write refetch, no needless waits, measure per ticket). engineering and index point at it.
 - docs/agents/development.md: "Speed checks".

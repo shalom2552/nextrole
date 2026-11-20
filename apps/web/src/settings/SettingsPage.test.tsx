@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { settingDefinitions } from "@nextrole/shared";
+import { copy, settingDefinitions } from "@nextrole/shared";
 import { App } from "../App";
 import { settingsLayout } from "./layout";
 
@@ -17,7 +17,7 @@ function fakeApi() {
   const requests: string[] = [];
 
   function undo(change: Change | undefined) {
-    if (!change) return Response.json({ message: "Nothing to undo." }, { status: 404 });
+    if (!change) return Response.json({ message: copy.changes.undo.nothingToUndoError }, { status: 404 });
     journal.splice(journal.indexOf(change), 1);
     undone.push({ ...change, after: state.accentColor });
     state.accentColor = change.before;
@@ -26,7 +26,7 @@ function fakeApi() {
 
   function redo() {
     const change = undone.pop();
-    if (!change) return Response.json({ message: "Nothing to redo." }, { status: 404 });
+    if (!change) return Response.json({ message: copy.changes.undo.nothingToRedoError }, { status: 404 });
     journal.push(change);
     state.accentColor = change.after;
     return Response.json({ redone: { id: change.id, label: change.label } });
@@ -67,24 +67,24 @@ afterEach(() => {
 
 async function openSettings() {
   render(<App />);
-  fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
-  await screen.findByRole("combobox", { name: "Accent color" });
+  fireEvent.click(await screen.findByRole("link", { name: copy.app.nav.settings }));
+  await screen.findByRole("combobox", { name: copy.app.settings.accentColor.label });
 }
 
 async function save(color: string) {
-  fireEvent.click(await screen.findByRole("combobox", { name: "Accent color" }));
+  fireEvent.click(await screen.findByRole("combobox", { name: copy.app.settings.accentColor.label }));
   fireEvent.click(await screen.findByRole("option", { name: color }));
   await waitFor(() => expect(api.requests).toContain("PATCH /api/settings"));
 }
 
-const accent = () => screen.getByRole("combobox", { name: "Accent color" }).textContent;
+const accent = () => screen.getByRole("combobox", { name: copy.app.settings.accentColor.label }).textContent;
 
 test("Settings opens from the sidebar on its first section, one section per view", async () => {
   render(<App />);
 
-  fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
+  fireEvent.click(await screen.findByRole("link", { name: copy.app.nav.settings }));
 
-  expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.settings })).toBeDefined();
   expect(await screen.findByRole("heading", { level: 2, name: settingsLayout[0].title })).toBeDefined();
   expect(window.location.pathname).toBe(`/settings/${settingsLayout[0].id}`);
   expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
@@ -93,21 +93,30 @@ test("Settings opens from the sidebar on its first section, one section per view
 test("General holds the settings in titled groups, each a region named by its title", async () => {
   await openSettings();
 
-  const section = screen.getByRole("region", { name: "General" });
-  const appearance = within(section).getByRole("region", { name: "Appearance" });
-  const pipeline = within(section).getByRole("region", { name: "Pipeline" });
+  const section = screen.getByRole("region", { name: copy.app.settings.general });
+  const appearance = within(section).getByRole("region", { name: copy.app.settings.appearance });
+  const pipeline = within(section).getByRole("region", { name: copy.app.settings.pipeline });
   expect(within(appearance).getByRole("combobox", { name: settingDefinitions.accentColor.label })).toBeDefined();
   expect(within(appearance).getByRole("radiogroup", { name: settingDefinitions.reduceMotion.label })).toBeDefined();
   expect(within(pipeline).getByRole("textbox", { name: settingDefinitions.stageGraceMinutes.label })).toBeDefined();
 });
 
+test("the section and each group carry their description", async () => {
+  await openSettings();
+
+  const section = screen.getByRole("region", { name: copy.app.settings.general });
+  expect(within(section).getByText(copy.app.settings.generalDescription)).toBeDefined();
+  expect(within(within(section).getByRole("region", { name: copy.app.settings.appearance })).getByText(copy.app.settings.appearanceDescription)).toBeDefined();
+  expect(within(within(section).getByRole("region", { name: copy.app.settings.pipeline })).getByText(copy.app.settings.pipelineDescription)).toBeDefined();
+});
+
 test("every setting appears in exactly one section", async () => {
   render(<App />);
-  fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
+  fireEvent.click(await screen.findByRole("link", { name: copy.app.nav.settings }));
   const shown: string[] = [];
 
   for (const section of settingsLayout) {
-    fireEvent.click(within(await screen.findByRole("navigation", { name: "Settings sections" })).getByRole("link", { name: section.title }));
+    fireEvent.click(within(await screen.findByRole("navigation", { name: copy.app.settings.sectionsLabel })).getByRole("link", { name: section.title }));
     await screen.findByRole("heading", { level: 2, name: section.title });
     for (const key of section.groups.flatMap((group) => group.keys)) {
       expect(await screen.findAllByLabelText(settingDefinitions[key].label)).toHaveLength(1);
@@ -121,10 +130,10 @@ test("every setting appears in exactly one section", async () => {
 
 test("a saved setting shows itself, with no toast", async () => {
   await openSettings();
-  expect(accent()).toBe("White");
+  expect(accent()).toBe(copy.app.settings.accentColor.white);
 
-  await save("Blue");
-  expect(accent()).toBe("Blue");
+  await save(copy.app.settings.accentColor.blue);
+  expect(accent()).toBe(copy.app.settings.accentColor.blue);
 
   await waitFor(() => expect(api.requests.lastIndexOf("GET /api/settings")).toBeGreaterThan(api.requests.indexOf("PATCH /api/settings")));
   expect(document.querySelector("[data-sonner-toast]")).toBeNull();
@@ -132,25 +141,25 @@ test("a saved setting shows itself, with no toast", async () => {
 
 test("Ctrl+Z undoes the latest change", async () => {
   await openSettings();
-  await save("Blue");
+  await save(copy.app.settings.accentColor.blue);
 
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
 
-  expect(await screen.findByText("Undone: Changed Accent color")).toBeDefined();
-  await waitFor(() => expect(accent()).toBe("White"));
+  expect(await screen.findByText(copy.changes.undo.undoneToast("Changed Accent color"))).toBeDefined();
+  await waitFor(() => expect(accent()).toBe(copy.app.settings.accentColor.white));
   expect(api.requests).toContain("POST /api/changes/undo-latest");
 });
 
 test("Ctrl+Shift+Z redoes the change Ctrl+Z undid", async () => {
   await openSettings();
-  await save("Blue");
+  await save(copy.app.settings.accentColor.blue);
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-  await waitFor(() => expect(accent()).toBe("White"));
+  await waitFor(() => expect(accent()).toBe(copy.app.settings.accentColor.white));
 
   fireEvent.keyDown(document.body, { key: "Z", ctrlKey: true, shiftKey: true });
 
-  expect(await screen.findByText("Redone: Changed Accent color")).toBeDefined();
-  await waitFor(() => expect(accent()).toBe("Blue"));
+  expect(await screen.findByText(copy.changes.undo.redoneToast("Changed Accent color"))).toBeDefined();
+  await waitFor(() => expect(accent()).toBe(copy.app.settings.accentColor.blue));
   expect(api.requests).toContain("POST /api/changes/redo-latest");
 });
 
@@ -159,7 +168,7 @@ test("Ctrl+Shift+Z with nothing to redo says so", async () => {
 
   fireEvent.keyDown(document.body, { key: "Z", ctrlKey: true, shiftKey: true });
 
-  expect(await screen.findByText("Nothing to redo.")).toBeDefined();
+  expect(await screen.findByText(copy.changes.undo.nothingToRedoError)).toBeDefined();
 });
 
 test("Ctrl+Z with nothing to undo says so", async () => {
@@ -167,7 +176,7 @@ test("Ctrl+Z with nothing to undo says so", async () => {
 
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
 
-  expect(await screen.findByText("Nothing to undo.")).toBeDefined();
+  expect(await screen.findByText(copy.changes.undo.nothingToUndoError)).toBeDefined();
 });
 
 test("on a phone the bare address opens the first section, and the section tabs", async () => {
@@ -178,8 +187,8 @@ test("on a phone the bare address opens the first section, and the section tabs"
 
   expect(await screen.findByRole("region", { name: settingsLayout[0].title })).toBeDefined();
   expect(window.location.pathname).toBe(`/settings/${settingsLayout[0].id}`);
-  expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeDefined();
-  expect(screen.getByRole("navigation", { name: "Settings sections" })).toBeDefined();
+  expect(screen.getByRole("heading", { level: 1, name: copy.app.nav.settings })).toBeDefined();
+  expect(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).toBeDefined();
   vi.unstubAllGlobals();
 });
 
@@ -191,7 +200,7 @@ test("merging quick Stage changes saves in minutes, with its help once", async (
   const box = (await screen.findByRole("textbox", { name: definition.label })) as HTMLTextAreaElement;
   await waitFor(() => expect(box.value).toBe("5"));
   expect(screen.getAllByText(definition.description as string)).toHaveLength(1);
-  expect(within(box.closest("[data-slot=field]") as HTMLElement).getByText(definition.unit?.other as string)).toBeDefined();
+  expect(within(box.closest("[data-slot=field]") as HTMLElement).getByText(definition.unit?.many as string)).toBeDefined();
   box.focus();
   fireEvent.change(box, { target: { value: "0" } });
   fireEvent.keyDown(box, { key: "Enter" });

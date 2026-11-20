@@ -1,7 +1,7 @@
-import { customFieldKindLabels, type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxCustomFieldLabelLength, maxListTitleLength, parseCustomFieldCreate, customFieldSettingLabels } from "@nextrole/shared";
+import { copy, customFieldKindLabels, type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxCustomFieldLabelLength, maxListTitleLength, parseCustomFieldCreate, customFieldSettingLabels } from "@nextrole/shared";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ApiError, errorMessage } from "../api/client";
+import { ApiError, failureMessage } from "../api/client";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from "../components/ResponsiveDialog";
@@ -23,7 +23,7 @@ interface NewFieldSheetProps {
 
 export function NewFieldSheet({ type, open, onClose, onCreated }: NewFieldSheetProps) {
   return (
-    <ResponsiveDialog open={open} onOpenChange={(next) => !next && onClose()} title="New field">
+    <ResponsiveDialog open={open} onOpenChange={(next) => !next && onClose()} title={copy.fields.newField.title} description={copy.fields.newField.description}>
       <NewFieldView type={type} onCreated={onCreated} />
     </ResponsiveDialog>
   );
@@ -40,7 +40,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
   const listNameId = useId();
   const [label, setLabel] = useState("");
   const [kind, setKind] = useState<CustomFieldKind>("text");
-  // Select starts on a new list named after the field until a list is picked or the name is typed.
+  // List starts on a new list named after the field until a list is picked or the name is typed.
   const [picked, setPicked] = useState<ListChoice | null>(null);
   const [several, setSeveral] = useState(false);
   const [target, setTarget] = useState<EntitySlug>(defaultTarget(type));
@@ -61,8 +61,8 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
       view.close();
       onCreated(data);
     } catch (failure) {
-      const message = errorMessage(failure, "Couldn't create field.");
-      setErrors(failure instanceof ApiError && failure.status === 409 ? { name: message } : { form: message });
+      // A taken name is the name's own error; anything else says the add failed, then why.
+      setErrors(failure instanceof ApiError && failure.status === 409 ? { name: failure.message } : { form: failureMessage(failure, copy.fields.newField.createError) });
     }
   }
 
@@ -71,10 +71,10 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
       footer={
         <>
           <Button type="button" variant="outline" onClick={view.close}>
-            Cancel
+            {copy.common.cancel}
           </Button>
           <Button type="submit" form={formId} disabled={create.isPending}>
-            {create.isPending ? "Creating…" : "Create field"}
+            {create.isPending ? copy.fields.newField.creating : copy.fields.newField.create}
           </Button>
         </>
       }
@@ -138,7 +138,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
             </SettingRow>
           )}
           {kind === "list" && isNewList(list) && (
-            <SettingRow label="List name" htmlFor={listNameId} grow>
+            <SettingRow label={copy.fields.list.nameLabel} htmlFor={listNameId} grow>
               <LineInput
                 id={listNameId}
                 {...nativeInput.text}
@@ -164,6 +164,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
           {(kind === "list" || kind === "relation") && (
             <SwitchRow
               label={customFieldSettingLabels.several}
+              description={copy.fields.settingDescriptions.several}
               value={several}
               onSave={async (next) => {
                 setSeveral(next);

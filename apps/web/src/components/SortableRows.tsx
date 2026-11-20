@@ -1,11 +1,13 @@
+import { copy } from "@nextrole/shared";
 import { type Active, type Announcements, closestCenter, DndContext, type DragEndEvent, KeyboardSensor, type Modifier, type Over, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
-import { Button } from "@/components/ui/button";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { cardRow } from "./CardRow";
+import { IconButton } from "./IconButton";
 
 // An item row (`cardRow`) laid on its list's columns, set in so the icon buttons at its ends (move, delete) draw their
 // icons on the card's text edge (`--spacing-option-row-x`).
@@ -18,20 +20,20 @@ const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 // "Picked up" before it is read, so that first one says nothing.
 function announcements(ids: readonly string[], starting: { current: boolean }): Announcements {
   const name = (row: Active) => String(row.data.current?.label ?? "");
-  const place = (row: Active | Over) => `position ${ids.indexOf(String(row.id)) + 1} of ${ids.length}`;
+  const place = (row: Active | Over) => copy.common.components.sortable.position(ids.indexOf(String(row.id)) + 1, ids.length);
   return {
     onDragStart: ({ active }) => {
       starting.current = true;
-      return `Picked up ${name(active)}, ${place(active)}.`;
+      return copy.common.components.sortable.pickedUp(name(active), place(active));
     },
     onDragOver: ({ active, over }) => {
       const first = starting.current;
       starting.current = false;
       if (!over || (first && over.id === active.id)) return undefined;
-      return `${name(active)} moved to ${place(over)}.`;
+      return copy.common.components.sortable.moved(name(active), place(over));
     },
-    onDragEnd: ({ active, over }) => (over ? `${name(active)} dropped at ${place(over)}.` : `${name(active)} dropped.`),
-    onDragCancel: ({ active }) => `Move cancelled. ${name(active)} is back at ${place(active)}.`,
+    onDragEnd: ({ active, over }) => (over ? copy.common.components.sortable.droppedAt(name(active), place(over)) : copy.common.components.sortable.dropped(name(active))),
+    onDragCancel: ({ active }) => copy.common.components.sortable.cancelled(name(active), place(active)),
   };
 }
 
@@ -55,24 +57,25 @@ export function SortableRows({ ids, onMove, children }: { ids: readonly string[]
 
 export function useSortableRow(id: string, label: string, disabled = false) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled, data: { label } });
+  // Its own provider, as rows may render outside the shell's (`AppShell`).
   const handle = (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      className="cursor-grab touch-none text-muted-foreground row-idle:opacity-idle"
-      aria-label={`Move ${label}`}
-      disabled={disabled}
-      {...attributes}
-      {...listeners}
-      // A press held on the handle drags; it never opens the row's menu.
-      onPointerDown={(event) => {
-        listeners?.onPointerDown?.(event);
-        event.stopPropagation();
-      }}
-      onContextMenu={(event) => event.stopPropagation()}
-    >
-      <GripVerticalIcon />
-    </Button>
+    <TooltipProvider>
+      <IconButton
+        label={copy.common.components.sortable.move(label)}
+        tooltip={copy.common.components.sortable.moveTooltip}
+        icon={GripVerticalIcon}
+        className="cursor-grab touch-none row-idle:opacity-idle"
+        disabled={disabled}
+        {...attributes}
+        {...listeners}
+        // A press held on the handle drags; it never opens the row's menu.
+        onPointerDown={(event) => {
+          listeners?.onPointerDown?.(event);
+          event.stopPropagation();
+        }}
+        onContextMenu={(event) => event.stopPropagation()}
+      />
+    </TooltipProvider>
   );
   return { rowProps: { ref: setNodeRef, style: { transform: CSS.Transform.toString(transform), transition } }, isDragging, handle };
 }

@@ -1,5 +1,6 @@
 import {
   changeLabel,
+  copy,
   type CustomFieldDefinition,
   type EntitySlug,
   entityTypeOf,
@@ -14,7 +15,6 @@ import {
   type OptionListRef,
   parseCustomFieldCreate,
   parseCustomFieldPatch,
-  pickRecordType,
 } from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
@@ -41,7 +41,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   const refusing = <T>(write: () => Promise<T>) =>
     refusingViolations(
       {
-        [fieldLabelUnique]: "A field with this name exists.",
+        [fieldLabelUnique]: copy.server.fields.nameTakenError,
         [userListTitleUnique]: new Refusal(409, listTitleTaken, { list: listTitleTaken }),
       },
       write,
@@ -52,11 +52,12 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   function splitBody(reply: FastifyReply, body: unknown) {
     const { timeZone = "UTC", lost = [], ...patch } = isRecord(body) ? body : {};
     if (!isTimeZone(timeZone)) {
-      reply.code(400).send({ message: "Unknown time zone.", errors: { timeZone: "Unknown time zone." } });
+      const message = copy.server.fields.timeZoneError(String(timeZone));
+      reply.code(400).send({ message, errors: { timeZone: message } });
       return undefined;
     }
     if (!isLossList(lost)) {
-      reply.code(400).send({ message: "lost must be the list the preview returned.", errors: { lost: "lost must be the list the preview returned." } });
+      reply.code(400).send({ message: copy.server.fields.lostError, errors: { lost: copy.server.fields.lostError } });
       return undefined;
     }
     return { patch: isRecord(body) ? patch : body, timeZone, lost };
@@ -72,14 +73,14 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
   async function listRef(tx: JournalTx, list: ListChoice, seed: () => Promise<string[]>): Promise<OptionListRef> {
     if (!isNewList(list)) {
       if (isBuiltInList(list) || (await userLists.hold(tx, list))) return list;
-      throw invalid({ message: "Pick a list.", errors: { list: "Pick a list." } });
+      throw invalid({ message: copy.server.fields.pickListError, errors: { list: copy.server.fields.pickListError } });
     }
     try {
       const created = await userLists.create(tx, { title: list.new });
       await userLists.options(created).seed(tx, await seed());
       return created.id;
     } catch (error) {
-      // The new list's refusal (its title taken, an empty Palette) belongs to the list control.
+      // The new list's refusal (its title taken, an empty Colors list) belongs to the list control.
       if (error instanceof Refusal && !error.errors) throw new Refusal(error.status, error.message, { list: error.message });
       throw error;
     }
@@ -87,26 +88,26 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
 
   async function findDefinition(params: IdParams, reply: FastifyReply): Promise<CustomFieldDefinition | undefined> {
     const found = isUuid(params.id) ? await store.get(db, params.id) : undefined;
-    if (!found) reply.code(404).send({ message: "Field not found." });
+    if (!found) reply.code(404).send({ message: copy.server.fields.notFoundError });
     return found;
   }
 
   return async (app: FastifyInstance) => {
     app.get<{ Querystring: { entityType?: string } }>("/api/custom-fields", { schema: queryOf("entityType") }, async (request, reply) => {
       const { entityType } = request.query;
-      if (entityType !== undefined && !entityTypeOf(entityType)) return reply.code(400).send({ message: pickRecordType });
+      if (entityType !== undefined && !entityTypeOf(entityType)) return reply.code(400).send({ message: copy.server.unknownRecordTypeError(entityType) });
       return store.withFilled(db, await store.list(db, entityType as EntitySlug | undefined));
     });
 
     app.post("/api/custom-fields", async (request, reply) => {
       const { entityType, ...draft } = (request.body ?? {}) as Record<string, unknown>;
       const type = entityTypeOf(entityType);
-      if (!type) return reply.code(400).send({ message: pickRecordType, errors: { entityType: pickRecordType } });
+      if (!type) return reply.code(400).send({ message: copy.server.pickRecordTypeError, errors: { entityType: copy.server.pickRecordTypeError } });
       const parsed = parseCustomFieldCreate(type, await store.list(db), draft);
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       return refusing(async () => {
         const draft = parsed.value;
-        const written = await journal.record(changeLabel.added("field", draft.label), async (tx) =>
+        const written = await journal.record(changeLabel.added(copy.terms.field, draft.label), async (tx) =>
           store.create(tx, type.slug, draft, (list) => listRef(tx, list, async () => [])),
         );
         return { ...written, data: { ...written.data, filled: 0 } };
@@ -162,13 +163,13 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
     app.put("/api/custom-fields/order", async (request, reply) => {
       const body = (request.body ?? {}) as { entityType?: unknown; ids?: unknown };
       const type = entityTypeOf(body.entityType);
-      if (!type) return reply.code(400).send({ message: pickRecordType });
+      if (!type) return reply.code(400).send({ message: copy.server.pickRecordTypeError });
       const { ids } = body;
       if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string" && isUuid(id))) {
-        return reply.code(400).send({ message: "ids must be a list of field ids." });
+        return reply.code(400).send({ message: copy.server.fields.orderError });
       }
       return refusing(async () => {
-        const written = await journal.record(changeLabel.changedWhole({ text: `${type.labels.singular} fields`, user: false }, "reordered"), (tx) =>
+        const written = await journal.record(changeLabel.changedWhole({ text: copy.changes.typeFields(type.labels), user: false }, "reordered"), (tx) =>
           store.reorder(tx, type.slug, ids as string[]),
         );
         return { ...written, data: await store.withFilled(db, written.data) };
@@ -179,7 +180,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       const current = await findDefinition(request.params, reply);
       if (!current) return reply;
       return refusing(async () => {
-        const written = await journal.record(changeLabel.deleted("field", current.label), (tx) => store.remove(tx, current.id));
+        const written = await journal.record(changeLabel.deleted(copy.terms.field, current.label), (tx) => store.remove(tx, current.id));
         return { ...written, data: current };
       });
     });

@@ -1,4 +1,5 @@
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
+import { copy } from "../copy/index.js";
 import { isUuid } from "../ids.js";
 import { cleanText, fail, ok, type ParseResult, tooLong } from "../parse.js";
 import { parseRichText } from "../rich-text/rich-text.js";
@@ -22,7 +23,7 @@ function isBlank(input: unknown): boolean {
 
 export function parseString(label: string, input: unknown, max: number): ParseResult<string | null> {
   if (isBlank(input)) return ok(null);
-  if (typeof input !== "string") return fail(`${label} must be text.`);
+  if (typeof input !== "string") return fail(copy.fields.value.mustBeText(label));
   const value = cleanText(input);
   if (value.length > max) return fail(tooLong(label, max));
   return ok(value);
@@ -33,12 +34,12 @@ function parseChecked(
   input: unknown,
   max: number,
   check: (value: string) => string | null,
-  message: string,
+  message: (label: string) => string,
 ): ParseResult<string | null> {
   const parsed = parseString(field.label, input, max);
   if (!parsed.ok || parsed.value === null) return parsed;
   const value = check(parsed.value);
-  return value === null ? fail(`${field.label} ${message}`) : ok(value);
+  return value === null ? fail(message(field.label)) : ok(value);
 }
 
 const schemePattern = /^[a-z][a-z\d+.-]*:/i;
@@ -83,53 +84,53 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
   },
   number: (field, input) => {
     if (input === undefined || input === null) return ok(null);
-    if (typeof input !== "number" || !Number.isFinite(input)) return fail(`${field.label} must be a number.`);
+    if (typeof input !== "number" || !Number.isFinite(input)) return fail(copy.fields.value.mustBeNumber(field.label));
     const { min, max } = field;
     const below = min !== undefined && input < min;
     const above = max !== undefined && input > max;
     if (!below && !above) return ok(input);
-    if (min !== undefined && max !== undefined) return fail(`${field.label} must be between ${min} and ${max}.`);
-    return below ? fail(`${field.label} must be at least ${min}.`) : fail(`${field.label} must be at most ${max}.`);
+    if (min !== undefined && max !== undefined) return fail(copy.fields.value.between(field.label, min, max));
+    return below ? fail(copy.fields.value.atLeast(field.label, min)) : fail(copy.fields.value.atMost(field.label, max));
   },
   date: (field, input) =>
     field.time
-      ? parseChecked(field, input, fieldTextLimits.text, instant, "must be a date and time.")
-      : parseChecked(field, input, fieldTextLimits.text, calendarDate, "must be a date."),
+      ? parseChecked(field, input, fieldTextLimits.text, instant, copy.fields.value.dateTime)
+      : parseChecked(field, input, fieldTextLimits.text, calendarDate, copy.fields.value.date),
   checkbox: (field, input) => {
     if (input === undefined || input === null) return ok(false);
-    return typeof input === "boolean" ? ok(input) : fail(`${field.label} must be checked or not.`);
+    return typeof input === "boolean" ? ok(input) : fail(copy.fields.value.checked(field.label));
   },
   url: (field, input) =>
-    parseChecked(field, input, fieldTextLimits.url, webAddress, "must be a web address like https://example.com."),
+    parseChecked(field, input, fieldTextLimits.url, webAddress, copy.fields.value.url),
   email: (field, input) =>
-    parseChecked(field, input, fieldTextLimits.email, (value) => (emailPattern.test(value) ? value : null), "must be an email address like name@example.com."),
+    parseChecked(field, input, fieldTextLimits.email, (value) => (emailPattern.test(value) ? value : null), copy.fields.value.email),
   phone: (field, input) =>
     parseChecked(
       field,
       input,
       fieldTextLimits.phone,
       (value) => (phonePattern.test(value) && /\d.*\d.*\d/.test(value) ? value : null),
-      "must be a phone number like +1 555 123 4567.",
+      copy.fields.value.phone,
     ),
   singleOption: (field, input) => {
     if (isBlank(input)) return ok(null);
-    return isUuid(input) ? ok(input) : fail(`${field.label} must be one of its options.`);
+    return isUuid(input) ? ok(input) : fail(copy.fields.value.oneOption(field.label));
   },
   multiOption: (field, input) => {
     if (input === undefined || input === null) return ok([]);
-    if (!Array.isArray(input)) return fail(`${field.label} must be a list of options.`);
-    if (!input.every(isUuid)) return fail(`${field.label} must be one of its options.`);
-    if (new Set(input).size !== input.length) return fail(`${field.label} has the same option twice.`);
+    if (!Array.isArray(input)) return fail(copy.fields.value.optionList(field.label));
+    if (!input.every(isUuid)) return fail(copy.fields.value.oneOption(field.label));
+    if (new Set(input).size !== input.length) return fail(copy.fields.value.optionTwice(field.label));
     return ok(input);
   },
   relation: (field, input) => {
     if (!field.several) {
       if (isBlank(input)) return ok(null);
-      return isUuid(input) ? ok(input) : fail(`${field.label} must be a record.`);
+      return isUuid(input) ? ok(input) : fail(copy.fields.value.oneRecord(field.label));
     }
     if (input === undefined || input === null) return ok([]);
-    if (!Array.isArray(input) || !input.every(isUuid)) return fail(`${field.label} must be a list of records.`);
-    if (new Set(input).size !== input.length) return fail(`${field.label} has the same record twice.`);
+    if (!Array.isArray(input) || !input.every(isUuid)) return fail(copy.fields.value.recordList(field.label));
+    if (new Set(input).size !== input.length) return fail(copy.fields.value.recordTwice(field.label));
     return ok(input);
   },
   salary: (field, input) => parseSalary(field.label, input),

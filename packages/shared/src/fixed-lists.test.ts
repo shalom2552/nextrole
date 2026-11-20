@@ -1,9 +1,10 @@
 import { expect, test } from "vitest";
+import { copy } from "./copy/index.js";
 import { fixedLists, interactionDirections, interactionKinds, stageCategories } from "./fixed-lists.js";
 
 test("Stage categories are open, active, won, lost in order", () => {
   expect(stageCategories.values.map((entry) => entry.value)).toEqual(["open", "active", "won", "lost"]);
-  expect(stageCategories.values.map((entry) => entry.label)).toEqual(["Open", "Active", "Won", "Lost"]);
+  expect(stageCategories.values.map((entry) => entry.label)).toEqual([copy.optionLists.fixed.stageCategories.open, copy.optionLists.fixed.stageCategories.active, copy.optionLists.fixed.stageCategories.won, copy.optionLists.fixed.stageCategories.lost]);
 });
 
 test("interaction kinds and directions are declared once", () => {

@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -93,7 +94,7 @@ export function HiddenNames({ names, children }: { names: readonly string[]; chi
         <TooltipTrigger asChild>{children}</TooltipTrigger>
         <TooltipContent>{joined}</TooltipContent>
       </Tooltip>
-      <span className="sr-only">{`and ${joined}`}</span>
+      <span className="sr-only">{copy.common.components.overflowList.hidden(joined)}</span>
     </>
   );
 }

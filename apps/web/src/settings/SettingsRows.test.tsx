@@ -1,4 +1,4 @@
-import { defineSettings, parseSettingsPatch } from "@nextrole/shared";
+import { copy, defineSettings, parseSettingsPatch } from "@nextrole/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
@@ -11,7 +11,7 @@ const definitions = defineSettings({
     kind: "integer",
     label: "Quiet after",
     description: "Waiting on them turns Quiet after this.",
-    unit: { one: "day", other: "days" },
+    unit: { one: "day", many: "days" },
     min: 1,
     max: 90,
     default: 14,
@@ -68,8 +68,8 @@ test("the unit is singular for one", () => {
 test("has no Save or Cancel button", () => {
   renderRows();
 
-  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.common.save })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.common.cancel })).toBeNull();
 });
 
 test("a typed number saves on Enter, that setting alone", async () => {

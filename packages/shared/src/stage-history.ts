@@ -1,3 +1,5 @@
+import { records } from "./copy/records.js";
+import { terms } from "./copy/terms.js";
 import { applicationStageField } from "./entities/applications.js";
 import type { FieldDefinition } from "./entity-types.js";
 import { type EntityRecord, type EntityWriteMode, parseFields } from "./fields/entity-values.js";
@@ -17,9 +19,7 @@ export interface StageHistoryWritten {
   record: EntityRecord;
 }
 
-export const stageHistoryTitle = "Stage history";
-export const stageHistoryEntryName = "Stage history entry";
-export const stageHistoryLabels = { stageId: "Stage", enteredAt: "Date" } as const;
+export const stageHistoryLabels = { stageId: terms.stage.title.one, enteredAt: records.stageHistory.date } as const;
 
 const fields: readonly FieldDefinition[] = [
   { key: "stageId", label: stageHistoryLabels.stageId, kind: "singleOption", list: applicationStageField.list, required: true },
@@ -29,10 +29,10 @@ const fields: readonly FieldDefinition[] = [
 export function parseStageHistoryEntry(input: unknown, mode: "create", now: Date): FieldsResult<StageHistoryDraft>;
 export function parseStageHistoryEntry(input: unknown, mode: "update", now: Date): FieldsResult<StageHistoryPatch>;
 export function parseStageHistoryEntry(input: unknown, mode: EntityWriteMode, now: Date): FieldsResult<StageHistoryPatch> {
-  if (!isRecord(input)) return { ok: false, message: "An entry must be an object.", errors: {} };
+  if (!isRecord(input)) return { ok: false, message: records.stageHistory.notObjectError, errors: {} };
   const { value, errors } = parseFields(fields, input, mode, (field) => field.required === true);
   if (typeof value.enteredAt === "string" && Date.parse(value.enteredAt) > now.getTime()) {
-    errors.enteredAt = `${stageHistoryLabels.enteredAt} can't be in the future.`;
+    errors.enteredAt = records.stageHistory.futureError(stageHistoryLabels.enteredAt);
   }
   return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value: value as StageHistoryPatch };
 }

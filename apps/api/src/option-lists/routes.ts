@@ -1,5 +1,6 @@
 import {
   changeLabel,
+  copy,
   isUuid,
   listName,
   listTitleTaken,
@@ -32,18 +33,18 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
   // A built-in list by slug, else a user list by id.
   async function find(slug: string, reply: FastifyReply): Promise<OptionListStore | undefined> {
     const list = bySlug.get(slug) ?? (isUuid(slug) ? await userLists.get(db, slug).then((found) => found && userLists.options(found)) : undefined);
-    if (!list) reply.code(404).send({ message: `There is no list ${slug}.` });
+    if (!list) reply.code(404).send({ message: copy.server.optionLists.noListError(slug) });
     return list;
   }
 
   // Only a user list can be renamed or deleted; a built-in one keeps its options editable.
   async function findUserList(slug: string, reply: FastifyReply, verb: "renamed" | "deleted") {
     if (bySlug.has(slug)) {
-      reply.code(409).send({ message: `Built-in lists can’t be ${verb}.` });
+      reply.code(409).send({ message: copy.server.optionLists.builtInError(verb) });
       return undefined;
     }
     const list = isUuid(slug) ? await userLists.get(db, slug) : undefined;
-    if (!list) reply.code(404).send({ message: `There is no list ${slug}.` });
+    if (!list) reply.code(404).send({ message: copy.server.optionLists.noListError(slug) });
     return list;
   }
 
@@ -58,7 +59,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
     app.post("/api/option-lists", async (request, reply) => {
       const draft = parseUserListCreate(request.body);
       if (!draft.ok) return reply.code(400).send({ message: draft.message });
-      return refusingTitle(() => journal.record(changeLabel.added("list", draft.value.title), (tx) => userLists.create(tx, draft.value)));
+      return refusingTitle(() => journal.record(changeLabel.added(copy.terms.list, draft.value.title), (tx) => userLists.create(tx, draft.value)));
     });
 
     app.patch<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {
@@ -68,14 +69,14 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
       if (!patch.ok) return reply.code(400).send({ message: patch.message });
       return refusingTitle(() =>
         journal.record(
-          patch.value.title !== undefined && patch.value.title !== list.title ? changeLabel.renamed(list.title, patch.value.title) : changeLabel.edited("list", list.title), (tx) => userLists.update(tx, list.id, patch.value)),
+          patch.value.title !== undefined && patch.value.title !== list.title ? changeLabel.renamed(list.title, patch.value.title) : changeLabel.edited(copy.terms.list, list.title), (tx) => userLists.update(tx, list.id, patch.value)),
       );
     });
 
     app.delete<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {
       const list = await findUserList(request.params.slug, reply, "deleted");
       if (!list) return reply;
-      return journal.record(changeLabel.deleted("list", list.title), (tx) => userLists.remove(tx, list.id));
+      return journal.record(changeLabel.deleted(copy.terms.list, list.title), (tx) => userLists.remove(tx, list.id));
     });
 
     app.get<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {
@@ -99,7 +100,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
       const save = parseOptionListSave(store.definition, request.body);
       if (!save.ok) return reply.code(400).send({ message: save.message });
       const label = changeLabel.optionsSaved(store.definition, await store.list(db), save.value);
-      return refusingName(store, `${named(listName(store.definition))} changed since it was loaded. Reload and try again.`, () =>
+      return refusingName(store, copy.server.optionLists.changedError(named(listName(store.definition))), () =>
         journal.record(label, (tx) => store.save(tx, save.value)),
       );
     });
@@ -107,7 +108,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
     app.get<{ Params: OptionParams }>("/api/option-lists/:slug/:id/usages", async (request, reply) => {
       const store = await find(request.params.slug, reply);
       if (!store) return reply;
-      if (!isUuid(request.params.id)) return reply.code(404).send({ message: "There is no such option." });
+      if (!isUuid(request.params.id)) return reply.code(404).send({ message: copy.server.optionLists.noOptionError });
       return { ...(await store.usages(db, request.params.id)), clearable: store.clearable() };
     });
   };

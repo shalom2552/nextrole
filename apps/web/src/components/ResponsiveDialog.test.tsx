@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect, useState } from "react";
@@ -54,11 +55,11 @@ async function typeDetail() {
   detail.focus();
   fireEvent.change(detail, { target: { value: "draft" } });
   detail.setSelectionRange(0, 0);
-  return { detail, back: within(dialog).getByRole("button", { name: "Back" }) };
+  return { detail, back: within(dialog).getByRole("button", { name: copy.common.back }) };
 }
 
 async function keepEditing() {
-  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Keep editing" }));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: copy.common.components.discardChanges.cancelButton }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 }
 
@@ -90,7 +91,7 @@ test("Keep editing after Back was pressed from the keyboard, away from the field
 test("a pushed view takes the dialog with a back arrow; back returns to the view below with its draft", async () => {
   renderDialog();
   const dialog = await screen.findByRole("dialog", { name: "New thing" });
-  expect(within(dialog).queryByRole("button", { name: "Back" })).toBeNull();
+  expect(within(dialog).queryByRole("button", { name: copy.common.back })).toBeNull();
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Draft" }), { target: { value: "Globex" } });
 
   fireEvent.click(within(dialog).getByRole("button", { name: "Open detail" }));
@@ -98,7 +99,7 @@ test("a pushed view takes the dialog with a back arrow; back returns to the view
   expect(screen.getByRole("dialog", { name: "Detail" })).toBe(dialog);
   expect(within(dialog).queryByRole("textbox", { name: "Draft" })).toBeNull();
   expect(within(dialog).queryByRole("button", { name: "Create" })).toBeNull();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Back" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.common.back }));
 
   expect(screen.getByRole("dialog", { name: "New thing" })).toBe(dialog);
   expect(within(dialog).getByRole("textbox", { name: "Draft" })).toHaveProperty("value", "Globex");
@@ -111,15 +112,15 @@ test("going back from a view with unsaved edits asks first", async () => {
   fireEvent.click(within(dialog).getByRole("button", { name: "Open detail" }));
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Detail" }), { target: { value: "x" } });
 
-  fireEvent.click(within(dialog).getByRole("button", { name: "Back" }));
-  const confirm = await screen.findByRole("alertdialog", { name: "Discard unsaved changes?" });
-  fireEvent.click(within(confirm).getByRole("button", { name: "Keep editing" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.common.back }));
+  const confirm = await screen.findByRole("alertdialog", { name: copy.common.components.discardChanges.title });
+  fireEvent.click(within(confirm).getByRole("button", { name: copy.common.components.discardChanges.cancelButton }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(screen.getByRole("dialog", { name: "Detail" })).toBeDefined();
   expect(screen.getByRole("textbox", { name: "Detail" })).toHaveProperty("value", "x");
 
-  fireEvent.click(screen.getByRole("button", { name: "Back" }));
-  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: copy.common.components.discardChanges.confirmButton }));
 
   expect(await screen.findByRole("dialog", { name: "New thing" })).toBeDefined();
 });

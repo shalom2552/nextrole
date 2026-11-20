@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, renderHook, screen } from "@testing-library/react";
@@ -17,7 +18,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderAppAt(width: number, path = "/", heading = "Dashboard") {
+async function renderAppAt(width: number, path = "/", heading: string = copy.app.nav.dashboard) {
   window.innerWidth = width;
   const router = createAppRouter({ entityNav: [], history: createMemoryHistory({ initialEntries: [path] }) });
   render(
@@ -49,20 +50,21 @@ test("between md and lg the sidebar is a rail with no toggle, and the shortcut l
   await renderAppAt(900);
 
   expect(sidebarState()).toBe("collapsed");
-  expect(screen.queryByRole("button", { name: "Toggle Sidebar" })).toBeNull();
-  expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.app.nav.hideSidebar })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.app.nav.showSidebar })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: copy.app.nav.main })).toBeNull();
 
   fireEvent.keyDown(window, { key: "b", ctrlKey: true });
   expect(sidebarState()).toBe("collapsed");
 });
 
-test("from lg the sidebar is open and its toggle collapses it to the rail", async () => {
+test("from lg the sidebar is open and its toggle, named for what it will do, collapses it to the rail", async () => {
   await renderAppAt(1280);
 
   expect(sidebarState()).toBe("expanded");
-  fireEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.app.nav.hideSidebar }));
   expect(sidebarState()).toBe("collapsed");
-  fireEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.app.nav.showSidebar }));
   expect(sidebarState()).toBe("expanded");
 });
 
@@ -70,12 +72,12 @@ test("below md there is no sidebar", async () => {
   await renderAppAt(500);
 
   expect(document.querySelector('[data-slot="sidebar"]')).toBeNull();
-  expect(screen.getByRole("navigation", { name: "Main" })).toBeDefined();
+  expect(screen.getByRole("navigation", { name: copy.app.nav.main })).toBeDefined();
 });
 
-test("Skip to content comes before the nav and moves focus into the page", async () => {
+test("the skip link comes before the nav and moves focus into the page", async () => {
   await renderAppAt(1440);
-  const skip = screen.getByRole("button", { name: "Skip to content" });
+  const skip = screen.getByRole("button", { name: copy.app.nav.skipToContent });
   const firstNavLink = screen.getAllByRole("link")[0];
   expect(skip.compareDocumentPosition(firstNavLink as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
@@ -83,10 +85,10 @@ test("Skip to content comes before the nav and moves focus into the page", async
   expect(document.activeElement).toBe(screen.getByRole("main"));
 });
 
-test("Skip to content focuses a page's own scrolling column, so the keys scroll it", async () => {
-  await renderAppAt(1440, "/settings", "Settings");
+test("the skip link focuses a page's own scrolling column, so the keys scroll it", async () => {
+  await renderAppAt(1440, "/settings", copy.app.nav.settings);
 
-  fireEvent.click(screen.getByRole("button", { name: "Skip to content" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.app.nav.skipToContent }));
 
   expect(document.activeElement?.hasAttribute("data-config-scroller")).toBe(true);
 });

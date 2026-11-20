@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { expect, test } from "vitest";
@@ -54,7 +55,7 @@ test("closing a dialog opened from a button with no Radix trigger puts focus bac
   const opener = screen.getByRole("button", { name: "Delete" });
   opener.focus();
   fireEvent.click(opener);
-  fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.common.cancel }));
   await waitFor(() => expect(document.activeElement).toBe(opener));
 });
 
@@ -62,7 +63,7 @@ test("a button pressed without taking focus is still where focus returns", async
   render(<FromButton />);
   const opener = screen.getByRole("button", { name: "Delete" });
   press(opener);
-  press(await screen.findByRole("button", { name: "Cancel" }));
+  press(await screen.findByRole("button", { name: copy.common.cancel }));
   await waitFor(() => expect(document.activeElement).toBe(opener));
 });
 

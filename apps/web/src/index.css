@@ -370,7 +370,7 @@
     /* A colored option's value (a Stage), as the design draws it everywhere: a small dot of its color, then its name. */
     --spacing-option-dot: 0.5rem;
     --spacing-option-dot-gap: 0.5rem;
-    /* A swatch in the Palette picker. */
+    /* A swatch in the Colors picker. */
     --spacing-swatch: 2rem;
     --spacing-swatch-dot: 1.25rem;
     --spacing-swatch-gap: 0.25rem;

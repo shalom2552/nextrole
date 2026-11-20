@@ -1,12 +1,13 @@
 import { expect, test } from "vitest";
 import { defineEntityType, isRequiredField } from "../entity-types.js";
+import { copy } from "../copy/index.js";
 import { tooLong } from "../parse.js";
 import { duplicateValues, entityTitle, parseEntityValues, recordIdentity } from "./entity-values.js";
 import { fieldTextLimits } from "./values.js";
 
 const people = defineEntityType({
   slug: "people",
-  labels: { singular: "Person", plural: "People" },
+  labels: { title: { one: "Person", many: "People" }, sentence: { one: "person", many: "people" } },
   titleField: "name",
   fields: [
     { key: "name", label: "Name", kind: "text" },
@@ -99,10 +100,10 @@ test("blank text and empty choices read as empty", () => {
 test("the title is required on create and cannot be cleared on update", () => {
   expect(parseEntityValues(people, {}, "create")).toEqual({
     ok: false,
-    message: "Name is required.",
-    errors: { name: "Name is required." },
+    message: copy.fields.value.required("Name"),
+    errors: { name: copy.fields.value.required("Name") },
   });
-  expect(parseEntityValues(people, { name: "  " }, "update")).toMatchObject({ ok: false, errors: { name: "Name is required." } });
+  expect(parseEntityValues(people, { name: "  " }, "update")).toMatchObject({ ok: false, errors: { name: copy.fields.value.required("Name") } });
 });
 
 test("an update holds only the fields it names", () => {
@@ -116,22 +117,22 @@ test("notes as long as the cap allows save", () => {
 });
 
 test.each([
-  ["age", "31", "Age must be a number."],
-  ["age", Number.POSITIVE_INFINITY, "Age must be a number."],
-  ["born", "1995-02-30", "Born must be a date."],
-  ["metAt", "yesterday", "Met at must be a date and time."],
-  ["active", "yes", "Active must be checked or not."],
-  ["website", "javascript:alert(1)", "Website must be a web address like https://example.com."],
-  ["website", "not a site", "Website must be a web address like https://example.com."],
-  ["email", "noa@", expect.stringMatching(/^Email .*name@example\.com/)],
-  ["phone", "call me", expect.stringMatching(/^Phone .*\+1 555 123 4567/)],
-  ["color", "red", "Color must be one of its options."],
-  ["colors", [red, red], "Colors has the same option twice."],
-  ["colors", red, "Colors must be a list of options."],
-  ["notes", { type: "nope" }, "Notes must be a rich-text document."],
-  ["name", "x".repeat(501), "Name can be at most 500 characters."],
+  ["age", "31", copy.fields.value.mustBeNumber("Age")],
+  ["age", Number.POSITIVE_INFINITY, copy.fields.value.mustBeNumber("Age")],
+  ["born", "1995-02-30", copy.fields.value.date("Born")],
+  ["metAt", "yesterday", copy.fields.value.dateTime("Met at")],
+  ["active", "yes", copy.fields.value.checked("Active")],
+  ["website", "javascript:alert(1)", copy.fields.value.url("Website")],
+  ["website", "not a site", copy.fields.value.url("Website")],
+  ["email", "noa@", copy.fields.value.email("Email")],
+  ["phone", "call me", copy.fields.value.phone("Phone")],
+  ["color", "red", copy.fields.value.oneOption("Color")],
+  ["colors", [red, red], copy.fields.value.optionTwice("Colors")],
+  ["colors", red, copy.fields.value.optionList("Colors")],
+  ["notes", { type: "nope" }, copy.server.richTextError("Notes")],
+  ["name", "x".repeat(501), tooLong("Name", 500)],
   ["notes", note("x".repeat(fieldTextLimits.richText + 1)), tooLong("Notes", fieldTextLimits.richText)],
-  ["name", 5, "Name must be text."],
+  ["name", 5, copy.fields.value.mustBeText("Name")],
 ])("%s rejects %j", (key, value, message) => {
   expect(parseEntityValues(people, { name: "Noa", [key]: value }, "create")).toMatchObject({
     ok: false,
@@ -142,13 +143,13 @@ test.each([
 test("every error is reported, and unknown fields are refused", () => {
   expect(parseEntityValues(people, { name: "Noa", age: "x", shoeSize: 42 }, "update")).toEqual({
     ok: false,
-    message: "Age must be a number. Unknown field: shoeSize.",
-    errors: { age: "Age must be a number.", shoeSize: "Unknown field: shoeSize." },
+    message: `${copy.fields.value.mustBeNumber("Age")} ${copy.fields.errors.unknownField("shoeSize")}`,
+    errors: { age: copy.fields.value.mustBeNumber("Age"), shoeSize: copy.fields.errors.unknownField("shoeSize") },
   });
 });
 
 test("input that is not an object is refused", () => {
-  expect(parseEntityValues(people, [], "create")).toEqual({ ok: false, message: "A record must be an object.", errors: {} });
+  expect(parseEntityValues(people, [], "create")).toEqual({ ok: false, message: copy.fields.errors.recordMustBeObject, errors: {} });
 });
 
 test("a record's second line is its first record-page fact, or none when that is empty", () => {
@@ -183,7 +184,7 @@ const city = "0190a1b2-0000-7000-8000-0000000000f3";
 
 const jobs = defineEntityType({
   slug: "jobs",
-  labels: { singular: "Job", plural: "Jobs" },
+  labels: { title: { one: "Job", many: "Jobs" }, sentence: { one: "job", many: "jobs" } },
   titleField: "employer",
   fields: [
     { key: "employer", label: "Employer", kind: "relation", target: "organizations", several: false },
@@ -202,14 +203,14 @@ test("a required field is refused empty on create, unless its list starts it on 
     ok: true,
     value: { employer: org, role: null, stage: null, city },
   });
-  expect(parseEntityValues(jobs, { employer: org }, "create")).toMatchObject({ ok: false, errors: { city: "City is required." } });
-  expect(parseEntityValues(jobs, { city }, "create")).toMatchObject({ ok: false, errors: { employer: "Employer is required." } });
+  expect(parseEntityValues(jobs, { employer: org }, "create")).toMatchObject({ ok: false, errors: { city: copy.fields.value.required("City") } });
+  expect(parseEntityValues(jobs, { city }, "create")).toMatchObject({ ok: false, errors: { employer: copy.fields.value.required("Employer") } });
 });
 
 test("a required field cannot be cleared on update, even when its list starts it on an option", () => {
-  expect(parseEntityValues(jobs, { stage: null }, "update")).toMatchObject({ ok: false, errors: { stage: "Stage is required." } });
-  expect(parseEntityValues(jobs, { city: "" }, "update")).toMatchObject({ ok: false, errors: { city: "City is required." } });
-  expect(parseEntityValues(jobs, { employer: null }, "update")).toMatchObject({ ok: false, errors: { employer: "Employer is required." } });
+  expect(parseEntityValues(jobs, { stage: null }, "update")).toMatchObject({ ok: false, errors: { stage: copy.fields.value.required("Stage") } });
+  expect(parseEntityValues(jobs, { city: "" }, "update")).toMatchObject({ ok: false, errors: { city: copy.fields.value.required("City") } });
+  expect(parseEntityValues(jobs, { employer: null }, "update")).toMatchObject({ ok: false, errors: { employer: copy.fields.value.required("Employer") } });
   expect(parseEntityValues(jobs, { stage }, "update")).toEqual({ ok: true, value: { stage } });
 });
 

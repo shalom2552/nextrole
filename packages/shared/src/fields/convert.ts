@@ -1,3 +1,4 @@
+import { copy } from "../copy/index.js";
 import { type CustomFieldDefinition, type CustomFieldSettings, customFieldOf, type ListChoice } from "./custom-fields.js";
 import { maxOptionNameLength } from "../option-lists/parse.js";
 import { parseSalary, type Salary, salaryText } from "./salary.js";
@@ -86,7 +87,7 @@ export function valueText(value: unknown, settings: CustomFieldSettings, options
   if (isEmptyValue(value)) return "";
   switch (settings.kind) {
     case "checkbox":
-      return "Yes";
+      return copy.fields.yes;
     case "date":
       return settings.time ? localDateTime(String(value), timeZone) : String(value);
     case "list": {
@@ -107,7 +108,7 @@ export function valueText(value: unknown, settings: CustomFieldSettings, options
 }
 
 const field = (settings: CustomFieldSettings) =>
-  customFieldOf({ id: "value", label: "Value", entityType: "organizations", position: 0, showInTable: false, ...settings } as CustomFieldDefinition);
+  customFieldOf({ id: "value", label: copy.terms.value.title.one, entityType: "organizations", position: 0, showInTable: false, ...settings } as CustomFieldDefinition);
 
 function parsed(settings: CustomFieldSettings, input: unknown): unknown {
   const result = parseFieldValue(field(settings), input);

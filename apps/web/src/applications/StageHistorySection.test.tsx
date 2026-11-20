@@ -1,4 +1,4 @@
-import { applicationType, emptyEntityValues, type Option, optionLists, organizationType, type StageHistoryEntry } from "@nextrole/shared";
+import { applicationType, copy, emptyEntityValues, type Option, optionLists, organizationType, type StageHistoryEntry } from "@nextrole/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
@@ -46,28 +46,32 @@ afterEach(() => {
 async function openRecord() {
   window.history.replaceState(null, "", `/applications/${backend.id}`);
   render(<App />);
-  return screen.findByRole("region", { name: "Stage history" });
+  return screen.findByRole("region", { name: copy.terms.stageHistory.title });
 }
 
-const rows = (region: HTMLElement) => within(region).getAllByRole("button", { name: /^Edit / });
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const editPrefix = copy.records.stageHistory.editEntry("", "", "").split(",")[0] as string;
+const editRow = new RegExp(`^${escapeRegExp(editPrefix)}`);
+const editEntryOf = (name: string) => new RegExp(`^${escapeRegExp(editPrefix)}${escapeRegExp(name)}`);
+const rows = (region: HTMLElement) => within(region).getAllByRole("button", { name: editRow });
 
 test("sits in the page as a card under the note, not in the side panel", async () => {
   const region = await openRecord();
 
   expect(region.closest("[data-slot=record-panel]")).toBeNull();
   expect(document.querySelector("[data-slot=record-panel]")).not.toBeNull();
-  const notes = screen.getByRole("textbox", { name: "Notes" });
+  const notes = screen.getByRole("textbox", { name: copy.terms.notes.title });
   expect(notes.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(within(region).getByRole("heading", { level: 2, name: "Stage history" })).toBeDefined();
+  expect(within(region).getByRole("heading", { level: 2, name: copy.terms.stageHistory.title })).toBeDefined();
 });
 
 test("lists each entry newest first with its Stage and day, how long it lasted at the row's end", async () => {
   const region = await openRecord();
 
-  await waitFor(() => expect(rows(region).map((row) => row.getAttribute("aria-label"))).toEqual([expect.stringMatching(/^Edit Applied/), expect.stringMatching(/^Edit Wishlist/)]));
+  await waitFor(() => expect(rows(region).map((row) => row.getAttribute("aria-label"))).toEqual([expect.stringMatching(editEntryOf("Applied")), expect.stringMatching(editEntryOf("Wishlist"))]));
   const [newest, older] = rows(region) as [HTMLElement, HTMLElement];
   expect(older.lastElementChild?.textContent).toMatch(/^4 days$/);
-  expect(newest.lastElementChild?.textContent).toMatch(/so far$/);
+  expect(newest.lastElementChild?.textContent).toMatch(new RegExp(`${escapeRegExp(copy.records.stageHistory.soFar("").trim())}$`));
   expect(newest.textContent).toMatch(/2026/);
   expect(newest.textContent).not.toMatch(/\d:\d\d/);
 });
@@ -76,31 +80,31 @@ test("adds a backdated entry", async () => {
   const region = await openRecord();
   await waitFor(() => expect(rows(region)).toHaveLength(2));
 
-  fireEvent.click(within(region).getByRole("button", { name: "Add Stage history entry" }));
+  fireEvent.click(within(region).getByRole("button", { name: copy.records.stageHistory.add }));
   const sheet = await screen.findByRole("dialog");
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Stage" }));
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.terms.stage.title.one }));
   fireEvent.click(await screen.findByRole("option", { name: "Interviewing" }));
-  fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-11-03T09:30" } });
-  fireEvent.click(within(sheet).getByRole("button", { name: "Add" }));
+  fireEvent.change(within(sheet).getByLabelText(copy.records.stageHistory.date), { target: { value: "2026-11-03T09:30" } });
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.common.add }));
 
   await waitFor(() => expect(rows(region)).toHaveLength(3));
   const post = api.writes.find((write) => write.method === "POST");
   expect(post?.body).toEqual({ stageId: interviewing.id, enteredAt: new Date("2026-11-03T09:30").toISOString() });
-  expect(rows(region)[1]?.getAttribute("aria-label")).toMatch(/^Edit Interviewing/);
+  expect(rows(region)[1]?.getAttribute("aria-label")).toMatch(editEntryOf("Interviewing"));
 });
 
 test("refuses a future date at the field without sending it", async () => {
   const region = await openRecord();
   await waitFor(() => expect(rows(region)).toHaveLength(2));
 
-  fireEvent.click(within(region).getByRole("button", { name: "Add Stage history entry" }));
+  fireEvent.click(within(region).getByRole("button", { name: copy.records.stageHistory.add }));
   const sheet = await screen.findByRole("dialog");
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Stage" }));
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.terms.stage.title.one }));
   fireEvent.click(await screen.findByRole("option", { name: "Interviewing" }));
-  fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2099-01-01T09:30" } });
-  fireEvent.click(within(sheet).getByRole("button", { name: "Add" }));
+  fireEvent.change(within(sheet).getByLabelText(copy.records.stageHistory.date), { target: { value: "2099-01-01T09:30" } });
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.common.add }));
 
-  await waitFor(() => expect(within(sheet).getByLabelText("Date").getAttribute("aria-invalid")).toBe("true"));
+  await waitFor(() => expect(within(sheet).getByLabelText(copy.records.stageHistory.date).getAttribute("aria-invalid")).toBe("true"));
   expect(within(sheet).getByRole("alert")).toBeDefined();
   expect(api.writes.some((write) => write.method === "POST")).toBe(false);
 });
@@ -116,13 +120,13 @@ test("shows the api's refusal at the field when it comes back", async () => {
       : real(url, init),
   );
 
-  fireEvent.click(within(region).getByRole("button", { name: "Add Stage history entry" }));
+  fireEvent.click(within(region).getByRole("button", { name: copy.records.stageHistory.add }));
   const sheet = await screen.findByRole("dialog");
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Stage" }));
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.terms.stage.title.one }));
   fireEvent.click(await screen.findByRole("option", { name: "Interviewing" }));
-  fireEvent.click(within(sheet).getByRole("button", { name: "Add" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.common.add }));
 
-  await waitFor(() => expect(within(sheet).getByLabelText("Date").getAttribute("aria-invalid")).toBe("true"));
+  await waitFor(() => expect(within(sheet).getByLabelText(copy.records.stageHistory.date).getAttribute("aria-invalid")).toBe("true"));
   expect(screen.getByRole("dialog")).toBeDefined();
 });
 
@@ -132,12 +136,12 @@ test("an entry's Stage saves on its own and moves the record's Stage when it is 
 
   fireEvent.click(rows(region)[0] as HTMLElement);
   const sheet = await screen.findByRole("dialog");
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Stage" }));
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.terms.stage.title.one }));
   fireEvent.click(await screen.findByRole("option", { name: "Interviewing" }));
 
   await waitFor(() => expect(api.writes.find((write) => write.method === "PATCH")?.body).toEqual({ stageId: interviewing.id }));
   // The open sheet hides the page from the accessibility tree.
-  const header = screen.getAllByRole("combobox", { name: "Stage", hidden: true }).find((box) => !sheet.contains(box)) as HTMLElement;
+  const header = screen.getAllByRole("combobox", { name: copy.terms.stage.title.one, hidden: true }).find((box) => !sheet.contains(box)) as HTMLElement;
   await waitFor(() => expect(header.textContent).toBe("Interviewing"));
 });
 
@@ -147,10 +151,10 @@ test("deletes an entry, with Undo", async () => {
 
   fireEvent.click(rows(region)[1] as HTMLElement);
   const sheet = await screen.findByRole("dialog");
-  fireEvent.click(within(sheet).getByRole("button", { name: "Delete" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.common.delete }));
 
   await waitFor(() => expect(rows(region)).toHaveLength(1));
-  expect(await screen.findByRole("button", { name: "Undo" })).toBeDefined();
+  expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
 });
 
 test("the only entry can't be deleted; its Delete stays focusable with the note that says why", async () => {
@@ -160,7 +164,7 @@ test("the only entry can't be deleted; its Delete stays focusable with the note 
 
   fireEvent.click(rows(region)[0] as HTMLElement);
   const sheet = await screen.findByRole("dialog");
-  const remove = within(sheet).getByRole("button", { name: "Delete" }) as HTMLButtonElement;
+  const remove = within(sheet).getByRole("button", { name: copy.common.delete }) as HTMLButtonElement;
 
   expect(remove.disabled).toBe(false);
   expect(remove.getAttribute("aria-disabled")).toBe("true");
@@ -175,42 +179,44 @@ test("after a delete, focus goes to the next row, or to Add when none follows", 
   await waitFor(() => expect(rows(region)).toHaveLength(3));
 
   fireEvent.click(rows(region)[0] as HTMLElement);
-  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: copy.common.delete }));
   await waitFor(() => expect(rows(region)).toHaveLength(2));
-  await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^Edit Applied/));
+  await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toMatch(editEntryOf("Applied")));
 
   fireEvent.click(rows(region)[1] as HTMLElement);
-  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: copy.common.delete }));
   await waitFor(() => expect(rows(region)).toHaveLength(1));
-  await waitFor(() => expect(document.activeElement).toBe(within(region).getByRole("button", { name: "Add Stage history entry" })));
+  await waitFor(() => expect(document.activeElement).toBe(within(region).getByRole("button", { name: copy.records.stageHistory.add })));
 });
 
 test("adding and editing share one form: boxed controls, a Stage picker that only picks", async () => {
   const region = await openRecord();
   await waitFor(() => expect(rows(region)).toHaveLength(2));
 
-  fireEvent.click(within(region).getByRole("button", { name: "Add Stage history entry" }));
+  fireEvent.click(within(region).getByRole("button", { name: copy.records.stageHistory.add }));
   const adding = await screen.findByRole("dialog");
+  expect(within(adding).getByText(copy.records.stageHistory.description)).toBeDefined();
   const addRows = [...adding.querySelectorAll("[data-setting-row] label")].map((label) => label.textContent);
   fireEvent.keyDown(adding, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
   fireEvent.click(rows(region)[0] as HTMLElement);
   const editing = await screen.findByRole("dialog");
+  expect(within(editing).getByText(copy.records.stageHistory.description)).toBeDefined();
   expect([...editing.querySelectorAll("[data-setting-row] label")].map((label) => label.textContent)).toEqual(addRows);
   expect(editing.querySelector("[data-slot=inline-field]")).toBeNull();
-  fireEvent.click(within(editing).getByRole("combobox", { name: "Stage" }));
+  fireEvent.click(within(editing).getByRole("combobox", { name: copy.terms.stage.title.one }));
   await screen.findByRole("option", { name: "Interviewing" });
-  expect(screen.queryByRole("option", { name: "Edit list" })).toBeNull();
+  expect(screen.queryByRole("option", { name: copy.optionLists.picker.editList })).toBeNull();
 });
 
 test("a required Stage's error sits under its row, not beside the control", async () => {
   const region = await openRecord();
   await waitFor(() => expect(rows(region)).toHaveLength(2));
 
-  fireEvent.click(within(region).getByRole("button", { name: "Add Stage history entry" }));
+  fireEvent.click(within(region).getByRole("button", { name: copy.records.stageHistory.add }));
   const sheet = await screen.findByRole("dialog");
-  fireEvent.click(within(sheet).getByRole("button", { name: "Add" }));
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.common.add }));
 
   const error = await within(sheet).findByRole("alert");
   expect(error.closest("[data-setting-control]")).toBeNull();
@@ -223,18 +229,18 @@ test("an edit that moves the Application's Stage says so; one that does not show
 
   fireEvent.click(rows(region)[1] as HTMLElement);
   let sheet = await screen.findByRole("dialog");
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Stage" }));
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.terms.stage.title.one }));
   fireEvent.click(await screen.findByRole("option", { name: "Interviewing" }));
   await waitFor(() => expect(api.writes.some((write) => write.method === "PATCH")).toBe(true));
-  await waitFor(() => expect(within(sheet).getByRole("combobox", { name: "Stage" }).textContent).toBe("Interviewing"));
+  await waitFor(() => expect(within(sheet).getByRole("combobox", { name: copy.terms.stage.title.one }).textContent).toBe("Interviewing"));
   expect(document.querySelector("[data-sonner-toast]")).toBeNull();
   fireEvent.keyDown(sheet, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
   fireEvent.click(rows(region)[0] as HTMLElement);
   sheet = await screen.findByRole("dialog");
-  expect(within(sheet).getByText(/current Stage/)).toBeDefined();
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Stage" }));
+  expect(within(sheet).getByText(copy.records.stageHistory.currentStage)).toBeDefined();
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.terms.stage.title.one }));
   fireEvent.click(await screen.findByRole("option", { name: "Wishlist" }));
   await waitFor(() => expect(document.querySelector("[data-sonner-toast]")).not.toBeNull());
 });
@@ -243,11 +249,11 @@ test("a Stage change on the record shows in the history without a reload", async
   const region = await openRecord();
   await waitFor(() => expect(rows(region)).toHaveLength(2));
 
-  fireEvent.click(await screen.findByRole("combobox", { name: "Stage" }));
+  fireEvent.click(await screen.findByRole("combobox", { name: copy.terms.stage.title.one }));
   fireEvent.click(await screen.findByRole("option", { name: "Interviewing" }));
 
   await waitFor(() => expect(rows(region)).toHaveLength(3));
-  expect(rows(region)[0]?.getAttribute("aria-label")).toMatch(/^Edit Interviewing/);
+  expect(rows(region)[0]?.getAttribute("aria-label")).toMatch(editEntryOf("Interviewing"));
 });
 
 test("editing an entry's date moves it to its place in the list", async () => {
@@ -256,7 +262,7 @@ test("editing an entry's date moves it to its place in the list", async () => {
 
   fireEvent.click(rows(region)[1] as HTMLElement);
   const sheet = await screen.findByRole("dialog");
-  const date = within(sheet).getByLabelText("Date");
+  const date = within(sheet).getByLabelText(copy.records.stageHistory.date);
   act(() => date.focus());
   fireEvent.change(date, { target: { value: "2026-11-07T10:00" } });
   fireEvent.keyDown(date, { key: "Enter" });
@@ -264,7 +270,7 @@ test("editing an entry's date moves it to its place in the list", async () => {
   expect(document.activeElement).toBe(date);
   fireEvent.keyDown(sheet, { key: "Escape" });
 
-  await waitFor(() => expect(rows(region).map((row) => row.getAttribute("aria-label"))).toEqual([expect.stringMatching(/^Edit Wishlist/), expect.stringMatching(/^Edit Applied/)]));
+  await waitFor(() => expect(rows(region).map((row) => row.getAttribute("aria-label"))).toEqual([expect.stringMatching(editEntryOf("Wishlist")), expect.stringMatching(editEntryOf("Applied"))]));
 });
 
 test("a history write answered after an edit of another field does not put that field's older value back", async () => {
@@ -285,12 +291,12 @@ test("a history write answered after an edit of another field does not put that 
 
   fireEvent.click(rows(region)[1] as HTMLElement);
   const sheet = await screen.findByRole("dialog");
-  fireEvent.click(within(sheet).getByRole("combobox", { name: "Stage" }));
+  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.terms.stage.title.one }));
   fireEvent.click(await screen.findByRole("option", { name: "Interviewing" }));
   await waitFor(() => expect(api.writes.some((write) => write.url.includes("stage-history"))).toBe(true));
   fireEvent.keyDown(sheet, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  fireEvent.click(screen.getByRole("combobox", { name: "Role" }));
+  fireEvent.click(screen.getByRole("combobox", { name: copy.terms.role.title.one }));
   fireEvent.click(await screen.findByRole("option", { name: "Frontend Engineer" }));
   await waitFor(() => expect(api.writes.some((write) => (write.body as { role?: string } | undefined)?.role === frontendRole.id)).toBe(true));
   await act(async () => {
@@ -298,6 +304,6 @@ test("a history write answered after an edit of another field does not put that 
     await held;
   });
 
-  await waitFor(() => expect(rows(region)[1]?.getAttribute("aria-label")).toMatch(/^Edit Interviewing/));
-  expect(screen.getByRole("combobox", { name: "Role" }).textContent).toBe("Frontend Engineer");
+  await waitFor(() => expect(rows(region)[1]?.getAttribute("aria-label")).toMatch(editEntryOf("Interviewing")));
+  expect(screen.getByRole("combobox", { name: copy.terms.role.title.one }).textContent).toBe("Frontend Engineer");
 });

@@ -1,4 +1,4 @@
-import { contactOrganizationsLink, type LinkedFrom, type LinkOf, type LinkSideOf, type Option, optionLists } from "@nextrole/shared";
+import { contactOrganizationsLink, copy, type LinkedFrom, type Noun, type LinkOf, type LinkSideOf, type Option, optionLists } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -54,26 +54,26 @@ function renderSection(of: LinkedFrom<Side>) {
 
 const section = (name: string) => screen.findByRole("region", { name });
 
-async function addButton() {
-  const button = await screen.findByRole("button", { name: /^Add / });
+async function addButton(noun: Noun) {
+  const button = await screen.findByRole("button", { name: copy.records.links.add(noun) });
   await waitFor(() => expect(button).toHaveProperty("disabled", false));
   return button;
 }
 
-async function pick(placeholder: string, text: string, option: RegExp) {
-  fireEvent.click(await addButton());
+async function pick(noun: Noun, placeholder: string, text: string, option: RegExp | string) {
+  fireEvent.click(await addButton(noun));
   fireEvent.change(await screen.findByPlaceholderText(placeholder), { target: { value: text } });
   fireEvent.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: option }));
 }
 
 async function openEdit(title: string) {
-  fireEvent.click(await screen.findByRole("button", { name: `Edit ${title}` }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.records.links.edit(title) }));
   return screen.findByRole("dialog", { name: title });
 }
 
 test("a Contact's section lists its Organizations with their roles", async () => {
   renderSection({ contact: ada.id });
-  const region = await section("Organizations");
+  const region = await section(copy.terms.organization.title.many);
 
   const row = await within(region).findByRole("link", { name: /Acme/ });
   expect(within(row).getByText("Engineer")).toBeDefined();
@@ -83,7 +83,7 @@ test("a Contact's section lists its Organizations with their roles", async () =>
 test("an Organization's section lists its Contacts with initials, and no role line when it has none", async () => {
   api.links.push({ id: testId(11), contactId: grace.id, organizationId: acme.id, role: null });
   renderSection({ organization: acme.id });
-  const region = await section("Contacts");
+  const region = await section(copy.terms.contact.title.many);
 
   const rows = await within(region).findAllByRole("link");
   expect(rows.map((row) => row.textContent)).toEqual(["ALAda LovelaceEngineer", "GGrace"]);
@@ -91,30 +91,30 @@ test("an Organization's section lists its Contacts with initials, and no role li
 
 test("an empty section shows its title and add button alone", async () => {
   renderSection({ contact: grace.id });
-  const region = await section("Organizations");
+  const region = await section(copy.terms.organization.title.many);
 
-  await within(region).findByRole("button", { name: "Add organization" });
-  expect(within(region).queryByText(/yet/)).toBeNull();
+  await within(region).findByRole("button", { name: copy.records.links.add(copy.terms.organization) });
+  expect(within(region).queryByText(copy.lists.empty.none(copy.terms.organization.sentence.many))).toBeNull();
 });
 
 test("a row opens the record on the other side", async () => {
   renderSection({ contact: ada.id });
-  fireEvent.click(await within(await section("Organizations")).findByRole("link", { name: /Acme/ }));
+  fireEvent.click(await within(await section(copy.terms.organization.title.many)).findByRole("link", { name: /Acme/ }));
 
   await waitFor(() => expect(history.location.pathname).toBe(`/organizations/${acme.id}`));
 });
 
 test("adding an existing Organization links it", async () => {
   renderSection({ contact: ada.id });
-  await pick("Search or create organization", "Glo", /Globex/);
+  await pick(copy.terms.organization, copy.common.components.relationPicker.searchOrCreate, "Glo", /Globex/);
 
-  expect(within(await screen.findByRole("dialog", { name: "Globex" })).getByRole("combobox", { name: "Role" })).toBeDefined();
+  expect(within(await screen.findByRole("dialog", { name: "Globex" })).getByRole("combobox", { name: copy.terms.role.title.one })).toBeDefined();
   expect(api.writes).toEqual([{ method: "POST", url: "/api/links/contact-organizations", body: { contactId: ada.id, organizationId: globex.id } }]);
 });
 
 test("creating a Contact inline from an Organization links it in one request", async () => {
   renderSection({ organization: globex.id });
-  await pick("Search or create contact", "Linus", /Create contact “Linus”/);
+  await pick(copy.terms.contact, copy.common.components.relationPicker.searchOrCreate, "Linus", copy.common.components.relationPicker.create(copy.terms.contact.title.one, "Linus"));
 
   await screen.findByRole("dialog", { name: "Linus" });
   expect(api.writes).toEqual([
@@ -124,7 +124,7 @@ test("creating a Contact inline from an Organization links it in one request", a
 
 test("records already linked are not offered", async () => {
   renderSection({ contact: ada.id });
-  fireEvent.click(await addButton());
+  fireEvent.click(await addButton(copy.terms.organization));
   const list = await screen.findByRole("listbox");
 
   await within(list).findByRole("option", { name: /Globex/ });
@@ -134,7 +134,7 @@ test("records already linked are not offered", async () => {
 test("the edit dialog saves the role picked from Roles at once", async () => {
   renderSection({ contact: ada.id });
   const dialog = await openEdit("Acme");
-  fireEvent.click(within(dialog).getByRole("combobox", { name: "Role" }));
+  fireEvent.click(within(dialog).getByRole("combobox", { name: copy.terms.role.title.one }));
   fireEvent.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: "Lead" }));
 
   // The modal hides the section from the accessibility tree, so find the row's new line by text.
@@ -145,12 +145,12 @@ test("the edit dialog saves the role picked from Roles at once", async () => {
 test("Remove in the edit dialog unlinks the record and offers Undo", async () => {
   renderSection({ organization: acme.id });
   const dialog = await openEdit("Ada Lovelace");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.common.remove }));
 
-  const region = await section("Contacts");
+  const region = await section(copy.terms.contact.title.many);
   await waitFor(() => expect(within(region).queryByRole("link")).toBeNull());
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(await screen.findByRole("button", { name: "Undo" })).toBeDefined();
+  expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
   expect(api.writes).toEqual([{ method: "DELETE", url: `/api/links/contact-organizations/${adaAtAcme.id}`, body: undefined }]);
 });
 
@@ -163,18 +163,33 @@ function failWrites(method: string, message: string) {
 test("a link that fails says why", async () => {
   failWrites("POST", "That Organization was deleted.");
   renderSection({ contact: ada.id });
-  await pick("Search or create organization", "Glo", /Globex/);
+  await pick(copy.terms.organization, copy.common.components.relationPicker.searchOrCreate, "Glo", /Globex/);
 
-  expect(await screen.findByText("That Organization was deleted.")).toBeDefined();
+  expect(await screen.findByText(`${copy.records.links.linkError("Globex")} That Organization was deleted.`)).toBeDefined();
+});
+
+test("a link that fails says why, though a second link went out before its answer", async () => {
+  let answer = (_: Response) => {};
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method !== "POST") return api.fetch(url, init);
+    const posted = JSON.parse(String(init.body)) as { contactId: string };
+    return posted.contactId === ada.id ? new Promise<Response>((resolve) => (answer = resolve)) : new Promise<Response>(() => {});
+  });
+  renderSection({ organization: globex.id });
+  await pick(copy.terms.contact, copy.common.components.relationPicker.searchOrCreate, "Ada", /Ada Lovelace/);
+  await pick(copy.terms.contact, copy.common.components.relationPicker.searchOrCreate, "Grace", /Grace/);
+  answer(Response.json({ message: copy.server.links.recordGoneError }, { status: 409 }));
+
+  expect(await screen.findByText(`${copy.records.links.linkError("Ada Lovelace")} ${copy.server.links.recordGoneError}`)).toBeDefined();
 });
 
 test("a Remove that fails says why, though its dialog has closed", async () => {
   failWrites("DELETE", "The link changed since the page was loaded.");
   renderSection({ organization: acme.id });
   const dialog = await openEdit("Ada Lovelace");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.common.remove }));
 
-  expect(await screen.findByText("The link changed since the page was loaded.")).toBeDefined();
+  expect(await screen.findByText(`${copy.records.links.removeError("Ada Lovelace")} The link changed since the page was loaded.`)).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
@@ -182,18 +197,18 @@ test("links that fail to load say so with Retry, and Add waits for them, so noth
   let fail = true;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
     fail && url.startsWith("/api/links") && (init?.method ?? "GET") === "GET"
-      ? Response.json({ message: "Something went wrong. Try again." }, { status: 500 })
+      ? Response.json({ message: copy.common.unexpectedError }, { status: 500 })
       : api.fetch(url, init),
   );
   renderSection({ contact: ada.id });
-  const region = await section("Organizations");
+  const region = await section(copy.terms.organization.title.many);
 
   const alert = await within(region).findByRole("alert");
-  expect(within(region).queryByText(/No organizations yet/)).toBeNull();
-  expect(within(region).getByRole("button", { name: "Add organization" })).toHaveProperty("disabled", true);
+  expect(within(region).queryByText(copy.lists.empty.none(copy.terms.organization.sentence.many))).toBeNull();
+  expect(within(region).getByRole("button", { name: copy.records.links.add(copy.terms.organization) })).toHaveProperty("disabled", true);
 
   fail = false;
-  fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+  fireEvent.click(within(alert).getByRole("button", { name: copy.common.retry }));
   expect(await within(region).findByRole("link", { name: /Acme/ })).toBeDefined();
-  expect(within(region).getByRole("button", { name: "Add organization" })).toHaveProperty("disabled", false);
+  expect(within(region).getByRole("button", { name: copy.records.links.add(copy.terms.organization) })).toHaveProperty("disabled", false);
 });

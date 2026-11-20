@@ -1,4 +1,5 @@
 import type { ListGroup, ListSort, SortDirection } from "@nextrole/shared";
+import { copy } from "@nextrole/shared";
 import { type ColumnDef, FlexRender, type Row as TableRowModel, type RowData, tableFeatures, useTable } from "@tanstack/react-table";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { defaultRangeExtractor, measureElement, type Range, useVirtualizer, useWindowVirtualizer, type VirtualItem, type Virtualizer } from "@tanstack/react-virtual";
@@ -45,8 +46,8 @@ export interface DataTableColumn<Row> {
 
 // The header's arrow and the Sort menu's direction share these, so the two never disagree.
 export const sortDirectionFaces: Record<SortDirection, { word: "ascending" | "descending"; label: string; icon: LucideIcon }> = {
-  asc: { word: "ascending", label: "Ascending", icon: ArrowUpIcon },
-  desc: { word: "descending", label: "Descending", icon: ArrowDownIcon },
+  asc: { word: "ascending", label: copy.common.components.sortDirection.ascending, icon: ArrowUpIcon },
+  desc: { word: "descending", label: copy.common.components.sortDirection.descending, icon: ArrowDownIcon },
 };
 
 // The color is the hex to draw, resolved by the caller, so the table only draws.
@@ -132,7 +133,7 @@ function useListWindow<Row, Scroller extends Element | Window>(groups: readonly 
     });
     const keys = items.map((item) => {
       const group = groups[item.group]?.key ?? "";
-      return item.kind === "band" ? `band\n${group}` : `${group}\n${rowId(item.row)}`;
+      return item.kind === "band" ? `${group}\n` : `${group}\n${rowId(item.row)}`;
     });
     return { items, firsts, keys };
   }, [groups, rowId]);
@@ -214,7 +215,7 @@ function windowOf<Row, Scroller extends Element | Window>(virtualizer: Virtualiz
       current.bandGap = 0;
       continue;
     }
-    if (item.start > cursor) current.rows.push({ gap: item.start - cursor, key: `gap ${item.key}` });
+    if (item.start > cursor) current.rows.push({ gap: item.start - cursor, key: `${item.key}\ngap` });
     current.rows.push(item);
     cursor = item.end;
   }
@@ -274,7 +275,7 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
           title={errorTitle}
           loading={
             stacked || columns.length === 0 ? (
-              <div role="status" aria-label="Loading" className="flex flex-col gap-rows px-edge py-rows">
+              <div role="status" aria-label={copy.common.loadingLabel} className="flex flex-col gap-rows px-edge py-rows">
                 <Skeleton className="h-loading-row w-full" />
                 <Skeleton className="h-loading-row w-full" />
                 <Skeleton className="h-loading-row w-full" />
@@ -398,11 +399,11 @@ export function SelectBox({ kind, label, checked, onToggle, disabled, className 
 }
 
 function SelectAllBox<Row>({ selection, disabled }: { selection: TableSelection<Row>; disabled: boolean }) {
-  return <SelectBox kind="all" label="Select all" checked={selection.all} disabled={disabled} onToggle={() => selection.setAll(selection.all !== true)} />;
+  return <SelectBox kind="all" label={copy.common.components.selectAll} checked={selection.all} disabled={disabled} onToggle={() => selection.setAll(selection.all !== true)} />;
 }
 
 function RowBox<Row>({ picking, row, id, checked, className }: { picking: RowPicking<Row>; row: Row; id: string; checked: boolean; className?: string }) {
-  return <SelectBox kind="row" label={`Select ${picking.name(row)}`} checked={checked} className={className} onToggle={(range) => picking.toggle(id, { range })} />;
+  return <SelectBox kind="row" label={copy.common.components.selectRow(picking.name(row))} checked={checked} className={className} onToggle={(range) => picking.toggle(id, { range })} />;
 }
 
 const cellPadding = "px-cell-x first:pl-edge last:pr-edge";
@@ -597,7 +598,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
         ))}
       </TableHeader>
       {loading && (
-        <TableBody role="status" aria-label="Loading">
+        <TableBody role="status" aria-label={copy.common.loadingLabel}>
           {loadingRows.map((row) => (
             <TableRow key={row} aria-hidden className="h-table-row hover:bg-transparent">
               {columns.map((column) => (

@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { useState } from "react";
 import { CommandItem } from "@/components/ui/command";
 import { inputName } from "../components/native-input";
@@ -21,7 +22,7 @@ export function CheckList({ label, name, choices, checked, onSelect, touch }: Ch
   return (
     <PickerCommand defaultValue={checked} filter={matchesName}>
       {choices.length > searchPast && (
-        <PickerSearch value={query} onValueChange={setQuery} name={inputName(name, "search")} label="Search fields" placeholder="Search fields" />
+        <PickerSearch value={query} onValueChange={setQuery} name={inputName(name, "search")} label={copy.lists.searchFields} placeholder={copy.common.search} />
       )}
       <PickerList label={label} touch={touch}>
         <PickerEmpty />

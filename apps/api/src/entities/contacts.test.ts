@@ -1,4 +1,4 @@
-import type { EntityRecord } from "@nextrole/shared";
+import { copy, type EntityRecord } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -30,7 +30,7 @@ test("creating a Contact stores every field and is one undoable change", async (
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json() as { data: EntityRecord; change: { id: string; label: string } };
-  expect(change).toEqual({ id: expect.any(String), label: expect.stringMatching(/^Contact “Dana Levi”.* added/) });
+  expect(change).toEqual({ id: expect.any(String), label: copy.changes.added(copy.terms.contact, "Dana Levi") });
   expect(data.values).toMatchObject({ ...values, kind: null });
   expect((await request("GET", `/api/entities/contacts/${data.id}`)).json()).toEqual(data);
 
@@ -42,5 +42,5 @@ test("an invalid email or phone is refused with a message per field", async () =
   const response = await request("POST", "/api/entities/contacts", { name: "Bad", email: "not-an-email", phone: "abc" });
 
   expect(response.statusCode).toBe(400);
-  expect(response.json().errors).toEqual({ email: expect.stringMatching(/^Email .*name@example\.com/), phone: expect.stringMatching(/^Phone .*\+1 555 123 4567/) });
+  expect(response.json().errors).toEqual({ email: copy.fields.value.email(copy.records.fields.email), phone: copy.fields.value.phone(copy.records.fields.phone) });
 });

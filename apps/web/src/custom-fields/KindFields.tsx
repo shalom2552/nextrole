@@ -8,7 +8,7 @@ import { ChoiceField } from "./ChoiceField";
 const menuKinds = customFieldKinds.flatMap((kind): CustomFieldKind[] => (kind === "salary" ? [] : kind === "number" ? [kind, "salary"] : [kind]));
 export const kindChoices = menuKinds.map((kind) => ({ value: kind, label: customFieldKindLabels[kind] }));
 
-const targetChoices = linkableTypes.map((type) => ({ value: type.slug as EntitySlug, label: type.labels.plural }));
+const targetChoices = linkableTypes.map((type) => ({ value: type.slug as EntitySlug, label: type.labels.title.many }));
 
 // A new Relation starts on the other kind of record, since a field pointing at its own type is the rarer want.
 export function defaultTarget(type: EntityType): EntitySlug {

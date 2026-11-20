@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { copy } from "../copy/index.js";
 import { applicationType } from "../entities/applications.js";
 import { contactType } from "../entities/contacts.js";
 import { locationsList } from "../option-lists/registry.js";
@@ -28,14 +29,14 @@ test("a create reads each side by its own keys and the role from the link's list
     ok: true,
     value: { person: { name: "Ada" }, opening: { id: openingId }, roleId: null },
   });
-  expect(parseNewLink(fixture, { personId })).toEqual({ ok: false, message: expect.stringMatching(/^Application\b/) });
-  expect(parseNewLink(fixture, { personId, openingId, roleId: "Remote" })).toEqual({ ok: false, message: expect.stringMatching(/^Location\b/) });
-  expect(parseLinkEdit(fixture, { roleId: 3 })).toEqual({ ok: false, message: expect.stringMatching(/^Location\b/) });
+  expect(parseNewLink(fixture, { personId })).toEqual({ ok: false, message: copy.common.requiredError(copy.terms.application.title.one) });
+  expect(parseNewLink(fixture, { personId, openingId, roleId: "Remote" })).toEqual({ ok: false, message: copy.records.links.roleOptionError(copy.terms.location) });
+  expect(parseLinkEdit(fixture, { roleId: 3 })).toEqual({ ok: false, message: copy.records.links.roleOptionError(copy.terms.location) });
   expect(parseLinkEdit(fixture, { roleId })).toEqual({ ok: true, value: { roleId } });
 });
 
 test("a side whose title is not typed text cannot be created by name", () => {
-  expect(parseNewLink(fixture, { personId, newOpening: { name: "Acme" } })).toEqual({ ok: false, message: expect.stringMatching(/^Application\b.*existing/) });
+  expect(parseNewLink(fixture, { personId, newOpening: { name: "Acme" } })).toEqual({ ok: false, message: copy.records.links.sideExistingError(copy.terms.application.title.one) });
 });
 
 test("a row on one side carries the other side's record", () => {
@@ -49,12 +50,13 @@ test("a row on one side carries the other side's record", () => {
 
 test("Contacts on Applications pick their role from Hiring roles, a list Applications own", () => {
   expect(linkSideNames(contactApplicationsLink)).toEqual(["contact", "application"]);
-  expect(contactApplicationsLink.roleList).toMatchObject({ slug: "hiring-roles", title: "Hiring roles", owner: "applications" });
+  expect(contactApplicationsLink.roleList).toMatchObject({ slug: "hiring-roles", title: copy.terms.hiringRole.title.many, owner: "applications" });
 });
 
 test("each registered link's role list names its use for the list's Used by", () => {
   expect(links).toContain(contactOrganizationsLink);
   expect(new Set(links.map((link) => link.slug)).size).toBe(links.length);
-  expect(linkUsersOfLists(links)).toContainEqual({ list: "roles", group: "Contacts", label: "Organization role" });
-  expect(linkUsersOfLists([fixture])).toEqual([{ list: "locations", group: "Contacts", label: "Application role" }]);
+  expect(linkUsersOfLists(links)).toContainEqual({ list: "roles", group: copy.terms.contact.title.many, label: copy.records.links.roleLabel(copy.terms.role, copy.terms.organization) });
+  expect(linkUsersOfLists([fixture])).toEqual([{ list: "locations", group: copy.terms.contact.title.many, label: copy.records.links.roleLabel(locationsList.labels, copy.terms.application) }]);
+  expect(linkUsersOfLists([contactApplicationsLink])[0]?.label).toBe(copy.records.links.roleLabel(copy.terms.hiringRole, copy.terms.application));
 });

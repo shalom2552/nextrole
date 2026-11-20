@@ -1,14 +1,13 @@
 import {
   applicationStageField,
   changeLabel,
-  quote,
+  copy,
   contactOrganizationsLink,
   links as registeredLinks,
   type LinkDefinition,
   type LinkOf,
   linkIdKey,
   linkNewKey,
-  linkRoleWord,
   linkSideNames,
   linkSideType,
   otherLinkSide,
@@ -30,7 +29,6 @@ import {
   applicationType,
   parseStageHistoryEntry,
   type StageHistoryEntry,
-  stageHistoryEntryName,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
@@ -151,11 +149,11 @@ export function fakeEntitiesApi({
     const method = init?.method ?? "GET";
     const list = records[slug] ?? [];
     const type = entityTypeOf(slug);
-    if (!type) return Response.json({ message: `There is no entity type ${slug}.` }, { status: 404 });
+    if (!type) return Response.json({ message: copy.server.records.noTypeError(slug) }, { status: 404 });
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     const change = (how: "added" | "edited" | "deleted" | "duplicated", record: EntityRecord) => ({
       id: nextChangeId(),
-      label: changeLabel[how](type.labels.singular.toLowerCase(), oneLineIn(api, type, record)),
+      label: changeLabel[how](type.labels, oneLineIn(api, type, record)),
     });
     if (method !== "GET") writes.push({ method, url, body });
 
@@ -168,12 +166,12 @@ export function fakeEntitiesApi({
       return Response.json({ data: withRelated(record, api), change: change("added", record) });
     }
     const record = list.find((candidate) => candidate.id === id);
-    if (!record) return Response.json({ message: `There is no such ${type.labels.singular}.` }, { status: 404 });
+    if (!record) return Response.json({ message: copy.server.records.noRecordError(type.labels) }, { status: 404 });
     if (subPath === "/duplicate") {
-      if (!type.duplicate) return Response.json({ message: `${type.labels.plural} cannot be duplicated.` }, { status: 404 });
-      const copy = testRecord(nextId++, { ...emptyEntityValues(type), ...(await startingValues(type, fallback)), ...duplicateValues(type, record.values) });
-      records[slug] = [...list, copy];
-      return Response.json({ data: withRelated(copy, api), change: change("duplicated", copy) });
+      if (!type.duplicate) return Response.json({ message: copy.server.records.noDuplicateError(type.labels) }, { status: 404 });
+      const duplicated = testRecord(nextId++, { ...emptyEntityValues(type), ...(await startingValues(type, fallback)), ...duplicateValues(type, record.values) });
+      records[slug] = [...list, duplicated];
+      return Response.json({ data: withRelated(duplicated, api), change: change("duplicated", duplicated) });
     }
     if (subPath === "/references") return Response.json({ removedFrom: 0, deleted: [], ...references[id] } satisfies EntityReferences);
     if (method === "GET") return Response.json(withRelated(record, api));
@@ -213,8 +211,8 @@ function bulkSet(api: FakeEntitiesApi, type: EntityType, { ids, values }: { ids:
 
 function countedLabel(api: FakeEntitiesApi, type: EntityType, records: readonly EntityRecord[], how: "edited" | "deleted"): string {
   const [one] = records;
-  if (records.length === 1 && one) return changeLabel[how](type.labels.singular.toLowerCase(), oneLineIn(api, type, one));
-  return changeLabel[how === "edited" ? "editedCount" : "deletedCount"](records.length, type.labels.plural.toLowerCase());
+  if (records.length === 1 && one) return changeLabel[how](type.labels, oneLineIn(api, type, one));
+  return changeLabel[how === "edited" ? "editedCount" : "deletedCount"](records.length, type.labels);
 }
 
 // The references of a set add up each record's; a record linked to two of the set counts twice, as the api counts it.
@@ -227,7 +225,7 @@ function bulkRoute(
   changeId: () => string,
 ): Response {
   const type = entityTypeOf(slug);
-  if (!type) return Response.json({ message: `There is no entity type ${slug}.` }, { status: 404 });
+  if (!type) return Response.json({ message: copy.server.records.noTypeError(slug) }, { status: 404 });
   if (route === "references") {
     const deleted = new Map<string, number>();
     let removedFrom = 0;
@@ -256,15 +254,15 @@ function stageHistoryRoute(api: FakeEntitiesApi, applicationId: string, entryId:
   const body = init?.body ? JSON.parse(String(init.body)) : undefined;
   const list = api.records[applicationType.slug] ?? [];
   const application = list.find((record) => record.id === applicationId);
-  if (!application) return Response.json({ message: "There is no such Application." }, { status: 404 });
+  if (!application) return Response.json({ message: copy.server.records.noRecordError(copy.terms.application) }, { status: 404 });
   const entries = historyOf(api, application);
   if (method === "GET") return Response.json(entries);
   api.writes.push({ method, url: `/api/entities/applications/${applicationId}/stage-history${entryId ? `/${entryId}` : ""}`, body });
 
   const entry = entries.find((candidate) => candidate.id === entryId);
-  if (method !== "POST" && !entry) return Response.json({ message: "This Stage history entry was deleted. Reload the page." }, { status: 404 });
+  if (method !== "POST" && !entry) return Response.json({ message: copy.server.stageHistory.entryGoneError }, { status: 404 });
   if (method === "DELETE") {
-    if (entries.length === 1) return Response.json({ message: "An Application always has a Stage, so its only Stage history entry can't be deleted." }, { status: 409 });
+    if (entries.length === 1) return Response.json({ message: copy.server.stageHistory.lastEntryError }, { status: 409 });
     entries.splice(entries.indexOf(entry as StageHistoryEntry), 1);
   } else {
     const parsed = method === "POST" ? parseStageHistoryEntry(body, "create", new Date()) : parseStageHistoryEntry(body, "update", new Date());
@@ -277,7 +275,7 @@ function stageHistoryRoute(api: FakeEntitiesApi, applicationId: string, entryId:
   api.records[applicationType.slug] = list.map((record) => (record.id === applicationId ? synced : record));
   // The real label names the Stage; the fake has no option names, so it gives the id.
   const name = oneLineIn(api, applicationType, synced);
-  const entryName = { text: stageHistoryEntryName, user: false };
+  const entryName = { text: copy.terms.stageHistoryEntry.title.one, user: false };
   const label =
     synced.values.stage !== application.values.stage
       ? changeLabel.nowIs({ text: applicationStageField.label, user: false }, name, String(synced.values.stage))
@@ -313,7 +311,7 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
   const roleOf = (id: string | null | undefined) => store.roles.find((role) => role.id === id) ?? null;
   const written = <T extends LinkOf>(how: "linked" | "unlinked" | "role", row: T) => {
     const [from, to] = [oneLineOf(first, idOf(row, first)), oneLineOf(second, idOf(row, second))];
-    const label = how === "role" ? changeLabel.linkChanged(linkRoleWord(link), from, to) : changeLabel[how](from, to);
+    const label = how === "role" ? changeLabel.linkChanged(link.roleList.labels, from, to) : changeLabel[how](from, to);
     return { data: row, change: { id: changeId(), label } };
   };
 
@@ -322,7 +320,7 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
     const side = params.has(first) ? first : second;
     const other = otherLinkSide(link, side);
     const id = params.get(side) ?? "";
-    if (!find(side, id)) return Response.json({ message: `There is no such ${linkSideType(link, side).labels.singular}.` }, { status: 404 });
+    if (!find(side, id)) return Response.json({ message: copy.server.records.noRecordError(linkSideType(link, side).labels) }, { status: 404 });
     const rows = store.links
       .filter((row) => idOf(row, side) === id)
       .map((row) => ({ ...row, other: end(other, row) }))
@@ -342,7 +340,7 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
     };
     const row = { id: testId(nextNumber()), [linkIdKey(first)]: sideId(first), [linkIdKey(second)]: sideId(second), role: roleOf(body.roleId) } as LinkOf;
     if (store.links.some((other) => idOf(other, first) === idOf(row, first) && idOf(other, second) === idOf(row, second))) {
-      return Response.json({ message: `${quote(titleOf(first, idOf(row, first)))} is already linked to ${quote(titleOf(second, idOf(row, second)))}.` }, { status: 409 });
+      return Response.json({ message: copy.server.links.alreadyLinkedError(titleOf(first, idOf(row, first)), titleOf(second, idOf(row, second))) }, { status: 409 });
     }
     store.links.push(row);
     return Response.json(written("linked", { ...row, [first]: end(first, row), [second]: end(second, row) }));
@@ -350,7 +348,7 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
 
   const id = url.slice(linksUrl.length + 1);
   const row = store.links.find((candidate) => candidate.id === id);
-  if (!row) return Response.json({ message: "There is no such link." }, { status: 404 });
+  if (!row) return Response.json({ message: copy.server.links.noLinkError }, { status: 404 });
   if (method === "PATCH") {
     if ("roleId" in body) row.role = roleOf(body.roleId);
     return Response.json(written("role", row));

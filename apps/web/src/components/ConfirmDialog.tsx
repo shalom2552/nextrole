@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import {
@@ -35,7 +36,7 @@ export function ConfirmDialog({
   title,
   body,
   confirmLabel,
-  cancelLabel = "Cancel",
+  cancelLabel = copy.common.cancel,
   confirmDisabled,
   purpose = "delete",
   cancelToField = false,

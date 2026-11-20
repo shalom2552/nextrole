@@ -1,5 +1,7 @@
 // Dev seed: fills an empty database with made-up data through the running api, so validation and the change journal run as for any user write.
-import type { CustomFieldDefinition, SalaryPeriod } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, type SalaryPeriod } from "@nextrole/shared";
+
+const names = copy.starter.fields;
 
 const base = process.env.SEED_API_URL ?? "http://api:3000";
 
@@ -44,8 +46,8 @@ const pick = (map: Map<string, string>, name: string): string => {
 
 const organizationKindNames = ["Employer", "Agency", "Startup", "Community", "Course"];
 const locationNames = ["New York", "Toronto", "Amsterdam", "Berlin", "London", "Remote"];
-const contactKindNames =["Friend", "Recruiter", "HR", "Engineer", "Hiring manager"];
-const roleNames = ["Recruiter", "Engineer", "Hiring manager", "Founder", "Team lead"];
+const contactKindNames =["Friend", "Recruiter", "HR", "Engineer", "Hiring Manager"];
+const roleNames = ["Recruiter", "Engineer", "Hiring Manager", "Founder", "Team Lead"];
 
 const organizations: [name: string, kind: string, location: string, slug: string][] = [
   ["Brightwave Labs", "Startup", "New York", "brightwave"],
@@ -67,22 +69,22 @@ const organizations: [name: string, kind: string, location: string, slug: string
 
 const contacts: [name: string, kind: string, location: string, handle: string][] = [
   ["Maya Collins", "Recruiter", "New York", "maya.collins"],
-  ["Daniel Ross", "Hiring manager", "Toronto", "daniel.ross"],
+  ["Daniel Ross", "Hiring Manager", "Toronto", "daniel.ross"],
   ["Nora Kent", "Engineer", "Amsterdam", "nora.kent"],
   ["Liam Becker", "Recruiter", "Berlin", "liam.becker"],
   ["Sofia Marino", "HR", "London", "sofia.marino"],
   ["Ethan Brooks", "Engineer", "Remote", "ethan.brooks"],
-  ["Tara Abbott", "Hiring manager", "New York", "tara.abbott"],
+  ["Tara Abbott", "Hiring Manager", "New York", "tara.abbott"],
   ["Oliver Grant", "Recruiter", "London", "oliver.grant"],
   ["Yasmin Malik", "Friend", "Toronto", "yasmin.malik"],
   ["Lena Fischer", "HR", "Berlin", "lena.fischer"],
   ["Omar Haddad", "Engineer", "Remote", "omar.haddad"],
-  ["Hannah Weiss", "Hiring manager", "Berlin", "hannah.weiss"],
+  ["Hannah Weiss", "Hiring Manager", "Berlin", "hannah.weiss"],
   ["Jonas Keller", "Engineer", "Berlin", "jonas.keller"],
   ["Priya Nair", "Recruiter", "Remote", "priya.nair"],
   ["Evan Shaw", "Friend", "Amsterdam", "evan.shaw"],
   ["Chloe Dubois", "HR", "London", "chloe.dubois"],
-  ["Alex Lowe", "Hiring manager", "New York", "alex.lowe"],
+  ["Alex Lowe", "Hiring Manager", "New York", "alex.lowe"],
   ["Grace Turner", "Engineer", "London", "grace.turner"],
   ["Rachel Gold", "Recruiter", "Toronto", "rachel.gold"],
   ["Marcus Lindqvist", "Engineer", "Remote", "marcus.lindqvist"],
@@ -90,11 +92,14 @@ const contacts: [name: string, kind: string, location: string, handle: string][]
 
 // contact index, organization index, role
 const links: [number, number, string][] = [
-  [0, 3, "Recruiter"], [1, 0, "Hiring manager"], [2, 1, "Engineer"], [3, 8, "Recruiter"], [4, 4, "Team lead"],
-  [5, 13, "Engineer"], [6, 6, "Hiring manager"], [7, 3, "Recruiter"], [9, 4, "Team lead"], [10, 5, "Engineer"],
-  [11, 4, "Hiring manager"], [12, 13, "Engineer"], [13, 8, "Recruiter"], [16, 11, "Hiring manager"], [17, 1, "Engineer"],
-  [18, 2, "Recruiter"], [19, 7, "Engineer"], [1, 6, "Founder"], [15, 10, "Team lead"],
+  [0, 3, "Recruiter"], [1, 0, "Hiring Manager"], [2, 1, "Engineer"], [3, 8, "Recruiter"], [4, 4, "Team Lead"],
+  [5, 13, "Engineer"], [6, 6, "Hiring Manager"], [7, 3, "Recruiter"], [9, 4, "Team Lead"], [10, 5, "Engineer"],
+  [11, 4, "Hiring Manager"], [12, 13, "Engineer"], [13, 8, "Recruiter"], [16, 11, "Hiring Manager"], [17, 1, "Engineer"],
+  [18, 2, "Recruiter"], [19, 7, "Engineer"], [1, 6, "Founder"], [15, 10, "Team Lead"],
 ];
+
+const [onsite, hybrid, remote] = copy.starter.lists.workModes.options;
+const [referral, linkedIn, academy, agency, direct, meetup] = copy.starter.lists.sourceChannels.options;
 
 const applications: [
   organization: number,
@@ -106,26 +111,26 @@ const applications: [
   source?: string,
   referrer?: number,
 ][] = [
-  [0, "Software development", "Interviewing", "New York", "Hybrid", [165000, "year"], "Referral", 1],
-  [1, "Software development", "Offer", "Toronto", "Remote", [210000, "year"], "LinkedIn"],
-  [1, "Platform engineering", "Applied", "Toronto", "Onsite", null, "Direct"],
-  [2, "Data engineering", "Screening", "Amsterdam", "Hybrid", [6800, "month"], "Agency"],
-  [4, "Platform engineering", "Rejected", "Berlin", "Onsite", [7200, "month"], "LinkedIn"],
-  [5, "Software development", "Wishlist", "Remote", "Remote", null, "Referral", 4],
-  [6, "Embedded development", "Applied", "New York", "Onsite", [150000, "year"], "Academy"],
-  [7, "Software development", "Accepted", "Remote", "Remote", [175000, "year"], "Meetup"],
-  [11, "AI integration", "Interviewing", "New York", "Hybrid", [14000, "month"], "Referral", 2],
+  [0, "Software Development", "Interviewing", "New York", hybrid, [165000, "year"], referral, 1],
+  [1, "Software Development", "Offer", "Toronto", remote, [210000, "year"], linkedIn],
+  [1, "Platform Engineering", "Applied", "Toronto", onsite, null, direct],
+  [2, "Data Engineering", "Screening", "Amsterdam", hybrid, [6800, "month"], agency],
+  [4, "Platform Engineering", "Rejected", "Berlin", onsite, [7200, "month"], linkedIn],
+  [5, "Software Development", "Wishlist", "Remote", remote, null, referral, 4],
+  [6, "Embedded Development", "Applied", "New York", onsite, [150000, "year"], academy],
+  [7, "Software Development", "Accepted", "Remote", remote, [175000, "year"], meetup],
+  [11, "AI Integration", "Interviewing", "New York", hybrid, [14000, "month"], referral, 2],
   [11, null, "Wishlist", null, null, null],
-  [12, "Software development", "Ghosted", "Toronto", "Hybrid", null, "LinkedIn"],
-  [13, "Platform engineering", "Withdrawn", "Berlin", "Remote", [95000, "year"], "Direct"],
-  [0, "AI integration", "Declined", "New York", "Onsite", [190000, "year"], "Referral"],
-  [2, "AI integration", "Wishlist", "Amsterdam", null, null, "Agency"],
-  [4, "AI integration", "Screening", "Berlin", "Remote", [5900, "month"], "LinkedIn"],
-  [6, "Software development", "Rejected", null, "Onsite", null],
-  [7, "Platform engineering", "Applied", "Remote", "Remote", [160000, "year"], "Referral", 9],
-  [12, "AI integration", "Offer", "Toronto", "Hybrid", [11500, "month"], "Direct"],
-  [13, "Data engineering", "Interviewing", "Berlin", "Hybrid", [120000, "year"], "Referral"],
-  [5, "Developer tooling and internal platform engineering for large distributed teams", "Applied", "London", "Remote", [8000, "month"]],
+  [12, "Software Development", "Ghosted", "Toronto", hybrid, null, linkedIn],
+  [13, "Platform Engineering", "Withdrawn", "Berlin", remote, [95000, "year"], direct],
+  [0, "AI Integration", "Declined", "New York", onsite, [190000, "year"], referral],
+  [2, "AI Integration", "Wishlist", "Amsterdam", null, null, agency],
+  [4, "AI Integration", "Screening", "Berlin", remote, [5900, "month"], linkedIn],
+  [6, "Software Development", "Rejected", null, onsite, null],
+  [7, "Platform Engineering", "Applied", "Remote", remote, [160000, "year"], referral, 9],
+  [12, "AI Integration", "Offer", "Toronto", hybrid, [11500, "month"], direct],
+  [13, "Data Engineering", "Interviewing", "Berlin", hybrid, [120000, "year"], referral],
+  [5, "Developer Tooling and Internal Platform Engineering for Large Distributed Teams", "Applied", "London", remote, [8000, "month"]],
 ];
 
 const paragraph = (...content: Json[]) => ({ type: "paragraph", content });
@@ -172,36 +177,36 @@ async function main() {
     written<Record_ & { list?: string }>("POST", "/api/custom-fields", { entityType, ...definition });
 
   const orgFields = {
-    industry: orgStarter.list("Industry"),
-    size: orgStarter.list("Size"),
-    website: orgStarter.field("Website"),
-    linkedin: orgStarter.field("LinkedIn"),
-    careers: orgStarter.field("Careers page"),
-    interest: orgStarter.list("Interest"),
-    glassdoor: orgStarter.field("Glassdoor"),
-    techStack: orgStarter.list("Tech stack"),
-    ticker: await field("organizations", { label: "Stock ticker", kind: "text" }),
-    hr: await field("organizations", { label: "HR email", kind: "email" }),
+    industry: orgStarter.list(names.industry),
+    size: orgStarter.list(names.size),
+    website: orgStarter.field(names.website),
+    linkedin: orgStarter.field(names.linkedin),
+    careers: orgStarter.field(names.careers),
+    interest: orgStarter.list(names.interest),
+    glassdoor: orgStarter.field(names.glassdoor),
+    techStack: orgStarter.list(names.techStack),
+    ticker: await field("organizations", { label: "Stock Ticker", kind: "text" }),
+    hr: await field("organizations", { label: "HR Email", kind: "email" }),
     switchboard: await field("organizations", { label: "Switchboard", kind: "phone" }),
-    offices: await field("organizations", { label: "Other offices", kind: "list", list: "locations", several: true }),
-    parent: await field("organizations", { label: "Parent company", kind: "relation", target: "organizations", several: false }),
-    keyContacts: await field("organizations", { label: "Key contacts", kind: "relation", target: "contacts", several: true, showInTable: true }),
+    offices: await field("organizations", { label: "Other Offices", kind: "list", list: "locations", several: true }),
+    parent: await field("organizations", { label: "Parent Company", kind: "relation", target: "organizations", several: false }),
+    keyContacts: await field("organizations", { label: "Key Contacts", kind: "relation", target: "contacts", several: true, showInTable: true }),
   };
   const industries = await listOptions(orgFields.industry.list);
   const sizes = await listOptions(orgFields.size.list);
   const priorities = await optionIds(orgFields.interest.list, []);
-  const priorityNames = ["High", "Medium", "Low"];
+  const priorityNames = copy.starter.lists.priorities.options;
   const techs = await listOptions(orgFields.techStack.list);
   const contactFields = {
-    role: contactStarter.list("Role"),
-    linkedin: contactStarter.field("LinkedIn"),
-    location: contactStarter.field("Location"),
-    website: contactStarter.field("Website"),
-    howWeMet: contactStarter.list("How we met"),
-    introducedBy: contactStarter.field("Introduced by"),
+    role: contactStarter.list(names.role),
+    linkedin: contactStarter.field(names.linkedin),
+    location: contactStarter.field(names.location),
+    website: contactStarter.field(names.website),
+    howWeMet: contactStarter.list(names.howWeMet),
+    introducedBy: contactStarter.field(names.introducedBy),
     rating: await field("contacts", { label: "Closeness", kind: "number", min: 1, max: 5 }),
-    wouldRefer: await field("contacts", { label: "Would refer me", kind: "checkbox" }),
-    coffeeChat: await field("contacts", { label: "Coffee chat", kind: "date", time: true }),
+    wouldRefer: await field("contacts", { label: "Would Refer Me", kind: "checkbox" }),
+    coffeeChat: await field("contacts", { label: "Coffee Chat", kind: "date", time: true }),
   };
   const meetings = await listOptions(contactFields.howWeMet.list);
 
@@ -272,20 +277,21 @@ async function main() {
 
   const stages = await optionIds("stages", []);
   const appFields = {
-    location: appStarter.field("Location"),
-    workMode: appStarter.list("Work mode"),
-    salary: appStarter.field("Salary"),
-    source: appStarter.list("Source"),
-    referrer: appStarter.field("Referred by"),
-    posting: appStarter.field("Posting"),
-    priority: appStarter.list("Priority"),
-    deadline: appStarter.field("Deadline"),
-    employmentType: appStarter.list("Employment type"),
-    level: appStarter.list("Level"),
-    questions: await field("applications", { label: "Questions to ask", kind: "longText" }),
+    location: appStarter.field(names.location),
+    workMode: appStarter.list(names.workMode),
+    salary: appStarter.field(names.salary),
+    source: appStarter.list(names.source),
+    referrer: appStarter.field(names.referrer),
+    posting: appStarter.field(names.posting),
+    priority: appStarter.list(names.priority),
+    deadline: appStarter.field(names.deadline),
+    employmentType: appStarter.list(names.employmentType),
+    level: appStarter.list(names.level),
+    questions: await field("applications", { label: "Questions to Ask", kind: "longText" }),
   };
   const workModes = await optionIds(appFields.workMode.list, []);
   const channels = await optionIds(appFields.source.list, []);
+  const employmentNames = copy.starter.lists.employmentTypes.options;
   const employmentTypes = await optionIds(appFields.employmentType.list, []);
   const levels = await listOptions(appFields.level.list);
   const applicationIds: string[] = [];
@@ -303,7 +309,7 @@ async function main() {
       ...(index % 3 !== 2 && { [appFields.posting.id]: `https://careers.${slug}.example.com/jobs/${1000 + index}` }),
       ...(index % 5 !== 4 && { [appFields.priority.id]: pick(priorities, priorityNames[index % 3] as string) }),
       ...(index % 2 === 0 && { [appFields.deadline.id]: `2026-12-${String(1 + index).padStart(2, "0")}` }),
-      ...(index % 3 !== 1 && { [appFields.employmentType.id]: pick(employmentTypes, index % 6 === 0 ? "Contract" : "Full-time") }),
+      ...(index % 3 !== 1 && { [appFields.employmentType.id]: pick(employmentTypes, index % 6 === 0 ? employmentNames[2] : employmentNames[0]) }),
       ...(index % 4 !== 3 && { [appFields.level.id]: levels[index % levels.length] }),
       ...(index % 4 === 0 && { [appFields.questions.id]: "How is on-call shared? How big is the team, and how do they review code?" }),
     };
@@ -311,7 +317,7 @@ async function main() {
   }
 
   const hiringRoles = await optionIds("hiring-roles", []);
-  const hiringRoleNames = ["Recruiter", "Hiring manager", "Interviewer"];
+  const hiringRoleNames = ["Recruiter", "Hiring Manager", "Interviewer"];
   let people = 0;
   for (const [index, applicationId] of applicationIds.entries()) {
     if (index % 5 === 4) continue;
@@ -336,19 +342,19 @@ async function main() {
   for (const [type, id, doc] of notes) await call("PATCH", `/api/entities/${type}/${id}`, { notes: doc });
 
   const views: [entityType: string, name: string, state: Json][] = [
-    ["organizations", "Top interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [pick(priorities, "High")] }] }],
-    ["organizations", "By industry", { group: orgFields.industry.id, columns: [orgFields.industry.id, orgFields.size.id, orgFields.interest.id, "location"] }],
+    ["organizations", "Top Interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [pick(priorities, priorityNames[0])] }] }],
+    ["organizations", "By Industry", { group: orgFields.industry.id, columns: [orgFields.industry.id, orgFields.size.id, orgFields.interest.id, "location"] }],
     ["organizations", "Startups", { filters: [{ field: "kind", type: "options", ids: [pick(orgKinds, "Startup")] }], sort: { field: orgFields.size.id, direction: "desc" } }],
-    ["organizations", "Big companies", { filters: [{ field: orgFields.size.id, type: "options", ids: sizes.slice(-3) }], sort: { field: orgFields.size.id, direction: "desc" } }],
+    ["organizations", "Big Companies", { filters: [{ field: orgFields.size.id, type: "options", ids: sizes.slice(-3) }], sort: { field: orgFields.size.id, direction: "desc" } }],
     ["contacts", "Recruiters", { filters: [{ field: "kind", type: "options", ids: [pick(contactKinds, "Recruiter")] }], sort: { field: contactFields.rating.id, direction: "desc" } }],
-    ["contacts", "Would refer me", { filters: [{ field: contactFields.wouldRefer.id, type: "checkbox", checked: true }], sort: { field: contactFields.rating.id, direction: "desc" } }],
-    ["contacts", "By kind", { group: "kind", columns: ["email", contactFields.role.id, contactFields.location.id] }],
-    ["contacts", "By how we met", { group: contactFields.howWeMet.id, columns: [contactFields.howWeMet.id, contactFields.role.id] }],
-    ["contacts", "Coffee chats in November", { filters: [{ field: contactFields.coffeeChat.id, type: "date", op: "between", from: "2026-11-01", to: "2026-11-30" }] }],
-    ["contacts", "Close network", { filters: [{ field: contactFields.rating.id, type: "number", op: "between", from: 4, to: 5 }], search: "" }],
-    ["applications", "By priority", { group: appFields.priority.id }],
-    ["applications", "Deadlines this year", { filters: [{ field: appFields.deadline.id, type: "date", op: "before", date: "2027-01-01" }], sort: { field: appFields.deadline.id, direction: "asc" } }],
-    ["applications", "Over 150k a year", { filters: [{ field: appFields.salary.id, type: "number", op: "gt", value: 150000 }], sort: { field: appFields.salary.id, direction: "desc" } }],
+    ["contacts", "Would Refer Me", { filters: [{ field: contactFields.wouldRefer.id, type: "checkbox", checked: true }], sort: { field: contactFields.rating.id, direction: "desc" } }],
+    ["contacts", "By Kind", { group: "kind", columns: ["email", contactFields.role.id, contactFields.location.id] }],
+    ["contacts", "By How You Met", { group: contactFields.howWeMet.id, columns: [contactFields.howWeMet.id, contactFields.role.id] }],
+    ["contacts", "Coffee Chats in November", { filters: [{ field: contactFields.coffeeChat.id, type: "date", op: "between", from: "2026-11-01", to: "2026-11-30" }] }],
+    ["contacts", "Close Network", { filters: [{ field: contactFields.rating.id, type: "number", op: "between", from: 4, to: 5 }], search: "" }],
+    ["applications", "By Priority", { group: appFields.priority.id }],
+    ["applications", "Deadlines This Year", { filters: [{ field: appFields.deadline.id, type: "date", op: "before", date: "2027-01-01" }], sort: { field: appFields.deadline.id, direction: "asc" } }],
+    ["applications", "Over 150K a Year", { filters: [{ field: appFields.salary.id, type: "number", op: "gt", value: 150000 }], sort: { field: appFields.salary.id, direction: "desc" } }],
   ];
   for (const [entityType, name, state] of views) await written("POST", "/api/views", { entityType, name, state });
 

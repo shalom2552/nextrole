@@ -1,11 +1,11 @@
-import { type DeclaredFieldKind, type FieldOfKind, type Option, type OptionListDefinition, type OptionListRef, parseSalary, type RelatedRecord, salaryText } from "@nextrole/shared";
+import { copy, type DeclaredFieldKind, type FieldOfKind, type Option, type OptionListDefinition, type OptionListRef, parseSalary, type RelatedRecord, salaryText } from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { type LoadingQuery, loadFailure } from "../../api/query-client";
 import { HiddenNames, OverflowList } from "../../components/OverflowList";
-import { optionsNotLoaded, useListDefinition, useOptionList } from "../../option-lists/api";
+import { useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
 import { BadgeLine, ColorOption } from "../../option-lists/OptionBadge";
 import { formatDay, formatInstant } from "./day";
@@ -110,7 +110,7 @@ function OptionValue({ value, plain, source: { definition, options, hexOf } }: F
   const ids = idsOf(value);
   if (ids.length === 0) return null;
   if (options.data === undefined) {
-    if (loadFailure(options)) return <span className="text-faint">{optionsNotLoaded}</span>;
+    if (loadFailure(options)) return <span className="text-faint">{copy.optionLists.picker.notLoaded}</span>;
     return <Skeleton aria-busy="true" className="h-loading-line w-loading-value max-w-full" />;
   }
   const chosen = options.data.filter((option) => ids.includes(option.id));

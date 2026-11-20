@@ -1,4 +1,4 @@
-import type { Option, UserOptionList } from "@nextrole/shared";
+import { copy, type Option, quote, type UserOptionList } from "@nextrole/shared";
 import { eq, } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { customFieldDefinitions, organizations, userListOptions, userLists } from "../db/schema.js";
@@ -62,7 +62,7 @@ test("a list is created, renamed and given its color switch, each one undoable c
   const created = await inject("POST", "/api/option-lists", { title: " Team sizes " });
   expect(created.json()).toMatchObject({
     data: { title: "Team sizes" },
-    change: { label: expect.stringMatching(/^List “Team sizes”.* added/) },
+    change: { label: copy.changes.added(copy.terms.list, "Team sizes") },
   });
   const { id } = created.json().data;
   const renamed = await inject("PATCH", `/api/option-lists/${id}`, { title: "Sizes" });
@@ -78,7 +78,7 @@ test("list names are unique ignoring case, built-in names included", async () =>
   const modes = await makeList("Modes");
   const other = await makeList("Other");
   expect((await inject("POST", "/api/option-lists", { title: "MODES" })).statusCode).toBe(409);
-  expect((await inject("POST", "/api/option-lists", { title: "LOCATIONS" })).statusCode).toBe(400);
+  expect((await inject("POST", "/api/option-lists", { title: copy.terms.location.title.many.toUpperCase() })).statusCode).toBe(400);
   expect((await inject("PATCH", `/api/option-lists/${other.id}`, { title: "modes" })).statusCode).toBe(409);
   expect((await inject("PATCH", `/api/option-lists/${modes.id}`, { title: "MODES" })).statusCode).toBe(200);
   expect((await inject("POST", "/api/option-lists", { title: "" })).statusCode).toBe(400);
@@ -87,7 +87,7 @@ test("list names are unique ignoring case, built-in names included", async () =>
 test("an option added to a list of the user's own names the list in quotes, as the user's own text", async () => {
   const modes = await makeList("Modes");
   const response = await inject("POST", `/api/option-lists/${modes.id}`, { name: "Remote" });
-  expect(response.json().change.label).toMatch(/^“Remote” added .*“Modes”/);
+  expect(response.json().change.label).toBe(copy.changes.addedTo("Remote", quote("Modes")));
 });
 
 test("built-in lists can't be renamed or deleted, but their options stay editable", async () => {
@@ -134,14 +134,19 @@ test("deleting a list a field uses is refused and names the fields", async () =>
   await inject("POST", "/api/custom-fields", { entityType: "contacts", label: "Work", kind: "list", list: modes.id });
   const response = await inject("DELETE", `/api/option-lists/${modes.id}`);
   expect(response.statusCode).toBe(409);
-  expect(response.json().message).toContain("Mode (Organizations), Work (Contacts)");
+  expect(response.json().message).toBe(
+    copy.server.optionLists.listInUseError("Modes", [
+      copy.server.optionLists.fieldOfType("Mode", copy.terms.organization),
+      copy.server.optionLists.fieldOfType("Work", copy.terms.contact),
+    ]),
+  );
 });
 
 test("deleting an unused list removes its options, and undo brings both back", async () => {
   const modes = await makeList("Modes");
   await addOption(modes.id, "Remote");
   const response = await inject("DELETE", `/api/option-lists/${modes.id}`);
-  expect(response.json().change.label).toMatch(/^List “Modes”.* deleted/);
+  expect(response.json().change.label).toBe(copy.changes.deleted(copy.terms.list, "Modes"));
   expect(await allLists()).toEqual([]);
   expect(await testApp.database.db.select().from(userListOptions)).toEqual([]);
   expect((await undo(response.json().change.id)).statusCode).toBe(200);

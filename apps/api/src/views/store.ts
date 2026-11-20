@@ -1,11 +1,11 @@
-import { entityTypeOf, readStoredState, type SavedView, type SavedViewDraft, type SavedViewPatch, viewGone, viewNameTaken, viewNameTakenAtField } from "@nextrole/shared";
+import { entityTypeOf, readStoredState, type SavedView, type SavedViewDraft, type SavedViewPatch, viewGone, viewNameTaken } from "@nextrole/shared";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { updateChanged } from "../db/update.js";
 import { Refusal, type Violations } from "../errors.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { savedViews, viewNameUnique } from "./table.js";
 
-const nameTaken = () => new Refusal(409, viewNameTaken, { name: viewNameTakenAtField });
+const nameTaken = () => new Refusal(409, viewNameTaken, { name: viewNameTaken });
 
 const gone = () => new Refusal(404, viewGone);
 

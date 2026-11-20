@@ -1,20 +1,21 @@
-import type { Written } from "@nextrole/shared";
+import { copy, type Written } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
-import { apiRequest } from "../api/client";
+import { ApiError, apiRequest } from "../api/client";
 import { createQueryClient } from "../api/query-client";
 import { Loaded } from "../components/LoadError";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
-import { UndoProvider, useUndoableMutation } from "./undo";
+import { showErrorToast, UndoProvider, useUndoableMutation } from "./undo";
 
 const desktopWidth = window.innerWidth;
 afterEach(() => {
   window.innerWidth = desktopWidth;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function Screen() {
@@ -230,6 +231,42 @@ test("a toast keeps the user's text apart, so a phone can cut a long name and ke
 
   fireEvent.keyDown(window, { key: "z", ctrlKey: true });
 
-  const label = await screen.findByText(/^Undone: Contact “A very long name indeed” deleted/);
+  const label = await screen.findByText(new RegExp(`^${copy.changes.undo.undoneToast("Contact “A very long name indeed” deleted").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
   expect(label.closest("[data-sonner-toast]")?.querySelector("[data-slot=toast-name]")?.textContent).toBe("A very long name indeed");
+});
+
+test("a failed write's toast says what failed, then why: the api's reason, check the connection, or Try again", () => {
+  const shown = vi.spyOn(toast, "error");
+  const failed = copy.records.links.removeError("Acme");
+
+  showErrorToast(new ApiError(copy.server.links.noLinkError, 404), failed);
+  showErrorToast(new ApiError(copy.common.unreachableError, 0), failed);
+  showErrorToast(new TypeError("x is undefined"), failed);
+
+  expect(shown.mock.calls.map(([message]) => message)).toEqual([
+    `${failed} ${copy.server.links.noLinkError}`,
+    `${failed} ${copy.common.checkConnection}`,
+    `${failed} ${copy.common.tryAgain}`,
+  ]);
+});
+
+test.each([
+  ["a refused undo shows the api's toast alone", 409, copy.changes.undo.nothingToUndoError, copy.changes.undo.nothingToUndoError],
+  ["an undo that got no answer says it couldn't undo, then why", 503, copy.server.busyError, `${copy.app.undo.error} ${copy.server.busyError}`],
+  ["a redo that got no answer says it couldn't redo, then why", 503, copy.server.busyError, `${copy.app.undo.redoError} ${copy.server.busyError}`, true],
+])("%s", async (_name, status, message, toastText, shiftKey = false) => {
+  const shown = vi.spyOn(toast, "error");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ message }, { status })),
+  );
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>{null}</UndoProvider>
+    </QueryClientProvider>,
+  );
+
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true, shiftKey });
+
+  await vi.waitFor(() => expect(shown).toHaveBeenCalledWith(toastText));
 });

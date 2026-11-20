@@ -1,9 +1,10 @@
+import { copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { useBackCloses } from "./history-layers";
@@ -51,11 +52,19 @@ export function MoreMenu({ actions }: { actions: readonly Action[] }) {
   useBackCloses(open ? 1 : 0, () => setOpen(false));
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" aria-label="More actions">
-          <EllipsisIcon />
-        </Button>
-      </DropdownMenuTrigger>
+      {/* Its own provider, as a record's header may render outside the shell's (`AppShell`). */}
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" aria-label={copy.common.moreActions}>
+                <EllipsisIcon />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{copy.common.moreActions}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
       <DropdownMenuContent align="end">
         {actions.map((action) => (
           <MenuItem key={action.label} action={action} />

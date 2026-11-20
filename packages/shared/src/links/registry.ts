@@ -1,3 +1,4 @@
+import { records } from "../copy/records.js";
 import { contactApplicationsLink } from "./contact-applications.js";
 import { contactOrganizationsLink } from "./contact-organizations.js";
 import { type LinkDefinition, linkSideNames, linkSideType } from "./links.js";
@@ -18,7 +19,7 @@ export interface ListUserOutsideFields {
 export function linkUsersOfLists(declared: readonly LinkDefinition[]): ListUserOutsideFields[] {
   return declared.map((link) => {
     const [first, second] = linkSideNames(link);
-    return { list: link.roleList.slug, group: linkSideType(link, first).labels.plural, label: `${linkSideType(link, second).labels.singular} role` };
+    return { list: link.roleList.slug, group: linkSideType(link, first).labels.title.many, label: records.links.roleLabel(link.roleList.labels, linkSideType(link, second).labels) };
   });
 }
 

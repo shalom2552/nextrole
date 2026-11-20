@@ -1,4 +1,13 @@
-import { changeLabel, type CustomFieldDefinition, isBuiltInList, type CustomFieldDraft, type CustomFieldLoss, type UserOptionList } from "@nextrole/shared";
+import {
+  changeLabel,
+  copy,
+  type CustomFieldDefinition,
+  type CustomFieldDraft,
+  type CustomFieldLoss,
+  entityTypeOf,
+  isBuiltInList,
+  type UserOptionList,
+} from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
 import type { CustomFieldListing } from "./api";
@@ -41,15 +50,18 @@ export function fakeCustomFieldsApi(definitions: CustomFieldListing[], fallback:
     if (method === "POST") {
       const created = { id: testId(nextId++), position: api.definitions.length, filled: 0, ...(body as CustomFieldDraft & { entityType: string }) } as CustomFieldListing;
       api.definitions = [...api.definitions, created];
-      return Response.json({ data: created, change: change(changeLabel.added("field", created.label)) });
+      return Response.json({ data: created, change: change(changeLabel.added(copy.terms.field, created.label)) });
     }
     if (method === "PUT" && id === "order") {
       const ids = body.ids as string[];
       api.definitions = api.definitions.map((definition) => ({ ...definition, position: ids.includes(definition.id) ? ids.indexOf(definition.id) : definition.position }));
-      return Response.json({ data: api.definitions.filter((definition) => definition.entityType === body.entityType), change: change(changeLabel.changedWhole({ text: "Fields", user: false }, "reordered")) });
+      const type = entityTypeOf(body.entityType);
+      if (!type) return Response.json({ message: copy.server.pickRecordTypeError }, { status: 400 });
+      const label = changeLabel.changedWhole({ text: copy.changes.typeFields(type.labels), user: false }, "reordered");
+      return Response.json({ data: api.definitions.filter((definition) => definition.entityType === body.entityType), change: change(label) });
     }
     const current = api.definitions.find((definition) => definition.id === id);
-    if (!current) return Response.json({ message: "There is no such field." }, { status: 404 });
+    if (!current) return Response.json({ message: copy.server.fields.notFoundError }, { status: 404 });
     if (method === "PATCH") {
       if (api.refuse) return Response.json({ message: api.refuse.message }, { status: api.refuse.status });
       const { timeZone: _, lost: __, ...patch } = body;
@@ -60,7 +72,7 @@ export function fakeCustomFieldsApi(definitions: CustomFieldListing[], fallback:
       return Response.json({ data: updated, change: change(changeLabel.fieldPatched(current, updated, (id) => userLists.find((list) => list.id === id)?.title)) });
     }
     api.definitions = api.definitions.filter((definition) => definition.id !== id);
-    return Response.json({ data: current, change: change(changeLabel.deleted("field", current.label)) });
+    return Response.json({ data: current, change: change(changeLabel.deleted(copy.terms.field, current.label)) });
   });
   return api;
 }

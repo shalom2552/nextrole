@@ -1,11 +1,12 @@
 import { expect, test } from "vitest";
+import { copy } from "../copy/index.js";
 import { parseListTitle, parseUserListCreate, parseUserListPatch, userListDefinition } from "./user-lists.js";
 
 test("a list title is trimmed, required, capped and not a built-in title", () => {
   expect(parseListTitle("  Modes ")).toEqual({ ok: true, value: "Modes" });
   expect(parseListTitle("")).toMatchObject({ ok: false });
   expect(parseListTitle("x".repeat(81))).toMatchObject({ ok: false });
-  expect(parseListTitle("organization KINDS")).toMatchObject({ ok: false });
+  expect(parseListTitle(copy.terms.organizationKind.title.many.toUpperCase())).toMatchObject({ ok: false });
 });
 
 test("a create needs a title and nothing else", () => {
@@ -25,7 +26,7 @@ test("a user list reads as a Palette-colored list keyed by its id", () => {
   expect(userListDefinition({ id, title: "Modes" })).toEqual({
     slug: id,
     title: "Modes",
-    labels: { singular: "Option", plural: "Options" },
+    labels: copy.terms.option,
     color: "palette",
     extras: {},
   });

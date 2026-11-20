@@ -1,11 +1,10 @@
-import type { IntegerSetting } from "@nextrole/shared";
+import { type IntegerSetting, plural } from "@nextrole/shared";
 import { useState } from "react";
 import { LineInput } from "../../components/LineInput";
 import { nativeInput } from "../../components/native-input";
 import type { ControlProps } from "./types";
 
 const wholeNumber = /^-?\d+$/;
-const plurals = new Intl.PluralRules("en");
 
 // Text that is not a whole number goes up as NaN, so the shared check refuses it with the setting's own message.
 const parse = (text: string) => (wholeNumber.test(text) ? Number(text) : Number.NaN);
@@ -31,7 +30,7 @@ export function IntegerControl({ id, name, definition, value, invalid, described
           onChange(parse(event.target.value));
         }}
       />
-      {definition.unit && <span className="text-field-label text-faint">{plurals.select(value) === "one" ? definition.unit.one : definition.unit.other}</span>}
+      {definition.unit && <span className="text-field-label text-faint">{plural(value, definition.unit)}</span>}
     </div>
   );
 }

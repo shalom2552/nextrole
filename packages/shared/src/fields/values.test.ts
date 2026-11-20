@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { copy } from "../copy/index.js";
 import type { FieldDefinition } from "../entity-types.js";
 import { parseFieldValue, webAddress } from "./values.js";
 
@@ -20,16 +21,16 @@ test("a number inside its range, ends included, is kept", () => {
 });
 
 test("a number outside its range fails", () => {
-  expect(parseFieldValue(age, -1)).toEqual({ ok: false, message: "Age must be between 0 and 120." });
-  expect(parseFieldValue(age, 121)).toEqual({ ok: false, message: "Age must be between 0 and 120." });
+  expect(parseFieldValue(age, -1)).toEqual({ ok: false, message: copy.fields.value.between("Age", 0, 120) });
+  expect(parseFieldValue(age, 121)).toEqual({ ok: false, message: copy.fields.value.between("Age", 0, 120) });
 });
 
 test("a range with one end checks only that end", () => {
   const atLeast: FieldDefinition = { key: "score", label: "Score", kind: "number", min: 1 };
   const atMost: FieldDefinition = { key: "score", label: "Score", kind: "number", max: 5 };
-  expect(parseFieldValue(atLeast, 0)).toEqual({ ok: false, message: "Score must be at least 1." });
+  expect(parseFieldValue(atLeast, 0)).toEqual({ ok: false, message: copy.fields.value.atLeast("Score", 1) });
   expect(parseFieldValue(atLeast, 1000)).toEqual({ ok: true, value: 1000 });
-  expect(parseFieldValue(atMost, 6)).toEqual({ ok: false, message: "Score must be at most 5." });
+  expect(parseFieldValue(atMost, 6)).toEqual({ ok: false, message: copy.fields.value.atMost("Score", 5) });
   expect(parseFieldValue(atMost, -1000)).toEqual({ ok: true, value: -1000 });
 });
 

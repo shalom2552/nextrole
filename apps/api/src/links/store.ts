@@ -1,4 +1,5 @@
 import {
+  copy,
   type LinkDefinition,
   type LinkFields,
   type LinkOf,
@@ -22,7 +23,7 @@ import { createSubtitles } from "../entities/subtitles.js";
 import { builtInOptions, holdOptions, type ListsContext } from "../option-lists/parts.js";
 import { type LinkTable, linkSideColumn } from "./table.js";
 
-export const linkGone = "There is no such link.";
+export const linkGone = copy.server.links.noLinkError;
 
 export interface LinkStore {
   link: LinkDefinition;

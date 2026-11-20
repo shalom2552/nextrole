@@ -1,4 +1,4 @@
-import type { SavedView } from "@nextrole/shared";
+import { copy, type SavedView } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -30,7 +30,8 @@ afterEach(() => {
 
 const remote = testView(1, { id: "v1", name: "Remote roles" });
 const berlin = testView(2, { id: "v2", name: "Berlin" });
-const made = testView(3, { id: "v3", name: "View 3" });
+const madeName = copy.lists.views.defaultName(3);
+const made = testView(3, { id: "v3", name: madeName });
 
 const loaded = (data: readonly SavedView[] | undefined, error: Error | null = null): LoadingQuery<readonly SavedView[]> => ({
   data,
@@ -81,6 +82,7 @@ function Stateful({ initial, current: start = null, dirty = false }: { initial: 
   );
 }
 
+const all = copy.lists.views.all;
 const tab = (name: string) => screen.getByRole("tab", { name });
 
 // jsdom runs no animations, so a phone sheet closing waits for its slide out forever; this ends it, as a browser would.
@@ -95,24 +97,24 @@ async function finishClosing() {
 
 test("the tabs read as tabs, All first, and the current view's is the one selected and reached by Tab", () => {
   const { rerender } = render(<ViewTabs views={handle({ current: "v2" })} />, { wrapper: WithQueries });
-  const list = screen.getByRole("tablist", { name: "Views" });
-  expect(within(list).getAllByRole("tab")).toEqual([tab("All"), tab("Remote roles"), tab("Berlin")]);
+  const list = screen.getByRole("tablist", { name: copy.lists.views.tabs });
+  expect(within(list).getAllByRole("tab")).toEqual([tab(all), tab("Remote roles"), tab("Berlin")]);
   expect(tab("Berlin").getAttribute("aria-selected")).toBe("true");
   expect(tab("Berlin").tabIndex).toBe(0);
-  for (const other of [tab("All"), tab("Remote roles")]) {
+  for (const other of [tab(all), tab("Remote roles")]) {
     expect(other.getAttribute("aria-selected")).toBe("false");
     expect(other.tabIndex).toBe(-1);
   }
 
   rerender(<ViewTabs views={handle({ current: "gone" })} />);
-  expect(tab("All").getAttribute("aria-selected")).toBe("true");
+  expect(tab(all).getAttribute("aria-selected")).toBe("true");
 });
 
 test("only the current saved view's tab says it opens a menu", () => {
   render(<ViewTabs views={handle({ current: "v1" })} />, { wrapper: WithQueries });
   expect(tab("Remote roles").getAttribute("aria-haspopup")).toBe("dialog");
   expect(tab("Remote roles").getAttribute("aria-expanded")).toBe("false");
-  for (const other of [tab("All"), tab("Berlin")]) {
+  for (const other of [tab(all), tab("Berlin")]) {
     expect(other.hasAttribute("aria-haspopup")).toBe(false);
     expect(other.hasAttribute("aria-expanded")).toBe(false);
     expect(other.hasAttribute("aria-controls")).toBe(false);
@@ -125,18 +127,18 @@ test("pressing another tab switches to it; pressing the current one never does",
   fireEvent.click(tab("Berlin"));
   expect(given.switchTo).toHaveBeenCalledWith("v2");
   expect(screen.queryByRole("dialog")).toBeNull();
-  fireEvent.click(tab("All"));
+  fireEvent.click(tab(all));
   expect(given.switchTo).toHaveBeenLastCalledWith(null);
 
   fireEvent.click(tab("Remote roles"));
-  expect(await screen.findByRole("dialog", { name: "View options" })).toBeDefined();
+  expect(await screen.findByRole("dialog", { name: copy.lists.views.options })).toBeDefined();
   expect(given.switchTo).toHaveBeenCalledTimes(2);
 });
 
 test("a menu left open as the list goes to another view (Back) does not open again on its own when it returns", async () => {
   const { rerender } = render(<ViewTabs views={handle({ current: "v1" })} />, { wrapper: WithQueries });
   fireEvent.click(tab("Remote roles"));
-  await screen.findByRole("dialog", { name: "View options" });
+  await screen.findByRole("dialog", { name: copy.lists.views.options });
 
   rerender(<ViewTabs views={handle({ current: "v2" })} />);
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -148,7 +150,7 @@ test("a menu left open as the list goes to another view (Back) does not open aga
 test("pressing All while it is current changes nothing, so its changes are not dropped", () => {
   const given = handle({ dirty: true });
   render(<ViewTabs views={given} />, { wrapper: WithQueries });
-  fireEvent.click(tab("All"));
+  fireEvent.click(tab(all));
   expect(given.switchTo).not.toHaveBeenCalled();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
@@ -156,16 +158,16 @@ test("pressing All while it is current changes nothing, so its changes are not d
 test("arrow keys, Home and End move between tabs without switching; Enter switches", () => {
   const given = handle();
   render(<ViewTabs views={given} />, { wrapper: WithQueries });
-  tab("All").focus();
-  fireEvent.keyDown(tab("All"), { key: "ArrowRight" });
+  tab(all).focus();
+  fireEvent.keyDown(tab(all), { key: "ArrowRight" });
   expect(document.activeElement).toBe(tab("Remote roles"));
   expect(tab("Remote roles").tabIndex).toBe(0);
-  expect(tab("All").tabIndex).toBe(-1);
+  expect(tab(all).tabIndex).toBe(-1);
   fireEvent.keyDown(tab("Remote roles"), { key: "End" });
   expect(document.activeElement).toBe(tab("Berlin"));
   fireEvent.keyDown(tab("Berlin"), { key: "ArrowRight" });
-  expect(document.activeElement).toBe(tab("All"));
-  fireEvent.keyDown(tab("All"), { key: "ArrowLeft" });
+  expect(document.activeElement).toBe(tab(all));
+  fireEvent.keyDown(tab(all), { key: "ArrowLeft" });
   expect(document.activeElement).toBe(tab("Berlin"));
   expect(given.switchTo).not.toHaveBeenCalled();
 
@@ -181,61 +183,61 @@ const description = (element: HTMLElement) =>
 
 test("Save shows only while the list differs from its view: Save as view on All, Save on a view, each with Reset", () => {
   const { rerender } = render(<ViewTabs views={handle()} />, { wrapper: WithQueries });
-  expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
-  expect(screen.queryByRole("button", { name: /reset/i })).toBeNull();
-  expect(tab("All").hasAttribute("aria-describedby")).toBe(false);
+  expect(screen.queryByRole("button", { name: new RegExp(copy.common.save, "i") })).toBeNull();
+  expect(screen.queryByRole("button", { name: new RegExp(copy.lists.views.reset, "i") })).toBeNull();
+  expect(tab(all).hasAttribute("aria-describedby")).toBe(false);
 
   rerender(<ViewTabs views={handle({ dirty: true })} />);
-  expect(screen.getByRole("button", { name: "Save as view" })).toBeDefined();
-  expect(screen.getByRole("button", { name: "Reset changes" }).textContent).toBe("Reset");
-  expect(description(tab("All"))).toBe("Unsaved changes");
+  expect(screen.getByRole("button", { name: copy.lists.views.saveAs })).toBeDefined();
+  expect(screen.getByRole("button", { name: copy.lists.views.resetChanges }).textContent).toBe(copy.lists.views.reset);
+  expect(description(tab(all))).toBe(copy.lists.views.unsaved);
 
   rerender(<ViewTabs views={handle({ dirty: true, current: "v2" })} />);
-  expect(screen.getByRole("button", { name: "Save changes" }).textContent).toBe("Save");
-  expect(screen.queryByRole("button", { name: "Save as view" })).toBeNull();
+  expect(screen.getByRole("button", { name: copy.lists.views.saveChanges }).textContent).toBe(copy.lists.views.save);
+  expect(screen.queryByRole("button", { name: copy.lists.views.saveAs })).toBeNull();
 });
 
 test("the current saved view's tab says it is unsaved with a mark of its own, and that pressing it opens view options", () => {
   const { container, rerender } = render(<ViewTabs views={handle({ current: "v2" })} />, { wrapper: WithQueries });
-  expect(description(tab("Berlin"))).toBe("Opens view options");
+  expect(description(tab("Berlin"))).toBe(copy.lists.views.opensOptions);
   expect(container.querySelector("[data-slot=unsaved-cue]")).toBeNull();
 
   rerender(<ViewTabs views={handle({ current: "v2", dirty: true })} />);
-  expect(description(tab("Berlin"))).toBe("Unsaved changes Opens view options");
+  expect(description(tab("Berlin"))).toBe(`${copy.lists.views.unsaved} ${copy.lists.views.opensOptions}`);
   expect(tab("Berlin").querySelector("[data-slot=unsaved-cue]")).not.toBeNull();
 });
 
 test("on a phone Reset sits beside Save on a saved view too, and the view's menu has neither", async () => {
   window.innerWidth = 400;
   render(<ViewTabs views={handle({ dirty: true, current: "v2" })} />, { wrapper: WithQueries });
-  expect(screen.getByRole("button", { name: "Save changes" })).toBeDefined();
-  expect(screen.getByRole("button", { name: "Reset changes" })).toBeDefined();
+  expect(screen.getByRole("button", { name: copy.lists.views.saveChanges })).toBeDefined();
+  expect(screen.getByRole("button", { name: copy.lists.views.resetChanges })).toBeDefined();
 
   fireEvent.click(tab("Berlin"));
-  const sheet = await screen.findByRole("dialog", { name: "View options" });
-  expect(within(sheet).queryByRole("button", { name: "Save changes" })).toBeNull();
-  expect(within(sheet).queryByRole("button", { name: "Reset changes" })).toBeNull();
+  const sheet = await screen.findByRole("dialog", { name: copy.lists.views.options });
+  expect(within(sheet).queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
+  expect(within(sheet).queryByRole("button", { name: copy.lists.views.resetChanges })).toBeNull();
 });
 
 test("+ makes a view from what is on screen and opens its name, wherever the list is", async () => {
   render(<Stateful initial={[remote, berlin]} current="v1" />, { wrapper: WithQueries });
-  fireEvent.click(screen.getByRole("button", { name: "New view" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.views.new }));
 
-  const menu = await screen.findByRole("dialog", { name: "View options" });
-  expect(tab("View 3").getAttribute("aria-selected")).toBe("true");
-  await waitFor(() => expect(document.activeElement).toBe(within(menu).getByRole("textbox", { name: "Name" })));
+  const menu = await screen.findByRole("dialog", { name: copy.lists.views.options });
+  expect(tab(madeName).getAttribute("aria-selected")).toBe("true");
+  await waitFor(() => expect(document.activeElement).toBe(within(menu).getByRole("textbox", { name: copy.lists.views.name })));
 });
 
 test("+ waits for the views, as a new view needs a free name among them", () => {
   render(<ViewTabs views={handle({ views: loaded(undefined) })} />, { wrapper: WithQueries });
-  expect(screen.queryByRole("button", { name: "New view" })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.lists.views.new })).toBeNull();
 });
 
 test("while a save is out, Save says so and keeps focus; pressing it again sends nothing", async () => {
   let finish = () => {};
   const given = handle({ dirty: true, current: "v2", save: vi.fn(() => new Promise<void>((resolve) => (finish = resolve))) });
   render(<ViewTabs views={given} />, { wrapper: WithQueries });
-  const save = screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement;
+  const save = screen.getByRole("button", { name: copy.lists.views.saveChanges }) as HTMLButtonElement;
   save.focus();
   fireEvent.click(save);
 
@@ -253,20 +255,20 @@ test("while a save is out, Save says so and keeps focus; pressing it again sends
 test("Save saves into the current view, then focus goes to its tab", async () => {
   const given = handle({ dirty: true, current: "v2" });
   const { rerender } = render(<ViewTabs views={given} />, { wrapper: WithQueries });
-  const save = screen.getByRole("button", { name: "Save changes" });
+  const save = screen.getByRole("button", { name: copy.lists.views.saveChanges });
   save.focus();
   fireEvent.click(save);
   expect(given.save).toHaveBeenCalledOnce();
   expect(given.saveAsNew).not.toHaveBeenCalled();
   await waitFor(() => expect(document.activeElement).toBe(tab("Berlin")));
   rerender(<ViewTabs views={{ ...given, dirty: false }} />);
-  expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
 });
 
 test("Reset drops the changes and puts focus on the current tab", () => {
   const given = handle({ dirty: true, current: "v1" });
   render(<ViewTabs views={given} />, { wrapper: WithQueries });
-  const reset = screen.getByRole("button", { name: "Reset changes" });
+  const reset = screen.getByRole("button", { name: copy.lists.views.resetChanges });
   reset.focus();
   fireEvent.click(reset);
   expect(given.reset).toHaveBeenCalledOnce();
@@ -275,33 +277,33 @@ test("Reset drops the changes and puts focus on the current tab", () => {
 
 test("Save as view on All makes a view and opens its name for editing, selected, without a dialog of its own", async () => {
   render(<Stateful initial={[remote, berlin]} dirty />, { wrapper: WithQueries });
-  fireEvent.click(screen.getByRole("button", { name: "Save as view" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveAs }));
 
-  const menu = await screen.findByRole("dialog", { name: "View options" });
-  expect(tab("View 3").getAttribute("aria-selected")).toBe("true");
-  expect(tab("View 3").getAttribute("aria-expanded")).toBe("true");
-  const name = within(menu).getByRole("textbox", { name: "Name" }) as HTMLTextAreaElement;
-  expect(name.value).toBe("View 3");
+  const menu = await screen.findByRole("dialog", { name: copy.lists.views.options });
+  expect(tab(madeName).getAttribute("aria-selected")).toBe("true");
+  expect(tab(madeName).getAttribute("aria-expanded")).toBe("true");
+  const name = within(menu).getByRole("textbox", { name: copy.lists.views.name }) as HTMLTextAreaElement;
+  expect(name.value).toBe(madeName);
   await waitFor(() => expect(document.activeElement).toBe(name));
-  expect([name.selectionStart, name.selectionEnd]).toEqual([0, "View 3".length]);
+  expect([name.selectionStart, name.selectionEnd]).toEqual([0, madeName.length]);
 });
 
 test("Save as new view from a view's menu opens the new view's menu in its place", async () => {
   render(<Stateful initial={[remote, berlin]} current="v1" dirty />, { wrapper: WithQueries });
   fireEvent.click(tab("Remote roles"));
-  fireEvent.click(within(await screen.findByRole("dialog", { name: "View options" })).getByRole("button", { name: "Save as new view" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: copy.lists.views.options })).getByRole("button", { name: copy.lists.views.saveAsNew }));
 
-  await waitFor(() => expect(within(screen.getByRole("dialog", { name: "View options" })).getByRole("textbox", { name: "Name" })).toHaveProperty("value", "View 3"));
+  await waitFor(() => expect(within(screen.getByRole("dialog", { name: copy.lists.views.options })).getByRole("textbox", { name: copy.lists.views.name })).toHaveProperty("value", madeName));
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
 });
 
 test("on a phone, Save as view opens the new view's menu as a sheet that leaves the keyboard down", async () => {
   window.innerWidth = 400;
   render(<Stateful initial={[remote]} dirty />, { wrapper: WithQueries });
-  fireEvent.click(screen.getByRole("button", { name: "Save as view" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveAs }));
 
-  const sheet = await screen.findByRole("dialog", { name: "View options" });
-  const name = within(sheet).getByRole("textbox", { name: "Name" });
+  const sheet = await screen.findByRole("dialog", { name: copy.lists.views.options });
+  const name = within(sheet).getByRole("textbox", { name: copy.lists.views.name });
   await act(async () => {});
   expect(document.activeElement).not.toBe(name);
 });
@@ -309,8 +311,8 @@ test("on a phone, Save as view opens the new view's menu as a sheet that leaves 
 test("on a phone, naming the new view and pressing Enter leaves focus on its tab, not on the page", async () => {
   window.innerWidth = 400;
   render(<Stateful initial={[remote]} dirty />, { wrapper: WithQueries });
-  fireEvent.click(screen.getByRole("button", { name: "Save as view" }));
-  const name = within(await screen.findByRole("dialog", { name: "View options" })).getByRole("textbox", { name: "Name" });
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveAs }));
+  const name = within(await screen.findByRole("dialog", { name: copy.lists.views.options })).getByRole("textbox", { name: copy.lists.views.name });
   act(() => name.focus());
   fireEvent.change(name, { target: { value: "Mine" } });
   fireEvent.keyDown(name, { key: "Enter" });
@@ -323,27 +325,27 @@ test("a failed save says that the save failed, then why, and leaves Save to try 
   const error = vi.spyOn(toast, "error");
   const given = handle({ dirty: true, saveAsNew: vi.fn(() => Promise.reject(new Error("offline"))) });
   const { rerender } = render(<ViewTabs views={given} />, { wrapper: WithQueries });
-  const save = screen.getByRole("button", { name: "Save as view" });
+  const save = screen.getByRole("button", { name: copy.lists.views.saveAs });
   fireEvent.click(save);
 
-  await waitFor(() => expect(error).toHaveBeenCalledWith("Couldn't save view."));
+  await waitFor(() => expect(error).toHaveBeenCalledWith(`${copy.lists.views.saveError} ${copy.common.tryAgain}`));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(save.hasAttribute("aria-disabled")).toBe(false);
 
   rerender(<ViewTabs views={handle({ dirty: true, current: "v2", save: vi.fn(() => Promise.reject(new ApiError("The server isn't answering.", 0))) })} />);
-  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(error).toHaveBeenLastCalledWith("Couldn't save view “Berlin”. The server isn't answering."));
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveChanges }));
+  await waitFor(() => expect(error).toHaveBeenLastCalledWith(`${copy.lists.views.saveNamedError("Berlin")} The server isn't answering.`));
 });
 
 test("deleting the current view from its menu leaves focus on All", async () => {
   render(<Stateful initial={[remote, berlin]} current="v2" />, { wrapper: WithQueries });
   fireEvent.click(tab("Berlin"));
-  fireEvent.click(within(await screen.findByRole("dialog", { name: "View options" })).getByRole("button", { name: "Delete view" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: copy.lists.views.options })).getByRole("button", { name: copy.lists.views.delete }));
 
   await waitFor(() => expect(screen.queryByRole("tab", { name: "Berlin" })).toBeNull());
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(tab("All").getAttribute("aria-selected")).toBe("true");
-  await waitFor(() => expect(document.activeElement).toBe(tab("All")));
+  expect(tab(all).getAttribute("aria-selected")).toBe("true");
+  await waitFor(() => expect(document.activeElement).toBe(tab(all)));
 });
 
 test("with no saved views the row is All alone", () => {
@@ -354,19 +356,19 @@ test("with no saved views the row is All alone", () => {
 test("while views load the row shows All and a placeholder, and offers no Save as view; no tab is current while the list waits for one", () => {
   const { container } = render(<ViewTabs views={handle({ views: loaded(undefined), dirty: true, current: "v1" })} />, { wrapper: WithQueries });
   expect(screen.getAllByRole("tab")).toHaveLength(1);
-  expect(tab("All").getAttribute("aria-selected")).toBe("false");
+  expect(tab(all).getAttribute("aria-selected")).toBe("false");
   expect(container.querySelector('[data-slot="skeleton"]')).not.toBeNull();
-  expect(screen.queryByRole("button", { name: "Save as view" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Reset changes" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: copy.lists.views.saveAs })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
+  expect(screen.getByRole("button", { name: copy.lists.views.resetChanges })).toBeDefined();
 });
 
 test("views that failed to load say so with Retry, never reading as none", () => {
   const views = loaded(undefined, new Error("down"));
   const { container } = render(<ViewTabs views={handle({ views })} />, { wrapper: WithQueries });
-  expect(screen.getByRole("alert").textContent).toContain("Couldn't load views.");
+  expect(screen.getByRole("alert").textContent).toContain(copy.lists.views.loadError);
   expect(container.querySelector('[data-slot="skeleton"]')).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.retry }));
   expect(views.refetch).toHaveBeenCalledOnce();
 });
 
@@ -386,7 +388,7 @@ function layOut() {
   });
 }
 
-const scroller = () => screen.getByRole("tablist", { name: "Views" }).parentElement as HTMLElement;
+const scroller = () => screen.getByRole("tablist", { name: copy.lists.views.tabs }).parentElement as HTMLElement;
 
 test("the current tab is scrolled into view on load and when another becomes current", () => {
   layOut();
@@ -402,7 +404,7 @@ test("the current tab is scrolled into view on load and when another becomes cur
 test("New view sits outside the part that scrolls, and a wheel over the tabs, the track or New view scrolls the tabs sideways", () => {
   layOut();
   render(<ViewTabs views={handle()} />, { wrapper: WithQueries });
-  const newView = screen.getByRole("button", { name: "New view" });
+  const newView = screen.getByRole("button", { name: copy.lists.views.new });
   const track = newView.closest("[data-slot=view-tabs]") as HTMLElement;
   expect(scroller().contains(newView)).toBe(false);
   expect(track.contains(scroller())).toBe(true);

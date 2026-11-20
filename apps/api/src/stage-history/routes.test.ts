@@ -1,4 +1,4 @@
-import type { EntityRecord, Option, StageHistoryEntry } from "@nextrole/shared";
+import { copy, type EntityRecord, type Option, type StageHistoryEntry } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { applicationStageHistory, applications, organizations, settings, stages as stageTable } from "../db/schema.js";
@@ -232,10 +232,10 @@ test("deleting a Stage moves the entries to its replacement; one only history us
     });
   const refused = await save({});
   expect(refused.statusCode).toBe(409);
-  expect(refused.json().message).toMatch(/used by 2 records/);
+  expect(refused.json().message).toBe(copy.server.optionLists.inUseError(copy.terms.stage, "Phone screen", { records: 2, links: 0 }));
 
   await request("DELETE", `/api/entities/applications/${other.json().data.id}`);
-  expect((await save({})).json().message).toMatch(/used by 1 record\b/);
+  expect((await save({})).json().message).toBe(copy.server.optionLists.inUseError(copy.terms.stage, "Phone screen", { records: 1, links: 0 }));
 
   const saved = await save({ [phoneScreen]: stage("Interviewing") });
   expect(saved.statusCode, saved.body).toBe(200);
@@ -309,29 +309,29 @@ test("a write's label says what it did to which entry, or the Stage it moved the
   clock = at(minutes(60));
 
   const backdated = await request("POST", url, { stageId: stage("Applied"), enteredAt: iso(-minutes(60)) });
-  expect(labelOf(backdated)).toMatch(/^Stage history entry of “Acme · Backend engineer”.* added$/);
+  expect(labelOf(backdated)).toBe(copy.changes.partOf(copy.terms.stageHistoryEntry.title.one, "Acme · Backend engineer", "added"));
   const old = backdated.json().data.entries[1] as StageHistoryEntry;
 
   const redated = await request("PATCH", `${url}/${old.id}`, { enteredAt: iso(-minutes(30)) });
-  expect(labelOf(redated)).toMatch(/^Stage history entry of “Acme · Backend engineer”.* changed$/);
+  expect(labelOf(redated)).toBe(copy.changes.changed(copy.terms.stageHistoryEntry.title.one, "Acme · Backend engineer"));
 
   const newest = await request("POST", url, { stageId: stage("Screening"), enteredAt: iso(minutes(1)) });
-  expect(labelOf(newest)).toMatch(/^Stage of “Acme · Backend engineer”.* is now “Screening”$/);
+  expect(labelOf(newest)).toBe(copy.changes.nowIs(copy.terms.stage.title.one, "Acme · Backend engineer", "Screening"));
 
   const [top] = newest.json().data.entries as StageHistoryEntry[];
   const removed = await request("DELETE", `${url}/${top?.id}`);
-  expect(labelOf(removed)).toMatch(/^Stage of “Acme · Backend engineer”.* is now “Wishlist”$/);
-  expect((await undo(removed.json().change.id)).json().undone.label).toMatch(/is now “Wishlist”/);
+  expect(labelOf(removed)).toBe(copy.changes.nowIs(copy.terms.stage.title.one, "Acme · Backend engineer", "Wishlist"));
+  expect((await undo(removed.json().change.id)).json().undone.label).toBe(copy.changes.nowIs(copy.terms.stage.title.one, "Acme · Backend engineer", "Wishlist"));
 
   const [, second] = await entriesOf(created.id);
   const deleted = await request("DELETE", `${url}/${second?.id}`);
-  expect(labelOf(deleted)).toMatch(/^Stage history entry of “Acme · Backend engineer”.* deleted$/);
+  expect(labelOf(deleted)).toBe(copy.changes.partOf(copy.terms.stageHistoryEntry.title.one, "Acme · Backend engineer", "deleted"));
 });
 
 test("a Stage change on the record names the Application by its role and Organization", async () => {
   const created = await application();
   const moved = await moveTo(created.id, "Applied", minutes(10));
-  expect(moved.change.label).toMatch(/^Stage of “Acme · Backend engineer”/);
+  expect(moved.change.label).toBe(copy.changes.changed(copy.terms.stage.title.one, "Acme · Backend engineer"));
 });
 
 test("adding an entry ignores the grace window", async () => {

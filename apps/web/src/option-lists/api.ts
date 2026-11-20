@@ -1,5 +1,7 @@
 import {
+  copy,
   isBuiltInList,
+  list,
   type Option,
   type OptionListDefinition,
   type OptionListRef,
@@ -8,6 +10,8 @@ import {
   optionListDefinition,
   optionLists,
   paletteList,
+  stageCategories,
+  stagesList,
   type UserOptionList,
   type UserOptionListDraft,
   type UserOptionListPatch,
@@ -24,6 +28,17 @@ import { useUndoableMutation } from "../undo/undo";
 
 const optionListsKey = ["option-lists"];
 
+const stageCategoryWords = list(
+  stageCategories.values.map((category) => copy.optionLists.fixed.stageCategories.sentence[category.value]),
+  "or",
+);
+
+// One description per list, the same wherever it opens: its section, its sheet, or a picker's Edit List.
+export function listDescription(definition: OptionListDefinition): string | undefined {
+  if (definition.slug === stagesList.slug) return copy.optionLists.stages.description(stageCategoryWords);
+  return isBuiltInList(definition.slug) ? definition.hint : copy.optionLists.sheet.description;
+}
+
 function listPath(definition: OptionListDefinition): string {
   return `/api/option-lists/${definition.slug}`;
 }
@@ -34,7 +49,6 @@ export function optionListKey(definition: OptionListDefinition) {
 
 // What a set option shows when its list failed to load. Short, since it sits beside its field's label or under its
 // column's header, and a user list that failed has no name to give.
-export const optionsNotLoaded = "Couldn't load";
 
 export function useOptionList(definition: OptionListDefinition) {
   return useQuery({
@@ -57,7 +71,7 @@ export function usePalette() {
   return useOptionList(paletteList);
 }
 
-// A new option goes last. Any write can move records between lists (a deleted Palette color recolors options), so all
+// A new option goes last. Any write can move records between lists (a color deleted from Colors recolors options), so all
 // lists refetch.
 export function useAddOption(definition: OptionListDefinition) {
   return useUndoableMutation({
@@ -152,7 +166,7 @@ interface ListDefinitions {
   userLists: Pick<ReturnType<typeof useUserLists>, "data" | "isSuccess" | "error" | "isFetching" | "refetch">;
 }
 
-// Every list a field can hold, built-in and the user's, A to Z. A list with its own section (the Palette, Stages) is not one.
+// Every list a field can hold, built-in and the user's, A to Z. A list with its own section (Colors, Stages) is not one.
 export function useListDefinitions(): ListDefinitions {
   const { data, isSuccess, error, isFetching, refetch } = useUserLists();
   return useMemo(
@@ -179,6 +193,6 @@ export function useListTitle(): (ref: OptionListRef) => string {
   const failed = loadFailure(userLists) !== null;
   return (ref) => {
     if (isBuiltInList(ref)) return optionListDefinition(ref).title;
-    return userLists.data?.find((list) => list.id === ref)?.title ?? (failed ? optionsNotLoaded : "");
+    return userLists.data?.find((list) => list.id === ref)?.title ?? (failed ? copy.optionLists.picker.notLoaded : "");
   };
 }

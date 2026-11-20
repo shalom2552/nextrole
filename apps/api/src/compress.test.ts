@@ -32,7 +32,7 @@ test("a large answer says it varies by Accept-Encoding, and goes plain to a clie
   for (const encoding of [undefined, "deflate", "br;q=0, gzip;q=0"]) {
     const response = await get("/large", encoding);
     expect(response.headers["content-encoding"]).toBeUndefined();
-    expect(response.headers.vary).toMatch(/Accept-Encoding/);
+    expect(response.headers.vary).toMatch(/accept-encoding/i);
     expect(response.json()).toEqual(large);
   }
 });

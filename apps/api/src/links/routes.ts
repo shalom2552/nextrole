@@ -1,15 +1,14 @@
 import {
   changeLabel,
+  copy,
   isUuid,
   type LinkOf,
   type LinkSide,
   linkIdKey,
-  linkRoleWord,
   linkSideNames,
   parseEntityValues,
   parseLinkEdit,
   parseNewLink,
-  quote,
 } from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
@@ -25,9 +24,7 @@ interface LinkParams {
   id: string;
 }
 
-const recordGone = "A record was deleted since this page was loaded. Reload and try again.";
-
-const article = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
+const recordGone = copy.server.links.recordGoneError;
 
 type Titles = readonly [string, string];
 
@@ -36,7 +33,6 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
   const sideNames = linkSideNames(link);
   const url = `/api/links/${link.slug}`;
   const sideKeys = sideNames.map((side) => foreignKeyName(table, linkSideColumn(table, side)));
-  const roleWord = linkRoleWord(link);
 
   const sideStore = (side: string) => sides[side] as EntityStore;
 
@@ -78,7 +74,7 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
     return refusingViolations(
       {
         ...Object.fromEntries(sideKeys.map((key) => [key, recordGone])),
-        [linkUniqueName(table)]: `${quote(first)} is already linked to ${quote(second)}.`,
+        [linkUniqueName(table)]: copy.server.links.alreadyLinkedError(first, second),
       },
       write,
     );
@@ -89,7 +85,7 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
       const named = sideNames.filter((side) => request.query[side] !== undefined);
       const [side] = named;
       if (named.length !== 1 || !side) {
-        return reply.code(400).send({ message: `Name either ${sideNames.map((name) => `${article(name)} ${name}`).join(" or ")}.` });
+        return reply.code(400).send({ message: copy.server.links.oneSideError(sideNames) });
       }
       const id = request.query[side] as string;
       const record = isUuid(id) ? await sideStore(side).get(db, id) : undefined;
@@ -120,7 +116,7 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
       const parsed = parseLinkEdit(link, request.body);
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message });
       const [first, second] = found.titles;
-      const label = changeLabel.linkChanged(roleWord, first, second);
+      const label = changeLabel.linkChanged(link.roleList.labels, first, second);
       return refusingStale(found.titles, () => journal.record(label, (tx) => store.update(tx, found.found.id, parsed.value)));
     });
 

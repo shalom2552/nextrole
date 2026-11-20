@@ -1,4 +1,18 @@
-import { changeLabel, listName, listTitleTaken, optionNameTaken, type Option, type OptionListDefinition, type OptionListSave, type OptionUsers, type UserOptionList, userListDefinition } from "@nextrole/shared";
+import {
+  changeLabel,
+  copy,
+  listName,
+  listTitleTaken,
+  optionNameTaken,
+  type Option,
+  type OptionListDefinition,
+  type OptionListSave,
+  type OptionUsers,
+  type SettingKey,
+  settingDefinitions,
+  type UserOptionList,
+  userListDefinition,
+} from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 
 export function testId(n: number): string {
@@ -41,8 +55,11 @@ export function fakeOptionListsApi(
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     if (url === "/api/settings") {
-      if (method === "PATCH") Object.assign(settings, JSON.parse(String(init?.body)));
-      return Response.json(method === "PATCH" ? { data: settings, change: change("Changed setting") } : settings);
+      if (method !== "PATCH") return Response.json(settings);
+      const patch = JSON.parse(String(init?.body));
+      Object.assign(settings, patch);
+      const labels = (Object.keys(patch) as SettingKey[]).map((key) => settingDefinitions[key].label);
+      return Response.json({ data: settings, change: change(changeLabel.changedWhole({ text: labels.join(", "), user: false }, "changed")) });
     }
     const usageMatch = url.match(/^\/api\/option-lists\/([^/]+)\/([^/]+)\/usages$/);
     if (method === "GET" && usageMatch) {
@@ -59,7 +76,7 @@ export function fakeOptionListsApi(
       const created: UserOptionList = { id: testId(nextId++), title };
       userLists.push(created);
       lists[created.id] = [];
-      return Response.json({ data: created, change: change(changeLabel.added("list", title)) });
+      return Response.json({ data: created, change: change(changeLabel.added(copy.terms.list, title)) });
     }
 
     const listMatch = url.match(/^\/api\/option-lists\/([^/]+)$/);
@@ -67,16 +84,16 @@ export function fakeOptionListsApi(
     if (userList && method === "PATCH") {
       const was = userList.title;
       Object.assign(userList, JSON.parse(String(init?.body)));
-      const label = userList.title !== was ? changeLabel.renamed(was, userList.title) : changeLabel.edited("list", was);
+      const label = userList.title !== was ? changeLabel.renamed(was, userList.title) : changeLabel.edited(copy.terms.list, was);
       return Response.json({ data: userList, change: change(label) });
     }
     if (userList && method === "DELETE") {
       if (refusal.refuseDelete) return Response.json({ message: refusal.refuseDelete }, { status: 409 });
       userLists.splice(userLists.indexOf(userList), 1);
-      return Response.json({ data: userList, change: change(changeLabel.deleted("list", userList.title)) });
+      return Response.json({ data: userList, change: change(changeLabel.deleted(copy.terms.list, userList.title)) });
     }
     const definition = userList ? userListDefinition(userList) : definitions.find((list) => list.slug === listMatch?.[1]);
-    if (!listMatch || !definition) return Response.json({ message: "not found" }, { status: 404 });
+    if (!listMatch || !definition) return Response.json({ message: copy.common.notFoundError }, { status: 404 });
     const slug = definition.slug;
     const current = lists[slug] ?? [];
 
@@ -111,7 +128,7 @@ export function fakeOptionListsApi(
 
       return Response.json({ data: lists[slug], change: change(label) });
     }
-    return Response.json({ message: "not found" }, { status: 404 });
+    return Response.json({ message: copy.common.notFoundError }, { status: 404 });
   });
 
   return {

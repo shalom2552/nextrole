@@ -1,4 +1,4 @@
-import { defineOptionList, defineSettings, type Option } from "@nextrole/shared";
+import { copy, defineOptionList, defineSettings, type Option, quote } from "@nextrole/shared";
 import { asc, eq, sql } from "drizzle-orm";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
@@ -26,7 +26,7 @@ const workModes = defineOptionList({
   slug: "desk-modes",
   title: "Desk modes",
   hint: "",
-  labels: { singular: "Desk mode", plural: "Desk modes" },
+  labels: { title: { one: "Desk mode", many: "Desk modes" }, sentence: { one: "desk mode", many: "desk modes" } },
   color: "palette",
   extras: defineSettings({ onSite: { kind: "boolean", label: "On site", default: false } }),
 });
@@ -116,7 +116,7 @@ test("an unknown list is not found", async () => {
   const response = await testApp.app.inject({ method: "GET", url: "/api/option-lists/moods" });
 
   expect(response.statusCode).toBe(404);
-  expect(response.json()).toEqual({ message: "There is no list moods." });
+  expect(response.json()).toEqual({ message: copy.server.optionLists.noListError("moods") });
 });
 
 test("a save reorders, renames, recolors, adds and deletes in one undoable change", async () => {
@@ -131,7 +131,7 @@ test("a save reorders, renames, recolors, adds and deletes in one undoable chang
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
-  expect(change.label).toMatch(/“Gray”.* deleted/);
+  expect(change.label).toBe(copy.changes.deleted(copy.terms.color, "Gray"));
   expect(data[0]).toEqual({ id: red.id, name: "Crimson", color: "#dc2626", position: 0, extras: {} });
   expect(data.at(-1)).toMatchObject({ name: "Sand", color: "#d6c7a1", position: 12 });
   expect(data.map((option: Option) => option.name)).not.toContain("Gray");
@@ -148,19 +148,19 @@ test("a save is named by what it deletes, else by the one thing it changed, else
   const hybrid = await addMode("Hybrid");
 
   const renamed = await save("desk-modes", [{ ...remote, name: "Away" }, office, hybrid]);
-  expect(renamed.json().change.label).toMatch(/^“Remote” renamed .*“Away”/);
+  expect(renamed.json().change.label).toBe(copy.changes.renamed("Remote", "Away"));
   const onSite = await save("desk-modes", [{ ...remote, name: "Away" }, { ...office, extras: { onSite: true } }, hybrid]);
-  expect(onSite.json().change.label).toMatch(/^On site of “Office”/);
+  expect(onSite.json().change.label).toBe(copy.changes.changed("On site", "Office"));
   const reordered = await save("desk-modes", [hybrid, { ...remote, name: "Away" }, { ...office, extras: { onSite: true } }]);
-  expect(reordered.json().change.label).toMatch(/Desk modes.* reordered/);
+  expect(reordered.json().change.label).toBe(copy.changes.changedWhole(quote("Desk modes"), "reordered"));
   const both = await save("desk-modes", [hybrid, { ...remote, name: "Gone" }, { ...office, extras: { onSite: false } }]);
-  expect(both.json().change.label).toMatch(/Desk modes.* edited/);
+  expect(both.json().change.label).toBe(copy.changes.changedWhole(quote("Desk modes"), "edited"));
 
   const one = await save("desk-modes", [{ ...remote, name: "Gone" }, { ...office, extras: { onSite: false } }], { deleted: [hybrid.id] });
-  expect(one.json().change.label).toMatch(/^Desk mode “Hybrid”.* deleted/);
+  expect(one.json().change.label).toBe(copy.changes.deleted(workModes.labels, "Hybrid"));
 
   const two = await save("desk-modes", [], { deleted: [remote.id, office.id] });
-  expect(two.json().change.label).toMatch(/^2 desk modes .*deleted/);
+  expect(two.json().change.label).toBe(copy.changes.deletedCount(2, workModes.labels));
 });
 
 test("two options can swap names in one save", async () => {
@@ -180,7 +180,7 @@ test("an invalid save is rejected with a message", async () => {
   const response = await save("palette", [{ name: "Red", color: "red", extras: {} }]);
 
   expect(response.statusCode).toBe(400);
-  expect(response.json().message).toMatch(/“Red”.*#3b82f6/);
+  expect(response.json().message).toBe(copy.optionLists.errors.hexColor(copy.optionLists.errors.optionLabel(copy.terms.color, "Red")));
 });
 
 test("a save keeping an option deleted since is refused", async () => {
@@ -190,7 +190,7 @@ test("a save keeping an option deleted since is refused", async () => {
   ]);
 
   expect(response.statusCode).toBe(409);
-  expect(response.json()).toEqual({ message: "Some colors were deleted since this list was loaded. Reload and try again." });
+  expect(response.json()).toEqual({ message: copy.server.optionLists.optionsDeletedError(copy.terms.color) });
 });
 
 test("a save that leaves out an option added since is refused", async () => {
@@ -200,7 +200,7 @@ test("a save that leaves out an option added since is refused", async () => {
   const response = await save("desk-modes", [remote]);
 
   expect(response.statusCode).toBe(409);
-  expect(response.json()).toEqual({ message: "Some desk modes were added since this list was loaded. Reload and try again." });
+  expect(response.json()).toEqual({ message: copy.server.optionLists.optionsAddedError(workModes.labels) });
   expect((await list("desk-modes")).map((option) => option.name)).toEqual(["Remote", "Office"]);
 });
 
@@ -210,7 +210,7 @@ test("a quick-add appends the option with the next Palette color and default ext
   expect(response.statusCode).toBe(200);
   expect(response.json()).toMatchObject({
     data: { name: "Remote", color: color("Gray").id, position: 0, extras: { onSite: false } },
-    change: { label: expect.stringMatching(/^“Remote” added .*Desk modes/) },
+    change: { label: copy.changes.addedTo("Remote", quote("Desk modes")) },
   });
   expect(await addMode("Office")).toMatchObject({ color: color("Red").id, position: 1 });
 });
@@ -221,7 +221,7 @@ test("a quick-add of an existing name is refused, ignoring case", async () => {
   const response = await add("desk-modes", "remote");
 
   expect(response.statusCode).toBe(409);
-  expect(response.json()).toEqual({ message: 'A desk mode named “remote” exists.' });
+  expect(response.json()).toEqual({ message: copy.optionLists.errors.nameTaken(workModes.labels, "remote") });
 });
 
 test("usages count the records that use an option", async () => {
@@ -241,7 +241,7 @@ test("deleting an option in use needs a replacement, which takes its records", a
 
   const refused = await save("desk-modes", [office], { deleted: [remote.id] });
   expect(refused.statusCode).toBe(409);
-  expect(refused.json()).toEqual({ message: 'Desk mode “Remote” is used by 1 record. Choose what replaces it.' });
+  expect(refused.json()).toEqual({ message: copy.server.optionLists.inUseError(workModes.labels, "Remote", { records: 1, links: 0 }) });
 
   const response = await save("desk-modes", [office], { deleted: [remote.id], replacements: { [remote.id]: office.id } });
   expect(response.statusCode).toBe(200);
@@ -270,7 +270,7 @@ test("a list option must use a color that is in the Palette", async () => {
   const response = await save("desk-modes", [{ ...remote, color: "0190a1b2-0000-7000-8000-000000000001" }]);
 
   expect(response.statusCode).toBe(409);
-  expect(response.json()).toEqual({ message: "A color was deleted from the Palette since this list was loaded. Reload and try again." });
+  expect(response.json()).toEqual({ message: copy.server.optionLists.colorGoneError });
 });
 
 async function customSetup(several: boolean) {

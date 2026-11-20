@@ -1,4 +1,5 @@
 import {
+  copy,
   changeLabel,
   defaultListState,
   type EntityType,
@@ -9,7 +10,6 @@ import {
   type SavedView,
   viewGone,
   viewNameTaken,
-  viewNameTakenAtField,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
@@ -37,7 +37,7 @@ export function fakeViewsApi(views: SavedView[], fallback: Fetch): FakeViewsApi 
   const change = (label: string) => ({ id: `view-change-${nextChange++}`, label });
   const taken = (entityType: string, name: string, except?: string) =>
     api.views.some((view) => view.id !== except && view.entityType === entityType && view.name.toLowerCase() === name.toLowerCase());
-  const refuse = () => Response.json({ message: viewNameTaken, errors: { name: viewNameTakenAtField } }, { status: 409 });
+  const refuse = () => Response.json({ message: viewNameTaken, errors: { name: viewNameTaken } }, { status: 409 });
   const invalid = ({ message, errors }: { message: string; errors: FieldErrors }) => Response.json({ message, errors }, { status: 400 });
 
   api.fetch = vi.fn(async (url: string, init?: RequestInit) => {
@@ -55,7 +55,7 @@ export function fakeViewsApi(views: SavedView[], fallback: Fetch): FakeViewsApi 
       if (taken(draft.entityType, draft.name)) return refuse();
       const created = { id: testId(nextId++), createdAt: stamp, updatedAt: stamp, ...draft };
       api.views = [...api.views, created];
-      return Response.json({ data: created, change: change(changeLabel.added("view", created.name)) });
+      return Response.json({ data: created, change: change(changeLabel.added(copy.terms.view, created.name)) });
     }
     const current = api.views.find((view) => view.id === id);
     if (!current) return Response.json({ message: viewGone }, { status: 404 });
@@ -66,11 +66,11 @@ export function fakeViewsApi(views: SavedView[], fallback: Fetch): FakeViewsApi 
       if (patch.name !== undefined && taken(current.entityType, patch.name, current.id)) return refuse();
       const updated = { ...current, ...patch };
       api.views = api.views.map((view) => (view.id === id ? updated : view));
-      const label = updated.name !== current.name ? changeLabel.renamed(current.name, updated.name) : changeLabel.edited("view", current.name);
+      const label = updated.name !== current.name ? changeLabel.renamed(current.name, updated.name) : changeLabel.edited(copy.terms.view, current.name);
       return Response.json({ data: updated, change: change(label) });
     }
     api.views = api.views.filter((view) => view.id !== id);
-    return Response.json({ data: current, change: change(changeLabel.deleted("view", current.name)) });
+    return Response.json({ data: current, change: change(changeLabel.deleted(copy.terms.view, current.name)) });
   });
   return api;
 }

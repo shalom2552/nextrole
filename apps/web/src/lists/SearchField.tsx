@@ -1,4 +1,4 @@
-import { listStateLimits } from "@nextrole/shared";
+import { listStateLimits, copy } from "@nextrole/shared";
 import { SearchIcon, XIcon } from "lucide-react";
 import { type KeyboardEvent, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useBelow } from "../hooks/use-below";
@@ -80,8 +80,8 @@ export function SearchField({ value, onChange, ref }: SearchFieldProps) {
         ref={box}
         {...nativeInput.search}
         name={inputName("list", "search")}
-        aria-label="Search"
-        placeholder="Search"
+        aria-label={copy.lists.search.label}
+        placeholder={copy.lists.search.placeholder}
         maxLength={listStateLimits.search}
         value={text}
         onChange={(event) => change(event.target.value)}
@@ -91,7 +91,7 @@ export function SearchField({ value, onChange, ref }: SearchFieldProps) {
       />
       <div className="absolute inset-y-0 right-0 flex w-control items-center justify-center">
         {text !== "" ? (
-          <IconButton label="Clear search" tooltip="Clear" icon={XIcon} onMouseDown={(event) => event.preventDefault()} onClick={clear} />
+          <IconButton label={copy.lists.search.clear} tooltip={copy.common.clear} icon={XIcon} onMouseDown={(event) => event.preventDefault()} onClick={clear} />
         ) : (
           !touch && (
             <kbd aria-hidden className="rounded-key border bg-muted px-key-x font-sans text-key text-faint">

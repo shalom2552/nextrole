@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { Settings } from "lucide-react";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { type SettingsSectionLayout, settingsLayout } from "./layout";
@@ -11,7 +12,7 @@ const [first, ...rest] = settingsLayout;
 
 export const settingsNavItem: NavItem = {
   path: settingsBasePath,
-  label: "Settings",
+  label: copy.app.nav.settings,
   icon: Settings,
   pages: [sectionPage(first), ...rest.map(sectionPage)],
 };

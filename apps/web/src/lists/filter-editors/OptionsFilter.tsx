@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { useState } from "react";
 import { CommandItem } from "@/components/ui/command";
 import { inputName } from "../../components/native-input";
@@ -24,10 +25,10 @@ function OptionsFilter({ field, filter, context, touch, onChange }: FilterEditor
   return (
     <PickerCommand filter={matchesName}>
       {options.length > searchPast && (
-        <PickerSearch value={search} onValueChange={setSearch} name={inputName("filters", `${field.key}-search`)} label={`Search ${field.label}`} placeholder="Search" />
+        <PickerSearch value={search} onValueChange={setSearch} name={inputName("filters", `${field.key}-search`)} label={copy.lists.filter.searchOptions(field.label)} placeholder={copy.common.search} />
       )}
       <PickerList label={field.label} touch={touch}>
-        <PickerEmpty>{options.length === 0 ? "No options yet" : undefined}</PickerEmpty>
+        <PickerEmpty>{options.length === 0 ? copy.lists.filter.noOptions : undefined}</PickerEmpty>
         {options.map((option) => {
           const checked = chosen.includes(option.id);
           return (
@@ -45,7 +46,7 @@ function OptionsFilter({ field, filter, context, touch, onChange }: FilterEditor
 export const optionsFilter: FilterUi<"options"> = {
   condition: (filter, field, context) => {
     const names = (field.options?.(context) ?? []).filter((option) => filter.ids.includes(option.id)).map((option) => option.name);
-    return names.length > 0 ? names.join(", ") : `${filter.ids.length} chosen`;
+    return names.length > 0 ? names.join(", ") : copy.lists.filter.chosen(filter.ids.length);
   },
   Editor: OptionsFilter,
 };

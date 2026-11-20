@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { onlineManager, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
@@ -11,12 +12,12 @@ afterEach(() => {
 });
 
 test("a refusal is never retried; a transient failure is, twice", () => {
-  expect(shouldRetry(0, new ApiError("Not found.", 404))).toBe(false);
+  expect(shouldRetry(0, new ApiError(copy.common.notFoundError, 404))).toBe(false);
   expect(shouldRetry(0, new ApiError("Bad request.", 400))).toBe(false);
-  expect(shouldRetry(0, new ApiError("Something went wrong. Try again.", 500))).toBe(false);
+  expect(shouldRetry(0, new ApiError(copy.common.unexpectedError, 500))).toBe(false);
   expect(shouldRetry(0, new TypeError("x is undefined"))).toBe(false);
 
-  const busy = new ApiError("The app is busy. Try again in a moment.", 503);
+  const busy = new ApiError(copy.server.busyError, 503);
   expect(shouldRetry(0, busy)).toBe(true);
   expect(shouldRetry(1, busy)).toBe(true);
   expect(shouldRetry(2, busy)).toBe(false);
@@ -93,7 +94,7 @@ test("once the server answers one read, every read on screen that failed for wan
   const list = unanswered("rows");
   const views = unanswered("views");
   const missing = vi.fn(async () => {
-    throw new ApiError("Not found.", 404);
+    throw new ApiError(copy.common.notFoundError, 404);
   });
   const watch = (key: string, queryFn: () => Promise<string>) => {
     const observer = new QueryObserver(client, { queryKey: [key], queryFn, retry: false });

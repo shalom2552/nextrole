@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { Link, useLocation } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
 import { useState } from "react";
@@ -19,7 +20,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
 
   return (
     <>
-      <nav aria-label="Main" data-slot="tab-bar" data-tab-bar="" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar pr-tab-bar-right pl-tab-bar-left pt-tab-bar-y pb-tab-bar-bottom">
+      <nav aria-label={copy.app.nav.main} data-slot="tab-bar" data-tab-bar="" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar pr-tab-bar-right pl-tab-bar-left pt-tab-bar-y pb-tab-bar-bottom">
         {tabs.map((item) => (
           <Link key={item.path} {...navLink(item, pathname)} aria-current={isCurrent(item, pathname) ? "page" : undefined} className={tabClasses}>
             <TabLabel icon={item.icon} label={item.label} />
@@ -33,12 +34,12 @@ export function PhoneNav({ nav }: { nav: Nav }) {
           className={tabClasses}
           onClick={() => setMoreOpen(true)}
         >
-          <TabLabel icon={EllipsisIcon} label="More" />
+          <TabLabel icon={EllipsisIcon} label={copy.app.nav.more} />
         </button>
       </nav>
       <Drawer open={moreOpen} onOpenChange={setMoreOpen}>
         <DrawerContent className="px-more-x pt-more-y pb-more-bottom data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onCloseAutoFocus={focus.onCloseAutoFocus}>
-          <DrawerTitle className="sr-only">More</DrawerTitle>
+          <DrawerTitle className="sr-only">{copy.app.nav.moreTitle}</DrawerTitle>
           <ul className="mt-more-y grid min-h-0 grid-cols-3 gap-more-gap overflow-y-auto">
             {more.map((item) => (
               <li key={item.path}>

@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { Slot } from "radix-ui";
 import { useState } from "react";
@@ -9,7 +10,6 @@ import { PickerCommand, PickerError, PickerFooterAction, PickerList, PickerLoadi
 import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { type LoadingQuery, loadFailure } from "../api/query-client";
-import { optionsNotLoaded } from "../option-lists/api";
 
 interface ChoiceFieldProps<V extends string> {
   id: string;
@@ -26,7 +26,7 @@ interface ChoiceFieldProps<V extends string> {
   more?: { load: LoadingQuery; failed: string };
 }
 
-export function ChoiceField<V extends string>({ id, label, value, placeholder = "Choose", choices, onSave, error, display, footer, more }: ChoiceFieldProps<V>) {
+export function ChoiceField<V extends string>({ id, label, value, placeholder = copy.fields.choose.placeholder, choices, onSave, error, display, footer, more }: ChoiceFieldProps<V>) {
   const [open, setOpen] = useState(false);
   const { touch } = usePickerSheet();
   const stack = useDialogStack();
@@ -49,7 +49,7 @@ export function ChoiceField<V extends string>({ id, label, value, placeholder = 
             aria-invalid={control.invalid || undefined}
             aria-describedby={control.describedBy}
             text={shown}
-            placeholder={unnamed && failure ? optionsNotLoaded : placeholder}
+            placeholder={unnamed && failure ? copy.optionLists.picker.notLoaded : placeholder}
             loading={unnamed && pending}
           />
         );
@@ -82,7 +82,7 @@ export function ChoiceField<V extends string>({ id, label, value, placeholder = 
               <PickerCommand defaultValue={control.value ?? undefined}>
                 {failure && <PickerError error={failure} fallback={more?.failed ?? ""} />}
                 <PickerList label={label} touch={touch}>
-                  {pending && <PickerLoading label="Loading…" />}
+                  {pending && <PickerLoading label={copy.common.loading} />}
                   {failure && <PickerRetry touch={touch} onRetry={() => void more?.load.refetch()} />}
                   {choices.map((choice) => (
                     <CommandItem

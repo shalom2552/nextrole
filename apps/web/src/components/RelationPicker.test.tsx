@@ -1,4 +1,4 @@
-import { type Option, optionLists, organizationType } from "@nextrole/shared";
+import { copy, type Option, optionLists, organizationType } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -11,6 +11,7 @@ import { RelationPicker } from "./RelationPicker";
 
 const employer: Option = { id: testId(20), name: "Employer", position: 0, color: testPalette[0]?.id as string, extras: {} };
 
+const thing = organizationType.labels.sentence.one;
 const acme = testRecord(1, { name: "Acme", kind: employer.id });
 const globex = testRecord(2, { name: "Globex", kind: null });
 const initech = testRecord(3, { name: "Initech", kind: null });
@@ -40,7 +41,7 @@ function Picker() {
   return (
     <RelationPicker
       types={[organizationType]}
-      label="Add organization"
+      label={`Add ${thing}`}
       exclude={exclude}
       current={current}
       onPick={onPick}
@@ -68,7 +69,7 @@ async function open() {
 }
 
 function search(text: string) {
-  fireEvent.change(screen.getByPlaceholderText("Search or create organization"), { target: { value: text } });
+  fireEvent.change(screen.getByPlaceholderText(copy.common.components.relationPicker.searchOrCreate), { target: { value: text } });
 }
 
 test("lists records of the given types by title, with the type's icon and a subtitle, and no type word where the picker has one type", async () => {
@@ -78,7 +79,7 @@ test("lists records of the given types by title, with the type's icon and a subt
   const acmeRow = await within(list).findByRole("option", { name: /Acme/ });
   expect(acmeRow.querySelector("svg.lucide-building2, svg.lucide-building-2")).not.toBeNull();
   expect(await within(acmeRow).findByText("Employer")).toBeDefined();
-  expect(within(within(list).getByRole("option", { name: /Globex/ })).queryByText("Organization")).toBeNull();
+  expect(within(within(list).getByRole("option", { name: /Globex/ })).queryByText(organizationType.labels.title.one)).toBeNull();
   expect(within(list).queryByRole("option", { name: /Ada/ })).toBeNull();
 });
 
@@ -99,7 +100,7 @@ test("a new title is offered as a Create row last, which hands the title over", 
   await open();
 
   search("Glob");
-  const create = await screen.findByRole("option", { name: "Create organization “Glob”" });
+  const create = await screen.findByRole("option", { name: copy.common.components.relationPicker.create(organizationType.labels.title.one, "Glob") });
   const options = screen.getAllByRole("option");
   expect(options.at(-1)).toBe(create);
   fireEvent.click(create);
@@ -116,7 +117,7 @@ test("an existing title, in any case, is not offered for creation", async () => 
 
   await waitFor(() => expect(screen.queryByRole("option", { name: /Acme/ })).toBeNull());
   expect(screen.getByRole("option", { name: /Globex/ })).toBeDefined();
-  expect(screen.queryByRole("option", { name: /^Create/ })).toBeNull();
+  expect(screen.queryByRole("option", { name: copy.common.components.relationPicker.create(organizationType.labels.title.one, "acme") })).toBeNull();
 });
 
 test("excluded records are not listed, and their exact title is not offered for creation", async () => {
@@ -127,8 +128,8 @@ test("excluded records are not listed, and their exact title is not offered for 
 
   search("acme");
 
-  expect(await screen.findByText("No matches")).toBeDefined();
-  expect(screen.queryByRole("option", { name: /^Create/ })).toBeNull();
+  expect(await screen.findByText(copy.common.noMatches)).toBeDefined();
+  expect(screen.queryByRole("option", { name: copy.common.components.relationPicker.create(organizationType.labels.title.one, "acme") })).toBeNull();
 });
 
 test("a single picker opens on the current record, checked", async () => {
@@ -145,10 +146,10 @@ test("without onCreate there is no Create row", async () => {
   renderPicker({ creates: false });
   await open();
 
-  fireEvent.change(screen.getByPlaceholderText("Search"), { target: { value: "zzz" } });
+  fireEvent.change(screen.getByPlaceholderText(copy.common.search), { target: { value: "zzz" } });
 
-  expect(await screen.findByText("No matches")).toBeDefined();
-  expect(screen.queryByRole("option", { name: /^Create/ })).toBeNull();
+  expect(await screen.findByText(copy.common.noMatches)).toBeDefined();
+  expect(screen.queryByRole("option", { name: copy.common.components.relationPicker.create(organizationType.labels.title.one, "acme") })).toBeNull();
 });
 
 test("Enter picks the highlighted record and closes the picker", async () => {
@@ -156,7 +157,7 @@ test("Enter picks the highlighted record and closes the picker", async () => {
   const list = await open();
   await within(list).findByRole("option", { name: /Acme/ });
 
-  fireEvent.keyDown(screen.getByPlaceholderText("Search or create organization"), { key: "Enter" });
+  fireEvent.keyDown(screen.getByPlaceholderText(copy.common.components.relationPicker.searchOrCreate), { key: "Enter" });
 
   expect(onPick).toHaveBeenCalledWith({ type: "organizations", record: acme });
   expect(screen.queryByRole("listbox")).toBeNull();
@@ -166,7 +167,7 @@ test("arrow keys move the highlight", async () => {
   renderPicker();
   const list = await open();
   await within(list).findByRole("option", { name: /Initech/ });
-  const input = screen.getByPlaceholderText("Search or create organization");
+  const input = screen.getByPlaceholderText(copy.common.components.relationPicker.searchOrCreate);
 
   fireEvent.keyDown(input, { key: "ArrowDown" });
   fireEvent.keyDown(input, { key: "ArrowDown" });
@@ -187,15 +188,15 @@ test("while a search loads, it says so and offers no Create and no No matches", 
 
   search("Acme");
 
-  expect(await within(list).findByText("Searching…")).toBeDefined();
-  expect(within(list).queryByRole("option", { name: /Create/ })).toBeNull();
-  expect(within(list).queryByText("No matches")).toBeNull();
+  expect(await within(list).findByText(copy.common.components.relationPicker.searching)).toBeDefined();
+  expect(within(list).queryByRole("option", { name: copy.common.components.relationPicker.create(organizationType.labels.title.one, "Acme") })).toBeNull();
+  expect(within(list).queryByText(copy.common.noMatches)).toBeNull();
 });
 
 test("a failed search says why and offers Retry, never Create; Retry searches again", async () => {
   let fail = true;
   searchAnswers(async () => {
-    if (fail) return Response.json({ message: "Something went wrong. Try again." }, { status: 500 });
+    if (fail) return Response.json({ message: copy.common.unexpectedError }, { status: 500 });
     return api.fetch("/api/search?q=Acme&types=organizations");
   });
   renderPicker();
@@ -205,10 +206,10 @@ test("a failed search says why and offers Retry, never Create; Retry searches ag
   // A listbox holds only options, so the reason sits above it.
   expect(await screen.findByRole("alert")).toBeDefined();
   expect(within(list).queryByRole("alert")).toBeNull();
-  expect(within(list).queryByRole("option", { name: /Create/ })).toBeNull();
-  expect(within(list).queryByText("No matches")).toBeNull();
+  expect(within(list).queryByRole("option", { name: copy.common.components.relationPicker.create(organizationType.labels.title.one, "Acme") })).toBeNull();
+  expect(within(list).queryByText(copy.common.noMatches)).toBeNull();
 
   fail = false;
-  fireEvent.click(within(list).getByRole("option", { name: "Retry" }));
+  fireEvent.click(within(list).getByRole("option", { name: copy.common.retry }));
   expect(await within(list).findByRole("option", { name: /Acme/ })).toBeDefined();
 });

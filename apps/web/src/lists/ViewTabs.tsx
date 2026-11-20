@@ -1,9 +1,9 @@
+import { copy } from "@nextrole/shared";
 import { ChevronDownIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { ApiError } from "../api/client";
 import { loadFailure } from "../api/query-client";
 import { IconButton } from "../components/IconButton";
 import { LoadError } from "../components/LoadError";
@@ -21,10 +21,10 @@ export interface ViewTabsParts {
 
 const allKey = "";
 const keyOf = (id: string | null) => id ?? allKey;
-// Names the view and that the save failed, then why, when the api said.
+// Names the view and that the save failed, then why.
 function saveFailed(error: unknown, name: string | null) {
-  const failed = name === null ? "Couldn't save view." : `Couldn't save view “${name}”.`;
-  showErrorToast(null, error instanceof ApiError ? `${failed} ${error.message}` : failed);
+  const failed = name === null ? copy.lists.views.saveError : copy.lists.views.saveNamedError(name);
+  showErrorToast(error, failed);
 }
 
 // The tabs and the Save and Reset buttons are two parts of the toolbar, in other rows on a phone, but share their state:
@@ -38,7 +38,7 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
   const failure = loadFailure(views);
   // A view not among those loaded reads as All; while they load, the list is waiting for it, so no tab is current.
   const selected = saved === undefined || saved.some((view) => view.id === current) ? current : null;
-  const tabs: readonly { id: string | null; name: string }[] = [{ id: null, name: "All" }, ...(saved ?? [])];
+  const tabs: readonly { id: string | null; name: string }[] = [{ id: null, name: copy.lists.views.all }, ...(saved ?? [])];
   const [menuFor, setMenuFor] = useState<string | null>(null);
   // A view just made, whose menu opens with its placeholder name to replace once its tab is current.
   const [toName, setToName] = useState<string | null>(null);
@@ -187,7 +187,7 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
     <div ref={trackBox} data-slot="view-tabs" className={cn(segmentedTrack, "min-w-0 items-center")}>
       {/* Only the tabs scroll; a wheel over the track's padding or `+` scrolls them too. */}
       <SegmentedScroller ref={scroller} over={trackBox}>
-        <div role="tablist" aria-label="Views" onKeyDown={onKeyDown} className="flex items-center gap-segment">
+        <div role="tablist" aria-label={copy.lists.views.tabs} onKeyDown={onKeyDown} className="flex items-center gap-segment">
           {tabs.map((tab) => {
             const key = keyOf(tab.id);
             const on = tab.id === selected;
@@ -254,7 +254,7 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
       </SegmentedScroller>
       {saved !== undefined && (
         <IconButton
-          label="New view"
+          label={copy.lists.views.new}
           icon={PlusIcon}
           aria-disabled={busy || undefined}
           onClick={() => void create()}
@@ -267,31 +267,31 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
     tabs: (
       <div className="flex min-w-0 items-center gap-buttons">
         {track}
-        {failure && <LoadError inline title="Couldn't load views" error={failure} onRetry={() => void views.refetch()} className="flex-1" />}
+        {failure && <LoadError inline title={copy.lists.views.loadError} error={failure} onRetry={() => void views.refetch()} className="flex-1" />}
         <span id={changedId} hidden>
-          Unsaved changes
+          {copy.lists.views.unsaved}
         </span>
         <span id={optionsId} hidden>
-          Opens view options
+          {copy.lists.views.opensOptions}
         </span>
       </div>
     ),
     actions: dirty ? (
       // On All the list cannot be saved over, so Save makes a new view.
       <div ref={actionsBox} className="flex shrink-0 items-center gap-buttons">
-        <Button variant="ghost" size={actionSize} aria-label="Reset changes" data-edge={phone ? "start" : undefined} onClick={reset}>
-          Reset
+        <Button variant="ghost" size={actionSize} aria-label={copy.lists.views.resetChanges} data-edge={phone ? "start" : undefined} onClick={reset}>
+          {copy.lists.views.reset}
         </Button>
         {saved !== undefined && (
           <Button
             variant="outline"
             size={actionSize}
             aria-disabled={busy || undefined}
-            aria-label={selected === null ? undefined : "Save changes"}
+            aria-label={selected === null ? undefined : copy.lists.views.saveChanges}
             onClick={() => void save()}
           >
             {busy && <LoaderCircleIcon aria-hidden className="animate-spin" />}
-            {selected === null ? "Save as view" : "Save"}
+            {selected === null ? copy.lists.views.saveAs : copy.lists.views.save}
           </Button>
         )}
       </div>

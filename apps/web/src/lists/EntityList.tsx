@@ -1,5 +1,6 @@
 import {
   applyListState,
+  copy,
   visibleFields,
   recordIdentity,
   type EntityRecord,
@@ -107,7 +108,6 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
     [type, columnFields, shownKeys],
   );
   const labels = builtIn.labels;
-  const plural = labels.plural.toLowerCase();
   // A new rowLink rebuilds the table's cells, which remounts them; their option list reads then refetch and render the
   // list again, in a loop.
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
@@ -141,7 +141,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   const searched = !!deferredState && deferredState.search.trim() !== "";
   const filtered = !!deferredState && deferredState.filters.length > 0;
   // The sentence and the button name what hides the rows, and the button clears just that.
-  const hiding = searched && filtered ? "search and filters" : filtered ? "filters" : "search";
+  const hiding = searched && filtered ? "both" : filtered ? "filters" : "search";
 
   return (
     <OptionSources value={optionSource ?? null}>
@@ -151,7 +151,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
         columns={columns}
         rowId={rowId}
         rowLink={rowLink}
-        errorTitle={`Couldn't load ${plural}`}
+        errorTitle={copy.common.loadError(labels.title.many)}
         sort={state.sort}
         onSort={sortBy}
         groupedBy={state.group}
@@ -171,13 +171,13 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
         }
         empty={
           result && result.total > 0 ? (
-            <EmptyState icon={SearchXIcon} title="No matches" description={`No ${plural} match the ${hiding}.`}>
+            <EmptyState icon={SearchXIcon} title={copy.lists.empty.noMatches} description={copy.lists.empty.noMatchesBody(labels, hiding)}>
               <Button variant="outline" onClick={clearFilters}>
-                {`Clear ${hiding}`}
+                {copy.lists.empty.clear(hiding)}
               </Button>
             </EmptyState>
           ) : (
-            <EmptyState icon={PlusIcon} title={`No ${plural} yet`} description={`${labels.plural} you add show up here.`}>
+            <EmptyState icon={PlusIcon} title={copy.lists.empty.none(labels.title.many)} description={copy.lists.empty.noneBody(labels.title.many)}>
               <Button asChild>
                 <Link to={newPath(builtIn)}>
                   <PlusIcon />

@@ -1,4 +1,4 @@
-import { optionLists, paletteList } from "@nextrole/shared";
+import { copy, optionLists, paletteList } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -17,7 +17,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init?: RequestInit) => {
-      if (init?.method === "PUT" && ++puts === 2) return Promise.resolve(Response.json({ message: "Palette changed since it was loaded." }, { status: 409 }));
+      if (init?.method === "PUT" && ++puts === 2) return Promise.resolve(Response.json({ message: copy.server.optionLists.changedError(paletteList.title) }, { status: 409 }));
       return api.fetch(url, init);
     }),
   );

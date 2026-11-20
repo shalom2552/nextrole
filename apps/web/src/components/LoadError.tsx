@@ -1,4 +1,4 @@
-import { somethingWentWrong } from "@nextrole/shared";
+import { copy } from "@nextrole/shared";
 import { TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -37,13 +37,13 @@ interface LoadErrorProps {
 }
 
 // What a list, card or page shows when its data failed to load.
-export function LoadError({ title, error, onRetry, inline = false, fallback = somethingWentWrong, className }: LoadErrorProps) {
+export function LoadError({ title, error, onRetry, inline = false, fallback = copy.common.unexpectedError, className }: LoadErrorProps) {
   if (inline) {
     return (
       <div role="alert" className={cn("flex min-w-0 items-center gap-buttons", className)}>
-        <p className="min-w-0 flex-1 text-body text-destructive">{errorMessage(error, `${title}.`)}</p>
+        <p className="min-w-0 flex-1 text-body text-destructive">{errorMessage(error, title)}</p>
         <Button variant="outline" size="sm" onClick={onRetry}>
-          Retry
+          {copy.common.retry}
         </Button>
       </div>
     );
@@ -52,7 +52,7 @@ export function LoadError({ title, error, onRetry, inline = false, fallback = so
     <div role="alert" className={className}>
       <EmptyState icon={TriangleAlertIcon} title={title} description={errorMessage(error, fallback)}>
         <Button variant="outline" onClick={onRetry}>
-          Retry
+          {copy.common.retry}
         </Button>
       </EmptyState>
     </div>

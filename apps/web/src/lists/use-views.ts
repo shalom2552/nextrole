@@ -1,4 +1,4 @@
-import { asSaved, type EntityType, type SavedView } from "@nextrole/shared";
+import { asSaved, type EntityType, type SavedView, copy } from "@nextrole/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import { useCreateView, useDeleteView, useUpdateView } from "../views/api";
@@ -18,7 +18,7 @@ export interface ViewsHandle {
   remove: (id: string) => Promise<void>;
 }
 
-const viewName = (n: number) => `View ${n}`;
+const viewName = (n: number) => copy.lists.views.defaultName(n);
 
 function freeViewName(views: readonly SavedView[]): string {
   const taken = new Set(views.map(({ name }) => name.toLowerCase()));

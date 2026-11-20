@@ -73,7 +73,7 @@ erDiagram
 
 Also, not drawn:
 
-- **Option lists**: Stages, Source channels, Organization kinds, Contact kinds, Interaction mediums and the like are lists the user edits; colors come from one Palette. Fixed meanings logic needs (Stage category, Interaction kind and direction) stay in code.
+- **Option lists**: Stages, Source Channels, Organization Kinds, Contact Kinds, Interaction Mediums and the like are lists the user edits; colors come from one list, Colors. Fixed meanings logic needs (Stage Category, Interaction Kind and Direction) stay in code.
 - **Custom fields**: the user adds fields to any entity type from the UI; they work everywhere built-in fields do.
 - **Tags** come from one global set and can go on any entity.
 - **Tasks and Blocks** can link to any entity ("follow up with Noa", "polish README of X").
@@ -123,7 +123,7 @@ Also, not drawn:
 Small, reviewable phases; each leaves the app working. Order is by how much daily use each unlocks.
 
 0. **Skeleton.** Empty app and environment (dev with hot reload, persistent data, tailnet access over HTTPS) to review structure and conventions.
-1. **CRM core.** Foundations every later phase builds on (entity registry, undo, settings, Option lists and Palette, rich-text notes and @mentions, custom fields), then Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline, Waiting and Quiet. Customizable Dashboard starts here.
+1. **CRM core.** Foundations every later phase builds on (entity registry, undo, settings, Option lists and Colors, rich-text notes and @mentions, custom fields), then Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline, Waiting and Quiet. Customizable Dashboard starts here.
 2. **Calendar.** Routine, Blocks, Targets, Tasks on the Calendar (Day, Week, Month); the Planner for the week; calendar export and Google Calendar busy times.
 3. **Docs.** Document library with versions, CV links on Applications.
 4. **Interview steps.**

@@ -1,4 +1,4 @@
-import type { OptionListDefinition, SettingDefinition } from "@nextrole/shared";
+import { copy, type OptionListDefinition, type SettingDefinition } from "@nextrole/shared";
 import { ListIcon, type LucideIcon, PaletteIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -44,7 +44,7 @@ export interface OptionReadout {
   cell: (optionId: string) => ReactNode;
 }
 
-export function OptionListRows({ draft, readout, addLabel }: { draft: OptionListDraft; readout?: OptionReadout; addLabel: string }) {
+export function OptionListRows({ draft, readout }: { draft: OptionListDraft; readout?: OptionReadout }) {
   const { definition, list, rows } = draft;
   const extras = Object.entries(definition.extras);
   const helpIdBase = useId();
@@ -81,11 +81,11 @@ export function OptionListRows({ draft, readout, addLabel }: { draft: OptionList
   }, [draft.error]);
 
   return (
-    <Loaded query={list} title={`Couldn't load ${definition.labels.plural.toLowerCase()}`} loading={<Skeleton className="h-loading-list" />}>
+    <Loaded query={list} title={copy.optionLists.options.loadError(definition.labels)} loading={<Skeleton className="h-loading-list" />}>
       {() => (
         <div ref={root} data-slot="option-rows" tabIndex={-1} className="flex flex-col outline-none">
           {rows.length === 0 ? (
-            <EmptyState icon={ListIcon} title={`No ${definition.labels.plural.toLowerCase()} yet`} description={`${definition.labels.plural} you add show up here.`} />
+            <EmptyState icon={ListIcon} title={copy.optionLists.options.emptyTitle(definition.labels)} description={copy.optionLists.options.emptyDescription(definition.labels)} />
           ) : (
             <div className="-my-focus-ring overflow-x-auto py-focus-ring">
               <div
@@ -96,7 +96,7 @@ export function OptionListRows({ draft, readout, addLabel }: { draft: OptionList
                   <div className={cn(row, "text-field-label text-faint")}>
                     {/* Past the move handle and, in a colored list, the color. */}
                     <span aria-hidden className="justify-self-start ps-input-x" style={{ gridColumnStart: tracks.indexOf(nameTrack) + 1 }}>
-                      Name
+                      {copy.optionLists.name}
                     </span>
                     {extras.map(([key, extra], index) => (
                       <ExtraHeader key={key} extra={extra} helpId={helpId(key)} column={fromEnd(extras.length - 1 - index + tracksAfterExtras(readout !== undefined).length)} />
@@ -118,7 +118,7 @@ export function OptionListRows({ draft, readout, addLabel }: { draft: OptionList
               </div>
             </div>
           )}
-          <AddOption draft={draft} label={addLabel} />
+          <AddOption draft={draft} label={copy.optionLists.options.addLabel(definition.labels)} />
           {draft.error && (
             <ErrorText className="px-card pb-option-add-y">{draft.error}</ErrorText>
           )}
@@ -183,7 +183,7 @@ function OptionRow({ draft, option, helpId, readout, onDelete }: OptionRowProps)
   const colorControl = useRef<HTMLElement>(null);
   const changeColor = useRef(false);
   const label = option.name;
-  const colorLabel = `Color of ${label}`;
+  const colorLabel = copy.optionLists.colors.colorOf(label);
   const adding = Boolean(option.adding);
 
   return (
@@ -226,7 +226,7 @@ function OptionRow({ draft, option, helpId, readout, onDelete }: OptionRowProps)
                 id={field.id}
                 {...nativeInput.text}
                 name={inputName(definition.slug, "option-name")}
-                aria-label="Name"
+                aria-label={copy.optionLists.name}
                 value={field.value}
                 disabled={adding}
                 aria-invalid={field.invalid || undefined}
@@ -260,12 +260,12 @@ function OptionRow({ draft, option, helpId, readout, onDelete }: OptionRowProps)
             }}
           >
             <PaletteIcon />
-            Change color
+            {copy.optionLists.colors.change}
           </ContextMenuItem>
         )}
         <ContextMenuItem variant="destructive" onSelect={() => onDelete(option)}>
           <Trash2Icon />
-          Delete
+          {copy.common.delete}
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

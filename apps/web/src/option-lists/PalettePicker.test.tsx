@@ -1,4 +1,4 @@
-import { paletteList } from "@nextrole/shared";
+import { copy, paletteList } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -30,7 +30,7 @@ function renderPicker(onChange = vi.fn()) {
 test("the colors are a radio group: the current one is checked and a pick saves it", async () => {
   const onChange = renderPicker();
 
-  const group = await screen.findByRole("radiogroup", { name: "Palette" });
+  const group = await screen.findByRole("radiogroup", { name: copy.optionLists.colors.pickerLabel });
   expect(within(group).getByRole("radio", { name: "Gray" }).getAttribute("aria-checked")).toBe("true");
   fireEvent.click(within(group).getByRole("radio", { name: "Red" }));
 
@@ -53,14 +53,14 @@ test("while the colors load, it says so", async () => {
   paletteAnswers(() => new Promise(() => {}));
   renderPicker();
 
-  expect(await screen.findByRole("status", { name: "Loading" })).toBeDefined();
+  expect(await screen.findByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
 });
 
 test("colors that failed to load say why, with Retry", async () => {
-  paletteAnswers(async () => Response.json({ message: "Something went wrong. Try again." }, { status: 500 }));
+  paletteAnswers(async () => Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
   renderPicker();
 
   const alert = await screen.findByRole("alert");
-  expect(alert.textContent).toContain("Something went wrong.");
-  expect(within(alert).getByRole("button", { name: "Retry" })).toBeDefined();
+  expect(alert.textContent).toContain(copy.common.unexpectedError);
+  expect(within(alert).getByRole("button", { name: copy.common.retry })).toBeDefined();
 });

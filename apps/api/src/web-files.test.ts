@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
+import { copy } from "@nextrole/shared";
 import Fastify from "fastify";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { compress } from "./compress.js";
@@ -65,7 +66,7 @@ test("an unknown api path and a missing hashed file answer the api's 404, not th
   for (const url of ["/api", "/api/nothing", "/assets/gone-123.js"]) {
     const response = await get(url);
     expect(response.statusCode).toBe(404);
-    expect(response.json()).toEqual({ message: "Not found." });
+    expect(response.json()).toEqual({ message: copy.common.notFoundError });
   }
   expect((await get("/api/known")).json()).toEqual({ ok: true });
 });

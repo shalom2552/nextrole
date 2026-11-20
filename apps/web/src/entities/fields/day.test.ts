@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { formatDuration } from "./day";
 
@@ -30,5 +31,5 @@ test("a day or more counts the dates it spans", () => {
 test("under a day reads in hours, then minutes", () => {
   expect(formatDuration(new Date(2026, 4, 4, 23, 0), new Date(2026, 4, 5, 1, 30))).toBe("2 hours");
   expect(formatDuration(new Date(2026, 4, 4, 10, 0), new Date(2026, 4, 4, 10, 12))).toBe("12 minutes");
-  expect(formatDuration(new Date(2026, 4, 4, 10, 0), new Date(2026, 4, 4, 10, 0, 30))).toBe("Under a minute");
+  expect(formatDuration(new Date(2026, 4, 4, 10, 0), new Date(2026, 4, 4, 10, 0, 30))).toBe(copy.records.fields.underAMinute);
 });

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { copy } from "../copy/index.js";
 import { mentionTargets, parseRichText } from "./rich-text.js";
 
 function paragraph(...content: object[]) {
@@ -28,7 +29,7 @@ test.each([
   ["content that is not a node", { type: "doc", content: [null] }],
   ["a link that runs script", { type: "doc", content: [paragraph(text("Dana", [{ type: "link", attrs: { href: "javascript:alert(1)" } }]))] }],
 ])("rejects %s", (_, input) => {
-  expect(parseRichText("Notes", input)).toEqual({ ok: false, message: "Notes must be a rich-text document." });
+  expect(parseRichText("Notes", input)).toEqual({ ok: false, message: copy.server.richTextError("Notes") });
 });
 
 test("stores the document as the schema reads it, dropping what it does not know", () => {
@@ -103,7 +104,7 @@ test.each([
 ])("rejects a mention with %s", (_, node) => {
   expect(parseRichText("Notes", { type: "doc", content: [paragraph(node)] })).toEqual({
     ok: false,
-    message: "Notes must be a rich-text document.",
+    message: copy.server.richTextError("Notes"),
   });
 });
 

@@ -1,16 +1,16 @@
-import type { EntityRecord, EntityType } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { CopyIcon } from "lucide-react";
 import type { Action } from "../components/Actions";
 import { useDuplicateEntity } from "./api";
 import { recordPath } from "./paths";
 
-export function useDuplicateEntityAction(type: EntityType, record: EntityRecord): Action | null {
+export function useDuplicateEntityAction(type: EntityType, record: EntityRecord, oneLine: string): Action | null {
   const navigate = useNavigate();
-  const duplicate = useDuplicateEntity(type);
+  const duplicate = useDuplicateEntity(type, oneLine);
   if (!type.duplicate) return null;
   return {
-    label: `Duplicate ${type.labels.singular.toLowerCase()}`,
+    label: copy.records.delete.duplicate(type.labels),
     icon: CopyIcon,
     disabled: duplicate.isPending,
     // A failure toasts through `errorToast`.

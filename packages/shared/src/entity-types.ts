@@ -1,3 +1,4 @@
+import type { Noun } from "./copy/terms.js";
 import type { OptionListRef, OptionListSlug } from "./option-lists/registry.js";
 
 export type FieldKind =
@@ -60,11 +61,6 @@ type BuiltInField<Key extends string> =
 export type DeclaredFieldKind = FieldDefinition["kind"];
 export type FieldOfKind<K extends DeclaredFieldKind> = FieldDefinition & { kind: K };
 
-export interface EntityLabels {
-  singular: string;
-  plural: string;
-}
-
 export interface EntityCapabilities {
   taggable: boolean;
   linkable: boolean;
@@ -82,7 +78,7 @@ export interface RecordPagePlacement<Key extends string = string> {
 // `duplicate` lets a record be copied into a new one; the fields in `reset` take their create default instead.
 export interface EntityType<Slug extends string = string, Key extends string = string> {
   slug: Slug;
-  labels: EntityLabels;
+  labels: Noun;
   titleField: NoInfer<Key>;
   fields: readonly FieldDefinition<Key>[];
   searchable: readonly NoInfer<Key>[];

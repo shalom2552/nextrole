@@ -1,7 +1,11 @@
+import { common } from "../copy/common.js";
+import { terms } from "../copy/terms.js";
 import type { EntityType } from "../entity-types.js";
 import { cleanText, type FieldsResult, fail, failFields, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
-import { entityTypeOf, pickRecordType } from "../registry.js";
+import { entityTypeOf } from "../registry.js";
+import { server } from "../copy/server.js";
 import { defaultListState, type ListState, listStateKeys, parseListState, readListSetting } from "./state.js";
+import { lists } from "../copy/lists.js";
 
 export interface SavedView {
   id: string;
@@ -22,25 +26,23 @@ export type SavedViewPatch = Partial<Pick<SavedViewDraft, "name" | "state">>;
 
 export const viewNameLimit = 60;
 
-export const viewNameTaken = "A view with this name exists.";
-// At the name field, where it also says what to do; the undo refusal keeps the fact alone.
-export const viewNameTakenAtField = `${viewNameTaken} Choose another name.`;
+export const viewNameTaken = common.nameTakenError(terms.view);
 
-export const viewGone = "This view was deleted.";
+export const viewGone = lists.views.gone;
 
 // One Unicode form, so a name typed two ways ("Café" as one character or as "e" and an accent) is one name: the same
 // tab, and taken once.
 function readName(input: unknown): ParseResult<string> {
   const name = typeof input === "string" ? cleanText(input).normalize("NFC") : "";
-  if (!name) return fail("Name is required.");
-  if (name.length > viewNameLimit) return fail(tooLong("Name", viewNameLimit));
+  if (!name) return fail(common.requiredError(lists.views.name));
+  if (name.length > viewNameLimit) return fail(tooLong(lists.views.name, viewNameLimit));
   return ok(name);
 }
 
 function readBody(input: unknown, keys: readonly string[]): FieldsResult<Record<string, unknown>> {
-  if (!isRecord(input)) return failFields({ view: "A view must be an object." });
+  if (!isRecord(input)) return failFields({ view: lists.views.mustBeObject });
   const unknown = Object.keys(input).find((key) => !keys.includes(key));
-  if (unknown !== undefined) return failFields({ [unknown]: `Unknown setting: ${unknown}.` });
+  if (unknown !== undefined) return failFields({ [unknown]: lists.views.unknownSetting(unknown) });
   return { ok: true, value: input };
 }
 
@@ -75,7 +77,7 @@ export function parseViewDraft(input: unknown): FieldsResult<SavedViewDraft> {
   const body = readBody(input, ["entityType", "name", "state"]);
   if (!body.ok) return body;
   const type = entityTypeOf(body.value.entityType);
-  if (!type) return failFields({ entityType: pickRecordType });
+  if (!type) return failFields({ entityType: server.pickRecordTypeError });
   const { name, state } = body.value;
   const patch = parseViewPatch({ name, state }, type);
   if (!patch.ok) return patch;

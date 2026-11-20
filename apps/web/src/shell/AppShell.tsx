@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { BriefcaseBusinessIcon } from "lucide-react";
 import { type CSSProperties, useId, useLayoutEffect, useRef, useState } from "react";
@@ -5,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { mainColumnSelector, pageScrollerProps } from "@/components/page-scroller";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { placeOnMainPanel } from "../undo/undo";
-import { appName } from "@/lib/app-name";
 import {
   Sidebar,
   SidebarContent,
@@ -21,7 +21,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useBelow } from "../hooks/use-below";
 import { isCurrent, type Nav, type NavItem, type NavSection, navLink } from "./nav";
 import { PhoneNav } from "./PhoneNav";
@@ -69,7 +69,7 @@ export function AppShell({ nav }: AppShellProps) {
           className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-inset focus-visible:left-inset focus-visible:z-50"
           onClick={() => (content.current?.querySelector<HTMLElement>(mainColumnSelector) ?? content.current)?.focus()}
         >
-          Skip to content
+          {copy.app.nav.skipToContent}
         </Button>
         {level !== "phone" && (
           <Sidebar variant="inset" collapsible="icon" className="data-[side=left]:left-safe-left p-0 group-data-[collapsible=icon]:w-sidebar-icon">
@@ -77,11 +77,11 @@ export function AppShell({ nav }: AppShellProps) {
                 rail has one head at every width: the app's mark, with the toggle under it while collapsed. */}
             <SidebarHeader className="h-sidebar-header flex-row items-center justify-between px-sidebar-x pt-inset pb-0 group-data-[collapsible=icon]:justify-center">
               <Brand />
-              {level === "full" && expanded && <SidebarTrigger className="text-muted-foreground" />}
+              {level === "full" && expanded && <SidebarToggle label={copy.app.nav.hideSidebar} />}
             </SidebarHeader>
             {level === "full" && !expanded && (
               <div className="flex justify-center px-sidebar-x">
-                <SidebarTrigger className="text-muted-foreground" />
+                <SidebarToggle label={copy.app.nav.showSidebar} />
               </div>
             )}
             <SidebarContent>
@@ -105,13 +105,24 @@ export function AppShell({ nav }: AppShellProps) {
   );
 }
 
+function SidebarToggle({ label }: { label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <SidebarTrigger className="text-muted-foreground" label={label} />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 function Brand() {
   return (
     <span className="flex min-w-0 items-center gap-nav-gap px-brand-x text-page-title text-foreground">
       <span aria-hidden className="flex size-brand shrink-0 items-center justify-center rounded-item bg-primary text-primary-foreground">
         <BriefcaseBusinessIcon className="size-brand-icon" />
       </span>
-      <span className="truncate group-data-[collapsible=icon]:sr-only">{appName}</span>
+      <span className="truncate group-data-[collapsible=icon]:sr-only">{copy.app.appName}</span>
     </span>
   );
 }

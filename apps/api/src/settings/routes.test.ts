@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -35,7 +36,7 @@ test("an invalid patch is rejected with a message", async () => {
   const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { accentColor: "nope" } });
 
   expect(response.statusCode).toBe(400);
-  expect(response.json()).toEqual({ message: "Accent color must be one of its colors." });
+  expect(response.json()).toEqual({ message: copy.app.settings.mustBeOneOfColors(copy.app.settings.accentColor.label) });
 });
 
 test("a patch to the value already set writes no change", async () => {

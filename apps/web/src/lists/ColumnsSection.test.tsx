@@ -1,4 +1,4 @@
-import { type CustomFieldDefinition, defaultListState, type ListField, type ListState, listFieldsOf, organizationType, resolveEntityType } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, defaultListState, type ListField, type ListState, listFieldsOf, organizationType, resolveEntityType } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
@@ -15,6 +15,7 @@ const custom: CustomFieldDefinition[] = [
   { ...base, position: 1, showInTable: false, id: uuid(2), label: "Website", kind: "url" },
 ];
 const fields = listFieldsOf(resolveEntityType(organizationType, custom));
+const label = { name: copy.records.fields.name, kind: copy.terms.kind.title.one, location: copy.terms.location.title.one };
 
 const desktopWidth = window.innerWidth;
 
@@ -51,13 +52,13 @@ function renderDisplay({ width = desktopWidth, initial = {}, listFields = fields
 }
 
 async function openPanel() {
-  fireEvent.click(await screen.findByRole("button", { name: /^Display/ }));
-  return within(await screen.findByRole("dialog", { name: "Display" }));
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.lists.display.title}`) }));
+  return within(await screen.findByRole("dialog", { name: copy.lists.display.title }));
 }
 
 async function openColumns() {
   const panel = await openPanel();
-  return { panel, list: within(panel.getByRole("group", { name: "Columns" })) };
+  return { panel, list: within(panel.getByRole("group", { name: copy.lists.columns.title })) };
 }
 
 const rows = (list: ReturnType<typeof within>) =>
@@ -68,47 +69,47 @@ test("lists every field that can be a column in the panel, the title first and f
   const { panel, list } = await openColumns();
 
   expect(rows(list)).toEqual([
-    ["Name", "true", true],
-    ["Kind", "true", false],
-    ["Location", "true", false],
+    [label.name, "true", true],
+    [label.kind, "true", false],
+    [label.location, "true", false],
     ["Headcount", "true", false],
     ["Website", "false", false],
   ]);
-  expect(panel.queryByRole("button", { name: "Reset columns" })).toBeNull();
+  expect(panel.queryByRole("button", { name: copy.lists.columns.reset })).toBeNull();
 });
 
 test("hiding and showing columns stays in the panel, keeps field order, and the Display button says so", async () => {
   const { state } = renderDisplay();
   const { list } = await openColumns();
 
-  fireEvent.click(list.getByRole("checkbox", { name: "Location" }));
+  fireEvent.click(list.getByRole("checkbox", { name: label.location }));
   fireEvent.click(list.getByRole("checkbox", { name: "Website" }));
 
   expect(state().columns).toEqual(["kind", uuid(1), uuid(2)]);
-  expect(screen.getByRole("dialog", { name: "Display" })).toBeDefined();
-  expect(list.getByRole("checkbox", { name: "Location" }).getAttribute("aria-checked")).toBe("false");
-  expect(screen.getByRole("button", { name: "Display, 4 of 5 columns shown" })).toBeDefined();
+  expect(screen.getByRole("dialog", { name: copy.lists.display.title })).toBeDefined();
+  expect(list.getByRole("checkbox", { name: label.location }).getAttribute("aria-checked")).toBe("false");
+  expect(screen.getByRole("button", { name: `${copy.lists.display.title}, ${copy.lists.columns.shown(4, 5)}` })).toBeDefined();
 });
 
 test("Reset columns goes back to the default set and keeps focus in the panel", async () => {
   const { state } = renderDisplay({ initial: { columns: ["kind"] } });
   const { panel } = await openColumns();
 
-  fireEvent.click(panel.getByRole("button", { name: "Reset columns" }));
+  fireEvent.click(panel.getByRole("button", { name: copy.lists.columns.reset }));
 
   await waitFor(() => expect(state().columns).toBeNull());
-  expect(panel.queryByRole("button", { name: "Reset columns" })).toBeNull();
-  expect(document.activeElement).toBe(panel.getByRole("checkbox", { name: "Kind" }));
-  expect(screen.getByRole("button", { name: "Display" })).toBeDefined();
+  expect(panel.queryByRole("button", { name: copy.lists.columns.reset })).toBeNull();
+  expect(document.activeElement).toBe(panel.getByRole("checkbox", { name: label.kind }));
+  expect(screen.getByRole("button", { name: copy.lists.display.title })).toBeDefined();
 });
 
 test("checking back the one hidden column of the default set reads as the default again", async () => {
   const { state } = renderDisplay();
   const { list } = await openColumns();
 
-  fireEvent.click(list.getByRole("checkbox", { name: "Kind" }));
+  fireEvent.click(list.getByRole("checkbox", { name: label.kind }));
   expect(state().columns).toEqual(["location", uuid(1)]);
-  fireEvent.click(list.getByRole("checkbox", { name: "Kind" }));
+  fireEvent.click(list.getByRole("checkbox", { name: label.kind }));
 
   expect(state().columns).toBeNull();
 });
@@ -117,7 +118,7 @@ test("the title cannot be hidden", async () => {
   const { state } = renderDisplay();
   const { list } = await openColumns();
 
-  fireEvent.click(list.getByRole("checkbox", { name: "Name" }));
+  fireEvent.click(list.getByRole("checkbox", { name: label.name }));
 
   expect(state().columns).toBeNull();
 });
@@ -126,6 +127,6 @@ test("changed words the shown columns only when they differ from the default", (
   const state = defaultListState(organizationType);
   expect(columnsChanged(state, fields)).toBeNull();
   expect(columnsChanged({ ...state, columns: ["location", "kind", uuid(1)] }, fields)).toBeNull();
-  expect(columnsChanged({ ...state, columns: ["kind"] }, fields)).toBe("2 of 5 columns shown");
+  expect(columnsChanged({ ...state, columns: ["kind"] }, fields)).toBe(copy.lists.columns.shown(2, 5));
   expect(columnsChanged({ ...state, columns: ["kind"] }, [])).toBeNull();
 });

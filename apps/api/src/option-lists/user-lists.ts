@@ -1,4 +1,5 @@
 import {
+  copy,
   entityTypeOf,
   entityTypes,
   listTitleTaken,
@@ -98,9 +99,9 @@ export function createUserListStore(context: StoreContext): UserListStore {
       if (users.length > 0) {
         const names = users.map((field) => {
           const type = entityTypeOf(field.entityType);
-          return type ? `${field.label} (${type.labels.plural})` : field.label;
+          return type ? copy.server.optionLists.fieldOfType(field.label, type.labels) : field.label;
         });
-        throw new Refusal(409, `Couldn’t delete “${list.title}”: used by ${names.join(", ")}.`);
+        throw new Refusal(409, copy.server.optionLists.listInUseError(list.title, names));
       }
       await tx.delete(userLists).where(eq(userLists.id, id));
       return list;

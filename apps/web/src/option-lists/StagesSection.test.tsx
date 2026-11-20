@@ -1,4 +1,4 @@
-import { applicationType, emptyEntityValues, type Option, optionLists, stagesList } from "@nextrole/shared";
+import { applicationType, copy, count, emptyEntityValues, list, type Option, optionLists, stagesList } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -37,45 +37,47 @@ afterEach(() => {
 async function openStages() {
   window.history.replaceState(null, "", "/fields/stages");
   render(<App />);
-  const section = await screen.findByRole("region", { name: "Stages" });
-  await within(section).findAllByRole("textbox", { name: "Name" });
+  const section = await screen.findByRole("region", { name: copy.optionLists.stages.title });
+  await within(section).findAllByRole("textbox", { name: copy.optionLists.name });
   return section;
 }
 
 test("the Stages section lists every Stage under one Category header, with no second title", async () => {
   const section = await openStages();
 
-  expect(within(section).getAllByRole("textbox", { name: "Name" }).map((box) => (box as HTMLTextAreaElement).value)).toEqual(["Wishlist", "Offer", "Rejected"]);
-  expect(within(section).getAllByText("Category", { exact: true })).toHaveLength(1);
-  expect(within(section).getAllByRole("heading", { name: "Stages" })).toHaveLength(1);
+  expect(within(section).getAllByRole("textbox", { name: copy.optionLists.name }).map((box) => (box as HTMLTextAreaElement).value)).toEqual(["Wishlist", "Offer", "Rejected"]);
+  expect(within(section).getAllByText(copy.optionLists.stages.categoryLabel, { exact: true })).toHaveLength(1);
+  expect(within(section).getAllByRole("heading", { name: copy.optionLists.stages.title })).toHaveLength(1);
+  const { sentence } = copy.optionLists.fixed.stageCategories;
+  expect(within(section).getByText(copy.optionLists.stages.description(list([sentence.open, sentence.active, sentence.won, sentence.lost], "or")))).toBeDefined();
 });
 
 test("each Stage's category is a menu named for its Stage, not a row of choices", async () => {
   const section = await openStages();
 
-  const menu = within(section).getByRole("combobox", { name: "Category: Offer" });
-  expect(menu.textContent).toBe("Active");
+  const menu = within(section).getByRole("combobox", { name: `${copy.optionLists.stages.categoryLabel}: Offer` });
+  expect(menu.textContent).toBe(copy.optionLists.fixed.stageCategories.active);
   expect(within(section).queryByRole("radiogroup")).toBeNull();
 });
 
-test("picking Won saves that Stage's category at once, with no toast", async () => {
+test("picking a category saves that Stage's category at once, with no toast", async () => {
   const section = await openStages();
 
-  fireEvent.click(within(section).getByRole("combobox", { name: "Category: Offer" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Won" }));
+  fireEvent.click(within(section).getByRole("combobox", { name: `${copy.optionLists.stages.categoryLabel}: Offer` }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.optionLists.fixed.stageCategories.won }));
 
   await waitFor(() => expect(api.saves).toHaveLength(1));
   expect(api.saves[0]).toMatchObject({ slug: "stages", body: { deleted: [] } });
   expect(api.saves[0]?.body.options[1]).toMatchObject({ id: testId(61), name: "Offer", extras: { category: "won" } });
-  await waitFor(() => expect(within(section).getByRole("combobox", { name: "Category: Offer" }).textContent).toBe("Won"));
+  await waitFor(() => expect(within(section).getByRole("combobox", { name: `${copy.optionLists.stages.categoryLabel}: Offer` }).textContent).toBe(copy.optionLists.fixed.stageCategories.won));
   expect(document.querySelector("[data-sonner-toast]")).toBeNull();
 });
 
 test("a touch on a category's choice never starts the row's long press, whose menu would open after", async () => {
   const section = await openStages();
 
-  fireEvent.click(within(section).getByRole("combobox", { name: "Category: Offer" }));
-  const won = await screen.findByRole("option", { name: "Won" });
+  fireEvent.click(within(section).getByRole("combobox", { name: `${copy.optionLists.stages.categoryLabel}: Offer` }));
+  const won = await screen.findByRole("option", { name: copy.optionLists.fixed.stageCategories.won });
   vi.useFakeTimers({ shouldAdvanceTime: true });
   fireEvent.pointerDown(won, { pointerType: "touch" });
   fireEvent.click(won);
@@ -89,9 +91,9 @@ test("a touch on a category's choice never starts the row's long press, whose me
 test("deleting a Stage that records hold asks where they move, with no Clear", async () => {
   const section = await openStages();
 
-  fireEvent.click(within(section).getByRole("button", { name: "Delete Offer" }));
-  const dialog = await screen.findByRole("alertdialog", { name: "Delete “Offer”?" });
-  fireEvent.click(within(dialog).getByRole("combobox", { name: "Replacement" }));
+  fireEvent.click(within(section).getByRole("button", { name: copy.common.components.rowDelete.label("Offer") }));
+  const dialog = await screen.findByRole("alertdialog", { name: copy.optionLists.deleteOption.confirmTitle("Offer") });
+  fireEvent.click(within(dialog).getByRole("combobox", { name: copy.optionLists.deleteOption.replacementLabel }));
 
   expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["Wishlist", "Rejected"]);
   expect(api.saves).toEqual([]);
@@ -112,9 +114,9 @@ test("Stages is not a list a custom field can pick, nor is the Palette", async (
 test("each Stage shows how many Applications sit in it", async () => {
   const section = await openStages();
 
-  expect(within(section).getAllByText("Applications", { exact: true })).toHaveLength(1);
+  expect(within(section).getAllByText(copy.terms.application.title.many, { exact: true })).toHaveLength(1);
   const rows = [...section.querySelectorAll<HTMLElement>("[data-slot=option-row]")];
-  await waitFor(() => expect(rows.map((row) => row.querySelector("[data-slot=option-count]")?.textContent)).toEqual(["1 application", "2 applications", "0 applications"]));
+  await waitFor(() => expect(rows.map((row) => row.querySelector("[data-slot=option-count]")?.textContent)).toEqual([count(1, copy.terms.application.sentence), count(2, copy.terms.application.sentence), count(0, copy.terms.application.sentence)]));
 });
 
 test("on a phone each Stage keeps its count, and no row repeats its name in a badge", async () => {
@@ -136,5 +138,5 @@ test("when the counts fail to load, the card says so under its rows, with Retry"
   const alert = await within(section).findByRole("alert");
   const card = section.querySelector("[data-slot=card]") as HTMLElement;
   expect(card.contains(alert)).toBe(true);
-  expect(within(alert).getByRole("button", { name: "Retry" })).toBeDefined();
+  expect(within(alert).getByRole("button", { name: copy.common.retry })).toBeDefined();
 });

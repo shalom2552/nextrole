@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import * as React from "react"
 import { Command as CommandPrimitive } from "cmdk"
 import { cn } from "cn"
@@ -32,8 +33,8 @@ function Command({
 }
 
 function CommandDialog({
-  title = "Command Palette",
-  description = "Search for a command to run...",
+  title = copy.common.components.commandDialog.title,
+  description = copy.common.components.commandDialog.description,
   children,
   className,
   showCloseButton = false,

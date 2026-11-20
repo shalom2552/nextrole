@@ -1,4 +1,4 @@
-import { type Option, organizationKindsList, paletteList } from "@nextrole/shared";
+import { copy, type Option, organizationKindsList, paletteList } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "../../api/query-client";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
@@ -84,7 +84,7 @@ const salary = { key: "salary", label: "Salary", kind: "salary" } as const;
 test("a salary shows its amount and its period", () => {
   render(<SalaryCell field={salary} value={{ amount: 85000, period: "year" }} />);
 
-  expect(document.body.textContent).toMatch(/85,000.*year/);
+  expect(document.body.textContent).toMatch(new RegExp(`85,000.*${copy.optionLists.fixed.salaryPeriods.year.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i"));
 });
 
 test("an empty salary shows nothing", () => {

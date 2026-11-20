@@ -1,8 +1,6 @@
-import { type FieldErrors, somethingWentWrong } from "@nextrole/shared";
+import { copy, type FieldErrors } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import { busyErrors, pgErrorCode, pgErrorConstraint } from "./db/errors.js";
-
-const busy = "The app is busy. Try again in a moment.";
 
 // A request that cannot be done as asked: the store or route that knows why throws one, and the error handler answers
 // it as `{ message, errors? }` with its status.
@@ -41,12 +39,10 @@ function statusOf(error: unknown): number {
   return typeof status === "number" && status >= 400 && status < 600 ? status : 500;
 }
 
-const tooLarge = "This is too long to save. Shorten it and try again.";
-
 // Every error answer is `{ message, errors? }`, worded for the person using the app. Refusals keep their words.
 // Fastify's own client errors (bad JSON, a wrong content type, a query its schema refuses) come only from a bug in the
-// web, so their technical words go to the log and the client gets a plain sentence; a body over Fastify's limit is a
-// huge paste, which the user can fix. Anything else is a bug or an outage: the log gets the error and the client a
+// web, so their technical words go to the log and the client gets a plain sentence of its own, never a 500's; a body
+// over Fastify's limit is a huge paste, which the user can fix. Anything else is a bug or an outage: the log gets the error and the client a
 // plain sentence, since a database error's message holds the SQL and its values.
 export function answerErrors(app: FastifyInstance) {
   app.setErrorHandler((error, request, reply) => {
@@ -56,11 +52,11 @@ export function answerErrors(app: FastifyInstance) {
     const status = statusOf(error);
     if (status < 500) {
       request.log.info({ err: error }, "request refused");
-      return reply.code(status).send({ message: status === 413 ? tooLarge : somethingWentWrong });
+      return reply.code(status).send({ message: status === 413 ? copy.server.tooLargeError : copy.server.unreadableError });
     }
     request.log.error({ err: error }, "request failed");
-    if (busyErrors.has(pgErrorCode(error) ?? "")) return reply.code(503).send({ message: busy });
-    return reply.code(500).send({ message: somethingWentWrong });
+    if (busyErrors.has(pgErrorCode(error) ?? "")) return reply.code(503).send({ message: copy.server.busyError });
+    return reply.code(500).send({ message: copy.common.unexpectedError });
   });
-  app.setNotFoundHandler((_request, reply) => reply.code(404).send({ message: "Not found." }));
+  app.setNotFoundHandler((_request, reply) => reply.code(404).send({ message: copy.server.notFoundError }));
 }
