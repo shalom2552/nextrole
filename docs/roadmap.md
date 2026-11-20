@@ -133,5 +133,5 @@ Touch gestures on the phone, a first run that guides an empty workspace, and a p
 - [ ] #84 Touch drag and long-press menus
 - [ ] #85 Onboarding and empty states
 - [ ] #86 Fill a new Application from a job URL
-- [ ] #91 Serve the built app by default, dev server on its own command
+- [x] #91 Serve the built app by default, dev server on its own command
 - [ ] #89 Static demo on GitHub Pages
