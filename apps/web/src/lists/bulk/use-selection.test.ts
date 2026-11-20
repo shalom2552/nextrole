@@ -9,8 +9,8 @@ function render(shown: readonly string[] | undefined, view: string | null = null
 
 test("rows a filter hides drop out of the selection, and do not come back with the filter", () => {
   const { result, rerender } = render(["a", "b", "c"]);
-  act(() => result.current.toggle("a", { range: false }));
-  act(() => result.current.toggle("c", { range: false }));
+  act(() => result.current.toggle("a"));
+  act(() => result.current.toggle("c"));
   expect(result.current.ids).toEqual(["a", "c"]);
 
   rerender({ shown: ["a", "b"], view: null });
@@ -33,7 +33,7 @@ test("a view switch clears the selection; sorting the same rows keeps it", () =>
 test("Select all reads as mixed while some rows are picked, and picks or drops every shown row", () => {
   const { result } = render(["a", "b", "c"]);
   expect(result.current.all).toBe(false);
-  act(() => result.current.toggle("b", { range: false }));
+  act(() => result.current.toggle("b"));
   expect(result.current.all).toBe("some");
   act(() => result.current.setAll(true));
   expect(result.current.all).toBe(true);
@@ -41,20 +41,9 @@ test("Select all reads as mixed while some rows are picked, and picks or drops e
   expect(result.current.ids).toEqual([]);
 });
 
-test("a range pick sets every row from the last one pressed to this one, as this one turns", () => {
-  const { result } = render(["a", "b", "c", "d", "e"]);
-  act(() => result.current.toggle("b", { range: false }));
-  act(() => result.current.toggle("d", { range: true }));
-  expect(result.current.ids).toEqual(["b", "c", "d"]);
-  act(() => result.current.toggle("c", { range: true }));
-  expect(result.current.ids).toEqual(["b"]);
-  act(() => result.current.toggle("a", { range: true }));
-  expect(result.current.ids).toEqual(["a", "b", "c"]);
-});
-
 test("nothing shown means nothing selected", () => {
   const { result, rerender } = render(["a"]);
-  act(() => result.current.toggle("a", { range: false }));
+  act(() => result.current.toggle("a"));
   rerender({ shown: undefined, view: null });
   expect(result.current.ids).toEqual([]);
 });
@@ -65,4 +54,16 @@ test("Select all on a list longer than one action takes picks the first rows up 
   act(() => result.current.setAll(true));
   expect(result.current.ids).toEqual(rows.slice(0, bulkLimit));
   expect(result.current.all).toBe(true);
+});
+
+test("a row past the most one action takes stays unpicked, and a picked one still drops", () => {
+  const rows = Array.from({ length: bulkLimit + 1 }, (_, index) => `r${index}`);
+  const { result } = render(rows);
+  act(() => result.current.setAll(true));
+  act(() => result.current.toggle(`r${bulkLimit}`));
+  expect(result.current.ids).toEqual(rows.slice(0, bulkLimit));
+
+  act(() => result.current.toggle("r0"));
+  act(() => result.current.toggle(`r${bulkLimit}`));
+  expect(result.current.ids).toEqual(rows.slice(1));
 });

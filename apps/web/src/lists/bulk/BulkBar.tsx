@@ -1,6 +1,6 @@
 import { bulkLimit, type EntityRecord, type ResolvedEntityType, copy } from "@nextrole/shared";
 import { LoaderCircleIcon, type LucideIcon, XIcon } from "lucide-react";
-import { type ComponentProps, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { type ComponentProps, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ActionRow } from "../../components/Actions";
@@ -21,17 +21,12 @@ type BulkButtonProps = Omit<ComponentProps<typeof Button>, "children" | "variant
   busy?: boolean;
 };
 
-// Set while more rows are picked than one action takes, so every action's button is off without the action knowing.
-const OverLimit = createContext(false);
-
-export function BulkButton({ label, icon: Icon, destructive = false, busy = false, className, disabled, onClick, ...props }: BulkButtonProps) {
-  const overLimit = useContext(OverLimit);
+export function BulkButton({ label, icon: Icon, destructive = false, busy = false, className, onClick, ...props }: BulkButtonProps) {
   return (
     <Button
       variant="ghost"
       // Marked important to win over the unlayered ghost color in `index.css`.
       className={cn("shrink-0", destructive && "text-destructive!", className)}
-      disabled={overLimit || disabled}
       aria-disabled={busy || undefined}
       onClick={(event) => {
         if (busy) event.preventDefault();
@@ -57,10 +52,9 @@ interface BulkBarProps {
 export function BulkBar({ type, records, total, selection, actions }: BulkBarProps) {
   const count = records.length;
   const shown = count > 0;
-  const overLimit = count > bulkLimit;
-  // The list holds more than one action takes and the pick has reached that, so the bar says why it stops there.
-  const atLimit = count >= bulkLimit && total > bulkLimit;
-  const selected = atLimit ? copy.lists.bulk.selectedOf(count, total) : copy.lists.bulk.selected(count);
+  // Picking stopped at the most one action takes with rows left over, so the bar says how many there are.
+  const amount = count === bulkLimit && total > count ? copy.lists.bulk.of(count, total) : String(count);
+  const selected = copy.lists.bulk.selected(amount);
   const { clear, setAll, all } = selection;
   const phone = useBelow("md");
   const row = useRef<HTMLDivElement>(null);
@@ -129,7 +123,8 @@ export function BulkBar({ type, records, total, selection, actions }: BulkBarPro
             </div>
           )}
           <span aria-hidden className={cn("shrink-0 whitespace-nowrap text-button text-foreground", !phone && "ps-button-x")}>
-            {selected}
+            {/* The bar's own box says the rest on a phone, where the actions need the room. */}
+            {phone ? amount : selected}
           </span>
           {/* Reaches over the bar's padding and gaps, so the actions' phone tap areas and focus outlines are not cut, and
               a tap area past the last action does not make the row scroll. */}
@@ -139,13 +134,9 @@ export function BulkBar({ type, records, total, selection, actions }: BulkBarPro
             onScroll={measure}
             className="scroll-fade -mx-bulk-bar-reach -my-bulk-bar-y min-w-0 overflow-x-auto overflow-y-hidden px-bulk-bar-reach py-bulk-bar-y [scrollbar-width:none] empty:hidden"
           >
-            {/* First in the row, so a phone shows it while the actions it turns off scroll after it. */}
-            {atLimit && <span className="shrink-0 whitespace-nowrap px-button-x text-button text-muted-foreground">{copy.lists.bulk.atMost(bulkLimit)}</span>}
-            <OverLimit value={overLimit}>
-              {actions.map(({ key, Control }) => (
-                <Control key={key} type={type} records={records} done={clear} />
-              ))}
-            </OverLimit>
+            {actions.map(({ key, Control }) => (
+              <Control key={key} type={type} records={records} done={clear} />
+            ))}
           </ActionRow>
           <IconButton label={copy.lists.bulk.clearSelection} icon={XIcon} size="icon" onClick={clear} />
         </div>

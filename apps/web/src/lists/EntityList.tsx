@@ -113,7 +113,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
   const phone = useBelow("md");
   const searchBox = useRef<HTMLTextAreaElement>(null);
-  // In the order drawn, for a Shift+click range; a record in two groups counts at its first.
+  // In the order drawn; a record in two groups counts once, at its first.
   const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
   const selection = useSelection(waiting ? undefined : shown, list.current);
   const identify = useRecordIdentity();

@@ -117,11 +117,10 @@ export const lists = {
   },
 
   bulk: {
-    selected: (n: number) => `${n} selected`,
-    selectedOf: (n: number, total: number) => `${n} of ${total} selected`,
+    selected: (amount: number | string) => `${amount} selected`,
+    of: (n: number, total: number) => `${n} of ${total}`,
     selectAll: "Select All",
     clearSelection: "Clear Selection",
-    atMost: (limit: number) => `${limit} at most`,
     moveToStage: `Move to ${terms.stage.title.one}`,
     setField: `Set ${field.title.one}`,
     delete: common.delete,

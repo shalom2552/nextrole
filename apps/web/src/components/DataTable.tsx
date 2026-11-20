@@ -55,7 +55,7 @@ export type TableGroup<Row> = Omit<ListGroup<Row>, "color"> & { color?: string |
 
 export interface TableSelection<Row> {
   has: (id: string) => boolean;
-  toggle: (id: string, options: { range: boolean }) => void;
+  toggle: (id: string) => void;
   all: boolean | "some";
   setAll: (on: boolean) => void;
   name: (row: Row) => string;
@@ -330,9 +330,9 @@ function useOpenRow<Row>(rowLink: (row: Row) => string) {
 
 type RowOpeners = Pick<HTMLAttributes<HTMLElement>, "onClick" | "onAuxClick">;
 
-// Stable, so a pick redraws one row; toggle reads the latest selection, as a range starts at the last row pressed.
+// Stable, so a pick redraws one row; it reads the latest selection.
 interface RowPicking<Row> {
-  toggle: (id: string, options: { range: boolean }) => void;
+  toggle: (id: string) => void;
   name: (row: Row) => string;
   picking: () => boolean;
 }
@@ -348,7 +348,7 @@ function useRowPicking<Row>(selection: TableSelection<Row> | undefined): RowPick
     () =>
       on && name
         ? {
-            toggle: (id, options) => latest.current?.toggle(id, options),
+            toggle: (id) => latest.current?.toggle(id),
             name,
             picking: () => latest.current !== undefined && latest.current.all !== false,
           }
@@ -380,7 +380,7 @@ interface SelectBoxProps {
   kind: SelectBoxKind;
   label: string;
   checked: boolean | "some";
-  onToggle: (range: boolean) => void;
+  onToggle: () => void;
   disabled?: boolean;
   className?: string;
 }
@@ -393,9 +393,7 @@ export function SelectBox({ kind, label, checked, onToggle, disabled, className 
       checked={checked === "some" ? "indeterminate" : checked}
       disabled={disabled}
       className={className}
-      // Shift+click would also select the page's text between the two boxes.
-      onMouseDown={(event) => event.shiftKey && event.preventDefault()}
-      onClick={(event) => onToggle(event.shiftKey)}
+      onClick={onToggle}
     />
   );
 }
@@ -405,7 +403,7 @@ function SelectAllBox<Row>({ selection, disabled }: { selection: TableSelection<
 }
 
 function RowBox<Row>({ picking, row, id, checked, className }: { picking: RowPicking<Row>; row: Row; id: string; checked: boolean; className?: string }) {
-  return <SelectBox kind="row" label={copy.common.components.selectRow(picking.name(row))} checked={checked} className={className} onToggle={(range) => picking.toggle(id, { range })} />;
+  return <SelectBox kind="row" label={copy.common.components.selectRow(picking.name(row))} checked={checked} className={className} onToggle={() => picking.toggle(id)} />;
 }
 
 const cellPadding = "px-cell-x first:pl-edge last:pr-edge";
@@ -735,7 +733,7 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
   const pickOnTap = (event: MouseEvent<HTMLElement>) => {
     if (!picking?.picking() || (event.target as Element).closest("[data-select]")) return;
     event.preventDefault();
-    picking.toggle(id, { range: false });
+    picking.toggle(id);
   };
   return (
     // Each side is as wide as its text; when they meet, both give way in proportion, so a short name leaves a long

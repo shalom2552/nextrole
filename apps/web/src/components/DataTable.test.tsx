@@ -426,15 +426,12 @@ test.each([
   if (!width) expect(all && follows(all, act)).toBe(true);
 });
 
-test("a box click picks its row and does not open it; Shift picks the rows between", async () => {
+test("a box click picks its row and does not open it", async () => {
   const router = renderTable({}, { selectable: true });
 
   fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectRow("Grace") }));
-  fireEvent.click(box(copy.common.components.selectRow("Grace")));
-  fireEvent.click(box(copy.common.components.selectRow("Ada")), { shiftKey: true });
 
   expect(box(copy.common.components.selectRow("Grace")).getAttribute("aria-checked")).toBe("true");
-  expect(box(copy.common.components.selectRow("Ada")).getAttribute("aria-checked")).toBe("true");
   expect(router.state.location.pathname).toBe("/");
 });
 
@@ -634,7 +631,7 @@ test("below md a list that starts down the page leaves no gap above its first ro
   placed.mockRestore();
 });
 
-test("Select all and a Shift range pick rows that are not drawn; the focused row stays drawn while scrolled away", async () => {
+test("Select all picks rows that are not drawn; the focused row stays drawn while scrolled away", async () => {
   renderCrowd();
 
   fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectAll }));
@@ -646,8 +643,6 @@ test("Select all and a Shift range pick rows that are not drawn; the focused row
   act(() => first.focus());
   fireEvent.click(first);
   scrollRows(900 * 40);
-  fireEvent.click(box("Select Person 900"), { shiftKey: true });
-  expect(picked()).toBe(901);
   expect(screen.queryByText("Person 450")).toBeNull();
   expect(document.activeElement).toBe(box("Select Person 0"));
 });

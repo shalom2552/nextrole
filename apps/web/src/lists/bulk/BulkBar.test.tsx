@@ -106,22 +106,12 @@ test("on a phone the bar holds Select all", () => {
   expect(screen.getByRole("status").textContent).toBe(copy.lists.bulk.selected(2));
 });
 
-test("past the most one action takes, the actions are off and the bar says why", () => {
-  const many = Array.from({ length: bulkLimit + 1 }, (_, index) => testRecord(index + 1, { name: `Org ${index + 1}` }));
-  render(<Harness initial={many} total={many.length} />);
-
-  expect(screen.getByRole("button", { name: "Star" }).hasAttribute("disabled")).toBe(true);
-  expect(screen.getByRole("toolbar").textContent).toContain(String(bulkLimit));
-  expect(screen.getByRole("button", { name: copy.lists.bulk.clearSelection }).hasAttribute("disabled")).toBe(false);
-});
-
-test("with the most one action takes picked on a longer list, the actions stay on and the bar says how many there are", () => {
+test("with the most one action takes picked on a longer list, the bar says how many there are", () => {
   const most = Array.from({ length: bulkLimit }, (_, index) => testRecord(index + 1, { name: `Org ${index + 1}` }));
   render(<Harness initial={most} total={bulkLimit + 100} />);
 
+  expect(screen.getByRole("toolbar", { name: copy.lists.bulk.selected(copy.lists.bulk.of(bulkLimit, bulkLimit + 100)) })).toBeDefined();
   expect(screen.getByRole("button", { name: "Star" }).hasAttribute("disabled")).toBe(false);
-  expect(screen.getByRole("toolbar", { name: copy.lists.bulk.selectedOf(bulkLimit, bulkLimit + 100) })).toBeDefined();
-  expect(screen.getByText(copy.lists.bulk.atMost(bulkLimit))).toBeDefined();
 });
 
 test("a busy action ignores presses and says it is busy", () => {
