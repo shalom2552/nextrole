@@ -1,10 +1,18 @@
 #!/bin/sh
+# ./start      the built app on the tailnet
+# ./start dev  the same, plus the dev server with hot reload on http://127.0.0.1:5173
 set -eu
 cd "$(dirname "$0")"
 
 docker volume create nextrole_db_data >/dev/null
 docker volume create nextrole_tailscale_state >/dev/null
-docker compose up -d
+if [ "${1:-}" = dev ]; then
+  docker compose --profile dev up -d || { docker compose logs --tail 40 web-build; exit 1; }
+  echo "Dev server: http://127.0.0.1:5173"
+else
+  docker compose stop web-dev api-dev 2>/dev/null
+  docker compose up -d || { docker compose logs --tail 40 web-build; exit 1; }
+fi
 
 field() {
   printf '%s\n' "$ts_status" | sed -n "s/^[[:space:]]*\"$1\": \"\([^\"]*\)\".*/\1/p" | head -n 1

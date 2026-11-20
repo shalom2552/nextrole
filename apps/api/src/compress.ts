@@ -5,6 +5,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 // Below this a compressed body saves less than the header it costs.
 const minBytes = 1024;
 
+// Fonts and raster images are compressed formats already: another pass costs time and saves nothing.
+const compressedTypes = /^(font\/|image\/(?!svg))/;
+
 const brotli = promisify(brotliCompress);
 const gzipped = promisify(gzip);
 
@@ -30,7 +33,7 @@ function chosen(header: string | undefined): Encoding | undefined {
 async function compressBody(request: FastifyRequest, reply: FastifyReply, payload: unknown) {
   if (request.method === "HEAD" || (typeof payload !== "string" && !Buffer.isBuffer(payload))) return payload;
   const body = typeof payload === "string" ? Buffer.from(payload) : payload;
-  if (body.length < minBytes || reply.hasHeader("content-encoding")) return payload;
+  if (body.length < minBytes || reply.hasHeader("content-encoding") || compressedTypes.test(String(reply.getHeader("content-type") ?? ""))) return payload;
   const vary = reply.getHeader("vary");
   reply.header("vary", vary ? `${vary}, Accept-Encoding` : "Accept-Encoding");
   const encoding = chosen(request.headers["accept-encoding"]);

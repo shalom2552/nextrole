@@ -64,14 +64,14 @@ function pwa() {
   });
 }
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ command, mode }) => ({
   plugins: [react(), tailwindcss(), pwa()],
   resolve: {
     tsconfigPaths: true,
     // Generated shadcn pieces import the bare `cn`; this gives them the app's merger, which knows the tokens.
     alias: [{ find: /^cn$/, replacement: fileURLToPath(new URL("./src/lib/utils.ts", import.meta.url)) }],
   },
-  server: mode === "test" ? {} : devServer(),
+  server: command === "build" || mode === "test" ? {} : devServer(),
   test: {
     projects: [
       {

@@ -6,23 +6,30 @@ The host has only Docker. Node, npm and every dependency live in the containers.
 
 On a fresh clone, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a random value. Without it, compose stops with a missing `.env` error.
 
-`./start` creates the external volumes `nextrole_db_data` (decisions D6) and `nextrole_tailscale_state` (decisions D4) if missing, runs `docker compose up -d`, then prints the Tailscale login link while the node needs one, and the app's tailnet address once it is up. The login is a human step, once per state volume. The tailnet needs MagicDNS and HTTPS certificates enabled.
+`./start` creates the external volumes `nextrole_db_data` (decisions D6) and `nextrole_tailscale_state` (decisions D4) if missing, stops the dev pair, runs `docker compose up -d` (which builds the web app again), then prints the Tailscale login link while the node needs one, and the app's tailnet address once it is up. The login is a human step, once per state volume. The tailnet needs MagicDNS and HTTPS certificates enabled.
+
+## Modes
+
+- `./start`: the built app. `web-build` builds `apps/web/dist`, `api` serves it beside the api with no file watcher, and the tailnet address points at `api`. Run it again after a change to rebuild.
+- `./start dev`: the same, plus the dev pair under compose profile `dev`: `web-dev` (Vite, hot reload) at `http://127.0.0.1:5173` on the host only, and `api-dev` (`tsx watch`) behind it. Both modes use the one database. The tailnet keeps showing the built app.
 
 ## Services
 
 `compose.yaml`:
 
 - `db`: PostgreSQL, data in the external `nextrole_db_data` volume (decisions D6). Not published to the host. Credentials come from `.env` (template `.env.example`); compose passes them to `deps` and `api` as `PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`.
-- `deps`: runs `npm install` into the `node_modules` volume, then exits. `api` and `web` wait for it, so a changed lockfile is picked up on every `docker compose up`. Waits for `db`, so commands run through it can reach the database.
-- `api`: Fastify, `tsx watch`. Applies pending migrations, then listens. Not published to the host; health check at `/api/health` through `web` reports the database too (503 when down).
-- `web`: Vite, published on `127.0.0.1`, proxies `/api` to `api`.
-- `tailscale`: official `tailscale/tailscale` sidecar (decisions D4). Joins the tailnet as `nextrole` and serves `https://nextrole.<tailnet>.ts.net` to `web` through the declarative serve config `tailscale_serve` in `compose.yaml` (tailnet only, no Funnel). State in the external `nextrole_tailscale_state` volume. Kernel networking (`/dev/net/tun`, `NET_ADMIN`). Check: `docker compose exec tailscale tailscale serve status`.
+- `deps`: runs `npm install` into the `node_modules` volume, then exits. The node services wait for it, so a changed lockfile is picked up on every `docker compose up`. Waits for `db`, so commands run through it can reach the database.
+- `web-build`: runs `vite build` into `apps/web/dist` (gitignored), then exits. `api` waits for it.
+- `api`: Fastify, `tsx` without a watcher. Applies pending migrations, then listens. Also serves `apps/web/dist` (`apps/api/src/web-files.ts`): `/assets/*` cached a year as `immutable` (Vite hashes those names), everything else `no-cache`, so a new build reaches an installed app on its next open; any other GET outside `/api/` answers `index.html`. Text goes through the compression hook. Not published to the host; health check at `/api/health` reports the database too (503 when down), and compose's health check uses it.
+- `api-dev`: the api under `tsx watch`, profile `dev`. Starts once `api` is healthy, since migrations take no lock and two at once could clash.
+- `web-dev`: Vite, profile `dev`, published on `127.0.0.1:5173`, proxies `/api` to `api-dev`.
+- `tailscale`: official `tailscale/tailscale` sidecar (decisions D4). Joins the tailnet as `nextrole` and serves `https://nextrole.<tailnet>.ts.net` to `api` through the declarative serve config `tailscale_serve` in `compose.yaml` (tailnet only, no Funnel). State in the external `nextrole_tailscale_state` volume. Kernel networking (`/dev/net/tun`, `NET_ADMIN`). Check: `docker compose exec tailscale tailscale serve status`.
 - `browser`: Playwright's official image, on demand only (compose profile `tools`, never started by `up` or `./start`). See "Browser checks".
 - `backup`: `prodrigestivill/postgres-backup-local`, scheduled `pg_dump` of the whole database to `BACKUP_DIR` (default `./backups`, gitignored), with daily, weekly and monthly retention (decisions D7). Runs as uid 1000 so dumps are owned by the host user. Restore steps: README, "Restore". Run a backup now: `docker compose exec backup /backup.sh`.
 
 Ports and hosts are set once, in `compose.yaml`.
 
-Source is bind-mounted; edits in `apps/` hot reload in both services.
+Source is bind-mounted; in dev mode edits in `apps/` hot reload in `web-dev` and `api-dev`. The built app changes only on the next `./start`.
 
 ## Commands
 
@@ -50,13 +57,13 @@ A dependency with an install script is blocked until approved with `npm approve-
 For looking at the running app in a real browser (screenshots, phone sizes, clicking through). Not part of `check`; use it when a change needs eyes.
 
 ```sh
-docker compose run --rm browser npx playwright screenshot --device "Pixel 7" http://web:5173/ .browser/phone.png
+docker compose run --rm browser npx playwright screenshot --device "Pixel 7" http://api:3000/ .browser/phone.png
 docker compose run --rm browser node .browser/<script>.mjs
 ```
 
-Browser checks act on the live app and its real data. Undo only changes the script itself made (one Ctrl+Z per save it made, or the toast's Undo); Ctrl+Z beyond that undoes the user's own changes. The app is at `http://web:5173` from inside `browser`. Put scripts and screenshots in `.browser/` (gitignored); scripts there can `import { chromium, devices } from "playwright"`. Starts `web` if it is not running. The first run pulls a large image.
+Browser checks act on the live app and its real data. Undo only changes the script itself made (one Ctrl+Z per save it made, or the toast's Undo); Ctrl+Z beyond that undoes the user's own changes. The built app is at `http://api:3000` from inside `browser`, the dev server (in dev mode) at `http://web-dev:5173`. Put scripts and screenshots in `.browser/` (gitignored); scripts there can `import { chromium, devices } from "playwright"`. Starts `api` if it is not running, and rebuilds the web app first (`api` depends on `web-build`), so it checks the current source. The first run pulls a large image.
 
-To click through the app yourself, use the Playwright MCP servers in `.mcp.json`: `playwright-phone` (Pixel 7, touch) for phone checks, `playwright` for desktop (resize to 1440x900). Open `http://web:5173`; `127.0.0.1` and `localhost` reach the browser's own container, not the app. They need `web` running (`./start`) and join the `nextrole_default` network. Same real-data and Undo rules as above.
+To click through the app yourself, use the Playwright MCP servers in `.mcp.json`: `playwright-phone` (Pixel 7, touch) for phone checks, `playwright` for desktop (resize to 1440x900). Open `http://api:3000`; `127.0.0.1` and `localhost` reach the browser's own container, not the app. They need `api` running (`./start`) and join the `nextrole_default` network. Same real-data and Undo rules as above.
 
 `scripts/ui-check.mjs` measures layout on every page kind (lists, a record and New page of each type, each Settings and Fields & lists section, a list sheet, a field sheet, a dialog) at 360, 412, 768, 1024 and 1440 wide. It reports controls side by side in a row off one center, and in a `data-action-row` same-kind controls off one height; controls cut by the viewport or a parent; sideways page scroll; a glyph off center in an icon button; the bar's first edge against the first column's; a dialog footer's last button against the body's edge. One line per issue, a count per rule, exit 1 on any. It blocks every api write, so it changes no data. Filter by path part and widths:
 
@@ -79,7 +86,7 @@ Working practice with those tools:
 ```js
 async (page) => {
   page.setDefaultTimeout(5000);
-  await page.goto("http://web:5173/contacts");
+  await page.goto("http://api:3000/contacts");
   await page.locator("main ul > li").first().waitFor();
   return page.evaluate(() => ({ query: location.search, rows: document.querySelectorAll("main ul > li").length }));
 }
@@ -91,7 +98,7 @@ async (page) => {
 - Read the DOM and computed styles first (`getComputedStyle`, `getBoundingClientRect`); take a screenshot only when layout itself is the question. Leave out `filename`: other paths are refused.
 - Two buttons with one accessible name on a screen break locators; keep names unique.
 
-Changing data for a live check goes through the api, which `web` does not publish. Run these from the repo root (undo each change with the last line; pass `{}` on every call that has no body, undo and DELETE included, since the api refuses an empty JSON body):
+Changing data for a live check goes through the api, which is not published to the host. Run these from the repo root (undo each change with the last line; pass `{}` on every call that has no body, undo and DELETE included, since the api refuses an empty JSON body):
 
 ```sh
 api() { docker compose exec -T api node -e 'fetch("http://127.0.0.1:3000"+process.argv[2],{method:process.argv[1],headers:{"content-type":"application/json"},body:process.argv[3]}).then(async r=>console.log(r.status,await r.text()))' "$@"; }
@@ -250,7 +257,7 @@ Every change is undoable (decisions D15, D24). Code: `apps/api/src/journal/`.
 
 ## PWA
 
-- vite-plugin-pwa in `apps/web/vite.config.ts` (decisions D4). The stack runs only the Vite dev server, so the dev service worker is on (`devOptions.enabled`); it writes `apps/web/dev-dist/` (gitignored).
+- vite-plugin-pwa in `apps/web/vite.config.ts` (decisions D4). The build writes `sw.js`, which precaches the page, scripts and styles; `registerType: "autoUpdate"` makes a new build's worker take over on its own. The dev service worker is on too (`devOptions.enabled`), for `web-dev`; it writes `apps/web/dev-dist/` (gitignored).
 - Icons: one source, `apps/web/public/icon.svg`. `pwaAssets` generates every PNG and the manifest icons from it at serve time; never commit PNGs. The glyph stays inside the maskable safe zone (center 80%), so maskable and Apple icons use no extra padding.
 - `apps/web/vite.config.test.ts` boots the dev server and checks manifest and icons as a phone fetches them. It runs in the Vitest `node` project; `src/` tests run in `dom`.
 
@@ -259,7 +266,7 @@ Every change is undoable (decisions D15, D24). Code: `apps/api/src/journal/`.
 Reset the dev database (deletes all data, dev only):
 
 ```sh
-docker compose stop api
+docker compose stop api api-dev
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DROP SCHEMA public, drizzle CASCADE; CREATE SCHEMA public"'
 docker compose start api
 ```
@@ -284,13 +291,13 @@ docker compose run --rm deps npm run db:generate -w @nextrole/api
 
 Every foreign key column gets an index (`foreignKeyIndexes`, `apps/api/src/db/columns.ts`); `apps/api/src/db/schema.test.ts` fails otherwise. The same test fails while the schema differs from the newest snapshot in `apps/api/drizzle/meta/`, that is, while `db:generate` has something to write.
 
-Commit the generated files. `api` watches `apps/api/drizzle/` and applies them on reload.
+Commit the generated files. `api-dev` watches `apps/api/drizzle/` and applies them on reload; `api` applies them on its next start (`./start`).
 
-Never hand-edit a generated migration: the running `api` applies it the moment `db:generate` writes it, so a later edit never runs on the dev database. Seed data goes in its own `--custom` migration, generated while `api` is stopped.
+Never hand-edit a generated migration: a running `api-dev` applies it the moment `db:generate` writes it, so a later edit never runs on the dev database. Seed data goes in its own `--custom` migration, generated while `api-dev` is stopped.
 
 The undo journal keeps rows as JSON keyed by column name (`change_rows` `before` and `after`). A migration that renames, retypes or replaces a journaled column rewrites those too, or undoing a change made before it is refused or restores the wrong value: `0051_application_role_undo_journal.sql`. Test it with `migratedBefore` (`apps/api/src/db/test-database.ts`), whose `config` opens the app on the migrated database.
 
-A table or column rename makes `db:generate` ask "create or rename?" in an interactive prompt. Instead, write the `RENAME` statements in a `--custom` migration (with `api` stopped), make its snapshot the previous one with the new names (keep the generated `id` and `prevId`), then run `db:generate`: it must say "No schema changes". Example: `0012_organization_types_to_kinds.sql`, which also renames the undo journal's table names and keys.
+A table or column rename makes `db:generate` ask "create or rename?" in an interactive prompt. Instead, write the `RENAME` statements in a `--custom` migration (with `api-dev` stopped), make its snapshot the previous one with the new names (keep the generated `id` and `prevId`), then run `db:generate`: it must say "No schema changes". Example: `0012_organization_types_to_kinds.sql`, which also renames the undo journal's table names and keys.
 
 ## Speed checks
 
@@ -322,7 +329,7 @@ scripts/perf/perf.sh stop
 - Api answers of 1 KiB or more go compressed (`apps/api/src/compress.ts`): brotli, else gzip, as the request's `Accept-Encoding` allows, with `Vary: Accept-Encoding`. Smaller answers, HEAD, an answer already encoded and a stream go plain. `wget` and `curl` send no `Accept-Encoding`, so they get plain JSON; to see the bytes on the wire send it yourself (`wget -S -O /dev/null --header="Accept-Encoding: br" <url>`, read `content-length`).
 - The api refuses a write whose `Sec-Fetch-Site` names another site, or, from a browser that sends no fetch metadata, whose `Origin` is not the request's host (403). It takes JSON bodies only (415 otherwise; `apps/api/src/security.ts`). A script that calls it sends JSON and neither header, as the seed does.
 - Keep the dev proxy in object form (`apiProxy`, `apps/web/vite.config.ts`): Vite's string shorthand rewrites `Host`, and the api's Origin check needs the browser's.
-- `apps/web/vite.config.ts` skips dev server settings in Vitest's `test` mode, so tests run without the dev server env vars.
+- `apps/web/vite.config.ts` skips dev server settings in Vitest's `test` mode and in a build, so tests and `web-build` run without the dev server env vars.
 - `apps/web/tsconfig.json` is solution style (`files: []`), so `tsc -p .` there checks nothing. Use `npm run typecheck` (`tsc -b`) or `tsc -p tsconfig.app.json --noEmit`.
 - Web tests have no jest-dom: `toBeInTheDocument` and friends do not exist. Use `toBeTruthy()` and `toBeNull()`.
 - PostgreSQL 18+ images keep data under `/var/lib/postgresql`, not `/var/lib/postgresql/data`; the volume mounts the former.
@@ -330,7 +337,9 @@ scripts/perf/perf.sh stop
 - Backups must cover every schema, not only `public`: Drizzle's migration journal lives in the `drizzle` schema. Without it, `api` reruns all migrations on a restored database and fails.
 - A missing bind-mounted `BACKUP_DIR` is created root-owned by Docker, and `backup` exits on start ("insufficient permissions"). `backups/.gitkeep` keeps the default one in the repo.
 - Tailscale login links expire after about a minute: the image's boot step gives `tailscale up` 60 seconds, then the container restarts with a new link. `./start` prints each new one.
-- `tailscale serve` keeps the browser's `Host` header, so Vite answers 403 "Blocked request" unless the host is allowed. `ALLOWED_HOSTS` on `web` in `compose.yaml` (comma separated) sets Vite's `allowedHosts`: the tailnet suffix, and `web` for the `browser` service.
+- Vite answers 403 "Blocked request" to a `Host` it does not allow. `ALLOWED_HOSTS` on `web-dev` in `compose.yaml` (comma separated) sets Vite's `allowedHosts`: `web-dev` for the `browser` service (localhost is always allowed).
+- Compose does not recreate `tailscale` when only the serve config's content changes. After editing it: `docker compose up -d --no-deps --force-recreate tailscale` (the state volume keeps the login).
+- Over plain http (`http://api:3000` in the `browser` service) Chrome logs that it ignored the `Cross-Origin-Opener-Policy` header. That is expected; over the tailnet's HTTPS it applies. The CSP leaves out `upgrade-insecure-requests` (`security.ts`), which would send the page's scripts to `https://api:3000` there.
 - The `playwright` version in root `package.json` must equal the `browser` image tag in `compose.yaml`; the image ships browsers for that version only. Bump both together.
 - `browser` runs as uid 1000 so screenshots are owned by the host user; the image's own `pwuser` is uid 1001 and cannot write to the repo.
 - jsdom has no `matchMedia`, `scrollTo`, `scrollIntoView`, pointer capture or `ResizeObserver`; `apps/web/src/test-setup.ts` stubs them for the sidebar, router, Radix Select and cmdk. Its `matchMedia` answers width queries (`(width < 48rem)`) from `window.innerWidth`, so a test sets the width by assigning it before rendering.
@@ -338,10 +347,10 @@ scripts/perf/perf.sh stop
 - dnd-kit cannot be driven in jsdom (every rect is zero); drag is checked in a browser script. Wait about 200 ms between key presses there, or the keyboard drag never drops.
 - The image's default iptables backend fails on nftables hosts ("can't initialize iptables table `filter'" in `tailscale status`). `TS_DEBUG_FIREWALL_MODE=auto` makes Tailscale detect the host's backend; this is the fix, not a workaround.
 - The service worker answers navigations with `index.html`. `navigateFallbackDenylist` keeps `/api/` out of it; a new non-SPA path prefix needs adding there too.
-- A package installed while `web` runs leaves Vite's prebundled deps stale: the page loads blank with 504 "Outdated Optimize Dep" in the console. `docker compose restart web` fixes it.
-- The dev service worker precaches only `index.html`, with a new revision on each `web` start. Edits in `src/` load as usual; an `index.html` edit shows only after `docker compose restart web` and one reload.
+- A package installed while `web-dev` runs leaves Vite's prebundled deps stale: the page loads blank with 504 "Outdated Optimize Dep" in the console. `docker compose restart web-dev` fixes it.
+- The dev service worker precaches only `index.html`, with a new revision on each `web-dev` start. Edits in `src/` load as usual; an `index.html` edit shows only after `docker compose restart web-dev` and one reload.
 - In dev, vite-plugin-pwa skips the head links from `pwaAssets` (theme-color meta, apple-touch-icon). Android install needs only the manifest; browsers still find `/favicon.ico`.
-- Service workers need a secure context, and `http://web:5173` is not one. A browser check of the SW needs `chromium.launchPersistentContext(dir, { channel: "chromium", args: ["--unsafely-treat-insecure-origin-as-secure=http://web:5173"] })`; plain `launch` ignores the flag.
+- Service workers need a secure context, and `http://api:3000` is not one. A browser check of the SW needs `chromium.launchPersistentContext(dir, { channel: "chromium", args: ["--unsafely-treat-insecure-origin-as-secure=http://api:3000"] })`; plain `launch` ignores the flag.
 - Drizzle prints a column bare (no table name) when it sits directly in a `sql` select field of a one-table select, so a correlated subquery binds by name luck. Write table-qualified identifiers (`qualified`, `apps/api/src/entities/table.ts`).
 - A popover menu opens with a zoom from 95%, so an item measured in its first frames reads about 5% short (42 for 44 px). Measure after the animation.
 - Postgres journals a cascade's parent row before the rows its foreign keys delete or null (the RI trigger's writes fire after the outer statement's triggers). Undo therefore orders by foreign key rank, not journal order (`revert` in `apps/api/src/journal/journal.ts`). A foreign key cycle between tables throws at startup; a self-referencing table restores in journal order.

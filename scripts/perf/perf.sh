@@ -65,10 +65,10 @@ case "${1:-}" in
     as_node="chown node:node dev-dist node_modules/.vite && exec su node -s /bin/sh -c"
     if [ "$mode" = prod ]; then
       # shellcheck disable=SC2086
-      docker compose run $common web sh -c "$as_node 'npx vite build --outDir /tmp/dist >/tmp/build.log 2>&1 && npx vite preview --outDir /tmp/dist --port 5174 --strictPort'" >/dev/null
+      docker compose run $common web-dev sh -c "$as_node 'npx vite build --outDir /tmp/dist >/tmp/build.log 2>&1 && npx vite preview --outDir /tmp/dist --port 5174 --strictPort'" >/dev/null
     else
       # shellcheck disable=SC2086
-      docker compose run $common web sh -c "$as_node 'npx vite'" >/dev/null
+      docker compose run $common web-dev sh -c "$as_node 'npx vite'" >/dev/null
     fi
     wait_for "$web" http://127.0.0.1:5174/
     echo "perf instance up: $mode on perf_$size, http://$web:5174 from the browser service"
@@ -91,7 +91,7 @@ case "${1:-}" in
   bundle)
     out=$(abs "$2")
     # shellcheck disable=SC2046
-    flock "$lock" docker compose run --rm --no-deps $(out_mount "$out") -w /app/apps/web web \
+    flock "$lock" docker compose run --rm --no-deps $(out_mount "$out") -w /app/apps/web web-dev \
       sh -c "npx vite build --outDir /tmp/dist >/tmp/build.log 2>&1 && npx vite build --sourcemap --outDir /tmp/dist-map >>/tmp/build.log 2>&1 || { cat /tmp/build.log; exit 1; }; node /app/scripts/perf/bundle.mjs /tmp/dist '$out' /tmp/dist-map"
     ;;
   report)
