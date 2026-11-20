@@ -13,6 +13,7 @@ cd "$(dirname "$0")/../.."
 api=nextrole-perf-api
 web=nextrole-perf-web
 lock=/tmp/nextrole-perf/measure.lock
+mkdir -p "$(dirname "$lock")"
 
 out_mount() {
   dir=$(cd "$(dirname "$1")" && pwd)
