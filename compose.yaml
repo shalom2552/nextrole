@@ -34,8 +34,10 @@ services:
       db:
         condition: service_healthy
 
+  # Only ./start runs it: a build started by anything else would replace the files the live app serves.
   web-build:
     <<: *node
+    profiles: [build]
     command: npm run build -w @nextrole/web
     depends_on:
       deps:
@@ -55,8 +57,6 @@ services:
       retries: 30
     depends_on:
       deps:
-        condition: service_completed_successfully
-      web-build:
         condition: service_completed_successfully
       db:
         condition: service_healthy
