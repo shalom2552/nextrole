@@ -29,8 +29,7 @@ wait_for() {
   done
 }
 
-# Waits (up to 15 minutes) for the 1-minute load average to drop under PERF_MAX_LOAD (default 3), so a measure does
-# not start while other work loads the machine; goes ahead anyway after that, and the load stays in the result.
+# Waits up to 15 minutes for the 1-minute load under PERF_MAX_LOAD (default 3), then goes ahead.
 max_load=${PERF_MAX_LOAD:-3}
 wait_idle() {
   i=0
@@ -54,13 +53,11 @@ case "${1:-}" in
     mode=${3:-dev}
     stop
     docker compose run --rm --no-deps deps node scripts/perf/db.mjs reset "$size"
-    # The api as `npm run dev` runs it, minus the file watcher, plus the statement counter. No --use-aliases: the dev
-    # web keeps reaching the dev api by the name `api`.
+    # No --use-aliases: the dev web keeps reaching the dev api by the name `api`.
     docker compose run -d --rm --no-deps --name "$api" -e PGDATABASE="perf_$size" api \
       node --import /app/scripts/perf/sql-count.mjs --import tsx apps/api/src/server.ts >/dev/null
     wait_for "$api" http://127.0.0.1:3000/api/health
-    # Own dev-dist and dependency cache (fresh volumes, handed to the node user), so the dev web's files are never
-    # rewritten.
+    # Own dev-dist and dependency cache, so the dev web's files are never rewritten.
     common="-d --rm --no-deps --name $web -u root -e PORT=5174 -e API_PROXY_TARGET=http://$api:3000 -e ALLOWED_HOSTS=$web -v /app/apps/web/dev-dist -v /app/apps/web/node_modules/.vite -w /app/apps/web"
     as_node="chown node:node dev-dist node_modules/.vite && exec su node -s /bin/sh -c"
     if [ "$mode" = prod ]; then

@@ -152,8 +152,7 @@ test("a record deleted since is skipped, and a set where every record is gone wr
   expect(none.json()).toEqual({ data: [], change: null });
 });
 
-// 500 records x 33 mentions x 4 values per row is past Postgres's 65,535 parameters in one statement. Its undo works
-// but takes most of a minute (the journal trigger looks up each row among the change's 16,500), so it is left out.
+// 500 records x 33 mentions x 4 values passes 65,535 parameters; its undo takes most of a minute, so it is left out.
 test("a set on the most records whose notes name many records writes them all", async () => {
   const [targets, records] = await withoutJournal(testApp.database.db, async (tx) => [
     await tx

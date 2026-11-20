@@ -1,7 +1,3 @@
-// Web measure on the perf instance: every screen cold and warm, then the main flows, under the phone profile (412x915,
-// CPU 6x slower, Slow 4G: 150 ms round trip, 1.6 Mbps down, 750 kbps up), median of 5. "desktop" as the third
-// argument runs the screens at 1440x900 without throttling, for sanity only.
-// Run: scripts/perf/perf.sh web <s|l> <out.json> [screens | flows | flows:<name part> | /<path part> | desktop]
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,17 +5,13 @@ import { chromium, devices } from "playwright";
 
 const [size, out, only = ""] = process.argv.slice(2);
 const BASE = "http://nextrole-perf-web:5174";
-// Fewer runs (PERF_RUNS) only where a size makes 5 too slow; the report says how many each median took.
 const RUNS = Number(process.env.PERF_RUNS || 5);
 const desktop = only === "desktop";
 const profile = desktop
   ? { viewport: { width: 1440, height: 900 } }
   : { viewport: { width: 412, height: 915 }, deviceScaleFactor: devices["Pixel 7"].deviceScaleFactor, isMobile: true, hasTouch: true, userAgent: devices["Pixel 7"].userAgent };
-// PERF_THROTTLE=0 keeps the phone layout (flows need it) without throttling, for request counts only.
 const throttling = desktop || process.env.PERF_THROTTLE === "0" ? null : { cpu: 6, latency: 150, down: (1.6 * 1e6) / 8, up: (750 * 1e3) / 8 };
 
-// Runs in every page before its own scripts. A screen is ready when its real content is on screen: rows, a record with
-// its details, a config page, and no skeleton or busy control left anywhere in it.
 function instrument() {
   const perf = { longtasks: [], events: [], fetches: [], readyAt: null, flow: null };
   window.__perf = perf;
@@ -48,8 +40,7 @@ function instrument() {
   const check = () => {
     if (perf.readyAt === null && perf.ready()) {
       perf.readyAt = -1;
-      // The DOM is counted in the ready frame: a dev page can reload itself after ready (new dependencies optimized, a
-      // service worker update), and a later count read the next document's shell (76 elements on full lists).
+      // Count the DOM in the ready frame: a dev page can reload after ready and a later count reads the next shell.
       requestAnimationFrame(() => {
         perf.readyAt = performance.now();
         perf.readyDom = document.getElementsByTagName("*").length;
@@ -79,8 +70,7 @@ function instrument() {
       setTimeout(check);
     }
   };
-  // A flow: `done` (source of a function) says when the flow's result is on screen. The clock starts at the first
-  // input event after arming (its hardware timestamp), so the click's own handling counts.
+  // The clock starts at the first input event after arming, so the click's own handling counts.
   perf.arm = (doneSource, watch) => {
     const flow = { t0: null, doneAt: null, pending: false, lastMutation: null, watch, fetchFrom: perf.fetches.length };
     flow.done = new Function("flow", "perf", `return (${doneSource})(flow, perf)`).bind(null, flow, perf);
@@ -98,9 +88,7 @@ function instrument() {
   }
 }
 
-// Other work on the host (tests, another browser) slows a CPU-throttled page several times over. Each sample waits for
-// the 1-minute load average to fall under PERF_MAX_LOAD (default 4; this run itself adds about 1.5), for up to 20
-// minutes; a sample taken anyway is counted in samplesTakenUnderLoad.
+// Other work on the host slows a CPU-throttled page several times over, so each sample waits for low load.
 const maxLoad = Number(process.env.PERF_MAX_LOAD || 4);
 let loadedSamples = 0;
 async function quiet() {
@@ -138,8 +126,6 @@ async function open() {
   return { context, page, net, close };
 }
 
-// Requests and bytes over the wire as Chrome's network stack sees them, through CDP, with the throttling on the same
-// session.
 async function watchNetwork(context, page) {
   const cdp = await context.newCDPSession(page);
   await cdp.send("Network.enable");
@@ -198,7 +184,6 @@ async function watchNetwork(context, page) {
   return net;
 }
 
-// A screen that never gets ready fails its sample after this long (PERF_READY_MS, default 3 minutes).
 const readyLimit = Number(process.env.PERF_READY_MS || 180000);
 
 async function loadScreen(session, path) {
@@ -216,7 +201,6 @@ async function loadScreen(session, path) {
       longTaskMs: before.reduce((t, x) => t + x.duration, 0),
       blockingMs: before.reduce((t, x) => t + Math.max(0, x.duration - 50), 0),
       domNodes: p.readyDom,
-      // When each api read started and ended, so chains (a read that waits for another) show.
       apiTimeline: p.fetches.filter((f) => f.url.includes("/api/")).map((f) => `${Math.round(f.start)}-${Math.round(f.end ?? -1)} ${f.method} ${f.url.replace(location.origin, "")}`),
     };
   }, origin);
@@ -250,7 +234,6 @@ async function screens() {
   const contact = (await getJson("/api/entities/contacts"))[0];
   const listId = (await getJson("/api/option-lists"))[0]?.id;
   const field = (await getJson("/api/custom-fields"))[0];
-  // Settings and Fields & lists sections from the source of their nav, as ui-check reads them from the rail.
   const settingsSections = [...readFileSync("/app/apps/web/src/settings/layout.ts", "utf8").matchAll(/id: "([a-z-]+)"/g)].map((m) => `/settings/${m[1]}`);
   const fieldsSections = ["/fields/organizations", "/fields/contacts", "/fields/applications", "/fields/stages", "/fields/lists", "/fields/colors", "/fields/built-in"];
   return [
@@ -278,7 +261,6 @@ const load = () => readFileSync("/proc/loadavg", "utf8").trim();
 results.loadAtStart = load();
 const mode = (await (await fetch(`${BASE}/`)).text()).includes("/@vite/client") ? "dev" : "prod";
 results.build = mode;
-// Several filters may be given comma-separated: "flows:<name part>" picks flows, any other a screen ("=<label>" exactly).
 const filters = only.split(",");
 const flowFilters = filters.filter((f) => f.startsWith("flows")).map((f) => f.replace(/^flows:?/, ""));
 const screenFilters = filters.filter((f) => !f.startsWith("flows"));
@@ -288,9 +270,7 @@ const matches = (label, list) => list.some((f) => ["", "desktop", "screens"].inc
 const want = (label) => only === "" || matches(label, flowFilters);
 const wantScreen = (label) => only === "" || matches(label, screenFilters);
 
-// Cold loads (a fresh profile each) for every screen on a production build. On the dev server every screen loads the
-// same module graph (no route is split off), about 2 minutes each under the profile, so dev cold loads cover the
-// startup screen, a list and a record only.
+// Dev loads one module graph for every screen (~2 minutes each), so dev cold loads cover only three screens.
 const coldInDev = ["/ (startup, Dashboard)", "/applications", "/applications/:id"];
 if (screensWanted) {
   const all = (await screens()).filter((screen) => wantScreen(screen.label ?? screen.path));
@@ -313,8 +293,6 @@ if (screensWanted) {
     }
     cold.set(label, summarize(samples));
   }
-  // Warm: one profile that has opened the app before (service worker ready, HTTP cache filled), each screen loaded
-  // RUNS times as the app reopened on it.
   const session = await open();
   await loadScreen(session, "/");
   await session.page.evaluate(() => Promise.race([navigator.serviceWorker?.ready, new Promise((r) => setTimeout(r, 15000))]));
@@ -341,8 +319,6 @@ if (screensWanted) {
   await session.close();
 }
 
-// One flow: `setup` runs unmeasured before each run; `act` does the input; `done` says when its result is on screen.
-// `watch` (a selector) makes `done` able to wait for the DOM under it to settle: flow.lastMutation is its last change.
 const readyAt = (path) => `(flow) => location.pathname ${path instanceof RegExp ? `.match(${path})` : `=== ${JSON.stringify(path)}`} && window.__perf.ready()`;
 const answered = (method, pathPart) =>
   `(flow, perf) => perf.fetches.slice(flow.fetchFrom).some((f) => f.method === ${JSON.stringify(method)} && f.url.includes(${JSON.stringify(pathPart)}) && f.end !== null)`;
@@ -404,7 +380,6 @@ if (flowsWanted) {
   const session = await open();
   const { page } = session;
   const tap = (locator) => locator.click();
-  // Warm the instance: service worker in, caches filled, as a user who has the app open daily.
   await goto(session, "/applications");
   await page.evaluate(() => Promise.race([navigator.serviceWorker?.ready, new Promise((r) => setTimeout(r, 15000))]));
   const contactId = (await getJson("/api/entities/contacts"))[0].id;

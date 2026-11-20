@@ -1,6 +1,3 @@
-// Builds the perf seed database perf_<size>_seed through the app's own routes (in process, app.inject), so every
-// record, Stage history entry, link, mention and journal row has the shape real use gives it. Same values every run.
-// Run: docker compose run --rm --no-deps deps npx tsx scripts/perf/seed.mjs <s|l>
 import { appParts, buildApp } from "../../apps/api/src/app.ts";
 import { createDatabase } from "../../apps/api/src/db/database.ts";
 import { config, recreate, seedName, sizeArg, withClient } from "./db.mjs";
@@ -10,7 +7,6 @@ const scale = size === "s" ? 1 : 10;
 const counts = { organizations: 100 * scale, contacts: 200 * scale, applications: 300 * scale };
 const name = seedName(size);
 
-// mulberry32: a fixed sequence, so every seed of a size holds the same values.
 let state = 0x9e3779b9;
 const random = () => {
   state = (state + 0x6d2b79f5) | 0;
@@ -27,7 +23,6 @@ const some = (list, min, max) => {
   while (picked.size < Math.min(n, list.length)) picked.add(one(list));
   return [...picked];
 };
-// Skewed toward the start: a few Organizations get many Applications, as in a real search.
 const skewed = (list, power = 2) => list[Math.floor(list.length * random() ** power)];
 
 let clock = new Date("2026-04-01T09:00:00Z");
@@ -79,7 +74,6 @@ const sentence = () => {
 const paragraph = (content) => ({ type: "paragraph", content });
 const text = (value) => ({ type: "text", text: value });
 const mention = (type, record) => ({ type: "mention", attrs: { type, id: record.id, label: record.name } });
-// Notes with one to four paragraphs; some name other records, which writes mention rows.
 function note(mentionable) {
   return {
     type: "doc",
@@ -216,7 +210,7 @@ for (let i = 0; i < counts.contacts; i++) {
   }
 }
 
-// Key contacts need the contacts first; set on a fifth of Organizations, as an edit later on.
+// Key contacts need the contacts first.
 for (const record of orgs) {
   if (!chance(0.2)) continue;
   clock = new Date(Date.parse("2026-05-20T09:00:00Z") + int(0, 30) * day);
@@ -303,7 +297,7 @@ const views = [
 for (const [entityType, viewName, viewState] of views) await written("POST", "/api/views", { entityType, name: viewName, state: viewState });
 
 await app.close();
-// A database in use has been analyzed by autovacuum; a fresh one has not, and the planner would guess.
+// A fresh database is unanalyzed, unlike one in use, and the planner would guess.
 await withClient(name, (client) => client.query("VACUUM ANALYZE"));
 const summary = await withClient(name, async (client) => {
   const count = async (table) => Number((await client.query(`SELECT count(*) FROM ${table}`)).rows[0].count);

@@ -111,8 +111,7 @@ test("in a setting row, the field's nudge for a direct checkbox or radio does no
     </SettingRow>,
   );
 
-  // A generated Field shipped `[&>[role=checkbox],[role=radio]]:mt-px`, whose second part is any radio inside it. The
-  // nudge is gone since, as no field has a checkbox or radio child.
+  // A generated Field once nudged any radio inside it (`[role=radio]`); that class must stay out.
   const field = screen.getByRole("radiogroup").closest('[data-slot="field"]');
   expect(field?.className).not.toMatch(/role=radio/);
 });

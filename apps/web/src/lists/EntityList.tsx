@@ -86,7 +86,6 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   );
   const definitionOf = useListDefinitionOf();
   const listContext = data?.context;
-  // The rows show only once every option list is in, so a cell's options are never loading or failed.
   const optionSource = useMemo(
     () =>
       listContext &&
@@ -118,8 +117,6 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
   const selection = useSelection(waiting ? undefined : shown, list.current);
   const identify = useRecordIdentity();
-  // `identify` is new each render and rows are memoized on `name`, so `name` follows what `identify` reads instead: the
-  // subtitle's option list, one of the list's own, which come and change with `listContext`.
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on what `identify` reads, not on it.
   const name = useMemo(
     () => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""),

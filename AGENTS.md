@@ -12,7 +12,7 @@ The user is not a web designer or developer, and often names a solution when the
 ## Code
 
 - Strict YAGNI: build only what was asked. No unasked features or boilerplate.
-- Comments say why, only when the code can't: a trap, an ordering constraint, a workaround, a lint-ignore reason. Never what a function, prop or variable does. (user)
+- No comments, unless the code can't say why: one short line. Never what the code does. (user)
 
 ## Writing
 

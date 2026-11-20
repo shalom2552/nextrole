@@ -1,12 +1,11 @@
 import { getTableColumns } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 
-// Postgres refuses a statement with more than 65,535 parameters: the Bind message counts them in 16 bits. The rest of
-// a statement (a scope, the values an update sets) gets the reserve.
+// Postgres refuses more than 65,535 parameters in a statement; the reserve is for the rest of the statement.
 const maxParameters = 65_535;
 const reserve = 1_000;
 
-// Slices keep the items' order, so rows sorted for locking still lock in that order across statements.
+// Slices keep item order, so rows sorted for locking still lock in that order.
 export async function inBatches<T, R = never>(
   items: readonly T[],
   parametersEach: number,
@@ -22,5 +21,4 @@ export async function inBatches<T, R = never>(
   return results;
 }
 
-// At most one parameter per column for each row an insert writes.
 export const rowParameters = (table: PgTable) => Object.keys(getTableColumns(table)).length;

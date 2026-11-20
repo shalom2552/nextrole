@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 // Below this a compressed body saves less than the header it costs.
 const minBytes = 1024;
 
-// Fonts and raster images are compressed formats already: another pass costs time and saves nothing.
+// Fonts and raster images are already compressed: another pass saves nothing.
 const compressedTypes = /^(font\/|image\/(?!svg))/;
 
 const brotli = promisify(brotliCompress);
@@ -28,8 +28,7 @@ function chosen(header: string | undefined): Encoding | undefined {
   return preferred.find((encoding) => accepted.has(encoding));
 }
 
-// HEAD answers carry no body, so they are left alone. An encoder that fails sends the body plain: headers naming an
-// encoding the body does not have would make the browser drop the answer.
+// A failed encoder sends the body plain: a content-encoding the body lacks makes the browser drop the answer.
 async function compressBody(request: FastifyRequest, reply: FastifyReply, payload: unknown) {
   if (request.method === "HEAD" || (typeof payload !== "string" && !Buffer.isBuffer(payload))) return payload;
   const body = typeof payload === "string" ? Buffer.from(payload) : payload;
@@ -50,7 +49,6 @@ async function compressBody(request: FastifyRequest, reply: FastifyReply, payloa
   return encoded;
 }
 
-// Lists run to megabytes of JSON, which a phone on a slow connection pays for in seconds.
 export function compress(app: FastifyInstance) {
   app.addHook("onSend", compressBody);
 }

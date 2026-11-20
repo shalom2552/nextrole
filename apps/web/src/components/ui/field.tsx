@@ -49,8 +49,7 @@ function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-// Edited after generation: no nudge for a checkbox or radio as a field's child, which no field has. In Chrome a
-// `:has()` before `[role=...]` restyles every element with a role whenever the page changes (`index.css`, stacked row).
+// Edited after generation: no checkbox or radio nudge; in Chrome `:has()` before `[role=...]` is slow (`index.css`).
 const fieldVariants = cva(
   "group/field flex w-full gap-2 data-[invalid=true]:text-destructive",
   {

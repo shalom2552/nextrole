@@ -1,5 +1,3 @@
-// Sizes of a production build: every file raw and gzip, what index.html loads up front, and what the service worker
-// precaches. Run by perf.sh bundle after `vite build --outDir <dist>`.
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -29,8 +27,6 @@ const sw = readFileSync(join(dist, "sw.js"), "utf8");
 const precached = [...sw.matchAll(/url:"([^"]+)"/g)].map((m) => m[1].replace(/^\//, ""));
 const precache = precached.map((file) => byFile.get(file) ?? { file, raw: 0, gzip: 0 });
 
-// Which packages the largest chunk's bytes come from, read from its source map (a second build made with --sourcemap
-// into <dist>-map): each generated segment is counted against the source it maps to, up to the next segment.
 function breakdown(mapDir) {
   let map;
   let name;

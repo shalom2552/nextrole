@@ -79,11 +79,10 @@ export function createStageHistoryStore({ now, settings }: StoreContext): StageH
   }
 
   // A change soon after the last one corrects it: the last entry takes the new Stage and keeps its time, so the window
-  // does not slide; or goes, when the change returns to the Stage before it. Several Applications at once lock all
-  // their entries in id order, then write.
+  // does not slide; or goes, when the change returns to the Stage before it.
   async function follow(tx: JournalTx, records: readonly EntityRecord[]) {
     const ids = records.map((record) => record.id);
-    // Not in batches: their entries lock in id order across all of them, and a write names at most `bulkLimit` records.
+    // Not in batches: the entries must lock in id order across all records.
     await tx.select({ id: history.id }).from(history).where(inArray(history.applicationId, ids)).orderBy(asc(history.id)).for("update");
     const byApplication = new Map<string, Row[]>();
     for (const row of await inBatches(ids, 1, (batch) =>

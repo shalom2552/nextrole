@@ -16,8 +16,7 @@ const contentTypes: Readonly<Record<string, string>> = {
   ".woff": "font/woff",
 };
 
-// Vite names every file under assets/ by its content's hash, so a file there never changes. The rest (the page, the
-// service worker, the manifest) must be asked for again each time, or a new build does not reach an installed app.
+// Files under assets/ are named by content hash. The rest must be revalidated, or a new build never reaches an installed app.
 const hashed = "public, max-age=31536000, immutable";
 const fresh = "no-cache";
 
@@ -37,9 +36,8 @@ async function send(reply: FastifyReply, path: string, cacheControl: string) {
     .send(body);
 }
 
-// The built web app, from the same origin as the api. Any other path answers the page, since the router runs in the
-// browser; a missing file under assets/ is a 404, so an old page asking for a chunk a rebuild removed fails as a script
-// load, not with the page as JavaScript. Files are read whole so the compression hook can take them.
+// A missing file under assets/ is a 404, not the page, or an old page would load index.html as a script chunk.
+// Files are read whole so the compression hook can take them.
 export function serveWebFiles(app: FastifyInstance, dir: string) {
   const root = resolve(dir);
   const page = resolve(root, "index.html");

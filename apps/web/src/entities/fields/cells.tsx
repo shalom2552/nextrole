@@ -81,15 +81,13 @@ export function ContactCell({ field, value, plain }: FieldCellProps<"email" | "p
   );
 }
 
-// What an option cell needs of its list: its definition, its options and their colors.
 export interface OptionSource {
   definition: OptionListDefinition;
   options: Omit<LoadingQuery<readonly Option[]>, "refetch">;
   hexOf: (color: string) => string | undefined;
 }
 
-// A list hands its cells their option lists from its own reads. Three queries per cell were thousands of observers on
-// a long list, each refetching as its row mounted after the first answer.
+// A list hands its cells their option lists: a query per cell meant thousands of observers on a long list.
 export const OptionSources = createContext<((list: OptionListRef) => OptionSource) | null>(null);
 
 function useOwnOptionSource(list: OptionListRef): OptionSource {

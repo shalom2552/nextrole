@@ -29,9 +29,7 @@ export interface Journal {
 
 const retentionHours = 24;
 
-// The journal trigger looks each row an undo writes up among all its change's rows, so a statement's time grows with
-// its rows times the change's size. Keeping that product bounded keeps every statement well inside the statement
-// timeout, however large the change.
+// The trigger looks each written row up among the change's rows: bounding rows x change size stays under the timeout.
 const rowLookupsPerWrite = 1_000_000;
 const rowsPerWrite = (changeRows: number) => Math.max(1, Math.min(1_000, Math.floor(rowLookupsPerWrite / changeRows)));
 
@@ -144,8 +142,7 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
   const values = (ids: readonly string[]) => sql.join(ids.map((id) => sql`${id}`), sql`, `);
   const statesById = (rows: readonly RowChange[], side: Side) => JSON.stringify(Object.fromEntries(rows.map((row) => [row.rowId, row[side]])));
 
-  // Whether the rows are all still in their `side` state. Locks the ones it checks, in id order, so no write can land
-  // between this check and the write.
+  // Locks the rows it checks, in id order, so no write can land between this check and the write.
   async function areStill(tx: JournalTx, tableName: string, rows: readonly RowChange[], side: Side): Promise<boolean> {
     const { name } = tableOf(tableName);
     const gone = rows.filter((row) => row[side] === null);
@@ -171,7 +168,7 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
   // never holds a later lock while it waits on an earlier one: a deadlock (503) with the write holding it. What they
   // point at is held with a key share: a foreign key target, or a record a relation value names (no foreign key holds
   // those, so a delete could land meanwhile and the undo would put back a value naming a record that is gone). A row
-  // gone, or changed since, refuses the undo. Locks next to each other in that order on one table go as one statement.
+  // gone, or changed since, refuses the undo.
   async function lockRows(tx: JournalTx, net: readonly RowChange[], to: Side) {
     const own = new Set(net.map((row) => `${row.tableName}:${row.rowId}`));
     const held = new Map<string, { tableName: string; column: string; id: string }>();
@@ -226,7 +223,6 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     }
   }
 
-  // Each table's rows stay in journal order: a table with a unique index updates them in that order.
   function byTable(rows: readonly RowChange[]): RowChange[][] {
     const groups = new Map<string, RowChange[]>();
     for (const row of rows) {
@@ -237,7 +233,6 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     return [...groups.values()];
   }
 
-  // Groups of one foreign key rank, in rank order, each split by table: tables of one rank do not reference each other.
   function byRankAndTable(rows: readonly RowChange[], descending: boolean): RowChange[][] {
     const ranked = new Map<number, RowChange[]>();
     for (const row of rows) {
@@ -248,10 +243,9 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     return [...ranked.keys()].toSorted((a, b) => (descending ? b - a : a - b)).flatMap((rank) => byTable(ranked.get(rank) ?? []));
   }
 
-  // Writes each row to its `to` state, one statement per table and foreign key rank. Inserts parents before children
-  // and deletes children before parents, so every foreign key holds after each statement whatever order Postgres
-  // journaled a cascade in. A table with a unique index updates row by row in journal order: one statement checks
-  // uniqueness in the order it scans, so a swap of names could pass or fail differently.
+  // Writes each row to its `to` state. Inserts parents before children and deletes children before parents, so every
+  // foreign key holds after each statement whatever order Postgres journaled a cascade in.
+  // A table with a unique index updates row by row in journal order: one statement checks uniqueness in scan order.
   async function writeRows(tx: JournalTx, net: readonly RowChange[], to: Side) {
     const from = opposite[to];
     const inserted = net.filter((row) => row[to] !== null && row[from] === null);

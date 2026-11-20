@@ -26,7 +26,7 @@ export function createMentionStore(entities: readonly EntityStore[], relations: 
       for (const store of entities) {
         const { type } = store;
         const ids = [...new Set(rows.filter((row) => row.type === type.slug).map((row) => row.id))];
-        // A title and subtitle come from built-in fields only, so no custom value is read.
+        // Title and subtitle use built-in fields only, so no custom values are read.
         const records = await store.getMany(db, ids, []);
         const subtitleOf = await subtitles.of(db, store.type, records);
         for (const record of records) {

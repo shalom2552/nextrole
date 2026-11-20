@@ -59,8 +59,7 @@ export const useEntityReadSincePageOpened = (type: EntityType, id: string) => us
 // each field's filled count, so they refetch too.
 export const entityWrites = [entitiesKey, customFieldsKey];
 
-// A custom field's filled count changes only with its values, and an update naming none writes no custom value. Read
-// from the registry: a resolved type lists the custom fields among its own.
+// Filled counts move only with custom values; read built-ins from the registry, a resolved type adds custom ones.
 const updateWrites = (type: EntityType) => {
   const builtIn = new Set<string>(entityTypeOf(type.slug)?.fields.map((field) => field.key));
   return ({ values }: { values: EntityValues }) => (Object.keys(values).every((key) => builtIn.has(key)) ? [entitiesKey] : entityWrites);

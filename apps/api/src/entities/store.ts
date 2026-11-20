@@ -78,7 +78,6 @@ export interface EntityStore {
   related: (db: JournalReader, ids: readonly string[]) => Promise<Map<string, RelatedRecord>>;
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
-  // The same values on several records, in id order; a record gone is left out.
   updateMany: (tx: JournalTx, ids: readonly string[], values: EntityValues) => Promise<EntityRecord[]>;
   remove: (tx: JournalTx, ids: readonly string[]) => Promise<string[]>;
   // What deleting them does to other records; their own option links, and records of the set, do not count.
@@ -97,7 +96,6 @@ interface CustomValues {
   set: Row;
   cleared: string[];
   targets: RelationTargets[];
-  // The type's custom fields as locked, so reading the records back does not read them again.
   fields: readonly ResolvedField[];
 }
 
@@ -307,7 +305,6 @@ export function createEntityStore(
     );
   }
 
-  // The records whose links were added or removed. Link rows of several records go in id order.
   async function writeLinks(tx: JournalTx, ids: readonly string[], values: EntityValues): Promise<Set<string>> {
     const changed = new Set<string>();
     for (const field of linkFields) {
@@ -370,7 +367,6 @@ export function createEntityStore(
     return (await toRecords(db, rows, resolved && customOf(resolved)))[0];
   }
 
-  // In the order of `ids`, which a write has locked, so none can be missing.
   async function mustGetMany(db: JournalReader, ids: readonly string[], fields?: readonly ResolvedField[]): Promise<EntityRecord[]> {
     const rows = (await inBatches(ids, 1, (batch) => db.select().from(table).where(inArray(table.id, batch)))) as Row[];
     const byId = new Map((await toRecords(db, rows, fields)).map((record) => [record.id, record]));
@@ -381,7 +377,7 @@ export function createEntityStore(
     });
   }
 
-  // Everything the write holds is held once for all the records, then their own rows in id order, then their links.
+  // Lock order: what the write holds, then the records' rows in id order, then their links.
   async function updateMany(tx: JournalTx, ids: readonly string[], values: EntityValues): Promise<EntityRecord[]> {
     const custom = await holdBeforeRow(tx, values);
     const sorted = [...new Set(ids)].toSorted(compareKeys);

@@ -5,8 +5,7 @@ import { cn } from "cn"
 import { Checkbox as CheckboxPrimitive } from "radix-ui"
 import { CheckIcon, MinusIcon } from "lucide-react"
 
-// Edited after generation: none of the looks a box takes from a field around it, as no box sits in one. Each row of a list
-// has a box, and a `:has()` class on every one restyled them all on any change in the page (`index.css`, stacked row).
+// Edited after generation: no looks from a surrounding field; a `:has()` class on every row's box is slow (`index.css`).
 function Checkbox({
   className,
   ...props

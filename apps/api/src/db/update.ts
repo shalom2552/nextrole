@@ -14,8 +14,7 @@ export async function updateChanged(tx: JournalTx, table: Table, id: string, val
   return (await writeChanged(tx, table, eq(table.id, id), values)).length > 0;
 }
 
-// Locks every row of `ids` in id order, changed or not, since several rows of one table always lock in id order; a
-// caller that then reads the unchanged ones takes no new lock.
+// Locks every row of `ids` in id order, changed or not, so a caller reading the unchanged ones takes no new lock.
 export async function updateChangedMany(tx: JournalTx, table: Table, ids: readonly string[], values: Readonly<Record<string, unknown>>): Promise<string[]> {
   return inBatches(ids.toSorted(compareKeys), 1, (batch) => writeChanged(tx, table, inIdOrder(table, inArray(table.id, batch)), values));
 }

@@ -1,5 +1,3 @@
-// Markdown tables from measure outputs: api S and L side by side, screens, flows, bundle.
-// Run: scripts/perf/perf.sh report <files...> (api, web and bundle JSON, in any order)
 import { readFileSync } from "node:fs";
 
 const inputs = process.argv.slice(2).map((file) => ({ file, ...JSON.parse(readFileSync(file, "utf8")) }));
