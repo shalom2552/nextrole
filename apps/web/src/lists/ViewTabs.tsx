@@ -47,7 +47,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
   const rovingKey = focusKey !== null && tabs.some((tab) => keyOf(tab.id) === focusKey) ? focusKey : keyOf(selected);
   const [busy, setBusy] = useState(false);
   const phone = useBelow("md");
-  const actionSize = phone ? "sm" : "default";
+  const actionSize = phone || fixed ? "sm" : "default";
   const trackBox = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const actionsBox = useRef<HTMLDivElement>(null);
@@ -255,7 +255,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
     ),
     actions: dirty ? (
       <div ref={actionsBox} className="flex shrink-0 items-center gap-buttons">
-        <Button variant="ghost" size={actionSize} aria-label={copy.lists.views.resetChanges} data-edge={phone || fixed ? "start" : undefined} onClick={reset}>
+        <Button variant="ghost" size={actionSize} aria-label={copy.lists.views.resetChanges} data-edge={phone ? "start" : undefined} onClick={reset}>
           {copy.lists.views.reset}
         </Button>
         {saved !== undefined && (!fixed || selected !== null) && (

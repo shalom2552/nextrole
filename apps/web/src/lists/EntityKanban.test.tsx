@@ -362,8 +362,17 @@ test("a fixed view waits for its saved row, then shows its board with no tabs an
   expect(screen.queryByRole("radiogroup", { name: copy.lists.viewType.label })).toBeNull();
 });
 
-test("on a fixed view, Reset hands focus to the search box", async () => {
+test("on a fixed view a search shows no Reset and Save", async () => {
   openFixed("/board?q=Acme");
+
+  expect(await screen.findByRole("textbox", { name: copy.lists.search.label })).toHaveProperty("value", "Acme");
+  await screen.findAllByRole("link", { name: /^Acme/ }, { timeout: 3000 });
+  expect(screen.queryByRole("link", { name: /^Bootcamp/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.lists.views.resetChanges })).toBeNull();
+});
+
+test("on a fixed view, Reset hands focus to the search box", async () => {
+  openFixed(`/board?sort=${encodeURIComponent(JSON.stringify({ field: "role", direction: "asc" }))}`);
 
   const reset = await screen.findByRole("button", { name: copy.lists.views.resetChanges });
   act(() => reset.focus());

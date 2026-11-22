@@ -42,6 +42,7 @@ export const lists = {
     groupedBy: (label: string) => `Group by ${label}`,
     sortChanged: (label: string, descending: boolean) => `sorted by ${label}${descending ? " descending" : ""}`,
     groupChanged: (label: string) => `grouped by ${label}`,
+    kanbanChanged: `kanban ${view.sentence.one}`,
     noGrouping: "No Grouping",
   },
 

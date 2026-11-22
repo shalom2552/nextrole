@@ -315,10 +315,10 @@ test("a fixed view is found by its key, and the list shows it", async () => {
   expect(router.state.location.search).toEqual({});
 });
 
-test("a fixed view takes its type and group from the built-in definition, not from its row", async () => {
+test("a fixed view takes its type and group from the built-in definition and its search from the URL alone, not from its row", async () => {
   loaded.current = applicationData;
   const sort = { field: "role", direction: "asc" } as const;
-  const stored = { ...pipeline, state: { ...pipelineState, viewType: "table" as const, group: null, sort } };
+  const stored = { ...pipeline, state: { ...pipelineState, viewType: "table" as const, group: null, sort, search: "old" } };
   await openPipeline("", [stored]);
 
   expect(stateOf()).toEqual({ ...pipelineState, sort });
@@ -330,7 +330,7 @@ test("while the views load, a fixed view waits and reports no unsaved changes", 
   let answer: () => void = () => {};
   const served = fakeViewsApi([pipeline], noRoute).fetch;
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => new Promise<Response>((done) => (answer = () => void served(url, init).then(done))));
-  renderList("/pipeline?q=beta");
+  renderList(`/pipeline?sort=${sortParam("role", "asc")}`);
   await screen.findByText("list");
 
   expect(list().viewQuery.data).toBeUndefined();
@@ -338,11 +338,11 @@ test("while the views load, a fixed view waits and reports no unsaved changes", 
 
   await act(async () => answer());
   await waitFor(() => expect(list().viewQuery.data?.id).toBe(pipeline.id));
-  expect(stateOf()).toEqual({ ...pipelineState, search: "beta" });
+  expect(stateOf()).toEqual({ ...pipelineState, sort: { field: "role", direction: "asc" } });
   expect(list().dirty).toBe(true);
 });
 
-test("search, filters and sort over a fixed view are unsaved changes", async () => {
+test("filters and sort over a fixed view are unsaved changes, and a search is not", async () => {
   loaded.current = applicationData;
   await openPipeline(`?filters=${filtersParam([offers])}`);
   expect(stateOf()?.filters).toEqual([offers]);
@@ -355,7 +355,8 @@ test("search, filters and sort over a fixed view are unsaved changes", async () 
 
   await act(() => list().reset());
   await act(() => list().change({ search: "acme" }));
-  expect(list().dirty).toBe(true);
+  expect(stateOf()?.search).toBe("acme");
+  expect(list().dirty).toBe(false);
 });
 
 test("a type, group, columns or view in the URL is ignored on a fixed view", async () => {
@@ -377,13 +378,13 @@ test("a change on a fixed view leaves its type and group alone and drops them fr
   expect(stateOf()).toEqual({ ...pipelineState, search: "acme" });
 });
 
-test("reset on a fixed view drops the overrides and adds no view to the URL", async () => {
+test("reset on a fixed view drops the overrides, keeps the search and adds no view to the URL", async () => {
   loaded.current = applicationData;
   const { router } = await openPipeline(`?q=beta&sort=${sortParam("role", "asc")}`);
 
   await act(() => list().reset());
-  expect(router.state.location.search).toEqual({});
-  expect(stateOf()).toEqual(pipelineState);
+  expect(router.state.location.search).toEqual({ q: "beta" });
+  expect(stateOf()).toEqual({ ...pipelineState, search: "beta" });
   expect(list().dirty).toBe(false);
 });
 

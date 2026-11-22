@@ -32,7 +32,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
   const menus = (
     <>
       <FilterButton {...button} />
-      <DisplayButton {...button} fixed={fixed} />
+      <DisplayButton {...button} fixed={fixed} switchable={phone && !fixed && canBeBoard(controls.fields)} />
     </>
   );
   const viewType = !fixed && (loading || canBeBoard(controls.fields)) && <ViewTypeSwitch {...controls} disabled={loading} />;
@@ -44,12 +44,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
   if (phone) {
     return (
       <div data-slot="list-toolbar" className="flex flex-col gap-list-toolbar-rows pt-list-toolbar-y pb-list-toolbar-rows">
-        {(views?.tabs || viewType) && (
-          <div className="flex items-center gap-buttons">
-            <div className="min-w-0 flex-1">{views?.tabs}</div>
-            {viewType}
-          </div>
-        )}
+        {views?.tabs && <div className="min-w-0">{views.tabs}</div>}
         <ActionRow>
           <div className="min-w-0 flex-1">{search}</div>
           {menus}
@@ -93,8 +88,14 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
         </span>
         {fixed && newButton}
       </ActionRow>
-      {chips}
-      {fixed && views?.actions && <ActionRow>{views.actions}</ActionRow>}
+      {fixed ? (
+        <div className="flex items-center gap-buttons has-[>:empty:only-child]:hidden">
+          {chips}
+          {views?.actions && <div className="ml-auto shrink-0">{views.actions}</div>}
+        </div>
+      ) : (
+        chips
+      )}
     </div>
   );
 }

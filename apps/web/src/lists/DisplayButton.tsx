@@ -1,4 +1,4 @@
-import { copy } from "@nextrole/shared";
+import { copy, type ListState } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { type ComponentType, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,16 +11,25 @@ import { GroupPicker, groupChanged, groupLabel } from "./GroupPicker";
 import type { ListControls, PanelPickerProps } from "./list-controls";
 import { SortDirection, SortPicker, sortChanged, sortLabel } from "./SortPicker";
 import { SubViewHeader, SubViews, subViewRow } from "./SubViews";
+import { ViewTypeSwitch } from "./ViewTypeSwitch";
 
 interface DisplayProps extends ListControls {
   touch: boolean;
   disabled: boolean;
   fixed?: boolean;
+  switchable?: boolean;
 }
 
-export function DisplayButton({ touch, disabled, fixed = false, ...controls }: DisplayProps) {
+const kanbanChanged = ({ viewType }: ListState) => (viewType === "kanban" ? copy.lists.display.kanbanChanged : null);
+
+export function DisplayButton({ touch, disabled, fixed = false, switchable = false, ...controls }: DisplayProps) {
   const [open, setOpen] = useState(false);
-  const changes = [sortChanged, ...(fixed ? [] : [groupChanged]), ...(controls.state.viewType === "kanban" ? [] : [columnsChanged])];
+  const changes = [
+    ...(switchable ? [kanbanChanged] : []),
+    sortChanged,
+    ...(fixed ? [] : [groupChanged]),
+    ...(controls.state.viewType === "kanban" ? [] : [columnsChanged]),
+  ];
   const changed = disabled ? [] : changes.flatMap((change) => change(controls.state, controls.fields) ?? []);
   const name = copy.lists.display.name(changed);
   const cue = changed.length > 0 && <span data-slot="display-cue" className="pointer-events-none absolute top-cue-inset right-cue-inset size-cue rounded-chip bg-primary-ink" />;
@@ -40,10 +49,10 @@ export function DisplayButton({ touch, disabled, fixed = false, ...controls }: D
       {(inSheet) =>
         inSheet ? (
           <div>
-            <DisplayPanel {...controls} fixed={fixed} touch />
+            <DisplayPanel {...controls} fixed={fixed} switchable={switchable} touch />
           </div>
         ) : (
-          <DisplayPanel {...controls} fixed={fixed} touch={false} />
+          <DisplayPanel {...controls} fixed={fixed} switchable={switchable} touch={false} />
         )
       }
     </PickerSurface>
@@ -57,7 +66,7 @@ const pickers: Record<DisplayPicker, { title: string; Picker: ComponentType<Pane
   group: { title: copy.lists.display.group, Picker: GroupPicker },
 };
 
-function DisplayPanel({ touch, fixed, ...controls }: ListControls & { touch: boolean; fixed: boolean }) {
+function DisplayPanel({ touch, fixed, switchable, ...controls }: ListControls & { touch: boolean; fixed: boolean; switchable: boolean }) {
   const { state, fields } = controls;
   const sort = sortLabel(state, fields);
   const group = groupLabel(state, fields);
@@ -72,6 +81,11 @@ function DisplayPanel({ touch, fixed, ...controls }: ListControls & { touch: boo
         return (
           <>
             <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-picker-x gap-y-buttons px-picker-item-x">
+              {switchable && (
+                <div className="col-span-3">
+                  <ViewTypeSwitch state={state} onChange={controls.onChange} disabled={false} text />
+                </div>
+              )}
               <span aria-hidden className={label}>
                 {copy.lists.display.sort}
               </span>

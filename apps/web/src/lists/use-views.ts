@@ -30,24 +30,24 @@ export function useViews(type: EntityType, views: LoadingQuery<readonly SavedVie
   const { mutateAsync: create } = useCreateView(type);
   const { mutateAsync: update } = useUpdateView(type);
   const { mutateAsync: deleteView } = useDeleteView(type);
-  const { current, fixed, dirty, live, show, reset, settleAfter, forget } = list;
+  const { current, fixed, dirty, saving, show, reset, settleAfter, forget } = list;
   const view = list.viewQuery.data;
   const loaded = views.data;
 
   const save = useCallback(async () => {
     if (!view) throw new Error("No view to save into.");
     const settle = settleAfter();
-    const { data: saved } = await update({ id: view.id, patch: { state: asSaved(live) } });
+    const { data: saved } = await update({ id: view.id, patch: { state: asSaved(saving) } });
     await settle(saved);
-  }, [view, live, update, settleAfter]);
+  }, [view, saving, update, settleAfter]);
 
   const saveAsNew = useCallback(async () => {
     if (!loaded) throw new Error("The views are not loaded.");
     const settle = settleAfter();
-    const { data: created } = await create({ name: freeViewName(loaded), state: asSaved(live) });
+    const { data: created } = await create({ name: freeViewName(loaded), state: asSaved(saving) });
     await settle(created);
     return created;
-  }, [loaded, live, create, settleAfter]);
+  }, [loaded, saving, create, settleAfter]);
 
   const rename = useCallback(
     async (id: string, name: string) => {

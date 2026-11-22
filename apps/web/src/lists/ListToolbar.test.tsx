@@ -122,24 +122,49 @@ test("on a desktop the first row holds the tabs, the view's Reset and Save, the 
   expect(rowsOf([tabs(), reset(), kanban(), create(), search(), filter(), display(), count(), chip()])).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 2]);
 });
 
-test("on a phone the rows are the tabs and the view type; search, Filter, Display and New; the chips; then Reset and Save, and the count", async () => {
+test("on a phone the rows are the tabs alone; search, Filter, Display and New; the chips; then Reset and Save, and the count", async () => {
   renderToolbar({ width: 400, initial: { filters: [kindFilter] }, views });
   await screen.findByRole("button", { name: kindChip });
 
-  expect(order()).toEqual([copy.lists.views.tabs, viewType.table, viewType.kanban, copy.lists.search.label, filterOne, displayTitle, newOrganization, kindChip, removeKind, copy.lists.views.resetChanges]);
-  const { tabs, reset, create, search, filter, display, count, kanban, chip } = parts;
-  expect(rowsOf([tabs(), kanban(), search(), filter(), display(), create(), chip(), reset(), count()])).toEqual([0, 0, 1, 1, 1, 1, 2, 3, 3]);
+  expect(order()).toEqual([copy.lists.views.tabs, copy.lists.search.label, filterOne, displayTitle, newOrganization, kindChip, removeKind, copy.lists.views.resetChanges]);
+  const { tabs, reset, create, search, filter, display, count, chip } = parts;
+  expect(rowsOf([tabs(), search(), filter(), display(), create(), chip(), reset(), count()])).toEqual([0, 1, 1, 1, 1, 2, 3, 3]);
+  expect(tabs().parentElement?.childElementCount).toBe(1);
+  expect(screen.queryByRole("radiogroup", { name: viewType.label })).toBeNull();
+});
+
+test("on a phone the view type is the Display sheet's first row, as text, and a choice writes only the view type and keeps the sheet open", async () => {
+  const onChange = renderToolbar({ width: 400, views });
+  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
+
+  const sheet = await screen.findByRole("dialog", { name: displayTitle });
+  const group = within(sheet).getByRole("radiogroup", { name: viewType.label });
+  expect(within(group).getAllByRole("radio").map((radio) => radio.textContent)).toEqual([viewType.table, viewType.kanban]);
+  const sort = within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) });
+  expect(group.compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  fireEvent.click(within(group).getByRole("radio", { name: viewType.kanban }));
+  expect(onChange).toHaveBeenLastCalledWith({ viewType: "kanban" });
+  expect(screen.getByRole("dialog", { name: displayTitle })).toBe(sheet);
 });
 
 const fixedViews = { tabs: null, actions: views.actions };
 
-test("on a desktop a fixed view has no tabs row: search, Filter, Display, the count and New share the first, then the chips, then Reset and Save", async () => {
+test("on a desktop a fixed view has no tabs row: search, Filter, Display, the count and New share the first, then the chips end with Reset and Save", async () => {
   renderToolbar({ fixed: true, initial: { filters: [kindFilter] }, views: fixedViews });
   await screen.findByRole("button", { name: kindChip });
 
   expect(order()).toEqual([copy.lists.search.label, filterOne, displayTitle, newOrganization, kindChip, removeKind, copy.lists.views.resetChanges]);
   const { reset, create, search, filter, display, count, chip } = parts;
-  expect(rowsOf([search(), filter(), display(), count(), create(), chip(), reset()])).toEqual([0, 0, 0, 0, 0, 1, 2]);
+  expect(rowsOf([search(), filter(), display(), count(), create(), chip(), reset()])).toEqual([0, 0, 0, 0, 0, 1, 1]);
+});
+
+test("on a desktop a fixed view with changes and no chips puts Reset and Save on a row of their own", async () => {
+  renderToolbar({ fixed: true, initial: { sort: { field: "kind", direction: "asc" } }, views: fixedViews });
+  await screen.findByRole("button", { name: copy.lists.views.resetChanges });
+
+  const { reset, search } = parts;
+  expect(rowsOf([search(), reset()])).toEqual([0, 1]);
 });
 
 test("on a phone a fixed view has no tabs row: search, Filter, Display and New, then the chips, then Reset and Save, and the count", async () => {
@@ -158,7 +183,7 @@ test.each([
   renderToolbar({ width, fixed: true, views: { tabs: null, actions: null } });
   await screen.findByRole("button", { name: displayTitle });
 
-  const rows = [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])].filter((row) => row.childElementCount > 0);
+  const rows = [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])].filter((row) => row.textContent !== "" || row.querySelector("button, a, textarea"));
   expect(rows).toHaveLength(width === 400 ? 2 : 1);
 });
 
@@ -167,9 +192,19 @@ test.each([
   ["on a phone", 400],
 ])("%s the view type switch is absent when no field can be a board", async (_case, width) => {
   renderToolbar({ width, fields: fields.map((field) => ({ ...field, grouping: null })) });
-  await screen.findByRole("button", { name: displayTitle });
+  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
+  await screen.findByRole("dialog", { name: displayTitle });
 
   expect(screen.queryByRole("radiogroup", { name: viewType.label })).toBeNull();
+});
+
+test("on a desktop the view type switch stays in the tabs row and is not in Display", async () => {
+  renderToolbar({ views });
+  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
+
+  const panel = await screen.findByRole("dialog", { name: displayTitle });
+  expect(within(panel).queryByRole("radiogroup", { name: viewType.label })).toBeNull();
+  expect(rowsOf([parts.tabs(), parts.kanban()])).toEqual([0, 0]);
 });
 
 test.each([
@@ -236,9 +271,19 @@ test.each([
   ["a sort and a group", { sort: { field: "kind", direction: "asc" }, group: "kind" }, `${displayTitle}, ${copy.lists.display.sortChanged(label.kind, false)}, ${copy.lists.display.groupChanged(label.kind)}`],
   ["a filter only", { filters: [kindFilter] }, displayTitle],
   ["a column hidden", { columns: ["kind"] }, `${displayTitle}, ${copy.lists.columns.shown(2, 3)}`],
+  ["a kanban", { viewType: "kanban" }, `${displayTitle}, ${copy.lists.display.kanbanChanged}`],
 ] as const)("on a phone with %s the Display button is named %s", async (_case, initial, name) => {
   renderToolbar({ width: 400, initial });
   expect(await screen.findByRole("button", { name })).toBeDefined();
+});
+
+test.each([
+  ["on a desktop, where the switch is outside Display", desktopWidth, false],
+  ["on a fixed view, which has no switch", 400, true],
+])("a kanban %s does not mark Display changed", async (_case, width, fixed) => {
+  renderToolbar({ width, fixed, initial: { viewType: "kanban" } });
+  expect(await screen.findByRole("button", { name: displayTitle })).toBeDefined();
+  expect(document.querySelector("[data-slot=display-cue]")).toBeNull();
 });
 
 test("on a phone a column unchecked in the Display sheet is hidden, and the cue shows it", async () => {

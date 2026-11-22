@@ -4,6 +4,7 @@ import {
   type CollisionDetection,
   closestCenter,
   DndContext,
+  type DragCancelEvent,
   type DragEndEvent,
   DragOverlay,
   type DragStartEvent,
@@ -218,10 +219,15 @@ function Board<Row>({ columns, rowId, rowLink, rowName, card, onMove }: BoardPro
     if (!from || !over || !into?.accepts || over.id === from.column) return;
     onMove(from.row as Row, into.key as string | null);
   };
+  const cancelled = ({ activatorEvent }: DragCancelEvent) => {
+    setDragged(null);
+    const card = activatorEvent?.target;
+    if (card instanceof Element) (card.closest("[data-slot=kanban-column]") ?? card).scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
   const kept = [focused, dragged === null ? null : String(dragged.id)];
 
   return (
-    <DndContext sensors={sensors} collisionDetection={collision} accessibility={accessibility} onDragStart={started} onDragEnd={ended} onDragCancel={() => setDragged(null)}>
+    <DndContext sensors={sensors} collisionDetection={collision} accessibility={accessibility} onDragStart={started} onDragEnd={ended} onDragCancel={cancelled}>
       <div
         ref={board}
         data-slot="kanban"

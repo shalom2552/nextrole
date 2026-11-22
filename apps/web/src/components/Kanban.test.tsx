@@ -123,7 +123,7 @@ test("on a board that scrolls sideways each Left or Right moves the card one col
 
   const over = (column: string) => copy.lists.kanban.over("Paint the fence", column);
   expect(said.slice(1, 7)).toEqual([over("Doing"), over("Done"), over("No status"), over("Done"), over("Doing"), over("Todo")]);
-  expect(shown).toEqual([1, 2, 3, 2, 1, 0]);
+  expect(shown).toEqual([1, 2, 3, 2, 1, 0, 0]);
   expect(onMove).not.toHaveBeenCalled();
 });
 
@@ -155,6 +155,21 @@ test("Escape puts the card back and says so; a drop on its own column moves noth
 
   expect(cancelled[2]).toBe(copy.lists.kanban.cancelled("Paint the fence", "Todo"));
   expect(onMove).not.toHaveBeenCalled();
+});
+
+test("after Escape the card has focus in its own column, which is brought back into view", async () => {
+  renderBoard();
+  const scrolled: Element[] = [];
+  const spy = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+    scrolled.push(this);
+  });
+
+  await drag("Paint the fence", ["Space", "ArrowRight", "ArrowRight", "ArrowRight", "Escape"]);
+  spy.mockRestore();
+
+  const card = within(screen.getByRole("list", { name: "Todo 2" })).getByRole("link", { name: "Paint the fence" });
+  expect(document.activeElement).toBe(card);
+  expect(scrolled.at(-1)).toBe(card.closest("[data-slot=kanban-column]"));
 });
 
 test("a column that takes no drops is skipped by the keyboard", async () => {

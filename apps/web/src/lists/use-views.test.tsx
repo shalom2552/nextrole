@@ -22,6 +22,7 @@ import {
   resetHarness,
   serveViews,
   stale,
+  sortParam,
   stateOf,
   views,
   viewsApi,
@@ -198,7 +199,7 @@ test("save stores the search without the spaces at its ends, and the box keeps w
   await waitFor(() => expect(views().dirty).toBe(false));
 });
 
-test("save on a fixed view writes into the built-in view's row and adds no view to the URL", async () => {
+test("save on a fixed view writes its filters and sort into the built-in view's row, not the search, and adds no view to the URL", async () => {
   loaded.current = applicationData;
   const { router } = await openPipeline(`?filters=${filtersParam([offers])}&q=beta`);
 
@@ -206,16 +207,16 @@ test("save on a fixed view writes into the built-in view's row and adds no view 
 
   const patch = viewsApi().fetch.mock.calls.find(([, init]) => init?.method === "PATCH");
   expect(patch?.[0]).toBe(`/api/views/${pipeline.id}`);
-  const saved = { ...pipelineState, search: "beta", filters: [offers] };
-  expect(viewsApi().views.find(({ id }) => id === pipeline.id)?.state).toEqual(saved);
-  expect(router.state.location.search).toEqual({});
-  expect(stateOf()).toEqual(saved);
+  expect(JSON.parse(String(patch?.[1]?.body)).state.search).toBe("");
+  expect(viewsApi().views.find(({ id }) => id === pipeline.id)?.state).toEqual({ ...pipelineState, filters: [offers] });
+  expect(router.state.location.search).toEqual({ q: "beta" });
+  expect(stateOf()).toEqual({ ...pipelineState, search: "beta", filters: [offers] });
   expect(list().dirty).toBe(false);
 });
 
 test("a setting changed while a fixed view saves stays as a change, with no view in the URL", async () => {
   loaded.current = applicationData;
-  const { router } = await openPipeline("?q=beta");
+  const { router } = await openPipeline(`?sort=${sortParam("role", "asc")}`);
   let answer: () => void = () => {};
   const served = viewsApi().fetch;
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>

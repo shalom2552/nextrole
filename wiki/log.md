@@ -12,3 +12,6 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-22] work | ticket #20: kanban view type and Pipeline
 - Added D75; glossary (View type, Built-in view), ui-catalog rows, one gotcha each in `gotchas` and `gotchas-web`, Open line for touch drag. Kanban build notes are in docs/agents/development.md.
 - To save room, cut seven untagged build-detail lines from `decisions` (D3, D12, D28, D32, D68, D74); each is in development.md or the code.
+
+## [2026-11-22] work | #20 fixes: phone view switch in Display, Pipeline search passing
+- `ui` Lists line rewritten: on a phone the view switch is in the Display sheet; Pipeline search is never saved or a change; its Reset and Save end the chips row.

@@ -25,7 +25,7 @@ export interface ListStateHandle {
   fixed: boolean;
   viewQuery: LoadingQuery<SavedView | null>;
   dirty: boolean;
-  live: ListState;
+  saving: ListState;
   show: (id: string | null) => void;
   reset: () => void;
   settleAfter: () => (saved: SavedView) => Promise<void>;
@@ -52,6 +52,8 @@ function readParam<K extends keyof ListState>(key: K, value: unknown) {
 }
 
 const builtInEditable: readonly (keyof ListState)[] = ["search", "filters", "sort"];
+
+const builtInSaved: readonly (keyof ListState)[] = ["filters", "sort"];
 
 const editableKeys = (builtIn: BuiltInView | null) => (builtIn ? builtInEditable : listStateKeys);
 
@@ -80,7 +82,7 @@ interface Read {
 
 function builtInWith(builtIn: BuiltInView, stored: ListState): ListState {
   const next: Record<string, unknown> = { ...builtIn.state };
-  for (const key of builtInEditable) next[key] = stored[key];
+  for (const key of builtInSaved) next[key] = stored[key];
   return next as unknown as ListState;
 }
 
@@ -126,9 +128,10 @@ export function useListState(
   const resolve = useCallback((state: ListState) => (data ? resolveListState(state, data.fields, data.context) : state), [data]);
   const read = useMemo(() => readSearch(search, views, all, builtIn), [search, views, all, builtIn]);
   const state = useMemo(() => resolve(read.live), [resolve, read]);
+  const saving = useMemo(() => (builtIn ? { ...read.live, search: builtIn.state.search } : read.live), [builtIn, read]);
   const dirty = useMemo(
-    () => !!data && read.base !== null && !isSameSetting(asSaved(state), asSaved(resolve(read.base))),
-    [data, read, state, resolve],
+    () => !!data && read.base !== null && !isSameSetting(asSaved(resolve(saving)), asSaved(resolve(read.base))),
+    [data, read, saving, resolve],
   );
 
   const named = builtIn !== null || Object.hasOwn(search, viewParam);
@@ -184,7 +187,15 @@ export function useListState(
     [replace],
   );
 
-  const reset = useCallback(() => replace(withoutSettings), [replace]);
+  const reset = useCallback(
+    () =>
+      replace((previous) => {
+        const next = withoutSettings(previous);
+        if (builtIn && Object.hasOwn(previous, params.search)) next[params.search] = previous[params.search];
+        return next;
+      }),
+    [replace, builtIn],
+  );
 
   const settleAfter = useCallback(() => {
     const start = search;
@@ -211,5 +222,5 @@ export function useListState(
   );
 
   const current = builtIn ? (read.view?.id ?? null) : typeof search[viewParam] === "string" ? (search[viewParam] as string) : null;
-  return { state, change, current, fixed: builtIn !== null, viewQuery, dirty, live: read.live, show, reset, settleAfter, forget };
+  return { state, change, current, fixed: builtIn !== null, viewQuery, dirty, saving, show, reset, settleAfter, forget };
 }

@@ -7,19 +7,22 @@ const icons: Record<ViewTypeId, LucideIcon> = { table: Table2Icon, kanban: Colum
 
 const options = viewTypeIds.map((id) => ({ value: id, label: copy.lists.viewType[id], icon: icons[id] }));
 
+const textOptions = viewTypeIds.map((id) => ({ value: id, label: copy.lists.viewType[id] }));
+
 export interface ViewTypeSwitchProps extends Pick<ListControls, "state" | "onChange"> {
   disabled: boolean;
+  text?: boolean;
 }
 
-export function ViewTypeSwitch({ state, onChange, disabled }: ViewTypeSwitchProps) {
+export function ViewTypeSwitch({ state, onChange, disabled, text = false }: ViewTypeSwitchProps) {
   return (
     <SegmentedControl
       label={copy.lists.viewType.label}
-      options={options}
+      options={text ? textOptions : options}
       value={state.viewType}
       disabled={disabled}
       onChange={(viewType) => onChange({ viewType })}
-      className="shrink-0"
+      className={text ? "flex w-full *:flex-auto" : "shrink-0"}
     />
   );
 }
