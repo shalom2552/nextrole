@@ -49,7 +49,6 @@ function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-// Edited after generation: no checkbox or radio nudge; in Chrome `:has()` before `[role=...]` is slow (`index.css`).
 const fieldVariants = cva(
   "group/field flex w-full gap-2 data-[invalid=true]:text-destructive",
   {

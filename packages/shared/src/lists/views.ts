@@ -30,8 +30,6 @@ export const viewNameTaken = common.nameTakenError(terms.view);
 
 export const viewGone = lists.views.gone;
 
-// One Unicode form, so a name typed two ways ("Café" as one character or as "e" and an accent) is one name: the same
-// tab, and taken once.
 function readName(input: unknown): ParseResult<string> {
   const name = typeof input === "string" ? cleanText(input).normalize("NFC") : "";
   if (!name) return fail(common.requiredError(lists.views.name));
@@ -46,15 +44,11 @@ function readBody(input: unknown, keys: readonly string[]): FieldsResult<Record<
   return { ok: true, value: input };
 }
 
-// Spaces at a search's ends find nothing more, as a search splits on spaces, so a view neither stores them nor counts
-// them as a change. Applied only where a view is saved or compared: the URL keeps what the search box sent, or the box
-// would take its text back and lose a space just typed between two words.
 export function asSaved(state: ListState): ListState {
   const search = state.search.trim();
   return search === state.search ? state : { ...state, search };
 }
 
-// A patch names only what changes. The view's type gives a state's default sort, so it is read against that type.
 export function parseViewPatch(input: unknown, type: EntityType): FieldsResult<SavedViewPatch> {
   const body = readBody(input, ["name", "state"]);
   if (!body.ok) return body;
@@ -84,9 +78,6 @@ export function parseViewDraft(input: unknown): FieldsResult<SavedViewDraft> {
   return { ok: true, value: { entityType: type.slug, name: patch.value.name as string, state: patch.value.state as ListState } };
 }
 
-// A stored view was written by an older version of the list state, and a list must open whatever it holds, so this
-// never fails: a key the state no longer has is ignored, and an unreadable setting reads as its default. Names of gone
-// fields and options are left for `resolveListState`.
 export function readStoredState(input: unknown, type: EntityType): ListState {
   const state: Record<string, unknown> = { ...defaultListState(type) };
   if (!isRecord(input)) return state as unknown as ListState;

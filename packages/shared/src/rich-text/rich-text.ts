@@ -7,7 +7,6 @@ import StarterKit from "@tiptap/starter-kit";
 import { fail, isRecord, ok, type ParseResult, storableText } from "../parse.js";
 import { linkableTypeOf } from "../registry.js";
 
-// The one TipTap extension list behind every rich-text field: the web editor and api validation both use it.
 export const richTextExtensions = [
   StarterKit,
   Mention.extend({
@@ -37,8 +36,6 @@ function isUnsafeNode(node: ProseMirrorNode): boolean {
   return linkableTypeOf(node.attrs.type) === undefined || !isFilled(node.attrs.id) || !isFilled(node.attrs.label);
 }
 
-// The schema checks structure only; attrs are checked here so a stored document never holds a script URL or a
-// mention of something that is not a record.
 function hasUnsafeNode(doc: ProseMirrorNode): boolean {
   let unsafe = false;
   doc.descendants((node) => {
@@ -51,8 +48,6 @@ function hasUnsafeNode(doc: ProseMirrorNode): boolean {
 const onlyNul = (node: unknown) =>
   isRecord(node) && node.type === "text" && typeof node.text === "string" && node.text !== "" && storableText(node.text) === "";
 
-// Every string in the document is made storable (`storableText`); a text node that held only NUL goes, since the
-// schema refuses an empty one.
 function storable(input: unknown): unknown {
   if (typeof input === "string") return storableText(input);
   if (Array.isArray(input)) return input.flatMap((item) => (onlyNul(item) ? [] : [storable(item)]));
@@ -73,7 +68,6 @@ function documentNode(input: unknown): ProseMirrorNode | null {
   }
 }
 
-// One line per paragraph, heading or list item, so search never joins words across blocks.
 function plainText(doc: ProseMirrorNode): string {
   const range = { from: 0, to: doc.content.size };
   let text = "";
@@ -94,7 +88,6 @@ function plainText(doc: ProseMirrorNode): string {
   return text;
 }
 
-// `label` names the field in the message. Null and empty documents read as no notes.
 export function parseRichText(label: string, input: unknown): ParseResult<RichText | null> {
   if (input === null) return ok(null);
   const node = documentNode(input);
@@ -103,7 +96,6 @@ export function parseRichText(label: string, input: unknown): ParseResult<RichTe
   return ok({ doc: node.toJSON(), text: plainText(node) });
 }
 
-// Reads a document already accepted by parseRichText.
 export function mentionTargets(doc: RichTextDoc): { type: string; id: string }[] {
   const targets = new Map<string, { type: string; id: string }>();
   schema.nodeFromJSON(doc).descendants((node) => {

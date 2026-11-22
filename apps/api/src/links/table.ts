@@ -8,8 +8,6 @@ export const linkTableName = (link: LinkDefinition) => `${linkSideNames(link).ma
 
 const sideColumn = (name: string, target: () => PgColumn) => uuid(name).notNull().references(target, { onDelete: "cascade" });
 
-// `<side>_id` per side, deleted with either record, and `role_id` from the link's list. The unique pair's index leads
-// with the first side, so only the second gets its own.
 export function linkTable<const Side extends string>(link: LinkDefinition<string, Side>) {
   const name = linkTableName(link);
   const [first, second] = linkSideNames(link);

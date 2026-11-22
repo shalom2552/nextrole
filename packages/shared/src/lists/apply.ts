@@ -6,16 +6,13 @@ import type { ListContext, SortKey } from "./kinds.js";
 import { isSameSetting, type ListSort, type ListState } from "./state.js";
 
 export interface ListResult {
-  // Before search and filters, to tell "none yet" from "no matches".
   total: number;
-  // Each matched record once, in the order first shown, though a record may be a row in several groups.
   records: readonly EntityRecord[];
   groups: readonly ListGroup[];
 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
-// Letters that decomposition leaves whole, so "soren" finds "Søren" as "zurich" finds "Zürich".
 const unaccented: Record<string, string> = { æ: "ae", œ: "oe", ø: "o", ł: "l", đ: "d", ð: "d", þ: "th", ß: "ss", ı: "i", ħ: "h" };
 
 const unaccentedLetter = new RegExp(`[${Object.keys(unaccented).join("")}]`, "g");
@@ -29,7 +26,6 @@ const fold = (text: string) =>
 
 const titleOf = (fields: readonly ListField[]) => fields.find((field) => field.title);
 
-// Option names live outside the record, so the text is cached per context and field list as well as per record.
 const haystacks = new WeakMap<ListContext, WeakMap<readonly ListField[], WeakMap<EntityRecord, string>>>();
 
 function haystackOf(record: EntityRecord, fields: readonly ListField[], context: ListContext): string {
@@ -74,7 +70,6 @@ function sorted(records: readonly EntityRecord[], sort: ListSort, fields: readon
     title: String(title?.(record, context) ?? ""),
   }));
   keyed.sort((a, b) => {
-    // Empties go last in both directions.
     if (a.key === null || b.key === null) {
       if (a.key !== b.key) return a.key === null ? 1 : -1;
     } else {
@@ -88,7 +83,6 @@ function sorted(records: readonly EntityRecord[], sort: ListSort, fields: readon
 
 function filtered(records: readonly EntityRecord[], filters: readonly ListFilter[], fields: readonly ListField[], context: ListContext) {
   if (filters.length === 0) return records;
-  // Resolving dropped every filter on a field the list does not have, so each has its reader.
   const readers = filters.map((filter) => fields.find((field) => field.key === filter.field)?.filterValue);
   return records.filter((record) => filters.every((filter, index) => matchesFilter(filter, readers[index]?.(record, context))));
 }
@@ -102,9 +96,6 @@ function cleanFilter(filter: ListFilter, field: ListField | undefined, context: 
   return ids.length > 0 ? { ...filter, ids } : null;
 }
 
-// Drops what names a field or option the list no longer has, or a field that cannot do the job any more. Never
-// written back, so undoing a field delete brings its filter back. Returns `state` itself when nothing is dropped, so
-// a caller can memoize on it.
 export function resolveListState(state: ListState, fields: readonly ListField[], context: ListContext): ListState {
   const fieldOf = (key: string) => fields.find((field) => field.key === key);
   const cleaned = state.filters.flatMap((filter) => cleanFilter(filter, fieldOf(filter.field), context) ?? []);
@@ -123,7 +114,6 @@ export function applyListState(
   fields: readonly ListField[],
   context: ListContext,
 ): ListResult {
-  // Resolved here as well, so a state read before the fields were known never sorts by a fallback of its own.
   const { search, filters, sort, group } = resolveListState(state, fields, context);
   const shown = sorted(filtered(searched(records, search, fields, context), filters, fields, context), sort, fields, context);
   const grouping = group === null ? null : (fields.find((field) => field.key === group)?.grouping ?? null);

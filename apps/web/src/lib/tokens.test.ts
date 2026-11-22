@@ -5,18 +5,12 @@ import { expect, test } from "vitest";
 
 const src = join(import.meta.dirname, "..");
 
-// A size, space, type step, radius or weight written as a number or a Tailwind step instead of a token from
-// `index.css`. Zero, `full` and `px` say no size, so they pass.
 const literal =
   /(?<![\w-])(?:(?:p|m|gap|space|inset|top|right|bottom|left|w|h|size|basis|min-w|max-w|min-h|max-h)[xytrblse]?-(?!0(?![.\d]))\d[\d.]*|text-(?:xs|sm|base|lg|xl|[2-9]xl)|rounded(?:-[trbl]{1,2})?-(?:sm|md|lg|xl|[2-9]xl)|font-(?:thin|light|normal|medium|semibold|bold))(?![\w-])/g;
 
-// The same written as an arbitrary value (`h-[38px]`, `text-[0.8rem]`). One built from tokens (a `calc` of
-// `var`s) starts with a letter and passes.
 const arbitrary =
   /(?<![\w-])-?(?:[pm][xytrblse]?|gap(?:-[xy])?|space-[xy]|inset(?:-[xy])?|top|right|bottom|left|w|h|size|basis|min-w|max-w|min-h|max-h|text|rounded(?:-[trbl]{1,2})?|leading|tracking)-\[\.?\d[^\]]*\]/g;
 
-// Each of these copies the look of a generated piece it must stay equal to, or nudges one glyph. Fix the cause before
-// adding a file here.
 const allowed: Record<string, readonly string[]> = {
   "components/LineInput.tsx": ["px-2.5", "rounded-lg", "text-base", "text-sm"],
   "components/rich-text/RichTextFrame.tsx": ["text-base"],

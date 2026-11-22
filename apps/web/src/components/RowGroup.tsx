@@ -5,7 +5,6 @@ import { RowsCard } from "./RowsCard";
 interface RowGroupProps {
   title?: string;
   description?: string;
-  // What picks the rows the card shows (record type tabs, a search), in the title's place above the card.
   control?: ReactNode;
   children: ReactNode;
 }

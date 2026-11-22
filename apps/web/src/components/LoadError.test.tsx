@@ -46,7 +46,6 @@ test("rows once loaded stay on screen when a refetch fails, with no error in the
   await screen.findByRole("listitem");
 
   await act(() => client.refetchQueries({ queryKey: ["rows"] }));
-  // The page bar says so once the failure has reached the screen.
   await waitFor(() => expect(within(screen.getByRole("banner")).getByRole("status").textContent).not.toBe(""));
 
   expect(queryFn).toHaveBeenCalledTimes(2);

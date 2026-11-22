@@ -135,7 +135,6 @@ test("the bar says quietly when data on screen failed to refresh, and goes once 
   await screen.findByText("Loaded thing");
   const status = screen.getByRole("status");
   expect(status.textContent).toBe("");
-  // A live region hidden until its text comes may not be announced, so it is in the page while empty.
   expect(status.className).not.toMatch(/\bhidden\b/);
 
   fail = true;

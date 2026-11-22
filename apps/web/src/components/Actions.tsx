@@ -22,9 +22,6 @@ export type Action = ActionBase & ({ onClick: () => void; to?: never } | { to: s
 
 const visibleLimit = { narrow: 2, wide: 3 };
 
-// Every row of controls side by side (a page bar's or header's actions, a toolbar row, a dialog's footer): one center
-// line, one gap, at least a control tall. `data-action-row` marks it for browser layout checks, which hold its controls
-// to one center and, kind by kind, one height.
 export function ActionRow({ className, ...props }: ComponentProps<"div">) {
   return <div data-action-row="" className={cn("flex min-h-control items-center gap-buttons", className)} {...props} />;
 }
@@ -46,13 +43,11 @@ export function Actions({ actions, className }: { actions: readonly Action[]; cl
   );
 }
 
-// The "…" button and its menu alone, for a row that lays out its own controls (a record's header).
 export function MoreMenu({ actions }: { actions: readonly Action[] }) {
   const [open, setOpen] = useState(false);
   useBackCloses(open ? 1 : 0, () => setOpen(false));
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      {/* Its own provider, as a record's header may render outside the shell's (`AppShell`). */}
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -74,7 +69,6 @@ export function MoreMenu({ actions }: { actions: readonly Action[] }) {
   );
 }
 
-// An action that goes somewhere is a link inside its button or menu item (`asChild`).
 const linked = (action: Action, content: ReactNode) => (action.to !== undefined ? <Link to={action.to}>{content}</Link> : content);
 
 function ActionButton({ action, labeled }: { action: Action; labeled: boolean }) {

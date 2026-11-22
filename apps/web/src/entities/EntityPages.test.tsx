@@ -125,14 +125,12 @@ function toastOf(message: HTMLElement): HTMLElement {
   return toast;
 }
 
-// The no-matches state's button; the search box's clear and the chips' Clear share its name, as they do the same.
 function emptyAction(name: string): HTMLElement {
   const state = screen.getByText(copy.lists.empty.noMatches).parentElement?.parentElement;
   if (!state) throw new Error("no empty state");
   return within(state).getByRole("button", { name });
 }
 
-// What a reader sees: hidden copies (an OverflowList's measuring row) left out.
 function shownText(element: Element): string {
   const copy = element.cloneNode(true) as Element;
   for (const hidden of copy.querySelectorAll("[aria-hidden]")) hidden.remove();
@@ -141,7 +139,6 @@ function shownText(element: Element): string {
 
 type TitledRow = readonly [n: number, title: string, values: Record<string, unknown>];
 
-// Records of a type with the given titles. A type titled by a relation gets the records it names too, titled so.
 function titledRecords(type: EntityType, rows: readonly TitledRow[]): Record<string, EntityRecord[]> {
   const title = type.fields.find((field) => field.key === type.titleField);
   const own = (n: number, values: Record<string, unknown>) => testRecord(n, { ...emptyEntityValues(type), ...values });
@@ -159,7 +156,6 @@ async function pickOption(label: string, name: string) {
   fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
 }
 
-// The header row shows while the records load, so wait for theirs.
 async function loadedRows() {
   await waitFor(() => expect(screen.getAllByRole("row").length).toBeGreaterThan(1));
   return screen.getAllByRole("row");
@@ -780,10 +776,7 @@ function hidePage() {
   visibility.mockRestore();
 }
 
-// What a page the phone closed while hidden leaves behind: its storage, with no unmount having run.
 async function closePage() {
-  // TanStack calls a mutation's `mutationFn` some microtasks after `mutate`, so the save sent as the page hid would
-  // otherwise reach the `fetch` the test puts in place next.
   await act(async () => {});
   const kept = Object.entries(localStorage);
   cleanup();
@@ -840,7 +833,6 @@ test("a value kept from a closed page whose value changed elsewhere since shows 
   expect(api.writes).toEqual([]);
 });
 
-// A copy kept by another page (another tab, or one the phone closed) of a value typed over `base`, into a field of `kind`.
 const copyKey = (field: string, kind = "text") => `draft:organizations/${acme.id}/${field}/${kind}`;
 function keptByAnotherPage(field: string, value: unknown, base: unknown, kind = "text") {
   localStorage.setItem(copyKey(field, kind), JSON.stringify({ value, base, keptAt: Date.now(), page: "another" }));
@@ -1135,7 +1127,6 @@ test("a value typed and saved before the record's read lands is the user's word:
 
   release();
   await waitFor(() => expect(read).toBe(true));
-  // TanStack tells the page of the read after a macrotask.
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
   expect(box(nameLabel).value).toBe("Acme Two");
   expect(screen.queryByRole("alert")).toBeNull();
@@ -1173,7 +1164,6 @@ test("a value kept while its field was of another type is not brought back into 
   render(<App />);
   await screen.findByRole("textbox", { name: "Website" });
   await waitFor(() => expect(recordReads()).toBeGreaterThan(readsBefore));
-  // TanStack tells the page of the read after a macrotask.
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
   expect(box("Website").value).toBe("https://acme.com");
@@ -1346,7 +1336,6 @@ test("Retry on a record that failed to load shows it loading, then the record", 
 
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   expect(screen.getAllByRole("status").some((status) => status.textContent === copy.common.loading)).toBe(true);
-  // The panel is drawn while it loads, so it does not pop in beside the record.
   expect(screen.getByRole("heading", { level: 2, name: copy.records.page.detailsTitle })).toBeDefined();
   release();
   expect(await screen.findByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
@@ -1365,7 +1354,6 @@ test("a record deleted elsewhere shows as not found once a refetch finds it gone
   expect(status.textContent).toBe("");
 });
 
-// Holds the record's GETs until `release`.
 function holdRecordGet() {
   const fetchRest = globalThis.fetch;
   const hold = { asked: false, release: () => {} };
@@ -1649,7 +1637,6 @@ test("the list shows a relation's titles", async () => {
 
 describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const))("%s list search and sort", (plural, type: EntityType) => {
   const titleHeader = titleLabel(type);
-  // A column past the title whose order differs from the titles', with one record left empty.
   const sortColumns: Record<string, { key: string; header: string; low: unknown; high: unknown }> = {
     organizations: { key: "kind", header: copy.terms.kind.title.one, low: employer.id, high: course.id },
     contacts: { key: "email", header: copy.records.fields.email, low: "a@example.com", high: "b@example.com" },
@@ -1657,7 +1644,6 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
   };
   const column = sortColumns[type.slug];
   if (!column) throw new Error(`Give ${type.slug} a sort column here.`);
-  // Applications open on the most recently updated; these records share one update time, so they still read A to Z.
   const opensOnTitle = type.list?.sort === undefined;
   const named = (n: number, name: string, other: unknown = null): TitledRow => [n, name, { [column.key]: other }];
   const records = titledRecords(type, [named(41, "Beta Labs", column.high), named(42, "Alpha Works"), named(43, "Gamma Labs", column.low)]);
@@ -1735,7 +1721,6 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     expect(document.activeElement).toBe(box(copy.lists.search.label));
   });
 
-  // A list that opens on another order takes two presses: A to Z, then Z to A.
   function sortTitleDescending() {
     if (!opensOnTitle) sortByHeader(titleHeader);
     sortByHeader(titleHeader);
@@ -1758,7 +1743,6 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Beta Labs"]));
 
     fireEvent.click(screen.getByRole("link", { name: "Beta Labs" }));
-    // An Application's page is titled by its role too.
     await screen.findByRole("heading", { level: 1, name: /(^|, )Beta Labs$/ });
     fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
 
@@ -1790,7 +1774,6 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.lists.display.sortedBy("").trim()}`) }));
     const option = await screen.findByRole("option", { name: column.header });
     fireEvent.click(option);
-    // A list that opened on another order turns to A to Z only once the URL has the new field.
     fireEvent.click(await screen.findByRole("button", { name: copy.common.components.sortDirection.ascending }));
 
     await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Gamma Labs", "Alpha Works"]));
@@ -1842,7 +1825,6 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
   const rounds = testCustomField(55, { entityType, label: "Rounds", kind: "list", list: stageList, several: true });
   const remote = testCustomField(56, { entityType, label: "Remote", kind: "checkbox" });
   const named = (n: number, name: string, values: Record<string, unknown> = {}): TitledRow => [n, name, values];
-  // Times at midday UTC, so each falls on the same day in every zone the tests may run in.
   const records = titledRecords(type, [
     named(61, "Alpha Works", {
       [score.id]: 10,
@@ -1884,7 +1866,6 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     await screen.findByRole("link", { name: "Alpha Works" });
   }
 
-  // Band rows hold no cell.
   const titles = () =>
     screen.getAllByRole("row").flatMap((row) => {
       const cell = within(row).queryAllByRole("cell")[0];
@@ -1913,13 +1894,11 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     closeFilterMenu();
   }
 
-  // The first Escape goes back to the fields, the second closes the menu.
   function closeFilterMenu() {
     fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
     fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
   }
 
-  // In one go: the Filter popover closed just before hands focus back a tick later, which would close Display.
   async function groupByStage() {
     fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.lists.display.title}`) }));
     fireEvent.click(screen.getByRole("button", { name: copy.lists.display.noGrouping }));
@@ -2033,7 +2012,6 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     expect(titles()).toEqual(["Beta Labs"]);
 
     fireEvent.click(screen.getByRole("link", { name: "Beta Labs" }));
-    // An Application's page is titled by its role too.
     await screen.findByRole("heading", { level: 1, name: /(^|, )Beta Labs$/ });
     fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
 
@@ -2247,7 +2225,6 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     });
     lists.userLists.push({ id: stageList, title: "Stages" });
     views = fakeViewsApi(structuredClone(saved), lists.fetch);
-    // Undo of a view's delete puts it back, as the api's journal would.
     const deleted = new Map<string, SavedView>();
     fetchViews = async (url, init) => {
       const undo = url.match(/^\/api\/changes\/(.+)\/undo$/);
@@ -2306,7 +2283,6 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     fireEvent.keyDown(name, { key: "Enter" });
   }
 
-  // Search, a filter with one end, a sort, a group and a column choice, all as the URL holds them.
   const settings = {
     search: "labs",
     filters: [{ field: score.id, type: "number", op: "between", from: 20, to: null }],
@@ -2475,7 +2451,6 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     expect(screen.getByRole("button", { name: copy.lists.views.saveChanges })).toBeDefined();
 
     fireEvent.click(screen.getByRole("link", { name: "Beta Labs" }));
-    // An Application's page is titled by its role too.
     await screen.findByRole("heading", { level: 1, name: /(^|, )Beta Labs$/ });
     fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
 
@@ -2499,7 +2474,6 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     expect(selected()).toBe(copy.lists.views.all);
     expect(window.history.length).toBe(entries);
 
-    // A record opened from a view returns to it, its own history entry untouched by the switch.
     fireEvent.click(tab("Mine"));
     await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Delta Labs", "Gamma Labs"]));
     fireEvent.click(screen.getByRole("link", { name: "Gamma Labs" }));
@@ -2508,7 +2482,6 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Delta Labs", "Gamma Labs"]));
     expect(selected()).toBe("Mine");
 
-    // The nav opens the list at All.
     fireEvent.click(within(screen.getByRole("group", { name: copy.app.nav.collections })).getByRole("link", { name: plural }));
     await waitFor(() => expect(titles()).toEqual(all));
     expect(selected()).toBe(copy.lists.views.all);
@@ -2536,7 +2509,6 @@ describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const)
     expect(screen.queryByRole("link", { name: "Alpha Works" })).toBeNull();
     expect(selected()).toBeUndefined();
     expect(screen.queryByText(countOf(4, type.labels.sentence))).toBeNull();
-    // Every row ever drawn, even for a beat: the rows a deferred render would have shown before the view's.
     const drawn = new Set<string>();
     const observer = new MutationObserver((records) => {
       for (const record of records)

@@ -31,12 +31,10 @@ interface OverflowListProps<T> {
   className?: string;
 }
 
-// Its width must not depend on its content (a fixed table column, a flex item with a zero basis).
 export function OverflowList<T>({ items, getKey, renderItem, renderMore, className }: OverflowListProps<T>) {
   const container = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(items.length);
-  // Re-measured when the items change; a change in their widths alone resizes the ruler, which is observed.
   const itemKeys = items.map(getKey).join("\n");
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `itemKeys` is the trigger to re-measure; the ruler is read from the DOM.
@@ -84,8 +82,6 @@ export function OverflowList<T>({ items, getKey, renderItem, renderMore, classNa
   );
 }
 
-// The "+N" an `OverflowList` shows for what it hides (`renderMore`): their names on hover, and to a screen reader in words.
-// Not a control: it often sits in a row that opens on a tap, where a button would be a control inside a control.
 export function HiddenNames({ names, children }: { names: readonly string[]; children: ReactElement }) {
   const joined = names.join(", ");
   return (

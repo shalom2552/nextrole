@@ -13,8 +13,6 @@ export function columnsChanged({ columns }: ListState, fields: readonly ListFiel
 
 type ColumnsProps = Pick<ListControls, "fields" | "state" | "onChange"> & { touch: boolean };
 
-// Several columns change in one visit, so the list sits in the Display panel itself, not behind a box. A pointer's
-// popover keeps the rows above and below it in view, so only this list scrolls there; on a phone the sheet scrolls.
 export function ColumnsSection({ fields, state: { columns }, onChange, touch }: ColumnsProps) {
   const root = useRef<HTMLDivElement>(null);
   const heading = useId();
@@ -22,7 +20,6 @@ export function ColumnsSection({ fields, state: { columns }, onChange, touch }: 
 
   function reset() {
     onChange({ columns: null });
-    // The button goes with the change, so focus would fall out of the panel.
     root.current?.querySelector<HTMLElement>("[data-slot=checkbox]:not(:disabled)")?.focus();
   }
 

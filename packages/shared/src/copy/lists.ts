@@ -4,15 +4,12 @@ import { type Noun, terms } from "./terms.js";
 
 const { field, column, view, record, option } = terms;
 
-// What hides a list's rows: its search, its filters, or both.
 type Hiding = "search" | "filters" | "both";
 const hiding = { both: "search and filters", filters: "filters", search: "search" } as const;
 const clearSearch = "Clear Search";
 const clearHiding = { both: "Clear Search and Filters", filters: "Clear Filters", search: clearSearch } as const;
 
 export const lists = {
-  // The screen reader name of the search box in the Display panel, the Filter menu and the bulk Set Field menu. Its
-  // placeholder is `common.search`.
   searchFields: `Search ${field.title.many}`,
 
   toolbar: {
@@ -29,7 +26,6 @@ export const lists = {
     noMatches: common.noMatchesTitle,
     noMatchesBody: (type: Noun, what: Hiding) => `No ${type.sentence.many} match the ${hiding[what]}.`,
     clear: (what: Hiding) => clearHiding[what],
-    // `plural` is the type in its title form: "No Applications".
     none: (plural: string) => `No ${plural}`,
     noneBody: (plural: string) => `${plural} you add show up here.`,
   },
@@ -37,7 +33,6 @@ export const lists = {
   display: {
     title: "Display",
     tooltip: "Display",
-    // The button's screen reader name, with what differs from the list's default: "Display, grouped by Location".
     name: (changed: readonly string[]) => ["Display", ...changed].join(", "),
     sort: "Sort",
     group: "Group",
@@ -63,7 +58,6 @@ export const lists = {
     active: (title: string, n: number) => `${title}, ${n} active`,
     remove: "Remove Filter",
     removeChip: (label: string) => `Remove ${label} Filter`,
-    // A chip's text: the field's label, then its condition once it has one ("Priority: High").
     chip: (label: string, condition: string | null) => (condition ? `${label}: ${condition}` : label),
     noFields: `No ${field.sentence.many} to filter by`,
     searchOptions: (label: string) => `Search ${label}`,
@@ -144,7 +138,6 @@ export const lists = {
     filterError: `Each filter must name ${article(field.sentence.one)} ${field.sentence.one} and hold a complete value.`,
     filterOnce: `Each ${field.sentence.one} can have only one filter.`,
     sortError: `Sort must name ${article(field.sentence.one)} ${field.sentence.one}.`,
-    // `directions` are the values a request may send: “asc” or “desc”.
     sortDirectionError: (directions: readonly string[]) => `Sort direction must be ${list(directions.map(quote), "or")}.`,
     sortShapeError: `Sort can hold only ${article(field.sentence.one)} ${field.sentence.one} and a direction.`,
     groupError: `Group must name ${article(field.sentence.one)} ${field.sentence.one}, or be empty.`,

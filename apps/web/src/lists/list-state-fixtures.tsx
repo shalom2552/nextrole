@@ -10,7 +10,6 @@ import type { ListData } from "./use-list-data";
 import { type ListStateHandle, useListState } from "./use-list-state";
 import { useViews, type ViewsHandle } from "./use-views";
 
-// The list and views hooks of one Organizations list, as EntityList wires them.
 const handles: { list: ListStateHandle | null; views: ViewsHandle | null } = { list: null, views: null };
 export const loaded: { current: ListData | undefined } = { current: undefined };
 
@@ -60,7 +59,6 @@ export const list = () => handles.list as ListStateHandle;
 export const views = () => handles.views as ViewsHandle;
 export const stateOf = () => handles.list?.state;
 
-// The views are in once the hook lists them; a test that opens a view waits for this before it reads the state.
 export const viewsIn = () => waitFor(() => expect(handles.views?.views.data).toBeDefined());
 
 export const employer = "00000000-0000-4000-8000-000000000001";
@@ -72,7 +70,6 @@ export const listData: ListData = {
   context: { options: () => [{ id: employer, name: "Employer", position: 0, color: "gray", extras: {} }] },
 };
 
-// A filter on a field since deleted: dropped as the state is read, kept in the URL so undoing the delete brings it back.
 export const stale: ListFilter = { field: "deleted-field", type: "checkbox", checked: true };
 export const live: ListFilter = { field: "kind", type: "options", ids: [employer] };
 
@@ -88,7 +85,6 @@ export async function openView(view: SavedView, params = "", saved: SavedView[] 
   return rendered;
 }
 
-// A rejected write caught inside act; caught outside, the rejection surfaces as an unhandled error.
 export async function failure(write: () => Promise<unknown>) {
   let error: unknown;
   await act(async () => {

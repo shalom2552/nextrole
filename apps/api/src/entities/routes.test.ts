@@ -397,15 +397,12 @@ test("deleting an option moves a value whose shape is not the field's to the rep
   expect((await get(acme.id)).json().values[cities]).toEqual([haifa]);
 });
 
-// An option save locks every option, then moves records off the one it deletes. A record edit that locks its row
-// before it checks the option it picks deadlocks with it.
 test("a kind edit racing an option save that moves records is not a server error", async () => {
   const acme = await create({ name: "Acme", kind: kindId("Employer") });
 
   const response = await whileHeld(
     testApp.database.db,
     async (tx) => {
-      // Keeps this side from being the one Postgres picks to abort.
       await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
       await tx.execute(sql`SELECT id FROM organization_kinds FOR UPDATE`);
     },
@@ -416,8 +413,6 @@ test("a kind edit racing an option save that moves records is not a server error
   expect(response.statusCode, response.body).toBe(200);
 });
 
-// Undo writes a row back, which takes a key share on the option it names again. Taken after the row's own lock, it
-// deadlocks with an option save that holds the options, then moves records off the one it deletes.
 test("undoing a kind edit racing an option save that moves records is not a server error", async () => {
   const acme = await create({ name: "Acme", kind: kindId("Employer") });
   const edit = (await request("PATCH", `/api/entities/organizations/${acme.id}`, { kind: kindId("Course") })).json().change;
@@ -435,8 +430,6 @@ test("undoing a kind edit racing an option save that moves records is not a serv
   expect(response.statusCode, response.body).toBe(409);
 });
 
-// A notes save locks its record's row, then rewrites the record's mention rows. A delete that removed those first
-// deadlocks with it.
 test("deleting a record while a notes save on it drops a mention waits for the save instead of deadlocking", async () => {
   const dana = (await request("POST", "/api/entities/contacts", { name: "Dana" })).json().data.id as string;
   const mention = { type: "doc", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { type: "contacts", id: dana, label: "Dana" } }] }] };

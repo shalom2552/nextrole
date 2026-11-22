@@ -10,7 +10,6 @@ interface SwitchRowProps {
   onSave: (value: boolean) => Promise<string | null>;
 }
 
-// An on/off setting as a row; it saves the moment it is switched.
 export function SwitchRow({ label, description, value, onSave }: SwitchRowProps) {
   const id = useId();
   const descriptionId = description ? `${id}-description` : undefined;

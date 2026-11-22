@@ -57,7 +57,6 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
     return { slug: type.slug, type, table: registration.table, title, others };
   });
 
-  // Custom values sit in the `custom` JSONB: text matches on the value, a list field on the names of its options.
   function customMatches(part: (typeof parts)[number], definitions: readonly CustomFieldDefinition[]) {
     const resolved = resolveEntityType(part.type, definitions);
     return resolved.fields

@@ -9,8 +9,6 @@ export function RichTextFrame({ className, children }: { className?: string; chi
   );
 }
 
-// The editor's text size. Below `md` the text is 16px like every input, so phones do not zoom in on focus.
 export const richTextSize = "text-base md:text-body";
 
-// The editor's text area.
 export const richTextEditorContent = `rich-text min-h-rich-text px-card py-rich-text-y outline-none ${richTextSize}`;

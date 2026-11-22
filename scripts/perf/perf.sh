@@ -1,12 +1,4 @@
 #!/bin/sh
-# Perf harness: seed, start and stop the measured instance, run each measure. Run from anywhere on the host.
-#   scripts/perf/perf.sh seed <s|l>                  build perf_<size>_seed (never the dev database)
-#   scripts/perf/perf.sh start <s|l> [dev|prod]      fresh perf_<size> from the seed, api and web on it (default dev)
-#   scripts/perf/perf.sh stop                        stop both
-#   scripts/perf/perf.sh api <s|l> <out.json>        every api route, median of 5
-#   scripts/perf/perf.sh web <s|l> <out.json> [only] screens and flows, phone profile (needs start)
-#   scripts/perf/perf.sh bundle <out.json>           production build: chunks raw and gzip, service worker precache
-#   scripts/perf/perf.sh report <file.json...>       markdown tables from any of the above
 set -eu
 cd "$(dirname "$0")/../.."
 
@@ -30,7 +22,6 @@ wait_for() {
   done
 }
 
-# Waits up to 15 minutes for the 1-minute load under PERF_MAX_LOAD (default 3), then goes ahead.
 max_load=${PERF_MAX_LOAD:-3}
 wait_idle() {
   i=0
@@ -54,11 +45,9 @@ case "${1:-}" in
     mode=${3:-dev}
     stop
     docker compose run --rm --no-deps deps node scripts/perf/db.mjs reset "$size"
-    # No --use-aliases: the dev web keeps reaching the dev api by the name `api`.
     docker compose run -d --rm --no-deps --name "$api" -e PGDATABASE="perf_$size" api \
       node --import /app/scripts/perf/sql-count.mjs --import tsx apps/api/src/server.ts >/dev/null
     wait_for "$api" http://127.0.0.1:3000/api/health
-    # Own dev-dist and dependency cache, so the dev web's files are never rewritten.
     common="-d --rm --no-deps --name $web -u root -e PORT=5174 -e API_PROXY_TARGET=http://$api:3000 -e ALLOWED_HOSTS=$web -v /app/apps/web/dev-dist -v /app/apps/web/node_modules/.vite -w /app/apps/web"
     as_node="chown node:node dev-dist node_modules/.vite && exec su node -s /bin/sh -c"
     if [ "$mode" = prod ]; then

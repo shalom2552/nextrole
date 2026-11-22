@@ -87,7 +87,6 @@ const get = (path) => () => request("GET", path);
 const load = readFileSync("/proc/loadavg", "utf8").trim();
 const routes = await registeredRoutes();
 await reset(size);
-// The reset ended the api's pooled connections; the first queries after it reconnect.
 for (let i = 0; i < 20 && (await request("GET", "/api/health")).status !== 200; i++) await new Promise((r) => setTimeout(r, 250));
 
 const picks = await withClient(measuredName(size), async (client) => {

@@ -16,7 +16,6 @@ import { useUndoableMutation } from "../undo/undo";
 
 const historyUrl = (applicationId: string) => `/api/entities/${applicationType.slug}/${applicationId}/stage-history`;
 
-// Under the Application's own key, so a Stage change on the record, an undo or a delete refetches it with no wiring.
 const historyKey = (applicationId: string) => [...entitiesKey, applicationType.slug, applicationId, "stage-history"];
 
 export function useStageHistory(applicationId: string) {
@@ -26,8 +25,6 @@ export function useStageHistory(applicationId: string) {
   });
 }
 
-// Any history write may move the Application's Stage, so its answer carries both. Only the Stage is taken from the
-// record: an edit of its other fields may have answered first, and the whole record would put their older values back.
 function cacheWritten(queryClient: QueryClient, applicationId: string, written: StageHistoryWritten) {
   queryClient.setQueryData(historyKey(applicationId), written.entries);
   cacheRecord(queryClient, applicationType, written.record, { [applicationStageField.key]: written.record.values[applicationStageField.key] });
@@ -42,7 +39,6 @@ export function useAddStageHistoryEntry(applicationId: string) {
   });
 }
 
-// An edit saved in place shows itself, unless it moved the Application's Stage, which the sheet hides.
 export function useEditStageHistoryEntry(applicationId: string) {
   return useUndoableMutation({
     mutationFn: ({ id, patch }: { id: string; patch: StageHistoryPatch; stageBefore: string | undefined }) =>

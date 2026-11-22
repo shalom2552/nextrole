@@ -33,13 +33,11 @@ export function ListsIndex() {
   const { definitions, userLists } = useListDefinitions();
   const lists = useOptionLists(definitions);
   const needle = query.trim().toLowerCase();
-  // One failure stands for the whole index: a list missing or a count left out would read as fewer lists or options.
   const failures = [userLists, ...lists].flatMap((load) => {
     const failure = loadFailure(load);
     return failure ? [{ failure, retry: load.refetch }] : [];
   });
 
-  // A list whose options are not in has no count to show, and none of its options can match.
   const rows = definitions.flatMap((definition, index) => {
     const options: Option[] | undefined = lists[index]?.data;
     const matches = needle ? (options ?? []).filter((option) => option.name.toLowerCase().includes(needle)) : [];
@@ -49,13 +47,11 @@ export function ListsIndex() {
 
   const router = useRouter();
   const openedHere = useLocation({ select: (location) => location.state.listSheet === true });
-  // Closing steps back over the entry the sheet pushed, so Back never reopens it.
   const close = () => (openedHere ? router.history.back() : navigate({ to: listsPath, replace: true, resetScroll: false }));
   const open = (id: string) => navigate({ to: listPagePath(id), state: { listSheet: true }, resetScroll: false });
 
   const known = slug !== undefined && definitions.some((definition) => definition.slug === slug);
   const marked = useHeldWhileDocked(known ? slug : undefined);
-  // Only once the user's lists are in: before that, or when they failed, a user list's address is not yet known.
   const unknown = slug !== undefined && userLists.isSuccess && !known;
 
   useEffect(() => {
@@ -96,7 +92,6 @@ export function ListsIndex() {
               to: listPagePath(definition.slug),
               label: definition.title,
               note: count === undefined ? undefined : countOf(count, copy.terms.option.sentence),
-              // Switching to another list replaces the open one's history entry, so closing still steps back over a single entry.
               link: { state: { listSheet: slug === undefined || openedHere }, replace: slug !== undefined, resetScroll: false },
             }))}
             icon={ListIcon}

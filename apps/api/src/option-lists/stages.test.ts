@@ -7,7 +7,6 @@ import { stages } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 
-// Stands in for #17's Applications: a required Stage, so an in-use Stage can only be moved, never cleared.
 const stageHolders = pgTable("stage_holders", {
   ...baseColumns(),
   title: text("title").notNull(),

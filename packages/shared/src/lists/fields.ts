@@ -9,7 +9,6 @@ import { lists } from "../copy/lists.js";
 export interface ListField {
   key: string;
   label: string;
-  // Null leaves room for a target that is not a field, such as tags.
   field: ResolvedField | null;
   title: boolean;
   text: ((record: EntityRecord, context: ListContext) => string) | null;
@@ -20,11 +19,9 @@ export interface ListField {
   options: ((context: ListContext) => readonly Option[]) | null;
   grouping: ListGrouping | null;
   column: boolean;
-  // The field the list opens sorted by, and which way, when it is not the title A to Z (`EntityType.list`).
   opensOn?: SortDirection;
 }
 
-// Not a field: when a record last changed, to sort by.
 export const updatedKey = "updatedAt";
 
 const updated: ListField = {
@@ -67,7 +64,6 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
   return [...fields, updated].map((field) => (field.key === opens?.field ? { ...field, opensOn: opens.direction } : field));
 }
 
-// The order a list opens on and falls back to: the field marked `opensOn`, else the title A to Z.
 export function openingSort(fields: readonly ListField[]): ListSort | null {
   const marked = fields.find((field) => field.opensOn);
   if (marked?.opensOn) return { field: marked.key, direction: marked.opensOn };

@@ -12,10 +12,8 @@ export const dateFilterOps = ["before", "after", "between"] as const;
 
 export type DateFilterOp = (typeof dateFilterOps)[number];
 
-// A range with one end open is at least `from`, or at most `to`; with neither it would keep everything, so it is no filter.
 export type FilterRange<T> = { from: T; to: T | null } | { from: null; to: T };
 
-// Only complete filters: an editor keeps a half-typed value to itself until it reads as one of these.
 export type ListFilter =
   | { field: string; type: "number"; op: Exclude<NumberFilterOp, "between">; value: number }
   | ({ field: string; type: "number"; op: "between" } & FilterRange<number>)
@@ -29,14 +27,12 @@ export type FilterType = ListFilter["type"];
 export type FilterOf<T extends FilterType> = Extract<ListFilter, { type: T }>;
 
 interface FilterKind<T extends FilterType> {
-  // Every key the filter holds must be there and nothing else, so a saved filter never carries a stray value.
   read: (input: Record<string, unknown>, field: string) => FilterOf<T> | null;
   matches: (filter: FilterOf<T>, value: unknown) => boolean;
 }
 
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
-// Read as a date field reads its value, so a filter day is a real calendar day exactly when a stored one is.
 const dayField: FieldDefinition = { key: "date", label: "Date", kind: "date" };
 
 const isDay = (value: unknown): value is string => {
@@ -52,7 +48,6 @@ function readRange<T>(input: Record<string, unknown>, isEnd: (value: unknown) =>
   return to === null ? null : { from: null, to: to as T };
 }
 
-// Ends given in reverse are read in order; both ends count.
 function within<T extends number | string>(value: T, { from, to }: FilterRange<T>): boolean {
   if (from === null) return to !== null && value <= to;
   if (to === null) return from <= value;
@@ -62,7 +57,6 @@ function within<T extends number | string>(value: T, { from, to }: FilterRange<T
 
 const pad = (part: number, width = 2) => String(part).padStart(width, "0");
 
-// A date-only value is already a day; an instant falls on the day it is where the list is read.
 function localDay(value: unknown): string | null {
   if (typeof value !== "string") return null;
   if (datePattern.test(value)) return value;
@@ -88,7 +82,6 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
           return value < filter.value;
         case "gt":
           return value > filter.value;
-        // Exact: a typed decimal reads to the same number in the record and in the filter.
         case "eq":
           return value === filter.value;
         case "between":
@@ -123,7 +116,6 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
       const valid = Array.isArray(ids) && ids.length > 0 && ids.every(isUuid) && new Set(ids).size === ids.length;
       return holdsOnly(input, ["field", "type", "ids"]) && valid ? { field, type: "options", ids } : null;
     },
-    // A single option is one id and a multi option a list; either matches when it holds any of the filter's ids.
     matches: (filter, value) => {
       const held: unknown[] = Array.isArray(value) ? value : [value];
       return held.some((id) => typeof id === "string" && filter.ids.includes(id));
@@ -132,12 +124,10 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
   checkbox: {
     read: (input, field) =>
       holdsOnly(input, ["field", "type", "checked"]) && typeof input.checked === "boolean" ? { field, type: "checkbox", checked: input.checked } : null,
-    // An unchecked box is the empty value, so "not checked" is the one filter an empty value matches.
     matches: (filter, value) => (value === true) === filter.checked,
   },
 };
 
-// Indexed through a generic, so a type's reader and matcher are known to take that type's filter.
 const kindOf = <T extends FilterType>(type: T): FilterKind<T> => filterKinds[type];
 
 export function readFilter(input: unknown): ListFilter | null {

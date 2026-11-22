@@ -5,7 +5,6 @@ import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, optionNamed, type TestApp } from "../test-app.js";
 import { linkTable } from "./table.js";
 
-// A second link on other record types, sides and role list, so nothing generic leans on Contacts and Organizations.
 const fixture = defineLink({ slug: "person-openings", sides: { person: contactType, opening: applicationType }, roleList: organizationKindsList });
 const personOpenings = linkTable(fixture);
 const url = "/api/links/person-openings";

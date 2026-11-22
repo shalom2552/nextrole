@@ -25,7 +25,6 @@ export function StagesSection() {
     return byStage;
   }, [applications.data]);
 
-  // A failed count shows its failure in the card under the rows, never a 0 in each.
   const readout: OptionReadout = {
     header: labels.title.many,
     icon: entityIcon(applicationType),

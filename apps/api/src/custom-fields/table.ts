@@ -16,7 +16,6 @@ export const customFieldDefinitions = pgTable(
     showInTable: boolean("show_in_table").notNull().default(false),
     kind: text("kind").notNull(),
     settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
-    // The user list in `settings.list`, kept as a key too so no undo or delete can leave the field without its list.
     userListId: uuid("user_list_id").references(() => userLists.id),
   },
   (table) => [
@@ -27,7 +26,6 @@ export const customFieldDefinitions = pgTable(
   ],
 );
 
-// The starter fields already installed, by declared key: one made once is never made again, even when deleted.
 export const installedStarterFields = pgTable(
   "installed_starter_fields",
   {

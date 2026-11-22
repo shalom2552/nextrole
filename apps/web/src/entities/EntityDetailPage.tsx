@@ -88,8 +88,6 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
     <EntityRecordView
       type={type}
       icon={icon}
-      // The bar is short, as the header under it gives the rest; the tab names the whole record, so two Applications at
-      // one Organization tell apart.
       title={title}
       documentTitle={[oneLine, type.labels.title.many]}
       values={record.values}

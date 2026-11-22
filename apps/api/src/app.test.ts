@@ -67,7 +67,6 @@ test("a statement past the timeout is cancelled in the database, and the client 
   await scratch.drop();
 });
 
-// A plain sentence, never Fastify's technical words for the refusal.
 function expectPlainMessage(body: unknown) {
   expect(body).toEqual({ message: expect.any(String) });
   expect((body as { message: string }).message).not.toMatch(/json|body|content-type|media type|FST_|querystring|must be (string|number|object|array)/i);

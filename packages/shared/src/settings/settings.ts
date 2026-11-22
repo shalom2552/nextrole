@@ -32,7 +32,6 @@ export const settingDefinitions = defineSettings({
     kind: "swatch",
     label: copy.app.settings.accentColor.label,
     swatches: [
-      // White on a white page would read as a secondary button, so the light theme's "white" is its near-black ink.
       { value: "white", label: copy.app.settings.accentColor.white, color: { dark: "oklch(0.922 0 0)", light: "oklch(0.205 0 0)" } },
       { value: "blue", label: copy.app.settings.accentColor.blue, color: { dark: "oklch(0.7 0.14 255)" } },
       { value: "purple", label: copy.app.settings.accentColor.purple, color: { dark: "oklch(0.7 0.14 295)" } },

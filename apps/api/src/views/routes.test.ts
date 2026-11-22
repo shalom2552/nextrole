@@ -186,7 +186,6 @@ test("a name typed in either Unicode form is stored in one, and taken once", asy
   const created = await create("Cafe\u0301");
   expect(created.json().data.name).toBe("Caf\u00e9");
   expect((await create("CAF\u00c9")).statusCode).toBe(409);
-  // A look-alike from another script is another name: only Unicode forms of the same text are folded.
   expect((await create("\u0421af\u00e9")).statusCode).toBe(200);
 });
 

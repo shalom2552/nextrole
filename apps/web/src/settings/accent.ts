@@ -18,7 +18,6 @@ function applyAccent(key: string) {
   else style.removeProperty("--primary");
 }
 
-// Run before the first render, so the app never paints in the default accent while settings load.
 export function applyCachedAccent() {
   applyAccent(localStorage.getItem(storageKey) ?? accent.default);
 }

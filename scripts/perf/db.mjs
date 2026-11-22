@@ -1,6 +1,5 @@
 import { createRequire } from "node:module";
 
-// The api's own driver: the scripts are no workspace, so they declare no dependencies of their own.
 const pg = createRequire(new URL("../../apps/api/package.json", import.meta.url))("pg");
 
 export const sizes = ["s", "l"];
@@ -35,7 +34,6 @@ export async function recreate(name, template) {
   });
 }
 
-// The newest journal change is moved to a minute old: undo works on it and the 24 hour cleanup skips the first write.
 export async function reset(size) {
   await recreate(measuredName(size), seedName(size));
   await withClient(measuredName(size), (client) =>

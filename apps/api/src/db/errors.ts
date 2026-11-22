@@ -11,7 +11,6 @@ export const pgErrors = {
   serializationFailure: "40001",
 } as const;
 
-// Refusals that say the database was busy, not that the request was wrong: the same request may pass a moment later.
 export const busyErrors: ReadonlySet<string> = new Set([
   pgErrors.queryCanceled,
   pgErrors.lockNotAvailable,
@@ -33,7 +32,6 @@ export function pgErrorCode(error: unknown): string | undefined {
   return undefined;
 }
 
-// The name Postgres reports for the foreign key on `column`, as Drizzle names it.
 export function foreignKeyName(table: PgTable, column: PgColumn): string {
   const key = getTableConfig(table).foreignKeys.find((candidate) => candidate.reference().columns.includes(column));
   if (!key) throw new Error(`${column.name} has no foreign key`);

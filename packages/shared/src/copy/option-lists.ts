@@ -2,7 +2,6 @@ import { common } from "./common.js";
 import { article, capitalized, count, list, plural, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
-// What holds an option, as the delete dialog counts it: records that have it in a field, links that have it as their role.
 interface Users {
   records: number;
   links: number;
@@ -18,7 +17,6 @@ const those = (users: Users) => {
   return `those ${users.links ? terms.link.sentence.many : terms.record.sentence.many}`;
 };
 
-// `common.optionUsers` in title form, for a button: "Clear from 3 Records".
 const usersTitle = ({ records, links }: Users) =>
   list([...(records > 0 || links === 0 ? [count(records, terms.record.title)] : []), ...(links > 0 ? [count(links, terms.link.title)] : [])], "and");
 
@@ -46,7 +44,6 @@ export const optionLists = {
 
   stages: {
     title: terms.stage.title.many,
-    // `categories` is the stage categories in sentence form, joined with "or".
     description: (categories: string) =>
       `The steps of ${article(terms.application.sentence.one)} ${terms.application.sentence.one}, in order. Each ${terms.stage.sentence.one} counts as ${categories}.`,
     rule: `Keep at least one open ${terms.stage.sentence.one}.`,
@@ -91,10 +88,8 @@ export const optionLists = {
     fallbackTitle: terms.list.title.one,
     builtInLabel: `${terms.builtIn.title} ${terms.list.title.one}`,
     nameLabel: `${terms.list.title.one} Name`,
-    // The sheet of a list of the user's own; a built-in list's sheet shows its hint.
     description: `Renaming ${article(terms.option.sentence.one)} ${terms.option.sentence.one} changes it on every ${terms.record.sentence.one}.`,
     deleteButton: `Delete ${terms.list.title.one}`,
-    // The api's reason follows: “Sizes” is used by Size (Organizations).
     deleteError: `Couldn’t delete the ${terms.list.sentence.one}.`,
     usedByTitle: "Used By",
     fieldsLoadError: common.loadError(terms.field.title.many),
@@ -112,7 +107,6 @@ export const optionLists = {
   deleteOption: {
     confirmTitle: (name: string) => `Delete ${quote(name)}?`,
     moveBody: (users: Users) => `${inUse(users)} Choose where ${those(users)} ${usedOnce(users) ? "goes" : "go"}.`,
-    // `option` names what the list holds: "Add and save another stage first".
     noReplacementBody: (users: Users, option: Noun) =>
       `${inUse(users)} Add and save another ${option.sentence.one} first, so ${those(users)} ${usedOnce(users) ? "has" : "have"} somewhere to go.`,
     confirmButton: common.delete,
@@ -133,7 +127,6 @@ export const optionLists = {
     editList: `Edit ${terms.list.title.one}`,
   },
 
-  // The hints under the built-in lists' titles.
   hints: {
     organizationKinds: `What ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one} is, like an employer, an agency, or a course.`,
     contactKinds: `Who ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} is, like a recruiter, a hiring manager, or a friend.`,
@@ -150,7 +143,6 @@ export const optionLists = {
       active: "Active",
       won: "Won",
       lost: "Lost",
-      // The names in running text ("counts as open, active, won, or lost").
       sentence: { open: "open", active: "active", won: "won", lost: "lost" },
     },
     interactionKinds: {
@@ -171,16 +163,13 @@ export const optionLists = {
       why: "A salary is an amount per one of these. Sorting and filtering compare yearly amounts.",
       year: "Per Year",
       month: "Per Month",
-      // The periods in running text ("165,000 per year").
       sentence: { year: "per year", month: "per month" },
     },
   },
 
-  // Refusals of an option list save or a list create, from the shared parsers.
   errors: {
     nameRequired: (option: Noun) => `Every ${option.sentence.one} needs a name.`,
     namesLabel: (option: Noun) => `${option.title.one} Names`,
-    // An option as an error names it: Stage “Applied”.
     optionLabel: (option: Noun, name: string) => `${capitalized(option.sentence.one)} ${quote(name)}`,
     hexColor: (label: string) => `${label} must be a hex color, like #3b82f6.`,
     paletteColor: (label: string) => `${label} needs a color from ${terms.palette.sentence}.`,

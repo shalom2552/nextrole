@@ -41,15 +41,12 @@ async function addOrganization(name: string, custom: object) {
   });
 }
 
-// Previews a patch and sends it with the losses the preview showed, as the web does.
 async function patchAsPreviewed(id: string, patch: object) {
   const preview = await inject("POST", `/api/custom-fields/${id}/preview`, patch);
   expect(preview.statusCode).toBe(200);
   return inject("PATCH", `/api/custom-fields/${id}`, { ...patch, lost: preview.json().lost });
 }
 
-// Runs `racing` while another transaction holds the field's row with `kind` changed but not yet committed, and lets
-// that transaction commit only once `racing` waits on its lock.
 function whileKindChanges(fieldId: string, settings: { kind: string } & Record<string, unknown>, racing: () => Promise<unknown>) {
   const { kind, ...rest } = settings;
   return whileHeld(
@@ -364,11 +361,8 @@ test("a field create waiting on another create of its type holds nothing yet, so
   }
 });
 
-// A record write locks the fields in id order. A reorder that locked them in the order the table stores them could take
-// a later one first and deadlock with it.
 test("reordering fields while a record write holds them waits its turn instead of deadlocking", async () => {
   const [first, second] = [await create("organizations", "A"), await create("organizations", "B")].sort((a, b) => (a.id < b.id ? -1 : 1));
-  // Rewriting the first field stores its row after the second.
   expect((await inject("PATCH", `/api/custom-fields/${first.id}`, { label: "A2" })).statusCode).toBe(200);
 
   const response = await whileHeld(
@@ -384,14 +378,11 @@ test("reordering fields while a record write holds them waits its turn instead o
   expect(response.statusCode, response.body).toBe(200);
 });
 
-// A field delete that cleared its values in the order the table stores them could take a later record first and
-// deadlock with a write that holds an earlier one, as every write locks several records in id order.
 test("deleting a field while a write holds one of its records waits its turn instead of deadlocking", async () => {
   const motto = await create("organizations", "Motto");
   const a = await addOrganization("A", { [motto.id]: "a" });
   const b = await addOrganization("B", { [motto.id]: "b" });
   const [first, second] = a.id < b.id ? [a, b] : [b, a];
-  // Rewriting the first record stores its row after the second.
   await withoutJournal(testApp.database.db, (tx) => tx.update(organizations).set({ name: "A2" }).where(eq(organizations.id, first.id)));
 
   const response = await whileHeld(

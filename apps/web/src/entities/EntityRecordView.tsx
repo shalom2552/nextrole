@@ -28,12 +28,9 @@ interface EntityRecordViewProps {
   related?: ReactNode;
   headerAction?: ReactNode;
   recordId?: string;
-  // True once the record was read from the server since its page opened.
   current?: boolean;
   relatedRecords?: EntityRecord["related"];
   idPrefix?: string;
-  // Set on a draft record (the New page), whose values are kept until Save, so leaving with any of them asks first.
-  // A saved record has none: each value saves alone, and the shell's guard saves one still being typed on leaving.
   draftDirty?: boolean;
   children?: ReactNode;
 }
@@ -42,8 +39,6 @@ export const fieldControlId = (idPrefix: string, field: FieldDefinition) => `${i
 
 const unknownRows = ["a", "b", "c", "d", "e"];
 
-// The record page's own shape while its record loads: the type's icon, its Details labels and bars where values go, and
-// a saved record's menu, the type's action and a card where its cards go, so little moves when the record lands.
 export function EntityRecordSkeleton({ type, icon, menu = false, action = false, cards = false }: { type: EntityType; icon: LucideIcon; menu?: boolean; action?: boolean; cards?: boolean }) {
   const { facts, notes, card } = recordPageFields(type);
   return (
@@ -53,7 +48,6 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
       layout="record"
       parent={listParent(type)}
       panel={
-        // Before its custom fields load a type may have none to label yet, so bars stand in for a few.
         <RecordProperties title={copy.records.page.detailsTitle}>
           {card.length > 0
             ? card.map((field) => (
@@ -131,7 +125,6 @@ export function EntityRecordView({
       onSave={onSave}
     />
   );
-  // The facts line shows no labels, so an empty fact reads as its label ("Email", "Phone"), not a format.
   const fact = (field: FieldDefinition, placeholder = field.label) => (
     <RecordFact key={field.key} label={field.label} htmlFor={fieldControlId(idPrefix, field)} typed={webKindPart(field).saveOn === "commit"}>
       {inline(field, placeholder)}

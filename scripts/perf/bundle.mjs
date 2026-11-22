@@ -31,7 +31,6 @@ function breakdown(mapDir) {
   let map;
   let name;
   try {
-    // Its own build: the source map comment changes the chunk's hash, so it is found by size.
     name = `assets/${readdirSync(join(mapDir, "assets")).filter((f) => f.endsWith(".js")).sort((a, b) => statSync(join(mapDir, "assets", b)).size - statSync(join(mapDir, "assets", a)).size)[0]}`;
     map = JSON.parse(readFileSync(join(mapDir, `${name}.map`), "utf8"));
   } catch {

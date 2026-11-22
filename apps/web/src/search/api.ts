@@ -25,19 +25,14 @@ export function useRecordSearch({ q, types }: RecordSearch) {
     queryFn: ({ pageParam }) =>
       apiRequest<RecordHit[]>(`/api/search?${new URLSearchParams({ q: term, types: slugs, limit: String(pageSize), offset: String(pageParam) })}`),
     initialPageParam: 0,
-    // A short page is the last; a full one may be too, and then the next comes back empty.
     getNextPageParam: (last, pages) => (last.length < pageSize ? undefined : pages.length * pageSize),
     placeholderData: keepPreviousData,
   });
-  // A record added or deleted between two pages shifts the next, so one may repeat a hit.
   const data = useMemo(() => {
     if (!query.data) return undefined;
     const seen = new Set<string>();
     return query.data.pages.flat().filter((hit) => !seen.has(hit.record.id) && seen.add(hit.record.id));
   }, [query.data]);
-  // True only once hits for this very q arrived: not while typing, loading, showing an earlier q's hits or after a
-  // failure, so nothing (no "No matches", no Create) is judged on hits that are not there. Hits a later refetch failed
-  // to refresh still count.
   const current = term === q.trim() && query.data !== undefined && !query.isPlaceholderData;
   return { ...query, data, current };
 }

@@ -31,7 +31,6 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
   const touch = useBelow("md");
   const identify = useRecordIdentity();
   const found = useRecordSearch({ q: query, types: linkableTypes });
-  // No hit until names are whole, so a mention picked early never stores a short label.
   const hits = identify ? (found.data ?? []).filter((hit) => hit.record.id !== exclude) : [];
   const values = hits.map(hitValue);
   const highlighted = values.includes(active) ? active : (values[0] ?? "");
@@ -60,7 +59,6 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
     },
   }));
 
-  // No match shows nothing, as typing on past an @ is normal; a failed search says so, so it never reads as none.
   const failure = found.current ? null : loadFailure(found);
   if (hits.length === 0 && !failure) return null;
   return (
@@ -69,7 +67,6 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
       value={highlighted}
       onValueChange={setActive}
       label={copy.terms.mention.title.one}
-      // Keeps focus, and the phone keyboard, in the editor while a row is tapped.
       onMouseDown={(event) => event.preventDefault()}
       className="h-auto w-relation-picker rounded-menu! p-menu-pad text-body shadow-md"
     >
@@ -83,7 +80,6 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
   );
 }
 
-// The list is as wide as a RelationPicker, so near the right edge it is pulled back inside the page gutter.
 function place(element: HTMLElement, { x, y, strategy }: SuggestionPositionData) {
   const gutter = pageGutter();
   const left = Math.max(gutter, Math.min(x, window.innerWidth - element.offsetWidth - gutter));
@@ -102,7 +98,6 @@ export function mentionSuggestion(exclude: () => string | undefined): Omit<Sugge
         onStart(props) {
           renderer = new ReactRenderer(MentionList, { props: listProps(props), editor: props.editor, className: "z-50" });
           const element = renderer.element;
-          // Placed only once Floating UI resolves; until then the list would sit at the end of the body, and cmdk scrolling its row into view jumps the page.
           Object.assign(element.style, { position: "fixed", left: "0", top: "0", visibility: "hidden" });
           unmount = props.mount(element, { onPosition: (data) => place(element, data) });
         },

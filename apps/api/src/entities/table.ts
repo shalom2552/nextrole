@@ -7,7 +7,6 @@ import { kindPart } from "./kinds.js";
 
 type OptionLists = OptionListParts<ApiOptionListPart>;
 
-// A type's columns follow its fields, so Drizzle cannot type them; the store reads them by field key.
 export type EntityTable = PgTable & { id: PgColumn; createdAt: PgColumn; updatedAt: PgColumn; custom: PgColumn } & Record<string, PgColumn>;
 
 function entityTableName(type: EntityType): string {
@@ -38,14 +37,10 @@ function entityTable(type: EntityType, lists: OptionLists, records: EntityTables
   }) as unknown as EntityTable;
 }
 
-// A column by name, qualified by its table, so it reads the same inside a subquery and in a select Drizzle would
-// otherwise print it bare in.
 function qualified(column: PgColumn): SQL {
   return sql`${sql.identifier(getTableConfig(column.table).name)}.${sql.identifier(column.name)}`;
 }
 
-// One row per option a record holds in a multi option field. Named `<type>_<field>_links`, so it never reads
-// like the option list's own table (`organizations_kind_links` beside `organization_kinds`).
 function optionLinkTable(type: EntityType, field: FieldOfKind<"multiOption">, records: EntityTable, lists: OptionLists) {
   const name = `${entityTableName(type)}_${snakeCase(field.key)}_links`;
   return pgTable(
@@ -67,7 +62,6 @@ export type OptionLinkTable = ReturnType<typeof optionLinkTable>;
 
 export interface EntityTables {
   table: EntityTable;
-  // What the records are named by: the title column, or the target's title when the title is a relation.
   title: () => SQL;
   optionLinks: ReadonlyMap<string, OptionLinkTable>;
   ownTables: readonly PgTable[];

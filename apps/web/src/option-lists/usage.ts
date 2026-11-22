@@ -5,11 +5,9 @@ import { fieldPath } from "./paths";
 export interface ListUser {
   label: string;
   group: string;
-  // The field's page; users outside fields have none.
   to?: string;
 }
 
-// Built-in fields first, then outside users (links), then custom fields in their order. A user list is keyed by its id.
 export function listUsage(types: readonly EntityType[], custom: readonly CustomFieldListing[]): Map<string, ListUser[]> {
   const usage = new Map<string, ListUser[]>();
   const add = (slug: string, user: ListUser) => usage.set(slug, [...(usage.get(slug) ?? []), user]);

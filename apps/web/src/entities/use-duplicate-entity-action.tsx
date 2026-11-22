@@ -13,7 +13,6 @@ export function useDuplicateEntityAction(type: EntityType, record: EntityRecord,
     label: copy.records.delete.duplicate(type.labels),
     icon: CopyIcon,
     disabled: duplicate.isPending,
-    // A failure toasts through `errorToast`.
     onClick: () => void duplicate.mutateAsync(record.id).then(({ data }) => navigate({ to: recordPath(type, data.id) }), () => {}),
   };
 }

@@ -35,7 +35,6 @@ function Body({ dirty }: { dirty: boolean }) {
   );
 }
 
-// Closes itself and pushes the next view in one go, as a picker's "Edit list" does.
 function Detail() {
   const view = useDialogView();
   const stack = useDialogStack();
@@ -78,12 +77,10 @@ function renderPage({ dirty = false } = {}) {
   installLayers(router);
   render(<RouterProvider router={router} />);
   const at = () => ({ path: router.state.location.href, index: router.history.location.state.__TSR_index });
-  // The user's Back: a traversal, not the app's own `history.back()`.
   const userBack = () => act(() => router.history.go(-1));
   return { router, at, userBack };
 }
 
-// The drawer stays in the DOM through its closing animation, which jsdom never ends.
 const sheet = () => (screen.queryByText("Sheet open") ? "open" : null);
 
 async function openSheet() {

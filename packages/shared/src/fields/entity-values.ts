@@ -8,15 +8,12 @@ import { emptyFieldValue, isEmptyValue, parseFieldValue } from "./values.js";
 
 export type EntityValues = Record<string, unknown>;
 
-// A record a relation field points at, as much as a chip needs: its title, and its one-line name (`recordIdentity`).
 export interface RelatedRecord {
   id: string;
   title: string;
   oneLine: string;
 }
 
-// One record as the api sends it. `values` holds every field by key, in its wire form (rich text as its document;
-// a relation as the id or ids it points at). `related` names those records by id; it is left out when there are none.
 export interface EntityRecord {
   id: string;
   createdAt: string;
@@ -34,7 +31,6 @@ export interface EntityReferences {
   deleted: { type: EntitySlug; count: number }[];
 }
 
-// A title held by a relation is the related record's title.
 export function entityTitle(type: EntityType, record: Pick<EntityRecord, "values" | "related">): string {
   const value = record.values[type.titleField];
   const field = titleFieldOf(type);
@@ -47,19 +43,12 @@ export interface RecordSubtitle {
   value: unknown;
 }
 
-// How a record is named on every screen, so no screen builds the text itself. `title` is the header's big text and a
-// row's first line. `subtitle` is the line under it: an Application's Role (`subtitleField`), else the type's first
-// record-page fact (a Kind); each app words an option its own way, so only the field and value are shared. `oneLine` is
-// the whole name where one line must hold it (tab, toast, delete question, sheet title, @mention, chip, table cell):
-// "Acme · Engineer", the Organization first, so a long role is what gets cut.
 export interface RecordIdentity {
   title: string;
   subtitle: RecordSubtitle | null;
   oneLine: string;
 }
 
-// `title` and `subtitleText` are for a caller that read them already (the api reads a related record's title in SQL). An
-// option subtitle holds an id, so only a caller that looked up its name can end the one-line name with it.
 export interface KnownNames {
   title?: string;
   subtitleText?: string | null;
@@ -75,27 +64,22 @@ export function recordIdentity(type: EntityType, record: Pick<EntityRecord, "val
   return { title, subtitle, oneLine: tail ? `${title} · ${tail}` : title };
 }
 
-// A record as a relation value pointing at it holds it.
 export function relatedRecord(type: EntityType, record: Pick<EntityRecord, "id" | "values" | "related"> & KnownNames): RelatedRecord {
   const { title, oneLine } = recordIdentity(type, record);
   return { id: record.id, title, oneLine };
 }
 
-// The built-in list whose `initial` option a required field takes when a create leaves it empty.
 export function initialListOf(field: FieldDefinition): OptionListDefinition | undefined {
   if (field.kind !== "singleOption" || !field.required || !isBuiltInList(field.list)) return undefined;
   const definition = optionListDefinition(field.list);
   return definition.initial ? definition : undefined;
 }
 
-// A copy's create body: every value but the type's reset fields, which a create then fills with their default.
 export function duplicateValues(type: EntityType, values: EntityValues): EntityValues {
   const reset: readonly string[] = type.duplicate?.reset ?? [];
   return Object.fromEntries(Object.entries(values).filter(([key]) => !reset.includes(key)));
 }
 
-// "create" fills fields left out with their empty value; "update" holds only the fields named. A required field left
-// empty on create is kept empty only when it starts on its list's initial option, which the api fills in.
 export type EntityWriteMode = "create" | "update";
 
 export function parseEntityValues(type: EntityType, input: unknown, mode: EntityWriteMode): FieldsResult<EntityValues> {
@@ -110,7 +94,6 @@ export interface ParsedFields {
   errors: Record<string, string>;
 }
 
-// Errors are returned, not failed, so a caller can add its own checks before it answers.
 export function parseFields(
   fields: readonly FieldDefinition[],
   input: Record<string, unknown>,

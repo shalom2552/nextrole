@@ -88,7 +88,6 @@ test("a page that fails to render shows an error inside the shell, and retrying 
   const alert = await screen.findByRole("alert");
   expect(within(alert).queryByText(/render failed/)).toBeNull();
   expect(screen.getByRole("link", { name: copy.app.nav.dashboard })).toBeDefined();
-  // The bar's title, the error's title and its sentence each say something of their own.
   const lines = [screen.getByRole("heading", { level: 1 }), ...within(alert).getAllByRole("paragraph")].map((line) => line.textContent);
   expect(lines).toHaveLength(3);
   expect(lines.some((line, index) => lines.some((other, at) => at !== index && other && line?.includes(other)))).toBe(false);

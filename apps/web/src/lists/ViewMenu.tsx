@@ -12,18 +12,14 @@ import { showErrorToast } from "../undo/undo";
 
 export type ViewTab = Pick<SavedView, "id" | "name">;
 
-// Each resolves true once done; a failure is shown by whoever made the action (a toast), so the menu only stays open.
 export interface ViewMenuActions {
-  // Leaves the menu open: the new view's own menu takes over.
   onSaveAsNew: () => Promise<boolean>;
   onDelete: () => Promise<boolean>;
-  // Rejects with the api's refusal, shown at the name.
   onRename: (name: string) => Promise<unknown>;
 }
 
 interface ViewMenuProps extends ViewMenuActions {
   view: ViewTab;
-  // A view just made: its name is a placeholder, so a tap into it selects it to be typed over.
   naming: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -32,11 +28,9 @@ interface ViewMenuProps extends ViewMenuActions {
 
 const title = copy.lists.views.options;
 
-// A saved view's name, edited in place, and what can be done with the view: a popover, or a sheet on a phone.
 export function ViewMenu({ view, open, onOpenChange, trigger, ...actions }: ViewMenuProps) {
   const commitName = useRef<(() => Promise<boolean>) | null>(null);
 
-  // A popover closed by a click outside can be gone before its field hears the blur, so a name still typed saves here.
   function change(next: boolean) {
     if (!next) void commitName.current?.();
     onOpenChange(next);
@@ -73,16 +67,12 @@ function ViewMenuBody({ view, naming, touch, close, commitName, onSaveAsNew, onD
     };
   }, [commitName]);
 
-  // Before the popover's own focus on open, which would find no input: the name is a LineInput, a textarea. Selected,
-  // so typing replaces it. A phone keeps its keyboard down until the name is tapped.
   useLayoutEffect(() => {
     if (phone) return;
     name.current?.focus({ preventScroll: true });
     name.current?.select();
   }, [phone]);
 
-  // Escape in a name being typed puts it back before it closes the menu. Radix closes a popover from a document capture
-  // listener, so only a window one runs first; marking the key handled keeps the popover open.
   useEffect(() => {
     function keepForName(event: KeyboardEvent) {
       if (event.key !== "Escape" || !(event.target instanceof Element)) return;
@@ -128,14 +118,12 @@ function ViewMenuBody({ view, naming, touch, close, commitName, onSaveAsNew, onD
               aria-invalid={control.invalid || undefined}
               aria-describedby={control.describedBy}
               onChange={(event) => control.onChange(event.target.value)}
-              // A tap puts the caret where it lands after focus, so the placeholder name is selected a frame later.
               onFocus={(event) => {
                 if (!selectOnFocus.current) return;
                 selectOnFocus.current = false;
                 const field = event.currentTarget;
                 requestAnimationFrame(() => field.select());
               }}
-              // Enter saves the name and, once it is saved, closes the menu; a refused name keeps the field.
               onKeyDown={(event) => {
                 if (event.key !== "Enter" || isComposing(event)) return;
                 void control.commit().then((saved) => {

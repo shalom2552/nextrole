@@ -1,16 +1,7 @@
-// Every string a user sees or hears lives in this folder. This test finds text written anywhere else: user-facing
-// literals in source, test files that type out catalog text, and catalog text that breaks a mechanical style rule.
-//
-// Each check fails on any hit, naming each one, except a text in `allowed` below.
-//
-// What it cannot see: words built from code-looking fragments ("on", "field" joined into a sentence), text from data
-// (option, starter and saved view names already stored), text from browsers and libraries, Intl output, a
-// test that pins part of a sentence or a sentence from a catalog function, and whether the words are good or fit.
 import { parse } from "@babel/parser";
 import { describe, expect, test } from "vitest";
 import { copy } from "./index.js";
 
-// Text that stays typed out, in source or a test, each with its reason.
 const allowed: { file: string; text: string; why: string }[] = [
   { file: "apps/web/vite.config.ts", text: "NextRole", why: "the PWA manifest name; the app name test below keeps it equal to the catalog" },
   { file: "packages/shared/src/lists/filters.ts", text: "Date", why: "a field definition that only parses a filter day; its label is never shown" },
@@ -18,8 +9,6 @@ const allowed: { file: string; text: string; why: string }[] = [
 ];
 const isAllowed = (hit: Hit) => allowed.some((entry) => entry.file === hit.file && entry.text === hit.text);
 
-// This package has no Node types: a specifier in a variable keeps TypeScript from looking for them, and these two lines
-// say the little the test uses. (Vite's import.meta.glob also reads files, but took several times longer.)
 const nodeFs = "node:fs";
 const fs: {
   readFileSync(path: URL, encoding: "utf8"): string;
@@ -32,7 +21,6 @@ const catalogDir = "packages/shared/src/copy/";
 const skipDir = /^apps\/web\/src\/components\/ui\/|^packages\/shared\/src\/copy\//;
 const notSource = /\.test\.|test-|fake-api|fixtures|\/seed\/|\.d\.ts$|drizzle\.config/;
 
-// Babel's own node types live in @babel/types; this is the little the scan reads.
 interface Node {
   type: string;
   start?: number | null;
@@ -70,7 +58,6 @@ function walkAll(node: Node, visit: (node: Node, stack: Node[]) => boolean, stac
   stack.pop();
 }
 
-// Ported from the scout's extractor (TypeScript compiler API) to Babel; the shape rules are unchanged.
 const visibleAttrs: Record<string, string> = {
   "aria-label": "aria-label",
   "aria-description": "aria-label",
@@ -182,7 +169,6 @@ const kindByTag: Record<string, string> = {
   ConfirmDialog: "confirm",
   title: "document title",
 };
-// TypeScript nodes that hold values; every other TS node is a type, and a string in a type is never shown.
 const tsValues = new Set([
   "TSAsExpression",
   "TSSatisfiesExpression",
@@ -225,7 +211,6 @@ const looksLikeCode = (s: string) =>
   /^(oklch|rgb|hsl)\(|\*\*|\{ts|^\*\.|^~|^\$/.test(s) ||
   /^(no key update|key share|set null|for update|no action|cascade)$/.test(s) ||
   looksLikeClasses(s);
-// Known non-text that slips past the shape rules: CSS, media queries, route params, globs, cookie strings.
 const dropText = /^(use client|\(width <.*|\$id|~none|en-US)$|^(h-|group |flex |grid )|path=\/|\.test\.\{?|oklch\(/;
 const own = (map: Record<string, string>, key: string) => (Object.hasOwn(map, key) ? map[key] : undefined);
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -237,7 +222,6 @@ function byText(t: string) {
   return null;
 }
 
-// The strings a user can see or hear in one source file, with a guess at what each is.
 function scan(file: string, source: string): Hit[] {
   const text = (node: Node | undefined) => (node ? source.slice(node.start ?? 0, node.end ?? 0) : "");
   const nameOf = (node: Node | undefined) => (node?.type === "Identifier" ? String(node.name) : text(node));
@@ -276,7 +260,6 @@ function scan(file: string, source: string): Hit[] {
     return false;
   }
 
-  // Walks up from a string to decide whether the user can see it, and as what.
   function classify(node: Node, stack: Node[]): string | null {
     let kind: string | null = null;
     let child = node;
@@ -362,7 +345,6 @@ function scan(file: string, source: string): Hit[] {
   return hits;
 }
 
-// Fixed catalog strings a test might type out. Starter names are left out: tests use them as fixture data.
 function fixedCopy(): Set<string> {
   const out = new Set<string>();
   const collect = (value: unknown) => {
@@ -375,13 +357,10 @@ function fixedCopy(): Set<string> {
   return out;
 }
 
-// Calls that find or check text on the screen; a literal anywhere in their arguments is read as shown text.
 const screenCalls = /^((get|find|query)(All)?By\w+|toHaveTextContent|toHaveAccessibleName|toHaveAccessibleDescription|toHaveAccessibleErrorMessage)$/;
 const matchers = /^(toBe|toEqual|toStrictEqual|toContain|toMatch|toMatchObject|toThrow|toThrowError)$/;
 const messageKeys = /^(message|error)$/;
 
-// A one-word literal ("Name", "Red") is usually fixture data that happens to equal a catalog word, so it counts only
-// where the test reads it off the screen or out of a server message.
 function readsText(file: string, source: string, node: Node, stack: Node[]): boolean {
   const text = (n: Node | undefined) => (n ? source.slice(n.start ?? 0, n.end ?? 0) : "");
   let child = node;
@@ -399,10 +378,6 @@ function readsText(file: string, source: string, node: Node, stack: Node[]): boo
   return false;
 }
 
-// Literals in a test file equal to a fixed catalog string, regexes too (`/^cancel$/i` types out "Cancel"). Two or more
-// words count anywhere; one word counts where the test reads it as shown text, unless the test also writes that word
-// itself, outside any read: then it reads back its own fixture (a SegmentedControl given "On" and "Off"). Text passed
-// into a catalog function is the caller's data (`removeChip("Stage")` names a field), never a hit.
 function testLiterals(file: string, source: string, catalog: Set<string>): Hit[] {
   const lower = new Map([...catalog].map((s) => [s.toLowerCase(), s]));
   const found: (Hit & { counts: boolean })[] = [];
@@ -435,7 +410,6 @@ function testLiterals(file: string, source: string, catalog: Set<string>): Hit[]
   return found.filter((hit) => hit.counts && !written.has(hit.text)).map(({ counts: _, ...hit }) => hit);
 }
 
-// The catalog's mechanical style rules, on every literal in a catalog source file.
 function catalogStyle(file: string, source: string): Hit[] {
   const rules: [string, RegExp][] = [
     ["straight quote", /['"]/],
@@ -464,7 +438,6 @@ const allFiles = roots.flatMap((dir) =>
     .map((name) => `${dir}/${name}`),
 );
 
-// Each fixed catalog string with the first key that holds it, to name in a failure.
 function catalogKeys(): Map<string, string> {
   const out = new Map<string, string>();
   const collect = (value: unknown, path: string) => {
@@ -477,7 +450,6 @@ function catalogKeys(): Map<string, string> {
   return out;
 }
 
-// Fails with each hit once, at most 40 of them.
 function judge(title: string, hits: Hit[]) {
   if (hits.length === 0) return;
   const keys = catalogKeys();
@@ -570,7 +542,6 @@ describe("text lives in the catalog", () => {
   });
 });
 
-// The manifest's `name` and `short_name` in the Vite config, read from a literal, a constant or a catalog key.
 function manifestNames(source: string): Record<string, unknown> {
   const ast = parseFile("vite.config.ts", source);
   const constants = new Map<string, Node>();

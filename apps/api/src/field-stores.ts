@@ -15,7 +15,6 @@ export interface FieldStoreParts {
 }
 
 export function createFieldStores({ tables, entities, links }: FieldStoreParts) {
-  // An Application counts once for a Stage, whether it holds it now or only in its history.
   const references = createReferences(tables, [], [applicationStageHistory.applicationId]);
   return {
     references,

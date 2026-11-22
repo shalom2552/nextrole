@@ -30,14 +30,12 @@ interface OptionParams extends ListParams {
 export function optionListRoutes(db: Db, stores: readonly OptionListStore[], userLists: UserListStore, journal: Journal) {
   const bySlug = new Map(stores.map((store) => [store.definition.slug, store]));
 
-  // A built-in list by slug, else a user list by id.
   async function find(slug: string, reply: FastifyReply): Promise<OptionListStore | undefined> {
     const list = bySlug.get(slug) ?? (isUuid(slug) ? await userLists.get(db, slug).then((found) => found && userLists.options(found)) : undefined);
     if (!list) reply.code(404).send({ message: copy.server.optionLists.noListError(slug) });
     return list;
   }
 
-  // Only a user list can be renamed or deleted; a built-in one keeps its options editable.
   async function findUserList(slug: string, reply: FastifyReply, verb: "renamed" | "deleted") {
     if (bySlug.has(slug)) {
       reply.code(409).send({ message: copy.server.optionLists.builtInError(verb) });
@@ -53,7 +51,6 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
     refusingViolations({ [store.nameUnique]: message }, write);
 
   return async (app: FastifyInstance) => {
-    // The user's own lists; built-in lists come from the registry.
     app.get("/api/option-lists", async () => userLists.all(db));
 
     app.post("/api/option-lists", async (request, reply) => {

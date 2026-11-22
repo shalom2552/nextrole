@@ -1,4 +1,3 @@
-// Dev seed: fills an empty database with made-up data through the running api, so validation and the change journal run as for any user write.
 import { copy, type CustomFieldDefinition, type SalaryPeriod } from "@nextrole/shared";
 
 const names = copy.starter.fields;
@@ -90,7 +89,6 @@ const contacts: [name: string, kind: string, location: string, handle: string][]
   ["Marcus Lindqvist", "Engineer", "Remote", "marcus.lindqvist"],
 ];
 
-// contact index, organization index, role
 const links: [number, number, string][] = [
   [0, 3, "Recruiter"], [1, 0, "Hiring Manager"], [2, 1, "Engineer"], [3, 8, "Recruiter"], [4, 4, "Team Lead"],
   [5, 13, "Engineer"], [6, 6, "Hiring Manager"], [7, 3, "Recruiter"], [9, 4, "Team Lead"], [10, 5, "Engineer"],
@@ -152,7 +150,6 @@ async function main() {
   const locations = await optionIds("locations", locationNames);
   const roles = await optionIds("roles", [...roleNames, ...applications.flatMap(([, role]) => (role === null ? [] : [role]))]);
 
-  // A fresh install brings starter fields on every record type; the seed fills them, never makes second copies.
   const starter = async (entityType: string) => {
     const definitions = await call<CustomFieldDefinition[]>("GET", `/api/custom-fields?entityType=${entityType}`);
     const byLabel = (label: string) => {
@@ -172,7 +169,6 @@ async function main() {
   const appStarter = await starter("applications");
   const listOptions = async (list: string) => [...(await optionIds(list, [])).values()];
 
-  // The seed's own fields, beside the starter ones, so every kind has a field to show.
   const field = (entityType: string, definition: Json) =>
     written<Record_ & { list?: string }>("POST", "/api/custom-fields", { entityType, ...definition });
 

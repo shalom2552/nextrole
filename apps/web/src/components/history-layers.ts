@@ -4,7 +4,6 @@ import { useBelow } from "../hooks/use-below";
 
 declare module "@tanstack/history" {
   interface HistoryState {
-    // The overlays open over the page in this entry, outermost first.
     layers?: string[];
   }
 }
@@ -21,10 +20,6 @@ const sameLayers = (a: string[], b: string[]) => a.length === b.length && a.ever
 const session = Math.random().toString(36).slice(2, 8);
 let lastId = 0;
 
-// On a phone each open overlay (a sheet, a sheet's pushed view, a picker, a menu) owns one history entry: the page's own
-// URL with the overlay added to `layers` in its state. Back pops that entry, which closes the overlay and nothing else.
-// Closing it any other way steps back over the entry, so none is left behind. A replace that keeps the state (a list's
-// filter changed in its sheet, `state: true`) keeps the overlays, and on closing the page entry takes the URL they ended on.
 class Layers {
   private readonly open: Layer[] = [];
   private readonly history: RouterHistory;
@@ -39,9 +34,6 @@ class Layers {
     this.history = history;
     this.seen = history.location;
     history.subscribe(({ location, action }) => this.changed(location, action.type === "GO" || action.type === "BACK"));
-    // Any other navigation made over overlay entries (a link in a sheet) would leave them behind it, where Back would land
-    // on a closed sheet. The router has no hook that runs before it writes history except a blocker, so this one holds
-    // the navigation, steps back over the entries and makes it again from the page's own entry.
     history.block({
       enableBeforeUnload: false,
       blockerFn: ({ currentLocation, nextLocation, action }) => {
@@ -82,7 +74,6 @@ class Layers {
       });
   }
 
-  // Opening and closing in one go (a picker closing as the next view opens) settle together.
   private schedule() {
     if (this.reconciling) return;
     this.reconciling = true;
@@ -97,7 +88,6 @@ class Layers {
     await this.unwind(entries.length - kept);
     for (const layer of this.open.slice(kept)) {
       const { location } = this.history;
-      // Awaited, so two entries are never written in one tick, which the browser history would merge into one.
       await this.router.navigate({
         href: location.href,
         state: { ...location.state, layers: [...layersAt(location), layer.id] },
@@ -123,7 +113,6 @@ class Layers {
     if (traversed && had.length > now.length && before.pathname === location.pathname && before.href !== location.href) {
       this.history.replace(before.href, location.state, { ignoreBlocker: true });
     }
-    // Only overlays whose entry was just left: one opened and still waiting for its entry stays.
     for (const layer of [...this.open].reverse()) {
       if (now.includes(layer.id) || !had.includes(layer.id)) continue;
       this.open.splice(this.open.indexOf(layer), 1);
@@ -135,8 +124,6 @@ class Layers {
 
 const installed = new WeakMap<AnyRouter, Layers>();
 
-// Installed with the router, so its history listener runs before the router's own and a URL carried back to the page
-// entry is the one the page renders, and its blocker runs before any page's.
 export function installLayers(router: AnyRouter): Layers {
   let layers = installed.get(router);
   if (!layers) {
@@ -146,8 +133,6 @@ export function installLayers(router: AnyRouter): Layers {
   return layers;
 }
 
-// Gives `depth` overlays (a sheet and the views pushed in it) a history entry each on a phone, so Back calls `onBack` to
-// close the top one. If it stays open (a prompt to keep typed text), it takes a new entry.
 export function useBackCloses(depth: number, onBack: () => void) {
   const router = useRouter({ warn: false }) as AnyRouter | undefined;
   const phone = useBelow("md");

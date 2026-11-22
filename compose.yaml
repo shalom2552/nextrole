@@ -34,7 +34,6 @@ services:
       db:
         condition: service_healthy
 
-  # Only ./start runs it: a build started by anything else would replace the files the live app serves.
   web-build:
     <<: *node
     profiles: [build]
@@ -71,7 +70,6 @@ services:
     depends_on:
       deps:
         condition: service_completed_successfully
-      # Migrations take no lock, so this one starts after api has applied them.
       api:
         condition: service_healthy
 

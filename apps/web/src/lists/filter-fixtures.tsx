@@ -16,7 +16,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import type { ListControls } from "./list-controls";
 import type { ListChange } from "./use-list-state";
 
-// Organizations with a custom field of each filter type, for the filter menu's and chips' tests.
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const stages = uuid(900);
 const base = { entityType: "organizations", position: 0, showInTable: true } as const;
@@ -32,7 +31,6 @@ const custom: CustomFieldDefinition[] = [
 
 export const fields = listFieldsOf(resolveEntityType(organizationType, custom));
 
-// Enough filterable fields that the menu gets a search.
 export const manyFields = listFieldsOf(
   resolveEntityType(organizationType, [
     ...custom,
@@ -54,11 +52,9 @@ interface HarnessProps {
   view: (controls: ListControls) => ReactElement;
   initial: ListState;
   listFields: readonly ListField[];
-  // Called with each state the list renders, so a test reads the latest.
   onState: (state: ListState) => void;
 }
 
-// Holds the list state as the URL would, and applies a change built from the state when it lands.
 function Harness({ view, initial, listFields, onState }: HarnessProps) {
   const [state, setState] = useState(initial);
   onState(state);

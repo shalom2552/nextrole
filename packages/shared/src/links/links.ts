@@ -7,14 +7,10 @@ import { isUuid } from "../ids.js";
 import type { OptionListDefinition } from "../option-lists/definition.js";
 import { fail, isRecord, ok, type ParseResult } from "../parse.js";
 
-// A join table between two record types, each link with a role from `roleList`. `sides` holds exactly two, in order:
-// change labels name the first linked to the second. A side's name keys its record in requests (`contactId`,
-// `newContact`, `?contact=`), and the api derives the table and its columns from the names.
 export interface LinkDefinition<Slug extends string = string, Side extends string = string> {
   slug: Slug;
   sides: Readonly<Record<Side, EntityType>>;
   roleList: OptionListDefinition;
-  // Under the title of the sheet that edits a link's role.
   description?: string;
 }
 
@@ -46,14 +42,12 @@ export const linkNewKey = (side: string) => `new${side.charAt(0).toUpperCase()}$
 
 export type LinkRole = { id: string; name: string };
 
-// The record as a relation names it; `values` lets a row show one of them (a Stage).
 export type LinkOtherSide = RelatedRecord & { subtitle: string | null; values: EntityValues };
 
 export type LinkOf<Side extends string = string> = { id: string; role: LinkRole | null } & { [S in Side as `${S}Id`]: string };
 
 export type LinkRowOf<Side extends string = string> = LinkOf<Side> & { other: LinkOtherSide };
 
-// A new link with both its records as the other's list shows them, so each side's list can show it without a refetch.
 export type LinkWithSidesOf<Side extends string = string> = LinkOf<Side> & { [S in Side]: LinkOtherSide };
 
 export type LinkedFrom<Side extends string = string> = { [S in Side]: { [K in S]: string } }[Side];
@@ -66,7 +60,6 @@ export type LinkCreateOf<Side extends string = string> = { [S in Side]: LinkSide
 
 export type LinkPatch = Partial<LinkFields>;
 
-// The row `side`'s list shows for a link.
 export function linkRowOnSide<Side extends string>(link: LinkDefinition<string, Side>, side: Side, written: LinkWithSidesOf<Side>): LinkRowOf<Side> {
   const row: Record<string, unknown> = { ...written, other: written[otherLinkSide(link, side)] };
   for (const name of linkSideNames(link)) delete row[name];

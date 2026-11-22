@@ -16,7 +16,6 @@ export function bareUrl(url: string): string {
   return url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
 }
 
-// Hosts where every address shares the host and only the path tells records apart: the name is the second segment (/in/jane, /company/acme, /owner/repo), or the only one.
 const slugHosts = new Set(["linkedin.com", "github.com"]);
 
 export function linkLabel(url: string): string {
@@ -31,5 +30,4 @@ export function linkLabel(url: string): string {
   }
 }
 
-// A web address shown at rest reads as a link, apart from the plain values beside it.
 export const linkText = "underline decoration-faint underline-offset-4";

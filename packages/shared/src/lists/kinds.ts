@@ -13,12 +13,10 @@ export interface ListContext {
 
 export interface ListGrouping {
   groups: (context: ListContext) => { key: string; label: string; color?: GroupColor }[];
-  // A record with several keys is a row in each of their groups; with none, in the No group.
   keysOf: (record: EntityRecord) => readonly string[];
   noneLabel: string;
 }
 
-// An option's stored color and the list it is in; the list says whether options show their color, and how it reads.
 export interface GroupColor {
   list: OptionListRef;
   color: string;
@@ -30,13 +28,10 @@ type Reader<K extends DeclaredFieldKind, T> = (value: unknown, field: FieldOfKin
 
 interface ListKind<K extends DeclaredFieldKind> {
   text: Reader<K, string> | null;
-  // Null from the reader is an empty value; a null reader is a kind that does not sort.
   sortKey: Reader<K, SortKey | null> | null;
   sortable?: (field: FieldOfKind<K>) => boolean;
   filter: FilterType | null;
-  // What a filter compares, when not the stored value.
   filterValue?: Reader<K, unknown>;
-  // Said under the filter's box when what it compares is not what the cell shows.
   filterHint?: string;
   options?: (field: FieldOfKind<K>, context: ListContext) => readonly Option[];
   grouping: ((field: FieldOfKind<K>) => ListGrouping) | null;
@@ -73,7 +68,6 @@ const optionNames = (value: unknown, list: OptionListRef, context: ListContext) 
     .map((id) => optionOf(context, list, id)?.name ?? "")
     .join("\n");
 
-// Walks the stored document instead of building a ProseMirror node, which is too slow to run per keystroke.
 function docText(node: unknown): string {
   if (typeof node !== "object" || node === null) return "";
   const { type, text, attrs, content } = node as { type?: unknown; text?: unknown; attrs?: { label?: unknown }; content?: unknown };
@@ -81,7 +75,6 @@ function docText(node: unknown): string {
   if (type === "mention") return asText(attrs?.label);
   if (type === "hardBreak") return "\n";
   if (!Array.isArray(content)) return "";
-  // A line break after each block, so words of two paragraphs never join.
   return `${content.map(docText).join("")}\n`;
 }
 
@@ -109,7 +102,6 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
   },
   date: {
     text: null,
-    // A day and an instant both parse to a time; one field holds only one of the two.
     sortKey: (value) => {
       const time = typeof value === "string" ? Date.parse(value) : Number.NaN;
       return Number.isNaN(time) ? null : time;
@@ -132,8 +124,6 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
     sortKey: null,
     filter: "options",
     options: optionsOf,
-    // A record holding several options sits in several groups, so a board could not say which column a dragged card
-    // leaves; a kanban should offer single-option fields only.
     grouping: byOption,
     column: true,
   },

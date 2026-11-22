@@ -29,7 +29,6 @@ function patchFor(kind: CustomFieldKind | null, list: ListChoice | null, target:
   return list ? { kind, list, several: false } : null;
 }
 
-// The sheet's pushed view for a type or settings change that can drop values: shows what the api says would be cleared before anything is saved.
 export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
   const view = useDialogView();
   const fields = useCustomFields(type);
@@ -41,10 +40,8 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
   const target = pickedTarget ?? defaultTarget(type);
   const field = fields.data?.find((candidate) => candidate.id === fieldId);
   const nameId = useId();
-  // Type List starts on a new list named after the field.
   const list = picked ?? (field ? { new: field.label } : null);
   const patch = fixed ?? patchFor(kind ?? null, list, target);
-  // A new list's name doesn't change what is lost, so typing it doesn't re-run the preview.
   const previewPatch = fixed ?? patchFor(kind ?? null, list && isNewList(list) ? { new: field?.label ?? "" } : list, target);
 
   const preview = useQuery({

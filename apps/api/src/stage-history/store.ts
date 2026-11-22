@@ -48,10 +48,8 @@ type Row = typeof history.$inferSelect;
 
 const toEntry = (row: Row): StageHistoryEntry => ({ id: row.id, stageId: row.stageId, enteredAt: row.enteredAt.toISOString() });
 
-// Newest first; entries entered at the same moment go by id, which grows with each insert.
 const newestFirst = [desc(history.enteredAt), desc(history.id)];
 
-// The Application's Stage is always its newest entry's: every write here keeps that true.
 export function createStageHistoryStore({ now, settings }: StoreContext): StageHistoryStore {
   const applications = apiEntityParts.applications.table;
 
@@ -69,7 +67,6 @@ export function createStageHistoryStore({ now, settings }: StoreContext): StageH
       .orderBy(...newestFirst);
   }
 
-  // Locked in id order, as every write locks several rows of one table, then read newest first.
   async function lockRows(tx: JournalTx, applicationId: string): Promise<Row[]> {
     await tx.select({ id: history.id }).from(history).where(eq(history.applicationId, applicationId)).orderBy(asc(history.id)).for("update");
     return rows(tx, applicationId);
@@ -79,11 +76,8 @@ export function createStageHistoryStore({ now, settings }: StoreContext): StageH
     return (await rows(db, applicationId)).map(toEntry);
   }
 
-  // A change soon after the last one corrects it: the last entry takes the new Stage and keeps its time, so the window
-  // does not slide; or goes, when the change returns to the Stage before it.
   async function follow(tx: JournalTx, records: readonly EntityRecord[]) {
     const ids = records.map((record) => record.id);
-    // Not in batches: the entries must lock in id order across all records.
     await tx.select({ id: history.id }).from(history).where(inArray(history.applicationId, ids)).orderBy(asc(history.id)).for("update");
     const byApplication = new Map<string, Row[]>();
     for (const row of await inBatches(ids, 1, (batch) =>
@@ -120,13 +114,10 @@ export function createStageHistoryStore({ now, settings }: StoreContext): StageH
     for (const [stageId, entries] of moved) await updateChangedMany(tx, history, entries, { stageId });
   }
 
-  // Every Stage, not only those the write names: which entry ends up newest, and so the Stage the Application takes,
-  // is known only after the write, and a Stage save holds them all before it moves Applications off one it deletes.
   async function holdStages(tx: JournalTx, wanted?: string) {
     if (!(await holdOptions(tx, apiOptionListParts, stagesList.slug, wanted ? [wanted] : [], "all"))) throw new OptionGone();
   }
 
-  // Locks in the order record writes take them: options, the Application's row, then its entries.
   async function manual(tx: JournalTx, applicationId: string, wanted: string | undefined, write: (rows: Row[]) => Promise<void>) {
     await holdStages(tx, wanted);
     const [found] = await tx.select({ id: applications.id }).from(applications).where(eq(applications.id, applicationId)).for("no key update");

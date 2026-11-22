@@ -35,7 +35,6 @@ export function ListTitleField({ listRef }: { listRef: OptionListRef }) {
   );
 }
 
-// A list's sheet as a picker or a field's sheet opens it, worded as the one on Fields & Lists.
 export function listEditView(definition: OptionListDefinition) {
   return {
     title: definition.title || copy.optionLists.sheet.fallbackTitle,

@@ -14,7 +14,6 @@ export interface ComparisonInputProps {
   invalid: boolean;
   describedBy?: string;
   onChange: (value: string) => void;
-  // Blur or Enter: the box is done with, so what it holds that does not read shows as an error.
   onLeave: () => void;
 }
 
@@ -23,24 +22,18 @@ type Box = "first" | "second";
 interface ComparisonProps<Op extends string> {
   ops: readonly { value: Op; label: string }[];
   range: Op;
-  // Conditions whose one value is a top end (under, before): switching to a range carries it to To, and back.
   upper: readonly Op[];
   draft: ComparisonDraft<Op>;
-  // Per box, what is wrong with its text when it does not read; absent when it reads or is empty.
   errors: Partial<Record<Box, string>>;
   name: string;
-  // Under the boxes, and read with each.
   hint?: string;
   touch: boolean;
   onDraft: (draft: ComparisonDraft<Op>) => void;
-  // A component defined once, not per render, or the box would remount and drop focus on every key.
   Input: ComponentType<ComparisonInputProps>;
 }
 
-// A condition, then one box or a range's two under it, each on its own line so a date box fits at any width.
 export function Comparison<Op extends string>({ ops, range, upper, draft, errors, name, hint, touch, onDraft, Input }: ComparisonProps<Op>) {
   const id = useId();
-  // An error waits until its box is left, so a value half typed ("-") is not called wrong while it is typed.
   const [left, setLeft] = useState<ReadonlySet<Box>>(new Set());
   const label = "text-field-label text-muted-foreground";
 

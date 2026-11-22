@@ -11,7 +11,6 @@ import { testView } from "../views/fake-api";
 import type { ViewsHandle } from "./use-views";
 import { useViewTabs } from "./ViewTabs";
 
-// The tabs and their Reset and Save, as the toolbar draws them in two rows.
 function ViewTabs({ views }: { views: ViewsHandle }) {
   const { tabs, actions } = useViewTabs(views);
   return (
@@ -55,7 +54,6 @@ function handle(overrides: Partial<ViewsHandle> = {}): ViewsHandle {
   };
 }
 
-// Holds the views and the current one as the list's state would, so saving and deleting change the tabs.
 function Stateful({ initial, current: start = null, dirty = false }: { initial: readonly SavedView[]; current?: string | null; dirty?: boolean }) {
   const [views, setViews] = useState(initial);
   const [current, setCurrent] = useState<string | null>(start);
@@ -85,7 +83,6 @@ function Stateful({ initial, current: start = null, dirty = false }: { initial: 
 const all = copy.lists.views.all;
 const tab = (name: string) => screen.getByRole("tab", { name });
 
-// jsdom runs no animations, so a phone sheet closing waits for its slide out forever; this ends it, as a browser would.
 async function finishClosing() {
   await waitFor(() => expect(document.querySelector("[role=dialog][data-state=closed]")).not.toBeNull());
   const sheet = document.querySelector("[role=dialog][data-state=closed]") as HTMLElement;
@@ -372,7 +369,6 @@ test("views that failed to load say so with Retry, never reading as none", () =>
   expect(views.refetch).toHaveBeenCalledOnce();
 });
 
-// jsdom does no layout: each tab is 100 wide, laid end to end in a box 150 wide that keeps where it is scrolled to.
 function layOut() {
   const scrolled = new WeakMap<Element, number>();
   vi.spyOn(Element.prototype, "scrollLeft", "get").mockImplementation(function (this: Element) {

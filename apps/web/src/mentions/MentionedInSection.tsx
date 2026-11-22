@@ -7,7 +7,6 @@ import { useMentionedIn } from "./api";
 
 const title = copy.records.mentions.title;
 
-// Takes no room while it loads or when nothing mentions the record; a failed load shows, so it never reads as none.
 export function MentionedInSection({ id }: { id: string }) {
   const mentions = useMentionedIn(id);
   const failure = loadFailure(mentions);

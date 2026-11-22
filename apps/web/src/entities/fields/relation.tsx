@@ -19,11 +19,9 @@ const targetOf = (slug: string) => entityTypeOf(slug) as EntityType;
 
 export const RelationControl: FieldControl<"relation"> = ({ id, field, value, related, placeholder, describedBy, required, recordId, onChange }) => {
   const target = targetOf(field.target);
-  // A record never points at itself (Referred By on its own person); ids are unique across types, so any record's goes.
   const self = recordId ? [recordId] : [];
   const create = useCreateEntity(target);
   const toRelated = useRelatedRecord();
-  // A record picked here is not in `related` until the save comes back.
   const [picked, setPicked] = useState<Record<string, RelatedRecord>>({});
   const known = { ...related, ...picked };
   const ids = idsOf(value);
@@ -90,7 +88,6 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
           <Link to={recordPath(target, recordId)} title={nameOf(recordId)} className="flex min-w-0 items-center self-stretch hover:underline">
             <span className="truncate">{nameOf(recordId)}</span>
           </Link>
-          {/* As tall as the chip, so the tap meant for the name never lands on it, and no wider. */}
           <IconButton
             label={copy.records.relation.remove(nameOf(recordId))}
             tooltip={copy.common.remove}

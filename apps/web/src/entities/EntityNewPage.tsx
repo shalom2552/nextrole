@@ -35,7 +35,6 @@ import { showErrorToast } from "../undo/undo";
 import { canHover } from "@/lib/can-hover";
 import { useBelow } from "../hooks/use-below";
 
-// The form waits for the type's custom fields, so none (a required one least of all) is missing from it.
 export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon: LucideIcon }) {
   const { type, fields } = useResolvedType(builtIn);
   const failure = loadFailure(fields);
@@ -62,22 +61,18 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
   const nameId = fieldControlId(idPrefix, name);
   const phone = useBelow("md");
 
-  // Naming the record is the task here, so the name takes focus (and a phone's keyboard) as the page opens. A name picked
-  // from records (a button) opens no keyboard, and on touch its focus ring would show before any tap, so it waits there.
   useEffect(() => {
     const control = document.getElementById(nameId);
     if (control instanceof HTMLButtonElement && !canHover()) return;
     control?.focus();
   }, [nameId]);
 
-  // Focus goes to the first field Save refused, so the keyboard and a screen reader land on the reason.
   function refuse(errors: FieldErrors) {
     draft.refuse(errors);
     const first = type.fields.find((field) => errors[field.key]);
     if (first) document.getElementById(fieldControlId(idPrefix, first))?.focus();
   }
 
-  // An invalid value stays in the draft with its error, so the field shows what was typed and Save refuses it.
   const editField: SaveField = async (field, value) => {
     const refusal = checkEntityField(type, field, value);
     draft.edit(field.key, value, refusal);
@@ -92,13 +87,10 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
     try {
       id = (await create.mutateAsync(payload)).data.id;
     } catch (error) {
-      // Every typed value stays; the api's reasons go to their fields when it gives them.
       if (error instanceof ApiError && error.errors && Object.keys(error.errors).length > 0) refuse(error.errors);
       else showErrorToast(error, copy.records.page.createError(type.labels));
       return;
     }
-    // The draft is saved, so the unsaved-changes guard has nothing to protect. The record takes the New page's place, so
-    // Back goes where New was opened from.
     await navigate({ to: recordPath(type, id), replace: true, ignoreBlocker: true });
   }
 
@@ -121,7 +113,6 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
       draftDirty={draft.dirty}
       values={draft.shown}
       errors={draft.errors}
-      // A name picked from records (an Application's Organization) asks for that record by its label, the record view's default.
       namePlaceholder={name.kind === "relation" ? undefined : newLabel(type)}
       relatedRecords={start.related}
       headerAction={phone ? undefined : buttons}
@@ -132,8 +123,6 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
   );
 }
 
-// On a phone Save and Cancel wait at the window's bottom, in the hidden tab bar's place, or above the keyboard while one
-// is up, so they stay in reach down a long form. A portal, since the page's containers hold fixed boxes to themselves.
 function FormBar({ children }: { children: ReactNode }) {
   return (
     <ActionRow data-slot="record-form-bar" className="fixed inset-x-0 z-20 border-t bg-background px-edge py-inset *:flex-1">
@@ -142,8 +131,6 @@ function FormBar({ children }: { children: ReactNode }) {
   );
 }
 
-// A draft starts as the api would fill a create: a required choice on its list's initial option. A single relation the
-// address names (`?organization=<id>`, from a record's section) starts set once that record is found.
 function useDraftStart(type: ResolvedEntityType): { values: EntityValues; related: EntityRecord["related"] } {
   const search: Record<string, unknown> = useSearch({ strict: false });
   const initials = useMemo(
@@ -177,7 +164,6 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
   return useSameContent({ values, related });
 }
 
-// The same object while its content stays the same, so the fields see no new value on every render.
 function useSameContent<T>(value: T): T {
   const [kept, setKept] = useState(value);
   if (sameJson(kept, value)) return kept;

@@ -110,25 +110,16 @@ Fix untagged lines directly. Findings on `(user)` lines and decisions go to the 
 
 ## Project rules
 
-### bugs (history)
-```
-## B<n> <the symptom, as seen>
-Date: YYYY-MM-DD · Status: fixed | reopened
-- Cause: <root cause>
-- Fix: <what changed, pointer to file or commit>
-```
-If the trap can recur elsewhere, also add a `gotchas` bullet.
+Where these differ from the rules above, these win. (user)
 
-### decisions (history, cap 150)
-- Overrides the decisions type above. An entry is only data model, stack, architecture, or a product choice costly to undo. Not every choice the user approves is a decision: UI look and behavior go in `ui.md`, edited in place. (user)
-- Up to 5 bullets: what is in force, why, what was rejected. No build details, values or file paths; the code holds those.
-- Past the cap, prune in the same write: drop what the code now shows plainly, merge entries, move UI rules to `ui.md`. Deleting follows [writing](writing.md) "Decisions". (user)
-
-### tech-debt (current, cap 60)
-`- **<shortcut>**: why it was unavoidable; what the real fix needs; pointer. (YYYY-MM-DD)` Delete the bullet once paid.
-
-### Writing
-- Project writing rules and lint traps: [writing](writing.md); where they differ from the rules above, they win. (user)
-
-### Privacy
-- The repo may go public: no names of the user's other projects, private hosts, tailnet names, IPs, usernames or home paths in tracked files. Say "an earlier setup" or leave it out. (user)
+- The wiki stays small. Before adding a line, ask whether an agent could find it in the code, a test or a doc in one lookup; if so, leave it out. (user, 2026-11-20)
+- The code has no comments (AGENTS.md "Code"), so a reason the code cannot show goes on a `gotchas` page, pointing at the symbol. Three pages by area, cap 60 each. (user)
+- Give the reason with a rule, not a bare order: a reasonless "never" gets applied too widely.
+- A list of a file's props, values or steps is a copy. Name the file and say when to reach for it.
+- "Read when" in an index row names the task that needs the page, not what the page holds.
+- `decisions` (cap 150): only data model, stack, architecture or a product choice costly to undo, in up to 5 bullets with no build details. UI look and behavior go in `ui`. (user)
+- Decisions are edited in place and state only what is in force. A replaced one is deleted and its number never reused; grep the repo for its ID first. (user)
+- `tech-debt` (current, cap 60): `- **<shortcut>**: why; what the real fix needs; pointer. (YYYY-MM-DD)` Delete the bullet once paid.
+- Fixed bugs are not logged here: the fix's test and git hold them. A trap that can recur gets a `gotchas` bullet.
+- The log keeps only the entries since the last lint. Scratch notes and handoff prompts never go in the wiki. (user)
+- Privacy: the repo may go public, so no names of the user's other projects, private hosts, tailnet names, IPs, usernames or home paths in tracked files. (user) The repo's own GitHub address is not private.

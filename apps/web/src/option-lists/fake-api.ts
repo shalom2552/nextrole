@@ -33,7 +33,6 @@ interface FakeOptionListsApi {
   saves: { slug: string; body: OptionListSave }[];
   settings: Record<string, unknown>;
   userLists: UserOptionList[];
-  // When set, the next list delete is refused with this message.
   refuseDelete: string | null;
 }
 

@@ -12,7 +12,7 @@ The user is not a web designer or developer, and often names a solution when the
 ## Code
 
 - Strict YAGNI: build only what was asked. No unasked features or boilerplate.
-- No comments, unless the code can't say why: one short line. Never what the code does. (user)
+- Code holds code only, no comments: `check` fails on one. A reason the code cannot show goes in the wiki (`wiki/gotchas.md`), where it is kept true. The lines tools read stay: `@ts-expect-error`, `biome-ignore`, `/// <reference>`, `shellcheck`. (user)
 
 ## Writing
 

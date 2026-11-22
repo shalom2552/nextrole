@@ -9,15 +9,10 @@ import { cn } from "@/lib/utils";
 import { cardRow } from "./CardRow";
 import { IconButton } from "./IconButton";
 
-// An item row (`cardRow`) laid on its list's columns, set in so the icon buttons at its ends (move, delete) draw their
-// icons on the card's text edge (`--spacing-option-row-x`).
 export const ruledRow = cn(cardRow, "col-span-full grid grid-cols-subgrid items-center px-option-row-x py-option-row-y");
 
-// Rows only reorder, so a drag never moves one sideways (which would scroll the list's frame and shift the other rows).
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
-// dnd-kit's own announcements read out the rows' ids. A drag is over its own row as it starts, which would replace
-// "Picked up" before it is read, so that first one says nothing.
 function announcements(ids: readonly string[], starting: { current: boolean }): Announcements {
   const name = (row: Active) => String(row.data.current?.label ?? "");
   const place = (row: Active | Over) => copy.common.components.sortable.position(ids.indexOf(String(row.id)) + 1, ids.length);
@@ -57,7 +52,6 @@ export function SortableRows({ ids, onMove, children }: { ids: readonly string[]
 
 export function useSortableRow(id: string, label: string, disabled = false) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled, data: { label } });
-  // Its own provider, as rows may render outside the shell's (`AppShell`).
   const handle = (
     <TooltipProvider>
       <IconButton
@@ -68,7 +62,6 @@ export function useSortableRow(id: string, label: string, disabled = false) {
         disabled={disabled}
         {...attributes}
         {...listeners}
-        // A press held on the handle drags; it never opens the row's menu.
         onPointerDown={(event) => {
           listeners?.onPointerDown?.(event);
           event.stopPropagation();

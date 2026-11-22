@@ -37,8 +37,6 @@ export function defaultListState(type: EntityType): ListState {
   };
 }
 
-// Well past what any list uses, so a stored view stays small. The api cannot count a type's custom fields as it reads a
-// state, so filters and columns get a fixed cap, and each names a field once at most.
 export const listStateLimits = { search: 500, filters: 200, columns: 200 } as const;
 
 function readColumns(input: unknown): ParseResult<readonly string[] | null> {
@@ -49,9 +47,7 @@ function readColumns(input: unknown): ParseResult<readonly string[] | null> {
   return ok(input);
 }
 
-// A present value only: `parseListState` gives a missing key its default, and the URL leaves a missing param alone.
 export const listStateReaders: { [K in keyof ListState]: (input: unknown) => ParseResult<ListState[K]> } = {
-  // jsonb refuses NUL and lone surrogate halves, and a view stores its search.
   search: (input) => {
     if (typeof input !== "string") return fail(lists.state.searchError);
     const search = storableText(input);
@@ -95,14 +91,10 @@ const tolerantReaders: typeof listStateReaders = {
   columns: (input) => readColumns(Array.isArray(input) ? [...new Set(input.filter(isKey))] : input),
 };
 
-// A list must open whatever its URL or a stored view holds, which an older version may have written: a filter or column
-// that cannot be read is dropped alone, and a second filter on one field, or a column named again, is dropped, the
-// first kept. One reader for both, so the URL and the stored views cannot drift apart.
 export function readListSetting<K extends keyof ListState>(key: K, input: unknown): ParseResult<ListState[K]> {
   return tolerantReaders[key](input);
 }
 
-// Settings are plain data (text, null, lists and records of them), so two equal ones match key by key.
 export function isSameSetting(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
@@ -114,7 +106,6 @@ export function isSameSetting(a: unknown, b: unknown): boolean {
   );
 }
 
-// A missing key reads as the type's default, so views stored before a key existed still parse.
 export function parseListState(input: unknown, type: EntityType): ParseResult<ListState> {
   if (!isRecord(input)) return fail(lists.state.mustBeObject);
   const unknown = Object.keys(input).find((key) => !listStateKeys.includes(key as keyof ListState));

@@ -62,7 +62,6 @@ test("a tab opens its page", async () => {
   expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.pipeline })).toBeDefined();
 });
 
-// jsdom never ends the sheet's closing animation, so it stays mounted, closed, and keeps the page aria-hidden.
 test("More opens a sheet with every other entry, and an entry there opens its page and closes the sheet", async () => {
   const router = renderApp();
 

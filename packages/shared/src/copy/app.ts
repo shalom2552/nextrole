@@ -8,7 +8,6 @@ const appName = "NextRole";
 
 export const app = {
   appName,
-  // The browser tab: the page's own words first, then the app's name, "Acme - Organizations - NextRole".
   tabTitle: (parts: readonly string[]) => [...parts, appName].join(" - "),
 
   nav: {
@@ -58,7 +57,6 @@ export const app = {
     mustBeOnOrOff: (label: string) => `${label} must be on or off.`,
     mustBeOneOfChoices: (label: string) => `${label} must be one of its choices.`,
     mustBeOneOfColors: (label: string) => `${label} must be one of its ${color.sentence.many}.`,
-    // The unit after a number setting's box: "5 minutes".
     minutes: { one: "minute", many: "minutes" },
     accentColor: {
       label: `Accent ${color.title.one}`,

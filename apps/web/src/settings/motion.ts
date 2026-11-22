@@ -27,8 +27,6 @@ function applyMotion(choice: string) {
   return () => media.removeEventListener("change", apply);
 }
 
-// Run before the first render, so the app never animates in while settings load. It sets no listener: MotionSync owns
-// that, and a stale one would undo a later choice.
 export function applyCachedMotion() {
   setMotion(localStorage.getItem(storageKey) ?? motion.default, window.matchMedia(query).matches);
 }

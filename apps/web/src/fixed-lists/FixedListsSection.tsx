@@ -10,7 +10,6 @@ export function FixedListsSection({ lists = fixedLists }: { lists?: readonly Fix
       <RowGroup>
         {lists.map((list) => (
           <SettingRow key={list.slug} label={list.title} description={list.why} layout="under-on-phone">
-            {/* Every value shows, wrapping: the point of the row is the whole set, so no "+N". */}
             <ul aria-label={list.title} className="flex flex-wrap gap-chips">
               {list.values.map((entry) => (
                 <li key={entry.value} className="flex max-w-full">

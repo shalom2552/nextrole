@@ -117,7 +117,6 @@ test("a title the caller passes is kept on hover", () => {
   expect(field.title).toBe("https://example.com");
 });
 
-// A textarea's scrollWidth leaves out its right padding, so text cut by less than that reads as fitting there.
 test("a value cut by less than the box's end padding still shows in full on hover", () => {
   vi.stubGlobal(
     "OffscreenCanvas",

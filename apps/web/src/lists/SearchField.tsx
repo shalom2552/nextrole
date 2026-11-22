@@ -12,19 +12,14 @@ interface SearchFieldProps {
   ref?: Ref<HTMLTextAreaElement>;
 }
 
-// Where "/" would type, or a dialog or popover holds the keyboard, the key stays theirs.
 const keepsSlash = 'input, textarea, select, [contenteditable="true"], [role="dialog"]';
 
 export function SearchField({ value, onChange, ref }: SearchFieldProps) {
   const touch = useBelow("md");
   const box = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(ref, () => box.current as HTMLTextAreaElement);
-  // While typing, the box leads and the list's state follows a beat behind; otherwise the box shows the state, so a
-  // Clear elsewhere or a switch of view shows in it.
   const [typed, setTyped] = useState<string | null>(null);
   const text = typed ?? value;
-  // A value the box sent is the state catching up; any other came from elsewhere (Clear filters) and shows at once,
-  // even while the box has focus.
   const [sync, setSync] = useState<{ value: string; sent: readonly string[] }>({ value, sent: [] });
   if (sync.value !== value) {
     const at = sync.sent.indexOf(value);
@@ -54,7 +49,6 @@ export function SearchField({ value, onChange, ref }: SearchFieldProps) {
     send(next);
   }
 
-  // The box takes the caret back, but on a phone only if it had it, so a keyboard that was down stays down.
   function clear() {
     const typing = !touch || document.activeElement === box.current;
     if (typing) setTyped("");
@@ -63,7 +57,6 @@ export function SearchField({ value, onChange, ref }: SearchFieldProps) {
   }
 
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    // The phone keyboard's Search key: the results are already showing, so it puts the keyboard away to reveal them.
     if (event.key === "Enter" && touch && !isComposing(event)) {
       box.current?.blur();
       return;

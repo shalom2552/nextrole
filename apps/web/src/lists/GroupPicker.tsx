@@ -3,10 +3,8 @@ import type { ListField, ListState } from "@nextrole/shared";
 import { CheckList } from "./CheckList";
 import type { PanelPickerProps } from "./list-controls";
 
-// Not a field key, so the none entry cannot collide with a field in the command's value matching.
 const noneValue = "~none";
 
-// Fields are empty while the list loads.
 export const groupLabel = ({ group }: ListState, fields: readonly ListField[]) =>
   group === null ? undefined : fields.find((field) => field.key === group)?.label;
 
@@ -15,7 +13,6 @@ export function groupChanged(state: ListState, fields: readonly ListField[]): st
   return label === undefined ? null : copy.lists.display.groupChanged(label);
 }
 
-// One choice, so it goes back to the panel once it is made.
 export function GroupPicker({ fields, state: { group }, onChange, touch, close }: PanelPickerProps) {
   const choices = [
     { value: noneValue, label: copy.lists.display.noGrouping },

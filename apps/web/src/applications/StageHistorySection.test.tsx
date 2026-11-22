@@ -112,7 +112,6 @@ test("refuses a future date at the field without sending it", async () => {
 test("shows the api's refusal at the field when it comes back", async () => {
   const region = await openRecord();
   await waitFor(() => expect(rows(region)).toHaveLength(2));
-  // The server's clock is behind the browser's: the api refuses what the page let through.
   const real = api.fetch.getMockImplementation() as typeof fetch;
   api.fetch.mockImplementation(async (url, init) =>
     init?.method === "POST"
@@ -140,7 +139,6 @@ test("an entry's Stage saves on its own and moves the record's Stage when it is 
   fireEvent.click(await screen.findByRole("option", { name: "Interviewing" }));
 
   await waitFor(() => expect(api.writes.find((write) => write.method === "PATCH")?.body).toEqual({ stageId: interviewing.id }));
-  // The open sheet hides the page from the accessibility tree.
   const header = screen.getAllByRole("combobox", { name: copy.terms.stage.title.one, hidden: true }).find((box) => !sheet.contains(box)) as HTMLElement;
   await waitFor(() => expect(header.textContent).toBe("Interviewing"));
 });

@@ -21,14 +21,10 @@ interface FilterButtonProps extends ListControls {
   disabled: boolean;
 }
 
-// The filterable fields in a popover on a desktop, a sheet on a phone.
 export function FilterButton({ touch, disabled, ...controls }: FilterButtonProps) {
   const [open, setOpen] = useState(false);
   const count = controls.state.filters.length;
-  // Holds the visible text, so a voice command naming what shows still finds the button.
   const name = count === 0 ? title : copy.lists.filter.active(title, count);
-  // The same badge at every width, on the button's corner, so the button does not change width and move what sits
-  // beside it. Part of the one button, so focus stays on it as the count comes and goes.
   const badge = count > 0 && <span className="pointer-events-none absolute top-0 right-0 min-w-dot translate-x-1/2 -translate-y-1/2 rounded-chip bg-primary px-hairline text-center text-chip leading-(--spacing-dot) text-primary-foreground">{count}</span>;
   const trigger = touch ? (
     <IconButton label={name} tooltip={title} icon={FunnelIcon} variant="outline" size="icon" disabled={disabled} className="relative" badge={badge} />
@@ -54,8 +50,6 @@ interface FilterEditorProps {
   onRemoved: () => void;
 }
 
-// One field's filter: its name, Remove once a filter is on, and the editor for its type. Values apply as they read as a
-// filter.
 export function FilterEditor({ field, controls, touch, onBack, onRemoved }: FilterEditorProps) {
   const { state, context, onChange } = controls;
   const filter = filterFor(state, field.key);
@@ -88,7 +82,6 @@ function TypeEditor<T extends FilterType>({ type, filter, ...props }: TypeEditor
 
 const filterBy = copy.lists.filter.filterBy;
 
-// The filterable fields, each with what its filter keeps; choosing one opens its editor.
 function FilterBody({ touch, ...controls }: ListControls & { touch: boolean }) {
   const { fields, state, context } = controls;
   const filterable = fields.filter((field) => field.filter !== null);

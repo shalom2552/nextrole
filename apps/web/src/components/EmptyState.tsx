@@ -8,7 +8,6 @@ interface EmptyStateProps {
   children?: ReactNode;
 }
 
-// From `md`, in a column with room to spare (an empty list, a page with nothing else), it sits centered in that room.
 export function EmptyState({ icon: Icon, title, description, children }: EmptyStateProps) {
   return (
     <div className="mx-auto flex max-w-column flex-col items-center gap-stacked-gap px-edge py-message-y text-center md:my-auto">

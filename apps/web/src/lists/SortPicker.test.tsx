@@ -12,7 +12,6 @@ const fields = listFieldsOf(resolveEntityType(organizationType, []));
 const label = { name: copy.records.fields.name, kind: copy.terms.kind.title.one, location: copy.terms.location.title.one, updated: copy.lists.state.updated };
 
 const recent = { field: "updatedAt", direction: "desc" } as const;
-// As a type whose list opens on its most recently updated records marks it.
 const recentFirst = fields.map((field) => (field.key === "updatedAt" ? { ...field, opensOn: "desc" as const } : field));
 
 const desktopWidth = window.innerWidth;

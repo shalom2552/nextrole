@@ -39,18 +39,15 @@ export interface DataTableColumn<Row> {
   primary?: boolean;
   fact?: boolean;
   sortable?: boolean;
-  // What a phone's stacked row says for an empty value of this column under the title; blank without.
   none?: string;
   cell: (row: Row, plain?: boolean) => ReactNode;
 }
 
-// The header's arrow and the Sort menu's direction share these, so the two never disagree.
 export const sortDirectionFaces: Record<SortDirection, { word: "ascending" | "descending"; label: string; icon: LucideIcon }> = {
   asc: { word: "ascending", label: copy.common.components.sortDirection.ascending, icon: ArrowUpIcon },
   desc: { word: "descending", label: copy.common.components.sortDirection.descending, icon: ArrowDownIcon },
 };
 
-// The color is the hex to draw, resolved by the caller, so the table only draws.
 export type TableGroup<Row> = Omit<ListGroup<Row>, "color"> & { color?: string | undefined };
 
 export interface TableSelection<Row> {
@@ -71,12 +68,8 @@ export interface DataTableProps<Row> {
   toolbar?: ReactNode;
   sort?: ListSort;
   onSort?: (column: string) => void;
-  // The field the groups are of: the band names it, so its column and value are left out of the rows.
   groupedBy?: string | null;
   selection?: TableSelection<Row> | undefined;
-  // What acts on the selection (the bulk bar), placed in the page right after Select all so keys and screen readers
-  // reach it next, not after every row: in the header's title cell from `md`, ahead of the rows on a phone, where the
-  // bar holds Select all. It places itself on screen.
   bar?: ReactNode;
 }
 
@@ -86,7 +79,6 @@ const oneLineClipped = cn(oneLine, "truncate");
 
 const shrinkBeforeScroll = 0.95;
 
-// The width of the box a table scrolls in.
 function useRoom(table: RefObject<HTMLTableElement | null>) {
   const [room, setRoom] = useState<number>();
   useLayoutEffect(() => {
@@ -105,12 +97,9 @@ const stackedSecondary = 3;
 
 const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 
-// A stacked row's right side gives way in proportion, but never below its first value (up to a cap), so a long name
-// cannot squeeze a short Stage. Its second line breaks anywhere, so it adds nothing to that floor and still ends in "…".
 const stackedValueLine = cn(stackedLine, "max-w-stacked-fact");
 const stackedSecondLine = "h-stacked-line line-clamp-1 text-ellipsis leading-(--spacing-stacked-line) [overflow-wrap:anywhere]";
 
-// Registered once: the list toolkit adds sorting, filtering and grouping here.
 const features = tableFeatures({});
 
 type ItemKind = "band" | "row";
@@ -118,7 +107,6 @@ type ListItem<Row> = { kind: "band"; group: number } | { kind: "row"; group: num
 
 const overscan = 10;
 
-// Module-wide so Back gets the full length at once; keyed by shape, as a phone row drops a line with its column.
 const learnedSizes = new Map<string, number>();
 const firstGuess: Record<ItemKind, number> = { band: 34, row: 40 };
 
@@ -137,7 +125,6 @@ function useListWindow<Row, Scroller extends Element | Window>(groups: readonly 
     });
     return { items, firsts, keys };
   }, [groups, rowId]);
-  // The focused row stays drawn off screen, or focus would fall to the page.
   const [focused, setFocused] = useState<string | null>(null);
   const indexOf = useMemo(() => new Map(keys.map((key, index) => [key, index])), [keys]);
   const rangeExtractor = useCallback(
@@ -148,7 +135,6 @@ function useListWindow<Row, Scroller extends Element | Window>(groups: readonly 
     },
     [focused, indexOf],
   );
-  // Stable, or the virtualizer rebuilds every row's measurement on each render.
   const getItemKey = useCallback((index: number) => keys[index] ?? index, [keys]);
   const options = {
     count: items.length,
@@ -187,7 +173,6 @@ interface GroupWindow {
 }
 
 function windowOf<Row, Scroller extends Element | Window>(virtualizer: Virtualizer<Scroller, Element>, items: readonly ListItem<Row>[], firsts: readonly number[]) {
-  // Read first: it rebuilds the measurements, and the cache from before still holds the old starts.
   const drawn = virtualizer.getVirtualItems();
   const at = virtualizer.measurementsCache;
   const start = (index: number) => at[index]?.start ?? 0;
@@ -231,14 +216,10 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
   const stacked = useBelow("md");
   const primary = columns.find((column) => column.primary) ?? columns[0];
   const [more, setMore] = useState("");
-  // Once the bulk bar has shown, the room under the last row for it stays, so the list does not jump as the bar leaves.
   const [barRoom, setBarRoom] = useState(false);
   if (selection && selection.all !== false && !barRoom) setBarRoom(true);
-  // Kept while the groups are, so the table's rows keep theirs (TanStack rebuilds every row on new data).
   const drawn = useMemo(() => groups.data?.filter((group) => group.rows.length > 0) ?? [], [groups.data]);
   const frame = useRef<HTMLDivElement>(null);
-  // Measured on each render and resize too, not only on scroll, so a table wider than its frame says so before it is
-  // scrolled. The gutters keep the edge's fade clear of the table's own scrollbars.
   const measure = useCallback(() => {
     const box = frame.current?.querySelector<HTMLElement>("[data-slot=table-container]");
     if (box) {
@@ -257,13 +238,8 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
   };
 
   return (
-    // From `md` the list fills the page's frame and the table scrolls inside it both ways, so its sideways scrollbar
-    // is on screen whatever the list's length; on a phone the page scrolls.
     <div className="flex flex-col md:min-h-0 md:flex-1">
       {toolbar && <div className="border-b px-edge">{toolbar}</div>}
-      {/* The scroll padding keeps a row that takes focus clear of the sticky header row. `data-more` draws the
-          pinned title column's edge and the fade at the right edge (`index.css`); scroll does not bubble, so it is
-          caught on the way down. */}
       <div
         ref={frame}
         data-slot="table-frame"
@@ -283,7 +259,6 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
                 <Skeleton className="h-loading-row w-full" />
               </div>
             ) : (
-              // In the table's own header and rows, so nothing moves when the records come in.
               <TableRows groups={[]} primary={primary} columns={columns} rowId={rowId} rowLink={rowLink} groupedBy={null} sort={sort} onSort={onSort} selection={selection} loading />
             )
           }
@@ -292,7 +267,6 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
             const rowsProps = { groups: drawn, primary, columns, rowId, rowLink, groupedBy: drawn.some((group) => group.label !== null) ? groupedBy : null, selection, bar };
             const none = drawn.length === 0;
             if (stacked) return none ? empty : <StackedRows {...rowsProps} />;
-            // The header stays, as the design draws it, so a search that matches nothing leaves the columns in place.
             return (
               <>
                 <TableRows {...rowsProps} sort={sort} onSort={onSort} />
@@ -306,7 +280,6 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
   );
 }
 
-// A click that ends a text selection does nothing.
 function useOpenRow<Row>(rowLink: (row: Row) => string) {
   const navigate = useNavigate();
   return useCallback((row: Row): RowOpeners => {
@@ -330,7 +303,6 @@ function useOpenRow<Row>(rowLink: (row: Row) => string) {
 
 type RowOpeners = Pick<HTMLAttributes<HTMLElement>, "onClick" | "onAuxClick">;
 
-// Stable, so a pick redraws one row; it reads the latest selection.
 interface RowPicking<Row> {
   toggle: (id: string) => void;
   name: (row: Row) => string;
@@ -370,8 +342,6 @@ interface RowsProps<Row> {
 
 type SelectBoxKind = "all" | "row" | "bar";
 
-// Where focus goes once the bulk action bar leaves, so it never falls to the page: the header's Select all, or on a
-// phone, which has no header, the first row's box.
 export function focusSelectAll() {
   document.querySelector<HTMLElement>('[data-select="all"], [data-select="row"]')?.focus();
 }
@@ -410,11 +380,8 @@ const cellPadding = "px-cell-x first:pl-edge last:pr-edge";
 
 const band = "h-table-head bg-panel-tint";
 
-// The title column stays at the left while the table scrolls sideways, above the cells passing under it; the header's
-// title cell sits above both (`index.css` gives it the row's opaque fill and its edge).
 const pinned = "sticky left-0 z-1";
 
-// Named by both parts through their ids, so the count is read with a space before it however the parts are laid out.
 function groupName(id: string) {
   return `${id}-label ${id}-count`;
 }
@@ -443,7 +410,6 @@ const loadingRows = ["first", "second", "third"];
 
 const titleOf = (content: ReactNode) => (typeof content === "string" ? content : undefined);
 
-// The generated cell drops its right padding around a checkbox; the title cell holding the row's box keeps it.
 const boxedCellPadding = "[&:has([role=checkbox])]:pr-cell-x [&:has([role=checkbox])]:last:pr-edge";
 
 const boxedLine = "flex items-center gap-select-gap";
@@ -458,8 +424,6 @@ function BoxedLine({ box, children }: { box: ReactNode; children: ReactNode }) {
   );
 }
 
-// The room the box and its gap take in the title cell, so the title column grows by it and a name keeps the width it had
-// without boxes, as if the box had a column of its own.
 function useBoxShare(table: RefObject<HTMLTableElement | null>, on: boolean) {
   const [share, setShare] = useState(0);
   useLayoutEffect(() => {
@@ -470,7 +434,6 @@ function useBoxShare(table: RefObject<HTMLTableElement | null>, on: boolean) {
   return share;
 }
 
-// A value cut by its column shows in full on hover, whatever its kind; one whose cell names itself keeps that name.
 function nameIfCut({ currentTarget: box }: PointerEvent<HTMLElement>) {
   const cut = [box, ...box.querySelectorAll<HTMLElement>("*")].some((part) => part.scrollWidth > part.clientWidth);
   if (cut && !box.querySelector("[title]")) box.title = box.textContent ?? "";
@@ -495,7 +458,6 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
       })),
     [columns, primary, rowLink],
   );
-  // A record holding several options of the grouped field is a row in each of their groups; TanStack wants it once.
   const data = useMemo(() => [...new Set(groups.flatMap((group) => group.rows))], [groups]);
   const table = useTable({ features, columns: definitions, data, getRowId: rowId });
   const tableRows = new Map(table.getRowModel().rows.map((row) => [row.id, row]));
@@ -506,14 +468,11 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   const widthOf = (column: DataTableColumn<Row>) => column.minWidth + (column === primary ? boxShare : 0);
   const widths = columns.reduce((sum, column) => sum + widthOf(column), 0);
   const room = useRoom(tableRef);
-  // Columns give up a little of their widths before the table scrolls sideways, as a scroll of a few pixels, edge fade
-  // and all, reads worse than every column a little narrower. Once it scrolls anyway, each takes its full width.
   const fits = room !== undefined && room >= widths * shrinkBeforeScroll;
   const id = useId();
   const isTitle = (columnId: string) => columnId === primary?.id;
   const boxed = (columnId: string) => selection !== undefined && isTitle(columnId);
   const { items, firsts, options, onFocus } = useListWindow<Row, HTMLElement>(groups, rowId, "table");
-  // The sticky header stays in the scroller's flow, above the first row.
   const head = useRef<HTMLTableSectionElement>(null);
   const [headHeight, setHeadHeight] = useState(0);
   useLayoutEffect(() => {
@@ -529,8 +488,6 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   );
 
   return (
-    // Fixed layout with each column's share as a percentage: widths come from the columns, never the content.
-    // Rows off screen are not in the page, so the counts come from the list.
     <Table ref={tableRef} className="table-fixed [overflow-anchor:none]" style={{ minWidth: fits ? undefined : widths }} aria-rowcount={items.length + 1} onFocus={onFocus}>
       <colgroup>
         {columns.map((column) => (
@@ -549,14 +506,10 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                 <TableHead
                   key={header.id}
                   aria-sort={sorted?.word}
-                  // Named by its label alone, not with the Select all box beside it.
                   aria-labelledby={boxed(header.column.id) ? `${id}-title` : undefined}
                   data-pinned={title || undefined}
-                  // The button truncates its own label, so the cell does not clip the button's focus ring; it reaches into the
-                  // cell's padding as a value edited in place does, so the ring clears the label.
                   className={cn("h-table-head text-field-label text-faint shadow-table-head", !sortable && "truncate", cellPadding, title && pinned, boxed(header.column.id) && boxedCellPadding)}
                 >
-                  {/* The bar is fixed, so it takes no room in the line. */}
                   <BoxedLine
                     box={
                       boxed(header.column.id) &&
@@ -621,11 +574,8 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
             {before > 0 && <tbody aria-hidden>{spacer(before, "before")}</tbody>}
             <TableBody>
               {bandItem && group.label !== null ? (
-                // A plain row, not `TableRow`: the band takes no hover fill, and its top border parts it from the group
-                // above, whose last row has none. The first band has none, as the header draws its own line.
                 <tr ref={virtualizer.measureElement} data-index={bandItem.index} data-kind="band" aria-rowindex={bandItem.index + 2} className={cn(index > 0 ? "border-y" : "border-b", band)}>
                   <th colSpan={columns.length} scope="rowgroup" aria-labelledby={groupName(`${id}${index}`)} className={cn("py-0 text-start", cellPadding)}>
-                    {/* The name stays in view while the table scrolls sideways. */}
                     <div className="sticky left-edge flex w-fit max-w-full min-w-0 items-center gap-group-gap">
                       <GroupName id={`${id}${index}`} label={group.label} count={group.rows.length} color={group.color} />
                     </div>
@@ -669,7 +619,6 @@ interface BodyRowProps<Row extends RowData> {
   row: TableRowModel<typeof features, Row>;
   index: number;
   measure: (element: Element | null) => void;
-  // Unread: a row outlives a column change (columns follow state at once, rows a beat later), so this redraws it.
   columns: readonly unknown[];
   original: Row;
   selected: boolean;
@@ -678,7 +627,6 @@ interface BodyRowProps<Row extends RowData> {
   openRow: (row: Row) => RowOpeners;
 }
 
-// TanStack rebuilds every row object on any change, so the row object is left out of the comparison.
 function sameRow(before: BodyRowProps<RowData>, after: BodyRowProps<RowData>) {
   return (Object.keys(after) as (keyof BodyRowProps<RowData>)[]).every((key) => key === "row" || before[key] === after[key]);
 }
@@ -700,7 +648,6 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, measure
         const box = title && picking && <RowBox picking={picking} row={original} id={row.id} checked={selected} />;
         return (
           <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", cellPadding, title && pinned, box && boxedCellPadding)}>
-            {/* The title link truncates itself, so its focus ring is not clipped. */}
             <div className={cn(title ? oneLine : oneLineClipped, box && boxedLine)} onPointerEnter={title ? undefined : nameIfCut}>
               {box}
               <FlexRender cell={cell} />
@@ -728,18 +675,12 @@ interface StackedRowProps<Row> {
 
 const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of, measure, selected, parts: { primary, subtitle, fact, fact2 }, rowLink, openRow, picking }: StackedRowProps<Row>) {
   const second = fact2?.cell(row, true);
-  // Once a row is picked a tap on a row picks it, as a phone's own lists do while selecting, so a stray tap does not
-  // leave the list and lose the selection.
   const pickOnTap = (event: MouseEvent<HTMLElement>) => {
     if (!picking?.picking() || (event.target as Element).closest("[data-select]")) return;
     event.preventDefault();
     picking.toggle(id);
   };
   return (
-    // Each side is as wide as its text; when they meet, both give way in proportion, so a short name leaves a long
-    // email its room and neither is cut while the row has space. A lone value sits on the name's line, as the
-    // design's phone list puts the Stage.
-    // Its own line under it, not the list's dividers, so every row is one height for the window.
     <li
       ref={measure}
       data-index={index}
@@ -764,7 +705,6 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
         )}
       </div>
       {(fact || second) && (
-        // As the design: the first line reads as a value beside the name, the second as a caption.
         <div className="flex min-w-min flex-initial flex-col text-right">
           {fact && <div className={cn("ml-auto text-body", stackedValueLine)}>{fact.cell(row, true)}</div>}
           {second && <div className={cn("text-caption text-muted-foreground", stackedSecondLine)}>{second}</div>}
@@ -778,7 +718,6 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
   const parts = useMemo(() => {
     const others = columns.filter((column) => column !== primary);
     const flagged = others.filter((column) => column.fact);
-    // Left out after the pick, so a grouped fact does not hand its place to a column that was not meant for it.
     const [subtitle, fact, fact2] = (flagged.length ? [others.find((column) => !column.fact), ...flagged] : others.slice(0, stackedSecondary)).map((column) =>
       column?.id === groupedBy ? undefined : column,
     );
@@ -788,7 +727,6 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
   const picking = useRowPicking(selection);
   const id = useId();
   const { items, firsts, options, onFocus } = useListWindow<Row, Window>(groups, rowId, [parts.subtitle, parts.fact, parts.fact2].map((part) => (part ? 1 : 0)).join(""));
-  // The page scrolls on a phone, so the rows start where the list sits in it.
   const top = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState(0);
   const place = useCallback(() => {
@@ -808,7 +746,6 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
   return (
     <>
       {bar}
-      {/* Chrome's scroll anchoring would follow a row as the spacer above it grows, scrolling on without end. */}
       <div ref={top} className="[overflow-anchor:none]">
         {shown.groups.map(({ group: index, before, band: bandItem, bandGap, rows }) => {
           const group = groups[index];

@@ -5,7 +5,6 @@ import { baseColumns, oneOf } from "../db/columns.js";
 
 export const viewNameUnique = "saved_views_name_unique";
 
-// `state` is kept as it was saved, even once it names fields gone since: undoing their delete brings them back.
 export const savedViews = pgTable(
   "saved_views",
   {

@@ -41,7 +41,6 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
   const baseId = useId();
   const rowId = (entryId: string) => `${baseId}-${entryId}`;
   const addId = `${baseId}-add`;
-  // Where focus goes once a deleted entry's row is gone: the row after it, else the section's "+".
   const afterDelete = useRef<{ deleted: string; next: string } | null>(null);
 
   useEffect(() => {
@@ -57,7 +56,6 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
   }
 
   return (
-    // A card in the page, under the note: dated rows read in time order are the record's own story, not a field.
     <TitledCard
       title={copy.terms.stageHistory.title}
       control={<IconButton id={addId} label={addLabel} tooltip={copy.records.stageHistory.addTooltip} icon={PlusIcon} size="icon-sm" data-edge="end" onClick={() => setSheet({ kind: "add" })} />}
@@ -103,7 +101,6 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
   );
 }
 
-// The newest entry's time in its Stage grows while the page stays open.
 function useMinuteClock(): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -136,8 +133,6 @@ function EntryRow({ id, entry, nextEnteredAt, now, onEdit }: EntryRowProps) {
   const day = formatInstantDay(entry.enteredAt);
   const length = timeInStage(entry, nextEnteredAt, now);
   return (
-    // Spans the card, ruled off from the next, as a card's rows do. Hover fills only where a pointer can hover, so a press
-    // fills it too, the one sign on a phone that a tap landed.
     <li data-slot="card-row" className="flex min-h-linked-row-min min-w-0 border-b transition-colors last:border-b-0 hover:bg-row-hover has-[>button:active]:bg-muted">
       <button
         id={id}
@@ -147,7 +142,6 @@ function EntryRow({ id, entry, nextEnteredAt, now, onEdit }: EntryRowProps) {
         onClick={onEdit}
       >
         <span className="flex min-w-0 flex-auto flex-col">
-          {/* A flex line, so the dot's inline box adds nothing to the line's height. */}
           <span className="flex min-w-0 text-row-title">
             <OptionCell field={stageField} value={entry.stageId} />
           </span>
@@ -164,7 +158,6 @@ const dateError = (enteredAt: string | null) => {
   return parsed.ok ? null : (parsed.errors.enteredAt ?? null);
 };
 
-// No Clear button: an entry always has a date.
 function EnteredAtInput(props: Omit<ComponentProps<typeof DateTimeInput>, "name" | "max">) {
   return <DateTimeInput {...props} name={inputName("stage-history", "entered-at")} max={new Date().toISOString()} />;
 }
@@ -194,7 +187,6 @@ interface EntryRowsProps {
   stageHint?: string;
 }
 
-// The one form of an entry, for adding one and for editing it in place.
 function EntryRows({ ids, stage, date, errors = {}, stageHint }: EntryRowsProps) {
   const errorOf = (key: "stageId" | "enteredAt", id: string) =>
     errors[key] && (
@@ -207,7 +199,6 @@ function EntryRows({ ids, stage, date, errors = {}, stageHint }: EntryRowsProps)
       <SettingRow label={stageHistoryLabels.stageId} htmlFor={ids.stage} description={stageHint} error={errorOf("stageId", ids.stage)}>
         {stage}
       </SettingRow>
-      {/* A date and time is wider than a narrow phone leaves beside its label, so there it goes under it, whole. */}
       <SettingRow label={stageHistoryLabels.enteredAt} htmlFor={ids.date} layout="wrap" error={errorOf("enteredAt", ids.date)}>
         {date}
       </SettingRow>
@@ -221,8 +212,6 @@ function AddEntryView({ applicationId }: { applicationId: string }) {
   const formId = useId();
   const stageId = useId();
   const dateId = useId();
-  // The browser's datetime box holds minutes, so "now" is floored to one, which also keeps a clock running a little
-  // ahead of the server's from sending a time the api reads as future.
   const [now] = useState(() => fromLocalDateTime(localDateTime(new Date().toISOString())));
   const [stage, setStage] = useState<string | null>(null);
   const [enteredAt, setEnteredAt] = useState<string | null>(now);
@@ -310,7 +299,6 @@ interface EditEntryViewProps {
   onDelete: () => void;
 }
 
-// Each value saves on its own, in place; its box stays drawn, so the form reads as the Add sheet's.
 function EditEntryView({ applicationId, entry, currentStage, isNewest, isOnlyEntry, onDelete }: EditEntryViewProps) {
   const edit = useEditStageHistoryEntry(applicationId);
   const remove = useDeleteStageHistoryEntry(applicationId);
@@ -335,7 +323,6 @@ function EditEntryView({ applicationId, entry, currentStage, isNewest, isOnlyEnt
     <DialogViewBody
       note={isOnlyEntry && <p id={noteId} className="text-caption text-muted-foreground">{copy.records.stageHistory.onlyEntry}</p>}
       footer={
-        // Focusable while it can't act, so its note is reached with it.
         <Button
           type="button"
           variant="destructive"

@@ -16,9 +16,6 @@ export function useSavedViews(type: EntityType) {
   });
 }
 
-// The callers await the write and show a refusal (a name taken) at the name, so none of these toasts a failure.
-// A new view shows itself as the current tab with its name open for editing, so it toasts nothing: a toast would carry
-// the placeholder name the user is about to replace.
 export function useCreateView(type: EntityType) {
   return useUndoableMutation({
     mutationFn: (draft: Omit<SavedViewDraft, "entityType">) =>
@@ -31,7 +28,6 @@ export function useCreateView(type: EntityType) {
 
 type UpdateVariables = { id: string; patch: SavedViewPatch };
 
-// A rename shows itself in the tab, so it stays silent; saving a state into a view toasts.
 export function useUpdateView(type: EntityType) {
   return useUndoableMutation({
     mutationFn: ({ id, patch }: UpdateVariables) => apiRequest<Written<SavedView>>(`/api/views/${id}`, { method: "PATCH", body: patch }),

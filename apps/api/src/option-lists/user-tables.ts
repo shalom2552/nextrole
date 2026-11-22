@@ -6,7 +6,6 @@ import { optionNameUnique } from "./table.js";
 
 export const userListTitleUnique = "user_lists_title_unique";
 
-// Built-in lists each have a table of their own; the user's lists share these two.
 export const userLists = pgTable(
   "user_lists",
   {

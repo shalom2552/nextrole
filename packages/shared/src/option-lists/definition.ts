@@ -1,15 +1,8 @@
 import type { Noun } from "../copy/terms.js";
 import type { SettingDefinitions } from "../settings/settings.js";
 
-// "palette": each option picks a color from Colors. "own": the list is Colors, each option holds its hex.
 export type ColorSource = "palette" | "own";
 
-// `owner` is the slug of the entity type the list belongs to; a list with none is shared by every type.
-// `colored` lists show each option in its color from Colors; the rest show plain text and keep the stored color.
-// `ownSection` lists have their own settings section, so they stay off the Lists index and custom field list choices.
-// `initial` picks, from the options in list order, the one a required field starts on (see initialOption).
-// `rule` refuses a save that would leave the list unusable, in words; `parseOptionListSave` runs it.
-// `pickerGroups` names a select extra the picker groups options under, in that select's order (see optionGroups).
 export interface OptionListDefinition<Slug extends string = string, Color extends ColorSource = ColorSource> {
   slug: Slug;
   title: string;
@@ -31,7 +24,6 @@ export function defineOptionList<const Slug extends string, const Color extends 
   return definition;
 }
 
-// `color` is the id of a color in Colors, or the hex itself for Colors (see ColorSource).
 export interface Option {
   id: string;
   name: string;
@@ -47,9 +39,6 @@ export interface OptionDraft {
   extras: Record<string, unknown>;
 }
 
-// The whole list in its new order. Every existing option is either kept or named in `deleted`, so a save
-// made before another option was added cannot drop it. `replacements` maps a deleted option still in use
-// to the kept option its records move to. `cleared` lists deleted options whose records just lose them.
 export interface OptionListSave {
   options: OptionDraft[];
   deleted: string[];

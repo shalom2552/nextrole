@@ -9,7 +9,6 @@ interface IconMarkProps {
   className?: string;
 }
 
-// A faint icon that marks a state (built-in, shown in table): named for screen readers, its tip on hover.
 export function IconMark({ label, tip = label, icon: Icon, className }: IconMarkProps) {
   return (
     <Tooltip>

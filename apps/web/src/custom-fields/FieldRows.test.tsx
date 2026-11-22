@@ -86,7 +86,6 @@ test("clicking a row opens its field", async () => {
   expect(onOpen.mock.calls.map(([field]) => field.label)).toEqual(["Excitement", copy.records.fields.name]);
 });
 
-// jsdom has no layout: each row gets a 40px slot so the keyboard drag has somewhere to move.
 async function dragSalaryDown() {
   const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const index = this.tagName === "LI" ? [...(this.parentElement?.children ?? [])].indexOf(this) : 0;

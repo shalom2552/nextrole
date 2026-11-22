@@ -13,7 +13,6 @@ let puts: number;
 beforeEach(() => {
   api = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
   puts = 0;
-  // The second save is refused, as the api refuses a list that changed since.
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init?: RequestInit) => {

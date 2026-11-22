@@ -49,22 +49,17 @@ export const optionListRegistrations: readonly OptionListRegistration[] = option
 
 type Lists = ListsContext["lists"];
 
-// The table of a list a built-in field declares; such a field never names a user list.
 export function builtInOptions(lists: Lists, ref: string): OptionTable {
   const part = (lists as Readonly<Record<string, ApiOptionListPart | undefined>>)[ref];
   if (!part) throw new Error(`no built-in option list ${ref}`);
   return part.table;
 }
 
-// Where a custom field's options live: a built-in list's own table, or the shared user list options picked by `scope`.
 export function optionSource(lists: Lists, ref: string): { table: OptionTable; scope: SQL | undefined } {
   const part = (lists as Readonly<Record<string, ApiOptionListPart | undefined>>)[ref];
   return part ? { table: part.table, scope: undefined } : { table: userListOptions, scope: eq(userListOptions.listId, ref) };
 }
 
-// Holds picked options until the write ends, so none is deleted under it; false when one is gone already. A write takes
-// this before it locks its own row: an option save holds the options, then moves the records off the one it deletes.
-// "all" holds every option of the list, for a write that learns which one it ends on only after it writes.
 export async function holdOptions(tx: JournalTx, lists: Lists, ref: string, ids: readonly string[], hold: "picked" | "all" = "picked"): Promise<boolean> {
   if (ids.length === 0 && hold === "picked") return true;
   const { table, scope } = optionSource(lists, ref);
@@ -78,7 +73,6 @@ export async function holdOptions(tx: JournalTx, lists: Lists, ref: string, ids:
   return ids.every((id) => held.has(id));
 }
 
-// The option a required field starts on when a create leaves it empty (see `initial` on the list).
 export async function startingOption(db: JournalReader, lists: Lists, definition: OptionListDefinition): Promise<string | undefined> {
   const rows = (await db.select().from(builtInOptions(lists, definition.slug))) as Record<string, unknown>[];
   return initialOption(

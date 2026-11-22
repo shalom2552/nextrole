@@ -152,7 +152,6 @@ test("a record deleted since is skipped, and a set where every record is gone wr
   expect(none.json()).toEqual({ data: [], change: null });
 });
 
-// 500 records x 33 mentions x 4 values passes 65,535 parameters; its undo takes most of a minute, so it is left out.
 test("a set on the most records whose notes name many records writes them all", async () => {
   const [targets, records] = await withoutJournal(testApp.database.db, async (tx) => [
     await tx
@@ -281,8 +280,6 @@ test("a set's references count each dependent once, and leave out records of the
   expect(response.json()).toEqual({ removedFrom: 1, deleted: [{ type: "applications", count: 2 }] });
 });
 
-// The cascade would take each Organization's Applications in turn, so it held the later one and waited on the earlier
-// one while a set held the earlier one and wanted the later: a deadlock.
 test("a bulk delete takes the Applications it cascades to in id order", async () => {
   const later = await organization("Later");
   const earlier = await organization("Earlier");
@@ -303,7 +300,6 @@ test("a bulk delete takes the Applications it cascades to in id order", async ()
   for (const record of [first, second]) expect((await get("applications", record.id)).statusCode).toBe(404);
 });
 
-// The count is of rows pointing at the set, not of records, so it is no number to show for several records.
 test("a set's references count a Contact linked to two of its Organizations once per link", async () => {
   const acme = await organization("Acme");
   const beta = await organization("Beta");

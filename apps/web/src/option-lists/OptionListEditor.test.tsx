@@ -119,7 +119,6 @@ test("a name being typed stays, with the rows, when a refetch of the list fails"
 
   api.fetch.mockImplementation(async () => Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
   await act(() => client.refetchQueries());
-  // The page bar says so once the failure has reached the screen.
   await waitFor(() => expect(within(screen.getByRole("banner")).getByRole("status").textContent).not.toBe(""));
 
   expect(within(card).queryByRole("alert")).toBeNull();
@@ -193,7 +192,6 @@ test("Enter on a new option the list refuses keeps focus in the add box", async 
 test("moving a row by keyboard announces its name and place, never its id", async () => {
   const card = await renderEditor();
   await within(card).findAllByRole("textbox", { name: copy.optionLists.name });
-  // jsdom has no layout: each row gets a 40px slot so the keyboard drag has somewhere to move.
   const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const index = this.tagName === "LI" ? [...(this.parentElement?.children ?? [])].indexOf(this) : 0;
     return { x: 0, y: index * 40, top: index * 40, bottom: index * 40 + 40, left: 0, right: 200, width: 200, height: 40, toJSON: () => ({}) };

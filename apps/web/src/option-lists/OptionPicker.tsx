@@ -37,18 +37,14 @@ interface PickerBase {
   placeholder?: string;
   id?: string;
   describedBy?: string;
-  // Picks from the list as it is: no create row, no "Edit list" (a Stage history fix is no place to make a Stage).
   pickOnly?: boolean;
   className?: string;
-  // Opens the menu in place of the boxed trigger (a bulk action's button). It names itself.
   trigger?: ReactElement;
 }
 
 interface SinglePickerProps extends PickerBase {
   multiple?: false;
-  // Never empty once saved, so None is no choice.
   required?: boolean;
-  // Undefined when the records it sets hold different values, so no row reads as checked.
   value: string | null | undefined;
   onChange: (value: string | null) => void;
 }
@@ -71,7 +67,6 @@ export function OptionPicker(props: OptionPickerProps) {
 
   const options = list.data ?? [];
   const selected = props.multiple ? props.value : props.value ? [props.value] : [];
-  // A set value whose list has not loaded shows that, not the empty placeholder, so it never reads as missing.
   const unnamed = selected.length > 0 && list.data === undefined;
   const failure = loadFailure(list);
   const chosen = options.filter((option) => selected.includes(option.id));
@@ -83,7 +78,6 @@ export function OptionPicker(props: OptionPickerProps) {
     <PickerMenu {...props} options={options} list={list} touch={touch} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />
   );
 
-  // Inside a dialog, the editor is pushed on top of the form, which keeps its draft; elsewhere it opens in its own.
   function openEditor() {
     setOpen(false);
     if (stack) stack.push(listEditView(definition));
@@ -120,13 +114,11 @@ export function OptionPicker(props: OptionPickerProps) {
   );
 }
 
-// The menu alone, for a surface that holds more than one picker (a bulk Set field's list of fields).
 export function OptionPickerMenu(props: SinglePickerProps & { touch: boolean }) {
   const list = useOptionList(props.definition);
   return <PickerMenu {...props} options={list.data ?? []} list={list} />;
 }
 
-// A heading over each group's rows (a Stage's category), set as a menu's note so the rows keep their own edges.
 const groupLook =
   "p-0 **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:pt-picker-item-y **:[[cmdk-group-heading]]:pb-0 **:[[cmdk-group-heading]]:text-menu-note **:[[cmdk-group-heading]]:text-faint";
 
@@ -134,9 +126,7 @@ type PickerMenuProps = OptionPickerProps & {
   options: Option[];
   list: ReturnType<typeof useOptionList>;
   touch: boolean;
-  // Absent where the surface around the menu closes on a pick itself (a bulk Set field).
   close?: () => void;
-  // Absent in the phone's sheet, which is its own dialog and so pushes the editor onto its own stack.
   onEdit?: () => void;
 };
 
@@ -200,7 +190,6 @@ function PickerMenu(props: PickerMenuProps) {
   }
 
   return (
-    // Opens on the current choice, scrolled to it, so a long list's later value (a closed Stage) is in view.
     <PickerCommand filter={matchesName} defaultValue={props.multiple ? undefined : (props.value ?? undefined)}>
       <PickerSearch
         value={search}

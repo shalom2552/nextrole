@@ -38,14 +38,9 @@ export function useShellLevel(): ShellLevel {
   return phone ? "phone" : narrow ? "rail" : "full";
 }
 
-// From `md` the content is a rounded, outlined panel inset on the sidebar color, and the page scrolls inside it; below
-// `md` it is full-bleed, the document scrolls, and it ends clear of the phone's tab bar. `min-w-0` lets the panel
-// shrink below its content's width, so a wide table scrolls in its own frame instead of the page scrolling sideways.
-// It is the `main` container, so pages lay out by the room they have, whatever the sidebar takes.
 const panelClasses =
   "@container/main min-w-0 max-md:pb-tab-bar-clear md:overflow-y-auto md:peer-data-[variant=inset]:m-inset md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-inset md:peer-data-[variant=inset]:border md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0";
 
-// The generated inset sidebar leaves `--spacing(4)` beside its icon width for padding it no longer has here.
 const sidebarWidths = {
   "--sidebar-width": "var(--spacing-sidebar)",
   "--sidebar-width-icon": "calc(var(--spacing-sidebar-icon) - var(--spacing) * 4)",
@@ -73,8 +68,6 @@ export function AppShell({ nav }: AppShellProps) {
         </Button>
         {level !== "phone" && (
           <Sidebar variant="inset" collapsible="icon" className="data-[side=left]:left-safe-left p-0 group-data-[collapsible=icon]:w-sidebar-icon">
-            {/* The header reaches as low as the page bar beside it, so the app's name centers on the page's title. The
-                rail has one head at every width: the app's mark, with the toggle under it while collapsed. */}
             <SidebarHeader className="h-sidebar-header flex-row items-center justify-between px-sidebar-x pt-inset pb-0 group-data-[collapsible=icon]:justify-center">
               <Brand />
               {level === "full" && expanded && <SidebarToggle label={copy.app.nav.hideSidebar} />}
@@ -144,8 +137,6 @@ function NavGroup({ section }: { section: NavSection }) {
   );
 }
 
-// An entry keeps one size and padding open or collapsed, so its icon never moves; collapsed, only the icon fits. The
-// current one keeps its weight, or its text would shift as it takes the mark.
 const navButton =
   "h-nav-item hover:bg-row-hover data-active:hover:bg-sidebar-accent gap-nav-gap rounded-item px-nav-item-x text-nav group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:px-nav-item-x!";
 

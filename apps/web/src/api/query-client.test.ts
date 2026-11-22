@@ -116,7 +116,6 @@ test("a query counts as read since mount only once the server answers it: not fo
   const client = createQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
   const { result, rerender } = renderHook(({ id }) => useReadSinceMount(["record", id]), { wrapper, initialProps: { id: "acme" } });
-  // TanStack tells its cache's listeners after a macrotask.
   const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
   act(() => client.setQueryData(["record", "acme"], { name: "Acme Two" }));

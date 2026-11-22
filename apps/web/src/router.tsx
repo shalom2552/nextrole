@@ -30,9 +30,7 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
   const home = nav.sections[0]?.items[0];
   const rootRoute = createRootRoute({
     component: () => <AppShell nav={nav} />,
-    // The root's own boundary holds the shell, so it cannot show the shell.
     errorComponent: AppError,
-    // On the root route it renders inside the shell's outlet, so the nav stays.
     notFoundComponent: home && (() => <NotFoundPage home={home} />),
   });
   const navItems = [...workspacePages, ...footerPages];
@@ -59,7 +57,6 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
     routeTree: rootRoute.addChildren([...pageRoutes, ...redirects]),
     history,
     defaultErrorComponent: PageError,
-    // Back returns to where a page was scrolled, a desktop list's table included; a new page opens at its top.
     scrollRestoration: true,
     scrollToTopSelectors: ["window", ...pageScrollerSelectors],
   });

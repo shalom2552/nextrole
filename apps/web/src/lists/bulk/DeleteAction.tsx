@@ -12,7 +12,6 @@ function DeleteControl({ type, records, done }: BulkActionProps) {
   const identify = useRecordIdentity();
   const count = records.length;
   const failed = copy.lists.bulk.deleteError(count, type.labels);
-  // Unnamed only while the lists a name reads are loading.
   const name = count === 1 && records[0] ? identify?.(type, records[0]).oneLine : undefined;
   const ids = records.map((record) => record.id);
   const { start, checking, dialog } = useDeleteConfirm({

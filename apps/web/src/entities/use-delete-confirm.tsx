@@ -6,10 +6,8 @@ import { lossText } from "./loss-text";
 
 interface DeleteConfirm {
   references: () => Promise<EntityReferences>;
-  // Asks even when nothing else goes: a bulk delete's records may be out of sight.
   alwaysAsk: boolean;
   count: number;
-  // The dialog closes when the records it deletes change, since its counts were for the old ones.
   subject: string;
   title: string;
   confirmLabel: string;
@@ -18,7 +16,6 @@ interface DeleteConfirm {
 }
 
 export function useDeleteConfirm({ references, alwaysAsk, count, subject, title, confirmLabel, failed, deleteNow }: DeleteConfirm): { start: () => Promise<void>; checking: boolean; dialog: ReactNode } {
-  // Kept after the dialog closes, so it does not go blank as it fades out.
   const [found, setFound] = useState<EntityReferences | null>(null);
   const [openFor, setOpenFor] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);

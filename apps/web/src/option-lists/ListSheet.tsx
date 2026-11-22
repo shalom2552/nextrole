@@ -23,7 +23,6 @@ interface ListSheetProps {
   onClose: () => void;
 }
 
-// The sheet keeps the last list it showed while it closes.
 export function ListSheet({ listRef, onClose }: ListSheetProps) {
   const [shown, setShown] = useState<OptionListRef | null>(listRef);
   if (listRef && listRef !== shown) setShown(listRef);

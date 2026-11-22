@@ -487,7 +487,6 @@ interface Shown {
 
 let show: (change: Partial<Shown>) => void = () => {};
 
-// Stable, as a list's are: a new one redraws every row.
 const personId = (person: Person) => person.id;
 const personLink = (person: Person) => `/people/${person.id}`;
 
@@ -538,7 +537,6 @@ test.each([
 });
 
 test("a hidden column or a new grouping redraws every row's cells at once, while the records stay the same", async () => {
-  // The list's rows follow its settings a beat after its columns do, so the same groups meet new columns.
   const byTeam: TableGroup<Person>[] = [
     { key: "Core", label: "Core", rows: [people[0] as Person] },
     { key: "Navy", label: "Navy", rows: [people[1] as Person] },

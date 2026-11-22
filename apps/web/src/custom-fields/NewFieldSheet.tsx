@@ -40,7 +40,6 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
   const listNameId = useId();
   const [label, setLabel] = useState("");
   const [kind, setKind] = useState<CustomFieldKind>("text");
-  // List starts on a new list named after the field until a list is picked or the name is typed.
   const [picked, setPicked] = useState<ListChoice | null>(null);
   const [several, setSeveral] = useState(false);
   const [target, setTarget] = useState<EntitySlug>(defaultTarget(type));
@@ -48,7 +47,6 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
   useDialogDraft(label !== "");
   const [errors, setErrors] = useState<{ name?: string; list?: string; form?: string }>({});
 
-  // The shared parser words the errors; taken names need the saved fields, so the api answers those.
   async function submit() {
     const draft = { label, showInTable: false, kind, ...(kind === "list" ? { list, several } : {}), ...(kind === "relation" ? { target, several } : {}) };
     const checked = parseCustomFieldCreate(type, [], draft);
@@ -61,7 +59,6 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
       view.close();
       onCreated(data);
     } catch (failure) {
-      // A taken name is the name's own error; anything else says the add failed, then why.
       setErrors(failure instanceof ApiError && failure.status === 409 ? { name: failure.message } : { form: failureMessage(failure, copy.fields.newField.createError) });
     }
   }

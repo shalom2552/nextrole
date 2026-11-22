@@ -25,7 +25,6 @@ function useMarkShown(of: Shown, shown: boolean) {
   }, [of, shown]);
 }
 
-// Keyed on `open`, not on mounting: a closing sheet stays mounted through its animation, and a toast shown as it closes belongs at the bottom.
 export function useMarkSheetOpen(open: boolean) {
   useMarkShown(sheets, open);
 }
@@ -34,7 +33,6 @@ export function useSheetOpen(): boolean {
   return useSyncExternalStore(sheets.subscribe, sheets.any);
 }
 
-// A list's bulk action bar sits where toasts do, so while it shows they sit above it.
 export function useMarkBulkBarShown(shown: boolean) {
   useMarkShown(bulkBars, shown);
 }

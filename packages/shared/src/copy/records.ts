@@ -10,7 +10,6 @@ export const records = {
     email: common.email,
     phone: common.phone,
     notePlaceholder: "Add a note",
-    // What a box to type in shows while empty, by field type.
     urlPlaceholder: "https://…",
     emailPlaceholder: "name@example.com",
     phonePlaceholder: "+1 555 123 4567",
@@ -20,7 +19,6 @@ export const records = {
     openLink: (label: string) => `Open ${label}`,
     emailLink: (address: string) => `Send Email to ${address}`,
     callLink: (number: string) => `Call ${number}`,
-    // The tooltips of a link value's buttons; their screen reader names are the three above.
     openLinkTooltip: "Open Link",
     emailLinkTooltip: "Send Email",
     callLinkTooltip: "Call",
@@ -51,7 +49,6 @@ export const records = {
     error: (name: string) => `Couldn’t delete ${quote(name)}.`,
     duplicate: (type: Noun) => `Duplicate ${type.title.one}`,
     duplicateError: (name: string) => `Couldn’t duplicate ${quote(name)}.`,
-    // `going` holds counted names ("2 applications"); one record reads "Its application".
     deletedToo: (one: boolean, going: readonly string[]) => `${one ? "Its" : "Their"} ${list(going, "and")} will be deleted too.`,
     removedFromOne: (n: number) => `It will also be removed from ${count(n, record.sentence)}.`,
     removedFromMany: `They will also be removed from the ${record.sentence.many} that link to them.`,
@@ -66,7 +63,6 @@ export const records = {
     addTooltip: "Add Entry",
     addTitle: "New Entry",
     editTitle: "Edit Entry",
-    // The New Entry and Edit Entry sheets.
     description: `Which ${stage.sentence.one} the ${application.sentence.one} entered, and when.`,
     soFar: (length: string) => `${length} so far`,
     editEntry: (stageName: string, day: string, length: string) => `Edit ${stageName}, ${day}, ${length}`,
@@ -86,13 +82,11 @@ export const records = {
     edit: (oneLine: string) => `Edit ${oneLine}`,
     linkError: (name: string) => `Couldn’t add ${quote(name)}.`,
     removeError: (name: string) => `Couldn’t remove ${quote(name)}.`,
-    // A list with its own name (Hiring Role) reads as that; the plain Role list reads with the side it belongs to.
     roleLabel: (list: Noun, side: Noun) => (list.title.one === role.title.one ? `${side.title.one} ${role.title.one}` : list.title.one),
     roleOptionError: (what: Noun) => `${what.title.one} must be one of its options.`,
     sideBothError: (label: string) => `${label} must be an existing or a new ${record.sentence.one}, not both.`,
     sideExistingError: (label: string) => `${label} must be an existing ${record.sentence.one}.`,
     notObjectError: `${article(link.sentence.one, { start: true })} ${link.sentence.one} must be a set of named values.`,
-    // The edit sheet of a Contact's link to an Organization, and of a Contact's link to an Application.
     organizationDescription: `The ${contact.sentence.one}’s ${role.sentence.one} at this ${organization.sentence.one}.`,
     applicationDescription: `The ${contact.sentence.one}’s ${role.sentence.one} in this ${application.sentence.one}.`,
   },

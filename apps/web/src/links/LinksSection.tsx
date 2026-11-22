@@ -26,15 +26,11 @@ import { OptionPicker } from "../option-lists/OptionPicker";
 import { linkedSide, type NewLink, useCreateLink, useLinks, useRemoveLink, useUpdateLink } from "./api";
 import { LinkedRecordRow } from "./LinkedRecordRow";
 
-// "role": the link's role under each name. "record": the record's own subtitle under its name, then the role, for records
-// whose title alone does not tell them apart (two Applications at one Organization); its sheet and Edit button take the
-// record's full name.
 export type LinkRowDetail = "role" | "record";
 
 interface LinksSectionProps<Side extends string> {
   link: LinkDefinition<string, Side>;
   of: LinkedFrom<Side>;
-  // What the section calls the records it lists, when not their type's name: an Application's Contacts are its People.
   noun?: Noun;
   detail?: LinkRowDetail;
   trailing?: (row: LinkRowOf<Side>) => ReactNode;
@@ -66,7 +62,6 @@ export function LinksSection<Side extends string>({ link, of, noun, detail = "ro
           label={addLabel}
           onPick={(hit) => add({ id: hit.record.id }, entityTitle(type, hit.record))}
           onCreate={namedByText(type) ? (name) => add({ name }, name) : undefined}
-          // Until the links load, the picker cannot leave out the records already linked.
           trigger={<IconButton label={addLabel} icon={PlusIcon} size="icon-sm" data-edge="end" disabled={!links.data} />}
         />
       }
@@ -152,7 +147,6 @@ function EditLinkView({ link, row }: { link: LinkDefinition; row: LinkRowOf }) {
         </Button>
       }
     >
-      {/* A setting row, as the Stage history entry sheet's, so the panel's sheets read alike. */}
       <SettingRow label={list.labels.title.one} htmlFor={id}>
         <InlineField id={id} value={row.role?.id ?? null} saveOn="change" onSave={saveRole}>
           {(field) => (

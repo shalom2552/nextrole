@@ -9,7 +9,6 @@ import { EmptyState } from "./EmptyState";
 
 interface LoadedProps<T> {
   query: LoadingQuery<T>;
-  // What failed, as the LoadError's title.
   title: string;
   loading: ReactNode;
   inline?: boolean;
@@ -17,8 +16,6 @@ interface LoadedProps<T> {
   children: (data: T) => ReactNode;
 }
 
-// A query's data once it has any (until a refetch finds it gone), else its failure with Retry, else `loading`: every
-// screen that loads decides the same way (`loadFailure`).
 export function Loaded<T>({ query, title, loading, inline, className, children }: LoadedProps<T>) {
   const failure = loadFailure(query);
   if (failure) return <LoadError title={title} error={failure} onRetry={() => void query.refetch()} inline={inline} className={className} />;
@@ -29,14 +26,11 @@ interface LoadErrorProps {
   title: string;
   error: unknown;
   onRetry: () => void;
-  // One line, for a small part of a page (a panel section, a popover) where a full message would crowd it.
   inline?: boolean;
-  // Shown for a failure that is not the api's own answer (a page that threw while rendering).
   fallback?: string;
   className?: string;
 }
 
-// What a list, card or page shows when its data failed to load.
 export function LoadError({ title, error, onRetry, inline = false, fallback = copy.common.unexpectedError, className }: LoadErrorProps) {
   if (inline) {
     return (

@@ -19,8 +19,6 @@ const buttonVariants = cva(
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
       },
-      // Edited after generation: the app's two control heights (`index.css`), a size each for text and for an icon, so
-      // a call site picks one and never sets a height of its own.
       size: {
         default: "h-control gap-button-gap px-button-x text-button [&_svg:not([class*='size-'])]:size-icon",
         sm: "h-control-sm gap-button-gap px-button-x text-button [&_svg:not([class*='size-'])]:size-icon",

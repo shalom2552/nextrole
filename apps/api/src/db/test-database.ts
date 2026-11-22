@@ -17,8 +17,6 @@ export async function createTestDatabase(): Promise<TestDatabase> {
 
   return {
     config,
-    // pg-pool's end() resolves before its sockets close; dropping with FORCE then kills a client
-    // mid-close and its error surfaces in the test run. Wait for the connections to go first.
     async drop() {
       const deadline = Date.now() + 5000;
       while (Date.now() < deadline) {

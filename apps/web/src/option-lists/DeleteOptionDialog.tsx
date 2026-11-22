@@ -22,7 +22,6 @@ interface DeleteOptionDialogProps {
   onCancel: () => void;
 }
 
-// Not an option id, so it never collides with a candidate.
 const clearValue = "clear";
 
 export function DeleteOptionDialog({ definition, name, users, clearable, candidates, onConfirm, onCancel }: DeleteOptionDialogProps) {

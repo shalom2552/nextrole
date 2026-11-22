@@ -9,11 +9,8 @@ function subtitleText({ field, value }: RecordSubtitle, names: ReadonlyMap<strin
   return typeof value === "string" || typeof value === "number" ? String(value) : null;
 }
 
-// Every record's second line as text (`recordIdentity`), with one query for the names when it is an option field. The
-// one path the api names a record's option subtitle by, so a toast, a mention and a relation picker agree.
 export interface Subtitles {
   of: (db: JournalReader, type: EntityType, records: readonly Pick<EntityRecord, "id" | "values">[]) => Promise<Map<string, string | null>>;
-  // For values not saved yet, as a label written before its write names them.
   one: (db: JournalReader, type: EntityType, values: EntityValues) => Promise<string | null>;
 }
 

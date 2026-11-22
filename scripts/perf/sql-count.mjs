@@ -1,4 +1,3 @@
-// Requests run one at a time, so the count between two reads is that request's.
 import { createRequire } from "node:module";
 import http from "node:http";
 

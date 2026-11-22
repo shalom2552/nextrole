@@ -99,7 +99,6 @@ test("after an undo whose refetch fails, a screen shows that it could not load, 
   fireEvent.keyDown(window, { key: "z", ctrlKey: true });
 
   expect(await screen.findByRole("alert")).toBeDefined();
-  // The toast still names the value it took back; the screen does not show it.
   expect(screen.queryByText("After", { selector: "p" })).toBeNull();
 });
 
@@ -215,7 +214,6 @@ test("a save answered while an undo's refetch is out, whose own refetch then fai
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByRole("alert")).toBeDefined();
-  // The toast still names the value it took back; the screen does not show it.
   expect(screen.queryByText("After", { selector: "p" })).toBeNull();
 });
 

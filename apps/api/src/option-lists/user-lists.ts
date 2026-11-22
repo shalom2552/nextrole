@@ -19,12 +19,10 @@ import { userListOptions, userLists } from "./user-tables.js";
 export interface UserListStore {
   all: (db: JournalReader) => Promise<UserOptionList[]>;
   get: (db: JournalReader, id: string) => Promise<UserOptionList | undefined>;
-  // Holds the list until the transaction ends so it is not deleted under a field or option write; undefined when gone.
   hold: (tx: JournalTx, id: string) => Promise<UserOptionList | undefined>;
   options: (list: UserOptionList) => OptionListStore;
   create: (tx: JournalTx, draft: UserOptionListDraft) => Promise<UserOptionList>;
   update: (tx: JournalTx, id: string, patch: UserOptionListPatch) => Promise<UserOptionList>;
-  // Refused while a field uses the list.
   remove: (tx: JournalTx, id: string) => Promise<UserOptionList>;
 }
 
@@ -89,7 +87,6 @@ export function createUserListStore(context: StoreContext): UserListStore {
     },
 
     async remove(tx, id) {
-      // The list first, then a fresh read of the fields: a field that took the list while this waited is seen.
       const list = await lockRow(tx, id, "update");
       if (!list) throw gone();
       const rank = (slug: string) => entityTypes.findIndex((type) => type.slug === slug);

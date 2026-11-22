@@ -15,7 +15,6 @@ const headcount: ListFilter = { field: ids.headcount, type: "number", op: "betwe
 const stage: ListFilter = { field: ids.stage, type: "options", ids: [ids.seriesA, ids.seed] };
 const remote: ListFilter = { field: ids.remote, type: "checkbox", checked: false };
 
-// A button before the row, as the toolbar's last control is.
 function renderChips(filters: ListFilter[]) {
   return renderControls(
     (controls) => (

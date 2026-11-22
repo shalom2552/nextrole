@@ -17,7 +17,6 @@ const context: ListContext = {
   ],
 };
 
-// One custom field of every custom kind, and of every setting that changes the resolved kind.
 function customFields(entityType: (typeof entityTypes)[number]["slug"]): CustomFieldDefinition[] {
   const base = { entityType, position: 0, showInTable: true };
   return customFieldKinds.flatMap((kind, index): CustomFieldDefinition[] => {
@@ -63,7 +62,6 @@ const sampleValues: Record<string, [unknown, unknown]> = {
   salary: [{ amount: 1, period: "year" }, { amount: 1, period: "month" }],
 };
 
-// Every kind is declared somewhere, built-in only kinds by the type that has them.
 test("the types cover every field kind", () => {
   const kinds = entityTypes.flatMap((entityType) => resolveEntityType(entityType, customFields(entityType.slug)).fields.map((field) => field.kind));
   expect(new Set(kinds)).toEqual(new Set(Object.keys(sampleValues)));
@@ -74,7 +72,6 @@ function sampleOf(field: ResolvedField, n: 0 | 1): unknown {
   return field.kind === "relation" && field.several ? [value] : value;
 }
 
-// A filter of each type that the first sample matches and the empty record does not.
 const sampleFilter: { [T in FilterType]: (field: string) => ListFilter } = {
   number: (field) => ({ field, type: "number", op: "between", from: 0, to: 1 }),
   date: (field) => ({ field, type: "date", op: "before", date: "2024-01-02" }),
@@ -114,7 +111,6 @@ describe.each(entityTypes)("$slug", (entityType) => {
   test("applyListState searches and sorts by every sortable field", () => {
     const state = defaultListState(type);
     expect(applyListState(records, { ...state, search: "a" }, fields, context).total).toBe(3);
-    // Updated is set on every record, so it has no empty to put last.
     for (const field of fields.filter((candidate) => candidate.sortKey && candidate.field)) {
       for (const direction of ["asc", "desc"] as const) {
         const result = applyListState(records, { ...state, sort: { field: field.key, direction } }, fields, context);

@@ -7,7 +7,6 @@ test("every item shows when they all fit", () => {
 });
 
 test("items that do not fit leave room for the more marker", () => {
-  // 30 + 4 + 30 + 4 + 20 = 88 fits; a third item would need 122.
   expect(fitCount({ available: 100, widths: [30, 30, 30, 30], moreWidth: 20, gap: 4 })).toBe(2);
 });
 

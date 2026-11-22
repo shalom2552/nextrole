@@ -25,7 +25,7 @@ On a fresh clone, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a
 - `web-dev`: Vite, profile `dev`, published on `127.0.0.1:5173`, proxies `/api` to `api-dev`.
 - `tailscale`: official `tailscale/tailscale` sidecar (decisions D4). Joins the tailnet as `nextrole` and serves `https://nextrole.<tailnet>.ts.net` to `api` through the declarative serve config `tailscale_serve` in `compose.yaml` (tailnet only, no Funnel). State in the external `nextrole_tailscale_state` volume. Kernel networking (`/dev/net/tun`, `NET_ADMIN`). Check: `docker compose exec tailscale tailscale serve status`.
 - `browser`: Playwright's official image, on demand only (compose profile `tools`, never started by `up` or `./start`). See "Browser checks".
-- `backup`: `prodrigestivill/postgres-backup-local`, scheduled `pg_dump` of the whole database to `BACKUP_DIR` (default `./backups`, gitignored), with daily, weekly and monthly retention (decisions D7). Runs as uid 1000 so dumps are owned by the host user. Restore steps: README, "Restore". Run a backup now: `docker compose exec backup /backup.sh`.
+- `backup`: `prodrigestivill/postgres-backup-local`, scheduled `pg_dump` of the whole database to `BACKUP_DIR` (default `./backups`, gitignored), with daily, weekly and monthly retention (`BACKUP_KEEP_DAYS`, `BACKUP_KEEP_WEEKS`, `BACKUP_KEEP_MONTHS`; defaults in `compose.yaml`; decisions D7). Runs as uid 1000 so dumps are owned by the host user. Restore steps: README, "Restore". Run a backup now: `docker compose exec backup /backup.sh`.
 
 Ports and hosts are set once, in `compose.yaml`.
 
@@ -226,7 +226,7 @@ Every change is undoable (decisions D15, D24). Code: `apps/api/src/journal/`.
 - Lock order: every write takes its locks in this order, skipping what it does not touch: field definitions (and a type's create lock), the user list row, Colors, options, the records relation values name, the record's own row, then its links. Several rows of one table lock in id order, which no write changes; positions and storage order do: `ORDER BY id` on a locking read, and `inIdOrder` (`apps/api/src/db/lock-order.ts`) in a statement that updates or deletes several rows, which would lock them in the order it scans. Why: an option save holds the options, then moves the records off the ones it deletes; a save of Colors holds its colors, then recolors the options; a field change holds the field, then fills its list and rewrites the records. A write that took a later lock first could wait on one of these while holding what it needs next: a deadlock (503). A row the write itself inserts is no lock anyone waits on, so it may come anywhere (a link that creates its contact by name). Undo and redo follow it by construction: `lockRows` (`journal.ts`) sorts the change's own rows and what they will point at (key share: foreign-key targets, and the records relation values name, `named` on `Relations`, read with the field definitions as the change leaves them) by `lockOrder` (`apps/api/src/db/lock-order.ts`, built in `app.ts`), then table, then id. A target gone since refuses the undo. Custom option values are not held: a deleted option an undo puts back reads as empty. A record delete, of one or of up to `bulkLimit` records, is the exception: it takes `relation_strip` (only when relation fields point at it or its dependents), then its own rows in id order, then their dependents (an Organization's Applications, which the cascade deletes) `FOR UPDATE` in id order, then their mention rows, then the records whose relation values name any of them (each table in id order), so its own rows come before rows of a table whose name sorts earlier, which `lockOrder` puts first. A write that holds such a row and then needs the deleted record's (an undo of a change to records of two tables, likely an option list save that moves values in two types' records too) can deadlock with it: 503 "busy, try again", nothing lost, the retry works (wiki `tech-debt`). Only deletes take the `relation_strip` advisory lock, before the row, so two deletes whose records name each other queue instead of each waiting on the other's row.
 - Strict: any other write to a journaled table fails (`NR002`). System writes nobody should undo (a missing default row) use `withoutJournal(db, (tx) => ...)`. By hand in psql: `SET nextrole.unjournaled = on;` first.
 - Undo: `POST /api/changes/:id/undo` and `POST /api/changes/undo-latest` (200 `{ undone }`, 404 or 409 with `message`). Redo: `POST /api/changes/redo-latest` (200 `{ redone }`), the last change undone with no change made after its undo; it writes the after state back under the same checks. Refused when a row changed since, when undoing would touch rows outside the change, or when other rows still reference what it would delete. Changes older than 24 hours (`retentionHours` in `journal.ts`) cannot be undone and are dropped on the next change; an undo locks its change's row before anything else, so that cleanup skips a row an undo holds instead of waiting on it.
-- Web: every write uses `useUndoableMutation` (`apps/web/src/undo/undo.tsx`), which shows the change's toast (a value saved in place passes `toastLabel: () => null`: it shows itself); `undoable` adds its Undo button (deletes, archives, bulk changes, field changes that rewrite values; `wiki/ui.md` "Toasts"). `UndoProvider` (in `App.tsx`) binds Ctrl+Z (undo) and Ctrl+Shift+Z (redo) outside text fields and refetches every query after an undo; an undo answers no data, so a query on screen whose refetch fails then loads afresh and one off screen is dropped, and nothing keeps showing what the undo took back.
+- Web: every write uses `useUndoableMutation` (`apps/web/src/undo/undo.tsx`), which shows the change's toast (a value saved in place passes `toastLabel: () => null`: it shows itself); `undoable` adds its Undo button (deletes, archives, bulk changes, field changes that rewrite values; `wiki/ui.md` "Feedback"). `UndoProvider` (in `App.tsx`) binds Ctrl+Z (undo) and Ctrl+Shift+Z (redo) outside text fields and refetches every query after an undo; an undo answers no data, so a query on screen whose refetch fails then loads afresh and one off screen is dropped, and nothing keeps showing what the undo took back.
 
 ## Server data (web)
 
@@ -240,7 +240,11 @@ Every change is undoable (decisions D15, D24). Code: `apps/api/src/journal/`.
 - Writes go as `keepalive` requests while the page's keepalive bodies stay under the browser's 64 KiB (counted until each answer is read), so a save made as the page goes away outlives it.
 - A record field also keeps its typed value in `localStorage` while the page is hidden (`copy` on `InlineField`, `draft-copy.ts`), so a page closed before that save landed (offline, or notes too big for keepalive) has it back when the field shows again. It is compared with the record only once the server has answered the record's read (`useReadSinceMount`, `apps/web/src/api/query-client.ts`; a write's answer in the cache does not count); an edit of the field before then is the user's latest word, and the copy goes unseen. Typed over the value still saved, it saves; typed over a value changed since, it shows unsaved. The copy's key names the field's type, so a copy from before a type change is never brought back.
 - Only a hidden or closed page has a copy: a page shown again drops the one it kept (never another tab's), deleting a record drops its copies, and the app sweeps those over 30 days old as it starts.
-- What an in-place value does in each state on each event is the table in `InlineField`'s comment. In short: a draft typed over a value that has changed since (a kept copy, or a refetch under a draft) is saved only by Enter or an edit, never by blur, leaving or hiding (leaving asks); a save that got no answer goes again once the browser is back online and every query on screen has been read again (`useReadAfterReconnect`).
+- What an in-place value (`InlineField`) does in each state, so a newer saved value is never written over and typed text is never dropped without the user's own word (Enter, an edit, Escape, Discard):
+  - Typing: Enter, blur, leaving and hiding the app save it; Escape reverts; closing the tab asks.
+  - Invalid, or its save failed: it stays as typed with the reason. Enter and blur try again, and Enter keeps the field when the client's check refuses it; leaving tries, then asks. A save that got no answer goes again once the browser is back online and every query on screen has been read again (`useReadAfterReconnect`).
+  - Typed over a value that has changed since (a copy kept from a closed page, or a refetch bringing another device's or an undo's change under a draft): it shows unsaved with why. Blur, leaving and hiding send nothing (leaving asks, Discard drops it); Enter, or editing it, saves it over the change; Escape takes the newer value.
+  - A refetch that brings the very value typed settles it.
 - An undo or redo refetches everything; a query on screen whose refetch then fails loads afresh and shows its failure instead of what the undo took back (`refetchAfterMove`, `apps/web/src/undo/undo.tsx`). A write answered while that refetch is out cancels it, so its own refetch does the same (`refetchAfterWrite`).
 - `createQueryClient` (`apps/web/src/api/query-client.ts`) holds the query defaults: requests run while offline and fail into the error states instead of pausing, reads retry only transient failures (`isTransient`), and refetch on reconnect, starting from the browser's online state. Any read the server answers reloads every read on screen that failed for want of an answer, so one Retry, or any load, brings the whole page back after the api restarts. A test that depends on failure behavior renders with it.
 - A list, picker or section that loads goes through `Loaded` (`apps/web/src/components/LoadError.tsx`), or `loadFailure` where it draws its own failure: loading, then its data or a `LoadError` with Retry. Data once loaded stays when a refetch fails; the page bar then says so (`useRefreshFailed`). A refetch answered 404 found it gone (deleted elsewhere, or by an undo), so it shows as a failure whatever is cached, through later refetches too (`isGone`); deleting a record drops its own query once its page has left. A screen that needs two loads takes them as one (`bothLoaded`): a type's pages wait for its custom fields (`useResolvedType`), so none shows a record or form missing some. While choices are not loaded, a picker offers no add row and no "No results" (`PickerLoading`, `PickerError`), and a set value shows loading, not empty.
@@ -248,7 +252,7 @@ Every change is undoable (decisions D15, D24). Code: `apps/api/src/journal/`.
 
 ## Text
 
-Every string a user sees or hears, from the web or the api, is in `packages/shared/src/copy/`, read as `copy` from `@nextrole/shared`. The header of `copy/index.ts` says which file holds what. Voice, capitals, patterns and length limits: wiki `ui-writing`.
+Every string a user sees or hears, from the web or the api, is in `packages/shared/src/copy/`, read as `copy` from `@nextrole/shared`. Files are named for their place (`lists.ts`, `records.ts`, `fields.ts`, `option-lists.ts`); `app.ts` holds the shell, nav, page frame and settings, `common.ts` the words several areas share and the shared components' text, `server.ts` what the api answers on its own, `changes.ts` the change labels. Voice, capitals, patterns and length limits: wiki `ui-writing`.
 
 - Change a text: reword its value and keep its key. Add one: a key in the file for its place, or a word `common.ts` already has. Text with values is a function; counts, lists, quotes and a sentence's first capital go through `copy/format.ts`.
 - A domain name is written once in `copy/terms.ts`, in title and sentence form; a rename is one edit there plus wiki `glossary`.
@@ -267,7 +271,7 @@ Every string a user sees or hears, from the web or the api, is in `packages/shar
 
 ## PWA
 
-- vite-plugin-pwa in `apps/web/vite.config.ts` (decisions D4). The build writes `sw.js`, which precaches the page, scripts and styles; `registerType: "autoUpdate"` makes a new build's worker take over on its own. The dev service worker is on too (`devOptions.enabled`), for `web-dev`; it writes `apps/web/dev-dist/` (gitignored).
+- vite-plugin-pwa in `apps/web/vite.config.ts`. The build writes `sw.js`, which precaches the page, scripts and styles; `registerType: "autoUpdate"` makes a new build's worker take over on its own. The dev service worker is on too (`devOptions.enabled`), for `web-dev`; it writes `apps/web/dev-dist/` (gitignored).
 - Icons: one source, `apps/web/public/icon.svg`. `pwaAssets` generates every PNG and the manifest icons from it at serve time; never commit PNGs. The glyph stays inside the maskable safe zone (center 80%), so maskable and Apple icons use no extra padding.
 - `apps/web/vite.config.test.ts` boots the dev server and checks manifest and icons as a phone fetches them. It runs in the Vitest `node` project; `src/` tests run in `dom`.
 
@@ -293,7 +297,11 @@ docker compose run --rm deps npm run db:seed -w @nextrole/api
 
 The seed is ours to change whenever other sample data helps.
 
-`scripts/add-records.mjs` adds thousands of made-up records on top of what is there, for stress checks by hand; its run line is in its header.
+`scripts/add-records.mjs` adds thousands of made-up records on top of what is there, for stress checks by hand. It reads the fields from the api as it runs, so fields added or renamed later are filled too; it creates no fields and no list options. `DRY=1` builds every value and writes nothing; `VERBOSE=1` prints samples.
+
+```sh
+docker compose exec -T -e N_ORGS=1000 -e N_CONTACTS=1000 -e N_APPS=1000 api node --input-type=module - < scripts/add-records.mjs
+```
 
 ## Schema changes
 
@@ -311,7 +319,7 @@ When the user says the database holds data to keep, the baseline becomes the fir
 
 ## Speed checks
 
-Rules: `wiki/speed.md`. The harness is `scripts/perf/perf.sh`, run on the host from anywhere; it runs everything in containers. Output paths must be on the host.
+Rules: `wiki/engineering.md` "Speed". The harness is `scripts/perf/perf.sh`, run on the host from anywhere; it runs everything in containers. Output paths must be on the host.
 
 ```sh
 scripts/perf/perf.sh seed s|l                 # once per size, again after a schema change
@@ -335,7 +343,7 @@ scripts/perf/perf.sh stop
 
 ## Traps
 
-- Calls inside a container use `127.0.0.1`, not `localhost` (decisions D4).
+- Calls inside a container use `127.0.0.1`, not `localhost`.
 - Api answers of 1 KiB or more go compressed (`apps/api/src/compress.ts`): brotli, else gzip, as the request's `Accept-Encoding` allows, with `Vary: Accept-Encoding`. Smaller answers, HEAD, an answer already encoded and a stream go plain. `wget` and `curl` send no `Accept-Encoding`, so they get plain JSON; to see the bytes on the wire send it yourself (`wget -S -O /dev/null --header="Accept-Encoding: br" <url>`, read `content-length`).
 - The api refuses a write whose `Sec-Fetch-Site` names another site, or, from a browser that sends no fetch metadata, whose `Origin` is not the request's host (403). It takes JSON bodies only (415 otherwise; `apps/api/src/security.ts`). A script that calls it sends JSON and neither header, as the seed does.
 - Keep the dev proxy in object form (`apiProxy`, `apps/web/vite.config.ts`): Vite's string shorthand rewrites `Host`, and the api's Origin check needs the browser's.
@@ -363,7 +371,7 @@ scripts/perf/perf.sh stop
 - Service workers need a secure context, and `http://api:3000` is not one. A browser check of the SW needs `chromium.launchPersistentContext(dir, { channel: "chromium", args: ["--unsafely-treat-insecure-origin-as-secure=http://api:3000"] })`; plain `launch` ignores the flag.
 - Drizzle prints a column bare (no table name) when it sits directly in a `sql` select field of a one-table select, so a correlated subquery binds by name luck. Write table-qualified identifiers (`qualified`, `apps/api/src/entities/table.ts`).
 - A popover menu opens with a zoom from 95%, so an item measured in its first frames reads about 5% short (42 for 44 px). Measure after the animation.
-- Postgres journals a cascade's parent row before the rows its foreign keys delete or null (the RI trigger's writes fire after the outer statement's triggers). Undo therefore orders by foreign key rank, not journal order (`revert` in `apps/api/src/journal/journal.ts`). A foreign key cycle between tables throws at startup; a self-referencing table restores in journal order.
+- Postgres journals a cascade's parent row before the rows its foreign keys delete or null (the RI trigger's writes fire after the outer statement's triggers). Undo therefore orders by foreign key rank, not journal order (`writeRows` in `apps/api/src/journal/journal.ts`). A foreign key cycle between tables throws at startup; a self-referencing table restores in journal order.
 - A journaled row edited outside a change (psql with the unjournaled flag) can no longer be undone (409): its state no longer matches the journal.
 - `updated_at` is set by Drizzle (`baseColumns()`), not by a trigger, so a raw SQL edit leaves it stale.
 - Sonner keeps toasts in a module-level store and replays active ones to a new `Toaster`; `apps/web/src/test-setup.ts` dismisses them after each test.

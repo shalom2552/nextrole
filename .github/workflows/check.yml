@@ -16,7 +16,6 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # The api tests make and drop their own databases on this server.
     services:
       db:
         image: postgres:18-alpine

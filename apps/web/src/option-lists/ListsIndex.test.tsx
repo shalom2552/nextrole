@@ -37,7 +37,6 @@ afterEach(() => {
 async function openLists(path = "/fields/lists") {
   window.history.replaceState(null, "", path);
   render(<App />);
-  // An open sheet hides the page from the accessibility tree.
   const section = await screen.findByRole("region", { name: copy.optionLists.index.title, hidden: true }, { timeout: 3000 });
   await within(section).findByRole("link", { name: /^Seniority/, hidden: true }, { timeout: 3000 });
   return section;
@@ -210,7 +209,6 @@ test("deleting an unused user list closes the sheet and removes the row", async 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(within(section).queryByRole("link", { name: /^Seniority/ })).toBeNull());
   expect(window.location.pathname).toBe("/fields/lists");
-  // A refetch of the deleted list 404s and retries, so the delete settled seconds later and closed whatever was open by then.
   expect(optionReads()).toBe(readsBefore);
 });
 

@@ -13,15 +13,11 @@ export interface LinkRow {
 
 interface LinkRowsProps {
   rows: readonly LinkRow[];
-  // A lead icon for every row, so the names start where the add row's words do.
   icon?: LucideIcon;
   add?: { label: string; onClick: () => void };
-  // The row whose item shows beside the rows, filled as the open one is, also while its panel closes.
   marked?: string;
 }
 
-// One-line rows that each open something, the open one filled, for a card of rows (`RowGroup`); `add` ends them with
-// the row that adds one.
 export function LinkRows({ rows, icon: Icon, add, marked }: LinkRowsProps) {
   const inner = cn("flex min-w-0 flex-1 items-center gap-option-columns self-stretch text-body", Icon ? cardRowLed : cardRowText);
   return (

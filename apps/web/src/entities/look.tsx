@@ -4,17 +4,11 @@ import { BriefcaseBusiness, Building2, type LucideIcon, Users } from "lucide-rea
 interface EntityLook {
   icon: LucideIcon;
   avatar: "initials" | "icon";
-  // What a phone's stacked list row shows on its right, when not the record page's facts. The first other column
-  // goes under the title.
   stackedFacts?: readonly string[];
-  // A column wider than its kind's, where the design reads it in full on a wide screen.
   columnWidths?: Readonly<Record<string, number>>;
-  // What an empty value says where a row shows it under the record's title (a phone's stacked row, an Organization's
-  // Applications card), in place of a blank line.
   noValue?: Readonly<Record<string, string>>;
 }
 
-// Kept apart from the entity parts, which import the pages and cards that show these.
 export const entityLooks: EntityParts<EntityLook> = {
   organizations: { icon: Building2, avatar: "icon" },
   contacts: { icon: Users, avatar: "initials" },

@@ -1,6 +1,5 @@
 import { copy, type FieldErrors } from "@nextrole/shared";
 
-// Status 0: the request got no answer from the api (offline, unreachable, timed out).
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -16,19 +15,13 @@ interface ApiRequest {
   body?: unknown;
 }
 
-// The api cancels its own statements after 5 seconds, so a request still open long after that is lost on the way.
 const requestTimeoutMs = 15_000;
 
-// A write sent as the page goes away (Back, the app sent to the background) must outlive it, and only a keepalive
-// request does. Browsers allow 64 KiB of keepalive bodies in flight per page and reject a request past that, so a
-// bigger write goes as a plain request: it still saves whenever the page stays alive long enough.
 const keepaliveBudget = 60 * 1024;
 let keepaliveInFlight = 0;
 
-// Bad gateway, unavailable (the api's busy answer too) and gateway timeout pass with time; 505 and up do not.
 const isGateway = (status: number) => status >= 502 && status <= 504;
 
-// A transport failure (fetch rejects) or a gateway answer with no api body (the proxy's 502 or 504 while the api restarts).
 function noAnswer(status: number, cause?: unknown): ApiError {
   if (cause instanceof DOMException && cause.name === "TimeoutError") return new ApiError(copy.common.timedOutError, 0);
   if (status === 0) return new ApiError(typeof navigator !== "undefined" && !navigator.onLine ? copy.common.offlineError : copy.common.unreachableError, 0);
@@ -61,7 +54,6 @@ export async function apiRequest<T>(path: string, { method = "GET", body }: ApiR
     } catch (cause) {
       throw noAnswer(0, cause);
     }
-    // The browser counts a keepalive body until its fetch is done, which is once the answer has been read.
     payload = await response.json().catch(() => null);
   } finally {
     if (keepalive) keepaliveInFlight -= size;
@@ -74,19 +66,14 @@ export async function apiRequest<T>(path: string, { method = "GET", body }: ApiR
   return payload as T;
 }
 
-// A failure worth trying again by itself: no answer, a gateway error or the api saying it is busy. A refusal (4xx)
-// gives the same answer every time, and a 500 is a bug.
 export function isTransient(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 0 || error.status === 408 || error.status === 429 || isGateway(error.status));
 }
 
-// What to show for a failure: the api's own words, or `fallback` for anything else (a bug's message is never shown).
 export function errorMessage(error: unknown, fallback: string = copy.common.saveError): string {
   return error instanceof ApiError ? error.message : fallback;
 }
 
-// A failed action: `failed` ("Couldn’t delete “Remote”."), then why: the api's words, the short form of the sentence
-// for no answer (offline, unreachable), so a toast keeps to two lines, or Try again when nothing says.
 const shortReasons = new Map<string, string>([
   [copy.common.unreachableError, copy.common.checkConnection],
   [copy.common.offlineError, copy.common.offlineReason],

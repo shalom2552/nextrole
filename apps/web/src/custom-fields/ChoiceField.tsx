@@ -35,7 +35,6 @@ interface ChoiceFooter {
   onSelect: () => void;
 }
 
-// A search row over the choices. With `create`, text that names no choice offers a row that picks `value(text)`.
 export interface ChoiceSearch<V extends string> {
   name: string;
   placeholder: string;
@@ -53,8 +52,6 @@ interface ChoiceFieldProps<V extends string> {
   display?: string;
   footer?: ChoiceFooter;
   search?: ChoiceSearch<V>;
-  // The load some of the choices come with, and what to say when it fails: until it is in, they are missing, so the
-  // picker says so.
   more?: { load: LoadingQuery; failed: string };
 }
 
@@ -69,7 +66,6 @@ export function ChoiceField<V extends string>({ id, label, value, placeholder = 
     <InlineField<V | null> id={id} value={value} saveOn="change" error={error} onSave={(next) => (next === null ? null : onSave(next))}>
       {(control) => {
         const shown = display ?? choices.find((choice) => choice.value === control.value)?.label;
-        // A set value the loaded choices do not name may be one still to come, so it never reads as unset.
         const unnamed = shown === undefined && control.value !== null;
         const trigger = (
           <PickerTrigger
@@ -84,9 +80,6 @@ export function ChoiceField<V extends string>({ id, label, value, placeholder = 
             loading={unnamed && pending}
           />
         );
-        // On a phone inside a sheet the choices open as the sheet's next view, which shows them all; a popover over the
-        // sheet showed six of eleven types, the ones that ask for more under a scroll. The view shows the choices as
-        // they are when it opens, so choices still loading, or that failed to, stay in the popover, which follows them.
         if (touch && stack && !pending && !failure) {
           return (
             <Slot.Root
@@ -132,7 +125,6 @@ interface ChoiceViewProps<V extends string> {
   onPick: (value: V) => void;
 }
 
-// The choices as a sheet's pushed view, laid out as the phone's picker sheet. A pick goes back to the view it came from.
 function ChoiceView<V extends string>(props: ChoiceViewProps<V>) {
   const view = useDialogView();
   return (

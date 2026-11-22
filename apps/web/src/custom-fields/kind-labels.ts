@@ -25,7 +25,6 @@ export function builtInKindText(field: FieldDefinition): string {
   }
 }
 
-// The type word alone, for a built-in field's sheet, which shows its list on a row of its own.
 export function builtInTypeLabel(field: FieldDefinition): string {
   if (field.kind === "singleOption" || field.kind === "multiOption") return customFieldKindLabels.list;
   return field.kind === "relation" ? customFieldKindLabels.relation : builtInKindText(field);

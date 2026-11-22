@@ -6,7 +6,6 @@ import { sameFieldValue, webKindPart } from "./fields/kinds";
 
 export type SaveField = (field: FieldDefinition, value: unknown) => Promise<string | null>;
 
-// The shared parser's verdict on one field's value: its message, or null when it can be saved.
 export function checkEntityField(type: EntityType, field: FieldDefinition, value: unknown): string | null {
   const parsed = parseEntityValues(type, { [field.key]: value }, "update");
   return parsed.ok ? null : (parsed.errors[field.key] ?? parsed.message);
@@ -26,7 +25,6 @@ interface EntityInlineFieldProps {
   type: EntityType;
   id: string;
   recordId?: string;
-  // True once the record was read from the server since its page opened.
   current?: boolean;
   related?: EntityRecord["related"];
   field: FieldDefinition;
@@ -38,9 +36,6 @@ interface EntityInlineFieldProps {
 
 export function EntityInlineField({ type, id, recordId, current = false, related, field, value, placeholder, error, onSave }: EntityInlineFieldProps) {
   const { Control, saveOn } = webKindPart(field);
-  // What a value of this field looks like. A field whose type, list or target changed since holds values of another
-  // shape: a draft or a kept copy of the old one is no value for the new control, and the change itself rewrote the
-  // values it holds (after showing what it would clear), so the old draft goes with it.
   const shape = [field.kind, field.list, field.target, field.several && "several"].filter(Boolean).join(":");
   return (
     <InlineField

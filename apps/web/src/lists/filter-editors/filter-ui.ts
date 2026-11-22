@@ -5,7 +5,6 @@ import type { FilterUi } from "./filter-change";
 import { numberFilter } from "./NumberFilter";
 import { optionsFilter } from "./OptionsFilter";
 
-// Keyed by every filter type, so a new one does not compile until it has its words and its editor.
 const filterUis: { [T in FilterType]: FilterUi<T> } = {
   number: numberFilter,
   date: dateFilter,

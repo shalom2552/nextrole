@@ -69,7 +69,6 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
     return (await created.create(tx, values.value)).id;
   }
 
-  // A record the link points at was deleted since the page loaded, or the two are linked already.
   function refusingStale<T>([first, second]: Titles, write: () => Promise<T>) {
     return refusingViolations(
       {

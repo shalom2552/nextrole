@@ -2,10 +2,8 @@ import { promisify } from "node:util";
 import { brotliCompress, constants, gzip } from "node:zlib";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
-// Below this a compressed body saves less than the header it costs.
 const minBytes = 1024;
 
-// Fonts and raster images are already compressed: another pass saves nothing.
 const compressedTypes = /^(font\/|image\/(?!svg))/;
 
 const brotli = promisify(brotliCompress);
@@ -28,7 +26,6 @@ function chosen(header: string | undefined): Encoding | undefined {
   return preferred.find((encoding) => accepted.has(encoding));
 }
 
-// A failed encoder sends the body plain: a content-encoding the body lacks makes the browser drop the answer.
 async function compressBody(request: FastifyRequest, reply: FastifyReply, payload: unknown) {
   if (request.method === "HEAD" || (typeof payload !== "string" && !Buffer.isBuffer(payload))) return payload;
   const body = typeof payload === "string" ? Buffer.from(payload) : payload;

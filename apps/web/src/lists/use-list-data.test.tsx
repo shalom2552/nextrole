@@ -49,7 +49,6 @@ test("data waits for every option list the fields name, custom ones too", async 
   expect(data?.context.options("organization-kinds").map((item) => item.name)).toEqual(["Employer"]);
   expect(data?.context.options(modeList).map((item) => item.name)).toEqual(["Remote"]);
 
-  // The search cache is keyed by the context and the fields, so they must survive a render.
   rerender();
   expect(result.current.data?.context).toBe(data?.context);
   expect(result.current.data?.fields).toBe(data?.fields);

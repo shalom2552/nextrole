@@ -14,7 +14,6 @@ const stage = (n: number, name: string, position: number, category: string): Opt
   color: testPalette[0]?.id as string,
   extras: { category },
 });
-// Listed out of position order, so the first open Stage is found by position, not by the order the api sends.
 const stages = [
   stage(22, "Saved", 2, "open"),
   stage(20, "Applied", 0, "active"),
@@ -27,7 +26,6 @@ const role = (n: number, name: string, position: number): Option => ({ id: testI
 const roles = [role(50, "Backend Engineer", 0), role(51, "Data Engineer", 1)];
 const [backendRole, dataRole] = roles as [Option, Option];
 
-// As a fresh install brings them: an Application's other fields are custom fields.
 const location = testCustomField(0, { entityType: "applications", label: "Location", kind: "list", list: "locations", several: false, showInTable: true });
 const salary = testCustomField(2, { entityType: "applications", label: "Salary", kind: "salary", showInTable: true });
 const referredBy = testCustomField(4, { entityType: "applications", label: copy.starter.fields.referrer, kind: "relation", target: "contacts", several: false, showInTable: true });
@@ -84,7 +82,6 @@ const organizationPicker = () => screen.getByRole("button", { name: copy.terms.o
 test("the list names each Application by its Organization, with its role, Stage and salary", async () => {
   await openAddress("/applications");
 
-  // The header row shows while the records load, so wait for theirs.
   await waitFor(() => expect(screen.getAllByRole("row").length).toBeGreaterThan(1));
   const rows = screen.getAllByRole("row");
   const headers = within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent);
@@ -392,7 +389,6 @@ test("the Stage menu groups Stages under their categories in order, the current 
   ]);
   const checked = screen.getAllByRole("option").filter((option) => option.getAttribute("data-checked") === "true");
   expect(checked.map((option) => option.textContent)).toEqual(["Applied"]);
-  // It opens on the current one, not the first, so a later Stage is in view and arrow keys start there.
   expect(screen.getByRole("listbox").querySelector("[data-selected=true]")?.textContent).toBe("Applied");
 });
 
@@ -515,7 +511,6 @@ test("Move to stage moves every picked Application in one write, each gets a Sta
   const bar = screen.getByRole("toolbar", { name: copy.lists.bulk.selected(2) });
 
   fireEvent.click(within(bar).getByRole("button", { name: copy.lists.bulk.moveToStage }));
-  // Pick only: a bulk move makes no Stage, and a Stage is never cleared.
   await screen.findByRole("option", { name: "Wishlist" });
   expect(screen.queryByRole("option", { name: copy.common.none })).toBeNull();
   expect(screen.queryByRole("option", { name: copy.optionLists.picker.editList })).toBeNull();

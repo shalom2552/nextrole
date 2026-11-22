@@ -24,7 +24,6 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   confirmDisabled?: boolean;
   purpose?: keyof typeof icons;
-  // Cancel goes back to the text field the user was in as the dialog opened, caret at the end, if it is still there.
   cancelToField?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -58,7 +57,6 @@ export function ConfirmDialog({
     >
       <AlertDialogContent
         ref={focus.ref}
-        // Radix warns of a dialog with no description unless told there is none.
         {...(body ? {} : { "aria-describedby": undefined })}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -80,8 +78,6 @@ export function ConfirmDialog({
             variant="destructive"
             disabled={confirmDisabled}
             onClick={(event) => {
-              // The action is a Radix close button: kept from closing, so only Cancel and Escape reach onOpenChange as a
-              // cancel, and the caller closes the dialog once it has acted.
               event.preventDefault();
               if (open) onConfirm();
             }}

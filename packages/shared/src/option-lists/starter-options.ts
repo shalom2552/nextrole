@@ -17,7 +17,6 @@ type StarterOptions = { palette: readonly StarterColor[]; stages: readonly Start
   Exclude<OptionListSlug, "palette" | "stages">
 >;
 
-// The options each built-in list starts with on a fresh install, in this order. Each picks its color from Colors by name.
 export const starterOptions: StarterOptions = {
   palette: [
     { name: colors.gray, hex: "#6b7280" },

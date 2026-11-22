@@ -8,21 +8,15 @@ import { Button } from "./ui/button";
 
 interface RecordLayoutProps {
   icon: LucideIcon;
-  // A person's record shows their initials in a disc in place of the icon, as the design's Contact page does.
   initials?: string;
   name: ReactNode;
   facts?: ReactNode;
   action?: ReactNode;
-  // The record's more menu, at the right end of the name's line.
   menu?: ReactNode;
   notes?: ReactNode;
   children?: ReactNode;
 }
 
-// One grid: the tile, the name, and on the name's first line the type's action and the menu, as one row of controls, so
-// the facts keep the full width under both. The header reads its column, not the window: in a narrow column (a phone,
-// or beside the panel) the action takes its own line under the facts and the menu stays on the name's line. The tokens
-// in `index.css` (`record-header`) center all three on the name's first line.
 export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, notes, children }: RecordLayoutProps) {
   return (
     <div className="flex min-w-0 flex-col gap-cards">
@@ -63,7 +57,6 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
 
 interface RecordFactProps {
   label: string;
-  // None while the value is still loading.
   htmlFor?: string;
   typed?: boolean;
   children: ReactNode;
@@ -127,8 +120,6 @@ export function RecordProperties({ title, fieldsPath, children }: RecordProperti
       }
     >
       {Children.count(children) > 0 ? (
-        // Columns, not a grid: where the panel sits below the main column and holds two, fields read down each column in
-        // the panel's order, as they do in one column beside it and as Tab goes, not across in pairs.
         <div data-slot="record-properties" className="columns-(--spacing-property-min) gap-x-property-columns">
           {children}
         </div>
@@ -140,9 +131,7 @@ export function RecordProperties({ title, fieldsPath, children }: RecordProperti
 }
 
 interface RecordPropertyProps {
-  // A loading bar while the field is not known yet.
   label: ReactNode;
-  // None while the value is still loading.
   htmlFor?: string;
   wide?: boolean;
   children: ReactNode;
@@ -150,7 +139,6 @@ interface RecordPropertyProps {
 
 export function RecordProperty({ label, htmlFor, wide = false, children }: RecordPropertyProps) {
   return (
-    // Label and value share their first line's baseline, whichever of them wraps.
     <div data-slot="record-property" className={cn("grid min-w-0 break-inside-avoid grid-cols-[var(--spacing-property-label)_minmax(0,1fr)] items-baseline gap-property-gap", wide && "[column-span:all]")}>
       <label htmlFor={htmlFor} className="flex min-w-0 py-property-label-y text-field-label text-faint">
         <span className="min-w-0 wrap-break-word">{label}</span>

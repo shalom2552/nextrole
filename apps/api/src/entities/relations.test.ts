@@ -155,8 +155,6 @@ test("deleting a target clears single values and strips multiple ones, in one ch
   expect((await get("contacts", ada.id)).values).toMatchObject({ name: "Ada" });
 });
 
-// An undo of a field's Allow multiple can leave a lone id under a field that now takes several, or a list under one
-// that takes one.
 async function storeRaw(id: string, custom: Record<string, unknown>) {
   await withoutJournal(testApp.database.db, (tx) => tx.update(organizations).set({ custom }).where(eq(organizations.id, id)));
 }
@@ -243,7 +241,6 @@ test("an undo holds the records its relation values name, so a delete waits and 
   const acme = await create("organizations", { name: "Acme", [referrer]: ada.id });
   const cleared = (await inject("PATCH", `/api/entities/organizations/${acme.id}`, { [referrer]: null })).json().change;
 
-  // The undo waits on the record, holding Ada; the delete of Ada then waits on the undo, unless nothing holds her.
   let deleting: Promise<{ statusCode: number }> | undefined;
   const undone = await whileHeld(
     testApp.database.db,

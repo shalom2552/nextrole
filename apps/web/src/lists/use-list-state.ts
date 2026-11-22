@@ -14,28 +14,18 @@ import { useCallback, useMemo } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import type { ListData } from "./use-list-data";
 
-// A function builds on the state as the last change left it, so two changes sent before the URL catches up both land.
 export type ListChange = Partial<ListState> | ((state: ListState) => Partial<ListState>);
 
 export interface ListStateHandle {
   state: ListState;
   change: (change: ListChange) => void;
-  // Read from the URL, so it is known before the views load: All is not shown for a view still loading.
   current: string | null;
-  // Pending only while the URL names a view and the views are loading, so the list never shows All first and then
-  // jumps to the view.
   viewQuery: LoadingQuery<SavedView | null>;
-  // False until the fields and views are in, so a stale part never shows as a change.
   dirty: boolean;
-  // Not yet cleaned of gone fields: a save keeps them, so undoing a field's delete brings its filter back to the view.
   live: ListState;
   show: (id: string | null) => void;
   reset: () => void;
-  // Called as a save goes out, so a setting changed while it is out stays a change once the saved view is in. A switch
-  // made meanwhile is left alone.
   settleAfter: () => (saved: SavedView) => Promise<void>;
-  // A deleted current view's unsaved changes go with it, and the URL stops naming it, so an Undo brings it back as a
-  // tab without switching to it.
   forget: (id: string) => Promise<void>;
 }
 
@@ -52,7 +42,6 @@ const params: { [K in keyof ListState]: string } = {
   columns: "cols",
 };
 
-// The router reads a param that parses as JSON as JSON, so a typed `?q=42` arrives as a number.
 const searchParam = (value: unknown) => (typeof value === "number" || typeof value === "boolean" ? String(value) : value);
 
 function readParam<K extends keyof ListState>(key: K, value: unknown) {
@@ -79,8 +68,6 @@ interface Read {
   view: SavedView | null;
   base: ListState | null;
   live: ListState;
-  // A view the URL names but that is not there: its params were settings on top of it, so they are ignored and the
-  // list reads as All.
   gone: boolean;
 }
 
@@ -92,8 +79,6 @@ function readSearch(search: Search, views: readonly SavedView[] | undefined, all
   return { view, base: view.state, live: overridden(view.state, search), gone: false };
 }
 
-// The URL is the only store: the current view's id, then one param per setting that differs from that view (or from
-// the default on All), so Back and a reload keep the list. The views come from the caller, which also saves them.
 export function useListState(type: EntityType, data: ListData | undefined, savedViews: LoadingQuery<readonly SavedView[]>): ListStateHandle {
   const search: Search = useSearch({ strict: false });
   const navigate = useNavigate();
@@ -122,9 +107,7 @@ export function useListState(type: EntityType, data: ListData | undefined, saved
         to: ".",
         search: next,
         replace: true,
-        // Keeps the entry's state, where a phone's open sheet (Filter, Display) is marked, so the sheet stays open.
         state: true,
-        // The router scrolls a new page to its top; a list setting is no new page.
         resetScroll: false,
       }),
     [navigate],
@@ -137,8 +120,6 @@ export function useListState(type: EntityType, data: ListData | undefined, saved
         const patch = typeof change === "function" ? change(resolve(live)) : change;
         const next = gone ? withoutSettings(previous) : { ...previous };
         if (gone) delete next[viewParam];
-        // A value equal to the base's, as stored or as cleaned of gone fields, leaves its param out. While the views
-        // load the base is not known, so every value is written.
         const cleaned = base && resolve(base);
         for (const key of listStateKeys) {
           const param = params[key];
@@ -152,7 +133,6 @@ export function useListState(type: EntityType, data: ListData | undefined, saved
     [replace, views, all, resolve],
   );
 
-  // Replaces the entry, as every setting does, so Back leaves the list instead of walking its views.
   const show = useCallback(
     (id: string | null) =>
       replace((previous) => {
@@ -166,7 +146,6 @@ export function useListState(type: EntityType, data: ListData | undefined, saved
 
   const reset = useCallback(() => replace(withoutSettings), [replace]);
 
-  // Read against the views as they were when the save started.
   const settleAfter = useCallback(() => {
     const start = search;
     const startViews = views;

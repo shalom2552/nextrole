@@ -16,7 +16,6 @@ const contentTypes: Readonly<Record<string, string>> = {
   ".woff": "font/woff",
 };
 
-// Files under assets/ are named by content hash. The rest must be revalidated, or a new build never reaches an installed app.
 const hashed = "public, max-age=31536000, immutable";
 const fresh = "no-cache";
 
@@ -36,8 +35,6 @@ async function send(reply: FastifyReply, path: string, cacheControl: string) {
     .send(body);
 }
 
-// A missing file under assets/ is a 404, not the page, or an old page would load index.html as a script chunk.
-// Files are read whole so the compression hook can take them.
 export function serveWebFiles(app: FastifyInstance, dir: string) {
   const root = resolve(dir);
   const page = resolve(root, "index.html");

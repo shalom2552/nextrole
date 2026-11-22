@@ -2,78 +2,78 @@
 
 _Kind: current. Cap: 80 lines._
 
-**Application**: one candidacy at a Company, from first interest to outcome; the hub of the job hunt. May name a Role and link, or none (e.g. a referral not yet mapped to an opening). One referral mapped to two openings is two Applications. Applying again to the same opening later is a new Application. (user; "a role title" became "a Role" by the user's word of 2026-11-19, see Role) _Avoid_: Role, Opportunity, Job.
+Terms are the user's unless a line names code. Terms for features not built yet say what the user asked for.
 
-**Organization**: any org in the job hunt, with one kind in its Kind field, picked from the Organization Kinds Option list (employer, academy/bootcamp, course, association, recruiting agency, ...). Any Organization can have Applications, whatever its kind. (user) _Avoid_: Company (casual synonym for an employer only), org-type Contact.
+**Application**: one candidacy at an Organization, from first interest to outcome; the hub of the job hunt. Applying again later is a new Application. _Avoid_: Role, Opportunity, Job.
 
-**Contact**: a person in the job-hunt network, with or without an Organization. Built in: Name, Kind (one, from the Contact Kinds Option list), Email, Phone and Notes; anything else (LinkedIn, location) is a Custom field. Links to any number of Organizations, each with an optional Role from the Roles Option list. Always a person; the Contacts list is everyone, like a phone's contacts app. (user) Also links to any number of Applications, each with an optional Hiring role. UI label only: an Application's Contacts section reads "People", as the design shows. _Avoid_: Person, Lead.
+**Organization**: any org in the job hunt (employer, bootcamp, agency, ...), with one Kind. Any kind can have Applications. _Avoid_: Company, org-type Contact.
 
-**Stage**: a user-editable pipeline column an Application sits in (add, rename, reorder, color). (user) _Avoid_: Status, Column.
+**Contact**: a person in the network, with or without an Organization; always a person. On an Application the section reads "People". _Avoid_: Person, Lead.
 
-**Stage category**: the fixed meaning behind every Stage: `open` (not applied yet, e.g. Wishlist), `active` (applied through offer), `won` (accepted), `lost` (rejected, ghosted, withdrawn, declined). Stats and waiting logic read the category, never the Stage name. (user)
+**Stage**: a user-editable pipeline column an Application sits in. _Avoid_: Status, Column.
 
-**Stage history**: the dated list of Stages an Application has been in, newest first, shown as a card on its page; an **entry** is one Stage and when the Application entered it. The Application's Stage is the newest entry's (decisions D74). **Merge Stage Changes** is the setting (`stageGraceMinutes` in code) that makes a Stage change soon after the last one correct that entry instead of adding one. _Avoid_: Activity, Timeline, Status history; Stage change grace, Stage fix window.
+**Stage category**: the fixed meaning behind a Stage: `open` (not applied yet), `active` (applied through offer), `won`, `lost`. Stats and waiting logic read it, never the Stage name.
 
-**Waiting on me / Waiting on them**: who must act next in a thread: an Application in an `open` or `active` Stage, or a Contact's personal thread (Interactions with them not about any Application). Derived from the latest Interaction's direction, overridden by a Follow-up. (user) _Avoid_: Ball in court.
+**Stage history**: the dated Stages an Application has been in; an **entry** is one Stage and when it was entered (decisions D74). **Merge Stage Changes** is the setting that makes a quick second change correct the entry. _Avoid_: Activity, Timeline, Status history.
 
-**Follow-up**: a date, optionally with a time and a short note, on an Application or Contact, to act on it then. Before it the thread is Waiting on them, from it Waiting on me. (user) _Avoid_: Reminder, Snooze, Task (a Task is a to-do).
+**Waiting on me / Waiting on them**: who must act next on an open or active Application, or on a Contact's personal thread; from the latest Interaction's direction, overridden by a Follow-up. _Avoid_: Ball in court.
 
-**Quiet**: Waiting on them because of an outgoing Interaction older than a set number of days; a pending Follow-up is not Quiet. (user) _Avoid_: Ghosted (that is a `lost` Stage, an outcome).
+**Follow-up**: a date, with an optional time and note, on an Application or Contact. Before it the thread is Waiting on them, from it Waiting on me. _Avoid_: Reminder, Snooze, Task.
 
-**Role**: a kind of work, one option of the Roles Option list. An Application's Role says what job it is for; a Contact's link to an Organization has one for what they do there, and a Contact's Role starter field their usual one; all pick from the one list. A posting's own wording or job description goes in the Application's notes. (user, 2026-11-19; decisions D1) _Avoid_: Job title, Position.
+**Quiet**: Waiting on them because an outgoing Interaction is older than a set number of days, with no pending Follow-up. _Avoid_: Ghosted (a `lost` Stage).
 
-**Hiring role**: a Contact's part in one Application's hiring (recruiter, hiring manager, interviewer, ...), from the Hiring Roles Option list; set on the link between them, not on the Contact. _Avoid_: Role (a kind of work, from the Roles list).
+**Role**: a kind of work, an option of the one Roles list: what job an Application is for, and what a Contact does at an Organization. _Avoid_: Job title, Position.
 
-**Interaction**: one dated touch with one or more Contacts and/or about one or more Applications or Organizations. Has a kind (message, call, meeting), a medium from an Option list (email, LinkedIn, WhatsApp, phone, in person, ...) and a direction (outgoing or incoming). Drives Waiting, Quiet and response stats; a Contact's last contact is derived from it. (user) _Avoid_: Touch, Activity, Message, Reply (an incoming message).
+**Hiring role**: a Contact's part in one Application's hiring (recruiter, interviewer, ...), set on the link between them. _Avoid_: Role.
 
-**Interview step**: one step of an Application's hiring process (intro, technical, home assignment, HR, final, ...), added as it becomes known. Total count unknown unless entered. Belongs to the Application, never the Organization. (user) _Avoid_: Round, Stage (that is the pipeline column).
+**Interaction**: one dated touch with Contacts and/or about Applications or Organizations, with a kind (message, call, meeting), a medium from an Option list and a direction. Drives Waiting, Quiet and response stats. _Avoid_: Touch, Activity, Message, Reply.
 
-**Tag**: a user-defined label from one global set, usable on any entity. (user) _Avoid_: Category, Label.
+**Interview step**: one step of an Application's hiring process, added as it becomes known. _Avoid_: Round, Stage.
 
-**Calendar**: the one editable time view (Day, Week, Month) showing every dated item: Blocks, Tasks, Interview steps, due Follow-ups. Drag, resize, click to edit or create. Also a view type on any entity list with a date. (user) _Avoid_: Schedule.
+**Tag**: a user-defined label from one global set, usable on any entity. _Avoid_: Category, Label.
 
-**Routine**: the per-weekday template of Blocks that lays out each day; any single day can be edited without changing the Routine. (user) _Avoid_: Schedule.
+**Calendar**: the one editable time view (Day, Week, Month) of every dated item; also a view type on any list with a date. _Avoid_: Schedule.
 
-**Block**: a timed slot in the week with a focus ("Outreach 09:00-10:00"), optionally with a Target, notes and links to any entity (e.g. which Project). Any single occurrence can be moved, retyped or annotated. (user) _Avoid_: Time block, Slot.
+**Routine**: the per-weekday template of Blocks; a single day can be edited without changing it. _Avoid_: Schedule.
 
-**Target**: a count a Block aims for ("5 messages"). Auto-counted from real activity where the Block maps to one (outgoing Interactions, new Applications); manual counter otherwise. (user) _Avoid_: Goal, Quota.
+**Block**: a timed slot with a focus ("Outreach 09:00-10:00"), optionally a Target, notes and links to any entity. _Avoid_: Time block, Slot.
 
-**Task**: a to-do, one-off or recurring, on a day or inside a Block; may link to any entity. (user) _Avoid_: Todo, Action item.
+**Target**: a count a Block aims for, counted from real activity where the Block maps to one, by hand otherwise. _Avoid_: Goal, Quota.
 
-**Document**: any file in the one Docs library, with a kind (CV, cover letter, job description, ...). Every Document can have versions; a link to a Document (from an Application, Project, ...) pins one version. Can be uploaded and downloaded. (user) _Avoid_: Attachment, File.
+**Task**: a to-do, one-off or recurring, on a day or inside a Block; may link to any entity. _Avoid_: Todo, Action item.
 
-**CV**: a Document of kind CV. An Application links to the exact CV version sent. (user) _Avoid_: Resume.
+**Document**: a file in the one Docs library, with a kind and versions; a link to it pins one version. _Avoid_: Attachment, File.
 
-**Project**: one of the user's own projects, kept as a reference to link and pitch: description, links, tags, Documents, talking points. Not managed: no status, to-dos or progress. (user) _Avoid_: Portfolio item.
+**CV**: a Document of kind CV; an Application links to the exact version sent. _Avoid_: Resume.
 
-**Source**: how an Application came about: a channel (referral, LinkedIn, agency, ...) plus optionally the referring Contact. Not built in: preinstalled custom fields on Applications (Source, Referred By) over an ordinary Source Channels list. (user, 2026-11-18; Referring organization dropped 2026-11-19) _Avoid_: Origin.
+**Project**: one of the user's own projects, kept as a reference to link and pitch. Not managed: no status or to-dos. _Avoid_: Portfolio item.
 
-**Starter field**, **starter option**: a custom field, or a built-in list's option, that a fresh install brings, declared in `starterFields` and `starterOptions` (`packages/shared`). Ordinary in every way: rename, retype, reorder or delete it. _Avoid_: preset, default field, preinstalled field.
+**Source**: how an Application came about: a channel plus optionally the referring Contact. Not built in: starter fields over an ordinary list. (2026-11-18) _Avoid_: Origin.
 
-**Option list**: a user-editable list of values a field picks from (Stages, Work Modes, Source Channels, Organization Kinds, Contact Kinds, Interaction mediums, ...): add, rename, reorder, color, quick-add from any picker. (user) _Avoid_: Enum (fixed in code), Lookup, Dropdown.
+**Starter field**, **starter option**: a custom field or list option a fresh install brings (`starterFields`, `starterOptions`); ordinary in every way. _Avoid_: preset, default field.
 
-**Fixed list**: a set of values the app's logic reads (Stage categories, Interaction kinds and directions), declared in code and shown read-only under Built-In on Fields & Lists. _Avoid_: Option list (the user edits those), Enum.
+**Option list**: a user-editable list of values a field picks from (Stages, Roles, Organization Kinds, ...). _Avoid_: Enum, Lookup, Dropdown.
 
-**Fields & Lists**: the config page for record fields, Stages, Lists, Colors and Built-In. The design reference and old commits call it Customize. _Avoid_: Customize.
+**Fixed list**: values the app's logic reads, declared in code (`fixedLists`) and shown read-only under Built-In. _Avoid_: Option list, Enum.
 
-**Colors**: the editable set of colors every colored thing in the app picks from, and its section in Fields & Lists; capitalized only as that place, "color" stays lowercase for any one color. Code name `palette` (table, list slug, `terms.palette`). (user) _Avoid_: Theme.
+**Fields & Lists**: the config page for fields, Stages, Lists, Colors and Built-In. The design and old commits call it Customize. _Avoid_: Customize.
 
-**Mention**: an @ reference to any record inside a rich-text field, shown with the record's current name and linking to it. The record it points at lists the mentioning records under "Mentioned In" (its backlinks). (user) _Avoid_: Tag, Link (a Link is a set relation between two records).
+**Colors**: the editable set every colored thing picks from; `palette` in code. Capitalized only as the place. _Avoid_: Theme.
 
-**UI label**: where the UI word differs from the code name: a field's `kind` is shown as "Type"; the `list` kind is "List", capital L in sentences too (`terms.select`); `several` is "Allow Multiple"; `palette` is "Colors"; a record's `notes` field is "Notes" on every record type, so no custom field may take that name there. Names take title capitals ("Built-In", "Fields & Lists"). Code names never show as text (2026-11-15). (user)
+**Mention**: an @ reference to a record inside rich text; the record lists who mentions it under "Mentioned In". _Avoid_: Tag, Link (a set relation between two records).
 
-**Custom field**: a field the user adds to an entity type from the UI; works like a built-in field in forms, lists, views and export. (user) _Avoid_: Property, Attribute.
+**UI label**: where the UI word differs from the code name (`kind` shows as "Type", `list` as "List", `several` as "Allow Multiple", `palette` as "Colors"). Code names never show as text.
 
-**Saved view**: a named list state (search, filters, sort, group, view type, columns) kept per entity type and switched from the list's tab row. "All" is the unsaved default, not a saved view. (Decisions D73.) _Avoid_: Filter set, Preset, Layout.
+**Custom field**: a field the user adds to an entity type; works as a built-in does everywhere. _Avoid_: Property, Attribute.
 
-**View type**: how a list draws its records: table today; kanban and calendar later. Part of a saved view. The Pipeline is a kanban view of Applications grouped by Stage. _Avoid_: Layout, Mode.
+**Saved view**: a named list state kept per entity type (decisions D73). "All" is the unsaved default. _Avoid_: Filter set, Preset, Layout.
 
-**Column**: a field a list's table shows, chosen per view; the default set is the built-ins plus custom fields with "Show in Table". A Stage is not a column. _Avoid_: Stage (for a table column).
+**View type**: how a list draws its records: table today, kanban and calendar later. The Pipeline is a kanban of Applications by Stage. _Avoid_: Layout, Mode.
 
-**Widget**: one self-contained Dashboard tile (Waiting on me, a saved view, a sticky note, ...), added, moved and resized by the user. (user) _Avoid_: Card, Panel.
+**Widget**: one Dashboard tile, added, moved and resized by the user. _Avoid_: Card, Panel.
 
-**Planner**: the Workspace page for planning one week: day summary, week goals, focus Applications, last-week review, and the Routine template. Time itself is edited on the Calendar. (user) _Avoid_: Schedule, Week view (that is a Calendar view).
+**Planner**: the Workspace page for planning one week (decisions D51). _Avoid_: Schedule, Week view.
 
-**Archived**: a record hidden from lists, the Dashboard and Notifications by default, never deleted, restorable from its page or the Archive page. (user) _Avoid_: Deleted, Closed (an Application's outcome is its Stage category).
+**Archived**: a record hidden by default, never deleted, restorable (decisions D52). _Avoid_: Deleted, Closed.
 
-**Notification**: one item in the Notifications inbox saying something needs the user (Follow-up due, Quiet, reply owed, daily digest, upcoming Interview step), derived from the data; can be read, unread or dismissed. In-app only. (user) _Avoid_: Alert.
+**Notification**: an in-app inbox item saying something needs the user (Follow-up due, Quiet, reply owed), derived from the data. _Avoid_: Alert.

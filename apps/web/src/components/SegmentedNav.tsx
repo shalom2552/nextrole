@@ -8,11 +8,9 @@ import { SegmentedScroller, segmentedScrollChoice } from "./SegmentedScroller";
 interface SegmentedNavProps {
   label: string;
   items: readonly PageNavItem[];
-  // Views of one section (a type's fields) replace each other's entry, so Back leaves the section.
   replace?: boolean;
 }
 
-// A choice between sibling views, each its own route, in the segmented control's look at a list's view tabs' size.
 export function SegmentedNav({ label, items, replace = false }: SegmentedNavProps) {
   const { pathname } = useLocation();
   const nav = useRef<HTMLElement>(null);

@@ -3,19 +3,16 @@ import { cn } from "@/lib/utils";
 
 type LineInputProps = Omit<ComponentProps<"textarea">, "rows" | "wrap">;
 
-// Safari ends composition before the confirming Enter's keydown, so isComposing is already false there; keyCode 229 marks it.
 export function isComposing(event: KeyboardEvent): boolean {
   return event.nativeEvent.isComposing || event.keyCode === 229;
 }
 
 let measure: OffscreenCanvasRenderingContext2D | null = null;
 
-// A textarea's scrollWidth leaves out its right padding, so it misses text cut by a few pixels; the text is measured instead.
 function isCut(box: HTMLTextAreaElement): boolean {
   if (!measure && typeof OffscreenCanvas !== "undefined") measure = new OffscreenCanvas(0, 0).getContext("2d");
   if (!measure) return box.scrollWidth > box.clientWidth;
   const style = getComputedStyle(box);
-  // Chrome serializes the `font` shorthand as "" when a longhand it cannot express is set.
   measure.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   return measure.measureText(box.value).width > box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
 }
@@ -23,9 +20,6 @@ function isCut(box: HTMLTextAreaElement): boolean {
 const hasLineBreak = /[\r\n]/;
 const lineBreaks = /\r\n|\r|\n/g;
 
-// A one-line text box built on a textarea. Chrome on Android puts key, card and address buttons above the keyboard on
-// every plain <input> and gives the page no way to opt out; it skips textareas (docs/agents/research/chrome-autofill.md).
-// So this must act like an input: Enter submits, pasted line breaks become spaces, and the text stays on one line unless a stylesheet rule lets it wrap.
 export function LineInput({ className, onKeyDown, onChange, onBlur, onPointerEnter, ...props }: LineInputProps) {
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     onKeyDown?.(event);
@@ -45,13 +39,11 @@ export function LineInput({ className, onKeyDown, onChange, onBlur, onPointerEnt
     onChange?.(event);
   }
 
-  // A textarea keeps its sideways scroll after focus leaves; an input shows the start again.
   function blur(event: FocusEvent<HTMLTextAreaElement>) {
     event.currentTarget.scrollLeft = 0;
     onBlur?.(event);
   }
 
-  // A value cut off at its end shows in full on hover. Set on the element, not as a prop, so a title the caller passes wins.
   function pointerEnter(event: PointerEvent<HTMLTextAreaElement>) {
     const box = event.currentTarget;
     if (props.title === undefined) box.title = isCut(box) ? box.value : "";

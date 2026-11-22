@@ -414,8 +414,6 @@ test("leaving with a name typed in the New field sheet asks once", async () => {
   const before = window.location.pathname;
 
   act(() => window.history.back());
-  // Blockers ask one after another, so a second prompt could only come once the first is answered, and would hold the
-  // page until it was answered too.
   const prompt = await screen.findByRole("alertdialog", { name: copy.common.components.discardChanges.title });
   fireEvent.click(within(prompt).getByRole("button", { name: copy.common.components.discardChanges.confirmButton }));
 

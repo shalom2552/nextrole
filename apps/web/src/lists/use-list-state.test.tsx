@@ -147,7 +147,6 @@ test("a stale filter, in the view or in the URL, is no unsaved change", async ()
   expect(stateOf()?.filters).toEqual([live]);
   expect(list().dirty).toBe(false);
 
-  // Equal to the view as cleaned, so no param is written and the view's stale filter stays in force.
   await act(() => list().change({ group: "kind" }));
   await act(() => list().change({ group: null, filters: [live] }));
   expect(router.state.location.search).toEqual({ view: staleView.id });

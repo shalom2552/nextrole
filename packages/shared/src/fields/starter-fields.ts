@@ -5,17 +5,12 @@ import type { CustomFieldDraft, NewList } from "./custom-fields.js";
 
 const { fields: names, lists: starterLists } = copy.starter;
 
-// A list made with its starter field, or the user's list of that title when one exists.
 export type StarterList = NewList & { options: readonly string[] };
 
-// `key` names the field to the install, which records it once made, so a field the user deletes stays deleted. Never
-// reuse or change a key: a new key installs again, on every database.
 export type StarterField = { key: string } & CustomFieldDraft<OptionListRef | StarterList>;
 
-// Organization Interest and Application Priority share it: Applications install last and find it by title.
 const priorities: StarterList = { new: starterLists.priorities.title, options: starterLists.priorities.options };
 
-// The custom fields a fresh install brings to each record type, in this order. They are ordinary custom fields.
 export const starterFields: EntityParts<readonly StarterField[]> = {
   organizations: [
     {

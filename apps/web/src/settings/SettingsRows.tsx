@@ -21,7 +21,6 @@ interface SettingsRowsProps<D extends SettingDefinitions> {
 
 export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, values, onSave }: SettingsRowsProps<D>) {
   const parse = (key: string, value: unknown) => parseSettingsPatch(definitions, { [key]: value });
-  // Also the field's check, so a refused value keeps its error while it is edited and Enter keeps the field.
   function refusal(key: string, value: unknown) {
     const patch = parse(key, value);
     return patch.ok ? null : (patch.errors[key] ?? patch.message);

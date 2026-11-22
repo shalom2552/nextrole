@@ -41,7 +41,6 @@ interface FakeEntitiesApi {
   links: LinkOf[];
   roles: LinkRole[];
   writes: { method: string; url: string; body: unknown }[];
-  // Each Application's entries, newest first; one at its Stage and creation time until a write adds more.
   stageHistory: Record<string, StageHistoryEntry[]>;
   lists: Record<string, Option[]>;
 }
@@ -56,11 +55,9 @@ function subtitleIn({ lists }: RecordsAndLists, type: EntityType, record: Entity
   return subtitle?.field.kind === "text" && typeof subtitle.value === "string" ? subtitle.value : null;
 }
 
-// A record's one-line name with its title read as `titleIn` reads it (`recordIdentity`).
 const oneLineIn = (world: RecordsAndLists, type: EntityType, record: EntityRecord) =>
   recordIdentity(type, { values: record.values, title: titleIn(world.records, type, record), subtitleText: subtitleIn(world, type, record) }).oneLine;
 
-// A title held by a relation is read from the record it names, as the real api does.
 function titleIn(records: Records, type: EntityType, record: EntityRecord): string {
   const field = titleFieldOf(type);
   if (field?.kind !== "relation") return entityTitle(type, record);
@@ -70,7 +67,6 @@ function titleIn(records: Records, type: EntityType, record: EntityRecord): stri
   return target && named ? titleIn(records, target, named) : "";
 }
 
-// The records a record's values name by id, the way the real api fills `related`.
 function withRelated(record: EntityRecord, world: RecordsAndLists): EntityRecord {
   const { records } = world;
   const all = new Map(Object.entries(records).flatMap(([slug, list]) => list.map((other) => [other.id, { slug, record: other }] as const)));
@@ -86,8 +82,6 @@ function withRelated(record: EntityRecord, world: RecordsAndLists): EntityRecord
   return Object.keys(related).length > 0 ? { ...rest, related } : rest;
 }
 
-// A reset field starts where a create starts it: a required option on its list's first `initial` option, read through
-// the option lists api as the real api reads its table.
 async function startingValues(type: EntityType, lists: Fetch): Promise<EntityRecord["values"]> {
   const values: EntityRecord["values"] = {};
   for (const field of type.fields) {
@@ -107,7 +101,6 @@ interface FakeEntitiesOptions {
   records: Records;
   fallback: Fetch;
   references?: Record<string, Partial<EntityReferences>>;
-  // The link `links` and `roles` are for; every other registered link serves none.
   link?: LinkDefinition;
   links?: LinkOf[];
   roles?: LinkRole[];
@@ -189,13 +182,11 @@ export function fakeEntitiesApi({
   return api;
 }
 
-// No grace window here: every Stage change adds an entry. The api's tests cover the window.
 function noteStage(api: FakeEntitiesApi, type: EntityType, record: EntityRecord, values: EntityRecord["values"], nextNumber: () => number) {
   if (type !== applicationType || !("stage" in values) || values.stage === record.values.stage) return;
   historyOf(api, record).unshift({ id: testId(nextNumber()), stageId: String(values.stage), enteredAt: new Date().toISOString() });
 }
 
-// Ids no longer there are left out, as the api leaves them.
 function bulkSet(api: FakeEntitiesApi, type: EntityType, { ids, values }: { ids: string[]; values: EntityRecord["values"] }, nextNumber: () => number, changeId: () => string): Response {
   const list = api.records[type.slug] ?? [];
   const written: EntityRecord[] = [];
@@ -215,7 +206,6 @@ function countedLabel(api: FakeEntitiesApi, type: EntityType, records: readonly 
   return changeLabel[how === "edited" ? "editedCount" : "deletedCount"](records.length, type.labels);
 }
 
-// The references of a set add up each record's; a record linked to two of the set counts twice, as the api counts it.
 function bulkRoute(
   api: FakeEntitiesApi,
   slug: string,
@@ -273,7 +263,6 @@ function stageHistoryRoute(api: FakeEntitiesApi, applicationId: string, entryId:
   entries.sort(newestFirst);
   const synced = { ...application, values: { ...application.values, stage: entries[0]?.stageId ?? null } };
   api.records[applicationType.slug] = list.map((record) => (record.id === applicationId ? synced : record));
-  // The real label names the Stage; the fake has no option names, so it gives the id.
   const name = oneLineIn(api, applicationType, synced);
   const entryName = { text: copy.terms.stageHistoryEntry.title.one, user: false };
   const label =
@@ -357,7 +346,6 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
   return Response.json(written("unlinked", row));
 }
 
-// Title only, exact match first, then by title; the real ranking is tested in the api.
 function search(world: RecordsAndLists, params: URLSearchParams): Response {
   const { records } = world;
   const term = (params.get("q") ?? "").trim().toLowerCase();

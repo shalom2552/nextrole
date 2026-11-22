@@ -145,7 +145,6 @@ test("a keepalive body counts against the budget until its answer has been read"
   const big = { notes: "x".repeat(40 * 1024) };
 
   const first = apiRequest("/api/entities/organizations/1", { method: "PATCH", body: big });
-  // Its answer's headers are in; its body is still coming.
   await read;
   await apiRequest("/api/entities/organizations/2", { method: "PATCH", body: big });
   finish();

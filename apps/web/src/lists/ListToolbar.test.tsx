@@ -95,7 +95,6 @@ const views = { tabs: <div role="tablist" aria-label={copy.lists.views.tabs} />,
 
 const order = () => [...document.querySelectorAll("[role=tablist], textarea, button, a")].map((each) => each.getAttribute("aria-label") ?? each.textContent);
 
-// Each element's row: the toolbar's child that holds it.
 function rowsOf(elements: readonly HTMLElement[]) {
   const rows = [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])];
   return elements.map((element) => rows.findIndex((row) => row.contains(element)));
@@ -189,8 +188,6 @@ test("on a phone a column unchecked in the Display sheet is hidden, and the cue 
   fireEvent.click(within(within(sheet).getByRole("group", { name: copy.lists.columns.title })).getByRole("checkbox", { name: label.location }));
 
   expect(onChange).toHaveBeenLastCalledWith({ columns: ["kind"] });
-  // Behind the open sheet: the count's live region sits beside it, so the button itself is marked hidden and has no name
-  // a query can read.
   expect(document.querySelector(`button[aria-label="${displayTitle}, ${copy.lists.columns.shown(2, 3)}"]`)).not.toBeNull();
   expect(document.querySelector("[data-slot=display-cue]")).not.toBeNull();
 });

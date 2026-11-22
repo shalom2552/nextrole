@@ -4,14 +4,12 @@ import type { LoadingQuery } from "../api/query-client";
 import { useCreateView, useDeleteView, useUpdateView } from "../views/api";
 import type { ListStateHandle } from "./use-list-state";
 
-// The writes reject on failure, leaving the list as it was, so the caller can show why.
 export interface ViewsHandle {
   views: LoadingQuery<readonly SavedView[]>;
   current: string | null;
   dirty: boolean;
   switchTo: (id: string | null) => void;
   save: () => Promise<void>;
-  // Resolves with the new view, so its name can open for editing.
   saveAsNew: () => Promise<SavedView>;
   reset: () => void;
   rename: (id: string, name: string) => Promise<void>;
@@ -57,8 +55,6 @@ export function useViews(type: EntityType, views: LoadingQuery<readonly SavedVie
     [update],
   );
 
-  // The current view just deleted: when an undo brings it back while the list is still on All, the list returns to it,
-  // so Undo puts back what the delete took.
   const [deleted, setDeleted] = useState<string | null>(null);
   if (deleted !== null && current !== null) setDeleted(null);
   const restored = deleted !== null && current === null && loaded?.some((saved) => saved.id === deleted);

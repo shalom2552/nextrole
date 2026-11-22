@@ -5,7 +5,6 @@ import { inputName } from "../components/native-input";
 import { ChoiceField } from "./ChoiceField";
 
 const newListValue = "new-list";
-// A new list by a typed name, as a choice value.
 const namedListValue = "new-list:";
 
 interface ListPickerProps {

@@ -52,8 +52,6 @@ export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestAp
   };
 }
 
-// Runs `racing` while `hold` keeps its transaction open. Once `racing` waits on a lock, runs `then` in the same
-// transaction, if given, and commits.
 export async function whileHeld<T>(
   db: JournalDb,
   hold: (tx: JournalTx) => Promise<unknown>,

@@ -6,12 +6,8 @@ import type { JournalDb } from "../journal/journal.js";
 type Executor = Pick<JournalDb, "execute">;
 
 export interface References {
-  // Rows pointing at any of `ids`. `of` judges an owned row by its record's table, as the row counts as that record.
   count: (db: Executor, table: PgTable, ids: readonly string[], of?: (table: string) => boolean) => Promise<number>;
-  // Points every reference at `to`. A record that already holds `to` where a unique key forbids two
-  // links loses its link to `from` instead.
   move: (db: Executor, table: PgTable, from: string, to: string) => Promise<void>;
-  // True when every reference may be left empty; a required column (or a link row) cannot be cleared.
   clearable: (target: PgTable) => boolean;
   clear: (db: Executor, table: PgTable, id: string) => Promise<void>;
 }
@@ -37,7 +33,6 @@ function ownerOf(table: PgTable, owned: ReadonlySet<PgColumn>): Owner | undefine
   return { column: (reference.columns[0] as PgColumn).name, table: getTableConfig(reference.foreignTable).name };
 }
 
-// Partial unique indexes and expression indexes are not modeled: a conflict there fails the move.
 function uniqueKeys(table: PgTable): string[][] {
   const config = getTableConfig(table);
   const indexKeys = config.indexes
@@ -53,7 +48,6 @@ function uniqueKeys(table: PgTable): string[][] {
   ];
 }
 
-// Rows that belong to a record come last, so a move locks the records before their rows, as a record's delete does.
 function referencesTo(tables: readonly PgTable[], target: PgTable, ignore: ReadonlySet<PgColumn>, owned: ReadonlySet<PgColumn>): Reference[] {
   const found = tables.flatMap((table) => {
     const config = getTableConfig(table);
@@ -84,8 +78,6 @@ export const idList = (ids: readonly string[]): SQL =>
 
 export const anyOf = (ids: readonly string[]): SQL => sql`(${idList(ids)})`;
 
-// A row of `table` whose `going` column also holds one of `ids` goes with the delete, so it is not one the records are
-// removed from.
 export function staying(going: readonly PgColumn[], table: string, ids: readonly string[]): SQL {
   return sql.join(
     going
@@ -107,10 +99,6 @@ function countOwners(owner: Owner, all: readonly Reference[], table: SQLWrapper,
   return sql`SELECT count(DISTINCT ${ownerColumn})::int AS count FROM ${table} WHERE ${where}${counted}`;
 }
 
-// An `ignore` column's rows are left out: a delete takes them with it (an Organization's Applications), so the caller
-// counts them apart instead of as rows the record is removed from. An `owned` column names the record each row of its
-// table belongs to (an Application's Stage history): those rows count as their records, each once, and not again when
-// the record holds the target itself.
 export function createReferences(tables: readonly PgTable[], ignore: readonly PgColumn[] = [], owned: readonly PgColumn[] = []): References {
   const ignored = new Set(ignore);
   const ownedColumns = new Set(owned);

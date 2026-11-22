@@ -18,8 +18,6 @@ export type FieldKind =
 
 export type DateRole = "start" | "end" | "due";
 
-// `required` fields are never empty (the title always is one): a create that leaves one empty is refused unless its
-// list starts records on an option (`initial`), and an update cannot clear it.
 interface FieldBase<Key extends string> {
   key: Key;
   label: string;
@@ -41,9 +39,6 @@ interface NoKindSettings {
 
 type SettingsFor<Allowed> = Omit<NoKindSettings, keyof Allowed> & Allowed;
 
-// A relation field points at records of one type (`target` is an entity slug). A built-in one holds a single record
-// (see defineEntityType); several would need a link table.
-// Built-in fields name a built-in list (`List` = OptionListSlug, see defineEntityType); custom ones may name a user list.
 export type FieldDefinition<Key extends string = string, List extends OptionListRef = OptionListRef> =
   | (FieldBase<Key> & SettingsFor<{ kind: "date"; role?: DateRole; time?: boolean }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "number"; min?: number; max?: number }>)
@@ -57,7 +52,6 @@ type BuiltInField<Key extends string> =
   | Exclude<FieldDefinition<Key, OptionListSlug>, { kind: "relation" }>
   | (FieldDefinition<Key, OptionListSlug> & { kind: "relation"; several: false });
 
-// The kinds a field can be declared with; every per-kind part covers exactly these.
 export type DeclaredFieldKind = FieldDefinition["kind"];
 export type FieldOfKind<K extends DeclaredFieldKind> = FieldDefinition & { kind: K };
 
@@ -67,15 +61,11 @@ export interface EntityCapabilities {
   inNav: boolean;
 }
 
-// Where a record's page shows each field: the title field as its name, `facts` on the line under the name, `notes`
-// (a rich-text field) in the box below, and every other field in the panel's Details, in declared order. Facts list a
-// status first, as the user asked of an Application's Stage before its Role.
 export interface RecordPagePlacement<Key extends string = string> {
   facts: readonly Key[];
   notes?: Key;
 }
 
-// `duplicate` lets a record be copied into a new one; the fields in `reset` take their create default instead.
 export interface EntityType<Slug extends string = string, Key extends string = string> {
   slug: Slug;
   labels: Noun;
@@ -85,12 +75,7 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   recordPage: RecordPagePlacement<NoInfer<Key>>;
   capabilities: EntityCapabilities;
   duplicate?: { reset: readonly NoInfer<Key>[] };
-  // A text or single option field whose value is the line under the title (the subtitle), and follows it wherever one
-  // line must hold the whole name (a toast, a sheet title, a mention), for a type whose title two records can share: an
-  // Application is "Acme · Engineer".
   subtitleField?: NoInfer<Key>;
-  // How its list opens on All when that is not by title A to Z. The sort may name a list field that is no field of the
-  // type (`updatedAt`).
   list?: { sort?: { field: string; direction: "asc" | "desc" } };
 }
 
@@ -104,7 +89,6 @@ export function titleFieldOf(type: EntityType): FieldDefinition | undefined {
   return type.fields.find((field) => field.key === type.titleField);
 }
 
-// A record is made by name only where its title is typed text: one named by a relation has none to type.
 export function namedByText(type: EntityType): boolean {
   return titleFieldOf(type)?.kind === "text";
 }

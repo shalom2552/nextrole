@@ -22,7 +22,6 @@ export const customFieldKinds = [
 
 export type CustomFieldKind = (typeof customFieldKinds)[number];
 
-// The words the field sheet shows for each type and setting, and the change labels name.
 export const customFieldKindLabels: Record<CustomFieldKind, string> = {
   text: copy.fields.types.text,
   longText: copy.fields.types.longText,
@@ -39,7 +38,6 @@ export const customFieldKindLabels: Record<CustomFieldKind, string> = {
 
 export const customFieldSettingLabels = copy.fields.settings;
 
-// What a write may name as a field's list: one that exists, or a new one made with the field.
 export interface NewList {
   new: string;
 }
@@ -67,7 +65,6 @@ export interface CustomFieldBase {
 
 export type CustomFieldDefinition<List extends ListChoice = OptionListRef> = CustomFieldBase & CustomFieldSettings<List>;
 
-// What a create holds; the api adds the id, the entity type and the position (after the type's last field).
 export type CustomFieldDraft<List extends ListChoice = OptionListRef> = Pick<CustomFieldBase, "label" | "showInTable"> &
   CustomFieldSettings<List>;
 
@@ -95,7 +92,6 @@ function isCustomFieldKind(value: unknown): value is CustomFieldKind {
   return customFieldKinds.includes(value as CustomFieldKind);
 }
 
-// A user list id is only checked for shape here; the api checks the list exists.
 function readList(value: unknown): ListChoice | undefined {
   if (isBuiltInList(value)) return optionListDefinition(value).ownSection ? undefined : value;
   if (isUuid(value)) return value;
@@ -103,7 +99,6 @@ function readList(value: unknown): ListChoice | undefined {
   return undefined;
 }
 
-// A setting the write leaves out keeps its current value when the kind stays, else takes the kind's default.
 function setting<T>(
   input: Record<string, unknown>,
   key: string,
@@ -224,7 +219,6 @@ function checkKeys(input: Record<string, unknown>, kind: CustomFieldKind, errors
   }
 }
 
-// `type` is the registry entry (built-in fields only); `definitions` are the saved custom fields, of any type.
 export function parseCustomFieldCreate(
   type: EntityType,
   definitions: readonly CustomFieldDefinition[],
@@ -245,7 +239,6 @@ export function parseCustomFieldCreate(
   return finish({ label, showInTable, ...settings }, errors);
 }
 
-// A patch names only what changes; a new kind takes its settings from the patch, or their defaults.
 export function parseCustomFieldPatch(
   type: EntityType,
   definitions: readonly CustomFieldDefinition[],
@@ -273,7 +266,6 @@ export function parseCustomFieldPatch(
 
 export type ResolvedField = FieldDefinition & { custom: CustomFieldDefinition | null };
 
-// A type's built-in fields followed by its custom fields; a custom field's key is its definition id.
 export interface ResolvedEntityType extends EntityType {
   fields: readonly ResolvedField[];
 }

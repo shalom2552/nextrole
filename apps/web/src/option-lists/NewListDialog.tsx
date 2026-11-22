@@ -45,7 +45,6 @@ function NewListView({ onCreated, initialName = "" }: Pick<NewListDialogProps, "
       view.close();
       onCreated(data.id);
     } catch (failure) {
-      // A taken name is the name's own error; anything else says the add failed, then why.
       setError(failure instanceof ApiError && failure.status === 409 ? failure.message : failureMessage(failure, text.error));
     }
   }

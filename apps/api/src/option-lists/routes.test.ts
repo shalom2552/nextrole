@@ -448,8 +448,6 @@ test("a list save waits for a Palette save that recolors its options instead of 
   expect(response.statusCode, response.body).toBe(200);
 });
 
-// Every write locks several rows of one table in id order. A quick-add that held the Palette in its own order could take
-// a later color first and deadlock with a Palette save.
 test("a quick-add while a Palette save holds a color waits its turn instead of deadlocking", async () => {
   expect((await save("palette", seededPalette.toReversed())).statusCode).toBe(200);
   const ids = seededPalette.map((color) => color.id).sort();

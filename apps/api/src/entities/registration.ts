@@ -10,7 +10,6 @@ export interface EntityRegistration extends EntityTables {
   type: EntityType;
 }
 
-// A type's registration, store or other per-type part, by slug.
 export function registrationOf<T extends { type: EntityType }>(entities: readonly T[], slug: string): T {
   const found = entities.find((entity) => entity.type.slug === slug);
   if (!found) throw new Error(`no entity type ${slug}`);
@@ -19,9 +18,6 @@ export function registrationOf<T extends { type: EntityType }>(entities: readonl
 
 const subtitles = createSubtitles({ lists: apiOptionListParts });
 
-// A type's records as a relation value names them, by title: those with the ids given, or all of them. Read with the
-// subtitle, so an Application is named by its Organization and its Role's name ("Acme · Engineer") and two at one
-// Organization tell apart, in that order.
 export async function relatedRecords({ table, type, title: titleOf }: EntityRegistration, db: JournalReader, ids?: readonly string[]): Promise<RelatedRecord[]> {
   const title = titleOf();
   const field = type.subtitleField;
@@ -33,7 +29,6 @@ export async function relatedRecords({ table, type, title: titleOf }: EntityRegi
     subtitle: unknown;
   }[];
   const named = await subtitles.of(db, type, rows.map((row) => ({ id: row.id, values: field === undefined ? {} : { [field]: row.subtitle } })));
-  // Titles come in SQL's order; the names only after it.
   const firstAt = new Map<string, number>();
   for (const [index, row] of rows.entries()) if (!firstAt.has(row.title)) firstAt.set(row.title, index);
   const byName = (a: string | null, b: string | null) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a.localeCompare(b));
@@ -43,12 +38,10 @@ export async function relatedRecords({ table, type, title: titleOf }: EntityRegi
     .map(({ row, name }) => relatedRecord(type, { id: row.id, title: row.title, values: {}, subtitleText: name }));
 }
 
-// The records table by name, for raw SQL that must leave `updatedAt` alone.
 export function recordsTable({ table }: EntityRegistration) {
   return sql.identifier(getTableConfig(table).name);
 }
 
-// Records deleted with a record of `slug`: those whose required built-in relation points at it (its foreign key cascades).
 export interface Dependent {
   registration: EntityRegistration;
   column: PgColumn;

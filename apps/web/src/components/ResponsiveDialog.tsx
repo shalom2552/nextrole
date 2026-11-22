@@ -17,7 +17,6 @@ import { useUnsavedDraft } from "./UnsavedChangesGuard";
 interface DialogViewContent {
   title: string;
   description?: string;
-  // Shown in place of the title, which then names the view for screen readers only: a title edited in place.
   heading?: ReactNode;
   content: ReactNode;
 }
@@ -27,7 +26,6 @@ interface DialogStack {
 }
 
 interface DialogView {
-  // Several forms per view are keyed apart.
   markDirty: (key: string, dirty: boolean) => void;
   cancel: () => void;
   close: () => void;
@@ -36,8 +34,6 @@ interface DialogView {
 const StackContext = createContext<DialogStack | null>(null);
 const ViewContext = createContext<DialogView | null>(null);
 
-// The row a docked panel was opened from stays marked until the panel is gone, its exit included, so the mark does not
-// drop while the panel still shows that row's item. Elsewhere it is `value` as is.
 export function useHeldWhileDocked<T>(value: T | undefined): T | undefined {
   const slot = useSidePanelSlot();
   const [shown, setShown] = useState(false);
@@ -64,14 +60,11 @@ export function useDialogView(): DialogView {
   return view;
 }
 
-// Marks the view as holding typed text, so leaving it asks before the text is dropped.
 export function useDialogDraft(dirty: boolean) {
   const view = useDialogView();
   useEffect(() => view.markDirty("draft", dirty), [view, dirty]);
 }
 
-// `note` is footer text before the buttons (a count, a refusal). Header, body and footer share one inset, so the note
-// and the last button sit on the body's edges.
 export function DialogViewBody({ footer, note, children }: { footer?: ReactNode; note?: ReactNode; children: ReactNode }) {
   return (
     <>
@@ -92,20 +85,15 @@ interface ResponsiveDialogProps {
   title: string;
   description?: string;
   heading?: ReactNode;
-  // Docks beside a config page's sections, where the window has the room, instead of covering the page.
   side?: boolean;
-  // Opened by its own route, whose history entry Back already steps over; views pushed in it still take one each.
   routed?: boolean;
-  // False keeps a phone's keyboard down: nothing inside takes focus on open.
   autoFocus?: boolean;
-  // Sits beside the title of the first view only.
   titleIcon?: ReactNode;
   children: ReactNode;
 }
 
 interface StackedView extends DialogViewContent {
   id: number;
-  // What was pressed to push it, for focus to go back to in the view below.
   opener: HTMLElement[];
 }
 
@@ -113,7 +101,6 @@ type Leaving = "back" | "out";
 
 const rootId = 0;
 
-// Each opening starts fresh: closing unmounts every view, so drafts kept in them start empty next time.
 export function ResponsiveDialog({ open, onOpenChange, title, description, heading, side = false, routed = false, autoFocus = true, titleIcon, children }: ResponsiveDialogProps) {
   const mobile = useBelow("md");
   const narrow = useBelow("xl");
@@ -136,7 +123,6 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
     [focus.ref],
   );
 
-  // A docked panel stays while its exit plays; a modal's and a drawer's own parts keep theirs.
   const [docked, setDocked] = useState(open);
   if (open && !docked) setDocked(true);
 
@@ -164,8 +150,6 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
     });
   }, []);
 
-  // Leaving the page (a link, Back, closing the tab) with typed text in a view asks first, through the page's guard, so
-  // a dialog never stacks a second prompt on it.
   useUnsavedDraft({ unsaved: () => open && anyDirty, save: async () => false });
 
   const stack = useMemo<DialogStack>(
@@ -182,7 +166,6 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
 
   function leave(kind: Leaving) {
     if (kind === "out") {
-      // A view often navigates right after closing; the edits are dealt with, so the page guard must be down by then.
       flushSync(() => setDirty(new Map()));
       return onOpenChange(false);
     }
@@ -194,7 +177,6 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
       });
       setPushed((current) => current.slice(0, -1));
     });
-    // The view gone back from hid the control that had focus: focus goes to what pushed it, else to the dialog.
     focusFirst([...top.opener, contentNode.current]);
   }
 
@@ -204,7 +186,6 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
     else leave(kind);
   }
 
-  // Views call these through stable handles, so they read the latest state from here.
   const actions = useRef({ request, leave, depth: pushed.length });
   actions.current = { request, leave, depth: pushed.length };
   const viewAction = useCallback((how: "cancel" | "close") => {
@@ -214,14 +195,9 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
     else leave(kind);
   }, []);
 
-  // On a phone Back goes back one view, then closes the sheet, as the header's Back and dismissing do.
   useBackCloses(open ? pushed.length + (routed ? 0 : 1) : 0, () => viewAction("cancel"));
 
-  // A docked panel closes on Escape from the page beside it too, as a modal would. Popovers opened from either are
-  // portaled outside this area and keep their own Escape; a React handler would still get theirs, through the portal.
   const area = open ? dock?.parentElement : null;
-  // Whether the field the Escape came from held a draft is read on the way down: the field's own handler clears the
-  // draft, and with it `data-editing`, before the key bubbles up here.
   useEffect(() => {
     if (!area) return;
     let fromDraft = false;
@@ -240,15 +216,12 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
     };
   }, [area, viewAction]);
 
-  // With no exit to play (reduced motion, no CSS) the panel leaves at once.
   useEffect(() => {
     if (!open && docked && !contentNode.current?.getAnimations?.().length) setDocked(false);
   }, [open, docked]);
 
-  // A docked panel is no Radix dialog, so nothing hands focus back when it closes.
   const restoreFocus = focus.restore;
   useEffect(() => {
-    // Focus still in the panel is in its exit, which takes no focus.
     const active = document.activeElement;
     if (!open && dock && (active === document.body || contentNode.current?.contains(active))) restoreFocus();
   }, [open, dock, restoreFocus]);
@@ -256,8 +229,6 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
   const header = (
     <div className="flex min-w-0 flex-1 items-center gap-buttons">
       {pushed.length > 0 && (
-        // Its own provider, as the dialog may render outside the shell's (`AppShell`). Its tip shows on hover only: focus
-        // lands here as a view opens, and an open tip would take the Escape that goes back.
         <TooltipProvider>
           <IconButton
             ref={focusOnMount}
@@ -271,7 +242,6 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
           />
         </TooltipProvider>
       )}
-      {/* A record's name can outrun two lines, and no hover shows the rest on a phone, so the title wraps in full. */}
       <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : "min-w-0 wrap-break-word text-dialog-title"}>
         {top.title}
       </ViewTitle>
@@ -281,9 +251,6 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
   );
 
   const describedBy = top.description ? descriptionId : undefined;
-  // With a description the head grows under the title's row, which keeps the head's height so the close button, placed
-  // for that height, stays beside the title. The pull up closes the row's room under the title to a section's gap, and
-  // `text-left` beats the drawer head's centering.
   const described = (row: ReactNode) =>
     top.description ? (
       <>
@@ -350,7 +317,6 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
           dock,
         )
       ) : mobile ? (
-        // The keyboard resizes the page (`interactive-widget` in index.html), so the drawer needs no repositioning of its own.
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
           <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={focus.onCloseAutoFocus}>
             <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-left" : "h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-left"}>
@@ -389,18 +355,15 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
   );
 }
 
-// Escape in a field holding a draft puts the field back (InlineField) instead of dismissing the view.
 function leaveEscapeToField(event: KeyboardEvent) {
   if (event.target instanceof Element && event.target.closest("[data-editing]")) event.preventDefault();
 }
 
-// Pressing Undo on a toast is outside the sheet but must not dismiss it.
 function keepForToast(event: Event) {
   const target = (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent?.target ?? event.target;
   if (target instanceof Element && target.closest("[data-sonner-toast]")) event.preventDefault();
 }
 
-// The dialog itself takes focus, so Escape and the focus trap still work.
 function focusDialog(event: Event) {
   event.preventDefault();
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
@@ -421,7 +384,6 @@ const focusOnMount = (button: HTMLButtonElement | null) => button?.focus();
 interface ViewScopeProps {
   id: number;
   markDirty: (id: number, key: string, dirty: boolean) => void;
-  // Only the top view can act: the ones below are hidden.
   action: (how: "cancel" | "close") => void;
   children: ReactNode;
 }

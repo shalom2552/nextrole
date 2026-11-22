@@ -27,7 +27,6 @@ export interface PageParent {
 
 type PageProps = PageLayout & {
   title: string;
-  // The browser tab's words before the app's name, in place of the title and its parent.
   documentTitle?: readonly string[];
   parent?: PageParent;
   actions?: readonly Action[];
@@ -36,16 +35,13 @@ type PageProps = PageLayout & {
 
 const SidePanelContext = createContext<HTMLElement | null>(null);
 
-// Where a config page docks a side panel, beside its sections; null on other pages.
 export function useSidePanelSlot(): HTMLElement | null {
   return useContext(SidePanelContext);
 }
 
-// From `md` it fills the shell's panel under the bar, so a list there can fill it and scroll its table in its own frame.
 const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections md:min-h-0 md:flex-1";
 const pageTitle = "min-w-0 truncate text-page-title";
 
-// A config page has no parent list, so its arrow goes back in history, or to the Dashboard when it was opened first.
 const home: PageParent = { to: "/", label: "" };
 
 export function Page({ title, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
@@ -76,11 +72,6 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
   );
 }
 
-// The record's own content in the main column; its fields and related records in a panel, beside it where the main
-// panel has the room, else below it. The panel fills to the page's end so its edge and tint run the full height.
-// Beside, the page fills the main panel under the bar and each column scrolls on its own, as a config page beside its
-// docked sheet does, so the panel stays in place while the main column scrolls (user, 2026-11-19). Below, one page scroll.
-// The main column is centered in its room, so a wide window's spare width sits on both sides of it, not in one hole.
 function RecordColumns({ panel, children }: { panel?: ReactNode; children: ReactNode }) {
   const beside = panel ? "@record-panel-beside/main:min-h-0 @record-panel-beside/main:overflow-y-auto" : undefined;
   return (
@@ -102,7 +93,6 @@ function RecordColumns({ panel, children }: { panel?: ReactNode; children: React
           className={cn(
             "flex min-w-0 flex-col gap-cards border-t bg-panel-tint px-edge pt-record-panel-y pb-record-phone-bottom md:pb-record-panel-bottom @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l @record-panel-beside/main:px-record-panel-x",
             beside,
-            // A section that clips its own overflow would otherwise shrink to fit the scroller instead of scrolling.
             "@record-panel-beside/main:*:shrink-0",
           )}
         >
@@ -113,10 +103,6 @@ function RecordColumns({ panel, children }: { panel?: ReactNode; children: React
   );
 }
 
-// From `md` the page fills the main panel under the bar and its sections scroll in their own area, so a sheet docked
-// beside them (`ResponsiveDialog` `side`) runs the full height from the bar down on the main panel's edge, and the area's
-// scrollbar stays beside the sections. The nav sticks to the area's top. The rail sits beside the panel when the area
-// has the room, else above it as a row of tabs, so a docked sheet never squeezes the panel between it and the rail.
 function ConfigPage({ nav, children }: { nav: Omit<PageNavProps, "className">; children: ReactNode }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
@@ -134,8 +120,6 @@ function ConfigPage({ nav, children }: { nav: Omit<PageNavProps, "className">; c
   );
 }
 
-// On a phone the sections are a segmented row, the look of a list's view tabs, so a section with its own tabs (Fields'
-// record types) reads as one kind of tab.
 function ConfigNav({ nav }: { nav: Omit<PageNavProps, "className"> }) {
   const phone = useBelow("md");
   if (phone) {
@@ -153,9 +137,6 @@ function ConfigNav({ nav }: { nav: Omit<PageNavProps, "className"> }) {
   );
 }
 
-// From `md` the sections sit in a raised panel, their column centered in it; on a phone the panel steps aside and the
-// groups sit on the page at its edge, as a phone's settings do. Under a row of tabs the panel starts right below it,
-// so the row sits as far from the panel as from the bar.
 function ConfigPanel({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-1 md:m-panel-margin md:rounded-panel md:border md:bg-card @max-rail-beside/config:md:mt-0 @rail-beside/config:ml-0">
@@ -166,11 +147,6 @@ function ConfigPanel({ children }: { children: ReactNode }) {
   );
 }
 
-// The page's quiet status. Leaving waits for a value still being typed to save, which on a slow link takes a moment,
-// so the bar says why nothing has moved yet. Data a refetch failed to refresh stays on screen (`loadFailure`), so the
-// bar says it may be out of date, until a refetch succeeds: on reconnect, on returning to the app, or on the next visit.
-// The live region stays in the page while empty (no display: none), since a screen reader may miss one that appears
-// with its text; so its space before the actions comes only with its text.
 function PageStatus() {
   const saving = useSavingToLeave();
   const failed = useRefreshFailed();
@@ -208,7 +184,6 @@ function BackButton({ parent }: { parent: PageParent }) {
   );
 }
 
-// The list opens as the user left it: stepped back to when it is the entry before, so its scroll comes back too.
 function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }) {
   const router = useRouter();
   const left = useLeftAt(parent.to);
@@ -264,7 +239,6 @@ export function PageSection({ id, title, description, children }: PageSectionPro
   );
 }
 
-// The short line under a title: a section's, a group's, a card's or a sheet's. One look for all of them.
 export function SectionDescription({ id, className, children }: { id?: string; className?: string; children: ReactNode }) {
   return (
     <p id={id} className={cn("max-w-prose text-help text-muted-foreground", className)}>

@@ -83,7 +83,6 @@ test("a touch on a category's choice never starts the row's long press, whose me
   fireEvent.click(won);
 
   await waitFor(() => expect(api.saves).toHaveLength(1));
-  // Past the long press's 700ms.
   act(() => vi.advanceTimersByTime(900));
   expect(screen.queryByRole("menu")).toBeNull();
 });

@@ -76,7 +76,6 @@ test("a new value slides the thumb from the choice it left", () => {
 
   rerender(<SegmentedControl label="Reduce motion" options={options} value="off" onChange={vi.fn()} />);
 
-  // Each record keeps the style before its change, so the start the thumb was given shows among them.
   const before = watch.takeRecords().map((record) => record.oldValue ?? "");
   watch.disconnect();
   expect(before.some((style) => style.includes("left: -40px") && style.includes("right: 40px"))).toBe(true);
@@ -111,7 +110,6 @@ test("in a setting row, the field's nudge for a direct checkbox or radio does no
     </SettingRow>,
   );
 
-  // A generated Field once nudged any radio inside it (`[role=radio]`); that class must stay out.
   const field = screen.getByRole("radiogroup").closest('[data-slot="field"]');
   expect(field?.className).not.toMatch(/role=radio/);
 });

@@ -300,7 +300,6 @@ test("a link naming a deleted Role is refused as a deleted option, like a record
   }
 });
 
-// A Role save holds every Role, then moves links off the one it deletes; a link edit must not hold its row first.
 test("a Role edit racing a Role save that moves links waits for it instead of deadlocking", async () => {
   const { dana, acme } = await pair();
   const [engineer, manager] = roles as [Option, Option];

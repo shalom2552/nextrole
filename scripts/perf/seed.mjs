@@ -212,7 +212,6 @@ for (let i = 0; i < counts.contacts; i++) {
   }
 }
 
-// Key contacts need the contacts first.
 for (const record of orgs) {
   if (!chance(0.2)) continue;
   clock = new Date(Date.parse("2026-05-20T09:00:00Z") + int(0, 30) * day);
@@ -298,7 +297,6 @@ const views = [
 for (const [entityType, viewName, viewState] of views) await written("POST", "/api/views", { entityType, name: viewName, state: viewState });
 
 await app.close();
-// A fresh database is unanalyzed, unlike one in use, and the planner would guess.
 await withClient(name, (client) => client.query("VACUUM ANALYZE"));
 const summary = await withClient(name, async (client) => {
   const count = async (table) => Number((await client.query(`SELECT count(*) FROM ${table}`)).rows[0].count);

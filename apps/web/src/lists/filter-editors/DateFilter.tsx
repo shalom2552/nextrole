@@ -18,7 +18,6 @@ function draftOf(filter: FilterOf<"date"> | undefined): ComparisonDraft<DateFilt
   return { op: filter.op, first: filter.date, second: "" };
 }
 
-// A date box holding part of a day has the empty value; this stands for it, so the box reads as not a day.
 const partDay = "?";
 
 const readDay = (text: string) => (readsAsFilter({ field: "day", type: "date", op: "after", date: text }) ? text : null);
@@ -32,7 +31,6 @@ function filterOf(field: string, draft: ComparisonDraft<DateFilterOp>): FilterOf
 
 const boxText = (box: HTMLInputElement) => (box.validity.badInput ? partDay : box.value);
 
-// A filter is by day, so a field that also holds a time still gets a date box, as a date field's own control does.
 function DateInput({ id, name, label, value, invalid, describedBy, onChange, onLeave }: ComparisonInputProps) {
   return (
     <Input
@@ -46,7 +44,6 @@ function DateInput({ id, name, label, value, invalid, describedBy, onChange, onL
       data-empty={value === "" || undefined}
       className="w-full"
       onChange={(event) => onChange(boxText(event.target))}
-      // A day typed part way from empty fires no change, so it is read again on the way out.
       onBlur={(event) => {
         const text = boxText(event.currentTarget);
         if (text !== value) onChange(text);

@@ -5,14 +5,11 @@ import { cn } from "@/lib/utils";
 interface TitledCardProps {
   title: string;
   count?: number;
-  // A control at the header's end, as a panel section's "+".
   control?: ReactNode;
   flush?: boolean;
   children: ReactNode;
 }
 
-// A record's own content as a card with a header bar (an Organization's Applications, an Application's Stage history).
-// Config pages group their rows with `RowGroup` instead, its title above the card.
 export function TitledCard({ title, count, control, flush = false, children }: TitledCardProps) {
   const headingId = useId();
   const titleText = (

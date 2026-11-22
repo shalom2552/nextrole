@@ -8,7 +8,6 @@ const choices = [
   { checked: false, label: copy.lists.filter.notChecked, condition: copy.lists.filter.notCheckedCondition },
 ];
 
-// A list, not a two-way switch: a new filter has no side picked until the user picks one.
 function CheckboxFilter({ field, filter, touch, onChange }: FilterEditorProps<"checkbox">) {
   const item = pickerItem(touch);
   return (

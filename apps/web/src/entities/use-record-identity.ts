@@ -28,7 +28,6 @@ type WithSubtitleText = (type: EntityType, record: Named) => Named;
 function useWithSubtitleText(): { withSubtitleText: WithSubtitleText; settled: boolean } {
   const lists = useOptionLists(subtitleLists);
   return {
-    // A list that failed leaves the name as its title alone, rather than holding the page.
     settled: lists.every((list) => !list.isPending),
     withSubtitleText: (type, record) => {
       const subtitle = type.subtitleField === undefined ? null : recordIdentity(type, record).subtitle;
@@ -39,14 +38,11 @@ function useWithSubtitleText(): { withSubtitleText: WithSubtitleText; settled: b
   };
 }
 
-// Undefined until the lists an option subtitle's name comes from have loaded, so a tab title or a dialog never reads
-// "Acme" and then "Acme · Engineer", and a mention never stores the short one.
 export function useRecordIdentity(): ((type: EntityType, record: Named) => RecordIdentity) | undefined {
   const { withSubtitleText, settled } = useWithSubtitleText();
   return settled ? (type, record) => recordIdentity(type, withSubtitleText(type, record)) : undefined;
 }
 
-// For a record just picked or created, shown until the record's own read names it.
 export function useRelatedRecord(): (type: EntityType, record: Named & Pick<EntityRecord, "id">) => RelatedRecord {
   const { withSubtitleText } = useWithSubtitleText();
   return (type, record) => relatedRecord(type, { ...withSubtitleText(type, record), id: record.id });

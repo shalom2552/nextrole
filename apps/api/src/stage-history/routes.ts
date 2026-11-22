@@ -43,7 +43,6 @@ export function stageHistoryRoutes(db: Db, store: StageHistoryStore, application
   const entryName = { text: copy.terms.stageHistoryEntry.title.one, user: false };
   const stageName = { text: applicationStageField.label, user: false };
 
-  // A write that moves the Application's Stage says so, as that is the part the user may not see coming.
   async function write(application: EntityRecord, how: "added" | "changed" | "deleted", change: (tx: JournalTx) => Promise<StageHistoryEntry[]>) {
     const name = await applications.oneLine(db, application);
     const label = async (tx: JournalTx, { record }: StageHistoryWritten) => {

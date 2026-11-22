@@ -10,7 +10,6 @@ import { type RecordHit, useRecordSearch } from "./api";
 const acme: RecordHit = { type: "organizations", record: testRecord(1, { name: "Acme" }) };
 const globex: RecordHit = { type: "organizations", record: testRecord(2, { name: "Globex" }) };
 
-// Each search answers once the test releases it, so the hook can be read while one is in flight.
 let pending: Map<string, (response: Response) => void>;
 
 beforeEach(() => {

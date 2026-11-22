@@ -13,14 +13,11 @@ import { SearchField } from "./SearchField";
 import type { ViewTabsParts } from "./ViewTabs";
 
 export interface ListToolbarProps extends ListControls {
-  // Records shown after search and filters; undefined until they load, so a failed load never reads as 0.
   matched: number | undefined;
   labels: Noun;
-  // Search works while the list loads; the menus wait for its fields.
   loading: boolean;
   searchRef?: Ref<HTMLTextAreaElement>;
   views?: ViewTabsParts;
-  // Left out while the list has no records: its empty state holds the one New.
   create?: Pick<Extract<Action, { to: string }>, "label" | "to">;
 }
 
@@ -36,7 +33,6 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
     </>
   );
   const matchedText = matched !== undefined && count(matched, labels.sentence);
-  // Mounted at every width: the chips must stay mounted to move focus on as the last one leaves.
   const chips = <FilterChips {...controls} />;
 
   if (phone) {
@@ -47,7 +43,6 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
           <div className="min-w-0 flex-1">{search}</div>
           {menus}
           {create && (
-            // The word shows where the search keeps room to type beside it; below that the plus stands alone, named.
             <Button asChild aria-label={create.label} className="w-control shrink-0 px-0 min-[25rem]:w-auto min-[25rem]:px-button-x">
               <Link to={create.to}>
                 <PlusIcon />
@@ -57,9 +52,6 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
           )}
         </ActionRow>
         {chips}
-        {/* The count at the right, as the design's phone list and the desktop toolbar have it. As tall as Reset and Save
-            at all times, so the rows below do not jump as they come with the first change; a row gap under it keeps
-            Save's border off the rule. */}
         <div data-action-row="" className="flex min-h-control-sm items-center gap-buttons">
           {views?.actions}
           <span aria-live="polite" className="ml-auto min-h-lh text-count text-faint">

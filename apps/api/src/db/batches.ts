@@ -1,11 +1,9 @@
 import { getTableColumns } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 
-// Postgres refuses more than 65,535 parameters in a statement; the reserve is for the rest of the statement.
 const maxParameters = 65_535;
 const reserve = 1_000;
 
-// Slices keep item order, so rows sorted for locking still lock in that order.
 export async function inBatches<T, R = never>(
   items: readonly T[],
   parametersEach: number,

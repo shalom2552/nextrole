@@ -17,9 +17,7 @@ type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 interface FakeCustomFieldsApi {
   fetch: Mock<Fetch>;
   definitions: CustomFieldListing[];
-  // What a preview answers, by the patch it is asked about.
   losses: (patch: Record<string, unknown>) => CustomFieldLoss[];
-  // When set, the next PATCH is refused with this status and message.
   refuse: { status: number; message: string } | null;
 }
 

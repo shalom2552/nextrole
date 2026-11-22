@@ -15,7 +15,6 @@ interface CheckListProps {
   touch: boolean;
 }
 
-// The list sits under its row's title in the Display panel ("Sort"), so it has no heading of its own.
 export function CheckList({ label, name, choices, checked, onSelect, touch }: CheckListProps) {
   const [query, setQuery] = useState("");
   const item = pickerItem(touch);

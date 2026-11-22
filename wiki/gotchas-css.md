@@ -1,0 +1,44 @@
+# Gotchas: CSS and browsers
+
+_Kind: current. Cap: 60 lines._
+
+Traps in CSS, Tailwind, generated shadcn pieces and browsers, and the reason behind rules that look needless. Rules are in `apps/web/src/index.css` unless a file is named.
+
+## Tailwind and specificity
+
+- A token class passed into a generated piece kept the piece's own size: the `cn` package's default merger does not know custom theme names. The app's merger lists the tokens (`cn`, `apps/web/src/lib/utils.ts`); a new type, spacing, radius or opacity token joins its lists.
+- Tailwind's `@theme` drops a variant's value for a name it does not own, so the phone override of `--text-sm` sits in a plain `:root` block. Moved into `@theme` it is silently lost.
+- The ghost button's color is set unlayered and beats a class: an accent or radius on one needs `!`.
+- A Radix menu or tooltip trigger replaces a button's `data-slot`, so the button look keys on `data-variant` and `data-size`. A rule on `[data-slot="button"]` misses every button used as a trigger.
+- `Field` spreads props last, so a `data-slot` passed to it replaces its own. Use another `data-*` flag as a CSS hook.
+- vaul and Sonner inject their styles after the app's, so a rule that changes their timing or width repeats the library's attributes and stays unlayered.
+- Libraries set durations inline, so the reduce-motion block is unlayered `!important`.
+- `CommandList` carries its own max height, so a picker sheet's list stopped short: `sheetLists` (`PickerMenu.tsx`).
+
+## Phone tap areas
+
+- On a phone every button, tab and segment has an `::after` tap area taller than the control. In an `overflow-x-auto` box, which makes `overflow-y` auto too, the overhang scrolls a few pixels up and down. Use `SegmentedScroller`, or `overflow-y-hidden` with padding that holds the tap area.
+- A tap-target check that reads a button's box flags falsely for the same reason: check with `elementFromPoint`.
+- The tap area on Details, facts and option rows grows with negative insets, not a translate: a translated box still overflows where it was laid out.
+- iOS Safari zooms the page when a focused input's text is under 16px, so phone input text stays at the phone body step or larger.
+
+## Layout
+
+- Content raised with `z-10` ties with a config page's sticky section nav and draws over it while scrolling: `isolate` on the card around the rows, as `RowsCard` does.
+- In Details a date box is `flex: 1 1 0`, so a width on it does nothing; size it with `flex-basis`.
+- A sticky cell needs an opaque fill but the row hover is see-through, so hover is laid over the page color as a `background-image` of `--row-fill`.
+- The line under a sticky table header is an inset shadow, not a border: with collapsed borders the border stays where the row was laid out.
+- A fixed bar inside a page pins to the page's container, not the window. The phone New page portals its Save bar to `body` (`FormBar`).
+- An inline-flex box whose child is clipped takes its bottom edge as its baseline and sits a pixel low beside text: `align-top` (`ColorOption`).
+- A button's line box is only as tall as its text, so a `truncate` span at the default line height clips descenders (`FilterChips.tsx`).
+- On touch the tab bar hides while a text field has focus. On the phone New page it stays hidden: coming back as a tap on Save takes focus, it would jump up under the finger.
+
+## Browsers
+
+- `window.innerWidth` disagreed with Tailwind's `md:` classes on a zoomed window: it is rounded. Ask `matchMedia` the query the classes compile to (`useBelow`).
+- The page's `color-scheme` meta says dark, so date inputs take `color-scheme: light` in the light theme, or the native picker draws dark.
+- Chrome Autofill ignores `autocomplete="off"` when it guesses a field's type from its name, id, label or placeholder; a plain name like "email" brings back the user's own address. Keep names scoped (`inputName`; `docs/agents/research/chrome-autofill.md`).
+- Chromium's datetime-local AM/PM field and picker icon sit in a UA shadow root: measure them with CDP `DOM.getDocument({ pierce: true })`.
+- A date input that starts empty fires no change for a partly typed day, so the filter's date box is read again on blur; jsdom cannot show it (`DateFilter.tsx`).
+- Reading layout makes the browser apply the segmented thumb's start position before its transition turns back on. The `getBoundingClientRect()` call looks like a no-op; without it the thumb jumps (`SegmentedControl.tsx`).
+- In forced colors the fill is dropped and only borders draw: the thumb's transparent border is what marks the chosen choice in high contrast.

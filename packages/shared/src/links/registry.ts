@@ -15,7 +15,6 @@ export interface ListUserOutsideFields {
   label: string;
 }
 
-// Each link's role list is used by the link's first side, as the second side's role.
 export function linkUsersOfLists(declared: readonly LinkDefinition[]): ListUserOutsideFields[] {
   return declared.map((link) => {
     const [first, second] = linkSideNames(link);

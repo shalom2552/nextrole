@@ -119,7 +119,6 @@ test("deleting the current view lands on All, and Undo brings the view back and 
   expect(stateOf()).toEqual(defaultListState(organizationType));
   expect(views().views.data?.map(({ id }) => id)).toEqual([other.id]);
 
-  // What an Undo does: the api puts the row back, and every query refetches.
   viewsApi().views = [near, ...viewsApi().views];
   await act(() => queryClient.invalidateQueries());
   await waitFor(() => expect(views().views.data?.map(({ id }) => id)).toEqual([near.id, other.id]));
@@ -191,6 +190,5 @@ test("save stores the search without the spaces at its ends, and the box keeps w
 
   expect(viewsApi().views.find(({ id }) => id === near.id)?.state.search).toBe("beta");
   expect(router.state.location.search).toEqual({ view: near.id, q: " beta " });
-  // The URL did not change, so the list shows the saved view once the cache tells it, a tick later.
   await waitFor(() => expect(views().dirty).toBe(false));
 });

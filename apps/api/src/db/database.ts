@@ -35,7 +35,6 @@ export type Db = NodePgDatabase<typeof schema>;
 export interface Database {
   db: Db;
   isUp: () => Promise<boolean>;
-  // Starter options and fields install here too, so every database has them, test ones included.
   migrate: () => Promise<{ starterFieldsRefused: Refusal | null }>;
   onConnectionError: (listener: (error: Error) => void) => void;
   close: () => Promise<void>;
@@ -49,8 +48,6 @@ export function createDatabase(
   config: DatabaseConfig,
   { statementTimeoutMillis: statementTimeout = statementTimeoutMillis }: DatabaseOptions = {},
 ): Database {
-  // Postgres cancels a statement past the timeout itself, so its locks go with it; pg's own query_timeout only stops
-  // waiting and leaves the statement running. Migrations connect on their own, without it.
   const pool = new pg.Pool({
     ...config,
     connectionTimeoutMillis: connectTimeoutMillis,
@@ -81,7 +78,6 @@ export function createDatabase(
       }
     },
     onConnectionError(listener) {
-      // Without a listener, an idle client losing its connection crashes the process.
       pool.on("error", listener);
     },
     async close() {

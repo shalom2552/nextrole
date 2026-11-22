@@ -11,7 +11,6 @@ const perYear: Record<SalaryPeriod, number> = { year: 1, month: 12 };
 
 export const isSalaryPeriod = (value: unknown): value is SalaryPeriod => salaryPeriods.values.some((entry) => entry.value === value);
 
-// Room for a year's pay in a currency with small units (ten billion dong is a senior engineer's), but not for a key held down.
 export const maxSalaryAmount = 10_000_000_000;
 
 const periodWords = list(
@@ -19,7 +18,6 @@ const periodWords = list(
   "or",
 );
 
-// An amount and its period come together or not at all, so a value is never half a salary.
 export function parseSalary(label: string, input: unknown): ParseResult<Salary | null> {
   if (input === undefined || input === null) return ok(null);
   const keys = isRecord(input) ? Object.keys(input) : [];
@@ -36,10 +34,8 @@ export function parseSalary(label: string, input: unknown): ParseResult<Salary |
 
 const salaryPeriodWords = (period: SalaryPeriod) => copy.optionLists.fixed.salaryPeriods.sentence[period];
 
-// "165,000 per year"; `locales` left out reads in the runtime's own, which the api and web may not share.
 export const salaryText = ({ amount, period }: Salary, locales?: string) => `${amount.toLocaleString(locales)} ${salaryPeriodWords(period)}`;
 
-// What sorting and filtering compare: the amount over a year. Anything that is not a salary reads as empty.
 export function yearlySalary(value: unknown): number | null {
   const parsed = parseSalary("", value);
   return parsed.ok && parsed.value ? parsed.value.amount * perYear[parsed.value.period] : null;

@@ -2,7 +2,6 @@ import { copy, type SettingKey } from "@nextrole/shared";
 import { type LucideIcon, SettingsIcon } from "lucide-react";
 
 export interface SettingsGroupLayout {
-  // A section with one group leaves it untitled, as the section's own title names it.
   title?: string;
   description?: string;
   keys: readonly [SettingKey, ...SettingKey[]];

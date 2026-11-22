@@ -36,7 +36,6 @@ const show = async (field: CustomFieldListing, onSetting = vi.fn(async (_setting
     </main>
   );
   render(<RouterProvider router={createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() })} />);
-  // An open sheet hides the page under it from screen readers.
   await screen.findByRole("main", { hidden: inSheet });
   return onSetting;
 };
@@ -117,7 +116,6 @@ test("on a phone in a sheet the List picker opens as the sheet's next view, as e
   window.innerWidth = 500;
   try {
     await show(testCustomField(3, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false }), undefined, { inSheet: true });
-    // The trigger is drawn again once the lists are in.
     await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 

@@ -35,8 +35,6 @@ export function phoneNav(nav: Nav): PhoneNav {
   return { tabs: items.filter((item) => item.phoneTab), more: items.filter((item) => !item.phoneTab) };
 }
 
-// An item opens its first section's page directly, not the path that redirects there, and pressed on the page already
-// open it resets that page in place, so neither leaves a second entry for one page.
 export function navLink(item: NavItem, pathname: string): { to: string; replace: boolean } {
   const to = item.pages?.[0].path ?? item.path;
   return { to, replace: pathname === to };

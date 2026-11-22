@@ -17,7 +17,6 @@ type BulkButtonProps = Omit<ComponentProps<typeof Button>, "children" | "variant
   label: string;
   icon: LucideIcon;
   destructive?: boolean;
-  // Waiting on its write: it stays focusable and ignores presses.
   busy?: boolean;
 };
 
@@ -25,7 +24,6 @@ export function BulkButton({ label, icon: Icon, destructive = false, busy = fals
   return (
     <Button
       variant="ghost"
-      // Marked important to win over the unlayered ghost color in `index.css`.
       className={cn("shrink-0", destructive && "text-destructive!", className)}
       aria-disabled={busy || undefined}
       onClick={(event) => {
@@ -43,7 +41,6 @@ export function BulkButton({ label, icon: Icon, destructive = false, busy = fals
 interface BulkBarProps {
   type: ResolvedEntityType;
   records: readonly EntityRecord[];
-  // How many rows the list shows.
   total: number;
   selection: Pick<Selection, "all" | "setAll" | "clear">;
   actions: readonly BulkAction[];
@@ -52,7 +49,6 @@ interface BulkBarProps {
 export function BulkBar({ type, records, total, selection, actions }: BulkBarProps) {
   const count = records.length;
   const shown = count > 0;
-  // Picking stopped at the most one action takes with rows left over, so the bar says how many there are.
   const amount = count === bulkLimit && total > count ? copy.lists.bulk.of(count, total) : String(count);
   const selected = copy.lists.bulk.selected(amount);
   const { clear, setAll, all } = selection;
@@ -74,7 +70,6 @@ export function BulkBar({ type, records, total, selection, actions }: BulkBarPro
 
   useEffect(() => {
     if (!shown) return;
-    // A menu, sheet or dialog takes its own Escape first (Radix marks it handled), and a text box keeps it.
     function clearOnEscape(event: KeyboardEvent) {
       if (event.key === "Escape" && !event.defaultPrevented && !isTextEntry(event.target)) clear();
     }
@@ -82,15 +77,12 @@ export function BulkBar({ type, records, total, selection, actions }: BulkBarPro
     return () => window.removeEventListener("keydown", clearOnEscape);
   }, [shown, clear]);
 
-  // Whether focus is in the bar, or in a menu or dialog one of its actions opened (React's focus events come up through
-  // portals), so focus can go to Select all as the bar leaves rather than fall to the page.
   const holdsFocus = useRef(false);
   const barRef = useCallback((bar: HTMLDivElement | null) => {
     if (!bar) return;
     return () => {
       if (!holdsFocus.current && !bar.contains(document.activeElement)) return;
       holdsFocus.current = false;
-      // After a closing menu or dialog has tried to hand focus back to its trigger, which left with the bar.
       setTimeout(() => {
         if (!document.activeElement || document.activeElement === document.body) focusSelectAll();
       });
@@ -103,7 +95,6 @@ export function BulkBar({ type, records, total, selection, actions }: BulkBarPro
         {shown ? selected : ""}
       </span>
       {shown && (
-        // From `md` it sits in the table's header cell (`DataTable` `bar`), so it sets the type it would inherit.
         <div
           ref={barRef}
           role="toolbar"
@@ -123,11 +114,8 @@ export function BulkBar({ type, records, total, selection, actions }: BulkBarPro
             </div>
           )}
           <span aria-hidden className={cn("shrink-0 whitespace-nowrap text-button text-foreground", !phone && "ps-button-x")}>
-            {/* The bar's own box says the rest on a phone, where the actions need the room. */}
             {phone ? amount : selected}
           </span>
-          {/* Reaches over the bar's padding and gaps, so the actions' phone tap areas and focus outlines are not cut, and
-              a tap area past the last action does not make the row scroll. */}
           <ActionRow
             ref={row}
             data-more={more}

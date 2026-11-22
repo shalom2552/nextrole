@@ -45,7 +45,6 @@ function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], s
   return listed.map(({ field, list: { Cell, minWidth } }) => ({
     id: field.key,
     header: field.label,
-    // The name is what a row is read by, so it takes more of the width than any other text column.
     minWidth: Math.max(look?.columnWidths?.[field.key] ?? minWidth, field.key === type.titleField ? titleMinWidth : 0),
     primary: field.key === type.titleField,
     fact: facts.includes(field.key),
@@ -70,11 +69,7 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   const views = useViews(builtIn, savedViews, list);
   const viewTabs = useViewTabs(views);
   const { state, change } = list;
-  // The list waits for the view the URL names, so it never shows All and then jumps to the view. A failed load of the
-  // views leaves it usable: the tabs show the failure, and the list the URL's settings.
   const waiting = list.viewQuery.data === undefined && !list.viewQuery.error;
-  // Typing stays quick on a long list: the box and the URL follow each key, the rows a beat behind. While waiting there
-  // is no state to show, so as the view comes in the rows stay loading until its state lands, never All's for a beat.
   const deferredState = useDeferredValue(waiting ? null : state);
   const result = useMemo(
     () => (data && deferredState ? applyListState(data.records, deferredState, data.fields, data.context) : undefined),
@@ -98,22 +93,16 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
     [listContext, definitionOf, colorOf],
   );
   const fields = data?.fields;
-  // The columns show while the records load, so the table's header is in place before its rows; not while the view
-  // the URL names loads, whose columns may differ.
   const { type, fields: columnFields } = data ?? (waiting ? {} : (query.shape ?? {}));
-  // A new columns array rebuilds every cell, so it is keyed on the shown keys as text.
   const shownKeys = columnFields ? visibleFields(state.columns, columnFields).map((field) => field.key).join("\n") : "";
   const columns = useMemo(
     () => (type && columnFields ? entityColumns(type, columnFields, shownKeys.split("\n")) : []),
     [type, columnFields, shownKeys],
   );
   const labels = builtIn.labels;
-  // A new rowLink rebuilds the table's cells, which remounts them; their option list reads then refetch and render the
-  // list again, in a loop.
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
   const phone = useBelow("md");
   const searchBox = useRef<HTMLTextAreaElement>(null);
-  // In the order drawn; a record in two groups counts once, at its first.
   const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
   const selection = useSelection(waiting ? undefined : shown, list.current);
   const identify = useRecordIdentity();
@@ -131,8 +120,6 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
     change(({ sort: { field, direction } }) => ({ sort: { field: column, direction: field === column && direction === "asc" ? "desc" : "asc" } }));
   }
 
-  // The button goes with the empty state, so focus would fall to the page. On a phone it falls there all the same: the
-  // search box would raise the keyboard, which only a tap on it may do.
   function clearFilters() {
     change({ search: "", filters: [] });
     if (!phone) searchBox.current?.focus();
@@ -140,7 +127,6 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
 
   const searched = !!deferredState && deferredState.search.trim() !== "";
   const filtered = !!deferredState && deferredState.filters.length > 0;
-  // The sentence and the button name what hides the rows, and the button clears just that.
   const hiding = searched && filtered ? "both" : filtered ? "filters" : "search";
 
   return (

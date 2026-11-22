@@ -3,17 +3,12 @@ import { useScrollEdges, useSidewaysWheel } from "./scroll-edges";
 
 interface SegmentedScrollerProps {
   ref: RefObject<HTMLDivElement | null>;
-  // A box around the row whose rest (the track's padding, a button beside the row) takes the wheel too.
   over?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }
 
-// A choice inside a `SegmentedScroller` keeps its width.
 export const segmentedScrollChoice = "shrink-0";
 
-// The part of a segmented track that scrolls sideways when its choices do not fit. The choices' tap areas reach over the
-// track's padding, on a phone over its border too, so they are a finger tall; the scroller clips, so it spans that far
-// and nothing scrolls up and down. It also clips a choice's focus outline, drawn inside.
 export function SegmentedScroller({ ref, over, children }: SegmentedScrollerProps) {
   const { more, measure } = useScrollEdges(ref);
   useSidewaysWheel(ref, over);

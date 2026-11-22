@@ -131,7 +131,6 @@ test("a one-ended date between reads an instant by its local day", () => {
 });
 
 test("a date and time is compared by the day it falls on where the list is read", () => {
-  // 03:30 UTC on March 10 is the evening of March 9 in New York and midday March 10 in Tokyo.
   const records = [record("Late call", { met: "2024-03-10T03:30:00.000Z" })];
   const onMarch = (day: string) => matched(records, { field: "met", type: "date", op: "between", from: day, to: day });
   vi.stubEnv("TZ", "America/New_York");

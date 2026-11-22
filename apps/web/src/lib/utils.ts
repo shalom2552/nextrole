@@ -1,7 +1,5 @@
 import { createCn } from "cn/config";
 
-// The token names from `src/index.css` `@theme static` (a test keeps them in step). The class merger must know them, or a
-// token class passed into a piece would not replace the piece's own size, weight, leading, spacing, radius or opacity.
 export const typeRoles = [
   "step-1",
   "step-2",
@@ -292,12 +290,9 @@ export const spacingTokens = [
 export const radiusTokens = ["inset", "panel", "control", "tile", "chip", "frame", "more-item", "sheet", "tab", "rich-code", "menu", "item", "card", "input", "checkbox", "dialog", "key"] as const;
 export const opacityTokens = ["idle", "disabled", "menu-icon"] as const;
 
-// The app's one class merger. The bare `cn` import resolves here too (`resolve.alias` in `vite.config.ts`), so generated
-// shadcn pieces merge with it as well.
 export const cn = createCn({
   extend: {
     theme: { spacing: [...spacingTokens], radius: [...radiusTokens] },
-    // A type role sets size, weight and leading together, so it replaces all three; a later size replaces the role.
     classGroups: { "type-role": [{ text: [...typeRoles] }], opacity: [{ opacity: [...opacityTokens] }] },
     conflictingClassGroups: { "type-role": ["font-size", "font-weight", "leading"], "font-size": ["type-role"] },
   },

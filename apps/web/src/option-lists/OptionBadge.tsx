@@ -17,9 +17,6 @@ export function ColorDot({ hex, className }: { hex: string | undefined; classNam
   );
 }
 
-// A colored option's value (a Stage) as the design draws it in every place: its color's dot, then its name as plain
-// text. With no color it is the name alone. Top-aligned: an inline-flex box with a clipped child sits on its bottom edge,
-// a pixel below the text beside it.
 export function ColorOption({ name, hex, className }: { name: string; hex: string | undefined; className?: string }) {
   return (
     <span data-slot="color-option" className={cn("inline-flex min-w-0 max-w-full items-center gap-option-dot-gap align-top", className)}>
@@ -33,7 +30,6 @@ export function ColorOption({ name, hex, className }: { name: string; hex: strin
 
 type OptionBadgeProps = Omit<ComponentProps<"span">, "children"> & { name: string; hex: string | undefined };
 
-// A pill tinted with the option's color; its text mixes that color with the foreground, so any color in Colors reads.
 export function OptionBadge({ name, hex, className, style, ...props }: OptionBadgeProps) {
   return (
     <span
@@ -55,8 +51,6 @@ interface Badge {
   hex: string | undefined;
 }
 
-// Values on one line: as many as fit, then "+N" naming the rest (`HiddenNames`). `dots` draws
-// each as a colored option (`ColorOption`) instead of a pill.
 export function BadgeLine({ items, dots = false }: { items: readonly Badge[]; dots?: boolean }) {
   return (
     <OverflowList

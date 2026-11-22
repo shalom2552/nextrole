@@ -6,7 +6,6 @@ import { BadgeLine } from "./OptionBadge";
 afterEach(() => vi.restoreAllMocks());
 
 test("the +N chip names the badges it hides to a screen reader", () => {
-  // Room for one 50px badge and the chip: the other two fold into +2.
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 40, 10));
   const items = ["Employer", "Course", "Recruiter"].map((name) => ({ id: name, name, hex: undefined }));

@@ -4,7 +4,6 @@ import { formatDuration } from "./day";
 
 const zone = process.env.TZ;
 
-// New York moves its clocks forward on 2026-03-08 and back on 2026-11-01.
 beforeEach(() => {
   process.env.TZ = "America/New_York";
 });

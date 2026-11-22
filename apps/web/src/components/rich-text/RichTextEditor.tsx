@@ -55,12 +55,10 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   const editor = useEditor({
     extensions: [...webExtensions(() => recordIdRef.current), Placeholder.configure({ placeholder })],
     content: value,
-    // useEditor applies changed options on every render, so these follow `invalid` and `describedBy` as they change.
     editorProps: { attributes: contentAttributes(label, invalid, describedBy) },
     onUpdate: ({ editor }) => onChangeRef.current(editor.isEmpty ? null : editor.getJSON()),
   });
 
-  // A value that differs from the content came from outside (a refetch, an undo): show it.
   useEffect(() => {
     if (!showsValue(editor, value)) editor.commands.setContent(value, { emitUpdate: false });
   }, [editor, value]);

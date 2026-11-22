@@ -1,0 +1,59 @@
+# Gotchas: web libraries
+
+_Kind: current. Cap: 60 lines._
+
+Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and the reason behind web code that looks needless. Test setup traps: docs/agents/development.md "Traps".
+
+## Radix
+
+- A dialog opened from state, with no `Trigger`, sends focus to `body` on close. Use `useReturnFocus`, which reads the opener from the press itself: what had focus is no guide (Safari focuses no button on click, Radix none on a pointer-opened menu).
+- A menu's return of focus closes anything opened before it. Open the next thing from the menu's `onCloseAutoFocus`, after `preventDefault` (`OptionListRows.tsx`).
+- A closing menu or dialog hands focus to its trigger even when the trigger is gone. The bulk bar waits a tick before focusing Select All as it unmounts; its test covers only Clear (`BulkBar.tsx`).
+- Build pickers on `PickerSurface`: it fixes Tab leaving a portaled popover for the page's last link, the hidden radio input that takes first focus, and a cmdk list with no search that hears no arrows.
+- It also keeps a popover below its trigger while there is room: Radix flips it above and covers what it picks for. No test pins it.
+- A tip on a pushed view's Back takes the Escape that should go back a view, so that tip opens on hover only (`ResponsiveDialog.tsx`).
+- Radix modals set `pointer-events: none` on `body`: a toast over an open sheet needs `pointer-events-auto` to be clicked.
+- Radix closes on Escape from a `document` capture listener, so only a `window` capture listener can go back a view first (`SubViews`).
+- Radix Tabs switches on mousedown, which fights pressing the current tab to open its menu: the view tabs are a hand-built tablist.
+- In browser checks, RadioGroup checks an item on an arrow key only if the key is still down after a timeout: `keyboard.down`, a short wait, `keyboard.up` (as of 2026-11-16).
+
+## cmdk, drag, sheets, editor
+
+- cmdk's default filter also matches each row's value, here a record id. Rows match on their name only (`matchesName`).
+- Search hits arrive after the text changes, so cmdk's highlight can sit on a row that is gone and Enter does nothing. `RelationPicker` controls the highlight; its Enter test does not search first.
+- `SubViews` keeps hidden cmdk lists mounted: a browser script uses `[cmdk-item]:visible`.
+- A list mounted through `@tiptap/suggestion` starts at the end of `body`, and cmdk scrolling its selected row into view jumps the page. Start it fixed and hidden, show it in `onPosition` (`MentionList.tsx`).
+- dnd-kit moves a dragged item on both axes whatever the sorting strategy, which scrolls an `overflow-x-auto` frame sideways: `verticalOnly` (`SortableRows.tsx`).
+- As a drag starts dnd-kit fires an "over" for the dragged row itself, replacing "Picked up" before a screen reader reads it. The first over after a start announces nothing.
+- The on-screen keyboard already resizes the page (`interactive-widget`, `index.html`), so vaul's `repositionInputs` stays false or a drawer moves twice.
+- jsdom keeps a closing vaul sheet mounted, so its close focus never runs: dispatch `animationend` (`finishClosing`, `ViewTabs.test.tsx`).
+
+## React
+
+- React bubbles events from a portaled menu to its React parents, so a tap on a row's menu started the row's long press. A row-level handler skips targets outside the row's DOM (`outsideRowOnly`); the docked panel's Escape is a native listener for the same reason.
+- `ResponsiveDialog` clears its dirty map with `flushSync`: a view often navigates right after it closes, and batched, the unsaved guard would still block.
+- A docked panel waits for its exit animation to unmount. With reduced motion none runs, so an effect drops the panel when `getAnimations()` is empty.
+- A control that builds its change from the current list state passes `onChange` a function, or two quick changes lose the first (`list-controls.ts`).
+- `onChange` on a color input fires on every move in the browser's picker; only the native `change` event is the final choice (`ColorInput.tsx`).
+- `onWheel` is passive, so `preventDefault` there cannot stop the page scrolling: `useSidewaysWheel` adds its listener by hand.
+
+## TanStack Query
+
+- `mutate(variables, { onError })` callbacks run only while the caller is mounted, so a write from a dialog that then closes fails silently. Put the reaction on the hook (`errorToast` on `useUndoableMutation`) or await `mutateAsync`.
+- `invalidateQueries` swallows a refetch's failure, so a write resolves while the cache holds old data. Put the write's answer in the cache first (`cache` on `useUndoableMutation`).
+- Under `networkMode: "always"`, `refetchOnReconnect` defaults to false and `onlineManager` starts online, so an app opened offline never refetched. Both are set in `createQueryClient`.
+- `isFetchedAfterMount` and `dataUpdatedAt` count a `setQueryData` as an update: to know the server was read, use `useReadSinceMount`.
+- `useQueries` returns a new array every render, so `useMemo` cannot key on it (`use-list-data.ts`).
+- Search pages by offset, so a record added or deleted between two loads repeats a hit. `useRecordSearch` keeps one hit per id; no test covers it.
+- In tests, observers hear of a fetch on a zero timeout and `mutationFn` runs some microtasks after `mutate`: wait for what the screen shows, and `await act(async () => {})` before swapping a `fetch` stub.
+
+## TanStack Router, Table, Virtual
+
+- The default search parser reads every param as JSON: a hand-typed `?q=42` arrives as a number. Way around: `searchParam` (`use-list-state.ts`).
+- History changes made in one tick become a single `pushState`: a replace then a push drops the replace. Await each navigation (`Layers`, `history-layers.ts`).
+- A navigate drops the history entry's state unless it passes `state: true`, and scrolls to the top unless `resetScroll: false`. On a phone that state marks an open sheet (`replace`, `use-list-state.ts`).
+- `scrollToTopSelectors` resets one element per selector, so each area that scrolls has its own selector (`pageScrollerSelectors`).
+- `useListState` writes return the router's promise though typed `void`: use `await act(() => ...)`, or every later test in the file renders nothing.
+- `DataTable` rebuilds its cells when `columns`, `rowLink` or `rowId` change identity, and rebuilt option cells refetch. Keep them stable.
+- Measured row sizes are kept for the module, not per mount, so a list reopened with Back has its full height at once and its scroll comes back (`learnedSizes`).
+- Chrome's scroll anchoring follows a row as the spacer above it grows, so a windowed list scrolled without end: `overflow-anchor: none` on both scroll containers; jsdom cannot show it.

@@ -29,7 +29,6 @@ const listKey = (type: EntityType) => [...entitiesKey, type.slug, "list"];
 
 const recordKey = (type: EntityType, id: string) => [...entitiesKey, type.slug, id];
 
-// What the copies kept of a record's values typed while the page was hidden start with (`InlineField` `copy`).
 export const recordCopyPrefix = (type: EntityType, id: string) => `${type.slug}/${id}/`;
 
 export function useEntityList(type: EntityType) {
@@ -46,29 +45,21 @@ export function useEntity(type: EntityType, id: string) {
   });
 }
 
-// One result per record, in the order given; shares each record's cache with useEntity.
 export function useEntities(records: readonly { type: EntityType; id: string }[]) {
   return useQueries({
     queries: records.map(({ type, id }) => ({ queryKey: recordKey(type, id), queryFn: () => apiRequest<EntityRecord>(recordApiPath(type, id)) })),
   });
 }
 
-// True once the server answered the record since its page opened, so what shows is no older than that.
 export const useEntityReadSincePageOpened = (type: EntityType, id: string) => useReadSinceMount(recordKey(type, id));
 
-// A write can reach records of other types (a delete cascades), so every entity query refetches. Field definitions carry
-// each field's filled count, so they refetch too.
 export const entityWrites = [entitiesKey, customFieldsKey];
 
-// Filled counts move only with custom values; read built-ins from the registry, a resolved type adds custom ones.
 const updateWrites = (type: EntityType) => {
   const builtIn = new Set<string>(entityTypeOf(type.slug)?.fields.map((field) => field.key));
   return ({ values }: { values: EntityValues }) => (Object.keys(values).every((key) => builtIn.has(key)) ? [entitiesKey] : entityWrites);
 };
 
-// A record as written: the api answers a create or edit with the record as its GET reads it. Two edits of one record
-// may answer out of order, so an edit's answer gives only the values it `sent`; the rest stay as cached, where a
-// later edit's answer may already be.
 export function cacheRecord(queryClient: QueryClient, type: EntityType, record: EntityRecord, sent?: EntityValues) {
   const onto = (cached: EntityRecord | undefined): EntityRecord => {
     if (!cached || !sent) return record;
@@ -119,7 +110,6 @@ export function useBulkUpdateEntities(type: EntityType) {
   });
 }
 
-// A deleted record's own query goes too, so coming back to it loads it and finds it gone instead of showing it from cache.
 function forgetRecord(queryClient: QueryClient, type: EntityType, id: string) {
   queryClient.removeQueries({ queryKey: recordKey(type, id), exact: true });
 }
@@ -143,8 +133,6 @@ export function useBulkDeleteEntities(type: EntityType) {
   });
 }
 
-// The refetch waits for `onDeleted`, so a page showing the record has left before it could read as missing. Its own
-// query goes only then: dropped while its page still shows, it would load again there.
 export function useDeleteEntity(type: EntityType, name: string, onDeleted: () => Promise<unknown>) {
   const queryClient = useQueryClient();
   return useUndoableMutation({

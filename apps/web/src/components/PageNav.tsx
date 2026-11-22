@@ -8,20 +8,17 @@ export interface PageNavItem {
   label: string;
   icon?: LucideIcon;
   to: string;
-  // Other paths the item is current on, when it stands for several routes.
   under?: readonly string[];
 }
 
 export const isCurrentItem = (pathname: string, item: PageNavItem) =>
   [item.to, ...(item.under ?? [])].some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
-// A row of tabs that scrolls sideways brings the current one into view.
 export function useShownWhenCurrent(ref: RefObject<HTMLElement | null>, current: boolean) {
   useEffect(() => {
     if (!current) return;
     const scroll = () => ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
     scroll();
-    // The web font widens the tabs once it loads, which can push the current one back past the edge. jsdom has no fonts.
     let mounted = true;
     void document.fonts?.ready.then(() => {
       if (mounted) scroll();

@@ -24,7 +24,6 @@ interface IdParams {
 
 const refusing = <T>(write: () => Promise<T>) => refusingViolations(viewViolations, write);
 
-// A patch that changes the state as well as the name is an edit, named as the view is now called.
 function patchLabel(current: SavedView, patch: SavedViewPatch): string {
   const renamed = patch.name !== undefined && patch.name !== current.name;
   const edited = patch.state !== undefined && !isSameSetting(patch.state, current.state);
@@ -32,8 +31,6 @@ function patchLabel(current: SavedView, patch: SavedViewPatch): string {
   return changeLabel.edited(copy.terms.view, renamed ? (patch.name as string) : current.name);
 }
 
-// Only the shape of a view is checked: it may name fields and options that are gone, and the list drops those as it
-// reads the view.
 export function viewRoutes(db: Db, store: ViewStore, journal: Journal) {
   async function findView(params: IdParams, reply: FastifyReply): Promise<SavedView | undefined> {
     const found = isUuid(params.id) ? await store.get(db, params.id) : undefined;
@@ -59,7 +56,6 @@ export function viewRoutes(db: Db, store: ViewStore, journal: Journal) {
     app.patch<{ Params: IdParams }>("/api/views/:id", async (request, reply) => {
       const current = await findView(request.params, reply);
       if (!current) return reply;
-      // Known: the store refuses to read a view of an unknown type.
       const parsed = parseViewPatch(request.body, entityTypeOf(current.entityType) as EntityType);
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       const patch = parsed.value;

@@ -12,7 +12,6 @@ interface Action {
   toggle: (chain: ChainedCommands) => ChainedCommands;
 }
 
-// Everything else in the schema is reached by markdown shortcuts ("# ", "```", "---").
 const actions: readonly Action[] = [
   { label: copy.common.components.richText.bold, icon: Bold, type: "bold", toggle: (chain) => chain.toggleBold() },
   { label: copy.common.components.richText.italic, icon: Italic, type: "italic", toggle: (chain) => chain.toggleItalic() },
@@ -22,8 +21,6 @@ const actions: readonly Action[] = [
   { label: copy.common.components.richText.quote, icon: Quote, type: "blockquote", toggle: (chain) => chain.toggleBlockquote() },
 ];
 
-// The stock Toggle marks "on" with the hover color, which barely shows on the input's tint. Off reads muted, on reads
-// bright on a stronger fill, so the active format is clear at a glance. Hover and press take every row's tints.
 const pressedStyle =
   "text-muted-foreground transition-colors hover:bg-row-hover hover:text-foreground active:bg-muted aria-pressed:bg-foreground/15 aria-pressed:text-foreground data-[state=on]:bg-foreground/15 data-[state=on]:text-foreground";
 

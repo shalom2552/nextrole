@@ -39,8 +39,6 @@ export function NewApplicationButton({ id }: { id: string }) {
   );
 }
 
-// An Organization's own Applications, as rows by role, since the name would repeat the page; one with none says so. Its New application button
-// sits in the page's header, so the card has no "+" of its own.
 export function ApplicationsSection({ id }: { id: string }) {
   const list = useEntityList(applicationType);
   const roles = useOptionList(roleFieldList);
@@ -48,12 +46,10 @@ export function ApplicationsSection({ id }: { id: string }) {
   const { labels } = applicationType;
   const loading = <Skeleton role="status" aria-label={copy.common.loadingLabel} className="h-loading-row w-full" />;
   return (
-    // An empty card says so in words; a 0 beside them says it twice.
     <TitledCard title={labels.title.many} count={rows?.length || undefined} flush={(rows?.length ?? 0) > 0}>
       <Loaded query={list} title={copy.common.loadError(labels.title.many)} inline loading={loading}>
         {() =>
           rows && rows.length > 0 ? (
-            // A row is named by its Role, so the rows wait for the Roles list rather than read "No role" meanwhile.
             <Loaded query={roles} title={copy.common.loadError(roleFieldList.labels.title.many)} inline loading={loading}>
               {(options) => (
                 <ul className="flex flex-col">

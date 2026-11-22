@@ -27,7 +27,6 @@ test("several records count their dependents together", () => {
   );
 });
 
-// A record linked to two of the set is counted once per link, so a number could overstate it.
 test("several records say they are removed from others without a number", () => {
   const text = lossText({ removedFrom: 4, deleted: [] }, 3);
   expect(text).toBe(copy.records.delete.removedFromMany);

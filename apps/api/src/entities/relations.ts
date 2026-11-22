@@ -11,19 +11,13 @@ import { type EntityRegistration, recordsTable, registrationOf, relatedRecords }
 
 type RelationField = CustomFieldDefinition & { kind: "relation" };
 
-// Relation values are record ids in the owning record's `custom` JSONB, so no foreign key holds them; this keeps
-// them true. Lock order is the field definitions, then the target rows, then the records that hold the ids.
 export interface Relations {
-  // The records by id as a relation value names them; a missing id is left out.
   related: (db: JournalReader, target: EntitySlug, ids: readonly string[]) => Promise<Map<string, RelatedRecord>>;
-  // Holds the rows so none is deleted before the transaction ends.
   hold: (tx: JournalTx, target: EntitySlug, ids: readonly string[]) => Promise<boolean>;
-  // Locks the definitions; call it before deleting a record of the type.
   pointingAt: (tx: JournalTx, target: EntitySlug) => Promise<RelationField[]>;
   count: (db: JournalReader, target: EntitySlug, ids: readonly string[], going?: readonly PgColumn[]) => Promise<number>;
   holding: (db: JournalReader, target: string, id: string) => Promise<{ type: EntitySlug; id: string; field: string }[]>;
   strip: (tx: JournalTx, fields: readonly RelationField[], ids: readonly string[]) => Promise<void>;
-  // The records a journaled row's relation values name, for undo to hold.
   named: NamedRows;
 }
 
@@ -32,7 +26,6 @@ const definitionsTable = getTableConfig(customFieldDefinitions).name;
 export function createRelations(entities: readonly EntityRegistration[]): Relations {
   const registration = (slug: string) => registrationOf(entities, slug);
 
-  // Per relation field pointing at the type, the rows of its records holding any of the ids, those records left out.
   async function holders(db: JournalReader, target: string, ids: readonly string[], select: SQL, going: readonly PgColumn[] = []) {
     const fields = (await readDefinitions(db)).filter((field): field is RelationField => field.kind === "relation" && field.target === target);
     const found: { type: EntitySlug; field: RelationField; rows: unknown[] }[] = [];
@@ -78,7 +71,6 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
       return found.flatMap(({ type, field, rows }) => (rows as { id: string }[]).map((row) => ({ type, id: row.id, field: field.label })));
     },
 
-    // Field definitions as the change leaves them: a change that turns a field into a relation brings back its values.
     async named(db, rows) {
       const definitions = new Map((await readDefinitions(db)).map((definition) => [definition.id, definition]));
       for (const { tableName, rowId, state } of rows) {

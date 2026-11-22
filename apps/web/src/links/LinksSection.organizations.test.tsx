@@ -137,7 +137,6 @@ test("the edit dialog saves the role picked from Roles at once", async () => {
   fireEvent.click(within(dialog).getByRole("combobox", { name: copy.terms.role.title.one }));
   fireEvent.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: "Lead" }));
 
-  // The modal hides the section from the accessibility tree, so find the row's new line by text.
   expect(await screen.findByText("Lead", { selector: "a span" })).toBeDefined();
   expect(api.writes).toEqual([{ method: "PATCH", url: `/api/links/contact-organizations/${adaAtAcme.id}`, body: { roleId: lead.id } }]);
 });

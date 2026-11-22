@@ -102,8 +102,6 @@ test("undoing an unknown change is not found", async () => {
 
 const inject = (method: "POST" | "PATCH" | "PUT", url: string, payload?: object) => testApp.app.inject({ method, url, payload });
 
-// Each race holds what a write takes first, lets the undo wait on it, then takes what that write takes next. An undo
-// that locked the later row first is a deadlock, answered "busy" (503) instead of the refusal.
 test("undoing a field change while a record edit holds the fields waits its turn and is refused, not busy", async () => {
   const age = (await inject("POST", "/api/custom-fields", { entityType: "contacts", label: "Age", kind: "text" })).json().data.id as string;
   const amit = (await inject("POST", "/api/entities/contacts", { name: "Amit", [age]: "5" })).json().data.id as string;

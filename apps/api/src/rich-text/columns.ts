@@ -21,7 +21,6 @@ export function richTextColumns<const Key extends string>(key: Key): RichTextCol
 
 export type RichTextValues<Key extends string> = Record<Key, RichTextDoc | null> & Record<RichTextTextKey<Key>, string | null>;
 
-// Both columns for a value from `parseRichText`, so they are always written together.
 export function richTextValues<const Key extends string>(key: Key, value: RichText | null): RichTextValues<Key> {
   return { [key]: value?.doc ?? null, [richTextTextKey(key)]: value?.text ?? null } as RichTextValues<Key>;
 }

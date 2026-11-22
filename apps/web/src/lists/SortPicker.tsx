@@ -4,12 +4,10 @@ import { IconButton } from "../components/IconButton";
 import { CheckList } from "./CheckList";
 import type { ListControls, PanelPickerProps } from "./list-controls";
 
-// Fields are empty while the list loads.
 const sortField = ({ sort }: ListState, fields: readonly ListField[]) => fields.find((field) => field.key === sort.field);
 
 export const sortLabel = (state: ListState, fields: readonly ListField[]) => sortField(state, fields)?.label;
 
-// Against the order the list opens on: its title, A to Z, unless the type says otherwise.
 export function sortChanged(state: ListState, fields: readonly ListField[]): string | null {
   const field = sortField(state, fields);
   const { direction } = state.sort;
@@ -18,7 +16,6 @@ export function sortChanged(state: ListState, fields: readonly ListField[]): str
   return copy.lists.display.sortChanged(field.label, direction === "desc");
 }
 
-// Its arrow is the column header's, so it says which way the list runs.
 export function SortDirection({ state: { sort }, onChange }: Pick<ListControls, "state" | "onChange">) {
   const { label, icon } = sortDirectionFaces[sort.direction];
   return (
@@ -33,8 +30,6 @@ export function SortDirection({ state: { sort }, onChange }: Pick<ListControls, 
   );
 }
 
-// The direction carries over to another field, but not out of or into the order the list opens on: newest first
-// would otherwise turn a name sort Z to A.
 function nextSort(sort: ListSort, field: string, fields: readonly ListField[]): ListSort {
   const opensOn = fields.find((candidate) => candidate.opensOn)?.key;
   const opening = openingSort(fields);
@@ -43,7 +38,6 @@ function nextSort(sort: ListSort, field: string, fields: readonly ListField[]): 
   return { ...sort, field };
 }
 
-// One choice, so it goes back to the panel once it is made.
 export function SortPicker({ fields, state: { sort }, onChange, touch, close }: PanelPickerProps) {
   const choices = fields.filter((field) => field.sortKey !== null).map((field) => ({ value: field.key, label: field.label }));
   return (

@@ -12,7 +12,6 @@ import { changeRows, changes } from "./tables.js";
 
 export type JournalDb = NodePgDatabase<Record<string, unknown>>;
 export type JournalTx = Parameters<Parameters<JournalDb["transaction"]>[0]>[0];
-// Reads run on the pool or inside a write's transaction.
 export type JournalReader = JournalDb | JournalTx;
 
 export type UndoResult =
@@ -20,7 +19,6 @@ export type UndoResult =
   | { ok: false; reason: "not_found" | "already_undone" | "conflict"; message: string };
 
 export interface Journal {
-  // A label that depends on what the write did (a Stage it moved to) is read from the written data, inside the write.
   record: <T>(label: string | ((tx: JournalTx, data: T) => Promise<string>), write: (tx: JournalTx) => Promise<T>) => Promise<Written<T>>;
   undo: (changeId: string) => Promise<UndoResult>;
   undoLatest: () => Promise<UndoResult>;
@@ -29,13 +27,9 @@ export interface Journal {
 
 const retentionHours = 24;
 
-// The trigger looks each written row up among the change's rows: bounding rows x change size stays under the timeout.
 const rowLookupsPerWrite = 1_000_000;
 const rowsPerWrite = (changeRows: number) => Math.max(1, Math.min(1_000, Math.floor(rowLookupsPerWrite / changeRows)));
 
-// Rows the change's rows will name in their `to` states with no foreign key to hold them (relation values in
-// `custom`), by table name. All the rows come at once: the change may also bring back the fields that say which
-// values are relations.
 export type NamedRows = (
   db: JournalReader,
   rows: readonly { tableName: string; rowId: string; state: Record<string, unknown> | null }[],
@@ -44,10 +38,7 @@ export type NamedRows = (
 export interface JournalOptions {
   tables: readonly PgTable[];
   named?: NamedRows;
-  // The app's lock order; without it, undo locks by table name, then id.
   lockRank?: LockRank;
-  // The tables' own constraint refusals, the ones their writes answer with: an undo or redo they refuse gives the same
-  // message as its reason, in place of the one by error code.
   violations?: Violations;
 }
 
@@ -63,12 +54,10 @@ interface RowChange {
 type Side = "before" | "after";
 const opposite = { before: "after", after: "before" } as const satisfies Record<Side, Side>;
 
-// Its message is the reason alone; the refusal names the change around it.
 class UndoConflict extends Error {}
 
 const { reasons } = copy.changes.undo;
 
-// Postgres refusals that mean later data stands in the way of the undo, by the reason they give.
 const conflictReasons = new Map<string, string>([
   [errorCodes.undoOutsideChange, reasons.laterChanges],
   [pgErrors.foreignKeyViolation, reasons.stillPointedAt],
@@ -92,7 +81,6 @@ function retentionStart() {
   return sql`now() - make_interval(hours => ${retentionHours})`;
 }
 
-// Depth in the foreign key graph: a table ranks above every journaled table it references.
 function foreignKeyRanks(tables: readonly PgTable[]): Map<string, number> {
   const ranks = new Map<string, number>();
   const rank = (table: PgTable, path: readonly PgTable[]): number => {
@@ -144,7 +132,6 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
   const values = (ids: readonly string[]) => sql.join(ids.map((id) => sql`${id}`), sql`, `);
   const statesById = (rows: readonly RowChange[], side: Side) => JSON.stringify(Object.fromEntries(rows.map((row) => [row.rowId, row[side]])));
 
-  // Locks the rows it checks, in id order, so no write can land between this check and the write.
   async function areStill(tx: JournalTx, tableName: string, rows: readonly RowChange[], side: Side): Promise<boolean> {
     const { name } = tableOf(tableName);
     const gone = rows.filter((row) => row[side] === null);
@@ -166,11 +153,6 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     return result.rows.length === kept.length && result.rows.every((row) => row.same === true);
   }
 
-  // Locks the change's own rows and what they will point at, all in the lock order every write follows, so an undo
-  // never holds a later lock while it waits on an earlier one: a deadlock (503) with the write holding it. What they
-  // point at is held with a key share: a foreign key target, or a record a relation value names (no foreign key holds
-  // those, so a delete could land meanwhile and the undo would put back a value naming a record that is gone). A row
-  // gone, or changed since, refuses the undo.
   async function lockRows(tx: JournalTx, net: readonly RowChange[], to: Side) {
     const own = new Set(net.map((row) => `${row.tableName}:${row.rowId}`));
     const held = new Map<string, { tableName: string; column: string; id: string }>();
@@ -245,9 +227,6 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     return [...ranked.keys()].toSorted((a, b) => (descending ? b - a : a - b)).flatMap((rank) => byTable(ranked.get(rank) ?? []));
   }
 
-  // Writes each row to its `to` state. Inserts parents before children and deletes children before parents, so every
-  // foreign key holds after each statement whatever order Postgres journaled a cascade in.
-  // A table with a unique index updates row by row in journal order: one statement checks uniqueness in scan order.
   async function writeRows(tx: JournalTx, net: readonly RowChange[], to: Side) {
     const from = opposite[to];
     const inserted = net.filter((row) => row[to] !== null && row[from] === null);
@@ -354,8 +333,6 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
         const text = typeof label === "string" ? label : await label(tx, data);
         if (text !== change.label) await tx.update(changes).set({ label: text }).where(eq(changes.id, change.id));
 
-        // An undo locks its change before anything else, so waiting on one here, last, would be a deadlock; the next
-        // write drops it.
         const expired = tx.select({ id: changes.id }).from(changes).where(lt(changes.createdAt, retentionStart())).for("update", { skipLocked: true });
         await tx.delete(changes).where(inArray(changes.id, expired));
         const [written] = await tx.select({ rows: count() }).from(changeRows).where(eq(changeRows.changeId, change.id));
@@ -385,7 +362,6 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     },
 
     undoLatest(): Promise<UndoResult> {
-      // SKIP LOCKED: a second Ctrl+Z while the first runs steps back to the change before it.
       return moveWhere(
         async (tx, since) => {
           const [change] = await tx
@@ -403,8 +379,6 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     },
 
     redoLatest(): Promise<UndoResult> {
-      // Linear: the last change undone comes back first, and a change made after an undo drops every change undone
-      // before it from reach (a change that wrote nothing leaves no row, so it drops nothing).
       return moveWhere(
         async (tx, since) => {
           const newest = tx.select({ at: max(changes.createdAt) }).from(changes);

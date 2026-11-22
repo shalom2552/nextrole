@@ -12,13 +12,10 @@ interface RelationPickerProps {
   types: readonly EntityType[];
   label: string;
   exclude?: readonly string[];
-  // A single picker's value: checked, and highlighted when the picker opens.
   current?: string;
   trigger: ReactElement;
   onPick: (hit: RecordHit) => void;
-  // Only with a single type: the new record's type is that one.
   onCreate?: (title: string) => void;
-  // A single picker that may be empty: a None row clears it.
   onClear?: () => void;
 }
 
@@ -53,14 +50,12 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
     createType !== undefined &&
     typed !== "" &&
     found.current &&
-    // Excluded hits count too: their title is taken.
     !allHits.some((hit) => entityTitle(typeOf(hit), hit.record).toLowerCase() === typed.toLowerCase());
 
   const failure = loadFailure(found);
   const more = found.current && found.hasNextPage;
   const none = onClear !== undefined && search === "";
   const values = [...(none ? ["none"] : []), ...hits.map(hitValue), ...(more ? ["more"] : []), ...(canCreate ? ["create"] : []), ...(failure ? ["retry"] : [])];
-  // Hits arrive after the search changes, so cmdk's own highlight can sit on a row that is gone and Enter does nothing.
   const currentHit = hits.find((hit) => hit.record.id === current);
   const highlighted = values.includes(active) ? active : ((currentHit && hitValue(currentHit)) ?? values[0] ?? "");
 

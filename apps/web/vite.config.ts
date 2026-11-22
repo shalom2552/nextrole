@@ -14,8 +14,6 @@ function requireEnv(name: string): string {
   return value;
 }
 
-// The object form, unlike Vite's string shorthand, keeps the browser's Host: the api compares a write's Origin with it
-// when the browser sends no fetch metadata (an older Safari, a page not served over HTTPS).
 export function apiProxy(target: string) {
   return { "/api": { target } };
 }
@@ -27,7 +25,6 @@ function devServer() {
     strictPort: true,
     allowedHosts: requireEnv("ALLOWED_HOSTS").split(","),
     proxy: apiProxy(requireEnv("API_PROXY_TARGET")),
-    // No other site may frame the app (a click under a decoy) or learn its address from a link the user follows.
     headers: {
       "Content-Security-Policy": "frame-ancestors 'none'",
       "X-Frame-Options": "DENY",
@@ -68,10 +65,8 @@ export default defineConfig(({ command, mode }) => ({
   plugins: [react(), tailwindcss(), pwa()],
   resolve: {
     tsconfigPaths: true,
-    // Generated shadcn pieces import the bare `cn`; this gives them the app's merger, which knows the tokens.
     alias: [{ find: /^cn$/, replacement: fileURLToPath(new URL("./src/lib/utils.ts", import.meta.url)) }],
   },
-  // One chunk on purpose: the service worker caches the whole app. The speed harness tracks its size.
   build: { chunkSizeWarningLimit: 2000 },
   server: command === "build" || mode === "test" ? {} : devServer(),
   test: {

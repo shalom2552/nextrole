@@ -40,7 +40,6 @@ function instrument() {
   const check = () => {
     if (perf.readyAt === null && perf.ready()) {
       perf.readyAt = -1;
-      // Count the DOM in the ready frame: a dev page can reload after ready and a later count reads the next shell.
       requestAnimationFrame(() => {
         perf.readyAt = performance.now();
         perf.readyDom = document.getElementsByTagName("*").length;
@@ -70,7 +69,6 @@ function instrument() {
       setTimeout(check);
     }
   };
-  // The clock starts at the first input event after arming, so the click's own handling counts.
   perf.arm = (doneSource, watch) => {
     const flow = { t0: null, doneAt: null, pending: false, lastMutation: null, watch, fetchFrom: perf.fetches.length };
     flow.done = new Function("flow", "perf", `return (${doneSource})(flow, perf)`).bind(null, flow, perf);
@@ -88,7 +86,6 @@ function instrument() {
   }
 }
 
-// Other work on the host slows a CPU-throttled page several times over, so each sample waits for low load.
 const maxLoad = Number(process.env.PERF_MAX_LOAD || 4);
 let loadedSamples = 0;
 async function quiet() {
@@ -270,7 +267,6 @@ const matches = (label, list) => list.some((f) => ["", "desktop", "screens"].inc
 const want = (label) => only === "" || matches(label, flowFilters);
 const wantScreen = (label) => only === "" || matches(label, screenFilters);
 
-// Dev loads one module graph for every screen (~2 minutes each), so dev cold loads cover only three screens.
 const coldInDev = ["/ (startup, Dashboard)", "/applications", "/applications/:id"];
 if (screensWanted) {
   const all = (await screens()).filter((screen) => wantScreen(screen.label ?? screen.path));

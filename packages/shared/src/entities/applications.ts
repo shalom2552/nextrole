@@ -2,7 +2,6 @@ import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType, type FieldOfKind } from "../entity-types.js";
 
-// Exported on its own, so code that needs its list reads it with its kind and no cast.
 export const applicationStageField = {
   key: "stage",
   label: terms.stage.title.one,
@@ -13,7 +12,6 @@ export const applicationStageField = {
 
 export const applicationRoleField = { key: "role", label: terms.role.title.one, kind: "singleOption", list: "roles" } as const satisfies FieldOfKind<"singleOption">;
 
-// Named by its Organization, which always exists, since the role may be left blank.
 export const applicationType = defineEntityType({
   slug: "applications",
   labels: terms.application,
@@ -29,6 +27,5 @@ export const applicationType = defineEntityType({
   capabilities: { taggable: true, linkable: true, inNav: true },
   duplicate: { reset: ["stage"] },
   subtitleField: "role",
-  // Recent activity first, as the design opens.
   list: { sort: { field: "updatedAt", direction: "desc" } },
 });

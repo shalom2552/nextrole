@@ -5,7 +5,6 @@ import { stages } from "../option-lists/parts.js";
 
 const name = "application_stage_history";
 
-// Made from the Applications table, which `entities/parts.ts` builds, so that file can list it among their own tables.
 export function stageHistoryTable(applications: EntityTable) {
   return pgTable(
     name,

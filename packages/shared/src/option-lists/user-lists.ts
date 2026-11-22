@@ -5,7 +5,6 @@ import { cleanText, fail, isRecord, ok, type ParseResult, tooLong } from "../par
 import type { OptionListDefinition } from "./definition.js";
 import { optionLists } from "./registry.js";
 
-// An Option list the user made. Its id is its ref (see OptionListRef) and its url slug.
 export interface UserOptionList {
   id: string;
   title: string;
@@ -31,7 +30,6 @@ export function userListDefinition(list: UserOptionList): OptionListDefinition {
   };
 }
 
-// Built-in titles are checked here; the api checks the user's own lists.
 export function parseListTitle(input: unknown): ParseResult<string> {
   const title = typeof input === "string" ? cleanText(input) : "";
   if (!title) return fail(nameRequired);
@@ -43,7 +41,6 @@ export function parseListTitle(input: unknown): ParseResult<string> {
 
 const listKeys = ["title"];
 
-// A patch names only what changes; a create needs a title.
 export function parseUserListPatch(input: unknown): ParseResult<UserOptionListPatch> {
   if (!isRecord(input)) return fail(copy.errors.listNotObject);
   const unknown = Object.keys(input).find((key) => !listKeys.includes(key));

@@ -154,7 +154,6 @@ test("undo is refused when a row changed since, and nothing is restored", async 
   const refused = await journal.undo(changeId(written));
   expect(refused).toMatchObject({ ok: false, reason: "conflict" });
   expect(await snapshot()).toEqual(current);
-  // It names the change, and its quotes stay the label's own: none wrap a label that has some.
   const message = refused.ok ? "" : refused.message;
   expect(message).toContain(label);
   expect(message.split("“")).toHaveLength(3);

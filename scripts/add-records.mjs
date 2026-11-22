@@ -1,8 +1,3 @@
-// Adds made-up Organizations, Contacts and Applications through the running api, on top of what is there.
-// Fields are read from the api at run time, so fields added or renamed later are filled too. It creates no fields
-// and no list options.
-// Run: docker compose exec -T -e N_ORGS=1000 -e N_CONTACTS=1000 -e N_APPS=1000 api node --input-type=module - < scripts/add-records.mjs
-// DRY=1 builds every value and writes nothing. VERBOSE=1 prints samples.
 import { randomUUID } from "node:crypto";
 
 const env = process.env;
@@ -49,8 +44,6 @@ const ascii = (value) => value.normalize("NFD").replace(/\p{M}/gu, "").replace(/
 const slug = (value) => ascii(value).toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 const handlePart = (value) => ascii(value).toLowerCase().replace(/[^a-z]/g, "");
 
-// ---------- api ----------
-
 const stats = { calls: 0, dropped: 0, busy: 0, createsSentAgain: 0 };
 
 async function healthy() {
@@ -78,7 +71,6 @@ async function call(method, path, body) {
       });
       text = await response.text();
     } catch (error) {
-      // The dev api restarts on every source edit; wait for it and send again.
       if (attempt >= 20) throw error;
       stats.dropped++;
       if (method === "POST") stats.createsSentAgain++;
@@ -91,15 +83,12 @@ async function call(method, path, body) {
       await sleep(150 + int(0, 400));
       continue;
     }
-    // A link sent again after a dropped answer may already be there.
     if (response.status === 409 && attempt > 0 && path.startsWith("/api/links/")) return { data: null };
     if (!response.ok) throw new Error(`${method} ${path} -> ${response.status} ${text}\nbody: ${JSON.stringify(body)?.slice(0, 3000)}`);
     return JSON.parse(text);
   }
 }
 const written = async (method, path, body) => (await call(method, path, body)).data;
-
-// ---------- what is there now ----------
 
 const types = ["organizations", "contacts", "applications"];
 const defs = {};
@@ -131,8 +120,6 @@ const usedNames = {
   contacts: new Set(pools.contacts.map((record) => record.name.toLowerCase())),
 };
 const before = Object.fromEntries(types.map((type) => [type, existing[type].length]));
-
-// ---------- people ----------
 
 const cultures = [
   [{ first: s("James Olivia Liam Emma Noah Ava Ethan Sophia Mason Isabella Lucas Mia Henry Charlotte Jack Amelia Owen Harper Caleb Zoe Declan Siobhan Callum Niamh Rhys Bronwen Graham Fiona Tyrone Jasmine DeShawn Aaliyah Kai Leilani Aroha Tane Moana Nikau"), last: p("Smith|Johnson|Williams|Brown|Jones|Miller|Davis|Wilson|Anderson|Taylor|Thomas|Moore|Clark|Lewis|Walker|Hall|Young|King|Wright|Scott|O'Brien|O'Connor|Fitzgerald|MacDonald|McAllister|Campbell|Stewart|Hughes|Evans|Bennett|St. James|Kealoha|Ngata|Washington|Jefferson|Parata"), double: 0.06, joiner: "-" }, 13],
@@ -292,8 +279,6 @@ const phoneFormats = [
   () => `+380 44 555 ${d(2)} ${d(2)}`,
 ];
 const phone = () => one(phoneFormats)();
-
-// ---------- organizations ----------
 
 const brands = s("Halcyon Kestrel Nordwind Aurora Meridian Solstice Ironbark Cinder Lattice Quill Tundra Marlin Obsidian Saffron Verdant Zephyr Bramble Cobalt Drift Ember Fathom Gossamer Harrow Indigo Juniper Kindle Lumen Mosaic Nimbus Onyx Pylon Quartz Riven Sable Tessel Umbra Vellum Wren Xylem Yarrow Zenith Basalt Corvid Dovetail Estuary Fjord Garnet Heron Islet Jetty Keystone Larch Mantle Nettle Osprey Petrel Quarry Rook Spindle Thistle Upland Vesper Wicket Alder Birch Cairn Dune Elm Flint Gale Heath Anvil Beacon Cedar Delta Evergreen Falcon Granite Harbor Ivory Jade Kite Linden Maple North Orchard Pine Quay Ridge Summit Tide");
 const sectors = p("Systems|Software|Labs|Technologies|Analytics|Robotics|Biosciences|Therapeutics|Pharma|Health|Medical|Financial|Capital|Bank|Insurance|Mutual|Energy|Power & Light|Renewables|Logistics|Freight|Shipping|Airlines|Aerospace|Motors|Automotive|Foods|Brewing Co.|Retail Group|Outfitters|Media|Publishing|Games|Interactive|Studios|Telecom|Networks|Semiconductors|Devices|Materials|Mining|Construction|Engineering|Architects|Consulting|Advisory|Legal|Education|Learning|Hospitality|Hotels & Resorts|Security|Defense|Agritech|Water Utilities|Payments|Mobility|Climate|Data|Cloud");
@@ -506,8 +491,6 @@ function makeOrg() {
   }
   throw new Error("could not make a unique organization name");
 }
-
-// ---------- values by field kind ----------
 
 const now = Date.now();
 const dayMs = 86_400_000;
@@ -816,13 +799,10 @@ function customValues(type, ctx, skip = () => false) {
   return values;
 }
 
-// A relation to a type made later waits for a PATCH once those records exist.
 const later = {
   organizations: (def) => def.kind === "relation" && def.target !== "organizations",
   contacts: (def) => def.kind === "relation" && def.target === "applications",
 };
-
-// ---------- stages ----------
 
 const stages = [...options("stages")].sort((a, b) => a.position - b.position);
 function stagePath() {
@@ -857,8 +837,6 @@ function historyTimes(count) {
   }
   return times.map((time) => new Date(Math.floor(time / 60_000) * 60_000).toISOString());
 }
-
-// ---------- run ----------
 
 const started = Date.now();
 const done = { organizations: 0, contacts: 0, applications: 0, contactOrganizationLinks: 0, contactApplicationLinks: 0, stageHistoryEntries: 0, laterPatches: 0 };
@@ -956,7 +934,6 @@ await times(want.applications, async () => {
   const record = await written("POST", "/api/entities/applications", values);
   pools.applications.push({ id: record.id, name: org.name });
 
-  // The create wrote the first entry as of now; move it back, then add the later stages.
   if (path.length) {
     const url = `/api/entities/applications/${record.id}/stage-history`;
     const [first] = await call("GET", url);

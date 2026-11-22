@@ -39,7 +39,6 @@ function FromMenu() {
   );
 }
 
-// A press as Safari makes it, and as Radix handles one on a menu trigger: nothing takes focus.
 function press(element: Element) {
   fireEvent.pointerDown(element, { button: 0, ctrlKey: false, pointerType: "mouse" });
   fireEvent.click(element);

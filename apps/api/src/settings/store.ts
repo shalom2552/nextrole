@@ -7,7 +7,6 @@ import { type JournalReader, type JournalTx, withoutJournal } from "../journal/j
 
 export interface SettingsStore {
   get: () => Promise<Settings>;
-  // Reads inside a write's transaction, which must not create the row; with no row yet, every setting is its default.
   read: (db: JournalReader) => Promise<Settings>;
   update: (tx: JournalTx, patch: SettingsPatch) => Promise<Settings>;
 }

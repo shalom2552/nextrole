@@ -8,7 +8,6 @@ const { errors } = optionLists;
 
 export const maxOptionNameLength = 80;
 
-// The value a new color in Colors starts with, until the user picks one.
 export const newColorHex = "#9ca3af";
 
 const hexPattern = /^#[0-9a-f]{6}$/i;
@@ -116,12 +115,10 @@ export function parseOptionListSave(definition: OptionListDefinition, input: unk
   return attempt(() => parseSave(definition, input));
 }
 
-// Names match without case, as the api's unique index on lower(name) does.
 export function optionNameTaken(definition: OptionListDefinition, name: string): string {
   return errors.nameTaken(definition.labels, name);
 }
 
-// A new option's name; `taken` holds the names the list already has, when known.
 export function parseOptionName(definition: OptionListDefinition, input: unknown, taken: readonly string[] = []): ParseResult<string> {
   return attempt(() => {
     const name = parseName(definition, isRecord(input) ? input.name : undefined);
@@ -139,7 +136,6 @@ export function extrasDefaults(definition: OptionListDefinition): Record<string,
   return Object.fromEntries(Object.entries(definition.extras).map(([key, extra]) => [key, extra.default]));
 }
 
-// Records hold an option in a field; a link holds it as its role. One list can serve both (Roles).
 export interface OptionUsers {
   records: number;
   links: number;

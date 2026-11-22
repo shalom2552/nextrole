@@ -17,10 +17,8 @@ import type { BulkAction, BulkActionProps } from "./registry";
 
 type OptionField = ResolvedField & Extract<FieldDefinition, { kind: "singleOption" }>;
 
-// Fields that hold several options wait for an "add" action, since setting one would replace all of a record's.
 const optionFields = (type: ResolvedEntityType) => type.fields.filter((field): field is OptionField => field.kind === "singleOption");
 
-// The value every record holds, or undefined when they differ.
 function sharedValue(records: readonly EntityRecord[], key: string): string | null | undefined {
   const values = new Set(records.map((record) => record.values[key] ?? null));
   const [only] = values;
@@ -45,7 +43,6 @@ interface OneFieldProps extends BulkActionProps {
   icon: LucideIcon;
 }
 
-// Pick only, so the whole action stays one undo step: a Stage made from here would be a second change.
 function OneField({ field, label, icon, ...props }: OneFieldProps) {
   const definition = useListDefinition(field.list);
   const set = useSetOption(props);
@@ -74,7 +71,6 @@ export const moveToStage: BulkAction = { key: "move-to-stage", available: (type)
 
 const setFieldLabel = copy.lists.bulk.setField;
 
-// Stage is left to Move to stage.
 const settable = (type: ResolvedEntityType) => optionFields(type).filter((field) => field !== stageField(type));
 
 function SetField(props: BulkActionProps) {

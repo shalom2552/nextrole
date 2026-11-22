@@ -55,7 +55,6 @@ const openCategory: StageCategory = "open";
 
 const isOpen = (option: { extras: Record<string, unknown> }) => option.extras.category === openCategory;
 
-// New Applications start in the first open Stage, so the list must always keep one.
 export const stagesList = defineOptionList({
   slug: "stages",
   title: terms.stage.title.many,
@@ -87,7 +86,6 @@ export const hiringRolesList = defineOptionList({
   extras: {},
 });
 
-// A list joins with the ticket that builds its entity.
 export const optionLists = [
   paletteList,
   organizationKindsList,
@@ -100,7 +98,6 @@ export const optionLists = [
 
 export type OptionListSlug = (typeof optionLists)[number]["slug"];
 
-// A built-in list's slug, or a user list's id.
 export type OptionListRef = OptionListSlug | (string & {});
 
 export function isBuiltInList(ref: unknown): ref is OptionListSlug {

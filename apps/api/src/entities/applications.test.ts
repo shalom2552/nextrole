@@ -271,8 +271,6 @@ test("a type that does not declare duplicate cannot be duplicated", async () => 
   expect(response.statusCode).toBe(404);
 });
 
-// An Organization delete locks its row, then the Applications it cascades to. A write that locked an Application's row
-// before holding the Organization it points at would deadlock with it.
 test("an Application write racing a delete of its Organization is refused, not a server error", async () => {
   const acme = await organization("Acme");
   const beta = await organization("Beta");

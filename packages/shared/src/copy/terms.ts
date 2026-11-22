@@ -1,18 +1,13 @@
-// A name has a title form for buttons, labels and titles, and a sentence form for running text, both written out: the
-// case a name takes mid-sentence is a wording choice, so lowercasing in code would hide it from whoever rewords it.
-
 export interface Forms {
   readonly one: string;
   readonly many: string;
 }
 
-// A countable name: "Add Stage", "3 stages".
 export interface Noun {
   readonly title: Forms;
   readonly sentence: Forms;
 }
 
-// A name with no plural: a section, a page, a field.
 export interface Term {
   readonly title: string;
   readonly sentence: string;
@@ -22,7 +17,6 @@ export const terms = {
   application: { title: { one: "Application", many: "Applications" }, sentence: { one: "application", many: "applications" } },
   organization: { title: { one: "Organization", many: "Organizations" }, sentence: { one: "organization", many: "organizations" } },
   contact: { title: { one: "Contact", many: "Contacts" }, sentence: { one: "contact", many: "contacts" } },
-  // An Application's or Organization's Contacts, as its record page names them.
   person: { title: { one: "Person", many: "People" }, sentence: { one: "person", many: "people" } },
   record: { title: { one: "Record", many: "Records" }, sentence: { one: "record", many: "records" } },
   recordType: { title: { one: "Record Type", many: "Record Types" }, sentence: { one: "record type", many: "record types" } },
@@ -46,7 +40,6 @@ export const terms = {
   location: { title: { one: "Location", many: "Locations" }, sentence: { one: "location", many: "locations" } },
   interaction: { title: { one: "Interaction", many: "Interactions" }, sentence: { one: "interaction", many: "interactions" } },
 
-  // The built-in Kind field of Organizations and Contacts.
   kind: { title: { one: "Kind", many: "Kinds" }, sentence: { one: "kind", many: "kinds" } },
   notes: { title: "Notes", sentence: "notes" },
   link: { title: { one: "Link", many: "Links" }, sentence: { one: "link", many: "links" } },
@@ -55,14 +48,11 @@ export const terms = {
   fieldsAndLists: { title: "Fields & Lists", sentence: "Fields & Lists" },
   builtIn: { title: "Built-In", sentence: "built-in" },
   field: { title: { one: "Field", many: "Fields" }, sentence: { one: "field", many: "fields" } },
-  // A field's kind, which the UI calls its type.
   fieldType: { title: { one: "Type", many: "Types" }, sentence: { one: "type", many: "types" } },
   value: { title: { one: "Value", many: "Values" }, sentence: { one: "value", many: "values" } },
   list: { title: { one: "List", many: "Lists" }, sentence: { one: "list", many: "lists" } },
-  // The field type that picks from a list, named as the Type menu shows it, capital included, in sentences too.
   select: { title: "List", sentence: "List" },
   option: { title: { one: "Option", many: "Options" }, sentence: { one: "option", many: "options" } },
-  // The built-in list of colors and its section, named as a place, so capitalized in sentences too.
   palette: { title: "Colors", sentence: "Colors" },
   color: { title: { one: "Color", many: "Colors" }, sentence: { one: "color", many: "colors" } },
 

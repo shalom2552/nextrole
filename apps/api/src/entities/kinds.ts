@@ -20,7 +20,6 @@ export type Row = Record<string, unknown>;
 
 interface KindContext extends ListsContext {
   required: boolean;
-  // Another type's tables by slug, read lazily: a relation column's foreign key needs its target's table.
   records: EntityTablesOf;
 }
 
@@ -99,7 +98,6 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
       return sql`${column(tables, field.key)} in (select ${options.id} from ${options} where ${ilike(options.name, pattern)})`;
     },
   },
-  // Kept in the type's link table for the field (see `optionLinkTable`); the store reads and writes the links.
   multiOption: {
     columns: () => ({}),
     write: () => ({}),
@@ -110,8 +108,6 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
       return sql`exists (select 1 from ${link} join ${options} on ${options.id} = ${link.optionId} where ${link.recordId} = ${tables.table.id} and ${ilike(options.name, pattern)})`;
     },
   },
-  // A built-in relation is a foreign key to its target; a required one goes with the record it points at, an optional one
-  // is cleared. Custom ones keep their ids in the `custom` JSONB (see `Relations`), so this part never sees them.
   relation: {
     columns: (field, { required, records }) => {
       const column = uuid(`${snakeCase(field.key)}_id`).references(() => records(field.target).table.id, {

@@ -51,7 +51,6 @@ export const interactionDirections = defineFixedList({
   ],
 });
 
-// The first is the period a new salary starts with.
 export const salaryPeriods = defineFixedList({
   slug: "salary-periods",
   title: fixed.salaryPeriods.title,

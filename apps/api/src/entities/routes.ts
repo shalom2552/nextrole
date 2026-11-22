@@ -28,7 +28,6 @@ interface RecordParams extends TypeParams {
   id: string;
 }
 
-// Custom field keys are definition ids, so an unknown id is a field deleted since the page loaded, not a typo.
 function namesGoneField(type: ResolvedEntityType, body: unknown): boolean {
   if (!isRecord(body)) return false;
   return Object.keys(body).some((key) => isUuid(key) && !type.fields.some((field) => field.key === key));
@@ -62,7 +61,6 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return changeLabel[how](store.type.labels, await store.oneLine(db, record));
   }
 
-  // A page saves one value at a time, so its undo step names that value.
   async function editLabel(type: ResolvedEntityType, store: EntityStore, before: EntityRecord, after: Named, keys: string[]) {
     const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
     if (!field) return label("edited", store, after);
@@ -70,7 +68,6 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return was === now ? changeLabel.changed(fieldName(field), await store.oneLine(db, after)) : changeLabel.renamed(was, now);
   }
 
-  // A value as a bulk label names it: null when cleared, an option by its name, undefined for any other value.
   async function valueName(db: JournalReader, field: ResolvedField, value: unknown): Promise<string | null | undefined> {
     if (isEmptyValue(value)) return null;
     if (field.kind !== "singleOption" || typeof value !== "string") return undefined;
@@ -82,7 +79,6 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return option?.name as string | undefined;
   }
 
-  // Counts only the records written, so a record deleted since is not in it.
   async function setLabel(tx: JournalTx, type: ResolvedEntityType, store: EntityStore, values: EntityValues, written: EntityRecord[]) {
     const keys = Object.keys(values);
     const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
@@ -96,7 +92,6 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return field && to !== undefined ? changeLabel.changedCount(fieldName(field), written.length, type.labels, to) : changeLabel.editedCount(written.length, type.labels);
   }
 
-  // A record's title may be another record's (a relation), so the label reads it before the write.
   async function create(store: EntityStore, type: ResolvedEntityType, values: EntityValues, how: "added" | "duplicated" = "added") {
     return journal.record(await label(how, store, await store.describe(db, values, type)), (tx) => store.create(tx, values));
   }
@@ -117,8 +112,6 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       return create(store, type, parsed.value);
     });
 
-    // The same values on several records, as one change. A record deleted since is skipped; any other refusal writes
-    // nothing.
     app.patch<{ Params: TypeParams }>("/api/entities/:slug", async (request, reply) => {
       const store = find(request.params.slug, reply);
       if (!store) return reply;
@@ -136,7 +129,6 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       );
     });
 
-    // Answers the records as they were; one that is gone already is left out.
     app.post<{ Params: TypeParams }>("/api/entities/:slug/delete", async (request, reply) => {
       const store = find(request.params.slug, reply);
       if (!store) return reply;
@@ -155,7 +147,6 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       );
     });
 
-    // A POST, since a long list of ids does not fit a URL.
     app.post<{ Params: TypeParams }>("/api/entities/:slug/references", async (request, reply) => {
       const store = find(request.params.slug, reply);
       if (!store) return reply;
@@ -196,7 +187,6 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       return found ? found.store.references(db, [found.record.id]) : reply;
     });
 
-    // A new record with the record's own values; its reset fields take their create default, and link rows stay.
     app.post<{ Params: RecordParams }>("/api/entities/:slug/:id/duplicate", async (request, reply) => {
       const found = await findRecord(request.params, reply);
       if (!found) return reply;

@@ -10,7 +10,6 @@ import { Loaded } from "../components/LoadError";
 import { usePalette } from "./api";
 import { ColorDot } from "./OptionBadge";
 
-// One row of placeholders, as wide as the colors' grid.
 const loadingSwatches = ["a", "b", "c", "d", "e", "f"];
 
 interface PalettePickerProps {
@@ -28,7 +27,6 @@ export function PalettePicker({ value, label, disabled, onChange, ref }: Palette
   useBackCloses(open ? 1 : 0, () => setOpen(false));
 
   function choose(colorId: string) {
-    // Pressing the picked color again would unpick it; it keeps it instead.
     if (colorId && colorId !== value) onChange(colorId);
     setOpen(false);
   }
@@ -55,7 +53,6 @@ export function PalettePicker({ value, label, disabled, onChange, ref }: Palette
           }
         >
           {(colors) => (
-            // Arrow keys move between colors and Enter or a tap picks one: a radio group with roving focus.
             <ToggleGroup.Root type="single" value={value} onValueChange={choose} aria-label={copy.optionLists.colors.pickerLabel} className="grid grid-cols-6 gap-swatch-gap">
               {colors.map((color) => (
                 <ToggleGroup.Item

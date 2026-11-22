@@ -55,7 +55,6 @@ export function createLinkStore(link: LinkDefinition, table: LinkTable, entities
     return { ...row, role } as LinkOf;
   }
 
-  // Records of one side as the other side's list shows them, by id. A record that is gone has none.
   async function ends(db: JournalReader, side: string, ids: readonly string[]): Promise<Map<string, LinkOtherSide>> {
     const store = sides[side] as EntityStore;
     const records = await store.getMany(db, [...new Set(ids)]);
@@ -73,7 +72,6 @@ export function createLinkStore(link: LinkDefinition, table: LinkTable, entities
     return row && toLink(row);
   }
 
-  // Before the link's row, as a record write holds its options.
   async function holdRole(tx: JournalTx, roleId: string | null | undefined) {
     if (roleId && !(await holdOptions(tx, lists, link.roleList.slug, [roleId]))) throw new OptionGone();
   }

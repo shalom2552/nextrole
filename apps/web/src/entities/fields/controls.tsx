@@ -37,7 +37,6 @@ interface FieldControlProps<K extends DeclaredFieldKind> {
   invalid: boolean;
   placeholder?: string;
   describedBy?: string;
-  // Never empty once saved: a picker offers no way to clear it.
   required?: boolean;
   inPlace?: boolean;
   recordId?: string;
@@ -48,7 +47,6 @@ interface FieldControlProps<K extends DeclaredFieldKind> {
 
 export type FieldControl<K extends DeclaredFieldKind> = (props: FieldControlProps<K>) => ReactElement;
 
-// Text inputs report an empty box as null, the stored empty value, so clearing a field and typing it back is no edit.
 const fromText = (text: string) => (text === "" ? null : text);
 const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -116,8 +114,6 @@ export function NumberControl({ id, name, value, invalid, placeholder, described
 
 const firstPeriod = salaryPeriods.values[0]?.value as SalaryPeriod;
 
-// One value of two parts: the amount saves as typed values do (Enter or leaving), the period as it is picked. With no
-// amount there is no salary to hold a period, so a period picked then waits here for the amount typed next.
 export function SalaryControl({ id, name, field, value, invalid, placeholder, describedBy, onChange, onCommit }: FieldControlProps<"salary">) {
   const salary = isRecord(value) ? value : {};
   const amount = typeof salary.amount === "number" && !Number.isNaN(salary.amount) ? salary.amount : null;
@@ -141,7 +137,6 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
         id={id}
         name={name}
         {...nativeInput.number}
-        // At rest the amount reads as the list shows it ("165,000"), which a number box cannot hold; typing is in digits.
         type={focused ? "number" : "text"}
         className="w-auto min-w-0 field-sizing-content"
         value={amount === null ? "" : focused ? String(amount) : amount.toLocaleString()}
@@ -170,7 +165,6 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
 
 const pad = (part: number) => String(part).padStart(2, "0");
 
-// datetime-local works in local time without a zone; the value is an ISO instant.
 export function localDateTime(value: unknown): string {
   if (typeof value !== "string") return "";
   const date = new Date(value);
@@ -215,16 +209,13 @@ export function DateControl({ id, name, field, value, invalid, describedBy, inPl
   const input = useRef<HTMLInputElement>(null);
   const [focused, setFocused] = useState(false);
   const shown = field.time ? localDateTime(value) : asText(value);
-  // At rest a date in place reads in words, as lists show it; the box under them takes the keyboard and the pointer.
   const focus = { onFocus: () => setFocused(true), onBlur: () => setFocused(false) };
   const words = inPlace && !focused && shown !== "" && !invalid ? (field.time ? formatInstant(String(value)) : formatDay(shown)) : null;
-  // In place a change waits for focus to leave the field, which a clear never does: focus goes back to the input.
   function clear() {
     void (onCommit ?? onChange)(null);
     input.current?.focus();
   }
   return (
-    // Clear sits inside the box's end, over room the box keeps free for it, as a search box's Clear does.
     <div data-slot="date-input" data-worded={words !== null || undefined} className="relative flex min-w-0 items-center">
       {words !== null && (
         <span data-slot="date-words" data-date-words="" aria-hidden className="pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate">
@@ -309,7 +300,6 @@ function ContactInput({ id, name, field, value, invalid, placeholder, describedB
     ...native,
     placeholder,
     value: short ? bareUrl(href) : asText(value),
-    // A long one is cut at rest, so pointing at it shows it whole.
     title: inPlace && !focused && href !== null ? (short ? href : asText(value)) : undefined,
     onFocus: () => setFocused(true),
     onBlur: () => setFocused(false),

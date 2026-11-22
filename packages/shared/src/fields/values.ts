@@ -5,16 +5,12 @@ import { cleanText, fail, ok, type ParseResult, tooLong } from "../parse.js";
 import { parseRichText } from "../rich-text/rich-text.js";
 import { parseSalary } from "./salary.js";
 
-// The stored values that mean nothing is there: no text, an unchecked box, no options or records. The api's SQL
-// counts filled values from this list too.
 export const emptyValues: readonly unknown[] = [null, "", false, []];
 
 export function isEmptyValue(value: unknown): boolean {
   return value === undefined || emptyValues.some((empty) => (Array.isArray(empty) ? Array.isArray(value) && value.length === 0 : value === empty));
 }
 
-// Characters each kind keeps. Rich text counts its plain text; its limit keeps a document well under the api's 1 MiB
-// body limit, so a long paste is refused at the field in words, not by the server.
 export const fieldTextLimits = { text: 500, longText: 20000, richText: 50000, url: 2000, email: 254, phone: 40 } as const;
 
 function isBlank(input: unknown): boolean {
@@ -44,7 +40,6 @@ function parseChecked(
 
 const schemePattern = /^[a-z][a-z\d+.-]*:/i;
 
-// A missing scheme reads as https; only http and https addresses with a dotted host and no login are kept.
 export function webAddress(value: string): string | null {
   const withScheme = schemePattern.test(value) ? value : `https://${value}`;
   if (!URL.canParse(withScheme)) return null;
@@ -74,7 +69,6 @@ function instant(value: string): string | null {
 
 type Parser<K extends DeclaredFieldKind> = (field: FieldOfKind<K>, input: unknown) => ParseResult<unknown>;
 
-// Each kind reads its wire value into the value the api stores; a missing value reads as the kind's empty value.
 const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
   text: (field, input) => parseString(field.label, input, fieldTextLimits.text),
   longText: (field, input) => parseString(field.label, input, fieldTextLimits.longText),
@@ -136,12 +130,10 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
   salary: (field, input) => parseSalary(field.label, input),
 };
 
-// A rich-text field reads into `RichText` (document and derived text); every other kind into its wire value.
 export function parseFieldValue(field: FieldDefinition, input: unknown): ParseResult<unknown> {
   return (parserByKind[field.kind] as Parser<DeclaredFieldKind>)(field as never, input);
 }
 
-// What a field holds when nothing is entered: null, false for a checkbox, no options for a multi option, no records for a multi relation.
 export function emptyFieldValue(field: FieldDefinition): unknown {
   const parsed = parseFieldValue(field, undefined);
   return parsed.ok ? parsed.value : null;

@@ -12,8 +12,6 @@ export function MentionView({ node, editor }: NodeViewProps) {
   return <LiveMention type={type} id={id} label={label} editable={editor.isEditable} />;
 }
 
-// In text being edited a mention is no Tab stop: Enter there edits the text, so a stop would only hold Tab back from
-// leaving the editor, once per mention. A click still opens it.
 function LiveMention({ type, id, label, editable }: { type: EntityType; id: string; label: string; editable: boolean }) {
   const { data } = useEntityList(type);
   const identify = useRecordIdentity();

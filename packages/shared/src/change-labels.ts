@@ -5,22 +5,17 @@ import { isBuiltInList, optionLists } from "./option-lists/registry.js";
 import { isRecord } from "./parse.js";
 import { entityTypeOf } from "./registry.js";
 
-// What a change's label names: an app word, or text the user gave, which `changes` quotes.
-
-// A name in a label: `user` when the user typed it (a record's title, a custom field's label, a list of their own).
 export interface LabelName {
   text: string;
   user: boolean;
 }
 
 export const named = (name: LabelName) => (name.user ? quote(name.text) : name.text);
-// A built-in list's title is the app's word; a list of the user's own is their text.
 export const listName = (definition: Pick<OptionListDefinition, "slug" | "title">): LabelName => ({ text: definition.title, user: !isBuiltInList(definition.slug) });
 
 const { changes } = copy;
 
 export const changeLabel = {
-  // An app word in a name (`LabelName` with `user: false`) is given in its title form, since a label starts with it.
   added: changes.added,
   edited: changes.edited,
   deleted: changes.deleted,
@@ -43,8 +38,6 @@ export const changeLabel = {
   optionsSaved,
 };
 
-// Names what a field's patch changed: its type or name, else the setting and its new value (a patch's other keys keep
-// their values). `userListTitle` gives a list of the user's own its title.
 function fieldPatched(current: CustomFieldDefinition<ListChoice>, next: CustomFieldDefinition<ListChoice>, userListTitle: (id: string) => string | undefined): string {
   if (next.kind !== current.kind) return changeLabel.isNow(next.label, customFieldKindLabels[next.kind]);
   if (next.label !== current.label) return changeLabel.renamed(current.label, next.label);
@@ -69,7 +62,6 @@ function settingValue(value: unknown, userListTitle: (id: string) => string | un
   return quote(userListTitle(value) ?? value);
 }
 
-// Names what a whole-list save did: what it deleted, or the one rename, color, extra, addition or reorder it made.
 function optionsSaved(definition: OptionListDefinition, before: readonly Option[], save: OptionListSave): string {
   if (save.deleted.length > 1) return changeLabel.deletedCount(save.deleted.length, definition.labels);
   const gone = save.deleted[0] && before.find((option) => option.id === save.deleted[0]);

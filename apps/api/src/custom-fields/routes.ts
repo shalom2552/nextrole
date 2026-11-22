@@ -37,7 +37,6 @@ const isLossList = (value: unknown): value is ExpectedLoss[] =>
   value.every((loss) => isRecord(loss) && typeof loss.id === "string" && typeof loss.value === "string");
 
 export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: UserListStore, journal: Journal) {
-  // A field name taken meanwhile, or the title of the new list it makes.
   const refusing = <T>(write: () => Promise<T>) =>
     refusingViolations(
       {
@@ -47,8 +46,6 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       write,
     );
 
-  // Beside the patch, the body carries the user's zone (a kind or settings change reads dates in it) and, on a PATCH,
-  // the losses the preview showed: absent means none.
   function splitBody(reply: FastifyReply, body: unknown) {
     const { timeZone = "UTC", lost = [], ...patch } = isRecord(body) ? body : {};
     if (!isTimeZone(timeZone)) {
@@ -69,7 +66,6 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
     return parseCustomFieldPatch(type, await store.list(db), current, patch);
   }
 
-  // A new list is made here, filled with `seed`; a picked user list is held so it is not deleted under the field.
   async function listRef(tx: JournalTx, list: ListChoice, seed: () => Promise<string[]>): Promise<OptionListRef> {
     if (!isNewList(list)) {
       if (isBuiltInList(list) || (await userLists.hold(tx, list))) return list;
@@ -80,7 +76,6 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       await userLists.options(created).seed(tx, await seed());
       return created.id;
     } catch (error) {
-      // The new list's refusal (its title taken, an empty Colors list) belongs to the list control.
       if (error instanceof Refusal && !error.errors) throw new Refusal(error.status, error.message, { list: error.message });
       throw error;
     }
@@ -123,8 +118,6 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       return refusing(async () => {
         const first = await parsePatch(db, loaded, patch);
         if (!first.ok) throw invalid(first);
-        // Parsed again against the row as locked: a change that landed since the first read must not be undone or
-        // converted from the wrong kind.
         const { list } = first.value as { list?: ListChoice };
         const userList = typeof list === "string" && !isBuiltInList(list) ? await userLists.get(db, list) : undefined;
         const written = await journal.record(changeLabel.fieldPatched(loaded, first.value, () => userList?.title), async (tx) => {
@@ -133,7 +126,6 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
           const parsed = await parsePatch(tx, current, patch);
           if (!parsed.ok) throw invalid(parsed);
           const value = parsed.value;
-          // Lock order: the field (above), then the list, its options, then the records convert rewrites.
           const next =
             value.kind === "list"
               ? { ...value, list: await listRef(tx, value.list, () => store.seedNames(tx, current, value, timeZone)) }
@@ -147,7 +139,6 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       });
     });
 
-    // The values a PATCH with this body would drop; nothing is written.
     app.post<{ Params: IdParams }>("/api/custom-fields/:id/preview", async (request, reply) => {
       const current = await findDefinition(request.params, reply);
       if (!current) return reply;

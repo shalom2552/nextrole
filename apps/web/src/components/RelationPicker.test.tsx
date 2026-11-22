@@ -203,7 +203,6 @@ test("a failed search says why and offers Retry, never Create; Retry searches ag
   const list = await open();
   search("Acme");
 
-  // A listbox holds only options, so the reason sits above it.
   expect(await screen.findByRole("alert")).toBeDefined();
   expect(within(list).queryByRole("alert")).toBeNull();
   expect(within(list).queryByRole("option", { name: copy.common.components.relationPicker.create(organizationType.labels.title.one, "Acme") })).toBeNull();

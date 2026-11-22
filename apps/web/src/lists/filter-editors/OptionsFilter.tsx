@@ -6,7 +6,6 @@ import { PickerSearch } from "../../components/picker/PickerSearch";
 import { matchesName, PickerCheckBox, PickerCommand, PickerEmpty, PickerItemName, PickerList, pickerItem } from "../../components/picker/PickerMenu";
 import { dropFilter, type FilterEditorProps, type FilterUi, filterFor, putFilter, searchPast } from "./filter-change";
 
-// Any of the checked options; each tap applies at once, and unchecking the last one removes the filter.
 function OptionsFilter({ field, filter, context, touch, onChange }: FilterEditorProps<"options">) {
   const [search, setSearch] = useState("");
   const options = field.options?.(context) ?? [];

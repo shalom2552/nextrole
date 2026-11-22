@@ -37,7 +37,6 @@ async function request<T>(method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", u
 
 const install = () => installStarterFields((testApp as TestApp).database.db);
 const unjournaled = (statement: ReturnType<typeof sql>) => withoutJournal((testApp as TestApp).database.db, (tx) => tx.execute(statement));
-// As if this database had never installed `type`'s starter fields, or only `key` among them.
 async function uninstall(type: EntitySlug, key?: string) {
   const which = key === undefined ? sql`` : sql` AND key = ${key}`;
   await unjournaled(sql`DELETE FROM installed_starter_fields WHERE entity_type = ${type}${which}`);
@@ -49,7 +48,6 @@ const fields = (type: EntitySlug) => request<CustomFieldDefinition[]>("GET", `/a
 const labels = async (type: EntitySlug) => (await fields(type)).map((field) => field.label);
 const declaredLabels = (type: EntitySlug) => starterFields[type].map((field) => field.label);
 
-// A field as the declaration states it: a list made with the field reads as its title and options.
 async function asDeclared(field: CustomFieldDefinition) {
   const { id: _id, entityType: _type, position: _position, filled: _filled, ...rest } = field as CustomFieldDefinition & { filled: number };
   if (rest.kind !== "list") return rest;

@@ -5,7 +5,6 @@ import { inputName, nativeInput } from "../../components/native-input";
 import { Comparison, type ComparisonInputProps } from "./Comparison";
 import { applyDraft, type ComparisonDraft, draftErrors, type FilterEditorProps, type FilterUi, notReadMessage, readDraft } from "./filter-change";
 
-// Short words, so all four fit side by side on a 360-wide phone.
 const opLabels: Record<NumberFilterOp, string> = { lt: copy.lists.filter.ops.lt, gt: copy.lists.filter.ops.gt, eq: copy.lists.filter.ops.eq, between: copy.lists.filter.ops.between };
 
 const ops = numberFilterOps.map((value) => ({ value, label: opLabels[value] }));
@@ -20,7 +19,6 @@ function draftOf(filter: FilterOf<"number"> | undefined): ComparisonDraft<Number
 
 const decimal = /^[-+]?(\d+\.?\d*|\.\d+)$/;
 
-// A comma reads as the decimal mark: many keyboards type one, and some phone keypads offer nothing else.
 function readNumber(text: string): number | null {
   const plain = text.trim().replace(",", ".");
   return decimal.test(plain) ? Number(plain) : null;
@@ -33,7 +31,6 @@ function filterOf(field: string, draft: ComparisonDraft<NumberFilterOp>): Filter
   return { field, type: "number", op: "between", ...value };
 }
 
-// A text box, not a number box: a number box reads "2,5" as 25, or as nothing where the keypad has only a comma.
 function NumberInput({ id, name, label, value, touch, invalid, describedBy, onChange, onLeave }: ComparisonInputProps) {
   return (
     <Input
@@ -56,7 +53,6 @@ function NumberInput({ id, name, label, value, touch, invalid, describedBy, onCh
         }
         if (event.key !== "Enter") return;
         onLeave();
-        // The value applies as it is typed, so Done only drops the phone's keyboard.
         if (touch) event.currentTarget.blur();
       }}
     />
@@ -85,7 +81,6 @@ function NumberFilter({ field, filter, touch, onChange }: FilterEditorProps<"num
   );
 }
 
-// Every digit given, where a table cell stops at three decimals: "under 0.0001" must not read "under 0".
 const numberText = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 20 });
 
 function condition(filter: FilterOf<"number">): string {

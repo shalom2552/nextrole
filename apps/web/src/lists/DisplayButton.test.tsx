@@ -56,7 +56,6 @@ function renderDisplay({ width = desktopWidth, initial = {}, disabled = false }:
   return { state: () => latest };
 }
 
-// jsdom keeps a closing vaul sheet mounted, as its slide-out animation never ends.
 async function finishClosing() {
   await waitFor(() => expect(document.querySelector("[role=dialog][data-state=closed]")).not.toBeNull());
   const sheet = document.querySelector("[role=dialog][data-state=closed]") as HTMLElement;
@@ -151,7 +150,6 @@ test("a disabled Display does not open and says nothing is set", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-// jsdom does not move focus on Tab; this moves it as a browser would, unless the key's own handlers took it.
 function pressTab(shift = false) {
   const from = document.activeElement as HTMLElement;
   if (!fireEvent.keyDown(from, { key: "Tab", shiftKey: shift })) return;

@@ -40,23 +40,19 @@ class OrderStale extends Refusal {
   }
 }
 
-// What a change would clear differs from what the client was shown.
 class LossesChanged extends Refusal {
   constructor(lost: number) {
     super(409, copy.server.fields.lossesChangedError(lost));
   }
 }
 
-// The preview's losses a PATCH carries; titles may change meanwhile, so only record and value count.
 export type ExpectedLoss = Pick<CustomFieldLoss, "id" | "value">;
 
 export interface CustomFieldStore {
   list: (db: JournalReader, entityType?: EntitySlug) => Promise<CustomFieldDefinition[]>;
   get: (db: JournalReader, id: string) => Promise<CustomFieldDefinition | undefined>;
-  // Holds the row until the transaction ends so changes to one field run one after another.
   lock: (tx: JournalTx, id: string) => Promise<CustomFieldDefinition | undefined>;
   withFilled: (db: JournalReader, definitions: readonly CustomFieldDefinition[]) => Promise<FilledField[]>;
-  // `listRef` makes or holds a list field's list; it runs after the type's create lock, in the lock order.
   create: <List extends ListChoice>(
     tx: JournalTx,
     entityType: EntitySlug,
@@ -76,7 +72,6 @@ export interface CustomFieldStore {
     next: CustomFieldDefinition<ListChoice> & { kind: "list" },
     timeZone: string,
   ) => Promise<string[]>;
-  // Throws LossesChanged unless it drops exactly `expected`.
   convert: (
     tx: JournalTx,
     current: CustomFieldDefinition,
@@ -103,7 +98,6 @@ function toRow(definition: CustomFieldDefinition<ListChoice>) {
   return { entityType, label, position, showInTable, kind, settings, userListId };
 }
 
-// `lock` holds the rows until the transaction ends, so a record write checks against fields nobody deletes meanwhile.
 export async function readDefinitions(
   db: JournalReader,
   entityType?: EntitySlug,
@@ -114,12 +108,10 @@ export async function readDefinitions(
     .from(table)
     .where(entityType ? eq(table.entityType, entityType) : undefined);
   if (!lock) return (await query.orderBy(asc(table.entityType), asc(table.position), asc(table.id))).map(toDefinition);
-  // Locked in id order, as every write locks several rows of one table, then put in the fields' order.
   const rows = await query.orderBy(asc(table.id)).for("share");
   return rows.toSorted((a, b) => compareKeys(a.entityType, b.entityType) || a.position - b.position || compareKeys(a.id, b.id)).map(toDefinition);
 }
 
-// Key by key: settings read back from jsonb come in a different key order than parsed ones.
 function sameSettings(a: CustomFieldDefinition, b: CustomFieldDefinition<ListChoice>): boolean {
   const left = toRow(a).settings;
   const right = toRow(b).settings;
@@ -154,7 +146,6 @@ export function createCustomFieldStore(
       .orderBy(asc(options.position), asc(options.name)) as Promise<ConvertOption[]>;
   }
 
-  // The ids a list or relation value may name, as text.
   function knownIds(field: CustomFieldDefinition): SQL | undefined {
     if (field.kind === "relation") {
       const { table: records } = registration(field.target);
@@ -219,7 +210,6 @@ export function createCustomFieldStore(
       return row && toDefinition(row);
     },
 
-    // One query per record type, counting every field of it at once.
     async withFilled(db, definitions) {
       const filled = new Map<string, number>();
       for (const entityType of new Set(definitions.map((definition) => definition.entityType))) {
@@ -235,7 +225,6 @@ export function createCustomFieldStore(
     },
 
     async create(tx, entityType, draft, listRef) {
-      // A row lock cannot cover a type with no fields yet, so creates for one type queue on a lock named after it.
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`custom_field_definitions:${entityType}`}))`);
       const resolved: CustomFieldDraft = draft.kind === "list" ? { ...draft, list: await listRef(draft.list) } : draft;
       const [last] = await tx.select({ position: max(table.position) }).from(table).where(eq(table.entityType, entityType));
@@ -265,7 +254,6 @@ export function createCustomFieldStore(
       const planned = await plan(tx, current, next, timeZone);
       const lost = planned.flatMap(({ id, lost }) => (lost === null ? [] : [{ id, value: lost }]));
       if (!sameLosses(lost, expected)) throw new LossesChanged(lost.length);
-      // In id order, the order every write locks several records in.
       for (const { id, stored, value } of planned.toSorted((a, b) => compareKeys(a.id, b.id))) {
         if (JSON.stringify(value) === JSON.stringify(stored)) continue;
         await tx.execute(sql`UPDATE ${target} SET custom = ${value === null ? without(current.id) : withValue(current.id, value)} WHERE id = ${id}`);

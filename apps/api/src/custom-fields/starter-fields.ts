@@ -23,8 +23,6 @@ import { userLists } from "../option-lists/user-tables.js";
 import { readDefinitions } from "./store.js";
 import { installedStarterFields } from "./table.js";
 
-// Runs on a fresh database only, so a default the user deleted never comes back. Colors go first: the others pick
-// theirs by name.
 async function installStarterOptions(tx: JournalTx) {
   const isEmpty = async (table: OptionTable) => (await tx.select({ id: table.id }).from(table).limit(1)).length === 0;
   if (await isEmpty(palette)) {
@@ -36,15 +34,10 @@ async function installStarterOptions(tx: JournalTx) {
     const { table } = apiOptionListParts[slug];
     const options: readonly StarterOption[] = starterOptions[slug];
     if (options.length === 0 || !(await isEmpty(table))) continue;
-    // A list's columns depend on its extras, so Drizzle cannot type these values.
     await tx.insert(table).values(options.map(({ name, color, extras }, position) => ({ name, position, color: colors.get(color), ...extras })) as never);
   }
 }
 
-// Runs on every start, after migrations, and on a fresh database first fills the built-in lists. A system write: the user
-// never made it, so it is no undo step. A field whose name the type already has counts as installed, so a database that
-// made its own copy gets no second one. A refusal the user can fix in the app (an empty Colors list) installs nothing
-// and is returned, so the api still starts and the next start tries again.
 export async function installStarterFields(db: JournalDb): Promise<Refusal | null> {
   const { customFields, userLists: lists } = createFieldStores({ tables: journaledTables, entities: entityRegistrations, links: linkRegistrations });
 
@@ -62,7 +55,6 @@ export async function installStarterFields(db: JournalDb): Promise<Refusal | nul
 
   try {
     await withoutJournal(db, async (tx) => {
-      // Two processes starting at once would both read nothing installed, and the second would then fail on a label.
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('installed_starter_fields'))`);
       const installed = await tx.select().from(installedStarterFields);
       if (installed.length === 0) await installStarterOptions(tx);

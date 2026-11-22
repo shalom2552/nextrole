@@ -3,7 +3,6 @@ import { render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { applyCachedMotion, MotionSync, motionReduced } from "./motion";
 
-// The system's reduce motion preference, which a test flips as the OS would.
 function fakeSystemMotion(reduces: boolean) {
   const listeners = new Set<() => void>();
   const media = {

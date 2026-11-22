@@ -31,8 +31,6 @@ function listRefsOf(type: ResolvedEntityType): OptionListRef[] {
   return [...new Set(refs)];
 }
 
-// The search cache is keyed by the context, so it stays one object until an option list's data changes. `useQueries`
-// gives a new array every render, which `useMemo` cannot take as one dependency.
 function useListContext(refs: readonly OptionListRef[], lists: readonly (readonly Option[] | undefined)[]): ListContext {
   const build = () => {
     const byRef = new Map(refs.map((ref, index) => [ref, lists[index] ?? noOptions]));
@@ -45,7 +43,6 @@ function useListContext(refs: readonly OptionListRef[], lists: readonly (readonl
   return next.context;
 }
 
-// A list's fields, known once the custom field definitions are in, before its records and option lists.
 export type ListShape = Pick<ListData, "type" | "fields">;
 
 export function useListData(builtIn: EntityType): LoadingQuery<ListData> & { shape: ListShape | undefined } {
@@ -62,7 +59,6 @@ export function useListData(builtIn: EntityType): LoadingQuery<ListData> & { sha
     lists.map((list) => list.data),
   );
   const fields = useMemo(() => listFieldsOf(type), [type]);
-  // Option lists named by custom fields are known only once the definitions are in, so those gate the lists' result.
   const loaded = allLoaded<unknown>([records, definitions, ...lists]);
   const ready = loaded.data !== undefined;
   const data = useMemo(

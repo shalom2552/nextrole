@@ -4,7 +4,6 @@ import type { SettingBase } from "./base.js";
 export interface SelectOption<Value extends string = string> {
   value: Value;
   label: string;
-  // Help that holds only while this option is chosen; it replaces the setting's own description then.
   description?: string;
 }
 

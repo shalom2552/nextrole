@@ -21,41 +21,30 @@ export interface ViewTabsParts {
 
 const allKey = "";
 const keyOf = (id: string | null) => id ?? allKey;
-// Names the view and that the save failed, then why.
 function saveFailed(error: unknown, name: string | null) {
   const failed = name === null ? copy.lists.views.saveError : copy.lists.views.saveNamedError(name);
   showErrorToast(error, failed);
 }
 
-// The tabs and the Save and Reset buttons are two parts of the toolbar, in other rows on a phone, but share their state:
-// a view made by Save as view or `+` has its menu opened from its tab, and Save and Reset hand focus back to the current
-// tab. So one hook makes both. The current tab opens its menu when pressed again (rename, save as new, delete) and
-// carries a dot while the list differs from its view. A rename rejects with the api's refusal, shown at the name; a
-// delete's failure is toasted by the delete itself.
 export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
   const { views, current, dirty, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete } = handle;
   const saved = views.data;
   const failure = loadFailure(views);
-  // A view not among those loaded reads as All; while they load, the list is waiting for it, so no tab is current.
   const selected = saved === undefined || saved.some((view) => view.id === current) ? current : null;
   const tabs: readonly { id: string | null; name: string }[] = [{ id: null, name: copy.lists.views.all }, ...(saved ?? [])];
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  // A view just made, whose menu opens with its placeholder name to replace once its tab is current.
   const [toName, setToName] = useState<string | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
-  // The tab Tab lands on in the row, moved by the arrow keys; the current one until then.
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [seenSelected, setSeenSelected] = useState(selected);
   if (seenSelected !== selected) {
     setSeenSelected(selected);
     setFocusKey(null);
-    // A menu asked for stays asked only for the view it was asked for (a new view being named may become current after).
     if (menuFor !== selected) setMenuFor(null);
     if (toName !== selected) setToName(null);
   }
   const rovingKey = focusKey !== null && tabs.some((tab) => keyOf(tab.id) === focusKey) ? focusKey : keyOf(selected);
   const [busy, setBusy] = useState(false);
-  // On a phone Reset leads the status line, so its text sits on the page's edge, and the two are the line's small size.
   const phone = useBelow("md");
   const actionSize = phone ? "sm" : "default";
   const trackBox = useRef<HTMLDivElement>(null);
@@ -66,9 +55,6 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
 
   const tabFor = (id: string | null) => scroller.current?.querySelector<HTMLElement>(`[data-view-tab="${CSS.escape(keyOf(id))}"]`) ?? null;
 
-  // The current tab is scrolled into the track's view, so it can always be found; only the track scrolls, never the
-  // page. Run when the current tab changes, arrives with the views or is renamed, and when the track narrows; never on
-  // other renders, which would undo the user's scroll.
   const selectedKey = keyOf(selected);
   const selectedName = tabs.find((tab) => keyOf(tab.id) === selectedKey)?.name;
   useLayoutEffect(() => {
@@ -77,7 +63,6 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
     if (!box || !tab) return;
     function reveal() {
       if (!box || !tab) return;
-      // Clear of the edge's fade, which the track's scroll padding holds room for.
       const fade = Number.parseFloat(getComputedStyle(box).scrollPaddingInlineStart) || 0;
       const start = tab.offsetLeft - fade;
       const end = tab.offsetLeft + tab.offsetWidth + fade;
@@ -94,14 +79,11 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
     return () => observer.disconnect();
   }, [selectedKey, selectedName]);
 
-  // Save and Reset leave as the list matches its view again; focus that was on them goes to the current tab.
   function refocus(id: string | null) {
     const active = document.activeElement;
     if (active === document.body || active === null || actionsBox.current?.contains(active)) tabFor(id)?.focus();
   }
 
-  // The new view's tab takes focus before its menu opens, so the menu hands focus back to it on close: Save as view or
-  // `+`, which opened it, may be gone as the list matches the new view.
   useLayoutEffect(() => {
     if (toName === null || toName !== selected) return;
     scroller.current?.querySelector<HTMLElement>(`[data-view-tab="${CSS.escape(toName)}"]`)?.focus({ preventScroll: true });
@@ -136,12 +118,10 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
     } catch {
       return false;
     }
-    // The list goes to All, and the deleted tab took focus with it.
     tabFor(null)?.focus();
     return true;
   }
 
-  // Pending, Save and `+` stay focusable (`aria-disabled`, not `disabled`), so focus is not dropped while they wait.
   async function save() {
     if (busy) return;
     setBusy(true);
@@ -169,7 +149,6 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
     onSwitch(id);
   }
 
-  // Arrows move between tabs and Enter or Space chooses one, so stepping past a tab does not load its view.
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const all = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=tab]")];
     const at = document.activeElement instanceof HTMLElement ? all.indexOf(document.activeElement) : -1;
@@ -183,9 +162,7 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
   }
 
   const track = (
-    // `+` sits outside the part that scrolls, so it is always in reach.
     <div ref={trackBox} data-slot="view-tabs" className={cn(segmentedTrack, "min-w-0 items-center")}>
-      {/* Only the tabs scroll; a wheel over the track's padding or `+` scrolls them too. */}
       <SegmentedScroller ref={scroller} over={trackBox}>
         <div role="tablist" aria-label={copy.lists.views.tabs} onKeyDown={onKeyDown} className="flex items-center gap-segment">
           {tabs.map((tab) => {
@@ -203,7 +180,6 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
                 aria-selected={on}
                 tabIndex={key === rovingKey ? 0 : -1}
                 aria-describedby={[on && dirty && changedId, menu && optionsId].filter(Boolean).join(" ") || undefined}
-                // Only the current saved view's tab opens a menu; the others would carry the popover's attributes too.
                 aria-haspopup={menu ? "dialog" : undefined}
                 aria-expanded={menu ? open : undefined}
                 {...(menu ? {} : { "aria-controls": undefined })}
@@ -216,7 +192,6 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
                   on && segmentedCurrent,
                 )}
               >
-                {/* The current tab's heavier name takes no more room than the light one: both are laid over each other. */}
                 <span className="grid min-w-0">
                   <span aria-hidden className="invisible col-start-1 row-start-1 truncate text-view-tab-current">
                     {tab.name}
@@ -277,7 +252,6 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
       </div>
     ),
     actions: dirty ? (
-      // On All the list cannot be saved over, so Save makes a new view.
       <div ref={actionsBox} className="flex shrink-0 items-center gap-buttons">
         <Button variant="ghost" size={actionSize} aria-label={copy.lists.views.resetChanges} data-edge={phone ? "start" : undefined} onClick={reset}>
           {copy.lists.views.reset}
@@ -299,7 +273,6 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
   };
 }
 
-// A name cut off at the tab's width shows in full on hover.
 function showCutName(event: PointerEvent<HTMLButtonElement>) {
   const name = event.currentTarget.querySelector<HTMLElement>("[data-tab-name]");
   event.currentTarget.title = name && name.scrollWidth > name.clientWidth ? (name.textContent ?? "") : "";

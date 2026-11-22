@@ -13,16 +13,11 @@ interface SegmentedControlProps<V extends string> {
   className?: string;
 }
 
-// The design's segmented look, shared with `SegmentedNav` and a list's view tabs: a tinted track, and choices as wide
-// as their text whose chosen one is raised (here by the thumb, there by the current choice's own fill).
 export const segmentedTrack = "inline-flex max-w-full gap-segment rounded-control border bg-panel-tint p-segment";
 export const segmentedChoice =
   "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground max-md:min-w-button-hit";
 export const segmentedCurrent = "bg-segment-thumb text-foreground";
 
-// The thumb sits in the chosen choice, so CSS keeps it on that choice whatever the layout does (a font loading, a
-// narrower row, a step across a size edge) with nothing to measure. Only a new value slides it: it starts over the last
-// choice and the CSS transition carries it home.
 export function SegmentedControl<V extends string>({ id, label, options, value, onChange, invalid, describedBy, className }: SegmentedControlProps<V>) {
   const root = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
@@ -40,7 +35,6 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
     moving.style.transition = "none";
     moving.style.left = `${was.offsetLeft - now.offsetLeft}px`;
     moving.style.right = `${now.offsetLeft + now.offsetWidth - was.offsetLeft - was.offsetWidth}px`;
-    // Reading layout here makes the browser take that start before the transition is let back on.
     moving.getBoundingClientRect();
     moving.style.transition = "";
     moving.style.left = "";
@@ -68,8 +62,6 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
           className={cn(segmentedChoice, "data-[state=checked]:text-foreground")}
         >
           {index === chosen && (
-            // Behind every label, the one it slides past too. A transparent border, so the chosen one still shows where
-            // forced colors drop the fill.
             <span
               ref={thumb}
               aria-hidden

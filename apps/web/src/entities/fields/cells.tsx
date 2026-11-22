@@ -46,7 +46,6 @@ export function DateCell({ field, value }: FieldCellProps<"date">) {
 }
 
 export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {
-  // Centered on the line box: on the text's baseline the glyph would sit high in a table row.
   return value === true ? (
     <span className="flex h-full items-center">
       <CheckIcon role="img" className="size-icon" aria-label={field.label} />
@@ -63,7 +62,6 @@ function UrlLink({ url }: { url: string }) {
   );
 }
 
-// A stacked row opens its record, so its address is text, not a second link.
 export function UrlCell({ value, plain }: FieldCellProps<"url">) {
   const stored = text(value);
   if (!stored) return null;
@@ -87,7 +85,6 @@ export interface OptionSource {
   hexOf: (color: string) => string | undefined;
 }
 
-// A list hands its cells their option lists: a query per cell meant thousands of observers on a long list.
 export const OptionSources = createContext<((list: OptionListRef) => OptionSource) | null>(null);
 
 function useOwnOptionSource(list: OptionListRef): OptionSource {
@@ -99,8 +96,6 @@ function OwnOptionCell(props: FieldCellProps<"singleOption" | "multiOption">) {
   return <OptionValue {...props} source={useOwnOptionSource(props.field.list)} />;
 }
 
-// A color shows as a dot before the name, as the design draws a Stage, so a list with its color off is plain text. A set value whose list is not in shows
-// that it is loading or failed, never an empty cell, as the record page's picker does.
 export function OptionCell(props: FieldCellProps<"singleOption" | "multiOption">) {
   const sourceOf = useContext(OptionSources);
   return sourceOf ? <OptionValue {...props} source={sourceOf(props.field.list)} /> : <OwnOptionCell {...props} />;
@@ -128,8 +123,6 @@ export function RelationCell({ value, related, plain }: FieldCellProps<"relation
   return <NameLine records={records} />;
 }
 
-// Record names as plain text, as option names are: as many as fit, then "+N" naming the rest on hover and to a screen
-// reader. The comma after the last name shown is hidden in `index.css`.
 function NameLine({ records }: { records: readonly RelatedRecord[] }) {
   return (
     <div data-slot="name-line" className="h-full">

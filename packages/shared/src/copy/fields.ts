@@ -4,7 +4,6 @@ import { type Noun, terms } from "./terms.js";
 
 const { field, record, option, value, list } = terms;
 
-// The words of a field's settings, which the field sheet, its errors and the change labels share.
 const settings = {
   label: common.name,
   kind: terms.fieldType.title.one,
@@ -33,14 +32,12 @@ export const fields = {
     richText: "Rich Text",
   },
   settings,
-  // What a field sheet row says under its label, for the settings whose label does not say what they do.
   settingDescriptions: {
     showInTable: "Shows as a column unless a view hides it.",
     several: `Each ${record.sentence.one} can have more than one.`,
     min: "The lowest number allowed. Leave empty for no limit.",
     max: "The highest number allowed. Leave empty for no limit.",
   },
-  // "List: Work Modes", "Relation: Organizations".
   kindWith: (kind: string, detail: string) => `${kind}: ${detail}`,
   yes: "Yes",
 
@@ -85,7 +82,6 @@ export const fields = {
 
   salary: {
     amountAndPeriod: (label: string) => `${label} must be an amount and a period.`,
-    // `words` are the period names in running text, joined with "or".
     period: (label: string, words: string) => `${label} must be ${words}.`,
   },
 
@@ -103,7 +99,6 @@ export const fields = {
   convert: {
     saveLabel: common.save,
     changeTypeLabel: `Change ${terms.fieldType.title.one}`,
-    // The count is in the view's body.
     changeAndClear: "Change",
     newType: `New ${terms.fieldType.title.one}`,
     checking: "Checking…",
@@ -112,20 +107,16 @@ export const fields = {
     nothingLost: `No ${value.sentence.many} will be lost.`,
     clearedTitle: (cleared: number) => `${count(cleared, value.sentence)} will be cleared.`,
     clearedLabel: `${value.title.many} to Clear`,
-    // `label` is the field's, as the view's title names it.
     saveError: (label: string) => `Couldn’t change ${quote(label)}.`,
   },
 
   sheet: {
-    // A field's label is the user's text.
     changeTitle: (label: string) => `Change ${quote(label)}`,
-    // How many records have a value in the field: "4 filled".
     filled: (n: number) => `${n} filled`,
     deleteButton: `${common.delete} ${field.title.one}`,
     fallbackTitle: field.title.one,
     builtInLabel: terms.builtIn.title,
     builtInField: `${terms.builtIn.title} ${field.title.one}`,
-    // A custom field's sheet: `type` is the record type it belongs to.
     description: (type: Noun) => `Changes apply to every ${type.sentence.one}.`,
     builtInDescription: `${article(terms.builtIn.sentence, { start: true })} ${terms.builtIn.sentence} ${field.sentence.one} can’t be changed or deleted.`,
     gone: `This ${field.sentence.one} was deleted.`,

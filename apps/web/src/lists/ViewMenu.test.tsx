@@ -107,7 +107,6 @@ test("a name still typed when the menu is dismissed from outside is saved", asyn
   const props = actions();
   const name = nameBox(await openMenu(renderMenu(props)));
   fireEvent.change(name, { target: { value: "Berlin" } });
-  // Radix starts listening for a press outside a moment after it opens, and dismisses on the click that ends it.
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
   fireEvent.pointerDown(document.body, { button: 0 });
   fireEvent.click(document.body);

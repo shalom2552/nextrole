@@ -5,8 +5,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Inside a `data-row` element at rest: not pointed at (on devices that hover) and holding no focus. On a touch screen a
-   tap focuses the row, which shows what this hides. */
 @custom-variant row-rest {
     @media (hover: hover) {
         [data-row]:not(:hover, :focus-within) & {
@@ -20,8 +18,6 @@
     }
 }
 
-/* Inside a `data-row` element that is neither hovered nor holds focus. Only on devices that hover: touch screens have
-   no hover to reveal what it hides. After `row-rest`, so on an element with both it wins where it applies. */
 @custom-variant row-idle {
     @media (hover: hover) {
         [data-row]:not(:hover, :focus-within) & {
@@ -30,34 +26,25 @@
     }
 }
 
-/* A row action hidden until its row is pointed at or focused (`row-idle:unseen`). Unseen, it takes no pointer, so a
-   tap on its empty spot does nothing (a touchscreen laptop reports hover, and a tap there would otherwise act); it
-   stays focusable and named, and focus shows it. */
 @utility unseen {
     opacity: 0;
     pointer-events: none;
 }
 
-/* Type roles, spacing steps and look-defining sizes. Every type, spacing, radius and opacity name here is listed in
-   `src/lib/utils.ts` too, so the class merger lets it replace a piece's own classes. */
 @theme static {
-    /* The type scale: each role below points at one step. */
     --text-step-1: 0.6875rem;
     --text-step-2: 0.75rem;
     --text-step-3: 0.8125rem;
     --text-step-4: 0.9375rem;
     --text-step-5: 1.125rem;
     --text-step-6: 1.375rem;
-    /* Phones: 16px body keeps inputs from zooming, and titles sit above it so they outrank values. */
     --text-step-phone-label: 0.875rem;
     --text-step-phone-body: 1rem;
     --text-step-phone-title: 1.0625rem;
-    /* A record's name: the design's phone header keeps it near body size, so a usual name fits one line beside the tile. */
     --text-step-phone-record: 1.25rem;
     --text-page-title: var(--text-step-4);
     --text-page-title--line-height: 1.25rem;
     --text-page-title--font-weight: 600;
-    /* A record's name at the top of its page. */
     --text-record-title: var(--text-step-6);
     --text-record-title--line-height: 1.45;
     --text-record-title--font-weight: 600;
@@ -66,7 +53,6 @@
     --text-section-title--line-height: 1.45;
     --text-section-title--font-weight: 600;
     --text-section-title--letter-spacing: -0.01em;
-    /* A setting's name in its row on Settings. */
     --text-setting-title: var(--text-step-3);
     --text-setting-title--line-height: 1.45;
     --text-setting-title--font-weight: 500;
@@ -76,45 +62,36 @@
     --text-group-title: var(--text-step-4);
     --text-group-title--line-height: 1.45;
     --text-group-title--font-weight: 600;
-    /* Field labels, column headers and nav group labels. */
     --text-field-label: var(--text-step-2);
     --text-field-label--line-height: 1rem;
     --text-field-label--font-weight: 500;
     --text-body: var(--text-step-3);
     --text-body--line-height: 1.25rem;
     --text-body--font-weight: 400;
-    /* A row's own name: a table's first column, a stacked row's title. */
     --text-row-title: var(--text-step-3);
     --text-row-title--line-height: 1.25rem;
     --text-row-title--font-weight: 500;
-    /* A row's second line, under its title. */
     --text-caption: var(--text-step-2);
     --text-caption--line-height: 1rem;
     --text-caption--font-weight: 400;
-    /* Nav entries: the sidebar and a page's own nav. */
     --text-nav: var(--text-step-3);
     --text-nav--line-height: 1.25rem;
     --text-nav--font-weight: 500;
-    /* A page bar's breadcrumb parent: a nav entry's size, a step larger on a phone, beside the larger title there. */
     --text-crumb: var(--text-step-3);
     --text-crumb--line-height: 1.25rem;
     --text-crumb--font-weight: 500;
-    /* Option badges and the "+N" after them. */
     --text-chip: var(--text-step-1);
     --text-chip--line-height: 1rem;
     --text-chip--font-weight: 500;
-    /* The phone's tab bar labels and the entries in its More sheet. */
     --text-tab: var(--text-step-1);
     --text-tab--line-height: 0.875rem;
     --text-tab--font-weight: 500;
     --text-more-item: var(--text-step-2);
     --text-more-item--line-height: 1rem;
     --text-more-item--font-weight: 500;
-    /* A toast's message and its Undo button. */
     --text-toast: var(--text-step-2);
     --text-toast--line-height: 1.25rem;
     --text-toast--font-weight: 400;
-    /* Rich-text headings, by level; levels 3 to 6 share the last. */
     --text-rich-heading-1: var(--text-step-5);
     --text-rich-heading-1--line-height: 1.5rem;
     --text-rich-heading-1--font-weight: 600;
@@ -124,7 +101,6 @@
     --text-rich-heading-3: var(--text-step-3);
     --text-rich-heading-3--line-height: 1.25rem;
     --text-rich-heading-3--font-weight: 600;
-    /* A menu's note in place of rows ("No matches"). */
     --text-menu-note: var(--text-step-2);
     --text-menu-note--line-height: 1.125rem;
     --text-menu-note--font-weight: 400;
@@ -137,92 +113,57 @@
     --text-button: var(--text-step-2);
     --text-button--line-height: 1rem;
     --text-button--font-weight: 500;
-    /* A count beside a list or a group of its rows ("32 organizations"). */
     --text-count: var(--text-step-2);
     --text-count--line-height: 1rem;
     --text-count--font-weight: 500;
-    /* What a filter chip keeps ("Recruiter" in "Kind: Recruiter"), bold in the chip's text as the design draws it. */
     --text-filter-value: var(--text-button);
     --text-filter-value--line-height: var(--text-button--line-height);
     --text-filter-value--font-weight: 600;
-    /* A group's name in the band over its rows in a list. */
     --text-group: var(--text-step-3);
     --text-group--line-height: 1rem;
     --text-group--font-weight: 600;
-    /* A list's view tab, the size of the buttons in its row as in the design, and the current one, heavier as the
-       design marks it. Their line leaves room for descenders, which a cut-off name would clip. */
     --text-view-tab: var(--text-step-2);
     --text-view-tab--line-height: 1.25rem;
     --text-view-tab--font-weight: 500;
     --text-view-tab-current: var(--text-step-2);
     --text-view-tab-current--line-height: 1.25rem;
     --text-view-tab-current--font-weight: 600;
-    /* A key named as a hint ("/" in the list's search). */
     --text-key: var(--text-step-1);
     --text-key--line-height: 1rem;
     --text-key--font-weight: 500;
-    /* Inline code, a little smaller than the text around it. */
     --text-rich-code: 0.9em;
 
-    /* The page's edge: the page bar's content and the first and last column of every page kind start and end on it.
-       Narrower on a phone (see `:root` below). */
     --spacing-edge: 1.5rem;
     --spacing-sections: 2rem;
     --spacing-cards: 1.5rem;
     --spacing-card: 0.875rem;
     --spacing-fields: 1rem;
-    /* A field's label to its value or control, in a record's view and form alike. */
     --spacing-label: 0.375rem;
     --spacing-rows: 0.25rem;
-    /* Controls side by side in an action row (`ActionRow`: a page bar, a toolbar, a header, a dialog's footer). */
     --spacing-buttons: 0.5rem;
-    /* Badges or chips side by side. */
     --spacing-chips: 0.25rem;
-    /* An icon and its label inside a control (a nav entry, a picker row). */
     --spacing-icon-label: 0.5rem;
-    /* An Option list row (`OptionListRows`): the gap between its columns, its least height, and its own padding above
-       and below, and at its ends (rows run edge to edge, ruled apart). */
     --spacing-option-columns: 0.625rem;
-    /* A setting's row (label left, control right): the gap between its name and its control, its least height (taller
-       on a phone), and the room above and below its name and help: what centers a control in the least height, so a row
-       with a box is no taller than one without. */
     --spacing-setting-columns: 0.625rem;
     --spacing-setting-row: 3rem;
     --spacing-setting-row-y: calc((var(--spacing-setting-row) - var(--spacing-control) - var(--spacing-hairline)) / 2);
-    /* A setting's name keeps at least this beside a control that may not fit beside it, or the control goes under it. */
     --spacing-setting-label: 8rem;
     --spacing-option-row: 2.625rem;
     --spacing-option-row-y: 0.25rem;
-    /* Set in so an icon button at a row's end (move, delete) draws its icon on the card's text edge, where a setting's
-       name and a link row's text start. */
     --spacing-option-row-x: calc(var(--spacing-card) - (var(--spacing-option-handle) - var(--spacing-icon)) / 2);
-    /* A card's text edge from its outer edge: its padding and its border. A group's title above the card and every row
-       in it start here. */
     --spacing-card-text: calc(var(--spacing-card) + var(--spacing-hairline));
 
-    /* The hairline border of cards, inputs and panels: what an offset that cancels a border is made of. */
     --spacing-hairline: 1px;
     --spacing-bar: 3rem;
-    /* The page bar's full height with the top safe-area inset it pads: what sticks under it starts here. */
     --spacing-bar-clear: calc(var(--spacing-bar) + var(--spacing-safe-top));
-    /* A config page's nav rail (`PageNav` beside the panel): width, padding and the gap between items. Its items are the
-       sidebar's (`nav-item`). The rail sits beside the panel once the sections' area (`@container/config`, the main
-       panel less a docked sheet) is `rail-beside` wide, else it is a bar above it: so at 1440 with a sheet docked the
-       rail stays, and a narrower window moves it above rather than squeeze the panel. Its side padding sets an item's icon (or, as tabs, its first label) on the
-       page's edge, under the page bar's back arrow. */
     --container-rail-beside: 50rem;
     --spacing-rail: 13.125rem;
     --spacing-rail-x: calc(var(--spacing-edge) - var(--spacing-nav-item-x));
-    /* Its first item level with the panel's top. */
     --spacing-rail-y: var(--spacing-panel-margin);
     --spacing-rail-gap: 0.125rem;
-    /* The sidebar: open and collapsed to its icon rail (always so between `md` and `lg`), its side padding and header
-       height; a nav group's padding above and below and its label's height; a nav entry's height, side padding (the
-       same open or collapsed, so the icons hold still) and icon-to-label gap. A page nav's items share them. */
     --spacing-sidebar: 14rem;
     --spacing-sidebar-icon: 3.5rem;
     --spacing-sidebar-x: 0.625rem;
-    /* As tall as the inset above the content panel and its page bar, so the app's name lines up with a page's title. */
     --spacing-sidebar-header: calc(var(--spacing-inset) + var(--spacing-bar));
     --spacing-nav-group-top: 0.375rem;
     --spacing-nav-group-bottom: 0.625rem;
@@ -230,91 +171,54 @@
     --spacing-nav-item: 1.875rem;
     --spacing-nav-item-x: 0.625rem;
     --spacing-nav-gap: 0.625rem;
-    /* The app's mark beside its name in the sidebar, its glyph, and its inset, which centers it over the nav icons. */
     --spacing-brand: 1.375rem;
     --spacing-brand-icon: 0.8125rem;
     --spacing-brand-x: 0.375rem;
     --spacing-inset: 0.5rem;
     --radius-inset: 0.75rem;
-    /* Page widths by layout: one column (a config page's cards, a message), a collection's widest. */
     --spacing-column: 48rem;
     --spacing-collection: 96rem;
-    /* The raised panel a config page's sections sit in: corner, margin to the main panel's edges, inner padding and
-       its content's greatest width. Below `md` there is no panel: its sections sit on the page (`Page.tsx`). */
     --radius-panel: 0.625rem;
-    /* A segmented row of sibling views (`SegmentedNav`) or choices (`SegmentedControl`): its inner padding and the gap
-       between segments; a choice's height, so the track around it is a control's, and side padding. */
     --spacing-segment: 0.125rem;
     --spacing-segment-choice: calc(var(--spacing-control) - 2 * var(--spacing-segment) - 2 * var(--spacing-hairline));
     --spacing-segment-x: 0.5rem;
-    /* On the page's edge, and as far below the bar as a record's first content. */
     --spacing-panel-margin: var(--spacing-edge);
     --spacing-panel-x: 2rem;
     --spacing-panel-y: 1.5rem;
     --spacing-panel: 47.5rem;
-    /* A config page's side panel (`ResponsiveDialog` `side`), docked on the main panel's right edge from `xl`: its width.
-       It runs from the bar to the main panel's bottom. */
     --spacing-side-panel: 24rem;
-    /* A record list: header row and body rows (`DataTable`), a cell's side padding, and a sorted header's arrow and
-       its gap to the label. */
     --spacing-table-head: 2.125rem;
-    /* The line under the header row. A drawn line, not a border: a collapsed border stays behind when the sticky header
-       row moves. */
     --shadow-table-head: inset 0 -1px 0 var(--border);
-    /* The pinned title column's right edge while the table is scrolled sideways, drawn for the same reason. */
     --shadow-pin-edge: inset -1px 0 0 var(--border);
     --spacing-table-row: 2.5rem;
     --spacing-cell-x: 0.75rem;
-    /* A table row's box to its name: the box's tap area clear of the name's link. */
     --spacing-select-gap: 1.5rem;
     --spacing-sort-arrow: 0.75rem;
     --spacing-sort-gap: 0.25rem;
-    /* A group's band over its rows: the gap between its parts, and its option's color dot. The band is as tall as the
-       header row. */
     --spacing-group-gap: 0.5rem;
     --spacing-group-dot: 0.5rem;
-    /* A list's toolbar (`ListToolbar`): its padding above and below (the table's toolbar slot adds none), and the
-       search box's width from `md` (it fills its row below), and the gap between its rows (tighter on a phone). A key
-       hint's side padding and corner. */
     --spacing-list-toolbar-y: 0.75rem;
     --spacing-list-toolbar-rows: 0.625rem;
     --spacing-list-search: 15rem;
-    /* The side padding of the Display sheet and every picker sheet: their rows' text lines up with the sheet's title.
-       What is not a row (a label, a box, the search) pads `picker-item-x` more, so it shares the rows' text edge. */
     --spacing-display-x: calc(var(--spacing-dialog-x) - var(--spacing-picker-item-x));
     --spacing-key-x: 0.3125rem;
     --radius-key: 0.25rem;
-    /* The Filter menu's popover, wide enough for a number's four conditions and a date box beside "From"; a filter
-       chip's widest, past which its text is cut. */
     --spacing-filter-menu: 17.5rem;
     --spacing-filter-chip: 16rem;
-    /* How far a sideways scrolling row (phone filter chips, view tabs) fades out at an edge with more past it. */
     --spacing-scroll-fade: 1.5rem;
-    /* The dot on the Display button while something in it is set: its size and its inset from the corner. */
     --spacing-cue: 0.375rem;
     --spacing-cue-inset: 0.125rem;
-    /* A list's view tabs (`ViewTabs`): a tab's widest, past which its name is cut; the view menu's popover. */
     --spacing-view-tab: 12rem;
     --spacing-view-menu: 16.25rem;
-    /* A stacked list row (below `md`): its padding and the gap between its lines and columns. */
     --spacing-stacked-y: 0.625rem;
     --spacing-stacked-gap: 0.75rem;
-    /* The widest a stacked row's right-hand value (a Stage) keeps when the name beside it is long. */
     --spacing-stacked-fact: 12rem;
-    /* A one-line cell or row line. */
     --spacing-line: 1.5rem;
-    /* A line of a stacked row, tighter than a table cell so a phone shows more rows, yet tall enough for 16px text. */
     --spacing-stacked-line: 1.25rem;
-    /* An empty or error message in place of rows. */
     --spacing-message-y: 2.5rem;
-    /* The icon above an empty, error or not-found message. */
     --spacing-empty-icon: 1.5rem;
-    /* A titled card's header row, and its count's gap after the title. */
     --spacing-card-header: 2.625rem;
     --spacing-card-hint: 0.5rem;
-    /* A record's page (`Page` `record`): its main column, as wide as the room up to `record-main`, and its panel, beside
-       it once the main panel is `record-panel-beside` wide, else below it: the panel's width, and beside the main
-       column its own inset at the sides, top and bottom. */
     --container-record-panel-beside: 48rem;
     --container-record-panel-wide: 65rem;
     --container-record-panel-wider: 100rem;
@@ -323,11 +227,6 @@
     --spacing-record-panel-x: 1.125rem;
     --spacing-record-panel-y: 1.25rem;
     --spacing-record-panel-bottom: 1.75rem;
-    /* A record's main column (`RecordLayout`): its padding at the top and bottom (tighter on phones; its sides are the
-       page's edge) and the gap between facts' text, the two boxes that reach into it plus `buttons` of clear space, so
-       a hovered or focused fact never seems to touch its neighbor (the user found them "kinda overlapping" at 3px); a
-       wrapped line keeps that clear space under the boxes too (the name to the facts is a title to its content, `label`). A typed fact
-       is as wide as its value, but never narrower than `fact-min`, and pads its text by `fact-x` inside its box. */
     --spacing-record-y: 1.5rem;
     --spacing-record-bottom: 2rem;
     --spacing-record-phone-y: 1rem;
@@ -336,9 +235,6 @@
     --spacing-fact-row-gap: var(--spacing-buttons);
     --spacing-fact-min: 2rem;
     --spacing-fact-x: 0.375rem;
-    /* A card's corner. A record's fields (`RecordProperties`): the least width of a column of properties and the gap
-       between columns; a property's label column and its gap to the value, the least height of a row, and the room above
-       and below a label, so one that wraps to two lines grows its row instead of filling it edge to edge. */
     --radius-card: 0.625rem;
     --spacing-property-min: 17.5rem;
     --spacing-property-columns: 1.5rem;
@@ -346,68 +242,43 @@
     --spacing-property-gap: 0.5rem;
     --spacing-property: 2rem;
     --spacing-property-label-y: 0.375rem;
-    /* A record's name line (its box's two borders included); the type's tile beside it at the design's size, its gap to
-       the name, and on a phone the gap above the header's own action, on a line under the facts. */
     --spacing-record-name: calc(var(--text-record-title) * var(--text-record-title--line-height) + 2 * var(--spacing-hairline));
     --spacing-tile: 3rem;
     --spacing-tile-gap: 0.875rem;
     --spacing-header-action: 1rem;
     --spacing-tile-icon: 1.375rem;
     --radius-tile: 0.625rem;
-    /* A linked record's row in a record's panel (`LinkedRecordRow`): its initials or icon disc, the gap between its
-       columns, its padding above and below and at its sides (its hover fill reaches that far past the section's edge). */
     --spacing-avatar: 1.75rem;
     --spacing-linked-row: 0.625rem;
     --spacing-linked-row-y: 0.5rem;
     --spacing-linked-row-x: 0.375rem;
-    /* Two lines tall (name and its subtitle), so a row with no second line keeps the height of its neighbours. */
     --spacing-linked-row-min: 3.25rem;
-    /* The most of its subtitle line a row's note (a person's role) takes, so a long one leaves the subtitle readable. */
     --spacing-linked-row-note: 60%;
-    /* Option badges: height, side padding, corner. */
     --spacing-chip: 1.25rem;
     --spacing-chip-x: 0.5rem;
     --radius-chip: 999px;
-    /* A color's dot in a box that picks it or in a row of colors (the accent, a Stage's color), big enough to preview it. */
     --spacing-dot: 0.875rem;
-    /* A colored option's value (a Stage), as the design draws it everywhere: a small dot of its color, then its name. */
     --spacing-option-dot: 0.5rem;
     --spacing-option-dot-gap: 0.5rem;
-    /* A swatch in the Colors picker. */
     --spacing-swatch: 2rem;
     --spacing-swatch-dot: 1.25rem;
     --spacing-swatch-gap: 0.25rem;
-    /* The check on the chosen swatch. */
     --spacing-swatch-check: 0.75rem;
-    /* The two control heights. `control`: every button, icon button in a bar, toolbar or header, text input, select or
-       picker box, segmented track and row of tabs. `control-sm`: an action inside a row or beside a title (a row's
-       delete, an open link, a chip's clear, a section's add, a toast's Undo). A finger's on a phone (see `:root` below),
-       where a tap area reaches `button-hit` around anything smaller. */
     --spacing-control: 1.875rem;
     --spacing-control-sm: 1.5rem;
-    /* A text button's side padding and icon-to-label gap; a phone's least tap area. */
     --spacing-button-x: 0.625rem;
     --spacing-button-gap: 0.375rem;
     --spacing-button-hit: 2.75rem;
-    /* The icon in a control-size icon button and a nav entry; a small control's icon is `icon`. */
     --spacing-control-icon: 1rem;
-    /* Rows and buttons drawn by the app inside a list editor, matching the generated controls' corner. */
     --radius-control: var(--radius);
-    /* An option picker (`OptionPicker`): its box's side padding (its height is a control's) and chevron; the menu's
-       least and greatest width (it follows its box between them), its padding, its list's greatest height (thirteen
-       and a half rows, so the ten default Stages and their four headings show without scrolling, and a longer list's
-       cut row shows it scrolls) and corner; a row's least height, padding and corner, which the search row shares; a
-       row's least height in the phone's sheet. */
     --spacing-picker-x: 0.625rem;
     --spacing-picker-chevron: 0.8125rem;
     --spacing-picker-menu: 13.75rem;
     --spacing-picker-menu-max: 20rem;
-    /* The record picker's menu, fixed: its trigger is a small Add button, and a Create row needs the room. */
     --spacing-relation-picker: 17.5rem;
     --spacing-record-menu: 14.375rem;
     --spacing-menu-pad: 0.25rem;
     --spacing-picker-list: calc(var(--spacing-picker-item) * 13.5);
-    /* The least room under its trigger a picker opens into, capped to it, before it opens above (`PickerSurface`). */
     --spacing-picker-room: 15rem;
     --radius-menu: 0.625rem;
     --spacing-picker-item: 1.875rem;
@@ -415,31 +286,21 @@
     --spacing-picker-item-x: 0.5rem;
     --spacing-picker-item-y: 0.25rem;
     --radius-item: 0.375rem;
-    /* A value edited in place (a picker or text on a record's page, a setting, an option's name) reads as plain text:
-       one height for all of them, its side padding (the value lines up with the text around it, the soft fill reaches
-       past it), the gap before a picker's small chevron and the chevron. */
     --spacing-choice: 1.75rem;
     --spacing-choice-x: 0.5rem;
     --spacing-choice-gap: 0.4375rem;
     --spacing-choice-chevron: 0.75rem;
-    /* Input widths by what they hold. */
     --spacing-input-number: 9rem;
-    /* A setting's number is as wide as its digits, but never narrower than this. */
     --spacing-input-digits-min: 2.5rem;
     --spacing-input-date: 12rem;
-    /* In em, so a date with a time and its picker icon fit at the desktop's text size and a phone's. */
     --spacing-input-datetime: 14.75em;
     --spacing-input-choice: 12rem;
-    /* A form's text input's corner (an input group's too; its height is a control's); a text area's least height and
-       padding. */
     --radius-input: 0.375rem;
     --spacing-textarea: 5.625rem;
     --spacing-input-x: 0.4375rem;
     --spacing-textarea-x: 0.75rem;
-    /* A text area that grows with its content stops here and scrolls. */
     --spacing-textarea-max: 20rem;
     --spacing-textarea-y: 0.625rem;
-    /* Loading placeholders, by what they stand in for. */
     --spacing-loading-row: 2rem;
     --spacing-loading-card: 10rem;
     --spacing-loading-list: 6rem;
@@ -447,28 +308,20 @@
     --spacing-loading-name: 14rem;
     --spacing-loading-value: 8rem;
     --spacing-loading-short: 4.5rem;
-    /* Dialogs: width from `md`, and the most height, as a modal and as a phone's bottom drawer. */
     --spacing-dialog: 35rem;
     --spacing-dialog-height: 76dvh;
     --spacing-drawer-height: 90dvh;
-    /* From `md`, a dialog's and a confirmation's gap to the window's top; a confirmation's least gap to its sides,
-       wide and on phones. */
     --spacing-dialog-top: 12dvh;
     --spacing-confirm-top: 18dvh;
     --spacing-dialog-gutter: 1rem;
     --spacing-dialog-gutter-phone: 0.5rem;
     --radius-dialog: 0.75rem;
-    /* A dialog's header: height, the inset of its header, body and footer at both sides, the right padding clear of
-       the close button, the close button's inset (its X on the inset's edge). */
     --spacing-dialog-head: 3.125rem;
     --spacing-dialog-x: 1.125rem;
     --spacing-dialog-close: calc(var(--spacing-dialog-close-inset) + var(--spacing-control) + var(--spacing-buttons));
     --spacing-dialog-close-inset: calc(var(--spacing-dialog-x) - (var(--spacing-control) - var(--spacing-control-icon)) / 2);
-    /* A dialog's body padding above and below, and its footer's. */
     --spacing-dialog-y: 1rem;
     --spacing-dialog-foot-y: 0.625rem;
-    /* A confirmation: width, text padding (top, sides, bottom; its button row shares the sides), the icon's size and
-       gap, the gap under the title, and the button row's padding above and below. */
     --spacing-confirm: 27.5rem;
     --spacing-confirm-top-pad: 1.125rem;
     --spacing-confirm-x: 1.25rem;
@@ -477,30 +330,20 @@
     --spacing-confirm-gap: 0.75rem;
     --spacing-confirm-note: 0.25rem;
     --spacing-confirm-foot-y: 0.875rem;
-    /* The narrowest confirmation that keeps its icon beside the title (narrower: above it). */
     --container-confirm-beside: 23rem;
-    /* A record list's frame and an editor's frame: the rich-text frame. */
     --radius-frame: 0.5rem;
-    /* Toasts: the gap to the window's bottom edge (or its top while a sheet is open) and the toast's padding. Its corner is the menu's, as both float. */
     --spacing-toast-offset: calc(1.5rem + var(--spacing-safe-bottom));
     --spacing-toast-top: calc(0.75rem + var(--spacing-safe-top));
     --spacing-toast-x: 0.875rem;
     --spacing-toast-y: 0.5625rem;
-    /* What a phone toast keeps beside a long name: its icon and a few words after it, or Undo and those words. */
     --spacing-toast-tail: 7.5rem;
     --spacing-toast-tail-undo: 10.5rem;
-    /* A list's bulk action bar (`BulkBar`): its padding around a row of controls, and its height. It floats where toasts
-       do, so while it shows they sit `buttons` above it, and the list leaves room under its last row to scroll it clear. */
     --spacing-bulk-bar-x: 0.375rem;
     --spacing-bulk-bar-y: 0.375rem;
     --spacing-bulk-bar: calc(var(--spacing-control) + 2 * var(--spacing-bulk-bar-y));
     --spacing-toast-over-bar: calc(var(--spacing-toast-offset) + var(--spacing-bulk-bar) + var(--spacing-buttons));
     --spacing-bulk-bar-clear: var(--spacing-toast-over-bar);
-    /* How far a control's phone tap area reaches past it, so the bar's scrolling actions make room for it. */
     --spacing-bulk-bar-reach: max(0px, (var(--spacing-button-hit) - var(--spacing-control)) / 2);
-    /* The phone's tab bar (below `md`): a tab's height and corner, the bar's padding, a tab's icon and its gap to the
-       label. The bar also pads the window's bottom safe area; the page ends `tab-bar-clear` above the window's edge,
-       clear of the bar and its top border. */
     --spacing-tab-bar: 3.375rem;
     --radius-tab: 0.5rem;
     --spacing-tab-bar-x: 0.25rem;
@@ -510,7 +353,6 @@
     --spacing-tab-bar-right: calc(var(--spacing-tab-bar-x) + var(--spacing-safe-right));
     --spacing-tab-icon: 1.25rem;
     --spacing-tab-gap: 0.1875rem;
-    /* The current tab's pill behind its icon, in the sidebar's current-item fill so phone and desktop agree. */
     --spacing-tab-pill-x: 1rem;
     --spacing-tab-pill-y: 0.125rem;
     --spacing-safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -518,8 +360,6 @@
     --spacing-safe-left: env(safe-area-inset-left, 0px);
     --spacing-safe-right: env(safe-area-inset-right, 0px);
     --spacing-tab-bar-clear: calc(var(--spacing-tab-bar) + 2 * var(--spacing-tab-bar-y) + 1px + var(--spacing-safe-bottom));
-    /* The More sheet: side padding, the gap above its grid, bottom padding over the safe area, the gap between
-       entries (and an entry's icon to its label), and an entry's padding and corner. */
     --spacing-more-x: 0.625rem;
     --spacing-more-y: 0.5rem;
     --spacing-more-bottom: calc(0.875rem + var(--spacing-safe-bottom));
@@ -527,38 +367,24 @@
     --spacing-more-item-x: 0.375rem;
     --spacing-more-item-y: 0.875rem;
     --radius-more-item: 0.75rem;
-    /* A bottom sheet's top corners, and its grab handle: size and margin above and below. */
     --radius-sheet: 1rem;
     --spacing-grabber: 2.25rem;
     --spacing-grabber-height: 0.25rem;
     --spacing-grabber-top: 0.25rem;
     --spacing-grabber-bottom: 0.625rem;
-    /* Room kept around controls inside a box that clips (a sideways scroller), so their focus ring shows whole. */
     --spacing-focus-ring: 3px;
-    /* A keyboard-focused control's outline: its width, and the gap between it and the control. */
     --spacing-focus-outline: 2px;
     --spacing-focus-offset: 1px;
-    /* The line weight of every icon. */
     --stroke-icon: 1.75;
-    /* A row's actions while the row is neither pointed at nor focused (`row-idle`). */
     --opacity-idle: 40%;
-    /* A control that cannot be used now. */
     --opacity-disabled: 50%;
-    /* An icon leading a menu row, a little quieter than its label. */
     --opacity-menu-icon: 75%;
-    /* An Option list row: the name's least width. Under the rows, the add input's padding above and below and its
-       greatest width. */
     --spacing-option-name-min: 6rem;
     --spacing-option-add-y: 0.5rem;
     --spacing-option-add: 15rem;
-    /* An icon button in an option row (move, color, delete): a small control. */
     --spacing-option-handle: var(--spacing-control-sm);
-    /* The add input's start, so its text lines up with the names above: the row's padding, a handle and a gap (a colored
-       list has a color's handle and gap more). */
     --spacing-option-add-x: calc(var(--spacing-option-row-x) + var(--spacing-option-handle) + var(--spacing-option-columns));
     --spacing-option-add-colored-x: calc(var(--spacing-option-add-x) + var(--spacing-option-handle) + var(--spacing-option-columns));
-    /* A checkbox: its border, its check, and its corner. A switch: its track, its knob, and the knob's gap to the track's
-       end (the knob travels the track less the knob and both gaps). */
     --spacing-checkbox-border: 1.5px;
     --spacing-checkbox-check: 0.6875rem;
     --radius-checkbox: 0.25rem;
@@ -568,15 +394,10 @@
     --spacing-switch-inset: 0.125rem;
     --color-switch-knob: #fff;
     --shadow-switch-knob: 0 1px 2px rgba(0, 0, 0, 0.3);
-    /* A link's trailing icon (`UrlLink`) and its gap to the text. */
     --spacing-icon: 0.875rem;
     --spacing-inline: 0.25rem;
-    /* The rich-text frame (`RichTextFrame`): inner padding (its sides are a card's, so its text and a card's share an
-       edge) and the text area's least height. */
     --spacing-rich-text-y: 0.5rem;
-    /* One line of its own text, so the box hugs a short note as the design's does, on the New page and the record page alike. */
     --spacing-rich-text: calc(1lh + 2 * var(--spacing-rich-text-y));
-    /* Inside rich text: the gap between blocks and between list items, list and quote indents, code padding. */
     --spacing-rich-block: 0.5rem;
     --spacing-rich-item: 0.25rem;
     --spacing-rich-indent: 1.5rem;
@@ -584,14 +405,9 @@
     --spacing-rich-code-x: 0.25rem;
     --spacing-rich-code: 0.5rem;
     --radius-rich-code: 0.25rem;
-    /* The formatting toolbar: its padding and the gap between buttons. */
     --spacing-toolbar: 0.25rem;
     --spacing-toolbar-gap: 0.125rem;
 
-    /* Motion, plain variables (not Tailwind classes). `quick`: hover, press, menus, popovers, selects, tooltips; `surface`:
-       a modal dialog, the docked side panel, toasts; `sheet`: the phone's bottom sheet, on its own curve. A floating
-       surface fades in and moves `motion-shift` from its trigger, with no zoom; the docked side panel moves
-       `motion-panel-shift` in from the right. The easing is Tailwind's `ease-out`, re-tuned below. */
     --duration-quick: 120ms;
     --duration-surface: 200ms;
     --duration-sheet: 350ms;
@@ -601,8 +417,6 @@
 }
 
 :root {
-    /* A phone's type set (above) is larger, as it is read closer; its controls are a finger tall and its edge narrower; a
-       record's property labels are narrower (leaving its values more room), and its toasts sit above its tab bar. */
     @variant max-md {
         --spacing-edge: 1rem;
         --spacing-control: 2.5rem;
@@ -610,7 +424,6 @@
         --spacing-list-toolbar-rows: 0.5rem;
         --text-page-title: var(--text-step-phone-title);
         --text-record-title: var(--text-step-phone-record);
-        /* A step over the bar's title, as on a desktop. */
         --text-section-title: var(--text-step-phone-record);
         --text-card-title: var(--text-step-phone-body);
         --text-group-title: var(--text-step-phone-title);
@@ -629,23 +442,16 @@
         --text-help: var(--text-step-phone-label);
         --text-crumb: var(--text-step-4);
         --spacing-property-label: 6.25rem;
-        /* A typed fact's finger-tall box reaches past its line by half the difference (`record-facts` rules). */
         --spacing-fact-row-gap: calc((var(--spacing-button-hit) - var(--spacing-choice)) / 2 + var(--spacing-buttons));
-        /* A name gives way first on a narrow phone, so a row with a color and a menu (a Stage) still fits one line. */
         --spacing-option-name-min: 4.5rem;
         --spacing-setting-row: 3.25rem;
-        /* A setting's name gives way, wrapping, before its control drops under it. */
         --spacing-setting-label: 6rem;
         --spacing-option-row: var(--spacing-picker-item-phone);
         --spacing-toast-offset: calc(var(--spacing-tab-bar-clear) + 0.75rem);
-        /* The page already ends clear of the tab bar. */
         --spacing-bulk-bar-clear: calc(var(--spacing-toast-over-bar) - var(--spacing-tab-bar-clear));
     }
 }
 
-/* A setting row's error line runs under the whole row from the label's edge, so the control keeps its width and place
-   while it shows: the boxes around the control step aside (`display: contents`) and the line wraps to its own row. A
-   control that takes the row's room (`grow`) is wide already, so its error stays under it. */
 [data-setting-row]:has([data-setting-control]:not([data-grow]) [role="alert"]) {
     flex-wrap: wrap;
 }
@@ -658,12 +464,6 @@
     text-align: start;
 }
 
-/* On a phone an option list's rows give their name the room: gaps shrink to the 5px a 34px button's 44px tap area
-   reaches past it (the ends already are, `--spacing-option-row-x`), so tap areas touch but never overlap; the color
-   sits twice that from the handle, both buttons.
-   A menu's fill reaches past its value by the same 5px on both sides, into the gaps, so it meets its neighbors' boxes.
-   Text sits closer inside a name's box and before a menu's chevron. Together these fit a 12-letter name at 360 wide.
-   The add input's indents are restated here, as the ones on :root were worked out from :root's values. */
 [data-slot="option-rows"] {
     @variant max-md {
         --spacing-input-x: 0.25rem;
@@ -675,14 +475,10 @@
     }
 }
 
-/* The add box reads as an add row's words until it is pressed, so its placeholder takes their color. */
 [data-slot="option-add"] [data-slot="line-input"]::placeholder {
     color: var(--muted-foreground);
 }
 
-/* Tailwind's own scale, re-tuned to the app's density: generated pieces use `text-xs` and `text-sm` for small and body
-   text, and `shadow-md`/`shadow-lg` for floating panels. Below `md`, inputs keep `text-base` (16px) so phones do not
-   zoom in on focus. Every `transition-*` class runs at the quick duration on the app's curve. */
 @theme {
     --text-xs: var(--text-step-1);
     --text-xs--line-height: 1rem;
@@ -695,19 +491,12 @@
     --default-transition-timing-function: var(--ease-out);
 }
 
-/* Menus, buttons and select items follow body on a phone; `text-xs` badges and captions stay small. Set outside `@theme`,
-   which drops a variant's value for a name it does not own. */
 :root {
     @variant max-md {
         --text-sm: var(--text-step-phone-body);
     }
 }
 
-/* Once the main panel is `record-panel-wide` (a 1280 window beside the full sidebar) the record panel is wide enough for
-   an email, a website or a date and time whole; below it the main column needs the room more. From `record-panel-wider`
-   (a 1920 window) the main column is at its cap with room to spare, so the panel takes a step more for long links and
-   two-line labels, and the rest is shared on both sides of the centered main column, never one hole (user, 2026-11-19).
-   Set on the panel's grid, inside the main panel's container. */
 :has(> [data-slot="record-panel"]) {
     @container main (width >= --theme(--container-record-panel-wide)) {
         --spacing-record-panel: 24rem;
@@ -717,18 +506,14 @@
     }
 }
 
-/* Binds the generated Card's own padding variable to the card padding step; unlayered, so it wins over the Card's
-   utility class. The small Card keeps its generated padding. */
 [data-slot="card"][data-size="default"] {
     --card-spacing: var(--spacing-card);
 }
-/* A card's edge is a 1px border inside its box, not the generated outer ring. */
 [data-slot="card"] {
     box-shadow: none;
     border: 1px solid var(--border);
 }
 
-/* The generated Close and sidebar toggle are header controls, so a control's size, not the small one they ask for. */
 :is([data-slot="dialog-close"], [data-slot="sidebar-trigger"]) {
     width: var(--spacing-control);
     height: var(--spacing-control);
@@ -738,14 +523,11 @@
     }
 }
 
-/* Toasts slide and fade at the surface duration. Sonner injects its rules after this sheet, so this outranks them. */
 [data-sonner-toaster] [data-sonner-toast] {
     transition-duration: var(--duration-surface);
     transition-timing-function: var(--ease-out);
 }
 
-/* Toasts sit centered on the main panel (`--toast-center`, `undo.tsx`) and as wide as their message: unlayered, so it
-   wins over Sonner's own fixed width, its phone rule that stretches them edge to edge, and its own font. */
 [data-sonner-toaster][data-x-position="center"] {
     left: 0;
     right: 0;
@@ -759,16 +541,12 @@
     max-width: calc(var(--toast-room, 100vw) - 2 * var(--spacing-edge));
     translate: -50% 0;
 }
-/* A list's bulk action bar floats where toasts do, centered on the main panel (`placeOnMainPanel`) and as wide as its
-   controls; past the panel's room its actions scroll sideways. */
 [data-slot="bulk-bar"] {
     left: var(--toast-center, 50%);
     bottom: var(--spacing-toast-offset);
     max-width: calc(var(--toast-room, 100vw) - 2 * var(--spacing-edge));
     translate: -50% 0;
 }
-/* Once rows have been picked, the list leaves room under its last row to scroll it clear of the bar: in the table's own
-   scroller from `md`, under the stacked rows below it, where the page scrolls. */
 [data-slot="table-frame"][data-bar-room] {
     @variant max-md {
         padding-bottom: var(--spacing-bulk-bar-clear);
@@ -777,15 +555,12 @@
         padding-bottom: var(--spacing-bulk-bar-clear);
     }
 }
-/* A row's box, and the bar's Select all, take taps a finger wide and tall on a phone. */
 [data-select]::after {
     @variant max-md {
         inset: min(0px, 50% - var(--spacing-button-hit) / 2);
     }
 }
 
-/* On a phone a long name in a toast is cut short (`ToastLabel`), leaving room on its line for the words after it (what
-   happened) and the icon or Undo, so the toast's two lines never lose them. */
 @variant max-md {
     [data-slot="toast-name"] {
         display: inline-block;
@@ -795,7 +570,6 @@
         vertical-align: top;
         max-width: calc(100vw - 2 * var(--spacing-edge) - 2 * var(--spacing-toast-x) - var(--spacing-toast-tail));
     }
-    /* Set on the toast for its names to inherit, not on the names under a `:has()` (see the stacked row). */
     [data-sonner-toast]:has(button) {
         --spacing-toast-tail: var(--spacing-toast-tail-undo);
     }
@@ -805,9 +579,6 @@
     }
 }
 
-/* Text inputs, text areas and input groups on the page's own fill, with a stronger border while pointed at and the
-   accent's ring while focused. Unlayered, so it wins over the generated pieces' classes; an invalid or disabled control
-   keeps its own look, and an inline field keeps the size its place gives it. */
 :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="input-group"]):not(:disabled, :has(:disabled)) {
     background-color: var(--background);
 }
@@ -820,7 +591,6 @@
 :is([data-slot="input"], [data-slot="line-input"]) {
     padding-inline: var(--spacing-input-x);
 }
-/* A line input's text sits in the middle of its box only when its line is as tall as the box inside the border. */
 [data-slot="line-input"] {
     --line-box: var(--spacing-choice);
     height: var(--line-box);
@@ -838,7 +608,6 @@
     overflow-y: auto;
     border-radius: var(--radius-frame);
 }
-/* Edited in place, a text area is as tall as its text, one line when empty, like the values around it. */
 [data-slot="inline-field"] [data-slot="textarea"] {
     min-height: 0;
 }
@@ -858,8 +627,6 @@
     box-shadow: var(--focus-field);
 }
 
-/* An inline field's control (`InlineField`) reads as plain text: no border, fill or ring until pointed at (a soft fill)
-   or focused, open or invalid (its own box). Unlayered, so it wins over the generated pieces' classes. */
 [data-slot="inline-field"]
     :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="input-group"], [role="combobox"]):not(
         :focus-within,
@@ -884,10 +651,6 @@
     }
 }
 
-/* A contact input (website, email, phone) is one tree: on a phone its wrapper is the box, with the open button inside
-   at the end, so it takes the group look above; from md up the input is the box and the button follows it. The
-   important marks keep the inner input from drawing a second box through the rules above. The box shows focus while its
-   text box has it, not the open button, whose own outline shows then. */
 @variant max-md {
     [data-slot="contact-input"]:not(:has(:disabled)) {
         background-color: var(--background);
@@ -924,8 +687,6 @@
     }
 }
 
-/* A choice edited in place (an option picker's or a select's box) reads as its value, with a soft fill while pointed at or open and
-   a ring for the keyboard's focus. Its value lines up with the text around it; the fill reaches past it. */
 [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"]) {
     border-width: 0;
     border-radius: var(--radius-item);
@@ -952,8 +713,6 @@
     height: var(--spacing-choice-chevron);
 }
 
-/* On a phone a Details row and a fact (`RecordFact`) are a finger tall, and a value's picker, open button or checkbox takes
-   taps across that height; so does an option row's menu (a Stage's category). */
 @variant max-md {
     [data-slot="record-properties"] {
         --spacing-property: var(--spacing-button-hit);
@@ -964,11 +723,8 @@
     :is([data-slot="record-properties"], [data-slot="record-facts"], [data-slot="option-row"]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a, [data-slot="checkbox"])::after {
         content: "";
         position: absolute;
-        /* Insets, not a translate: a translated box still overflows where it was laid out, and a Details column grew by
-           half a tap area under its last row. */
         inset: min(0px, 50% - var(--spacing-button-hit) / 2);
     }
-    /* A setting row's box or switch takes taps a finger tall too, so a tap just off it does not land on the row. */
     [data-setting-control] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="switch"]) {
         position: relative;
     }
@@ -979,15 +735,10 @@
     }
 }
 
-/* A list's search box (`SearchField`): its text starts after the search icon and ends before the Clear button or key
-   hint, which sit inside the box. */
 [data-slot="list-search"] [data-slot="line-input"] {
     padding-inline: calc(var(--spacing-input-x) + var(--spacing-icon) + var(--spacing-icon-label)) var(--spacing-control);
 }
 
-/* A picker's search (`PickerSearch`) is its menu's top row, as a menu's search is in Linear and Notion: no box and no
-   focus ring (the caret shows it), its text on the rows' text edge and a rule under it, both reaching the surface's
-   edges. `--picker-x` is how far the surface sets its rows in: the menu's padding in a popover, more in a sheet. */
 [data-slot="line-input"][data-picker-search] {
     --picker-inset: var(--picker-x, var(--spacing-menu-pad));
     --line-box: calc(var(--spacing-picker-item) + 2 * var(--spacing-menu-pad));
@@ -1007,8 +758,6 @@
     box-shadow: none;
 }
 
-/* A row that scrolls sideways (`useScrollEdges`) fades out at an edge with more past it, so the row says there is more:
-   a phone's filter chips, and the view tabs at every width. */
 @utility scroll-fade {
     --fade-start: 0px;
     --fade-end: 0px;
@@ -1021,7 +770,6 @@
     }
 }
 
-/* The same for a list that scrolls up and down (a picker's), since its scrollbar is hidden. */
 @utility scroll-fade-y {
     --fade-start: 0px;
     --fade-end: 0px;
@@ -1034,7 +782,6 @@
     }
 }
 
-/* A date box's own picker and icon follow the theme; the page's color-scheme meta says dark, so light says so too. */
 .dark :is(input[type="date"], input[type="datetime-local"]) {
     color-scheme: dark;
 }
@@ -1042,15 +789,10 @@
     color-scheme: light;
 }
 
-/* An empty date box's "mm/dd/yyyy" is a placeholder, so it takes the placeholder's color until typed in. */
 :is(input[type="date"], input[type="datetime-local"])[data-empty]:not(:focus) {
     color: var(--faint);
 }
 
-/* A date in place, with or without a time, reads as its value as the text around it does: the picker icon shows while
-   pointed at or focused, so it never cuts a time short at rest, and on a touch screen not at all, where a tap anywhere on
-   the box opens the picker. Clear sits inside the box's end, so showing it never moves the row: once the date is focused,
-   and on a touch screen always. */
 @media (hover: hover) {
     [data-slot="inline-field"]:not(:hover, :focus-within) [data-slot="date-input"] > input::-webkit-calendar-picker-indicator {
         display: none;
@@ -1059,13 +801,9 @@
         visibility: hidden;
     }
 }
-/* The text may run to the glyph's own side margin, so a time fits a 320px panel beside Clear. */
 [data-slot="date-input"]:has(> button) > input {
     padding-inline-end: calc((var(--spacing-control-sm) + var(--spacing-icon)) / 2);
 }
-/* Where Clear waits for focus, the box keeps its room only while Clear shows, so a time is not cut short at rest. While
-   focused a date with a time in Details hides its picker icon for Clear, since both and the time do not fit a 320px
-   panel; the icon opens the picker from a pointer before focus. */
 @media (hover: hover) {
     [data-slot="inline-field"]:not(:focus-within) [data-slot="date-input"] > input {
         padding-inline-end: var(--spacing-input-x);
@@ -1079,9 +817,6 @@
         display: none;
     }
 }
-/* At rest a date in place reads in words (`DateControl`), laid over its box with the box's own text hidden, so a press or
-   Tab lands in the box as before; on focus the box's text shows instead. The words keep the box's text edges, clear of
-   Clear where it shows at rest, and of the picker icon while pointed at. */
 [data-slot="date-input"][data-worded] > input {
     color: transparent;
 }
@@ -1100,7 +835,6 @@
     }
 }
 
-/* An option picker's or a list toolbar menu's check on a chosen row: small, at the row's end, in the accent's ink. */
 :is([data-slot="option-picker"], [data-slot="toolbar-menu"]) [data-slot="command-item"] > svg:last-child {
     width: var(--spacing-icon);
     height: var(--spacing-icon);
@@ -1108,8 +842,6 @@
     stroke-width: var(--stroke-icon);
 }
 
-/* A select draws as an option picker: a box like a text input's, a menu under it, and rows with the check at their end
-   in the accent's ink. Unlayered, so it wins over the generated pieces' classes. */
 [data-slot="select-trigger"] {
     height: var(--spacing-control);
     padding: 0 var(--spacing-picker-x);
@@ -1127,7 +859,6 @@
     border-color: var(--ring);
     box-shadow: var(--focus-field);
 }
-/* A boxed picker's trigger shows keyboard focus as a select and a text box do, not as an outline round its border. */
 [data-slot="option-picker-trigger"]:not([data-slot="inline-field"] *, [data-slot="record-name"] *, [aria-invalid="true"]):focus-visible {
     outline: none;
     border-color: var(--ring);
@@ -1142,17 +873,12 @@
     color: currentColor;
 }
 
-/* A salary's period follows its amount's box, so its fill keeps clear of that box instead of reaching back under it. It
-   reads as part of the value once an amount is set, and as faint as the placeholder beside it only while there is none,
-   so a set salary never looks half empty. */
 [data-slot="inline-field"] [data-slot="salary-input"] [data-slot="select-trigger"] {
     margin-left: 0;
 }
 [data-slot="inline-field"] [data-slot="salary-input"]:where([data-empty]) [data-slot="select-trigger"] {
     color: var(--faint);
 }
-/* As wide as a picker's menu may grow (`PickerSurface`) and never past the room Radix measures beside its box, so a long
-   option name cuts or wraps inside the window. */
 [data-slot="select-content"] {
     min-width: var(--spacing-picker-menu);
     max-width: min(
@@ -1163,8 +889,6 @@
     border-radius: var(--radius-menu);
     --tw-ring-shadow: 0 0 #0000;
 }
-/* The generated menu is at least as wide as its box inside its padding; this keeps the menu itself that wide. A menu
-   under a box that spans a narrow screen sets `--select-min` to 0 to fit its rows instead. */
 [data-slot="select-content"] [data-radix-select-viewport] {
     min-width: var(--select-min, calc(var(--radix-select-trigger-width) - 2 * var(--spacing-menu-pad)));
 }
@@ -1174,13 +898,10 @@
     padding: var(--spacing-picker-item-y) calc(2 * var(--spacing-picker-item-x) + var(--spacing-icon)) var(--spacing-picker-item-y)
         var(--spacing-picker-item-x);
     border-radius: var(--radius-item);
-    /* A finger's height on a phone, as the option picker's rows (`pickerItem`). */
     @variant max-md {
         min-height: var(--spacing-picker-item-phone);
     }
 }
-/* A long name gives way inside the menu's width: it cuts (full on hover), and on a phone, where no hover shows it, wraps in
-   full as a picker row's name does (`PickerItemName`). */
 [data-slot="select-item"] > span:last-child {
     min-width: 0;
 }
@@ -1202,8 +923,6 @@
     stroke-width: var(--stroke-icon);
 }
 
-/* An option row's menu fills its column, so a column's chevrons line up whatever each value's length. On a phone its
-   fill reaches past its value into the gap on both sides (see option-rows above). */
 [data-slot="option-rows"] [data-slot="inline-field"] [data-slot="select-trigger"] {
     width: calc(100% + var(--spacing-choice-x));
     @variant max-md {
@@ -1213,9 +932,6 @@
     }
 }
 
-/* A menu of actions draws as the option picker's menu: the same surface, corner and padding, rows with the same height,
-   padding and corner, a small icon set back, and a hover that stays neutral on a destructive row too. The record's menu
-   is a fixed width. Unlayered, so it wins over the generated pieces' classes. */
 :is([data-slot="dropdown-menu-content"], [data-slot="context-menu-content"]) {
     min-width: var(--spacing-picker-menu);
     padding: var(--spacing-menu-pad);
@@ -1231,7 +947,6 @@
     padding: var(--spacing-picker-item-y) var(--spacing-picker-item-x);
     border-radius: var(--radius-item);
 }
-/* A finger tall on a phone, as a picker's rows are there. */
 @variant max-md {
     :is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"]) {
         min-height: var(--spacing-picker-item-phone);
@@ -1246,14 +961,10 @@
     opacity: var(--opacity-menu-icon);
 }
 
-/* A popover carries its edge in the overlay shadow, so the generated ring would double it. */
 [data-slot="popover-content"] {
     --tw-ring-shadow: 0 0 #0000;
 }
 
-/* A body row's hover fill is the shared row hover, not the generated half-strength muted, which is near invisible on
-   dark. Unlayered, so it wins over the generated row's classes; a selected row keeps its own fill. Set as `--row-fill`,
-   which the pinned title cell reads too. */
 tbody [data-slot="table-row"]:not([data-state="selected"]):has([aria-expanded="true"]) {
     --row-fill: var(--row-hover);
 }
@@ -1265,20 +976,14 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):has([aria-expanded="t
 tbody [data-slot="table-row"] {
     background-color: var(--row-fill);
 }
-/* A picked row takes the accent's tint, clearly stronger than hover, as the design draws it. */
 tbody [data-slot="table-row"][data-state="selected"] {
     --row-fill: var(--primary-tint);
 }
 
-/* The pinned title column (`DataTable`) is opaque, so cells scrolling under it never show through: the page's fill,
-   with the row's see-through hover fill laid over it. Its edge line shows only while the table is scrolled sideways
-   (`data-more` on the table's frame). */
 [data-pinned] {
     background-color: var(--background);
     background-image: linear-gradient(var(--row-fill), var(--row-fill));
 }
-/* The rule above a row, where the cells take the lower row's fill under it. A sticky cell does not paint that pixel, so
-   under the pinned cell it showed the bare page and the line all but vanished between two picked or hovered rows. */
 tbody tr:not(:first-child) > td[data-pinned]::before {
     content: "";
     position: absolute;
@@ -1294,20 +999,14 @@ tbody tr:not(:first-child) > td[data-pinned]::before {
 [data-more~="start"] th[data-pinned] {
     box-shadow: var(--shadow-table-head), var(--shadow-pin-edge);
 }
-/* An empty cell shows a dash, as the design does, for every kind of cell. The empty alternative text keeps it from being
-   read as a character: a screen reader meets an empty cell. */
 tbody [data-slot="table-cell"] > div:empty::before {
     content: "\2014" / "";
     color: var(--faint);
 }
-/* A phone's stacked row whose line under the title has no value says so where its type names the missing value. */
 [data-none]:empty::before {
     content: attr(data-none);
     color: var(--faint);
 }
-/* One whose line under the title is blank shows the title alone, in the middle of the row's two lines, so it shares a
-   center with the row's box and with a lone value beside it. */
-/* Never `x:has(y) [data-slot=z]`: Chrome then restyles every element with a `data-slot` when one row changes. */
 [data-slot="stacked-row"]:has([data-slot="stacked-subtitle"]:empty:not([data-none])) {
     align-items: center;
 }
@@ -1318,8 +1017,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
 [data-slot="stacked-subtitle"]:empty:not([data-none]) {
     display: none;
 }
-/* A table with more columns past its right edge fades out there, so it says it scrolls sideways before anyone tries;
-   drawn over the table and its sticky header, clear of the table's own scrollbars (`DataTable` measures them). */
 [data-slot="table-frame"][data-more~="end"]::after {
     content: "";
     position: absolute;
@@ -1331,13 +1028,10 @@ tbody [data-slot="table-cell"] > div:empty::before {
     background-image: linear-gradient(to right, transparent, var(--background));
     pointer-events: none;
 }
-/* A relation cell's names (`NameLine`, `cells.tsx`) end in a comma, but for the last one shown and the one before "+N". */
 [data-slot="name-line"] li:is(:last-child, :has(+ li [data-more-count])) [data-name-sep] {
     display: none;
 }
 
-/* A list menu's view (`SubViews`): its Back glyph sits on the rows' text edge. In a phone's sheet the view's own head
-   stands in for the sheet's. */
 [data-sub-view-back] {
     margin-inline-start: calc(var(--spacing-picker-item-x) - var(--button-reach));
 }
@@ -1345,8 +1039,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
     display: none;
 }
 
-/* A checkbox is a bordered square that fills with the accent when checked, and a switch a pill whose knob slides; both
-   unlayered so they win over the generated pieces' classes. An invalid or focused unchecked box keeps its own border. */
 [data-slot="checkbox"] {
     border-width: var(--spacing-checkbox-border);
     border-radius: var(--radius-checkbox);
@@ -1395,8 +1087,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
     translate: calc(var(--spacing-switch-width) - var(--spacing-switch-knob) - 2 * var(--spacing-switch-inset));
 }
 
-/* Rich text edited in place keeps its box but hides its toolbar until focused, then shows it under the text, so the
-   text the click landed on does not move. */
 [data-slot="inline-field"] [data-slot="rich-text-frame"] [role="toolbar"] {
     order: 1;
     border-top: 1px solid var(--input);
@@ -1406,7 +1096,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
     display: none;
 }
 
-/* In a record's Details a typed value starts where a choice's value does, under the same edge; its box reaches past it. */
 [data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="contact-input"], [data-slot="date-input"], [data-slot="salary-input"]) {
     margin-left: calc(-1 * var(--spacing-input-x) - var(--spacing-hairline));
 }
@@ -1419,7 +1108,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
 }
 
 
-/* A record's name (`RecordLayout`) reads at the record title's size; its box reaches past its text. */
 [data-slot="record-name"] :is([data-slot="input"], [data-slot="line-input"]) {
     height: auto;
     padding: var(--spacing-picker-item-y) var(--spacing-fact-x);
@@ -1430,20 +1118,11 @@ tbody [data-slot="table-cell"] > div:empty::before {
     font-weight: var(--text-record-title--font-weight);
     letter-spacing: var(--text-record-title--letter-spacing);
 }
-/* A record's header (`RecordLayout`): the name's first line, the type's action and the menu center on one line. The
-   shorter of a control and the name's line steps down to the taller one's center: on a phone the name, under a 40px
-   menu, from a fixed top however many lines it wraps to. The controls' cell is only as tall as the name's first line
-   and the 40px menu reaches past it, so the facts sit as far under a one-line name as under a wrapped one. */
 [data-slot="record-header"] {
     --record-name-top: max(0px, (var(--spacing-control) - var(--spacing-record-name)) / 2);
     --record-control-top: max(0px, (var(--spacing-record-name) - var(--spacing-control)) / 2);
     --record-cell: calc(var(--record-name-top) + var(--spacing-record-name));
 }
-/* A name picked from records (an Application's Organization) reads at the same size and wraps by word in full, as a
-   typed name does, since touch has no hover to show a cut name. Like a fact it shows no chevron, which would cost the
-   name width. Its open button sits right after the last word, wrapped or not: the text's end mark (`PickerTrigger`)
-   keeps the button's width free on the last line and the button is placed over it, since a link cannot sit inside the
-   picker's own button. A browser without anchor positioning keeps the button beside the name, over the box's padding. */
 [data-slot="record-name"] [data-slot="relation-input"] {
     --record-name-open: var(--spacing-control-sm);
     align-items: center;
@@ -1460,7 +1139,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
         position: relative;
         anchor-scope: --record-name-end;
     }
-    /* A line tall, so its center is the line's (an empty inline box's is its font's, which sits a little higher). */
     [data-slot="record-name"] [data-slot="picker-text-end"] {
         anchor-name: --record-name-end;
         display: inline-block;
@@ -1486,12 +1164,10 @@ tbody [data-slot="table-cell"] > div:empty::before {
 [data-slot="record-name"] [data-slot="relation-input"] [data-slot="option-picker-trigger"] svg {
     display: none;
 }
-/* A picker has no border, so its padding takes the hairline a typed name's box has, and both names' text sits at one height. */
 [data-slot="record-name"] [data-slot="option-picker-trigger"] {
     height: auto;
     padding-block: calc(var(--spacing-picker-item-y) + var(--spacing-hairline));
     margin-block: calc(-1 * var(--spacing-picker-item-y));
-    /* It reaches past its text as far as a typed name's box does, so both focus rings sit as far from the tile. */
     padding-inline: calc(var(--spacing-fact-x) + var(--spacing-hairline));
     margin-left: calc(-1 * var(--spacing-fact-x) - var(--spacing-hairline));
     max-width: calc(100% + 2 * var(--spacing-fact-x) + 2 * var(--spacing-hairline));
@@ -1500,24 +1176,18 @@ tbody [data-slot="table-cell"] > div:empty::before {
     font-weight: var(--text-record-title--font-weight);
     letter-spacing: var(--text-record-title--letter-spacing);
 }
-/* Empty, it shows a typed name's box at rest, so the field a New page waits on reads as one to fill, not as a heading,
-   where nothing has focus yet (a phone, which keeps the keyboard down for a picker). The border takes the hairline back
-   from the padding, so the placeholder does not move. */
 [data-slot="record-name"] [data-slot="option-picker-trigger"]:has([data-placeholder]) {
     border-width: var(--spacing-hairline);
     border-color: var(--input);
     padding: var(--spacing-picker-item-y) var(--spacing-fact-x);
     width: calc(100% + 2 * var(--spacing-fact-x) + 2 * var(--spacing-hairline));
 }
-/* A name edited as a sheet's title (`ListTitleField`) reads at the title's size, its text where a plain title's sits. Its
-   box reaches past the text on the left only, so its focus ring keeps clear of the Close button. */
 [data-slot="sheet-name"] [data-slot="line-input"] {
     margin-left: calc(-1 * var(--spacing-input-x) - var(--spacing-hairline));
     width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline));
     font-size: var(--text-dialog-title);
     font-weight: var(--text-dialog-title--font-weight);
 }
-/* On a phone it wraps by word to three lines, as a dialog's title does there, since touch has no hover to show a cut name. */
 @variant max-md {
     [data-slot="sheet-name"] [data-slot="line-input"] {
         height: auto;
@@ -1528,34 +1198,22 @@ tbody [data-slot="table-cell"] > div:empty::before {
         field-sizing: content;
     }
 }
-/* A name wraps like a title and the box grows with it. It stays one value: Enter and pasted breaks are handled in
-   LineInput, and a textarea cannot show an ellipsis. */
 [data-slot="record-name"] [data-slot="line-input"] {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     field-sizing: content;
 }
 
-/* The facts line: a choice reads as its value with no chevron; a typed fact reads as a choice does, as wide as its value,
-   which lines up with the text around it (its box reaches past it), with a dot between typed facts. The facts share one
-   row and wrap only when they do not fit, as the design's phone header shows; stacked one per line, two short facts took
-   three rows under a wrapped name. A link's open button always shows, so a number is one tap from a call; a date shows as
-   it does in Details (above). */
 [data-slot="record-facts"] [data-slot="option-picker-trigger"] svg {
     display: none;
 }
-/* A choice whose list is still loading holds a short bar, so the fact is not missing and the line does not wrap for it. */
 [data-slot="record-facts"] [data-slot="option-picker-trigger"][aria-busy="true"] > [data-slot="skeleton"] {
     flex: 0 0 var(--spacing-loading-short);
 }
-/* Every fact's box reaches past its text on both sides and gives the room back, so the facts' text sits `fact-gap` apart,
-   the one gap, and a focused or hovered box keeps clear of its neighbor's. */
 [data-slot="record-facts"] [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"]) {
     margin-right: calc(-1 * var(--spacing-choice-x));
     max-width: calc(100% + 2 * var(--spacing-choice-x));
 }
-/* The box reaches past its text on both sides, but never past the line's right end, so a wrapped fact's box and focus
-   ring stay inside the page's gutter. */
 [data-slot="record-facts"] :is([data-slot="input"], [data-slot="line-input"], [data-slot="contact-input"]) {
     width: fit-content;
     max-width: calc(100% + var(--spacing-fact-x) + var(--spacing-hairline));
@@ -1573,8 +1231,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
     font-weight: var(--text-body--font-weight);
     color: var(--foreground);
 }
-/* A typed fact wraps by word, so a long one (an Application's Role) reads in full on a phone, where nothing else shows it.
-   It stays one value: Enter and pasted breaks are handled in LineInput. */
 [data-slot="record-facts"] [data-slot="line-input"] {
     height: auto;
     min-height: var(--spacing-choice);
@@ -1588,8 +1244,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
     max-width: 100%;
     margin-inline: 0;
 }
-/* From md the input is the box and the open button follows it, so the box is as wide as its text and the button sits right
-   after it. On the facts line the input's box is what reaches past the text, not the row around it. */
 @variant md {
     [data-slot="inline-field"] [data-slot="contact-input"] > :is([data-slot="input"], [data-slot="line-input"]) {
         flex: 0 1 auto;
@@ -1598,8 +1252,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
         min-width: var(--spacing-fact-min);
     }
 }
-/* On a phone a typed value in Details or on the facts line is as tall as its finger-tall row, so a tap anywhere across
-   the row's height lands in it, as a choice's does through its `::after`, which a text box cannot have. */
 @variant max-md {
     :is([data-slot="record-properties"], [data-slot="record-facts"]) [data-slot="inline-field"] [data-slot="input"] {
         height: var(--spacing-button-hit);
@@ -1609,14 +1261,10 @@ tbody [data-slot="table-cell"] > div:empty::before {
         min-height: var(--spacing-button-hit);
         padding-block: calc((var(--spacing-button-hit) - 1lh) / 2 - var(--spacing-hairline));
     }
-    /* On the facts line the taller box reaches past the row into the gaps around it, so a typed fact takes a choice's
-       height there and sits as far under the name as on every record page. */
     [data-slot="record-facts"] [data-slot="inline-field"] :is([data-slot="input"], [data-slot="line-input"]) {
         margin-block: calc((var(--spacing-choice) - var(--spacing-button-hit)) / 2);
     }
 }
-/* On a phone an option's name box and the add box are as tall as their finger-tall row, as a typed value in Details is,
-   reaching past their line into the row's padding. */
 @variant max-md {
     :is([data-slot="option-row"], [data-slot="option-add"]) [data-slot="inline-field"] [data-slot="line-input"] {
         height: auto;
@@ -1625,8 +1273,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
         margin-block: calc((var(--spacing-choice) - var(--spacing-button-hit)) / 2);
     }
 }
-/* In Details a date's box takes its row's width, as a typed value's does, so a time is not cut short, and its text starts
-   on the values' edge (the browser sets its date fields in a little). */
 [data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="date-input"] > [data-slot="input"] {
     flex: 1 1 0;
     width: auto;
@@ -1637,8 +1283,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
 [data-slot="record-properties"] [data-slot="date-input"] > input::-webkit-datetime-edit-month-field {
     padding: 0;
 }
-/* In Details every value's box spans its cell, up to the value's own open button, so pointing at or focusing any of them
-   fills one width; a choice's chevron stays beside its text. A salary is two boxes and keeps them as wide as their text. */
 [data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="option-picker-trigger"] {
     width: calc(100% + var(--spacing-choice-x));
     max-width: none;
@@ -1657,23 +1301,17 @@ tbody [data-slot="table-cell"] > div:empty::before {
         width: auto;
     }
 }
-/* A value that ends in a small icon button (open, email, call, Clear) reaches past the row's end by the button's padding,
-   so its glyph ends on the edge the section's "+" and "Fields" end on. */
 [data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="contact-input"], [data-slot="date-input"]) {
     width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline) + (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
 }
 [data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="relation-input"] {
     width: calc(100% + (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
 }
-/* On a phone the contact box's border is inside it, beside the button. */
 @variant max-md {
     [data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="contact-input"] {
         width: calc(100% + var(--spacing-input-x) + 2 * var(--spacing-hairline) + (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
     }
 }
-/* A checkbox, a set of chips and a loading bar give their row no text baseline to share with the label, so the row
-   centers both on its first line instead: the label's line and the value's first line each in the middle of a row's
-   height, the chips over as many lines as they take. */
 [data-slot="record-property"]:has(> div > [data-slot="skeleton"], > div > [data-slot="inline-field"] > :is([data-slot="checkbox"], fieldset, [aria-busy="true"]), > div > [data-slot="inline-field"] > [data-slot="relation-input"] > [aria-busy="true"]) {
     align-items: start;
     & > label {
@@ -1689,8 +1327,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
     }
 }
 
-/* In Details a picked value (a record, an option) wraps by word to a second line instead of cutting short, as its label
-   does: users name both, and beside a chevron and an open button a 320px panel leaves a name about 120px. */
 [data-slot="record-properties"] [data-slot="inline-field"] [data-slot="option-picker-trigger"] {
     height: auto;
     min-height: var(--spacing-choice);
@@ -1703,9 +1339,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
     white-space: normal;
     overflow-wrap: break-word;
 }
-/* A fact's error takes a line of its own under all of them: the fact and its field box dissolve into the row, so the
-   control, the dot and the error are the row's own items. An error never sets its fact's width, so no fact moves aside
-   for one. */
 [data-slot="record-facts"] :is([data-slot="record-fact"], [data-slot="record-fact"] > [data-slot="inline-field"]) {
     display: contents;
 }
@@ -1719,8 +1352,6 @@ tbody [data-slot="table-cell"] > div:empty::before {
     font-size: var(--text-body);
     color: var(--faint);
 }
-/* A record's chips (`RelationControl`) on a phone are a size up, as every value there is. The chip, not its name inside,
-   shows the name's focus, round as the chip; its remove button is round too. */
 [data-slot="record-properties"] {
     @variant max-md {
         --spacing-chip: var(--spacing-choice);
@@ -1737,32 +1368,23 @@ tbody [data-slot="table-cell"] > div:empty::before {
 [data-slot="relation-chip"] > button[data-variant][data-size] {
     border-radius: var(--radius-chip);
 }
-/* The dashed Add after a row of chips is a chip itself (`AddButton`), as the design's "+ Tag". */
 :is(button, a)[data-variant][data-size][data-add-chip]:not([data-slot="input-group"] *) {
     border-radius: var(--radius-chip);
 }
-/* A row in a card's flush body reaches the card's clipped edges, and a tab in a row that scrolls sideways reaches the
-   row's clipped edges, so its focus outline sits just inside it. */
 :is([data-slot="card-row"] > :is(a, button), button[data-slot="add-row"], [data-slot="page-nav-link"], a[data-slot="segmented-choice"]):focus-visible {
     outline-offset: calc(-1 * var(--spacing-focus-outline));
 }
 
-/* Icons draw at the design's weight. Zero specificity, so a rule that sets a weight on purpose (the checks) wins. */
 :where(svg.lucide) {
     stroke-width: var(--stroke-icon);
 }
 
-/* While typing on a touch screen the page shrinks to the space above the keyboard (`interactive-widget` in index.html), and
-   the tab bar would take a row of it, so it steps aside as a native app's does. */
 @media (pointer: coarse) {
     body:has(:is(input:not([type="checkbox"], [type="radio"], [type="date"], [type="datetime-local"]), textarea, [contenteditable="true"]):focus)
         [data-tab-bar] {
         display: none;
     }
 }
-/* A phone's New page keeps Save and Cancel in a bar at the window's bottom (`EntityNewPage`), in the tab bar's place for
-   the whole page, and the page ends above it. Were the tab bar to come back as a tap on Save takes focus from a field,
-   the bar would jump up from under the finger before the tap lands, and the tap would miss. */
 body:has([data-slot="record-form-bar"]) [data-tab-bar] {
     display: none;
 }
@@ -1774,8 +1396,6 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
     padding-bottom: calc(var(--spacing-control) + 2 * var(--spacing-inset) + var(--spacing-hairline) + var(--spacing-safe-bottom));
 }
 
-/* Keyboard focus as the design draws it: an outline just outside the control, in place of the generated ring. Text
-   inputs, text areas, select boxes and the notes' text keep their own box's focus border and tint. */
 :focus-visible:not(input, textarea, [contenteditable="true"], [data-slot="select-trigger"], [data-slot="input-group-control"]) {
     outline: var(--spacing-focus-outline) solid var(--ring);
     outline-offset: var(--spacing-focus-offset);
@@ -1784,20 +1404,10 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
 :is(input, textarea, [contenteditable="true"], [data-slot="select-trigger"], [data-slot="input-group-control"]):focus-visible {
     outline: none;
 }
-/* The page panel and its main column take focus only from "Skip to content", as a starting point for Tab and the keys
-   that scroll, and a dialog or sheet only to hold the keyboard inside it when nothing in it should take focus; none is a
-   control to outline. */
 :is([data-slot="sidebar-inset"], [data-record-main-scroller], [data-config-scroller], [role="dialog"], [role="alertdialog"]):focus-visible {
     outline: none;
 }
 
-/* Buttons as the design draws them; their two sizes are in `ui/button.tsx`. A menu's or tooltip's trigger replaces a
-   button's `data-slot`, so these key on the variant and size it also sets. Unlayered, so it wins over the generated
-   classes. An input group's buttons keep the group's sizes.
-   One hover and one pressed look: a ghost or outline button takes the row hover's tint while pointed at and the muted
-   one while pressed or open, laid over its own fill as `--button-tint` so the change eases in; a filled one its hover
-   shade for both. Colors ease, nothing else does (the focus outline appears at once), and nothing nudges on a press.
-   The fill reaches under the border, so a filled button paints as tall as an outlined one beside it. */
 @property --button-tint {
     syntax: "<color>";
     inherits: false;
@@ -1812,8 +1422,6 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
     transition-duration: var(--duration-quick);
     transition-timing-function: var(--ease-out);
 }
-/* A ghost button at a row's start or end (`data-edge`) reaches out by its padding, so its glyph or text sits on the
-   row's edge with the text above and below it. */
 :is(button, a)[data-variant][data-size] {
     --button-reach: var(--spacing-button-x);
     &[data-size="icon"] {
@@ -1829,9 +1437,6 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
         margin-inline-end: calc(-1 * var(--button-reach));
     }
 }
-/* On a phone a button's, section tab's or segment's tap area grows to `--spacing-button-hit` without growing it. Layered so a
-   button that sets its own position (the dialog Close is `absolute`) keeps it. A control set inside a value (a chip's
-   remove over the chip's name) opts out with `data-hit-area="none"`, so it never takes a tap meant for its neighbor. */
 @layer components {
     :is(:is(button, a)[data-variant]:not([data-slot="input-group"] *), [data-slot="page-nav-link"]) {
         @variant max-md {
@@ -1897,7 +1502,6 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
         background-color: var(--destructive-tint);
     }
 }
-/* A call site that colors its ghost button (a delete's red on hover) marks that color important to win over these. */
 :is(button, a)[data-variant="ghost"][data-size] {
     border-color: transparent;
     background-color: transparent;
@@ -1913,8 +1517,6 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
     --button-tint: var(--muted);
     color: var(--foreground);
 }
-/* The generated overlays' backdrop, behind every dialog, drawer and sheet: the scrim alone, unblurred, as in the design
-   reference. */
 [data-slot="dialog-overlay"],
 [data-slot="alert-dialog-overlay"],
 [data-slot="drawer-overlay"],
@@ -1923,11 +1525,6 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
     backdrop-filter: none;
 }
 
-/* Floating surfaces are one family: a tooltip, menu, popover and select (and a toast, in `UndoProvider`) share the
-   popover fill, the overlay shadow, small text and the menu's corner (a tooltip the item's). Each fades in and moves
-   `motion-shift` from its trigger, with no zoom, and leaves the same way; the generated pieces' animation classes read
-   these variables; a picker names its popover by its own slot, so they are found by Radix's positioning wrapper. A
-   modal dialog and its scrim do the same at the surface duration, rising from below. */
 :is([data-radix-popper-content-wrapper] > *, [data-slot="select-content"]) {
     --tw-duration: var(--duration-quick);
     --tw-ease: var(--ease-out);
@@ -1969,8 +1566,6 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
     font-size: var(--text-step-2);
     line-height: var(--text-caption--line-height);
 }
-/* The phone's bottom sheet keeps its own curve, a little quicker than the library's; its scrim follows it. Vaul injects
-   its rules after this sheet, so these repeat its attributes to outrank them. */
 [data-slot="drawer-content"][data-vaul-drawer] {
     transition-duration: var(--duration-sheet);
     animation-duration: var(--duration-sheet);
@@ -1979,7 +1574,6 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
     transition-duration: var(--duration-sheet);
     animation-duration: var(--duration-sheet);
 }
-/* A config page's docked side panel fades in from the right as it opens, and back out as it closes. */
 [data-slot="side-panel"] {
     animation: side-panel-in var(--duration-surface) var(--ease-out);
 }
@@ -1998,12 +1592,10 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
         translate: var(--motion-panel-shift) 0;
     }
 }
-/* Sidebar entries ease their fill as other rows do; the generated entry eases only its size. */
 [data-slot="sidebar-menu-button"] {
     transition-property: width, height, padding, color, background-color;
 }
 
-/* Rows answer a press with the muted fill, the way buttons do, a phone's tap too, and ease their fill as buttons do. */
 tbody [data-slot="table-row"]:not([data-state="selected"]):active {
     --row-fill: var(--muted);
 }
@@ -2015,8 +1607,6 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
 :is([data-slot="card-row"] > a, [data-slot="add-row"]):active {
     background-color: var(--muted);
 }
-/* A touch screen shows no row as chosen until one is pressed: cmdk marks the first row active on open, which there reads
-   as already pressed. A pointer or keyboard still sees it, as a row it can pick with Enter. */
 @media (hover: none) {
     [cmdk-item][data-selected="true"]:not(:active) {
         background-color: transparent;
@@ -2026,8 +1616,6 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
     background-color: var(--muted);
 }
 
-/* From `md`, dialogs and confirmations hang near the window's top, as in the design reference; on phones a
-   confirmation stays centered, as on iOS and Android. The generated ring gives way to the overlay shadow. */
 [data-slot="dialog-content"],
 [data-slot="alert-dialog-content"] {
     border-radius: var(--radius-dialog);
@@ -2053,7 +1641,6 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
         max-width: calc(100% - 2 * var(--spacing-dialog-gutter-phone));
     }
 }
-/* A confirmation: icon on the left of the title and note, on phones too, and the buttons in a row on the surface. */
 [data-slot="alert-dialog-header"] {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: none;
@@ -2079,7 +1666,6 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
 [data-slot="alert-dialog-header"] > :not([data-slot="alert-dialog-media"]) {
     grid-column: 2;
 }
-/* On a narrow phone the icon sits above the title, so a 70-character name in it keeps to 3 lines. */
 @container confirm (width < --theme(--container-confirm-beside)) {
     [data-slot="alert-dialog-header"] {
         grid-template-columns: minmax(0, 1fr);
@@ -2111,14 +1697,12 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
     border-top-width: 0;
     background-color: transparent;
 }
-/* The confirming delete is the design's filled danger button, unlike a delete elsewhere. */
 button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:is(*, :hover) {
     border-color: transparent;
     background-color: var(--destructive-fill);
     color: var(--on-destructive);
 }
 
-/* A bottom drawer's grab handle, the generated drawer's first child, which no class from outside reaches. */
 [data-slot="drawer-content"][data-vaul-drawer-direction="bottom"] > :first-child {
     width: var(--spacing-grabber);
     height: var(--spacing-grabber-height);
@@ -2160,7 +1744,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --color-primary-tint: var(--primary-tint);
     --color-surface-2: var(--surface-2);
     --color-rule-strong: var(--rule-strong);
-    /* An option's color (`--option-color`, set where it is shown) as a badge's fill and text. */
     --color-option-tint: color-mix(in oklch, var(--option-color) 18%, transparent);
     --color-option-ink: color-mix(in oklch, var(--option-color) 55%, var(--foreground));
     --color-muted: var(--muted);
@@ -2194,7 +1777,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.97 0 0);
-    /* Muted and faint text hold 4.5:1 on the page, the record panel and the raised surface. */
     --muted-foreground: oklch(0.48 0 0);
     --accent: oklch(0.97 0 0);
     --accent-foreground: oklch(0.205 0 0);
@@ -2212,12 +1794,9 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --surface-2: #eef0f3;
     --destructive-tint: rgba(207, 52, 52, 0.08);
     --rule-strong: rgba(15, 20, 35, 0.28);
-    /* An unchecked box's edge: 3:1 against the page and a hovered row (WCAG 1.4.11). */
     --control-edge: rgba(15, 20, 35, 0.5);
     --row-hover: color-mix(in oklab, var(--muted) 50%, transparent);
-    /* The chosen segment's raised fill. */
     --segment-thumb: #ffffff;
-    /* A record's panel, a shade off the page it sits on. */
     --panel-tint: rgba(15, 20, 35, 0.035);
     --overlay-border: rgba(15, 15, 25, 0.09);
     --overlay-shadow: 0 16px 40px rgba(20, 20, 40, 0.16), 0 0 0 1px var(--overlay-border);
@@ -2229,26 +1808,18 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: var(--primary-foreground);
-    /* A tint of the ink, as dark's is of white: a flat 0.97 vanished on the 0.985 sidebar and tab bar. */
     --sidebar-accent: rgba(15, 20, 35, 0.075);
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
     --sidebar-ring: var(--ring);
 }
 
-/* Every accent color derives from `--primary`, so the accent set on <html> recolors them all. */
 :root {
-    /* Text on an accent fill is near-black or near-white, whichever reads better; both hold the same contrast at about
-       oklch L 0.578. */
     --primary-foreground: oklch(from var(--primary) calc(0.205 + 0.78 * clamp(0, (0.578 - l) * 1000, 1)) 0 0);
-    /* One step away from the nearer end of the lightness scale, so hover shows on any accent, white or black too. */
     --primary-hover: oklch(from var(--primary) calc(l + 0.06 - 0.12 * clamp(0, (l - 0.5) * 1000, 1)) c h);
-    /* Accent text stays dark enough to read on the light page, however light the accent. */
     --primary-ink: oklch(from var(--primary) min(l, 0.5) c h);
     --primary-tint: oklch(from var(--primary-ink) l c h / 0.11);
-    /* At least 3:1 against the light page for every accent swatch. */
     --ring: oklch(from var(--primary-ink) calc(l + (1 - l) * 0.2) c h);
-    /* A focused text box: its border plus the shadow make the same 2px solid ring a focused button's outline draws. */
     --focus-field: 0 0 0 calc(var(--spacing-focus-outline) - var(--spacing-hairline)) var(--ring);
 }
 
@@ -2295,16 +1866,13 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --overlay-border: rgba(255, 255, 255, 0.16);
     --overlay-shadow: 0 20px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--overlay-border);
     --scrim: rgba(0, 0, 0, 0.55);
-    /* The text red (`--destructive`) is too light to carry white text: this one holds 4.5:1 against it. */
     --destructive-fill: #d63838;
     --on-destructive: #ffffff;
 }
 
 .dark {
-    /* Accent text stays light enough to read on the dark page, however dark the accent. */
     --primary-ink: oklch(from var(--primary) max(l, 0.75) c h);
     --primary-tint: oklch(from var(--primary-ink) l c h / 0.15);
-    /* Dimmer than the ink, but at least 3:1 against the card and panels for every accent swatch. */
     --ring: oklch(from var(--primary-ink) calc(l * 0.8) c h);
 }
 
@@ -2330,8 +1898,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
-  /* A number's step arrows sit at its box's far end, away from its value, and read as a stray control; the arrow keys
-     still step it. */
   input[type="number"] {
     appearance: textfield;
   }
@@ -2353,7 +1919,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     color: var(--warning);
   }
 
-  /* RichTextEditor content. */
   .rich-text > * + * {
     @apply mt-rich-block;
   }
@@ -2402,8 +1967,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   }
 }
 
-/* Reduce motion setting. Unlayered and important so it also beats durations that libraries set inline, which no
-   selector can outrank. */
 html[data-motion="reduce"] {
   scroll-behavior: auto !important;
 

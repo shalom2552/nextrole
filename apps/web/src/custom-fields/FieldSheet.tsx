@@ -29,8 +29,6 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
   const nameId = useId();
   const typeId = useId();
 
-  // A setting that can drop values is always checked first, whatever the cached count says; when it would, the sheet pushes the outcomes view and saves nothing yet.
-  // Each control saves in place (`InlineField`), which shows a failure at the control.
   async function save(setting: Record<string, unknown>): Promise<string | null> {
     if (dropsValues(setting) && stack) {
       const lost = await previewCustomField(field.id, setting);
@@ -43,10 +41,8 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
     return null;
   }
 
-  // List needs a list and Relation a target first. Any other type saves at once unless values would clear (or the check fails), then the view shows.
   async function changeType(kind: CustomFieldKind): Promise<string | null> {
     if (kind !== "list" && kind !== "relation") {
-      // A failed check opens the view anyway: it checks again and shows why it failed.
       const lost = await previewCustomField(field.id, { kind }).catch(() => null);
       if (lost?.length === 0) {
         await patch.mutateAsync({ id: field.id, patch: { kind } });
@@ -101,7 +97,6 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
   );
 }
 
-// The sheet follows the live definition by id, so a rename or settings change shows at once.
 export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType; fieldId: string | null; onClose: () => void }) {
   const list = useCustomFields(type);
   const [shown, setShown] = useState<CustomFieldListing | null>(null);

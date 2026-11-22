@@ -38,7 +38,6 @@ function TypeSection({ type }: { type: EntityType }) {
   const customId = opened !== undefined && !builtIn ? opened : null;
   const marked = useHeldWhileDocked(opened);
 
-  // Opening pushes a history entry so phone Back closes the sheet; switching to another field replaces it, and closing steps back over it.
   const open = (field: OpenedField) =>
     navigate({
       to: fieldPath(type.slug, "id" in field ? field.id : field.key),
@@ -67,7 +66,6 @@ export const fieldsSections: readonly FieldsSection[] = [
   { slug: builtInSlug, label: text.sections.builtIn, icon: LockIcon, content: () => <FixedListsSection /> },
 ];
 
-// Fields is one section whose record types are sub-routes, so it stays current on each of them.
 const fieldsNav = {
   label: text.page.navLabel,
   items: [

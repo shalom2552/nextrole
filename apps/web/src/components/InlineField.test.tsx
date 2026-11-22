@@ -212,7 +212,6 @@ test("Enter on a value the check refuses keeps the field, with why, and saves no
   expect(onSave).not.toHaveBeenCalled();
 });
 
-// The saved value comes from outside, as a refetch brings it.
 function Saved({ value, onSave }: { value: string; onSave: (value: string) => string | null }) {
   return (
     <>

@@ -6,13 +6,10 @@ import type { ControlProps } from "./types";
 
 const wholeNumber = /^-?\d+$/;
 
-// Text that is not a whole number goes up as NaN, so the shared check refuses it with the setting's own message.
 const parse = (text: string) => (wholeNumber.test(text) ? Number(text) : Number.NaN);
 
 export function IntegerControl({ id, name, definition, value, invalid, describedBy, onChange }: ControlProps<IntegerSetting>) {
-  // The text as typed, so "12a" or "1.5" stays on screen beside its error instead of the number it stands for.
   const [text, setText] = useState<string | null>(null);
-  // A value from outside (Escape, a refetch) that the text no longer stands for wins over it.
   const shown = text !== null && Object.is(parse(text), value) ? text : Number.isNaN(value) ? "" : String(value);
 
   return (

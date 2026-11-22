@@ -414,7 +414,6 @@ test("options that failed to load say why and offer Retry, never Create", async 
   const list = await open("Work mode");
   fireEvent.change(screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate), { target: { value: "Remote" } });
 
-  // A listbox holds only options, so the reason sits above it.
   expect(await screen.findByRole("alert")).toBeDefined();
   expect(within(list).queryByRole("alert")).toBeNull();
   expect(within(list).queryByRole("option", { name: copy.optionLists.picker.create("Remote") })).toBeNull();

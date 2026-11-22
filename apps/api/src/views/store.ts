@@ -9,7 +9,6 @@ const nameTaken = () => new Refusal(409, viewNameTaken, { name: viewNameTaken })
 
 const gone = () => new Refusal(404, viewGone);
 
-// A name taken meanwhile: by another write, or by a view an undo or redo would bring back.
 export const viewViolations: Violations = { [viewNameUnique]: nameTaken() };
 
 type Row = typeof savedViews.$inferSelect;
@@ -22,7 +21,6 @@ export interface ViewStore {
   remove: (tx: JournalTx, id: string) => Promise<SavedView>;
 }
 
-// The row keeps the state as it was saved; only the answer is read into today's shape.
 function toView({ id, entityType, name, state, createdAt, updatedAt }: Row): SavedView {
   const type = entityTypeOf(entityType);
   if (!type) throw new Error(`saved view ${id} names an unknown record type`);
@@ -35,7 +33,6 @@ export function createViewStore(): ViewStore {
     return row;
   }
 
-  // The unique index refuses a name taken meanwhile; this gives the same refusal before the write.
   async function checkNameFree(tx: JournalTx, entityType: string, name: string, ownId?: string) {
     const [taken] = await tx
       .select({ id: savedViews.id })

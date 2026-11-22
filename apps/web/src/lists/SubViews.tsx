@@ -9,11 +9,8 @@ import { pickerStart } from "../components/picker/PickerSurface";
 
 interface SubViewHeaderProps {
   title: string;
-  // Absent where the view is opened on its own (a filter from its chip), with no list to go back to.
   onBack?: () => void;
   action?: ReactNode;
-  // In a phone's sheet the view's Back and title stand in for the sheet's own head (`index.css` hides it), as a pushed
-  // view does on iOS, so the sheet has one head, not two.
   sheet?: boolean;
 }
 
@@ -33,25 +30,17 @@ export function SubViewHeader({ title, onBack, action, sheet = false }: SubViewH
   );
 }
 
-// Spread on the list row that opens a view, so Back lands on it.
 export const subViewRow = (id: string) => ({ "data-sub-view-row": id });
 
 interface SubViewsProps<Id extends string> {
   touch: boolean;
   list: (open: (id: Id) => void) => ReactNode;
-  // The open view, under a `SubViewHeader` given `back`; null when the id names nothing any more.
   children: (id: Id, back: () => void) => ReactNode;
-  // For a list whose rows take no focus (a cmdk list): where Back lands instead of the row, after `onBack` has made
-  // the row the active one.
   returnTo?: string;
   onBack?: (id: Id) => void;
-  // A view opens at the list's height, scrolling inside it if longer.
   holdHeight?: boolean;
 }
 
-// A menu's list with one view opened over it at a time (a field's filter, Sort inside Display). A view opens on its
-// first box on a desktop, or on Back on a phone so the keyboard stays down; Back lands where the list was left. The
-// list stays mounted while hidden, so its search and scroll survive the visit.
 export function SubViews<Id extends string>({ touch, list, children, returnTo, onBack, holdHeight = false }: SubViewsProps<Id>) {
   const [open, setOpen] = useState<Id | null>(null);
   const [height, setHeight] = useState<number>();
@@ -73,8 +62,6 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
     if (from !== null) listRoot.current?.querySelector<HTMLElement>(returnTo ?? `[data-sub-view-row="${CSS.escape(from)}"]`)?.focus();
   }, [open, touch, returnTo]);
 
-  // Escape goes back one view before it closes the menu or sheet. Radix listens on the document in the capture phase,
-  // so only a window listener runs first; it marks the key handled, and Radix then leaves the surface open.
   useEffect(() => {
     if (open === null) return;
     function goBackOnEscape(event: KeyboardEvent) {
@@ -96,7 +83,6 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
   }
   const backRef = useRef(back);
   backRef.current = back;
-  // In a phone's sheet a view is one more step for Back, as a view pushed on the sheet is.
   useBackCloses(touch && shown ? 1 : 0, () => backRef.current());
 
   function openView(id: Id) {

@@ -15,16 +15,13 @@ import { SwitchRow } from "../components/SwitchRow";
 type OnSetting = (setting: Record<string, unknown>) => Promise<string | null>;
 
 const notANumber = copy.fields.boundError;
-// Empty text is no bound; text that is no number goes up as NaN, which the row refuses.
 const parseBound = (text: string) => (text.trim() === "" ? null : Number(text));
 const boundError = (value: number | null) => (value !== null && Number.isNaN(value) ? notANumber : null);
 
-// A bound reads as Settings' whole numbers do: a box sized to its digits, "None" while empty.
 function BoundRow({ field, bound, onSetting }: { field: CustomFieldListing & { kind: "number" }; bound: "min" | "max"; onSetting: OnSetting }) {
   const id = useId();
   const descriptionId = `${id}-description`;
   const name = customFieldSettingLabels[bound];
-  // The text as typed, so "1." or "abc" stays on screen while it is edited instead of the number it stands for.
   const [text, setText] = useState<string | null>(null);
 
   const save = (value: number | null) => boundError(value) ?? onSetting({ [bound]: value });

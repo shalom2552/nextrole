@@ -25,9 +25,6 @@ function toSave(options: readonly Option[], deleted: string[] = [], replacements
 }
 
 
-// A list as its editor shows it: the saved list with every edit applied the moment it is made. Each edit (add, rename,
-// color, extra, reorder, delete) is its own save and undo step. Saves go one at a time, each built on the list as the
-// one before left it, so quick edits never undo each other. Used by the card on the Fields & Lists page and the dialog view.
 export function useOptionListDraft(definition: OptionListDefinition) {
   const list = useOptionList(definition);
   const saveList = useSaveOptionList(definition);
@@ -44,8 +41,6 @@ export function useOptionListDraft(definition: OptionListDefinition) {
   const rows = pending.reduce<OptionRow[]>((current, edit) => edit.preview(current), list.data ?? []);
   const saved = rows.filter((row) => !row.adding);
 
-  // A save resolves with its answer in the cache, so the next save builds on the list as the server holds it. It
-  // rejects with its failure, for the caller to show: an edit made in place shows it at its control.
   function enqueue(preview: Pending["preview"], send: (options: Option[]) => Promise<unknown>): Promise<void> {
     nextKey.current += 1;
     const key = nextKey.current;
@@ -62,7 +57,6 @@ export function useOptionListDraft(definition: OptionListDefinition) {
     return done;
   }
 
-  // For an edit with no control of its own to show why it failed: the line under the list does.
   const report = (done: Promise<unknown>) =>
     done.then(
       (message) => typeof message === "string" && setError(message),
@@ -72,7 +66,6 @@ export function useOptionListDraft(definition: OptionListDefinition) {
   const editing = (id: string, edit: OptionEdit) => <O extends Option>(options: O[]) =>
     options.map((option) => (option.id === id ? { ...option, ...edit } : option));
 
-  // Why the list as it stands would refuse the edit, or null.
   function refusal(id: string, edit: OptionEdit): string | null {
     const checked = parseOptionListSave(definition, toSave(editing(id, edit)(saved)));
     return checked.ok ? null : checked.message;
@@ -90,7 +83,6 @@ export function useOptionListDraft(definition: OptionListDefinition) {
     const from = rows.findIndex((row) => row.id === active.id);
     const to = rows.findIndex((row) => row.id === over.id);
     const order = arrayMove(rows, from, to).map((row) => row.id);
-    // An option the order does not know (added since) keeps its place at the end.
     const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
     const sort = <O extends Option>(options: O[]) => options.toSorted((a, b) => rank(a.id) - rank(b.id));
     void report(enqueue(sort, (options) => saveList.mutateAsync(toSave(sort(options)))));
@@ -115,7 +107,6 @@ export function useOptionListDraft(definition: OptionListDefinition) {
   }
 
   function add(input: string): Promise<string | null> {
-    // A name added since in another tab still reaches the api, which refuses it with the same words.
     const name = parseOptionName(
       definition,
       { name: input },

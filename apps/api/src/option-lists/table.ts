@@ -41,7 +41,6 @@ export function optionListTable(definition: OptionListDefinition, palette: { id:
   );
 }
 
-// The api refuses an unknown select value already; the check keeps undo and hand-written SQL from storing one too.
 function selectChecks(tableName: string, definition: OptionListDefinition, columns: Record<string, PgColumn>) {
   return Object.entries(definition.extras).flatMap(([key, extra]) => {
     const column = columns[key];

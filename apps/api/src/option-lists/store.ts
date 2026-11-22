@@ -28,8 +28,6 @@ export interface OptionListRegistration {
   scope?: ListScope;
 }
 
-// User lists share one options table: `column` = `id` picks this list's rows, `values` go on each new row, and `hold`
-// keeps the list from being deleted until the write ends (false when it is gone already).
 interface ListScope {
   column: PgColumn;
   id: string;
@@ -42,12 +40,10 @@ const paletteEmpty = copy.server.optionLists.paletteEmptyError;
 
 export interface OptionListStore {
   definition: OptionListDefinition;
-  // The unique index on option names, which a write racing another add or rename can hit.
   nameUnique: string;
   list: (db: JournalDb) => Promise<Option[]>;
   add: (tx: JournalTx, name: string) => Promise<Option>;
   save: (tx: JournalTx, save: OptionListSave) => Promise<Option[]>;
-  // Appends options by name, each with the next color in Colors, for a list a field change fills.
   seed: (tx: JournalTx, names: readonly string[]) => Promise<Option[]>;
   usages: (db: JournalDb, optionId: string) => Promise<OptionUsers>;
   clearable: () => boolean;
@@ -79,7 +75,6 @@ export function createOptionListStore(
     if (scope && !(await scope.hold(tx))) throw new Refusal(404, listGone);
   }
 
-  // A list's columns depend on its extras, so Drizzle cannot type these values; parseOptionListSave checked them.
   function insert(tx: JournalTx, rows: Values[]) {
     return tx
       .insert(table)
@@ -102,15 +97,12 @@ export function createOptionListStore(
     return (await db.select().from(table).where(inList).orderBy(asc(table.position), asc(table.name))) as Row[];
   }
 
-  // Held until the write ends, so no color it picks is deleted under it.
   async function paletteIds(tx: JournalTx): Promise<string[]> {
-    // Locked in id order, as every write locks several rows of one table, then read in the order of Colors.
     await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.id)).for("key share");
     const colors = await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.position), asc(palette.name));
     return colors.map((row) => row.id as string);
   }
 
-  // New options go after the last one, each with the next color in Colors in turn.
   async function append(tx: JournalTx, names: readonly string[]): Promise<Option[]> {
     await hold(tx);
     if (names.length === 0) return [];
@@ -133,7 +125,6 @@ export function createOptionListStore(
     }
   }
 
-  // Custom list values are option ids inside a record's `custom` JSONB, which no foreign key sees.
   async function customFields(db: JournalReader) {
     const found = (await readDefinitions(db)).flatMap((field) => (field.kind === "list" && field.list === definition.slug ? [field] : []));
     return found.flatMap((field) => {
@@ -226,12 +217,8 @@ export function createOptionListStore(
     },
 
     async save(tx, { options, deleted, replacements, cleared = [] }) {
-      // Fields before options, the order record writes and field changes lock in: a field turned into this list
-      // meanwhile is counted, and no lock waits on another the other way round.
       await readDefinitions(tx, undefined, { lock: true });
       await hold(tx);
-      // Colors before this list's options: a save of Colors holds its colors, then recolors the options that used
-      // the ones it deletes.
       await checkColors(tx, options);
       const current = (await tx.select().from(table).where(inList).orderBy(asc(table.id)).for("update")) as Row[];
       const byId = new Map(current.map((row) => [row.id, row]));
@@ -256,7 +243,6 @@ export function createOptionListStore(
         const next = values(option, position);
         return isUnchanged(row, next) ? [] : [{ row, next }];
       });
-      // Names are unique: park renamed options on their id first, so names can swap within one save.
       for (const { row, next } of updates) {
         if (next.name !== row.name) await update(tx, row.id, { name: row.id });
       }

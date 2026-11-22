@@ -10,21 +10,16 @@ export interface ConvertOption {
 }
 
 export interface ConvertContext {
-  // Options of the list each side's list setting names, in list order; for a relation, the title of each record of
-  // its target type. Empty when that side is neither.
   from: readonly ConvertOption[];
   to: readonly ConvertOption[];
-  // Dates with a time are instants; the user's zone decides which day and hour they fall on.
   timeZone: string;
 }
 
-// `value` is what the field stores after the change, null for empty; `lost` names what does not carry over.
 export interface Conversion {
   value: unknown;
   lost: string | null;
 }
 
-// A record whose value a field change would drop, in whole or in part; `value` is the dropped part as text.
 export interface CustomFieldLoss {
   id: string;
   title: string;
@@ -61,7 +56,6 @@ function localDateTime(iso: string, timeZone: string): string {
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
 }
 
-// The instant a wall-clock time in the zone names; two passes settle the zone's offset.
 function zonedInstant(date: string, time: string, timeZone: string): string {
   const [year, month, day] = date.split("-").map(Number) as [number, number, number];
   const [hour, minute] = time.split(":").map(Number) as [number, number];
@@ -76,13 +70,11 @@ function zonedInstant(date: string, time: string, timeZone: string): string {
 
 const orderedOptions = (ids: readonly unknown[], options: readonly ConvertOption[]) => options.filter((option) => ids.includes(option.id));
 
-// Titles in the order the field holds them; a record the options do not know has none to show.
 function relationTitles(value: unknown, options: readonly ConvertOption[]): string[] {
   const ids = Array.isArray(value) ? value : [value];
   return ids.flatMap((id) => options.find((option) => option.id === id)?.name ?? []);
 }
 
-// How a stored value reads as plain text: what a text field gets and what the loss list shows.
 export function valueText(value: unknown, settings: CustomFieldSettings, options: readonly ConvertOption[], timeZone: string): string {
   if (isEmptyValue(value)) return "";
   switch (settings.kind) {
@@ -121,7 +113,6 @@ const numberPattern = /^[-+]?(\d+\.?\d*|\.\d+)$/;
 const wallTime = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2}(\.\d+)?)?$/;
 const zonedTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i;
 
-// The value a target kind reads from text; undefined when it cannot.
 function fromText(text: string, to: CustomFieldSettings, timeZone: string): unknown {
   const trimmed = text.trim();
   switch (to.kind) {
@@ -151,8 +142,6 @@ function fromText(text: string, to: CustomFieldSettings, timeZone: string): unkn
   }
 }
 
-// What a value names in a list field: its options when it comes from one, else its text, split at commas when the
-// field allows multiple and the whole text is no option of the target.
 function listItems(value: unknown, from: CustomFieldSettings, several: boolean, context: ConvertContext): { id?: string; name: string }[] {
   if (from.kind === "list") return orderedOptions(Array.isArray(value) ? value : [value], context.from);
   const text = valueText(value, from, context.from, context.timeZone).trim();
@@ -178,8 +167,6 @@ function toList(value: unknown, from: CustomFieldSettings, to: { several: boolea
   return { value: kept, lost: lost.length > 0 ? lost.join(", ") : null };
 }
 
-// A relation keeps its records when only Allow multiple changes, and clears when the target type changes. Out of a
-// relation, the titles read as text; nothing converts into one.
 function convertRelation(
   value: unknown,
   from: CustomFieldSettings & { kind: "relation" },
@@ -193,11 +180,8 @@ function convertRelation(
   return { value: ids[0] ?? null, lost: lost(ids.slice(1)) };
 }
 
-// A Number has no period, so a number turns into a salary per year, and a salary into its amount.
 const kept = (next: unknown, whole: () => string): Conversion => (next === undefined ? { value: null, lost: whole() } : { value: next, lost: null });
 
-// Converts one stored value from a field's current kind and settings to new ones.
-// `to` may name a list not made yet; `context.to` then holds the options it will start with.
 export function convertValue(value: unknown, from: CustomFieldSettings, to: CustomFieldSettings<ListChoice>, context: ConvertContext): Conversion {
   if (isEmptyValue(value)) return { value: null, lost: null };
   const whole = () => valueText(value, from, context.from, context.timeZone);
@@ -217,8 +201,6 @@ export function convertValue(value: unknown, from: CustomFieldSettings, to: Cust
   return { value: isEmptyValue(next) ? null : next, lost: dropsTime ? whole().slice(11) : null };
 }
 
-// The options a list made by a field change starts with, so no value is lost: every name the values hold, in the
-// order given, first spelling kept, ignoring case. A name too long for an option stays out and shows as lost.
 export function seedOptionNames(
   values: readonly unknown[],
   from: CustomFieldSettings,
