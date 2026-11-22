@@ -1,0 +1,291 @@
+import { applicationType, builtInViews, copy, type EntityRecord, emptyEntityValues, type Option, optionLists, organizationType } from "@nextrole/shared";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { RouterProvider } from "@tanstack/react-router";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { toast } from "sonner";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "../App";
+import { createQueryClient } from "../api/query-client";
+import { dragByKeys, stubColumnHeight } from "../components/kanban-fixtures";
+import { fakeCustomFieldsApi } from "../custom-fields/fake-api";
+import { fakeEntitiesApi, testRecord } from "../entities/fake-api";
+import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
+import { createAppRouter } from "../router";
+import { UndoProvider } from "../undo/undo";
+import { fakeViewsApi, testView } from "../views/fake-api";
+import { EntityList } from "./EntityList";
+
+const stage = (n: number, name: string, position: number, color: Option): Option => ({ id: testId(n), name, position, color: color.id, extras: { category: "open" } });
+const [gray, red, blue] = testPalette as [Option, Option, Option];
+const stages = [stage(22, "Saved", 2, gray), stage(20, "Applied", 0, red), stage(21, "Wishlist", 1, blue), stage(23, "Rejected", 4, gray), stage(24, "Accepted", 3, red)];
+const [saved, applied, wishlist] = stages as [Option, Option, Option];
+const stagesInOrder = ["Applied", "Wishlist", "Saved", "Accepted", "Rejected"];
+const role = (n: number, name: string, position: number): Option => ({ id: testId(n), name, position, color: blue.id, extras: {} });
+const roles = [role(50, "Backend Engineer", 0), role(51, "Data Engineer", 1)];
+const [backendRole, dataRole] = roles as [Option, Option];
+
+const organization = (n: number, name: string) => testRecord(n, { ...emptyEntityValues(organizationType), name });
+const acme = organization(1, "Acme");
+const bootcamp = organization(2, "Bootcamp");
+const application = (n: number, of: EntityRecord, values: EntityRecord["values"]) =>
+  testRecord(n, { ...emptyEntityValues(applicationType), organization: of.id, ...values });
+const backend = application(3, acme, { role: backendRole.id, stage: applied.id });
+const data = application(4, bootcamp, { role: dataRole.id, stage: wishlist.id });
+
+const acmeName = "Acme · Backend Engineer";
+const pipeline = builtInViews.find((view) => view.key === "pipeline");
+if (!pipeline) throw new Error("No Pipeline view.");
+const pipelineView = testView(9, { name: pipeline.name, entityType: "applications", key: pipeline.key, state: pipeline.state });
+
+let api: ReturnType<typeof fakeEntitiesApi>;
+let restoreHeight: () => void = () => {};
+
+function setup(applications: EntityRecord[] = [backend, data]) {
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), roles: structuredClone(roles) });
+  api = fakeEntitiesApi({
+    records: { organizations: structuredClone([acme, bootcamp]), applications: structuredClone(applications) },
+    fallback: fakeViewsApi([structuredClone(pipelineView)], lists.fetch).fetch,
+    lists: lists.lists,
+  });
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([], api.fetch).fetch);
+}
+
+beforeEach(() => {
+  setup();
+  restoreHeight = stubColumnHeight();
+});
+
+afterEach(() => {
+  restoreHeight();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+  localStorage.clear();
+});
+
+const json = (value: unknown) => encodeURIComponent(JSON.stringify(value));
+
+async function openBoard(search = "") {
+  window.history.replaceState(null, "", `/applications?type=kanban${search}`);
+  render(<App />);
+  await screen.findAllByRole("link", { name: /^Acme|^Bootcamp/ });
+}
+
+const board = () => document.querySelector<HTMLElement>("[data-slot=kanban]") as HTMLElement;
+
+const columnNames = () => within(board()).getAllByRole("list").map((list) => document.getElementById(list.getAttribute("aria-labelledby")?.split(" ")[0] ?? "")?.textContent);
+
+const column = (name: string) =>
+  within(board())
+    .getAllByRole("list")
+    .find((list) => document.getElementById(list.getAttribute("aria-labelledby")?.split(" ")[0] ?? "")?.textContent === name) as HTMLElement;
+
+const cardsIn = (name: string) => within(column(name)).queryAllByRole("link").map((link) => link.textContent);
+
+const patches = () => api.writes.filter((write) => write.method === "PATCH");
+
+test("columns are the Stages in their order, each with its own color's dot, empty ones kept, and no column for no Stage", async () => {
+  await openBoard();
+
+  expect(columnNames()).toEqual(stagesInOrder);
+  const dots = [...board().querySelectorAll("[data-slot=kanban-column]")].map((one) => (one.querySelector("[data-slot=color-dot]") as HTMLElement | null)?.style.cssText);
+  expect(dots.every((dot) => dot?.includes("--option-color"))).toBe(true);
+  expect(dots[0]).toContain(red.color);
+  expect(dots[1]).toContain(blue.color);
+  expect(cardsIn("Applied")).toEqual(["AcmeBackend Engineer"]);
+  expect(cardsIn("Saved")).toEqual([]);
+});
+
+test("a board by a list with no colors draws no dots and keeps a column for no value", async () => {
+  await openBoard("&group=role");
+
+  expect(columnNames()).toEqual(["Backend Engineer", "Data Engineer", copy.lists.state.noValue(copy.terms.role.title.one)]);
+  expect(board().querySelector("[data-slot=color-dot]")).toBeNull();
+});
+
+test("a card shows its record's name and second line, not the value it is grouped by", async () => {
+  await openBoard();
+
+  const card = within(column("Applied")).getByRole("link");
+  expect(within(card).getByText("Acme")).toBeDefined();
+  expect(within(card).getByText("Backend Engineer")).toBeDefined();
+  expect(within(card).queryByText("Applied")).toBeNull();
+});
+
+test("a card with no second line keeps its place for one, so every card is one height", async () => {
+  setup([backend, application(5, bootcamp, { stage: applied.id })]);
+  await openBoard();
+
+  const bare = within(column("Applied")).getByRole("link", { name: /^Bootcamp/ });
+  expect(bare.children).toHaveLength(2);
+  expect(bare.children[1]?.getAttribute("data-none")).toBe(copy.records.page.noRole);
+});
+
+test("a click on a card opens its record", async () => {
+  await openBoard();
+
+  fireEvent.click(within(column("Applied")).getByRole("link"));
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
+});
+
+test("a keyboard move sends one write of the new Stage, and the card stays in its new column", async () => {
+  await openBoard();
+
+  await dragByKeys(within(column("Applied")).getByRole("link"), ["Space", "ArrowRight", "Space"]);
+
+  await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}`, body: { stage: wishlist.id } }]));
+  await waitFor(() => expect(cardsIn("Wishlist")).toContain("AcmeBackend Engineer"));
+  expect(cardsIn("Applied")).toEqual([]);
+});
+
+test("a moved card shows in its new column before the answer comes", async () => {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const served = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") await held;
+    return served(url, init);
+  });
+  await openBoard();
+
+  await dragByKeys(within(column("Applied")).getByRole("link"), ["Space", "ArrowRight", "Space"]);
+
+  await waitFor(() => expect(cardsIn("Wishlist")).toContain("AcmeBackend Engineer"));
+  expect(cardsIn("Applied")).toEqual([]);
+  await act(async () => answer());
+  await waitFor(() => expect(patches()).toHaveLength(1));
+  expect(cardsIn("Wishlist")).toContain("AcmeBackend Engineer");
+});
+
+test("a move that fails puts the card back and says what failed", async () => {
+  const error = vi.spyOn(toast, "error");
+  const served = globalThis.fetch;
+  const refusal = copy.server.records.noRecordError(copy.terms.application);
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    init?.method === "PATCH" ? Response.json({ message: refusal }, { status: 409 }) : served(url, init),
+  );
+  await openBoard();
+
+  await dragByKeys(within(column("Applied")).getByRole("link"), ["Space", "ArrowRight", "Space"]);
+
+  await waitFor(() => expect(error).toHaveBeenCalledWith(`${copy.lists.kanban.moveError(acmeName)} ${refusal}`));
+  await waitFor(() => expect(cardsIn("Applied")).toEqual(["AcmeBackend Engineer"]));
+  expect(cardsIn("Wishlist")).toEqual(["BootcampData Engineer"]);
+});
+
+test("a card dropped back on its own column sends nothing", async () => {
+  await openBoard();
+
+  await dragByKeys(within(column("Applied")).getByRole("link"), ["Space", "Space"]);
+
+  expect(patches()).toEqual([]);
+  expect(cardsIn("Applied")).toEqual(["AcmeBackend Engineer"]);
+});
+
+test("search and filters hide cards and keep every column", async () => {
+  await openBoard(`&q=Bootcamp`);
+  expect(columnNames()).toEqual(stagesInOrder);
+  expect(cardsIn("Applied")).toEqual([]);
+  expect(cardsIn("Wishlist")).toEqual(["BootcampData Engineer"]);
+});
+
+test("a filter on another field hides the cards it leaves out", async () => {
+  await openBoard(`&filters=${json([{ field: "role", type: "options", ids: [dataRole.id] }])}`);
+
+  expect(columnNames()).toEqual(stagesInOrder);
+  expect(cardsIn("Applied")).toEqual([]);
+});
+
+test("a filter on the grouped field hides the columns it leaves out", async () => {
+  await openBoard(`&filters=${json([{ field: "stage", type: "options", ids: [saved.id, applied.id] }])}`);
+
+  expect(columnNames()).toEqual(["Applied", "Saved"]);
+});
+
+test("when search hides every card the board gives way to the no-matches message with Clear", async () => {
+  window.history.replaceState(null, "", "/applications?type=kanban&q=nothing-like-this");
+  render(<App />);
+
+  expect(await screen.findByRole("button", { name: copy.lists.empty.clear("search") })).toBeDefined();
+  expect(board()).toBeNull();
+});
+
+test("with no records at all the board shows its empty columns and New stays in the toolbar", async () => {
+  setup([]);
+  window.history.replaceState(null, "", "/applications?type=kanban");
+  render(<App />);
+
+  await waitFor(() => expect(board()).not.toBeNull());
+  expect(columnNames()).toEqual(stagesInOrder);
+  expect(screen.getByRole("link", { name: copy.records.page.new(copy.terms.application) })).toBeDefined();
+});
+
+test("a board has no selection boxes and no bulk bar", async () => {
+  await openBoard();
+
+  expect(screen.queryAllByRole("checkbox")).toEqual([]);
+  expect(screen.queryByRole("toolbar")).toBeNull();
+});
+
+test("switching to the board and back clears what was selected in the table", async () => {
+  window.history.replaceState(null, "", "/applications");
+  render(<App />);
+  fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectRow(acmeName) }));
+  expect(screen.getByRole("toolbar", { name: copy.lists.bulk.selected(1) })).toBeDefined();
+
+  fireEvent.click(screen.getByRole("radio", { name: copy.lists.viewType.kanban }));
+  await waitFor(() => expect(board()).not.toBeNull());
+  fireEvent.click(screen.getByRole("radio", { name: copy.lists.viewType.table }));
+
+  const box = await screen.findByRole("checkbox", { name: copy.common.components.selectRow(acmeName) });
+  expect(box.getAttribute("aria-checked")).toBe("false");
+  expect(screen.queryByRole("toolbar")).toBeNull();
+});
+
+function openFixed(path = "/board") {
+  const router = createAppRouter({ entityPages: [{ path: "/board", page: () => <EntityList type={applicationType} viewKey="pipeline" /> }] });
+  window.history.replaceState(null, "", path);
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>
+        <RouterProvider router={router} />
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+}
+
+test("a fixed view waits for its saved row, then shows its board with no tabs and no view type switch", async () => {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const served = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.startsWith("/api/views")) await held;
+    return served(url, init);
+  });
+  openFixed();
+
+  await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/entities/applications", expect.anything()));
+  expect(board()).toBeNull();
+  await act(async () => answer());
+
+  await waitFor(() => expect(board()).not.toBeNull());
+  expect(columnNames()).toEqual(stagesInOrder);
+  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(screen.queryByRole("radiogroup", { name: copy.lists.viewType.label })).toBeNull();
+});
+
+test("on a fixed view, Reset hands focus to the search box", async () => {
+  openFixed("/board?q=Acme");
+
+  const reset = await screen.findByRole("button", { name: copy.lists.views.resetChanges });
+  act(() => reset.focus());
+  fireEvent.click(reset);
+
+  await waitFor(() => expect(screen.queryByRole("button", { name: copy.lists.views.resetChanges })).toBeNull());
+  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: copy.lists.search.label }));
+});

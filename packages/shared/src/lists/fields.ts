@@ -74,6 +74,11 @@ export function boardFields(fields: readonly ListField[]): readonly ListField[] 
   return fields.filter((field) => field.grouping?.dropValue);
 }
 
+export function boardGroup(fields: readonly ListField[], group: string | null): string | null {
+  const board = boardFields(fields);
+  return (board.find((field) => field.key === group) ?? board.find((field) => field.boardDefault) ?? board[0])?.key ?? null;
+}
+
 export function openingSort(fields: readonly ListField[]): ListSort | null {
   const marked = fields.find((field) => field.opensOn);
   if (marked?.opensOn) return { field: marked.key, direction: marked.opensOn };

@@ -5,7 +5,7 @@ import { organizationType } from "../entities/organizations.js";
 import { type CustomFieldDefinition, type CustomFieldSettings, resolveEntityType } from "../fields/custom-fields.js";
 import { applicationType } from "../entities/applications.js";
 import { resolveListState } from "./apply.js";
-import { boardFields, listFieldsOf, openingSort } from "./fields.js";
+import { boardFields, boardGroup, listFieldsOf, openingSort } from "./fields.js";
 import { defaultListState } from "./state.js";
 
 const custom = (id: string, settings: CustomFieldSettings): CustomFieldDefinition => ({
@@ -86,4 +86,13 @@ test("Applications open their board on Stage; other types mark no board default"
   const marked = (fields: ReturnType<typeof listFieldsOf>) => fields.filter((field) => field.boardDefault).map((field) => field.key);
   expect(marked(listFieldsOf(resolveEntityType(applicationType, [])))).toEqual(["stage"]);
   expect(marked(listFieldsOf(resolveEntityType(organizationType, [])))).toEqual([]);
+});
+
+test("a board groups by the field asked for when it can, else by the type's board default, else by its first board field", () => {
+  const applications = listFieldsOf(resolveEntityType(applicationType, []));
+  expect(boardGroup(applications, "role")).toBe("role");
+  expect(boardGroup(applications, null)).toBe("stage");
+  expect(boardGroup(applications, "notes")).toBe("stage");
+  expect(boardGroup(listFieldsOf(resolveEntityType(organizationType, [])), null)).toBe("kind");
+  expect(boardGroup(listFieldsOf(resolveEntityType(contactType, [])).filter((field) => !field.grouping), null)).toBeNull();
 });

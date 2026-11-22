@@ -1,5 +1,5 @@
 import type { EntityRecord } from "../fields/entity-values.js";
-import { boardFields, type ListField, openingSort } from "./fields.js";
+import { boardFields, boardGroup, type ListField, openingSort } from "./fields.js";
 import { type ListFilter, matchesFilter } from "./filters.js";
 import { groupRecords, type ListGroup } from "./groups.js";
 import type { ListContext, SortKey } from "./kinds.js";
@@ -102,14 +102,9 @@ export function resolveListState(state: ListState, fields: readonly ListField[],
   const filters = cleaned.length === state.filters.length && cleaned.every((filter, index) => filter === state.filters[index]) ? state.filters : cleaned;
   const opening = openingSort(fields);
   const sort = fieldOf(state.sort.field)?.sortKey || !opening ? state.sort : opening;
-  const board = state.viewType === "kanban" ? boardFields(fields) : [];
-  const viewType = state.viewType === "kanban" && board.length === 0 ? "table" : state.viewType;
+  const viewType = state.viewType === "kanban" && boardFields(fields).length === 0 ? "table" : state.viewType;
   const group =
-    viewType === "kanban"
-      ? (board.find((field) => field.key === state.group) ?? board.find((field) => field.boardDefault) ?? board[0])?.key ?? null
-      : state.group !== null && fieldOf(state.group)?.grouping
-        ? state.group
-        : null;
+    viewType === "kanban" ? boardGroup(fields, state.group) : state.group !== null && fieldOf(state.group)?.grouping ? state.group : null;
   const columns = state.columns?.filter((key) => fieldOf(key)?.column) ?? null;
   if (filters === state.filters && sort === state.sort && viewType === state.viewType && group === state.group && isSameSetting(columns, state.columns))
     return state;

@@ -1,6 +1,6 @@
 import { copy } from "@nextrole/shared";
 import { ChevronDownIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -26,7 +26,7 @@ function saveFailed(error: unknown, name: string | null) {
   showErrorToast(error, failed);
 }
 
-export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
+export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement | null>): ViewTabsParts {
   const { views, current, fixed, dirty, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete } = handle;
   const loaded = views.data;
   const saved = useMemo(() => loaded?.filter((view) => view.key === null), [loaded]);
@@ -82,7 +82,8 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
 
   function refocus(id: string | null) {
     const active = document.activeElement;
-    if (active === document.body || active === null || actionsBox.current?.contains(active)) tabFor(id)?.focus();
+    if (active !== document.body && active !== null && !actionsBox.current?.contains(active)) return;
+    (tabFor(id) ?? (phone ? null : landing?.current))?.focus();
   }
 
   useLayoutEffect(() => {

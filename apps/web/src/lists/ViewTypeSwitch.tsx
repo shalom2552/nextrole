@@ -1,7 +1,6 @@
-import { copy, type ViewTypeId, viewTypeIds } from "@nextrole/shared";
+import { boardGroup, copy, type ViewTypeId, viewTypeIds } from "@nextrole/shared";
 import { Columns3Icon, type LucideIcon, Table2Icon } from "lucide-react";
 import { SegmentedControl } from "../components/SegmentedControl";
-import { boardGroup } from "./GroupPicker";
 import type { ListControls } from "./list-controls";
 
 const icons: Record<ViewTypeId, LucideIcon> = { table: Table2Icon, kanban: Columns3Icon };

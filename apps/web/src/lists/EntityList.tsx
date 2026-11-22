@@ -34,6 +34,8 @@ import { useListData } from "./use-list-data";
 import { useListState } from "./use-list-state";
 import { useViews } from "./use-views";
 import { useViewTabs } from "./ViewTabs";
+import { EntityKanban } from "./EntityKanban";
+import { useCardMoves } from "./use-card-moves";
 
 const titleMinWidth = 200;
 
@@ -61,19 +63,23 @@ const noContext: ListContext = { options: () => [] };
 
 const rowId = (record: EntityRecord) => record.id;
 
-export function EntityList({ type: builtIn }: { type: EntityType }) {
+export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewKey?: string }) {
   const query = useListData(builtIn);
   const data = query.data;
   const savedViews = useSavedViews(builtIn);
-  const list = useListState(builtIn, data, savedViews);
+  const list = useListState(builtIn, data, savedViews, { viewKey });
   const views = useViews(builtIn, savedViews, list);
-  const viewTabs = useViewTabs(views);
+  const searchBox = useRef<HTMLTextAreaElement>(null);
+  const viewTabs = useViewTabs(views, searchBox);
   const { state, change } = list;
+  const kanban = state.viewType === "kanban";
   const waiting = list.viewQuery.data === undefined && !list.viewQuery.error;
   const deferredState = useDeferredValue(waiting ? null : state);
+  const moves = useCardMoves(builtIn, data?.records);
+  const records = moves.records;
   const result = useMemo(
-    () => (data && deferredState ? applyListState(data.records, deferredState, data.fields, data.context) : undefined),
-    [data, deferredState],
+    () => (data && records && deferredState ? applyListState(records, deferredState, data.fields, data.context) : undefined),
+    [data, records, deferredState],
   );
   const colorOf = useOptionColors();
   const groups = useMemo(
@@ -102,9 +108,8 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   const labels = builtIn.labels;
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
   const phone = useBelow("md");
-  const searchBox = useRef<HTMLTextAreaElement>(null);
   const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
-  const selection = useSelection(waiting ? undefined : shown, list.current);
+  const selection = useSelection(waiting ? undefined : shown, `${list.current ?? ""}|${state.viewType}`);
   const identify = useRecordIdentity();
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on what `identify` reads, not on it.
   const name = useMemo(
@@ -129,52 +134,76 @@ export function EntityList({ type: builtIn }: { type: EntityType }) {
   const filtered = !!deferredState && deferredState.filters.length > 0;
   const hiding = searched && filtered ? "both" : filtered ? "filters" : "search";
 
+  const errorTitle = copy.common.loadError(labels.title.many);
+  const groupsQuery = { ...query, data: waiting ? undefined : groups };
+  const toolbar = (
+    <ListToolbar
+      fields={fields ?? noFields}
+      state={state}
+      onChange={change}
+      context={data?.context ?? noContext}
+      matched={waiting ? undefined : result?.records.length}
+      labels={labels}
+      loading={!data || waiting}
+      searchRef={searchBox}
+      views={viewTabs}
+      fixed={list.fixed}
+      create={!kanban && result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
+    />
+  );
+  const noMatches = (
+    <EmptyState icon={SearchXIcon} title={copy.lists.empty.noMatches} description={copy.lists.empty.noMatchesBody(labels, hiding)}>
+      <Button variant="outline" onClick={clearFilters}>
+        {copy.lists.empty.clear(hiding)}
+      </Button>
+    </EmptyState>
+  );
+
   return (
     <OptionSources value={optionSource ?? null}>
-      <DataTable
-        selection={type && { ...selection, name }}
-        groups={{ ...query, data: waiting ? undefined : groups }}
-        columns={columns}
-        rowId={rowId}
-        rowLink={rowLink}
-        errorTitle={copy.common.loadError(labels.title.many)}
-        sort={state.sort}
-        onSort={sortBy}
-        groupedBy={state.group}
-        toolbar={
-          <ListToolbar
-            fields={fields ?? noFields}
-            state={state}
-            onChange={change}
-            context={data?.context ?? noContext}
-            matched={waiting ? undefined : result?.records.length}
-            labels={labels}
-            loading={!data || waiting}
-            searchRef={searchBox}
-            views={viewTabs}
-            create={result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
-          />
-        }
-        empty={
-          result && result.total > 0 ? (
-            <EmptyState icon={SearchXIcon} title={copy.lists.empty.noMatches} description={copy.lists.empty.noMatchesBody(labels, hiding)}>
-              <Button variant="outline" onClick={clearFilters}>
-                {copy.lists.empty.clear(hiding)}
-              </Button>
-            </EmptyState>
-          ) : (
-            <EmptyState icon={PlusIcon} title={copy.lists.empty.none(labels.title.many)} description={copy.lists.empty.noneBody(labels.title.many)}>
-              <Button asChild>
-                <Link to={newPath(builtIn)}>
-                  <PlusIcon />
-                  {newLabel(builtIn)}
-                </Link>
-              </Button>
-            </EmptyState>
-          )
-        }
-        bar={data && <BulkBar type={data.type} records={picked} total={shown?.length ?? 0} selection={selection} actions={bulkActionsOf(data.type)} />}
-      />
+      {kanban ? (
+        <EntityKanban
+          type={type}
+          fields={fields}
+          context={listContext}
+          state={deferredState}
+          groups={groupsQuery}
+          rowLink={rowLink}
+          name={name}
+          move={moves.move}
+          errorTitle={errorTitle}
+          empty={result && result.total > 0 ? noMatches : undefined}
+          toolbar={toolbar}
+        />
+      ) : (
+        <DataTable
+          selection={type && { ...selection, name }}
+          groups={groupsQuery}
+          columns={columns}
+          rowId={rowId}
+          rowLink={rowLink}
+          errorTitle={errorTitle}
+          sort={state.sort}
+          onSort={sortBy}
+          groupedBy={state.group}
+          toolbar={toolbar}
+          empty={
+            result && result.total > 0 ? (
+              noMatches
+            ) : (
+              <EmptyState icon={PlusIcon} title={copy.lists.empty.none(labels.title.many)} description={copy.lists.empty.noneBody(labels.title.many)}>
+                <Button asChild>
+                  <Link to={newPath(builtIn)}>
+                    <PlusIcon />
+                    {newLabel(builtIn)}
+                  </Link>
+                </Button>
+              </EmptyState>
+            )
+          }
+          bar={data && <BulkBar type={data.type} records={picked} total={shown?.length ?? 0} selection={selection} actions={bulkActionsOf(data.type)} />}
+        />
+      )}
     </OptionSources>
   );
 }
