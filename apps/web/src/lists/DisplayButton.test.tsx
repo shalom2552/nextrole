@@ -183,3 +183,25 @@ test("on a desktop Tab walks the Display popover from the top and on out of it, 
   await waitFor(() => expect(screen.queryByRole("dialog", { name: displayTitle })).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(button));
 });
+
+test("in a kanban the panel has no columns, and hidden columns raise no cue", async () => {
+  renderDisplay({ initial: { viewType: "kanban", group: "kind", columns: ["kind"] } });
+  const button = await screen.findByRole("button", { name: displayTitle });
+  expect(button.querySelector("[data-slot=display-cue]")).toBeNull();
+  fireEvent.click(button);
+
+  const panel = await screen.findByRole("dialog", { name: displayTitle });
+  expect(panelControls(panel)).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.groupedBy(label.kind)]);
+  expect(within(panel).queryByRole("group", { name: copy.lists.columns.title })).toBeNull();
+});
+
+test("on a fixed view the panel has no Group box, and its group raises no cue", async () => {
+  renderIn(() => <DisplayButton {...props} state={{ ...state, viewType: "kanban", group: "location" }} fixed touch={false} disabled={false} />);
+  const button = await screen.findByRole("button", { name: displayTitle });
+  expect(button.querySelector("[data-slot=display-cue]")).toBeNull();
+  fireEvent.click(button);
+
+  const panel = await screen.findByRole("dialog", { name: displayTitle });
+  expect(panelControls(panel)).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending]);
+  expect(within(panel).queryByText(copy.lists.display.group)).toBeNull();
+});

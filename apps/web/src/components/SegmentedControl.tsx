@@ -1,13 +1,16 @@
+import type { LucideIcon } from "lucide-react";
 import { RadioGroup } from "radix-ui";
 import { useLayoutEffect, useRef } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 interface SegmentedControlProps<V extends string> {
   id?: string;
   label: string;
-  options: readonly { value: V; label: string }[];
+  options: readonly { value: V; label: string; icon?: LucideIcon }[];
   value: V;
   onChange: (value: V) => void;
+  disabled?: boolean;
   invalid?: boolean;
   describedBy?: string;
   className?: string;
@@ -18,7 +21,7 @@ export const segmentedChoice =
   "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground max-md:min-w-button-hit";
 export const segmentedCurrent = "bg-segment-thumb text-foreground";
 
-export function SegmentedControl<V extends string>({ id, label, options, value, onChange, invalid, describedBy, className }: SegmentedControlProps<V>) {
+export function SegmentedControl<V extends string>({ id, label, options, value, onChange, disabled, invalid, describedBy, className }: SegmentedControlProps<V>) {
   const root = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
   const chosen = options.findIndex((option) => option.value === value);
@@ -47,6 +50,7 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
       id={id}
       value={value}
       onValueChange={(next) => onChange(next as V)}
+      disabled={disabled}
       aria-label={label}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
@@ -54,24 +58,36 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
       data-slot="segmented-control"
       className={cn(segmentedTrack, "relative isolate align-top", className)}
     >
-      {options.map((option, index) => (
-        <RadioGroup.Item
-          key={option.value}
-          value={option.value}
-          data-slot="segmented-choice"
-          className={cn(segmentedChoice, "data-[state=checked]:text-foreground")}
-        >
-          {index === chosen && (
-            <span
-              ref={thumb}
-              aria-hidden
-              data-slot="segmented-thumb"
-              className="absolute inset-0 -z-1 rounded-item border border-transparent bg-segment-thumb transition-[left,right]"
-            />
-          )}
-          <span className="truncate">{option.label}</span>
-        </RadioGroup.Item>
-      ))}
+      {options.map((option, index) => {
+        const Icon = option.icon;
+        const thumbMark = index === chosen && (
+          <span
+            ref={thumb}
+            aria-hidden
+            data-slot="segmented-thumb"
+            className="absolute inset-0 -z-1 rounded-item border border-transparent bg-segment-thumb transition-[left,right]"
+          />
+        );
+        const choice = { value: option.value, "data-slot": "segmented-choice", className: cn(segmentedChoice, "data-[state=checked]:text-foreground disabled:opacity-disabled") };
+        if (!Icon)
+          return (
+            <RadioGroup.Item key={option.value} {...choice}>
+              {thumbMark}
+              <span className="truncate">{option.label}</span>
+            </RadioGroup.Item>
+          );
+        return (
+          <Tooltip key={option.value}>
+            <RadioGroup.Item {...choice} aria-label={option.label} asChild>
+              <TooltipTrigger>
+                {thumbMark}
+                <Icon aria-hidden className="size-icon" />
+              </TooltipTrigger>
+            </RadioGroup.Item>
+            <TooltipContent>{option.label}</TooltipContent>
+          </Tooltip>
+        );
+      })}
     </RadioGroup.Root>
   );
 }

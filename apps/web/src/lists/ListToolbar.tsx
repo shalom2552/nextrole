@@ -1,4 +1,4 @@
-import { count, type Noun, copy } from "@nextrole/shared";
+import { boardFields, count, type Noun, copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import type { Ref } from "react";
@@ -11,6 +11,7 @@ import { FilterButton } from "./FilterButton";
 import type { ListControls } from "./list-controls";
 import { SearchField } from "./SearchField";
 import type { ViewTabsParts } from "./ViewTabs";
+import { ViewTypeSwitch } from "./ViewTypeSwitch";
 
 export interface ListToolbarProps extends ListControls {
   matched: number | undefined;
@@ -19,9 +20,10 @@ export interface ListToolbarProps extends ListControls {
   searchRef?: Ref<HTMLTextAreaElement>;
   views?: ViewTabsParts;
   create?: Pick<Extract<Action, { to: string }>, "label" | "to">;
+  fixed?: boolean;
 }
 
-export function ListToolbar({ matched, labels, loading, searchRef, views, create, ...controls }: ListToolbarProps) {
+export function ListToolbar({ matched, labels, loading, searchRef, views, create, fixed = false, ...controls }: ListToolbarProps) {
   const phone = useBelow("md");
   const { state, onChange } = controls;
   const search = <SearchField ref={searchRef} value={state.search} onChange={(search) => onChange({ search })} />;
@@ -29,9 +31,10 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
   const menus = (
     <>
       <FilterButton {...button} />
-      <DisplayButton {...button} />
+      <DisplayButton {...button} fixed={fixed} />
     </>
   );
+  const viewType = !fixed && (loading || boardFields(controls.fields).length > 0) && <ViewTypeSwitch {...controls} disabled={loading} />;
   const matchedText = matched !== undefined && count(matched, labels.sentence);
   const chips = <FilterChips {...controls} />;
 
@@ -53,6 +56,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
         </ActionRow>
         {chips}
         <div data-action-row="" className="flex min-h-control-sm items-center gap-buttons">
+          {viewType}
           {views?.actions}
           <span aria-live="polite" className="ml-auto min-h-lh text-count text-faint">
             {matchedText}
@@ -75,6 +79,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
         <span aria-live="polite" className="ml-auto text-count text-faint">
           {matchedText}
         </span>
+        {viewType}
       </ActionRow>
       {chips}
     </div>

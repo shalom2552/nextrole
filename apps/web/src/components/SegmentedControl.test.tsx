@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Columns3Icon, Table2Icon } from "lucide-react";
 import { afterEach, expect, test, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { SegmentedControl } from "./SegmentedControl";
 import { SettingRow } from "./SettingRow";
 
@@ -112,4 +114,39 @@ test("in a setting row, the field's nudge for a direct checkbox or radio does no
 
   const field = screen.getByRole("radiogroup").closest('[data-slot="field"]');
   expect(field?.className).not.toMatch(/role=radio/);
+});
+
+test("a choice with an icon shows only the icon, keeps its label as its name and shows it as a tip", async () => {
+  render(
+    <TooltipProvider>
+      <SegmentedControl
+        label="Layout"
+        options={[
+          { value: "table", label: "Rows", icon: Table2Icon },
+          { value: "kanban", label: "Columns", icon: Columns3Icon },
+        ]}
+        value="table"
+        onChange={vi.fn()}
+      />
+    </TooltipProvider>,
+  );
+
+  const kanban = screen.getByRole("radio", { name: "Columns" });
+  expect(kanban.textContent).toBe("");
+  expect(kanban.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  expect(screen.getByRole("radio", { name: "Rows" }).getAttribute("data-state")).toBe("checked");
+  expect(kanban.getAttribute("data-state")).toBe("unchecked");
+
+  fireEvent.pointerMove(kanban, { pointerType: "mouse" });
+  expect((await screen.findByRole("tooltip")).textContent).toBe("Columns");
+});
+
+test("a disabled control can't be changed", () => {
+  const onChange = vi.fn();
+  render(<SegmentedControl label="Reduce motion" options={options} value="on" disabled onChange={onChange} />);
+
+  fireEvent.click(screen.getByRole("radio", { name: "Off" }));
+
+  expect(onChange).not.toHaveBeenCalled();
+  expect(screen.getAllByRole("radio").every((radio) => radio.hasAttribute("disabled"))).toBe(true);
 });

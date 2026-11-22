@@ -10,6 +10,7 @@ import { ListToolbar, type ListToolbarProps } from "./ListToolbar";
 const fields = listFieldsOf(resolveEntityType(organizationType, []));
 const filterTitle = copy.lists.filter.title;
 const displayTitle = copy.lists.display.title;
+const viewType = copy.lists.viewType;
 const filterOne = copy.lists.filter.active(filterTitle, 1);
 const newOrganization = "New organization";
 const label = { name: copy.records.fields.name, kind: copy.terms.kind.title.one, location: copy.terms.location.title.one };
@@ -109,24 +110,55 @@ const parts = {
   display: () => screen.getByRole("button", { name: displayTitle }),
   chip: () => screen.getByRole("button", { name: kindChip }),
   count: () => screen.getByText(count(12, copy.terms.organization.sentence)),
+  kanban: () => screen.getByRole("radio", { name: viewType.kanban }),
 };
 
-test("on a desktop the first row holds the tabs, the view's Reset and Save, then New; the second search, Filter, Display and the count; the third the chips", async () => {
+test("on a desktop the first row holds the tabs, the view's Reset and Save, then New; the second search, Filter, Display, the count and the view type; the third the chips", async () => {
   renderToolbar({ initial: { filters: [kindFilter] }, views });
   await screen.findByRole("button", { name: kindChip });
 
-  expect(order()).toEqual([copy.lists.views.tabs, copy.lists.views.resetChanges, newOrganization, copy.lists.search.label, filterOne, displayTitle, kindChip, removeKind]);
-  const { tabs, reset, create, search, filter, display, count, chip } = parts;
-  expect(rowsOf([tabs(), reset(), create(), search(), filter(), display(), count(), chip()])).toEqual([0, 0, 0, 1, 1, 1, 1, 2]);
+  expect(order()).toEqual([copy.lists.views.tabs, copy.lists.views.resetChanges, newOrganization, copy.lists.search.label, filterOne, displayTitle, viewType.table, viewType.kanban, kindChip, removeKind]);
+  const { tabs, reset, create, search, filter, display, count, kanban, chip } = parts;
+  expect(rowsOf([tabs(), reset(), create(), search(), filter(), display(), count(), kanban(), chip()])).toEqual([0, 0, 0, 1, 1, 1, 1, 1, 2]);
+  expect(count().compareDocumentPosition(kanban()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
-test("on a phone the rows are the tabs; search, Filter, Display and New; the chips; then the count with Reset and Save", async () => {
+test("on a phone the rows are the tabs; search, Filter, Display and New; the chips; then the view type, Reset and Save, and the count", async () => {
   renderToolbar({ width: 400, initial: { filters: [kindFilter] }, views });
   await screen.findByRole("button", { name: kindChip });
 
-  expect(order()).toEqual([copy.lists.views.tabs, copy.lists.search.label, filterOne, displayTitle, newOrganization, kindChip, removeKind, copy.lists.views.resetChanges]);
-  const { tabs, reset, create, search, filter, display, count, chip } = parts;
-  expect(rowsOf([tabs(), search(), filter(), display(), create(), chip(), count(), reset()])).toEqual([0, 1, 1, 1, 1, 2, 3, 3]);
+  expect(order()).toEqual([copy.lists.views.tabs, copy.lists.search.label, filterOne, displayTitle, newOrganization, kindChip, removeKind, viewType.table, viewType.kanban, copy.lists.views.resetChanges]);
+  const { tabs, reset, create, search, filter, display, count, kanban, chip } = parts;
+  expect(rowsOf([tabs(), search(), filter(), display(), create(), chip(), kanban(), count(), reset()])).toEqual([0, 1, 1, 1, 1, 2, 3, 3, 3]);
+});
+
+test.each([
+  ["on a desktop", desktopWidth],
+  ["on a phone", 400],
+])("%s the view type switch is absent when no field can be a board", async (_case, width) => {
+  renderToolbar({ width, fields: fields.map((field) => ({ ...field, grouping: null })) });
+  await screen.findByRole("button", { name: displayTitle });
+
+  expect(screen.queryByRole("radiogroup", { name: viewType.label })).toBeNull();
+});
+
+test.each([
+  ["on a desktop", desktopWidth],
+  ["on a phone", 400],
+])("%s a fixed view shows no view type switch and no Group box in Display", async (_case, width) => {
+  renderToolbar({ width, fixed: true, initial: { viewType: "kanban", group: "kind" } });
+  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
+
+  const panel = await screen.findByRole("dialog", { name: displayTitle });
+  expect(screen.queryByRole("radiogroup", { name: viewType.label })).toBeNull();
+  expect(within(panel).queryByRole("button", { name: copy.lists.display.groupedBy(label.kind) })).toBeNull();
+});
+
+test("while the list loads the view type switch shows and waits", async () => {
+  renderToolbar({ fields: [], matched: undefined, loading: true });
+  await screen.findByRole("button", { name: displayTitle });
+
+  expect(screen.getByRole("radio", { name: viewType.kanban })).toHaveProperty("disabled", true);
 });
 
 test.each([

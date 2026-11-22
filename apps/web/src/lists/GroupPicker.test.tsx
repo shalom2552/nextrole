@@ -1,6 +1,6 @@
-import { copy, defaultListState, type ListField, type ListState, listFieldsOf, organizationType, resolveEntityType } from "@nextrole/shared";
+import { applicationType, boardFields, copy, defaultListState, type ListField, type ListState, listFieldsOf, organizationType, resolveEntityType } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -89,4 +89,41 @@ test("with no groupable field the list offers only no grouping", async () => {
   const options = within(panel.getByRole("listbox", { name: copy.lists.display.groupBy })).getAllByRole("option");
   expect(options.map((option) => option.textContent)).toEqual([copy.lists.display.noGrouping]);
   expect(options[0]?.getAttribute("aria-checked")).toBe("true");
+});
+
+const builtIn = listFieldsOf(resolveEntityType(applicationType, []));
+const several = builtIn.find((field) => field.key === "role");
+if (!several?.grouping) throw new Error("no Role field");
+const applicationFields = [...builtIn, { ...several, key: "tags", label: "Tags", grouping: { ...several.grouping, dropValue: null } }];
+const stage = copy.terms.stage.title.one;
+const role = copy.terms.role.title.one;
+
+test("in a kanban the Group list offers only the fields a board can group by, with no No Grouping", async () => {
+  const { state } = renderDisplay({ listFields: applicationFields, initial: { viewType: "kanban", group: "stage" } });
+  const panel = await openPanel();
+  fireEvent.click(panel.getByRole("button", { name: copy.lists.display.groupedBy(stage) }));
+
+  const options = within(panel.getByRole("listbox", { name: copy.lists.display.groupBy })).getAllByRole("option");
+  const board = boardFields(applicationFields).map((field) => field.label);
+  expect(board.length).toBeLessThan(applicationFields.filter((field) => field.grouping !== null).length);
+  expect(options.map((option) => option.textContent)).toEqual(board);
+  expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(board.map((label) => String(label === stage)));
+
+  fireEvent.click(panel.getByRole("option", { name: role }));
+  expect(state()).toMatchObject({ viewType: "kanban", group: "role" });
+});
+
+test("in a kanban the board's default group raises no cue, and another group does", async () => {
+  renderDisplay({ listFields: applicationFields, initial: { viewType: "kanban", group: "stage" } });
+  const button = await screen.findByRole("button", { name: copy.lists.display.title });
+  expect(button.querySelector("[data-slot=display-cue]")).toBeNull();
+  cleanup();
+
+  renderDisplay({ listFields: applicationFields, initial: { viewType: "kanban", group: "role" } });
+  expect(await screen.findByRole("button", { name: `${copy.lists.display.title}, ${copy.lists.display.groupChanged(role)}` })).toBeDefined();
+});
+
+test("in a table the board's default group still raises the cue", async () => {
+  renderDisplay({ listFields: applicationFields, initial: { group: "stage" } });
+  expect(await screen.findByRole("button", { name: `${copy.lists.display.title}, ${copy.lists.display.groupChanged(stage)}` })).toBeDefined();
 });

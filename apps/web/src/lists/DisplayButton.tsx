@@ -15,12 +15,12 @@ import { SubViewHeader, SubViews, subViewRow } from "./SubViews";
 interface DisplayProps extends ListControls {
   touch: boolean;
   disabled: boolean;
+  fixed?: boolean;
 }
 
-const changes = [sortChanged, groupChanged, columnsChanged];
-
-export function DisplayButton({ touch, disabled, ...controls }: DisplayProps) {
+export function DisplayButton({ touch, disabled, fixed = false, ...controls }: DisplayProps) {
   const [open, setOpen] = useState(false);
+  const changes = [sortChanged, ...(fixed ? [] : [groupChanged]), ...(controls.state.viewType === "kanban" ? [] : [columnsChanged])];
   const changed = disabled ? [] : changes.flatMap((change) => change(controls.state, controls.fields) ?? []);
   const name = copy.lists.display.name(changed);
   const cue = changed.length > 0 && <span data-slot="display-cue" className="pointer-events-none absolute top-cue-inset right-cue-inset size-cue rounded-chip bg-primary-ink" />;
@@ -40,10 +40,10 @@ export function DisplayButton({ touch, disabled, ...controls }: DisplayProps) {
       {(inSheet) =>
         inSheet ? (
           <div>
-            <DisplayPanel {...controls} touch />
+            <DisplayPanel {...controls} fixed={fixed} touch />
           </div>
         ) : (
-          <DisplayPanel {...controls} touch={false} />
+          <DisplayPanel {...controls} fixed={fixed} touch={false} />
         )
       }
     </PickerSurface>
@@ -57,7 +57,7 @@ const pickers: Record<DisplayPicker, { title: string; Picker: ComponentType<Pane
   group: { title: copy.lists.display.group, Picker: GroupPicker },
 };
 
-function DisplayPanel({ touch, ...controls }: ListControls & { touch: boolean }) {
+function DisplayPanel({ touch, fixed, ...controls }: ListControls & { touch: boolean; fixed: boolean }) {
   const { state, fields } = controls;
   const sort = sortLabel(state, fields);
   const group = groupLabel(state, fields);
@@ -77,19 +77,27 @@ function DisplayPanel({ touch, ...controls }: ListControls & { touch: boolean })
               </span>
               <PickerTrigger {...box("sort")} aria-label={sort === undefined ? copy.lists.display.sort : copy.lists.display.sortedBy(sort)} text={sort} placeholder="" />
               <SortDirection {...controls} />
-              <span aria-hidden className={label}>
-                {copy.lists.display.group}
-              </span>
-              <PickerTrigger
-                {...box("group")}
-                aria-label={group === undefined ? copy.lists.display.noGrouping : copy.lists.display.groupedBy(group)}
-                text={group ?? copy.lists.display.noGrouping}
-                placeholder={copy.lists.display.noGrouping}
-                className="col-span-2"
-              />
+              {!fixed && (
+                <>
+                  <span aria-hidden className={label}>
+                    {copy.lists.display.group}
+                  </span>
+                  <PickerTrigger
+                    {...box("group")}
+                    aria-label={group === undefined ? copy.lists.display.noGrouping : copy.lists.display.groupedBy(group)}
+                    text={group ?? copy.lists.display.noGrouping}
+                    placeholder={copy.lists.display.noGrouping}
+                    className="col-span-2"
+                  />
+                </>
+              )}
             </div>
-            <MenuRule />
-            <ColumnsSection {...controls} touch={touch} />
+            {state.viewType !== "kanban" && (
+              <>
+                <MenuRule />
+                <ColumnsSection {...controls} touch={touch} />
+              </>
+            )}
           </>
         );
       }}
