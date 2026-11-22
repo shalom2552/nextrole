@@ -26,3 +26,6 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 - `gotchas` "Api tests": test databases dropped together at the end of a run; `drizzle-kit/api` imported only for fixture tables.
 - Shared modules between test files (`isolate: false`) went to docs/agents/development.md "Traps", not the wiki.
 - `gotchas-css`: lint fails on a warning; `noDescendingSpecificity` is off and why. (user: clean lint output)
+
+## [2026-11-22] rule | view type switch back in the search row
+- `ui` Lists: on desktop the Table and Kanban switch ends the search row, after the count. (user)

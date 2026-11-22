@@ -74,10 +74,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
         <ActionRow>
           {views?.tabs}
           {views?.actions}
-          <div className="ml-auto flex shrink-0 items-center gap-buttons">
-            {viewType}
-            {newButton}
-          </div>
+          <div className="ml-auto shrink-0">{newButton}</div>
         </ActionRow>
       )}
       <ActionRow>
@@ -86,6 +83,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
         <span aria-live="polite" className={cn("ml-auto", counted)}>
           {matchedText}
         </span>
+        {viewType}
         {fixed && newButton}
       </ActionRow>
       {fixed ? (

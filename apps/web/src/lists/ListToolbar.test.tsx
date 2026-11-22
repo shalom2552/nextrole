@@ -84,13 +84,14 @@ const parts = {
   kanban: () => screen.getByRole("radio", { name: viewType.kanban }),
 };
 
-test("on a desktop the first row holds the tabs, the view's Reset and Save, the view type, then New; the second search, Filter, Display and the count; the third the chips", async () => {
+test("on a desktop the first row holds the tabs, the view's Reset and Save, then New; the second search, Filter, Display, the count, then the view type; the third the chips", async () => {
   renderToolbar({ initial: { filters: [kindFilter] }, views });
   await screen.findByRole("button", { name: kindChip });
 
-  expect(order()).toEqual([copy.lists.views.tabs, copy.lists.views.resetChanges, viewType.table, viewType.kanban, newOrganization, copy.lists.search.label, filterOne, displayTitle, kindChip, removeKind]);
+  expect(order()).toEqual([copy.lists.views.tabs, copy.lists.views.resetChanges, newOrganization, copy.lists.search.label, filterOne, displayTitle, viewType.table, viewType.kanban, kindChip, removeKind]);
   const { tabs, reset, create, search, filter, display, count, kanban, chip } = parts;
-  expect(rowsOf([tabs(), reset(), kanban(), create(), search(), filter(), display(), count(), chip()])).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 2]);
+  expect(rowsOf([tabs(), reset(), create(), search(), filter(), display(), count(), kanban(), chip()])).toEqual([0, 0, 0, 1, 1, 1, 1, 1, 2]);
+  expect(count().compareDocumentPosition(kanban()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test("on a phone the rows are the tabs alone; search, Filter, Display and New; the chips; then Reset and Save, and the count", async () => {
@@ -169,13 +170,13 @@ test.each([
   expect(screen.queryByRole("radiogroup", { name: viewType.label })).toBeNull();
 });
 
-test("on a desktop the view type switch stays in the tabs row and is not in Display", async () => {
+test("on a desktop the view type switch stays in the search row and is not in Display", async () => {
   renderToolbar({ views });
   fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
 
   const panel = await screen.findByRole("dialog", { name: displayTitle });
   expect(within(panel).queryByRole("radiogroup", { name: viewType.label })).toBeNull();
-  expect(rowsOf([parts.tabs(), parts.kanban()])).toEqual([0, 0]);
+  expect(rowsOf([parts.search(), parts.kanban()])).toEqual([1, 1]);
 });
 
 test("on a phone a fixed view shows no view type switch and no Group box in Display", async () => {
