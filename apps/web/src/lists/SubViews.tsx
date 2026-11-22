@@ -96,7 +96,7 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
         {list(openView)}
       </div>
       {shown && (
-        <div ref={viewRoot} className="flex min-h-0 flex-1 flex-col" style={holdHeight && height ? { flexBasis: height, flexGrow: 0 } : undefined}>
+        <div ref={viewRoot} className="flex min-h-0 flex-1 flex-col" style={holdHeight && height ? { minHeight: height } : undefined}>
           {view}
         </div>
       )}

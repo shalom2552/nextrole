@@ -1,4 +1,4 @@
-import { boardGroup, copy, type ViewTypeId, viewTypeIds } from "@nextrole/shared";
+import { copy, type ViewTypeId, viewTypeIds } from "@nextrole/shared";
 import { Columns3Icon, type LucideIcon, Table2Icon } from "lucide-react";
 import { SegmentedControl } from "../components/SegmentedControl";
 import type { ListControls } from "./list-controls";
@@ -7,18 +7,18 @@ const icons: Record<ViewTypeId, LucideIcon> = { table: Table2Icon, kanban: Colum
 
 const options = viewTypeIds.map((id) => ({ value: id, label: copy.lists.viewType[id], icon: icons[id] }));
 
-export interface ViewTypeSwitchProps extends ListControls {
+export interface ViewTypeSwitchProps extends Pick<ListControls, "state" | "onChange"> {
   disabled: boolean;
 }
 
-export function ViewTypeSwitch({ fields, state, onChange, disabled }: ViewTypeSwitchProps) {
+export function ViewTypeSwitch({ state, onChange, disabled }: ViewTypeSwitchProps) {
   return (
     <SegmentedControl
       label={copy.lists.viewType.label}
       options={options}
       value={state.viewType}
       disabled={disabled}
-      onChange={(viewType) => onChange((current) => (viewType === "kanban" ? { viewType, group: boardGroup(fields, current.group) } : { viewType }))}
+      onChange={(viewType) => onChange({ viewType })}
       className="shrink-0"
     />
   );

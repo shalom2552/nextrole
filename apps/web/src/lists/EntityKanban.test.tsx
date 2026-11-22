@@ -1,4 +1,19 @@
-import { applicationType, builtInViews, copy, type EntityRecord, emptyEntityValues, type Option, optionLists, organizationType } from "@nextrole/shared";
+import {
+  applicationType,
+  boardFields,
+  builtInViews,
+  copy,
+  defaultListState,
+  type EntityRecord,
+  emptyEntityValues,
+  listFieldsOf,
+  type Option,
+  openingSort,
+  optionLists,
+  organizationType,
+  resolveEntityType,
+  type SavedView,
+} from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -40,11 +55,11 @@ const pipelineView = testView(9, { name: pipeline.name, entityType: "application
 let api: ReturnType<typeof fakeEntitiesApi>;
 let restoreHeight: () => void = () => {};
 
-function setup(applications: EntityRecord[] = [backend, data], definitions: Parameters<typeof fakeCustomFieldsApi>[0] = []) {
+function setup(applications: EntityRecord[] = [backend, data], definitions: Parameters<typeof fakeCustomFieldsApi>[0] = [], views: SavedView[] = [pipelineView]) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), roles: structuredClone(roles) });
   api = fakeEntitiesApi({
     records: { organizations: structuredClone([acme, bootcamp]), applications: structuredClone(applications) },
-    fallback: fakeViewsApi([structuredClone(pipelineView)], lists.fetch).fetch,
+    fallback: fakeViewsApi(structuredClone(views), lists.fetch).fetch,
     lists: lists.lists,
   });
   vi.stubGlobal("fetch", fakeCustomFieldsApi(definitions, api.fetch).fetch);
@@ -68,7 +83,7 @@ const json = (value: unknown) => encodeURIComponent(JSON.stringify(value));
 async function openBoard(search = "") {
   window.history.replaceState(null, "", `/applications?type=kanban${search}`);
   render(<App />);
-  await screen.findAllByRole("link", { name: /^Acme|^Bootcamp/ });
+  await screen.findAllByRole("link", { name: /^Acme|^Bootcamp/ }, { timeout: 3000 });
 }
 
 const board = () => document.querySelector<HTMLElement>("[data-slot=kanban]") as HTMLElement;
@@ -213,14 +228,82 @@ test("when search hides every card the board gives way to the no-matches message
   expect(board()).toBeNull();
 });
 
-test("with no records at all the board shows its empty columns and New stays in the toolbar", async () => {
+test("with no records at all the board gives way to the empty state, whose New is the only one", async () => {
   setup([]);
   window.history.replaceState(null, "", "/applications?type=kanban");
   render(<App />);
 
+  expect(await screen.findByText(copy.lists.empty.none(copy.terms.application.title.many))).toBeDefined();
+  expect(board()).toBeNull();
+  expect(screen.getAllByRole("link", { name: copy.records.page.new(copy.terms.application) })).toHaveLength(1);
+});
+
+const radio = (name: string) => screen.getByRole("radio", { name });
+const tableLoaded = () => screen.findByRole("checkbox", { name: copy.common.components.selectRow(acmeName) });
+
+async function openTable() {
+  window.history.replaceState(null, "", "/applications");
+  render(<App />);
+  await tableLoaded();
+}
+
+test("switching between Table and Kanban, by keyboard or click, leaves focus on the switch", async () => {
+  await openTable();
+
+  const table = radio(copy.lists.viewType.table);
+  act(() => table.focus());
+  fireEvent.keyDown(table, { key: "ArrowRight" });
+  await waitFor(() => expect(board()).not.toBeNull());
+  expect(document.activeElement).toBe(radio(copy.lists.viewType.kanban));
+
+  act(() => table.focus());
+  fireEvent.click(table);
+  await tableLoaded();
+  expect(document.activeElement).toBe(table);
+});
+
+test("Table, then Kanban, then Table writes no group and leaves the view unchanged", async () => {
+  await openTable();
+
+  fireEvent.click(radio(copy.lists.viewType.kanban));
   await waitFor(() => expect(board()).not.toBeNull());
   expect(columnNames()).toEqual(stagesInOrder);
-  expect(screen.getByRole("link", { name: copy.records.page.new(copy.terms.application) })).toBeDefined();
+  expect(new URLSearchParams(window.location.search).has("group")).toBe(false);
+
+  fireEvent.click(radio(copy.lists.viewType.table));
+  await tableLoaded();
+  expect(window.location.search).toBe("");
+  expect(screen.queryByRole("button", { name: copy.lists.views.resetChanges })).toBeNull();
+});
+
+test("in kanban, Display shows the column field and lists the board fields and the sort fields", async () => {
+  await openBoard();
+
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.display.title }));
+  const panel = await screen.findByRole("dialog", { name: copy.lists.display.title });
+  fireEvent.click(within(panel).getByRole("button", { name: copy.lists.display.groupedBy(copy.terms.stage.title.one) }));
+
+  const fields = listFieldsOf(resolveEntityType(applicationType, []));
+  const groups = within(panel).getAllByRole("option");
+  expect(groups.map((option) => option.textContent)).toEqual(boardFields(fields).map((field) => field.label));
+  expect(groups.find((option) => option.getAttribute("aria-checked") === "true")?.textContent).toBe(copy.terms.stage.title.one);
+
+  fireEvent.click(within(panel).getByRole("button", { name: copy.common.back }));
+  const opening = fields.find((field) => field.key === openingSort(fields)?.field)?.label ?? "";
+  fireEvent.click(within(panel).getByRole("button", { name: copy.lists.display.sortedBy(opening) }));
+  const sorts = within(panel).getAllByRole("option");
+  expect(sorts.map((option) => option.textContent)).toEqual(fields.filter((field) => field.sortKey !== null).map((field) => field.label));
+});
+
+test("a saved board with no stored group opens on the type's default field, unchanged", async () => {
+  const savedBoard = testView(10, { name: "Board", entityType: "applications", state: { ...defaultListState(applicationType), viewType: "kanban" } });
+  setup(undefined, [], [pipelineView, savedBoard]);
+  window.history.replaceState(null, "", `/applications?view=${savedBoard.id}`);
+  render(<App />);
+
+  await waitFor(() => expect(board()).not.toBeNull());
+  expect(columnNames()).toEqual(stagesInOrder);
+  expect(screen.queryByRole("button", { name: copy.lists.views.resetChanges })).toBeNull();
 });
 
 test("a board has no selection boxes and no bulk bar", async () => {

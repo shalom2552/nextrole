@@ -148,62 +148,60 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
       searchRef={searchBox}
       views={viewTabs}
       fixed={list.fixed}
-      create={!kanban && result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
+      create={result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
     />
   );
-  const noMatches = (
-    <EmptyState icon={SearchXIcon} title={copy.lists.empty.noMatches} description={copy.lists.empty.noMatchesBody(labels, hiding)}>
-      <Button variant="outline" onClick={clearFilters}>
-        {copy.lists.empty.clear(hiding)}
-      </Button>
-    </EmptyState>
-  );
+  const empty =
+    result && result.total > 0 ? (
+      <EmptyState icon={SearchXIcon} title={copy.lists.empty.noMatches} description={copy.lists.empty.noMatchesBody(labels, hiding)}>
+        <Button variant="outline" onClick={clearFilters}>
+          {copy.lists.empty.clear(hiding)}
+        </Button>
+      </EmptyState>
+    ) : (
+      <EmptyState icon={PlusIcon} title={copy.lists.empty.none(labels.title.many)} description={copy.lists.empty.noneBody(labels.title.many)}>
+        <Button asChild>
+          <Link to={newPath(builtIn)}>
+            <PlusIcon />
+            {newLabel(builtIn)}
+          </Link>
+        </Button>
+      </EmptyState>
+    );
 
   return (
     <OptionSources value={optionSource ?? null}>
-      {kanban ? (
-        <EntityKanban
-          type={type}
-          fields={fields}
-          context={listContext}
-          state={deferredState}
-          groups={groupsQuery}
-          rowLink={rowLink}
-          name={name}
-          move={moves.move}
-          errorTitle={errorTitle}
-          empty={result && result.total > 0 ? noMatches : undefined}
-          toolbar={toolbar}
-        />
-      ) : (
-        <DataTable
-          selection={type && { ...selection, name }}
-          groups={groupsQuery}
-          columns={columns}
-          rowId={rowId}
-          rowLink={rowLink}
-          errorTitle={errorTitle}
-          sort={state.sort}
-          onSort={sortBy}
-          groupedBy={state.group}
-          toolbar={toolbar}
-          empty={
-            result && result.total > 0 ? (
-              noMatches
-            ) : (
-              <EmptyState icon={PlusIcon} title={copy.lists.empty.none(labels.title.many)} description={copy.lists.empty.noneBody(labels.title.many)}>
-                <Button asChild>
-                  <Link to={newPath(builtIn)}>
-                    <PlusIcon />
-                    {newLabel(builtIn)}
-                  </Link>
-                </Button>
-              </EmptyState>
-            )
-          }
-          bar={data && <BulkBar type={data.type} records={picked} total={shown?.length ?? 0} selection={selection} actions={bulkActionsOf(data.type)} />}
-        />
-      )}
+      <div className="flex flex-col md:min-h-0 md:flex-1">
+        <div className="border-b px-edge">{toolbar}</div>
+        {kanban ? (
+          <EntityKanban
+            type={type}
+            fields={fields}
+            context={listContext}
+            state={deferredState}
+            groups={groupsQuery}
+            rowLink={rowLink}
+            name={name}
+            move={moves.move}
+            errorTitle={errorTitle}
+            empty={empty}
+          />
+        ) : (
+          <DataTable
+            selection={type && { ...selection, name }}
+            groups={groupsQuery}
+            columns={columns}
+            rowId={rowId}
+            rowLink={rowLink}
+            errorTitle={errorTitle}
+            sort={state.sort}
+            onSort={sortBy}
+            groupedBy={state.group}
+            empty={empty}
+            bar={data && <BulkBar type={data.type} records={picked} total={shown?.length ?? 0} selection={selection} actions={bulkActionsOf(data.type)} />}
+          />
+        )}
+      </div>
     </OptionSources>
   );
 }

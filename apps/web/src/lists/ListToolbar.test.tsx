@@ -113,23 +113,53 @@ const parts = {
   kanban: () => screen.getByRole("radio", { name: viewType.kanban }),
 };
 
-test("on a desktop the first row holds the tabs, the view's Reset and Save, then New; the second search, Filter, Display, the count and the view type; the third the chips", async () => {
+test("on a desktop the first row holds the tabs, the view's Reset and Save, the view type, then New; the second search, Filter, Display and the count; the third the chips", async () => {
   renderToolbar({ initial: { filters: [kindFilter] }, views });
   await screen.findByRole("button", { name: kindChip });
 
-  expect(order()).toEqual([copy.lists.views.tabs, copy.lists.views.resetChanges, newOrganization, copy.lists.search.label, filterOne, displayTitle, viewType.table, viewType.kanban, kindChip, removeKind]);
+  expect(order()).toEqual([copy.lists.views.tabs, copy.lists.views.resetChanges, viewType.table, viewType.kanban, newOrganization, copy.lists.search.label, filterOne, displayTitle, kindChip, removeKind]);
   const { tabs, reset, create, search, filter, display, count, kanban, chip } = parts;
-  expect(rowsOf([tabs(), reset(), create(), search(), filter(), display(), count(), kanban(), chip()])).toEqual([0, 0, 0, 1, 1, 1, 1, 1, 2]);
-  expect(count().compareDocumentPosition(kanban()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(rowsOf([tabs(), reset(), kanban(), create(), search(), filter(), display(), count(), chip()])).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 2]);
 });
 
-test("on a phone the rows are the tabs; search, Filter, Display and New; the chips; then the view type, Reset and Save, and the count", async () => {
+test("on a phone the rows are the tabs and the view type; search, Filter, Display and New; the chips; then Reset and Save, and the count", async () => {
   renderToolbar({ width: 400, initial: { filters: [kindFilter] }, views });
   await screen.findByRole("button", { name: kindChip });
 
-  expect(order()).toEqual([copy.lists.views.tabs, copy.lists.search.label, filterOne, displayTitle, newOrganization, kindChip, removeKind, viewType.table, viewType.kanban, copy.lists.views.resetChanges]);
+  expect(order()).toEqual([copy.lists.views.tabs, viewType.table, viewType.kanban, copy.lists.search.label, filterOne, displayTitle, newOrganization, kindChip, removeKind, copy.lists.views.resetChanges]);
   const { tabs, reset, create, search, filter, display, count, kanban, chip } = parts;
-  expect(rowsOf([tabs(), search(), filter(), display(), create(), chip(), kanban(), count(), reset()])).toEqual([0, 1, 1, 1, 1, 2, 3, 3, 3]);
+  expect(rowsOf([tabs(), kanban(), search(), filter(), display(), create(), chip(), reset(), count()])).toEqual([0, 0, 1, 1, 1, 1, 2, 3, 3]);
+});
+
+const fixedViews = { tabs: null, actions: views.actions };
+
+test("on a desktop a fixed view has no tabs row: search, Filter, Display, the count and New share the first, then the chips, then Reset and Save", async () => {
+  renderToolbar({ fixed: true, initial: { filters: [kindFilter] }, views: fixedViews });
+  await screen.findByRole("button", { name: kindChip });
+
+  expect(order()).toEqual([copy.lists.search.label, filterOne, displayTitle, newOrganization, kindChip, removeKind, copy.lists.views.resetChanges]);
+  const { reset, create, search, filter, display, count, chip } = parts;
+  expect(rowsOf([search(), filter(), display(), count(), create(), chip(), reset()])).toEqual([0, 0, 0, 0, 0, 1, 2]);
+});
+
+test("on a phone a fixed view has no tabs row: search, Filter, Display and New, then the chips, then Reset and Save, and the count", async () => {
+  renderToolbar({ width: 400, fixed: true, initial: { filters: [kindFilter] }, views: fixedViews });
+  await screen.findByRole("button", { name: kindChip });
+
+  expect(order()).toEqual([copy.lists.search.label, filterOne, displayTitle, newOrganization, kindChip, removeKind, copy.lists.views.resetChanges]);
+  const { reset, create, search, filter, display, count, chip } = parts;
+  expect(rowsOf([search(), filter(), display(), create(), chip(), reset(), count()])).toEqual([0, 0, 0, 0, 1, 2, 2]);
+});
+
+test.each([
+  ["on a desktop", desktopWidth],
+  ["on a phone", 400],
+])("%s a fixed view that is unchanged adds no row for Reset and Save", async (_case, width) => {
+  renderToolbar({ width, fixed: true, views: { tabs: null, actions: null } });
+  await screen.findByRole("button", { name: displayTitle });
+
+  const rows = [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])].filter((row) => row.childElementCount > 0);
+  expect(rows).toHaveLength(width === 400 ? 2 : 1);
 });
 
 test.each([

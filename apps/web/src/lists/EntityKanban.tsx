@@ -29,8 +29,7 @@ export interface EntityKanbanProps {
   name: (record: EntityRecord) => string;
   move: CardMoves["move"];
   errorTitle: string;
-  empty?: ReactNode;
-  toolbar: ReactNode;
+  empty: ReactNode;
 }
 
 const rowId = (record: EntityRecord) => record.id;
@@ -42,7 +41,7 @@ function cardLines(type: ResolvedEntityType, group: string | null) {
   return listedFields([...keys].flatMap((key) => type.fields.find((field) => field.key === key) ?? []));
 }
 
-function admitting(field: ListField, state: ListState, context: ListContext) {
+function columnMatcher(field: ListField, state: ListState, context: ListContext) {
   const filters = state.filters.filter((filter) => filter.field === field.key);
   const dropValue = field.grouping?.dropValue;
   if (filters.length === 0 || !dropValue) return () => true;
@@ -53,20 +52,20 @@ function admitting(field: ListField, state: ListState, context: ListContext) {
   };
 }
 
-export function EntityKanban({ type, fields, context, state, groups, rowLink, name, move, errorTitle, empty, toolbar }: EntityKanbanProps) {
+export function EntityKanban({ type, fields, context, state, groups, rowLink, name, move, errorTitle, empty }: EntityKanbanProps) {
   const group = state?.group ?? null;
   const field = fields?.find((candidate) => candidate.key === group);
   const required = !!type && !!field?.field && isRequiredField(type, field.field);
 
   const columns = useMemo(() => {
     if (!groups.data || !type || !field || !state || !context) return undefined;
-    const admits = admitting(field, state, context);
+    const matches = columnMatcher(field, state, context);
     const dropValue = field.grouping?.dropValue;
     return groups.data.flatMap(({ label, ...column }): KanbanColumn<EntityRecord>[] => {
-      const none = column.key === null;
-      if ((none && required && column.rows.length === 0) || !admits(column.key)) return [];
+      const noValue = column.key === null;
+      if ((noValue && required && column.rows.length === 0) || !matches(column.key)) return [];
       const name = label ?? "";
-      const droppable = !(none && required);
+      const droppable = !(noValue && required);
       const value = dropValue?.(column.key) ?? null;
       const add = droppable && dropValue && {
         label: copy.lists.kanban.newIn(type.labels, name),
@@ -79,19 +78,19 @@ export function EntityKanban({ type, fields, context, state, groups, rowLink, na
   }, [groups.data, type, field, state, context, required]);
 
   const lines = useMemo(() => (type ? cardLines(type, group) : []), [type, group]);
-  const none = type && entityLooks[type.slug as EntitySlug]?.noValue;
+  const emptyText = type && entityLooks[type.slug as EntitySlug]?.noValue;
   const card = useCallback(
     (record: EntityRecord) => (
       <>
         <div className="truncate text-row-title">{type && entityTitle(type, record)}</div>
         {lines.map(({ field: line, list: { Cell } }) => (
-          <div key={line.key} data-none={none?.[line.key]} className="min-h-lh truncate text-caption text-muted-foreground">
+          <div key={line.key} data-none={emptyText?.[line.key]} className="min-h-lh truncate text-caption text-muted-foreground">
             <Cell field={line} value={record.values[line.key]} plain related={record.related} />
           </div>
         ))}
       </>
     ),
-    [type, lines, none],
+    [type, lines, emptyText],
   );
 
   const dropValue = field?.grouping?.dropValue;
@@ -112,7 +111,6 @@ export function EntityKanban({ type, fields, context, state, groups, rowLink, na
       onMove={onMove}
       errorTitle={errorTitle}
       empty={empty}
-      toolbar={toolbar}
     />
   );
 }

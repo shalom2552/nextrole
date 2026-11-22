@@ -1,5 +1,5 @@
 import type { EntityRecord } from "../fields/entity-values.js";
-import { boardFields, boardGroup, type ListField, openingSort } from "./fields.js";
+import { boardGroup, canBeBoard, type ListField, openingSort } from "./fields.js";
 import { type ListFilter, matchesFilter } from "./filters.js";
 import { groupRecords, type ListGroup } from "./groups.js";
 import type { ListContext, SortKey } from "./kinds.js";
@@ -102,7 +102,7 @@ export function resolveListState(state: ListState, fields: readonly ListField[],
   const filters = cleaned.length === state.filters.length && cleaned.every((filter, index) => filter === state.filters[index]) ? state.filters : cleaned;
   const opening = openingSort(fields);
   const sort = fieldOf(state.sort.field)?.sortKey || !opening ? state.sort : opening;
-  const viewType = state.viewType === "kanban" && boardFields(fields).length === 0 ? "table" : state.viewType;
+  const viewType = state.viewType === "kanban" && !canBeBoard(fields) ? "table" : state.viewType;
   const group =
     viewType === "kanban" ? boardGroup(fields, state.group) : state.group !== null && fieldOf(state.group)?.grouping ? state.group : null;
   const columns = state.columns?.filter((key) => fieldOf(key)?.column) ?? null;

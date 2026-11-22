@@ -1,8 +1,9 @@
-import { boardFields, count, type Noun, copy } from "@nextrole/shared";
+import { canBeBoard, count, type Noun, copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import type { Ref } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { type Action, ActionRow, Actions } from "../components/Actions";
 import { useBelow } from "../hooks/use-below";
 import { DisplayButton } from "./DisplayButton";
@@ -34,14 +35,21 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
       <DisplayButton {...button} fixed={fixed} />
     </>
   );
-  const viewType = !fixed && (loading || boardFields(controls.fields).length > 0) && <ViewTypeSwitch {...controls} disabled={loading} />;
+  const viewType = !fixed && (loading || canBeBoard(controls.fields)) && <ViewTypeSwitch {...controls} disabled={loading} />;
   const matchedText = matched !== undefined && count(matched, labels.sentence);
   const chips = <FilterChips {...controls} />;
+  const counted = "whitespace-nowrap text-count text-faint";
+  const newButton = create && <Actions actions={[{ ...create, icon: PlusIcon, primary: true }]} />;
 
   if (phone) {
     return (
       <div data-slot="list-toolbar" className="flex flex-col gap-list-toolbar-rows pt-list-toolbar-y pb-list-toolbar-rows">
-        {views?.tabs}
+        {(views?.tabs || viewType) && (
+          <div className="flex items-center gap-buttons">
+            <div className="min-w-0 flex-1">{views?.tabs}</div>
+            {viewType}
+          </div>
+        )}
         <ActionRow>
           <div className="min-w-0 flex-1">{search}</div>
           {menus}
@@ -56,9 +64,8 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
         </ActionRow>
         {chips}
         <div data-action-row="" className="flex min-h-control-sm items-center gap-buttons">
-          {viewType}
           {views?.actions}
-          <span aria-live="polite" className="ml-auto min-h-lh text-count text-faint">
+          <span aria-live="polite" className={cn("ml-auto min-h-lh", counted)}>
             {matchedText}
           </span>
         </div>
@@ -68,20 +75,26 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
 
   return (
     <div data-slot="list-toolbar" className="flex flex-col gap-list-toolbar-rows py-list-toolbar-y">
+      {!fixed && (
+        <ActionRow>
+          {views?.tabs}
+          {views?.actions}
+          <div className="ml-auto flex shrink-0 items-center gap-buttons">
+            {viewType}
+            {newButton}
+          </div>
+        </ActionRow>
+      )}
       <ActionRow>
-        {views?.tabs}
-        {views?.actions}
-        {create && <Actions actions={[{ ...create, icon: PlusIcon, primary: true }]} className="ml-auto" />}
-      </ActionRow>
-      <ActionRow>
-        <div className="w-list-search">{search}</div>
+        <div className="w-list-search min-w-0">{search}</div>
         {menus}
-        <span aria-live="polite" className="ml-auto text-count text-faint">
+        <span aria-live="polite" className={cn("ml-auto", counted)}>
           {matchedText}
         </span>
-        {viewType}
+        {fixed && newButton}
       </ActionRow>
       {chips}
+      {fixed && views?.actions && <ActionRow>{views.actions}</ActionRow>}
     </div>
   );
 }
