@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { testView } from "../views/fake-api";
 import {
+  applicationData,
   failure,
   filtersParam,
   list,
@@ -11,8 +12,12 @@ import {
   live,
   loaded,
   near,
+  offers,
+  openPipeline,
   openView,
   other,
+  pipeline,
+  pipelineState,
   renderList,
   resetHarness,
   serveViews,
@@ -191,4 +196,42 @@ test("save stores the search without the spaces at its ends, and the box keeps w
   expect(viewsApi().views.find(({ id }) => id === near.id)?.state.search).toBe("beta");
   expect(router.state.location.search).toEqual({ view: near.id, q: " beta " });
   await waitFor(() => expect(views().dirty).toBe(false));
+});
+
+test("save on a fixed view writes into the built-in view's row and adds no view to the URL", async () => {
+  loaded.current = applicationData;
+  const { router } = await openPipeline(`?filters=${filtersParam([offers])}&q=beta`);
+
+  await act(() => views().save());
+
+  const patch = viewsApi().fetch.mock.calls.find(([, init]) => init?.method === "PATCH");
+  expect(patch?.[0]).toBe(`/api/views/${pipeline.id}`);
+  const saved = { ...pipelineState, search: "beta", filters: [offers] };
+  expect(viewsApi().views.find(({ id }) => id === pipeline.id)?.state).toEqual(saved);
+  expect(router.state.location.search).toEqual({});
+  expect(stateOf()).toEqual(saved);
+  expect(list().dirty).toBe(false);
+});
+
+test("a setting changed while a fixed view saves stays as a change, with no view in the URL", async () => {
+  loaded.current = applicationData;
+  const { router } = await openPipeline("?q=beta");
+  let answer: () => void = () => {};
+  const served = viewsApi().fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    init?.method === "PATCH" ? new Promise<Response>((done) => (answer = () => void served(url, init).then(done))) : served(url, init),
+  );
+
+  let saving: Promise<void> = Promise.resolve();
+  act(() => {
+    saving = views().save();
+  });
+  await act(() => list().change({ filters: [offers] }));
+  await act(async () => {
+    answer();
+    await saving;
+  });
+
+  expect(router.state.location.search).toEqual({ filters: [offers] });
+  expect(list().dirty).toBe(true);
 });

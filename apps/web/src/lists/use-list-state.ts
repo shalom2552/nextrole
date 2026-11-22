@@ -1,5 +1,7 @@
 import {
   asSaved,
+  type BuiltInView,
+  builtInViews,
   defaultListState,
   type EntityType,
   isSameSetting,
@@ -20,6 +22,7 @@ export interface ListStateHandle {
   state: ListState;
   change: (change: ListChange) => void;
   current: string | null;
+  fixed: boolean;
   viewQuery: LoadingQuery<SavedView | null>;
   dirty: boolean;
   live: ListState;
@@ -48,9 +51,13 @@ function readParam<K extends keyof ListState>(key: K, value: unknown) {
   return readListSetting(key, key === "search" ? searchParam(value) : value);
 }
 
-function overridden(base: ListState, search: Search): ListState {
+const carried: readonly (keyof ListState)[] = ["search", "filters", "sort"];
+
+const readKeys = (fixed: BuiltInView | null) => (fixed ? carried : listStateKeys);
+
+function overridden(base: ListState, search: Search, fixed: BuiltInView | null): ListState {
   const state: Record<string, unknown> = { ...base };
-  for (const key of listStateKeys) {
+  for (const key of readKeys(fixed)) {
     if (!Object.hasOwn(search, params[key])) continue;
     const read = readParam(key, search[params[key]]);
     if (read.ok) state[key] = read.value;
@@ -71,29 +78,60 @@ interface Read {
   gone: boolean;
 }
 
-function readSearch(search: Search, views: readonly SavedView[] | undefined, all: ListState): Read {
-  if (!Object.hasOwn(search, viewParam)) return { view: null, base: all, live: overridden(all, search), gone: false };
-  if (!views) return { view: null, base: null, live: overridden(all, search), gone: false };
-  const view = views.find(({ id }) => id === search[viewParam]);
-  if (!view) return { view: null, base: all, live: all, gone: true };
-  return { view, base: view.state, live: overridden(view.state, search), gone: false };
+function pinned(state: ListState, fixed: BuiltInView): ListState {
+  const next: Record<string, unknown> = { ...fixed.state };
+  for (const key of carried) next[key] = state[key];
+  return next as unknown as ListState;
 }
 
-export function useListState(type: EntityType, data: ListData | undefined, savedViews: LoadingQuery<readonly SavedView[]>): ListStateHandle {
+function readFixed(search: Search, views: readonly SavedView[] | undefined, fixed: BuiltInView): Read {
+  if (!views) return { view: null, base: null, live: overridden(fixed.state, search, fixed), gone: false };
+  const view = views.find(({ key }) => key === fixed.key) ?? null;
+  const base = view ? pinned(view.state, fixed) : fixed.state;
+  return { view, base, live: overridden(base, search, fixed), gone: false };
+}
+
+function readSearch(search: Search, views: readonly SavedView[] | undefined, all: ListState, fixed: BuiltInView | null): Read {
+  if (fixed) return readFixed(search, views, fixed);
+  if (!Object.hasOwn(search, viewParam)) return { view: null, base: all, live: overridden(all, search, null), gone: false };
+  if (!views) return { view: null, base: null, live: overridden(all, search, null), gone: false };
+  const view = views.find(({ id, key }) => id === search[viewParam] && key === null);
+  if (!view) return { view: null, base: all, live: all, gone: true };
+  return { view, base: view.state, live: overridden(view.state, search, null), gone: false };
+}
+
+function builtInView(type: EntityType, viewKey: string | undefined): BuiltInView | null {
+  if (viewKey === undefined) return null;
+  const view = builtInViews.find((view) => view.entityType === type.slug && view.key === viewKey);
+  if (!view) throw new Error(`No built-in view ${viewKey} for ${type.slug}.`);
+  return view;
+}
+
+export interface ListStateOptions {
+  viewKey?: string;
+}
+
+export function useListState(
+  type: EntityType,
+  data: ListData | undefined,
+  savedViews: LoadingQuery<readonly SavedView[]>,
+  { viewKey }: ListStateOptions = {},
+): ListStateHandle {
   const search: Search = useSearch({ strict: false });
   const navigate = useNavigate();
   const all = useMemo(() => defaultListState(type), [type]);
+  const fixed = useMemo(() => builtInView(type, viewKey), [type, viewKey]);
   const views = savedViews.data;
 
   const resolve = useCallback((state: ListState) => (data ? resolveListState(state, data.fields, data.context) : state), [data]);
-  const read = useMemo(() => readSearch(search, views, all), [search, views, all]);
+  const read = useMemo(() => readSearch(search, views, all, fixed), [search, views, all, fixed]);
   const state = useMemo(() => resolve(read.live), [resolve, read]);
   const dirty = useMemo(
     () => !!data && read.base !== null && !isSameSetting(asSaved(state), asSaved(resolve(read.base))),
     [data, read, state, resolve],
   );
 
-  const named = Object.hasOwn(search, viewParam);
+  const named = fixed !== null || Object.hasOwn(search, viewParam);
   const { error, isFetching, refetch } = savedViews;
   const viewQuery = useMemo(
     (): LoadingQuery<SavedView | null> =>
@@ -116,21 +154,23 @@ export function useListState(type: EntityType, data: ListData | undefined, saved
   const change = useCallback(
     (change: ListChange) =>
       replace((previous) => {
-        const { base, live, gone } = readSearch(previous, views, all);
+        const { base, live, gone } = readSearch(previous, views, all, fixed);
         const patch = typeof change === "function" ? change(resolve(live)) : change;
         const next = gone ? withoutSettings(previous) : { ...previous };
-        if (gone) delete next[viewParam];
+        if (gone || fixed) delete next[viewParam];
         const cleaned = base && resolve(base);
+        const kept = readKeys(fixed);
         for (const key of listStateKeys) {
           const param = params[key];
-          if (Object.hasOwn(patch, key)) {
+          if (!kept.includes(key)) delete next[param];
+          else if (Object.hasOwn(patch, key)) {
             if (base && cleaned && (isSameSetting(patch[key], base[key]) || isSameSetting(patch[key], cleaned[key]))) delete next[param];
             else next[param] = patch[key];
           } else if (Object.hasOwn(next, param) && !readParam(key, next[param]).ok) delete next[param];
         }
         return next;
       }),
-    [replace, views, all, resolve],
+    [replace, views, all, resolve, fixed],
   );
 
   const show = useCallback(
@@ -152,12 +192,12 @@ export function useListState(type: EntityType, data: ListData | undefined, saved
     return (saved: SavedView) =>
       replace((previous) => {
         if (!isSameSetting(previous[viewParam], start[viewParam])) return previous;
-        const { live } = readSearch(previous, startViews, all);
-        const next: Search = { ...withoutSettings(previous), [viewParam]: saved.id };
-        for (const key of listStateKeys) if (!isSameSetting(live[key], saved.state[key])) next[params[key]] = live[key];
+        const { live } = readSearch(previous, startViews, all, fixed);
+        const next: Search = fixed ? withoutSettings(previous) : { ...withoutSettings(previous), [viewParam]: saved.id };
+        for (const key of readKeys(fixed)) if (!isSameSetting(live[key], saved.state[key])) next[params[key]] = live[key];
         return next;
       });
-  }, [search, views, replace, all]);
+  }, [search, views, replace, all, fixed]);
 
   const forget = useCallback(
     (id: string) =>
@@ -170,6 +210,6 @@ export function useListState(type: EntityType, data: ListData | undefined, saved
     [replace],
   );
 
-  const current = typeof search[viewParam] === "string" ? (search[viewParam] as string) : null;
-  return { state, change, current, viewQuery, dirty, live: read.live, show, reset, settleAfter, forget };
+  const current = fixed ? (read.view?.id ?? null) : typeof search[viewParam] === "string" ? (search[viewParam] as string) : null;
+  return { state, change, current, fixed: fixed !== null, viewQuery, dirty, live: read.live, show, reset, settleAfter, forget };
 }

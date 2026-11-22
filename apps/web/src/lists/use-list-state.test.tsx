@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { fakeViewsApi, testView } from "../views/fake-api";
 import {
+  applicationData,
   employer,
   filtersParam,
   json,
@@ -13,8 +14,12 @@ import {
   loaded,
   near,
   noRoute,
+  offers,
+  openPipeline,
   openView,
   other,
+  pipeline,
+  pipelineState,
   renderList,
   resetHarness,
   serveViews,
@@ -296,4 +301,100 @@ test("a view of another record type in the URL reads as All", async () => {
   expect(list().viewQuery).toMatchObject({ data: null, error: null });
   expect(stateOf()).toEqual(defaultListState(organizationType));
   expect(list().dirty).toBe(false);
+});
+
+test("a fixed view is found by its key, and the list shows it", async () => {
+  loaded.current = applicationData;
+  const tracked = testView(7, { name: "Tracked", entityType: "applications" });
+  const { router } = await openPipeline("", [tracked, pipeline]);
+
+  expect(list().viewQuery.data?.id).toBe(pipeline.id);
+  expect(list().current).toBe(pipeline.id);
+  expect(stateOf()).toEqual(pipelineState);
+  expect(list().dirty).toBe(false);
+  expect(router.state.location.search).toEqual({});
+});
+
+test("a fixed view takes its type and group from the built-in definition, not from its row", async () => {
+  loaded.current = applicationData;
+  const sort = { field: "role", direction: "asc" } as const;
+  const stored = { ...pipeline, state: { ...pipelineState, viewType: "table" as const, group: null, sort } };
+  await openPipeline("", [stored]);
+
+  expect(stateOf()).toEqual({ ...pipelineState, sort });
+  expect(list().dirty).toBe(false);
+});
+
+test("while the views load, a fixed view waits and reports no unsaved changes", async () => {
+  loaded.current = applicationData;
+  let answer: () => void = () => {};
+  const served = fakeViewsApi([pipeline], noRoute).fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => new Promise<Response>((done) => (answer = () => void served(url, init).then(done))));
+  renderList("/pipeline?q=beta");
+  await screen.findByText("list");
+
+  expect(list().viewQuery.data).toBeUndefined();
+  expect(list().dirty).toBe(false);
+
+  await act(async () => answer());
+  await waitFor(() => expect(list().viewQuery.data?.id).toBe(pipeline.id));
+  expect(stateOf()).toEqual({ ...pipelineState, search: "beta" });
+  expect(list().dirty).toBe(true);
+});
+
+test("search, filters and sort over a fixed view are unsaved changes", async () => {
+  loaded.current = applicationData;
+  await openPipeline(`?filters=${filtersParam([offers])}`);
+  expect(stateOf()?.filters).toEqual([offers]);
+  expect(list().dirty).toBe(true);
+
+  await act(() => list().reset());
+  expect(list().dirty).toBe(false);
+  await act(() => list().change({ sort: { field: "role", direction: "asc" } }));
+  expect(list().dirty).toBe(true);
+
+  await act(() => list().reset());
+  await act(() => list().change({ search: "acme" }));
+  expect(list().dirty).toBe(true);
+});
+
+test("a type, group, columns or view in the URL is ignored on a fixed view", async () => {
+  loaded.current = applicationData;
+  const tracked = testView(7, { name: "Tracked", entityType: "applications" });
+  await openPipeline(`?type=table&group=role&cols=${json(["role"])}&view=${tracked.id}`, [tracked, pipeline]);
+
+  expect(list().viewQuery.data?.id).toBe(pipeline.id);
+  expect(stateOf()).toEqual(pipelineState);
+  expect(list().dirty).toBe(false);
+});
+
+test("a change on a fixed view leaves its type and group alone and drops them from the URL", async () => {
+  loaded.current = applicationData;
+  const { router } = await openPipeline("?type=table&group=role");
+
+  await act(() => list().change({ viewType: "table", group: null, search: "acme" }));
+  expect(router.state.location.search).toEqual({ q: "acme" });
+  expect(stateOf()).toEqual({ ...pipelineState, search: "acme" });
+});
+
+test("reset on a fixed view drops the overrides and adds no view to the URL", async () => {
+  loaded.current = applicationData;
+  const { router } = await openPipeline(`?q=beta&sort=${sortParam("role", "asc")}`);
+
+  await act(() => list().reset());
+  expect(router.state.location.search).toEqual({});
+  expect(stateOf()).toEqual(pipelineState);
+  expect(list().dirty).toBe(false);
+});
+
+test("on a list page, a built-in view in the URL reads as All", async () => {
+  loaded.current = listData;
+  const builtIn = testView(8, { name: "Built in", entityType: "organizations", key: "built-in", state: near.state });
+  serveViews([builtIn, near]);
+  renderList(`/organizations?view=${builtIn.id}`);
+  await screen.findByText("list");
+  await viewsIn();
+
+  expect(list().viewQuery).toMatchObject({ data: null, error: null });
+  expect(stateOf()).toEqual(defaultListState(organizationType));
 });

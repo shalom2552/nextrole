@@ -1,6 +1,6 @@
 import { copy } from "@nextrole/shared";
 import { ChevronDownIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -27,10 +27,11 @@ function saveFailed(error: unknown, name: string | null) {
 }
 
 export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
-  const { views, current, dirty, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete } = handle;
-  const saved = views.data;
+  const { views, current, fixed, dirty, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete } = handle;
+  const loaded = views.data;
+  const saved = useMemo(() => loaded?.filter((view) => view.key === null), [loaded]);
   const failure = loadFailure(views);
-  const selected = saved === undefined || saved.some((view) => view.id === current) ? current : null;
+  const selected = fixed || saved === undefined || saved.some((view) => view.id === current) ? current : null;
   const tabs: readonly { id: string | null; name: string }[] = [{ id: null, name: copy.lists.views.all }, ...(saved ?? [])];
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [toName, setToName] = useState<string | null>(null);
@@ -97,7 +98,7 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
       await onSave();
       return true;
     } catch (error) {
-      saveFailed(error, tabs.find((tab) => tab.id === selected)?.name ?? null);
+      saveFailed(error, loaded?.find((view) => view.id === selected)?.name ?? null);
       return false;
     }
   }
@@ -239,7 +240,7 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
   );
 
   return {
-    tabs: (
+    tabs: fixed ? null : (
       <div className="flex min-w-0 items-center gap-buttons">
         {track}
         {failure && <LoadError inline title={copy.lists.views.loadError} error={failure} onRetry={() => void views.refetch()} className="flex-1" />}
@@ -256,7 +257,7 @@ export function useViewTabs(handle: ViewsHandle): ViewTabsParts {
         <Button variant="ghost" size={actionSize} aria-label={copy.lists.views.resetChanges} data-edge={phone ? "start" : undefined} onClick={reset}>
           {copy.lists.views.reset}
         </Button>
-        {saved !== undefined && (
+        {saved !== undefined && (!fixed || selected !== null) && (
           <Button
             variant="outline"
             size={actionSize}

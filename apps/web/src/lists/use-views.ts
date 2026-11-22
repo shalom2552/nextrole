@@ -7,6 +7,7 @@ import type { ListStateHandle } from "./use-list-state";
 export interface ViewsHandle {
   views: LoadingQuery<readonly SavedView[]>;
   current: string | null;
+  fixed: boolean;
   dirty: boolean;
   switchTo: (id: string | null) => void;
   save: () => Promise<void>;
@@ -29,7 +30,7 @@ export function useViews(type: EntityType, views: LoadingQuery<readonly SavedVie
   const { mutateAsync: create } = useCreateView(type);
   const { mutateAsync: update } = useUpdateView(type);
   const { mutateAsync: deleteView } = useDeleteView(type);
-  const { current, dirty, live, show, reset, settleAfter, forget } = list;
+  const { current, fixed, dirty, live, show, reset, settleAfter, forget } = list;
   const view = list.viewQuery.data;
   const loaded = views.data;
 
@@ -74,7 +75,7 @@ export function useViews(type: EntityType, views: LoadingQuery<readonly SavedVie
   );
 
   return useMemo(
-    () => ({ views, current, dirty, switchTo: show, save, saveAsNew, reset, rename, remove }),
-    [views, current, dirty, show, save, saveAsNew, reset, rename, remove],
+    () => ({ views, current, fixed, dirty, switchTo: show, save, saveAsNew, reset, rename, remove }),
+    [views, current, fixed, dirty, show, save, saveAsNew, reset, rename, remove],
   );
 }

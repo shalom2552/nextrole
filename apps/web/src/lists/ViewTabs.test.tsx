@@ -29,6 +29,7 @@ afterEach(() => {
 
 const remote = testView(1, { id: "v1", name: "Remote roles" });
 const berlin = testView(2, { id: "v2", name: "Berlin" });
+const pipeline = testView(4, { id: "v4", name: "Pipeline", entityType: "applications", key: "pipeline" });
 const madeName = copy.lists.views.defaultName(3);
 const made = testView(3, { id: "v3", name: madeName });
 
@@ -44,6 +45,7 @@ function handle(overrides: Partial<ViewsHandle> = {}): ViewsHandle {
     views: loaded([remote, berlin]),
     current: null,
     dirty: false,
+    fixed: false,
     switchTo: vi.fn(),
     save: vi.fn(async () => undefined),
     saveAsNew: vi.fn(async () => made),
@@ -412,4 +414,28 @@ test("New view sits outside the part that scrolls, and a wheel over the tabs, th
   expect(scroller().scrollLeft).toBe(120);
   fireEvent.wheel(newView, { deltaY: -120 });
   expect(scroller().scrollLeft).toBe(0);
+});
+
+test("a built-in view is not among the tabs", () => {
+  render(<ViewTabs views={handle({ views: loaded([remote, pipeline, berlin]) })} />, { wrapper: WithQueries });
+  expect(within(screen.getByRole("tablist")).getAllByRole("tab")).toEqual([tab(all), tab("Remote roles"), tab("Berlin")]);
+});
+
+test("a fixed view shows no tabs and no New view, and only Reset and Save while it differs from its view", async () => {
+  const given = handle({ views: loaded([pipeline]), current: "v4", fixed: true });
+  const { rerender } = render(<ViewTabs views={given} />, { wrapper: WithQueries });
+  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.lists.views.new })).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+
+  const dirty = { ...given, dirty: true };
+  rerender(<ViewTabs views={dirty} />);
+  expect(screen.queryByRole("tablist")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.views.resetChanges }));
+  expect(given.reset).toHaveBeenCalledOnce();
+  const save = screen.getByRole("button", { name: copy.lists.views.saveChanges });
+  expect(save.textContent).toBe(copy.lists.views.save);
+  fireEvent.click(save);
+  await waitFor(() => expect(given.save).toHaveBeenCalledOnce());
+  expect(given.saveAsNew).not.toHaveBeenCalled();
 });

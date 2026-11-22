@@ -1,4 +1,15 @@
-import { defaultListState, type ListFilter, type ListState, listFieldsOf, organizationType, resolveEntityType, type SavedView } from "@nextrole/shared";
+import {
+  applicationType,
+  builtInViews,
+  defaultListState,
+  type EntityType,
+  type ListFilter,
+  type ListState,
+  listFieldsOf,
+  organizationType,
+  resolveEntityType,
+  type SavedView,
+} from "@nextrole/shared";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, render, screen, waitFor } from "@testing-library/react";
@@ -30,11 +41,11 @@ export function resetHarness() {
   loaded.current = undefined;
 }
 
-function List() {
-  const saved = useSavedViews(organizationType);
-  const list = useListState(organizationType, loaded.current, saved);
+function List({ type, viewKey }: { type: EntityType; viewKey?: string }) {
+  const saved = useSavedViews(type);
+  const list = useListState(type, loaded.current, saved, { viewKey });
   handles.list = list;
-  handles.views = useViews(organizationType, saved, list);
+  handles.views = useViews(type, saved, list);
   return <p>list</p>;
 }
 
@@ -44,9 +55,10 @@ export const filtersParam = (filters: unknown[]) => json(filters);
 
 export function renderList(url: string, queryClient: QueryClient = createQueryClient()) {
   const root = createRootRoute();
-  const route = createRoute({ getParentRoute: () => root, path: "/organizations", component: List });
+  const route = createRoute({ getParentRoute: () => root, path: "/organizations", component: () => <List type={organizationType} /> });
+  const pipelineRoute = createRoute({ getParentRoute: () => root, path: "/pipeline", component: () => <List type={applicationType} viewKey="pipeline" /> });
   const history = createMemoryHistory({ initialEntries: [url] });
-  const router = createRouter({ routeTree: root.addChildren([route]), history, scrollToTopSelectors: ["window"] });
+  const router = createRouter({ routeTree: root.addChildren([route, pipelineRoute]), history, scrollToTopSelectors: ["window"] });
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
@@ -91,4 +103,27 @@ export async function failure(write: () => Promise<unknown>) {
     error = await write().catch((caught: unknown) => caught);
   });
   return error;
+}
+
+export const offer = "00000000-0000-4000-8000-000000000002";
+const application = resolveEntityType(applicationType, []);
+export const applicationData: ListData = {
+  type: application,
+  fields: listFieldsOf(application),
+  records: [],
+  context: { options: () => [{ id: offer, name: "Offer", position: 0, color: "gray", extras: {} }] },
+};
+
+const pipelineView = builtInViews.find(({ key }) => key === "pipeline");
+if (!pipelineView) throw new Error("No pipeline view.");
+export const pipelineState = pipelineView.state;
+export const pipeline = testView(6, { name: pipelineView.name, entityType: "applications", key: "pipeline", state: pipelineState });
+export const offers: ListFilter = { field: "stage", type: "options", ids: [offer] };
+
+export async function openPipeline(params = "", saved: SavedView[] = [pipeline]) {
+  serveViews(saved);
+  const rendered = renderList(`/pipeline${params}`);
+  await screen.findByText("list");
+  await viewsIn();
+  return rendered;
 }
