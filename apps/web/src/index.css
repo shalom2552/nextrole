@@ -197,6 +197,20 @@
     --spacing-sort-gap: 0.25rem;
     --spacing-group-gap: 0.5rem;
     --spacing-group-dot: 0.5rem;
+    --spacing-kanban-column: 18rem;
+    --spacing-kanban-head: 2.5rem;
+    --spacing-kanban-head-x: 0.75rem;
+    --spacing-kanban-gap: 0.625rem;
+    --spacing-kanban-top: 0.75rem;
+    --spacing-kanban-bottom: 1rem;
+    --spacing-kanban-min: 15rem;
+    --spacing-kanban-list-x: 0.375rem;
+    --spacing-kanban-list-bottom: 0.5rem;
+    --spacing-kanban-cards: 0.375rem;
+    --spacing-kanban-card-x: 0.75rem;
+    --spacing-kanban-card-y: 0.625rem;
+    --spacing-kanban-card-gap: 0.375rem;
+    --shadow-kanban-card: 0 1px 2px rgba(0, 0, 0, 0.12);
     --spacing-list-toolbar-y: 0.75rem;
     --spacing-list-toolbar-rows: 0.625rem;
     --spacing-list-search: 15rem;
@@ -1371,7 +1385,7 @@ tbody [data-slot="table-cell"] > div:empty::before {
 :is(button, a)[data-variant][data-size][data-add-chip]:not([data-slot="input-group"] *) {
     border-radius: var(--radius-chip);
 }
-:is([data-slot="card-row"] > :is(a, button), button[data-slot="add-row"], [data-slot="page-nav-link"], a[data-slot="segmented-choice"]):focus-visible {
+:is([data-slot="card-row"] > :is(a, button), button[data-slot="add-row"], [data-slot="page-nav-link"], a[data-slot="segmented-choice"], [data-slot="kanban-card"]):focus-visible {
     outline-offset: calc(-1 * var(--spacing-focus-outline));
 }
 

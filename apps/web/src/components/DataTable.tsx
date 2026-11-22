@@ -382,11 +382,11 @@ const band = "h-table-head bg-panel-tint";
 
 const pinned = "sticky left-0 z-1";
 
-function groupName(id: string) {
+export function groupName(id: string) {
   return `${id}-label ${id}-count`;
 }
 
-function GroupName({ id, label, count, color }: { id: string; label: string; count: number; color: string | undefined }) {
+export function GroupName({ id, label, count, color }: { id: string; label: string; count: number; color: string | undefined }) {
   return (
     <>
       {color !== undefined && <ColorDot hex={color} className="size-group-dot" />}
