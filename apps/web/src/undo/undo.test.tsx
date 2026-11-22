@@ -233,6 +233,29 @@ test("a toast keeps the user's text apart, so a phone can cut a long name and ke
   expect(label.closest("[data-sonner-toast]")?.querySelector("[data-slot=toast-name]")?.textContent).toBe("A very long name indeed");
 });
 
+test("Ctrl+Z in a text box is left to the browser's own undo, and on any other control undoes the last change", async () => {
+  const sent = vi.fn(async (_url: string) => Response.json({ undone: { id: "change-1", label: "Renamed “Before” to “After”" } }));
+  vi.stubGlobal("fetch", sent);
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>
+        <input aria-label="Title" />
+        <textarea aria-label="Body" />
+        <input type="checkbox" aria-label="Pinned" />
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+  const undoKey = { key: "z", ctrlKey: true };
+
+  expect(fireEvent.keyDown(screen.getByRole("textbox", { name: "Title" }), undoKey)).toBe(true);
+  expect(fireEvent.keyDown(screen.getByRole("textbox", { name: "Body" }), undoKey)).toBe(true);
+  expect(fireEvent.keyDown(screen.getByRole("checkbox", { name: "Pinned" }), undoKey)).toBe(false);
+
+  await waitFor(() => expect(sent).toHaveBeenCalled());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(sent.mock.calls.map(([url]) => url)).toEqual(["/api/changes/undo-latest"]);
+});
+
 test("a failed write's toast says what failed, then why: the api's reason, check the connection, or Try again", () => {
   const shown = vi.spyOn(toast, "error");
   const failed = copy.records.links.removeError("Acme");
