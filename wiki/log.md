@@ -18,3 +18,6 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-22] work | #20 board windowing on a phone
 - `gotchas-web`: a windowed list with no bounded scroll box at first measure draws every row; two `PickerSurface` bullets merged to stay at cap.
+
+## [2026-11-22] rule | decisions cap 150 to 250
+- `decisions` cap raised to 250 lines in its header and in `rules`. (user)

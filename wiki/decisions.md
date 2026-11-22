@@ -1,6 +1,6 @@
 # Decisions
 
-_Kind: history. Cap: 150 lines. Read by heading: `grep -n '^## D' decisions.md`._
+_Kind: history. Cap: 250 lines. Read by heading: `grep -n '^## D' decisions.md`._
 
 What is in force, why, and what was turned down. How it is built is in the code.
 

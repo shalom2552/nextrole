@@ -117,7 +117,7 @@ Where these differ from the rules above, these win. (user)
 - Give the reason with a rule, not a bare order: a reasonless "never" gets applied too widely.
 - A list of a file's props, values or steps is a copy. Name the file and say when to reach for it.
 - "Read when" in an index row names the task that needs the page, not what the page holds.
-- `decisions` (cap 150): only data model, stack, architecture or a product choice costly to undo, in up to 5 bullets with no build details. UI look and behavior go in `ui`. (user)
+- `decisions` (cap 250): only data model, stack, architecture or a product choice costly to undo, in up to 5 bullets with no build details. UI look and behavior go in `ui`. (user)
 - Decisions are edited in place and state only what is in force. A replaced one is deleted and its number never reused; grep the repo for its ID first. (user)
 - `tech-debt` (current, cap 60): `- **<shortcut>**: why; what the real fix needs; pointer. (YYYY-MM-DD)` Delete the bullet once paid.
 - Fixed bugs are not logged here: the fix's test and git hold them. A trap that can recur gets a `gotchas` bullet.
