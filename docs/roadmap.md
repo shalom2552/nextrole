@@ -46,6 +46,9 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #90 Preinstalled custom fields for every record type
 - [x] #73 Bulk actions
 - [x] #20 Kanban view type and Pipeline
+- [ ] #92 Phone Display drawer keeps its top rows; no count on phones or the Pipeline
+- [ ] #93 Show and hide kanban columns, and choose card fields
+- [ ] #94 Pipeline menus and stage order from the board
 - [ ] #21 Interactions
 - [ ] #74 Message templates
 - [ ] #22 Waiting on me, Waiting on them, Quiet
