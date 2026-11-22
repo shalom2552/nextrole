@@ -165,7 +165,7 @@ function useFitHeight(board: RefObject<HTMLElement | null>, on: boolean): CSSPro
     for (let above = box.parentElement; above; above = above.parentElement) observer.observe(above);
     return () => observer.disconnect();
   }, [on, place, board]);
-  return on && top !== undefined ? { height: `max(var(--spacing-kanban-min), calc(100dvh - ${top}px - var(--spacing-tab-bar-clear)))` } : undefined;
+  return on ? { height: `max(var(--spacing-kanban-min), calc(100dvh - ${top ?? 0}px - var(--spacing-tab-bar-clear)))` } : undefined;
 }
 
 interface Dragged<Row> {
@@ -260,7 +260,7 @@ const overscan = 6;
 
 const firstGuess = () => 80;
 
-const cardSize = () => "card";
+const cardSize = (index: number) => (index === 0 ? "first" : "card");
 
 interface ColumnProps<Row> extends Pick<BoardProps<Row>, "rowId" | "rowLink" | "rowName" | "card"> {
   column: KanbanColumn<Row>;

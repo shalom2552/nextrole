@@ -15,3 +15,6 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-22] work | #20 fixes: phone view switch in Display, Pipeline search passing
 - `ui` Lists line rewritten: on a phone the view switch is in the Display sheet; Pipeline search is never saved or a change; its Reset and Save end the chips row.
+
+## [2026-11-22] work | #20 board windowing on a phone
+- `gotchas-web`: a windowed list with no bounded scroll box at first measure draws every row; two `PickerSurface` bullets merged to stay at cap.

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError } from "../api/client";
 import { EmptyState } from "./EmptyState";
-import { drag, placeBoard, stubColumnHeight } from "./kanban-fixtures";
+import { columnHeight, drag, placeBoard, stubColumnHeight } from "./kanban-fixtures";
 import { Kanban, type KanbanColumn, type KanbanProps } from "./Kanban";
 
 interface Task {
@@ -256,6 +256,42 @@ test("a column of 500 cards draws only the cards near the screen and says the wh
   expect(screen.queryByText("Chore 499")).toBeNull();
   expect(drawn[1]?.getAttribute("aria-posinset")).toBe("2");
   expect(drawn[1]?.getAttribute("aria-setsize")).toBe("500");
+});
+
+test("on a phone, a column of 500 cards draws only the cards near the screen from its first layout", async () => {
+  const desktopWidth = window.innerWidth;
+  window.innerWidth = 412;
+  const clientHeight = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+    if (!this.hasAttribute("data-kanban-column-scroller")) return 0;
+    const bounded = this.closest<HTMLElement>("[data-slot=kanban]")?.style.height;
+    return bounded ? columnHeight : Number.parseFloat(this.querySelector("ul")?.style.height ?? "0");
+  });
+  const many = Array.from({ length: 500 }, (_, index) => ({ id: `m${index}`, name: `Chore ${index}` }));
+  try {
+    renderBoard({ columns: loaded([{ key: "todo", label: "Todo", rows: many, droppable: true }]) });
+
+    const list = await screen.findByRole("list");
+    expect(within(list).getAllByRole("listitem").length).toBeLessThan(50);
+  } finally {
+    clientHeight.mockRestore();
+    window.innerWidth = desktopWidth;
+  }
+});
+
+test("cards not drawn yet take the size of a measured card that is not the first, which has no gap above it", async () => {
+  const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    if (!this.matches("li[data-index]")) return 0;
+    return this.getAttribute("data-index") === "0" ? 70 : 76;
+  });
+  const many = Array.from({ length: 500 }, (_, index) => ({ id: `m${index}`, name: `Chore ${index}` }));
+  try {
+    renderBoard({ columns: loaded([{ key: "todo", label: "Todo", rows: many, droppable: true }]) });
+
+    const list = await screen.findByRole("list");
+    await waitFor(() => expect(list.style.height).toBe(`${70 + 499 * 76}px`));
+  } finally {
+    height.mockRestore();
+  }
 });
 
 test("loading shows a placeholder and no columns", async () => {

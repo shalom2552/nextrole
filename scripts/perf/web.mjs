@@ -245,6 +245,7 @@ async function screens() {
     { path: `/contacts/${contact.id}`, label: "/contacts/:id" },
     { path: "/contacts/new" },
     { path: "/applications" },
+    { path: "/applications?type=kanban" },
     { path: `/applications/${app.id}`, label: "/applications/:id" },
     { path: "/applications/new" },
     ...settingsSections.map((path) => ({ path })),

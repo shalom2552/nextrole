@@ -9,8 +9,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and the reason 
 - A dialog opened from state, with no `Trigger`, sends focus to `body` on close. Use `useReturnFocus`, which reads the opener from the press itself: what had focus is no guide (Safari focuses no button on click, Radix none on a pointer-opened menu).
 - A menu's return of focus closes anything opened before it. Open the next thing from the menu's `onCloseAutoFocus`, after `preventDefault` (`OptionListRows.tsx`).
 - A closing menu or dialog hands focus to its trigger even when the trigger is gone. The bulk bar waits a tick before focusing Select All as it unmounts; its test covers only Clear (`BulkBar.tsx`).
-- Build pickers on `PickerSurface`: it fixes Tab leaving a portaled popover for the page's last link, the hidden radio input that takes first focus, and a cmdk list with no search that hears no arrows.
-- It also keeps a popover below its trigger while there is room: Radix flips it above and covers what it picks for. No test pins it.
+- Build pickers on `PickerSurface`: it fixes Tab leaving a portaled popover for the page's last link, the hidden radio input that takes first focus, and a cmdk list with no search that hears no arrows. It also keeps a popover below its trigger while there is room: Radix flips it above and covers what it picks for; no test pins that.
 - A tip on a pushed view's Back takes the Escape that should go back a view, so that tip opens on hover only (`ResponsiveDialog.tsx`).
 - Radix modals set `pointer-events: none` on `body`: a toast over an open sheet needs `pointer-events-auto` to be clicked.
 - Radix closes on Escape from a `document` capture listener, so only a `window` capture listener can go back a view first (`SubViews`).
@@ -57,4 +56,5 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and the reason 
 - `useListState` writes return the router's promise though typed `void`: use `await act(() => ...)`, or every later test in the file renders nothing.
 - `DataTable` rebuilds its cells when `columns`, `rowLink` or `rowId` change identity, and rebuilt option cells refetch. Keep them stable.
 - Measured row sizes are kept for the module, not per mount, so a list reopened with Back has its full height at once and its scroll comes back (`learnedSizes`).
+- A windowed list whose scroll box has no bounded height when it first measures draws every row: the phone board drew all 3,000 cards at first paint. A column's layout effect runs before the board's, so on a phone `useFitHeight` (`Kanban.tsx`) bounds the board from the first render, before it knows its top. The first card, with no gap above it, learns its own size (`cardSize`): sharing one, every card not yet drawn was a gap short and a column scrolled far down landed 42px off.
 - Chrome's scroll anchoring follows a row as the spacer above it grows, so a windowed list scrolled without end: `overflow-anchor: none` on both scroll containers; jsdom cannot show it.
