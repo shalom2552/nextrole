@@ -11,7 +11,7 @@ On a fresh clone, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a
 ## Modes
 
 - `./start`: the built app. `web-build` builds `apps/web/dist`, `api` serves it beside the api with no file watcher, and the tailnet address points at `api`. Run it again after a change to rebuild.
-- `./start dev`: the same, plus the dev pair under compose profile `dev`: `web-dev` (Vite, hot reload) at `http://127.0.0.1:5173` on the host only, and `api-dev` (`tsx watch`) behind it. Both modes use the one database. The tailnet keeps showing the built app.
+- `./start dev`: the same, plus the dev pair under compose profile `dev`: `web-dev` (Vite, hot reload) at `http://127.0.0.1:5173` on the host and at the host's address on its network, and `api-dev` (`tsx watch`) behind it. Both modes use the one database. The tailnet keeps showing the built app.
 
 ## Services
 
@@ -22,7 +22,7 @@ On a fresh clone, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a
 - `web-build`: runs `vite build` into `apps/web/dist` (gitignored), then exits. Only `./start` runs it (profile `build`), so a check or a `docker compose run` never replaces the files the live app serves. Checks at `http://api:3000` see the app as `./start` last built it.
 - `api`: Fastify, `tsx` without a watcher. Applies the baseline to an empty database, installs starter data, then listens. Also serves `apps/web/dist` (`apps/api/src/web-files.ts`): `/assets/*` cached a year as `immutable` (Vite hashes those names), everything else `no-cache`, so a new build reaches an installed app on its next open; any other GET outside `/api/` answers `index.html`. Text goes through the compression hook. Not published to the host; health check at `/api/health` reports the database too (503 when down), and compose's health check uses it.
 - `api-dev`: the api under `tsx watch`, profile `dev`. Starts once `api` is healthy, since migrations take no lock and two at once could clash.
-- `web-dev`: Vite, profile `dev`, published on `127.0.0.1:5173`, proxies `/api` to `api-dev`.
+- `web-dev`: Vite, profile `dev`, published on port 5173 of every host interface, so other devices on the network reach it by the host's IP address (a hostname must be added to `ALLOWED_HOSTS`). No login: anyone on the network can read and change the data. Proxies `/api` to `api-dev`.
 - `tailscale`: official `tailscale/tailscale` sidecar (decisions D4). Joins the tailnet as `nextrole` and serves `https://nextrole.<tailnet>.ts.net` to `api` through the declarative serve config `tailscale_serve` in `compose.yaml` (tailnet only, no Funnel). State in the external `nextrole_tailscale_state` volume. Kernel networking (`/dev/net/tun`, `NET_ADMIN`). Check: `docker compose exec tailscale tailscale serve status`.
 - `browser`: Playwright's official image, on demand only (compose profile `tools`, never started by `up` or `./start`). See "Browser checks".
 - `backup`: `prodrigestivill/postgres-backup-local`, scheduled `pg_dump` of the whole database to `BACKUP_DIR` (default `./backups`, gitignored), with daily, weekly and monthly retention (`BACKUP_KEEP_DAYS`, `BACKUP_KEEP_WEEKS`, `BACKUP_KEEP_MONTHS`; defaults in `compose.yaml`; decisions D7). Runs as uid 1000 so dumps are owned by the host user. Restore steps: README, "Restore". Run a backup now: `docker compose exec backup /backup.sh`.

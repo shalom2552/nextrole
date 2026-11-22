@@ -28,7 +28,7 @@ Builds the app and prints its address. Run it again after a change to rebuild.
 ./start dev
 ```
 
-Also runs the dev server with hot reload at http://127.0.0.1:5173, on this computer only. The address `./start` prints keeps showing the built app. Same data in both. `./start` alone stops the dev server.
+Also runs the dev server with hot reload at http://127.0.0.1:5173. The address `./start` prints keeps showing the built app. Same data in both. `./start` alone stops the dev server.
 
 ### Stop
 
