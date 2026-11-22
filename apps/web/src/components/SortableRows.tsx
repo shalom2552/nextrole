@@ -1,9 +1,22 @@
 import { copy } from "@nextrole/shared";
-import { type Active, type Announcements, closestCenter, DndContext, type DragEndEvent, KeyboardSensor, type Modifier, type Over, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import {
+  type Active,
+  type Announcements,
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  type Modifier,
+  type Over,
+  PointerSensor,
+  type UniqueIdentifier,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useMemo, useRef } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { cardRow } from "./CardRow";
@@ -13,20 +26,36 @@ export const ruledRow = cn(cardRow, "col-span-full grid grid-cols-subgrid items-
 
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
-function announcements(ids: readonly string[], starting: { current: boolean }): Announcements {
+export type DragWords = Omit<Announcements, "onDragOver"> & { onDragOver: (active: Active, over: Over) => string };
+
+export function useDragAnnouncements(words: DragWords, own: (active: Active) => UniqueIdentifier | undefined): Announcements {
+  const starting = useRef(false);
+  return useMemo(
+    () => ({
+      ...words,
+      onDragStart: (event) => {
+        starting.current = true;
+        return words.onDragStart(event);
+      },
+      onDragOver: ({ active, over }) => {
+        const first = starting.current;
+        starting.current = false;
+        if (!over || (first && over.id === own(active))) return undefined;
+        return words.onDragOver(active, over);
+      },
+    }),
+    [words, own],
+  );
+}
+
+const ownRow = (active: Active) => active.id;
+
+function sortableWords(ids: readonly string[]): DragWords {
   const name = (row: Active) => String(row.data.current?.label ?? "");
   const place = (row: Active | Over) => copy.common.components.sortable.position(ids.indexOf(String(row.id)) + 1, ids.length);
   return {
-    onDragStart: ({ active }) => {
-      starting.current = true;
-      return copy.common.components.sortable.pickedUp(name(active), place(active));
-    },
-    onDragOver: ({ active, over }) => {
-      const first = starting.current;
-      starting.current = false;
-      if (!over || (first && over.id === active.id)) return undefined;
-      return copy.common.components.sortable.moved(name(active), place(over));
-    },
+    onDragStart: ({ active }) => copy.common.components.sortable.pickedUp(name(active), place(active)),
+    onDragOver: (active, over) => copy.common.components.sortable.moved(name(active), place(over)),
     onDragEnd: ({ active, over }) => (over ? copy.common.components.sortable.droppedAt(name(active), place(over)) : copy.common.components.sortable.dropped(name(active))),
     onDragCancel: ({ active }) => copy.common.components.sortable.cancelled(name(active), place(active)),
   };
@@ -34,13 +63,13 @@ function announcements(ids: readonly string[], starting: { current: boolean }): 
 
 export function SortableRows({ ids, onMove, children }: { ids: readonly string[]; onMove: (event: DragEndEvent) => void; children: ReactNode }) {
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
-  const starting = useRef(false);
+  const announcements = useDragAnnouncements(sortableWords(ids), ownRow);
   return (
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={[verticalOnly]}
-      accessibility={{ announcements: announcements(ids, starting) }}
+      accessibility={{ announcements }}
       onDragEnd={onMove}
     >
       <SortableContext items={[...ids]} strategy={verticalListSortingStrategy}>

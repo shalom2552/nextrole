@@ -108,6 +108,25 @@ test("Space, Right, Space moves a card to the next column", async () => {
   expect(onMove.mock.calls).toEqual([[tasks[0], "doing"]]);
 });
 
+test("on a board that scrolls sideways each Left or Right moves the card one column, brings that column into view and says so", async () => {
+  const { onMove } = renderBoard();
+  const scroller = (await screen.findAllByRole("list"))[0]?.closest("[data-slot=kanban]") as HTMLElement;
+  scroller.style.overflowX = "auto";
+  Object.defineProperties(scroller, { clientWidth: { value: 600 }, scrollWidth: { value: 1200 } });
+  const shown: number[] = [];
+  const scrolled = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+    if (this.matches("[data-slot=kanban-column]")) shown.push([...document.querySelectorAll("[data-slot=kanban-column]")].indexOf(this));
+  });
+
+  const said = await drag("Paint the fence", ["Space", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowLeft", "ArrowLeft", "ArrowLeft", "Escape"]);
+  scrolled.mockRestore();
+
+  const over = (column: string) => copy.lists.kanban.over("Paint the fence", column);
+  expect(said.slice(1, 7)).toEqual([over("Doing"), over("Done"), over("No status"), over("Done"), over("Doing"), over("Todo")]);
+  expect(shown).toEqual([1, 2, 3, 2, 1, 0]);
+  expect(onMove).not.toHaveBeenCalled();
+});
+
 test("a card moved onto the column for no value moves to no value", async () => {
   const { onMove } = renderBoard();
 

@@ -1,7 +1,6 @@
 import { copy } from "@nextrole/shared";
 import {
   type Active,
-  type Announcements,
   type CollisionDetection,
   closestCenter,
   DndContext,
@@ -12,6 +11,7 @@ import {
   type KeyboardCodes,
   type KeyboardCoordinateGetter,
   KeyboardSensor,
+  type KeyboardSensorProps,
   MouseSensor,
   type Over,
   pointerWithin,
@@ -23,7 +23,7 @@ import {
 } from "@dnd-kit/core";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
-import { defaultRangeExtractor, measureElement, type Range, useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { type CSSProperties, memo, type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -31,9 +31,11 @@ import type { LoadingQuery } from "../api/query-client";
 import { useBelow } from "../hooks/use-below";
 import { GroupName, groupName, type TableGroup } from "./DataTable";
 import { IconButton } from "./IconButton";
+import { useListWindow } from "./list-window";
 import { Loaded } from "./LoadError";
 import { kanbanColumnScrollerProps } from "./page-scroller";
 import { useScrollEdges } from "./scroll-edges";
+import { type DragWords, useDragAnnouncements } from "./SortableRows";
 
 export interface KanbanAdd {
   label: string;
@@ -53,10 +55,9 @@ export interface KanbanProps<Row> {
   onMove: (row: Row, to: string | null) => void;
   errorTitle: string;
   empty?: ReactNode;
-  toolbar?: ReactNode;
 }
 
-type BoardProps<Row> = Omit<KanbanProps<Row>, "columns" | "errorTitle" | "empty" | "toolbar"> & { columns: readonly KanbanColumn<Row>[] };
+type BoardProps<Row> = Omit<KanbanProps<Row>, "columns" | "errorTitle" | "empty"> & { columns: readonly KanbanColumn<Row>[] };
 
 interface Stop {
   id: UniqueIdentifier;
@@ -75,24 +76,30 @@ const collision: CollisionDetection = (args) => {
   return (args.pointerCoordinates ? pointerWithin : closestCenter)({ ...args, droppableContainers });
 };
 
-function announcements(starting: { current: boolean }): Announcements {
-  const name = (active: Active) => String(active.data.current?.name ?? "");
-  const from = (active: Active) => String(active.data.current?.columnLabel ?? "");
-  const into = (over: Over) => String(over.data.current?.label ?? "");
-  return {
-    onDragStart: ({ active }) => {
-      starting.current = true;
-      return copy.lists.kanban.pickedUp(name(active), from(active));
-    },
-    onDragOver: ({ active, over }) => {
-      const first = starting.current;
-      starting.current = false;
-      if (!over || (first && over.id === active.data.current?.column)) return undefined;
-      return copy.lists.kanban.over(name(active), into(over));
-    },
-    onDragEnd: ({ active, over }) => (over ? copy.lists.kanban.dropped(name(active), into(over)) : copy.lists.kanban.cancelled(name(active), from(active))),
-    onDragCancel: ({ active }) => copy.lists.kanban.cancelled(name(active), from(active)),
-  };
+const cardName = (active: Active) => String(active.data.current?.name ?? "");
+const fromLabel = (active: Active) => String(active.data.current?.columnLabel ?? "");
+const intoLabel = (over: Over) => String(over.data.current?.label ?? "");
+const ownColumn = (active: Active): UniqueIdentifier | undefined => active.data.current?.column;
+
+const words: DragWords = {
+  onDragStart: ({ active }) => copy.lists.kanban.pickedUp(cardName(active), fromLabel(active)),
+  onDragOver: (active, over) => copy.lists.kanban.over(cardName(active), intoLabel(over)),
+  onDragEnd: ({ active, over }) => (over ? copy.lists.kanban.dropped(cardName(active), intoLabel(over)) : copy.lists.kanban.cancelled(cardName(active), fromLabel(active))),
+  onDragCancel: ({ active }) => copy.lists.kanban.cancelled(cardName(active), fromLabel(active)),
+};
+
+class ColumnKeyboardSensor extends KeyboardSensor {
+  constructor(props: KeyboardSensorProps) {
+    const { context } = props;
+    super({
+      ...props,
+      context: {
+        get current() {
+          return { ...context.current, scrollableAncestors: [] };
+        },
+      },
+    });
+  }
 }
 
 const cardFrame = "flex flex-col gap-kanban-card-gap rounded-frame border bg-card px-kanban-card-x py-kanban-card-y text-left shadow-kanban-card transition-colors";
@@ -101,10 +108,9 @@ const columnFrame = "flex w-kanban-column shrink-0 flex-col rounded-card border 
 
 const boardFrame = "flex gap-kanban-gap px-edge pt-kanban-top pb-kanban-bottom";
 
-export function Kanban<Row>({ columns, errorTitle, empty, toolbar, ...board }: KanbanProps<Row>) {
+export function Kanban<Row>({ columns, errorTitle, empty, ...board }: KanbanProps<Row>) {
   return (
     <div className="flex flex-col md:min-h-0 md:flex-1">
-      {toolbar && <div className="border-b px-edge">{toolbar}</div>}
       <Loaded query={columns} title={errorTitle} loading={<BoardLoading />}>
         {(data) => (empty && data.every((column) => column.rows.length === 0) ? empty : <Board columns={data} {...board} />)}
       </Loaded>
@@ -114,17 +120,25 @@ export function Kanban<Row>({ columns, errorTitle, empty, toolbar, ...board }: K
 
 const loadingColumns = ["first", "second", "third"];
 
+const loadingCards = ["first", "second", "third"];
+
 function BoardLoading() {
+  const board = useRef<HTMLDivElement>(null);
+  const fit = useFitHeight(board, useBelow("md"));
   return (
-    <div role="status" aria-label={copy.common.loadingLabel} className={cn(boardFrame, "overflow-hidden")}>
-      {loadingColumns.map((key) => (
-        <div key={key} aria-hidden className={columnFrame}>
-          <div className="flex h-kanban-head items-center px-kanban-head-x">
+    <div ref={board} role="status" aria-label={copy.common.loadingLabel} style={fit} className={cn(boardFrame, "overflow-hidden md:min-h-0 md:flex-1")}>
+      {loadingColumns.map((column) => (
+        <div key={column} aria-hidden className={columnFrame}>
+          <div className="flex h-kanban-head shrink-0 items-center px-kanban-head-x">
             <Skeleton className="h-loading-line w-loading-short" />
           </div>
           <div className="flex flex-col gap-kanban-cards px-kanban-list-x pb-kanban-list-bottom">
-            <Skeleton className="h-loading-list w-full rounded-frame" />
-            <Skeleton className="h-loading-list w-full rounded-frame" />
+            {loadingCards.map((card) => (
+              <div key={card} className={cardFrame}>
+                <Skeleton className="h-(--text-row-title--line-height) w-loading-value max-w-full" />
+                <Skeleton className="h-(--text-caption--line-height) w-loading-short" />
+              </div>
+            ))}
           </div>
         </div>
       ))}
@@ -142,13 +156,14 @@ function useFitHeight(board: RefObject<HTMLElement | null>, on: boolean): CSSPro
   }, [board]);
   useLayoutEffect(() => {
     if (on) place();
-  });
-  useEffect(() => {
-    if (!on) return;
-    const observer = new ResizeObserver(place);
-    observer.observe(document.body);
-    return () => observer.disconnect();
   }, [on, place]);
+  useEffect(() => {
+    const box = board.current;
+    if (!on || !box) return;
+    const observer = new ResizeObserver(place);
+    for (let above = box.parentElement; above; above = above.parentElement) observer.observe(above);
+    return () => observer.disconnect();
+  }, [on, place, board]);
   return on && top !== undefined ? { height: `max(var(--spacing-kanban-min), calc(100dvh - ${top}px - var(--spacing-tab-bar-clear)))` } : undefined;
 }
 
@@ -168,7 +183,7 @@ function Board<Row>({ columns, rowId, rowLink, rowName, card, onMove }: BoardPro
     focusedRef.current = id;
     setFocused(id);
   }, []);
-  const learned = useRef<number | undefined>(undefined);
+  const [sizes] = useState(() => new Map<string, number>());
   const stops = useRef<readonly Stop[]>([]);
   useLayoutEffect(() => {
     stops.current = columns.map((column) => ({ id: columnId(column.key), accepts: column.droppable }));
@@ -182,13 +197,16 @@ function Board<Row>({ columns, rowId, rowLink, rowName, card, onMove }: BoardPro
     const at = order.findIndex((stop) => stop.id === (context.over?.id ?? origin));
     const rects = context.droppableRects;
     const ahead = step > 0 ? order.slice(at + 1) : order.slice(0, Math.max(at, 0)).reverse();
-    const rect = ahead.filter((stop) => stop.accepts || stop.id === origin).flatMap((stop) => rects.get(stop.id) ?? [])[0];
+    const next = ahead.find((stop) => (stop.accepts || stop.id === origin) && rects.has(stop.id));
+    if (!next) return undefined;
+    context.droppableContainers.get(next.id)?.node.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const rect = rects.get(next.id);
     return rect && { x: rect.left + rect.width / 2 - width / 2, y: currentCoordinates.y };
   }, []);
   const keyboard = useMemo(() => ({ coordinateGetter, keyboardCodes }), [coordinateGetter]);
-  const sensors = useSensors(useSensor(MouseSensor, mouse), useSensor(KeyboardSensor, keyboard));
-  const starting = useRef(false);
-  const accessibility = useMemo(() => ({ announcements: announcements(starting), screenReaderInstructions: { draggable: copy.lists.kanban.instructions } }), []);
+  const sensors = useSensors(useSensor(MouseSensor, mouse), useSensor(ColumnKeyboardSensor, keyboard));
+  const announcements = useDragAnnouncements(words, ownColumn);
+  const accessibility = useMemo(() => ({ announcements, screenReaderInstructions: { draggable: copy.lists.kanban.instructions } }), [announcements]);
   const started = ({ active }: DragStartEvent) => {
     const row = active.data.current?.row as Row | undefined;
     if (row !== undefined) setDragged({ id: active.id, row });
@@ -210,7 +228,7 @@ function Board<Row>({ columns, rowId, rowLink, rowName, card, onMove }: BoardPro
         data-more={more || undefined}
         onScroll={measure}
         style={fit}
-        className={cn(boardFrame, "scroll-fade overflow-x-auto overflow-y-hidden [overflow-anchor:none] max-md:snap-x max-md:snap-mandatory max-md:scroll-px-edge md:min-h-0 md:flex-1")}
+        className={cn(boardFrame, "scroll-fade scroll-px-edge overflow-x-auto overflow-y-hidden [overflow-anchor:none] max-md:snap-x max-md:snap-mandatory md:min-h-0 md:flex-1")}
       >
         {columns.map((column) => (
           <Column
@@ -223,7 +241,7 @@ function Board<Row>({ columns, rowId, rowLink, rowName, card, onMove }: BoardPro
             kept={kept}
             keep={keep}
             focusedRef={focusedRef}
-            learned={learned}
+            sizes={sizes}
           />
         ))}
       </div>
@@ -234,53 +252,27 @@ function Board<Row>({ columns, rowId, rowLink, rowName, card, onMove }: BoardPro
 
 const overscan = 6;
 
-const firstGuess = 80;
+const firstGuess = () => 80;
+
+const cardSize = () => "card";
 
 interface ColumnProps<Row> extends Pick<BoardProps<Row>, "rowId" | "rowLink" | "rowName" | "card"> {
   column: KanbanColumn<Row>;
   kept: readonly (string | null)[];
   keep: (id: string) => void;
   focusedRef: RefObject<string | null>;
-  learned: RefObject<number | undefined>;
+  sizes: Map<string, number>;
 }
 
-function Column<Row>({ column, rowId, rowLink, rowName, card, kept, keep, focusedRef, learned }: ColumnProps<Row>) {
+function Column<Row>({ column, rowId, rowLink, rowName, card, kept, keep, focusedRef, sizes }: ColumnProps<Row>) {
   const { rows } = column;
   const id = columnId(column.key);
   const { setNodeRef, isOver, active } = useDroppable({ id, data: { key: column.key, label: column.label, accepts: column.droppable } });
   const nameId = useId();
   const scroller = useRef<HTMLDivElement>(null);
-  const indexOf = useMemo(() => new Map(rows.map((row, index) => [rowId(row), index])), [rows, rowId]);
-  const extra = kept.flatMap((key) => {
-    const index = key === null ? undefined : indexOf.get(key);
-    return index === undefined ? [] : [index];
-  });
-  const extraKey = extra.join(" ");
-  const rangeExtractor = useCallback(
-    (range: Range) => {
-      const near = defaultRangeExtractor(range);
-      const more = extraKey === "" ? [] : extraKey.split(" ").map(Number);
-      return [...new Set([...near, ...more])].sort((a, b) => a - b);
-    },
-    [extraKey],
-  );
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scroller.current,
-    estimateSize: () => learned.current ?? firstGuess,
-    getItemKey: (index) => {
-      const row = rows[index];
-      return row === undefined ? index : rowId(row);
-    },
-    overscan,
-    rangeExtractor,
-    measureElement: (element: Element, entry: ResizeObserverEntry | undefined, instance: Virtualizer<HTMLDivElement, Element>) => {
-      const size = measureElement(element, entry, instance);
-      if (size > 0 && learned.current === undefined) learned.current = size;
-      return size;
-    },
-    initialRect: { width: 0, height: typeof window === "undefined" ? 0 : window.innerHeight },
-  });
+  const keys = useMemo(() => rows.map(rowId), [rows, rowId]);
+  const options = useListWindow<HTMLDivElement>({ keys, kept, overscan, sizes, sizeKey: cardSize, firstGuess });
+  const virtualizer = useVirtualizer({ ...options, getScrollElement: () => scroller.current });
   const target = isOver && active?.data.current?.column !== id;
 
   return (

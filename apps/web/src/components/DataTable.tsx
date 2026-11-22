@@ -2,7 +2,7 @@ import type { ListGroup, ListSort, SortDirection } from "@nextrole/shared";
 import { copy } from "@nextrole/shared";
 import { type ColumnDef, FlexRender, type Row as TableRowModel, type RowData, tableFeatures, useTable } from "@tanstack/react-table";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { defaultRangeExtractor, measureElement, type Range, useVirtualizer, useWindowVirtualizer, type VirtualItem, type Virtualizer } from "@tanstack/react-virtual";
+import { useVirtualizer, useWindowVirtualizer, type VirtualItem, type Virtualizer } from "@tanstack/react-virtual";
 import { ArrowDownIcon, ArrowUpIcon, type LucideIcon } from "lucide-react";
 import {
   type FocusEvent,
@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { ColorDot } from "../option-lists/OptionBadge";
 import type { LoadingQuery } from "../api/query-client";
+import { useListWindow } from "./list-window";
 import { Loaded } from "./LoadError";
 import { scrollEdges } from "./scroll-edges";
 
@@ -65,7 +66,6 @@ export interface DataTableProps<Row> {
   rowLink: (row: Row) => string;
   errorTitle: string;
   empty: ReactNode;
-  toolbar?: ReactNode;
   sort?: ListSort;
   onSort?: (column: string) => void;
   groupedBy?: string | null;
@@ -110,7 +110,7 @@ const overscan = 10;
 const learnedSizes = new Map<string, number>();
 const firstGuess: Record<ItemKind, number> = { band: 34, row: 40 };
 
-function useListWindow<Row, Scroller extends Element | Window>(groups: readonly TableGroup<Row>[], rowId: (row: Row) => string, shape: string) {
+function useTableWindow<Row, Scroller extends Element | Window>(groups: readonly TableGroup<Row>[], rowId: (row: Row) => string, shape: string) {
   const { items, firsts, keys } = useMemo(() => {
     const items: ListItem<Row>[] = [];
     const firsts: number[] = [];
@@ -126,36 +126,16 @@ function useListWindow<Row, Scroller extends Element | Window>(groups: readonly 
     return { items, firsts, keys };
   }, [groups, rowId]);
   const [focused, setFocused] = useState<string | null>(null);
-  const indexOf = useMemo(() => new Map(keys.map((key, index) => [key, index])), [keys]);
-  const rangeExtractor = useCallback(
-    (range: Range) => {
-      const near = defaultRangeExtractor(range);
-      const at = focused === null ? undefined : indexOf.get(focused);
-      return at === undefined || near.includes(at) ? near : [...near, at].sort((a, b) => a - b);
-    },
-    [focused, indexOf],
-  );
-  const getItemKey = useCallback((index: number) => keys[index] ?? index, [keys]);
-  const options = {
-    count: items.length,
+  const kindAt = (index: number) => items[index]?.kind ?? "row";
+  const options = useListWindow<Scroller>({
+    keys,
+    kept: [focused],
     overscan,
-    getItemKey,
-    estimateSize: (index: number) => {
-      const kind = items[index]?.kind ?? "row";
-      return learnedSizes.get(`${shape}:${kind}`) ?? firstGuess[kind];
-    },
-    measureElement: (element: Element, entry: ResizeObserverEntry | undefined, instance: Virtualizer<Scroller, Element>) => {
-      const size = measureElement(element, entry, instance);
-      const key = `${shape}:${element.getAttribute("data-kind")}`;
-      if (size > 0 && !learnedSizes.has(key)) {
-        learnedSizes.set(key, size);
-        queueMicrotask(() => instance.measure());
-      }
-      return size;
-    },
-    rangeExtractor,
-    initialRect: { width: 0, height: typeof window === "undefined" ? 0 : window.innerHeight },
-  };
+    sizes: learnedSizes,
+    sizeKey: (index) => `${shape}:${kindAt(index)}`,
+    firstGuess: (index) => firstGuess[kindAt(index)],
+    refit: true,
+  });
   const onFocus = (event: FocusEvent<HTMLElement>) => {
     const index = (event.target as Element).closest("[data-index]")?.getAttribute("data-index");
     if (index) setFocused(keys[Number(index)] ?? null);
@@ -212,7 +192,7 @@ function windowOf<Row, Scroller extends Element | Window>(virtualizer: Virtualiz
 
 const isGap = (part: VirtualItem | Gap): part is Gap => "gap" in part;
 
-export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, toolbar, sort, onSort, groupedBy, selection, bar }: DataTableProps<Row>) {
+export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, sort, onSort, groupedBy, selection, bar }: DataTableProps<Row>) {
   const stacked = useBelow("md");
   const primary = columns.find((column) => column.primary) ?? columns[0];
   const [more, setMore] = useState("");
@@ -239,7 +219,6 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
 
   return (
     <div className="flex flex-col md:min-h-0 md:flex-1">
-      {toolbar && <div className="border-b px-edge">{toolbar}</div>}
       <div
         ref={frame}
         data-slot="table-frame"
@@ -472,7 +451,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   const id = useId();
   const isTitle = (columnId: string) => columnId === primary?.id;
   const boxed = (columnId: string) => selection !== undefined && isTitle(columnId);
-  const { items, firsts, options, onFocus } = useListWindow<Row, HTMLElement>(groups, rowId, "table");
+  const { items, firsts, options, onFocus } = useTableWindow<Row, HTMLElement>(groups, rowId, "table");
   const head = useRef<HTMLTableSectionElement>(null);
   const [headHeight, setHeadHeight] = useState(0);
   useLayoutEffect(() => {
@@ -726,7 +705,7 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
   const openRow = useOpenRow(rowLink);
   const picking = useRowPicking(selection);
   const id = useId();
-  const { items, firsts, options, onFocus } = useListWindow<Row, Window>(groups, rowId, [parts.subtitle, parts.fact, parts.fact2].map((part) => (part ? 1 : 0)).join(""));
+  const { items, firsts, options, onFocus } = useTableWindow<Row, Window>(groups, rowId, [parts.subtitle, parts.fact, parts.fact2].map((part) => (part ? 1 : 0)).join(""));
   const top = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState(0);
   const place = useCallback(() => {
