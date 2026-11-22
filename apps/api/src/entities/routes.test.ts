@@ -175,12 +175,22 @@ test("a kind deleted since the page loaded is refused", async () => {
   expect(response.json()).toEqual({ message: copy.server.records.optionGoneError });
 });
 
-test("unknown kinds and records are not found", async () => {
+test("an unknown type or record is not found, on reads, writes and references alike", async () => {
+  const missing = "0190a1b2-0000-7000-8000-000000000001";
+
   expect((await request("GET", "/api/entities/moods")).json()).toEqual({ message: copy.server.records.noTypeError("moods") });
-  expect((await get("0190a1b2-0000-7000-8000-000000000001")).statusCode).toBe(404);
   expect((await get("not-an-id")).json()).toEqual({ message: copy.server.records.noRecordError(copy.terms.organization) });
-  expect((await request("PATCH", "/api/entities/organizations/0190a1b2-0000-7000-8000-000000000001", { name: "X" })).statusCode).toBe(404);
-  expect((await request("DELETE", "/api/entities/organizations/0190a1b2-0000-7000-8000-000000000001")).statusCode).toBe(404);
+  for (const [method, url] of [
+    ["GET", `/api/entities/organizations/${missing}`],
+    ["POST", "/api/entities/moods"],
+    ["PATCH", `/api/entities/moods/${missing}`],
+    ["PATCH", `/api/entities/organizations/${missing}`],
+    ["PATCH", "/api/entities/organizations/not-an-id"],
+    ["DELETE", `/api/entities/organizations/${missing}`],
+    ["GET", `/api/entities/organizations/${missing}/references`],
+  ] as const) {
+    expect((await request(method, url, method === "GET" || method === "DELETE" ? undefined : { name: "X" })).statusCode, `${method} ${url}`).toBe(404);
+  }
 });
 
 async function addField(field: object): Promise<string> {
@@ -281,15 +291,6 @@ test("an invalid edit is refused with a message per field and changes nothing", 
   expect(response.statusCode).toBe(400);
   expect(Object.keys(response.json().errors)).toEqual(["name", "location"]);
   expect((await get(acme.id)).json()).toEqual(acme);
-});
-
-test("writes and references on an unknown type or record are not found", async () => {
-  const missing = "0190a1b2-0000-7000-8000-000000000001";
-
-  expect((await request("POST", "/api/entities/moods", { name: "Calm" })).statusCode).toBe(404);
-  expect((await request("PATCH", `/api/entities/moods/${missing}`, { name: "Calm" })).statusCode).toBe(404);
-  expect((await request("GET", `/api/entities/organizations/${missing}/references`)).statusCode).toBe(404);
-  expect((await request("PATCH", "/api/entities/organizations/not-an-id", { name: "X" })).statusCode).toBe(404);
 });
 
 test("an edit that changes nothing writes no change and keeps updatedAt", async () => {

@@ -66,8 +66,8 @@ afterEach(() => {
 });
 
 async function openSettings() {
+  window.history.replaceState(null, "", `/settings/${settingsLayout[0].id}`);
   render(<App />);
-  fireEvent.click(await screen.findByRole("link", { name: copy.app.nav.settings }));
   await screen.findByRole("combobox", { name: copy.app.settings.accentColor.label });
 }
 
@@ -90,88 +90,57 @@ test("Settings opens from the sidebar on its first section, one section per view
   expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
 });
 
-test("General holds the settings in titled groups, each a region named by its title", async () => {
+test("each section holds its settings in groups, a titled group a region named by its title, and every setting appears in exactly one section", async () => {
   await openSettings();
-
-  const section = screen.getByRole("region", { name: copy.app.settings.general });
-  const appearance = within(section).getByRole("region", { name: copy.app.settings.appearance });
-  const pipeline = within(section).getByRole("region", { name: copy.app.settings.pipeline });
-  expect(within(appearance).getByRole("combobox", { name: settingDefinitions.accentColor.label })).toBeDefined();
-  expect(within(appearance).getByRole("radiogroup", { name: settingDefinitions.reduceMotion.label })).toBeDefined();
-  expect(within(pipeline).getByRole("textbox", { name: settingDefinitions.stageGraceMinutes.label })).toBeDefined();
-});
-
-test("every setting appears in exactly one section", async () => {
-  render(<App />);
-  fireEvent.click(await screen.findByRole("link", { name: copy.app.nav.settings }));
   const shown: string[] = [];
 
   for (const section of settingsLayout) {
     fireEvent.click(within(await screen.findByRole("navigation", { name: copy.app.settings.sectionsLabel })).getByRole("link", { name: section.title }));
-    await screen.findByRole("heading", { level: 2, name: section.title });
-    for (const key of section.groups.flatMap((group) => group.keys)) {
-      expect(await screen.findAllByLabelText(settingDefinitions[key].label)).toHaveLength(1);
-      shown.push(key);
+    const region = await screen.findByRole("region", { name: section.title });
+    for (const group of section.groups) {
+      const holder = group.title ? await within(region).findByRole("region", { name: group.title }) : region;
+      for (const key of group.keys) {
+        expect(await within(holder).findAllByLabelText(settingDefinitions[key].label)).toHaveLength(1);
+        expect(screen.getAllByLabelText(settingDefinitions[key].label)).toHaveLength(1);
+        shown.push(key);
+      }
     }
   }
 
-  const expected = Object.keys(settingDefinitions);
-  expect(shown.sort()).toEqual(expected.sort());
+  expect(shown.sort()).toEqual(Object.keys(settingDefinitions).sort());
 });
 
-test("a saved setting shows itself, with no toast", async () => {
+test("a saved setting shows itself, with no toast; Ctrl+Z undoes it and Ctrl+Shift+Z redoes it", async () => {
   await openSettings();
   expect(accent()).toBe(copy.app.settings.accentColor.white);
 
   await save(copy.app.settings.accentColor.blue);
   expect(accent()).toBe(copy.app.settings.accentColor.blue);
-
   await waitFor(() => expect(api.requests.lastIndexOf("GET /api/settings")).toBeGreaterThan(api.requests.indexOf("PATCH /api/settings")));
   expect(document.querySelector("[data-sonner-toast]")).toBeNull();
-});
-
-test("Ctrl+Z undoes the latest change", async () => {
-  await openSettings();
-  await save(copy.app.settings.accentColor.blue);
 
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-
   expect(await screen.findByText(copy.changes.undo.undoneToast("Changed Accent color"))).toBeDefined();
   await waitFor(() => expect(accent()).toBe(copy.app.settings.accentColor.white));
   expect(api.requests).toContain("POST /api/changes/undo-latest");
-});
-
-test("Ctrl+Shift+Z redoes the change Ctrl+Z undid", async () => {
-  await openSettings();
-  await save(copy.app.settings.accentColor.blue);
-  fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-  await waitFor(() => expect(accent()).toBe(copy.app.settings.accentColor.white));
 
   fireEvent.keyDown(document.body, { key: "Z", ctrlKey: true, shiftKey: true });
-
   expect(await screen.findByText(copy.changes.undo.redoneToast("Changed Accent color"))).toBeDefined();
   await waitFor(() => expect(accent()).toBe(copy.app.settings.accentColor.blue));
   expect(api.requests).toContain("POST /api/changes/redo-latest");
 });
 
-test("Ctrl+Shift+Z with nothing to redo says so", async () => {
-  await openSettings();
-
-  fireEvent.keyDown(document.body, { key: "Z", ctrlKey: true, shiftKey: true });
-
-  expect(await screen.findByText(copy.changes.undo.nothingToRedoError)).toBeDefined();
-});
-
-test("Ctrl+Z with nothing to undo says so", async () => {
+test("Ctrl+Z and Ctrl+Shift+Z with nothing to undo or redo say so", async () => {
   await openSettings();
 
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-
   expect(await screen.findByText(copy.changes.undo.nothingToUndoError)).toBeDefined();
+
+  fireEvent.keyDown(document.body, { key: "Z", ctrlKey: true, shiftKey: true });
+  expect(await screen.findByText(copy.changes.undo.nothingToRedoError)).toBeDefined();
 });
 
 test("on a phone the bare address opens the first section, and the section tabs", async () => {
-  vi.stubGlobal("fetch", api.fetch);
   vi.stubGlobal("innerWidth", 400);
   window.history.replaceState(null, "", "/settings");
   render(<App />);
@@ -180,12 +149,10 @@ test("on a phone the bare address opens the first section, and the section tabs"
   expect(window.location.pathname).toBe(`/settings/${settingsLayout[0].id}`);
   expect(screen.getByRole("heading", { level: 1, name: copy.app.nav.settings })).toBeDefined();
   expect(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).toBeDefined();
-  vi.unstubAllGlobals();
 });
 
 test("merging quick Stage changes saves in minutes, with its help once", async () => {
-  window.history.replaceState(null, "", "/settings/general");
-  render(<App />);
+  await openSettings();
 
   const definition = settingDefinitions.stageGraceMinutes;
   const box = (await screen.findByRole("textbox", { name: definition.label })) as HTMLTextAreaElement;

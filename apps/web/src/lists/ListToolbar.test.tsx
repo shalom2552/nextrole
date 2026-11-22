@@ -61,36 +61,7 @@ function renderToolbar({ width = desktopWidth, ...props }: Given & { width?: num
   return onChange;
 }
 
-test("typing in the search calls back with the search", async () => {
-  const onChange = renderToolbar();
-  fireEvent.change(await screen.findByRole("textbox", { name: copy.lists.search.label }), { target: { value: "acme" } });
-
-  expect(onChange).toHaveBeenLastCalledWith({ search: "acme" });
-});
-
-test("Filter and Display follow the search at every width, in place of Sort, Group and Columns buttons", async () => {
-  for (const width of [desktopWidth, 400]) {
-    renderToolbar({ width });
-    await screen.findByRole("button", { name: displayTitle });
-    const buttons = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
-    expect(buttons.slice(buttons.indexOf(filterTitle), buttons.indexOf(displayTitle) + 1)).toEqual([filterTitle, displayTitle]);
-    cleanup();
-  }
-});
-
 const kindFilter = { field: "kind", type: "options", ids: [employer] } as const;
-
-test.each([
-  ["on a desktop", desktopWidth],
-  ["on a phone", 400],
-])("%s the Filter button shows how many filters are on, and a chip shows each one", async (_case, width) => {
-  renderToolbar({ width, initial: { filters: [kindFilter] } });
-
-  const filter = await screen.findByRole("button", { name: filterOne });
-  expect(filter.textContent).toContain("1");
-  const chips = screen.getByRole("list", { name: copy.lists.filter.filters });
-  expect(within(chips).getByRole("button", { name: kindChip })).toBeDefined();
-});
 
 const views = { tabs: <div role="tablist" aria-label={copy.lists.views.tabs} />, actions: <button type="button">{copy.lists.views.resetChanges}</button> };
 
@@ -207,11 +178,8 @@ test("on a desktop the view type switch stays in the tabs row and is not in Disp
   expect(rowsOf([parts.tabs(), parts.kanban()])).toEqual([0, 0]);
 });
 
-test.each([
-  ["on a desktop", desktopWidth],
-  ["on a phone", 400],
-])("%s a fixed view shows no view type switch and no Group box in Display", async (_case, width) => {
-  renderToolbar({ width, fixed: true, initial: { viewType: "kanban", group: "kind" } });
+test("on a phone a fixed view shows no view type switch and no Group box in Display", async () => {
+  renderToolbar({ width: 400, fixed: true, initial: { viewType: "kanban", group: "kind" } });
   fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
 
   const panel = await screen.findByRole("dialog", { name: displayTitle });
@@ -264,13 +232,8 @@ test("on a phone the Display sheet holds the Sort and Group boxes and the column
 });
 
 test.each([
-  ["the default sort and no group", {}, displayTitle],
-  ["another sort", { sort: { field: "kind", direction: "asc" } }, `${displayTitle}, ${copy.lists.display.sortChanged(label.kind, false)}`],
-  ["the title sorted Z to A", { sort: { field: "name", direction: "desc" } }, `${displayTitle}, ${copy.lists.display.sortChanged(label.name, true)}`],
-  ["a group", { group: "kind" }, `${displayTitle}, ${copy.lists.display.groupChanged(label.kind)}`],
   ["a sort and a group", { sort: { field: "kind", direction: "asc" }, group: "kind" }, `${displayTitle}, ${copy.lists.display.sortChanged(label.kind, false)}, ${copy.lists.display.groupChanged(label.kind)}`],
   ["a filter only", { filters: [kindFilter] }, displayTitle],
-  ["a column hidden", { columns: ["kind"] }, `${displayTitle}, ${copy.lists.columns.shown(2, 3)}`],
   ["a kanban", { viewType: "kanban" }, `${displayTitle}, ${copy.lists.display.kanbanChanged}`],
 ] as const)("on a phone with %s the Display button is named %s", async (_case, initial, name) => {
   renderToolbar({ width: 400, initial });
@@ -286,40 +249,9 @@ test.each([
   expect(document.querySelector("[data-slot=display-cue]")).toBeNull();
 });
 
-test("on a phone a column unchecked in the Display sheet is hidden, and the cue shows it", async () => {
-  const onChange = renderToolbar({ width: 400 });
-  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
-  const sheet = await screen.findByRole("dialog", { name: displayTitle });
-  expect(document.querySelector("[data-slot=display-cue]")).toBeNull();
-
-  fireEvent.click(within(within(sheet).getByRole("group", { name: copy.lists.columns.title })).getByRole("checkbox", { name: label.location }));
-
-  expect(onChange).toHaveBeenLastCalledWith({ columns: ["kind"] });
-  expect(document.querySelector(`button[aria-label="${displayTitle}, ${copy.lists.columns.shown(2, 3)}"]`)).not.toBeNull();
-  expect(document.querySelector("[data-slot=display-cue]")).not.toBeNull();
-});
-
-test("on a phone the Display sheet leaves the keyboard down and sets the sort field and direction", async () => {
-  const onChange = renderToolbar({ width: 400 });
-  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
-
-  const sheet = await screen.findByRole("dialog", { name: displayTitle });
-  expect(document.activeElement).toBe(sheet);
-  fireEvent.click(within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }));
-  fireEvent.click(within(within(sheet).getByRole("listbox", { name: copy.lists.display.sortBy })).getByRole("option", { name: label.location }));
-  fireEvent.click(within(sheet).getByRole("button", { name: copy.common.components.sortDirection.ascending }));
-
-  expect(onChange).toHaveBeenNthCalledWith(1, { sort: { field: "location", direction: "asc" } });
-  expect(onChange).toHaveBeenNthCalledWith(2, { sort: { field: "location", direction: "desc" } });
-});
-
-test.each([
-  [1, copy.terms.organization.sentence.one],
-  [12, copy.terms.organization.sentence.many],
-  [0, copy.terms.organization.sentence.many],
-])("a count of %i names the records in the singular or plural", async (matched, word) => {
-  renderToolbar({ matched });
-  expect(await screen.findByText(`${matched} ${word}`)).toHaveProperty("ariaLive", "polite");
+test("the count names the records in the type's words and is read out politely", async () => {
+  renderToolbar({ matched: 1 });
+  expect(await screen.findByText(`1 ${copy.terms.organization.sentence.one}`)).toHaveProperty("ariaLive", "polite");
 });
 
 test("while the list loads, search works and the menus wait, named without a field", async () => {

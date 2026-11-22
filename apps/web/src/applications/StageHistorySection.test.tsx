@@ -1,11 +1,17 @@
 import { applicationType, copy, emptyEntityValues, type Option, optionLists, organizationType, type StageHistoryEntry } from "@nextrole/shared";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { App } from "../App";
+import { createQueryClient } from "../api/query-client";
 import { fakeCustomFieldsApi } from "../custom-fields/fake-api";
 import { fakeEntitiesApi, testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
+import { UndoProvider } from "../undo/undo";
 import { fakeViewsApi } from "../views/fake-api";
+import { StageHistorySection } from "./StageHistorySection";
 
 const stage = (n: number, name: string, position: number): Option => ({ id: testId(n), name, position, color: testPalette[0]?.id as string, extras: { category: "open" } });
 const stages = [stage(20, "Wishlist", 0), stage(21, "Applied", 1), stage(22, "Interviewing", 2)];
@@ -49,6 +55,22 @@ async function openRecord() {
   return screen.findByRole("region", { name: copy.terms.stageHistory.title });
 }
 
+async function renderSection(entries = 2) {
+  const router = createRouter({ routeTree: createRootRoute({ component: () => <StageHistorySection applicationId={backend.id} /> }), history: createMemoryHistory() });
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+  const region = await screen.findByRole("region", { name: copy.terms.stageHistory.title });
+  await waitFor(() => expect(rows(region)).toHaveLength(entries));
+  return region;
+}
+
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const editPrefix = copy.records.stageHistory.editEntry("", "", "").split(",")[0] as string;
 const editRow = new RegExp(`^${escapeRegExp(editPrefix)}`);
@@ -66,7 +88,7 @@ test("sits in the page as a card under the note, not in the side panel", async (
 });
 
 test("lists each entry newest first with its Stage and day, how long it lasted at the row's end", async () => {
-  const region = await openRecord();
+  const region = await renderSection();
 
   await waitFor(() => expect(rows(region).map((row) => row.getAttribute("aria-label"))).toEqual([expect.stringMatching(editEntryOf("Applied")), expect.stringMatching(editEntryOf("Wishlist"))]));
   const [newest, older] = rows(region) as [HTMLElement, HTMLElement];
@@ -77,8 +99,7 @@ test("lists each entry newest first with its Stage and day, how long it lasted a
 });
 
 test("adds a backdated entry", async () => {
-  const region = await openRecord();
-  await waitFor(() => expect(rows(region)).toHaveLength(2));
+  const region = await renderSection();
 
   fireEvent.click(within(region).getByRole("button", { name: copy.records.stageHistory.add }));
   const sheet = await screen.findByRole("dialog");
@@ -93,12 +114,17 @@ test("adds a backdated entry", async () => {
   expect(rows(region)[1]?.getAttribute("aria-label")).toMatch(editEntryOf("Interviewing"));
 });
 
-test("refuses a future date at the field without sending it", async () => {
-  const region = await openRecord();
-  await waitFor(() => expect(rows(region)).toHaveLength(2));
+test("the add form refuses a missing Stage under its row and a future date at its field, sending nothing", async () => {
+  const region = await renderSection();
 
   fireEvent.click(within(region).getByRole("button", { name: copy.records.stageHistory.add }));
   const sheet = await screen.findByRole("dialog");
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.common.add }));
+
+  const error = await within(sheet).findByRole("alert");
+  expect(error.closest("[data-setting-control]")).toBeNull();
+  expect(error.closest("[data-setting-row]")).not.toBeNull();
+
   fireEvent.click(within(sheet).getByRole("combobox", { name: copy.terms.stage.title.one }));
   fireEvent.click(await screen.findByRole("option", { name: "Interviewing" }));
   fireEvent.change(within(sheet).getByLabelText(copy.records.stageHistory.date), { target: { value: "2099-01-01T09:30" } });
@@ -110,8 +136,7 @@ test("refuses a future date at the field without sending it", async () => {
 });
 
 test("shows the api's refusal at the field when it comes back", async () => {
-  const region = await openRecord();
-  await waitFor(() => expect(rows(region)).toHaveLength(2));
+  const region = await renderSection();
   const real = api.fetch.getMockImplementation() as typeof fetch;
   api.fetch.mockImplementation(async (url, init) =>
     init?.method === "POST"
@@ -129,36 +154,25 @@ test("shows the api's refusal at the field when it comes back", async () => {
   expect(screen.getByRole("dialog")).toBeDefined();
 });
 
-test("an entry's Stage saves on its own and moves the record's Stage when it is the newest", async () => {
-  const region = await openRecord();
-  await waitFor(() => expect(rows(region)).toHaveLength(2));
+test("deletes an entry with Undo, then focus goes to the next row, or to Add when none follows", async () => {
+  setup([entry(42, interviewing.id, "2026-11-08T10:00:00.000Z"), ...twoSteps()]);
+  const region = await renderSection(3);
 
   fireEvent.click(rows(region)[0] as HTMLElement);
-  const sheet = await screen.findByRole("dialog");
-  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.terms.stage.title.one }));
-  fireEvent.click(await screen.findByRole("option", { name: "Interviewing" }));
-
-  await waitFor(() => expect(api.writes.find((write) => write.method === "PATCH")?.body).toEqual({ stageId: interviewing.id }));
-  const header = screen.getAllByRole("combobox", { name: copy.terms.stage.title.one, hidden: true }).find((box) => !sheet.contains(box)) as HTMLElement;
-  await waitFor(() => expect(header.textContent).toBe("Interviewing"));
-});
-
-test("deletes an entry, with Undo", async () => {
-  const region = await openRecord();
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: copy.common.delete }));
   await waitFor(() => expect(rows(region)).toHaveLength(2));
+  expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
+  await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toMatch(editEntryOf("Applied")));
 
   fireEvent.click(rows(region)[1] as HTMLElement);
-  const sheet = await screen.findByRole("dialog");
-  fireEvent.click(within(sheet).getByRole("button", { name: copy.common.delete }));
-
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: copy.common.delete }));
   await waitFor(() => expect(rows(region)).toHaveLength(1));
-  expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
+  await waitFor(() => expect(document.activeElement).toBe(within(region).getByRole("button", { name: copy.records.stageHistory.add })));
 });
 
 test("the only entry can't be deleted; its Delete stays focusable with the note that says why", async () => {
   setup([entry(40, applied.id, "2026-11-01T10:00:00.000Z")]);
-  const region = await openRecord();
-  await waitFor(() => expect(rows(region)).toHaveLength(1));
+  const region = await renderSection(1);
 
   fireEvent.click(rows(region)[0] as HTMLElement);
   const sheet = await screen.findByRole("dialog");
@@ -171,25 +185,8 @@ test("the only entry can't be deleted; its Delete stays focusable with the note 
   expect(api.writes.some((write) => write.method === "DELETE")).toBe(false);
 });
 
-test("after a delete, focus goes to the next row, or to Add when none follows", async () => {
-  setup([entry(42, interviewing.id, "2026-11-08T10:00:00.000Z"), ...twoSteps()]);
-  const region = await openRecord();
-  await waitFor(() => expect(rows(region)).toHaveLength(3));
-
-  fireEvent.click(rows(region)[0] as HTMLElement);
-  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: copy.common.delete }));
-  await waitFor(() => expect(rows(region)).toHaveLength(2));
-  await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toMatch(editEntryOf("Applied")));
-
-  fireEvent.click(rows(region)[1] as HTMLElement);
-  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: copy.common.delete }));
-  await waitFor(() => expect(rows(region)).toHaveLength(1));
-  await waitFor(() => expect(document.activeElement).toBe(within(region).getByRole("button", { name: copy.records.stageHistory.add })));
-});
-
 test("adding and editing share one form: boxed controls, a Stage picker that only picks", async () => {
-  const region = await openRecord();
-  await waitFor(() => expect(rows(region)).toHaveLength(2));
+  const region = await renderSection();
 
   fireEvent.click(within(region).getByRole("button", { name: copy.records.stageHistory.add }));
   const adding = await screen.findByRole("dialog");
@@ -208,20 +205,7 @@ test("adding and editing share one form: boxed controls, a Stage picker that onl
   expect(screen.queryByRole("option", { name: copy.optionLists.picker.editList })).toBeNull();
 });
 
-test("a required Stage's error sits under its row, not beside the control", async () => {
-  const region = await openRecord();
-  await waitFor(() => expect(rows(region)).toHaveLength(2));
-
-  fireEvent.click(within(region).getByRole("button", { name: copy.records.stageHistory.add }));
-  const sheet = await screen.findByRole("dialog");
-  fireEvent.click(within(sheet).getByRole("button", { name: copy.common.add }));
-
-  const error = await within(sheet).findByRole("alert");
-  expect(error.closest("[data-setting-control]")).toBeNull();
-  expect(error.closest("[data-setting-row]")).not.toBeNull();
-});
-
-test("an edit that moves the Application's Stage says so; one that does not shows no toast", async () => {
+test("an edit of an older entry's Stage saves with no toast; one of the newest moves the record's Stage and says so", async () => {
   const region = await openRecord();
   await waitFor(() => expect(rows(region)).toHaveLength(2));
 
@@ -240,7 +224,10 @@ test("an edit that moves the Application's Stage says so; one that does not show
   expect(within(sheet).getByText(copy.records.stageHistory.currentStage)).toBeDefined();
   fireEvent.click(within(sheet).getByRole("combobox", { name: copy.terms.stage.title.one }));
   fireEvent.click(await screen.findByRole("option", { name: "Wishlist" }));
+  await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH").at(-1)?.body).toEqual({ stageId: wishlist.id }));
   await waitFor(() => expect(document.querySelector("[data-sonner-toast]")).not.toBeNull());
+  const header = screen.getAllByRole("combobox", { name: copy.terms.stage.title.one, hidden: true }).find((box) => !sheet.contains(box)) as HTMLElement;
+  await waitFor(() => expect(header.textContent).toBe("Wishlist"));
 });
 
 test("a Stage change on the record shows in the history without a reload", async () => {
@@ -255,8 +242,7 @@ test("a Stage change on the record shows in the history without a reload", async
 });
 
 test("editing an entry's date moves it to its place in the list", async () => {
-  const region = await openRecord();
-  await waitFor(() => expect(rows(region)).toHaveLength(2));
+  const region = await renderSection();
 
   fireEvent.click(rows(region)[1] as HTMLElement);
   const sheet = await screen.findByRole("dialog");

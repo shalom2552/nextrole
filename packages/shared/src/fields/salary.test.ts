@@ -41,7 +41,6 @@ test("a period is told apart from anything else", () => {
 });
 
 test("the period is one of the fixed salary periods", () => {
-  expect(salaryPeriods.values.map((entry) => entry.value)).toEqual(["year", "month"]);
   expect(parseSalary("Salary", { amount: 1, period: "week" })).toEqual({ ok: false, message: copy.fields.salary.period("Salary", list(salaryPeriods.values.map((entry) => copy.optionLists.fixed.salaryPeriods.sentence[entry.value]), "or")) });
 });
 

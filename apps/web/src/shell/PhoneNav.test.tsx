@@ -35,12 +35,13 @@ async function tabBar() {
   return screen.findByRole("navigation", { name: copy.app.nav.main });
 }
 
-test("below md a tab bar holds the phone tabs, then More, and the page bar has no sidebar trigger", async () => {
+test("below md a tab bar holds the phone tabs, then More, and there is no sidebar or sidebar trigger", async () => {
   renderApp();
 
   const bar = await tabBar();
   const names = [...within(bar).getAllByRole("link"), within(bar).getByRole("button")].map((item) => item.textContent);
   expect(names).toEqual([copy.app.nav.dashboard, copy.app.nav.calendar, copy.app.nav.pipeline, copy.app.nav.more]);
+  expect(document.querySelector('[data-slot="sidebar"]')).toBeNull();
   expect(screen.queryByRole("button", { name: copy.app.nav.hideSidebar })).toBeNull();
   expect(screen.queryByRole("button", { name: copy.app.nav.showSidebar })).toBeNull();
 });
@@ -77,12 +78,4 @@ test("More opens a sheet with every other entry, and an entry there opens its pa
   const more = screen.getByRole("button", { name: copy.app.nav.more, hidden: true });
   expect(more.getAttribute("aria-current")).toBe("page");
   expect(more.getAttribute("aria-expanded")).toBe("false");
-});
-
-test("from md there is no tab bar", async () => {
-  window.innerWidth = desktopWidth;
-  renderApp();
-
-  await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard });
-  expect(screen.queryByRole("navigation", { name: copy.app.nav.main })).toBeNull();
 });

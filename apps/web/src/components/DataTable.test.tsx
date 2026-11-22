@@ -34,6 +34,7 @@ const desktopWidth = window.innerWidth;
 
 afterEach(() => {
   onRetry.mockClear();
+  vi.restoreAllMocks();
   window.innerWidth = desktopWidth;
 });
 
@@ -79,10 +80,12 @@ function renderTable(props: Partial<DataTableProps<Person>> = {}, { selectable =
   return Object.assign(router, { container });
 }
 
-test("a row per record, a column per column, the primary cell links to the record", async () => {
+test("a row per record, a column per column, the primary cell links to the record, and no group header", async () => {
   renderTable();
 
   const rows = await screen.findAllByRole("row");
+  expect(rows).toHaveLength(3);
+  expect(screen.queryByRole("rowheader")).toBeNull();
   expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
     "Name",
     "City",
@@ -118,7 +121,6 @@ test("a table a little wider than its box fits by narrowing every column a littl
   renderTable();
   await waitFor(() => expect(screen.getAllByRole("table")).toHaveLength(2));
   expect((screen.getAllByRole("table")[1] as HTMLElement).style.minWidth).toBe("500px");
-  room.mockRestore();
 });
 
 test("a cut value shows in full on hover; one that fits gets no tooltip", async () => {
@@ -134,11 +136,13 @@ test("a cut value shows in full on hover; one that fits gets no tooltip", async 
   expect(box.title).toBe("New York");
 });
 
-test("loading on a desktop keeps the column headers over placeholder rows", async () => {
+test("loading on a desktop keeps the column headers over placeholder rows, with no rows and no empty message", async () => {
   renderTable({ groups: { data: undefined, error: null, isFetching: true, refetch: onRetry } });
 
   expect(await screen.findByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
   expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Name", "City", "Role", "Team"]);
+  expect(screen.queryByRole("cell", { name: "Ada" })).toBeNull();
+  expect(screen.queryByText("No people yet")).toBeNull();
 });
 
 test("the title column's header and cells are pinned, in groups too; no other cell is", async () => {
@@ -186,7 +190,6 @@ test("Ctrl+click or a middle click on a row opens it in a new tab", async () => 
     ["/people/p1", "_blank", "noopener"],
   ]);
   expect(router.state.location.pathname).toBe("/");
-  open.mockRestore();
 });
 
 test("a button inside a row keeps its own click", async () => {
@@ -226,13 +229,6 @@ test("below md a click anywhere on a row opens it", async () => {
   await waitFor(() => expect(router.state.location.pathname).toBe("/people/p2"));
 });
 
-test("loading shows a placeholder and no rows", async () => {
-  renderTable({ groups: { data: undefined, error: null, isFetching: true, refetch: onRetry } });
-
-  expect(await screen.findByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
-  expect(screen.queryByText("No people yet")).toBeNull();
-});
-
 test("an error names what failed, keeps the server text as detail and retries", async () => {
   renderTable({ groups: { data: undefined, error: new ApiError("The server is down.", 503), isFetching: false, refetch: onRetry } });
 
@@ -259,16 +255,10 @@ test("on a wide screen each group is a body headed by its label and count, in th
     ["No team2", "AdaLondonEngineerCore", "GraceNew YorkAdmiralNavy"],
   ]);
   const headers = screen.getAllByRole("rowheader");
+  expect(headers).toEqual([screen.getByRole("rowheader", { name: "Navy 1" }), screen.getByRole("rowheader", { name: "No team 2" })]);
   expect(headers.map((header) => header.getAttribute("scope"))).toEqual(["rowgroup", "rowgroup"]);
   expect(headers.map((header) => header.getAttribute("colspan"))).toEqual(["4", "4"]);
   expect(screen.queryByText("Army")).toBeNull();
-});
-
-test("a group's header is read with its count", async () => {
-  renderTable({ groups: loaded(teams) });
-
-  expect(await screen.findByRole("rowheader", { name: "Navy 1" })).toBeDefined();
-  expect(screen.getByRole("rowheader", { name: "No team 2" })).toBeDefined();
 });
 
 test("a group's header row does not open a record", async () => {
@@ -311,14 +301,6 @@ test.each([
   expect(dots).toHaveLength(1);
   expect(dots[0]?.style.getPropertyValue("--option-color")).toBe("#3b82f6");
   expect(dots[0]?.getAttribute("aria-hidden")).toBe("true");
-});
-
-test("an ungrouped list draws no group header on a wide screen", async () => {
-  const { container } = renderTable();
-
-  await screen.findByRole("table");
-  expect(screen.queryByRole("rowheader")).toBeNull();
-  expect(container.querySelectorAll("tbody tr")).toHaveLength(2);
 });
 
 test("an ungrouped list draws no band below md", async () => {
@@ -620,13 +602,12 @@ test("below md a long list draws only the rows near the screen, each saying its 
 
 test("below md a list that starts down the page leaves no gap above its first row", async () => {
   window.innerWidth = 400;
-  const placed = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 200 } as DOMRect);
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 200 } as DOMRect);
   renderCrowd();
 
   const first = (await screen.findAllByRole("listitem"))[0];
   expect(first?.previousElementSibling).toBeNull();
   expect(first?.parentElement?.previousElementSibling).toBeNull();
-  placed.mockRestore();
 });
 
 test("Select all picks rows that are not drawn; the focused row stays drawn while scrolled away", async () => {

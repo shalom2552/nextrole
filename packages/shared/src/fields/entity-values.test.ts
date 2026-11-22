@@ -110,10 +110,8 @@ test("an update holds only the fields it names", () => {
   expect(parseEntityValues(people, { phone: "050-1234567" }, "update")).toEqual({ ok: true, value: { phone: "050-1234567" } });
 });
 
-const note = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
-
 test("notes as long as the cap allows save", () => {
-  expect(parseEntityValues(people, { name: "Noa", notes: note("x".repeat(fieldTextLimits.richText)) }, "create").ok).toBe(true);
+  expect(parseEntityValues(people, { name: "Noa", notes: paragraph("x".repeat(fieldTextLimits.richText)) }, "create").ok).toBe(true);
 });
 
 test.each([
@@ -131,7 +129,7 @@ test.each([
   ["colors", red, copy.fields.value.optionList("Colors")],
   ["notes", { type: "nope" }, copy.server.richTextError("Notes")],
   ["name", "x".repeat(501), tooLong("Name", 500)],
-  ["notes", note("x".repeat(fieldTextLimits.richText + 1)), tooLong("Notes", fieldTextLimits.richText)],
+  ["notes", paragraph("x".repeat(fieldTextLimits.richText + 1)), tooLong("Notes", fieldTextLimits.richText)],
   ["name", 5, copy.fields.value.mustBeText("Name")],
 ])("%s rejects %j", (key, value, message) => {
   expect(parseEntityValues(people, { name: "Noa", [key]: value }, "create")).toMatchObject({

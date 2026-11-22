@@ -2,16 +2,12 @@ import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { fitCount, OverflowList } from "./OverflowList";
 
-test("every item shows when they all fit", () => {
-  expect(fitCount({ available: 100, widths: [30, 30, 30], moreWidth: 20, gap: 4 })).toBe(3);
-});
-
-test("items that do not fit leave room for the more marker", () => {
-  expect(fitCount({ available: 100, widths: [30, 30, 30, 30], moreWidth: 20, gap: 4 })).toBe(2);
-});
-
-test("the first item always shows, truncated, even when nothing fits", () => {
-  expect(fitCount({ available: 10, widths: [80, 30], moreWidth: 20, gap: 4 })).toBe(1);
+test.each([
+  ["every item shows when they all fit", 100, [30, 30, 30], 3],
+  ["items that do not fit leave room for the more marker", 100, [30, 30, 30, 30], 2],
+  ["the first item always shows, truncated, even when nothing fits", 10, [80, 30], 1],
+])("%s", (_case, available, widths, count) => {
+  expect(fitCount({ available, widths, moreWidth: 20, gap: 4 })).toBe(count);
 });
 
 test("before layout is known every item shows", () => {

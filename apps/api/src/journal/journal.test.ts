@@ -46,7 +46,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await pool.end();
-  await testDatabase.drop();
 });
 
 beforeEach(async () => {

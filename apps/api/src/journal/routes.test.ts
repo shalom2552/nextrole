@@ -1,12 +1,9 @@
-import { copy } from "@nextrole/shared";
+import { copy, settingDefinitions } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
-const otherDefaults = {
-  reduceMotion: "system",
-  stageGraceMinutes: 5,
-};
+const defaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default]));
 
 let testApp: TestApp;
 
@@ -31,7 +28,7 @@ test("a settings change is journaled and undone from its change id", async () =>
 
   expect(written.statusCode).toBe(200);
   expect(written.json()).toEqual({
-    data: { ...otherDefaults, accentColor: "blue" },
+    data: { ...defaults, accentColor: "blue" },
     change: { id: expect.any(String), label: copy.changes.changedWhole(copy.app.settings.accentColor.label, "changed") },
   });
 
@@ -39,7 +36,7 @@ test("a settings change is journaled and undone from its change id", async () =>
 
   expect(undone.statusCode).toBe(200);
   expect(undone.json()).toEqual({ undone: written.json().change });
-  expect(await getSettings()).toEqual({ ...otherDefaults, accentColor: "white" });
+  expect(await getSettings()).toEqual(defaults);
 });
 
 test("undo latest steps back through changes, then reports nothing to undo", async () => {
@@ -49,9 +46,9 @@ test("undo latest steps back through changes, then reports nothing to undo", asy
   const undo = () => testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest" });
 
   expect((await undo()).statusCode).toBe(200);
-  expect(await getSettings()).toEqual({ ...otherDefaults, accentColor: "purple" });
+  expect(await getSettings()).toEqual({ ...defaults, accentColor: "purple" });
   expect((await undo()).statusCode).toBe(200);
-  expect(await getSettings()).toEqual({ ...otherDefaults, accentColor: "white" });
+  expect(await getSettings()).toEqual(defaults);
 
   const none = await undo();
   expect(none.statusCode).toBe(404);
@@ -68,7 +65,7 @@ test("redo latest brings an undone change back, then reports nothing to redo", a
   const redone = await redo();
   expect(redone.statusCode).toBe(200);
   expect(redone.json()).toEqual({ redone: written.json().change });
-  expect(await getSettings()).toEqual({ ...otherDefaults, accentColor: "green" });
+  expect(await getSettings()).toEqual({ ...defaults, accentColor: "green" });
 
   const none = await redo();
   expect(none.statusCode).toBe(404);
@@ -80,7 +77,7 @@ test("redo latest brings an undone change back, then reports nothing to redo", a
 test("a patch that changes nothing has no change to undo", async () => {
   const written = await patchSettings({});
 
-  expect(written.json()).toEqual({ data: { ...otherDefaults, accentColor: "white" }, change: null });
+  expect(written.json()).toEqual({ data: defaults, change: null });
 });
 
 test("undoing a change twice is refused", async () => {

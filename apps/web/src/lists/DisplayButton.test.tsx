@@ -1,60 +1,16 @@
-import { copy, defaultListState, type ListState, listFieldsOf, organizationType, resolveEntityType } from "@nextrole/shared";
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useState } from "react";
-import { afterEach, expect, test, vi } from "vitest";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { copy } from "@nextrole/shared";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test } from "vitest";
 import { follows, tabStops } from "../components/picker/PickerSurface";
-import { DisplayButton } from "./DisplayButton";
-import type { ListChange } from "./use-list-state";
+import { nextControl, renderDisplay } from "./filter-fixtures";
 
-const fields = listFieldsOf(resolveEntityType(organizationType, []));
 const displayTitle = copy.lists.display.title;
 const label = { name: copy.records.fields.name, kind: copy.terms.kind.title.one, location: copy.terms.location.title.one };
-const state = defaultListState(organizationType);
 const desktopWidth = window.innerWidth;
 
 afterEach(() => {
   window.innerWidth = desktopWidth;
 });
-
-function renderIn(component: () => React.ReactElement) {
-  const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
-  render(
-    <TooltipProvider>
-      <RouterProvider router={router} />
-    </TooltipProvider>,
-  );
-}
-
-const props = { fields, state, onChange: vi.fn(), context: { options: () => [] } };
-
-interface HarnessProps {
-  start: ListState;
-  touch: boolean;
-  disabled: boolean;
-  onState: (state: ListState) => void;
-}
-
-function Harness({ start, touch, disabled, onState }: HarnessProps) {
-  const [current, setCurrent] = useState(start);
-  onState(current);
-  const onChange = (change: ListChange) => setCurrent((was) => ({ ...was, ...(typeof change === "function" ? change(was) : change) }));
-  return (
-    <>
-      <DisplayButton {...props} state={current} onChange={onChange} touch={touch} disabled={disabled} />
-      <button type="button">After</button>
-    </>
-  );
-}
-
-function renderDisplay({ width = desktopWidth, initial = {}, disabled = false }: { width?: number; initial?: Partial<ListState>; disabled?: boolean } = {}) {
-  window.innerWidth = width;
-  let latest: ListState = { ...state, ...initial };
-  const start = latest;
-  renderIn(() => <Harness start={start} touch={width < 768} disabled={disabled} onState={(current) => (latest = current)} />);
-  return { state: () => latest };
-}
 
 async function finishClosing() {
   await waitFor(() => expect(document.querySelector("[role=dialog][data-state=closed]")).not.toBeNull());
@@ -174,7 +130,7 @@ test("on a desktop Tab walks the Display popover from the top and on out of it, 
 
   pressTab();
   await waitFor(() => expect(screen.queryByRole("dialog", { name: displayTitle })).toBeNull());
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "After" })));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: nextControl })));
 
   fireEvent.click(button);
   const reopened = await screen.findByRole("dialog", { name: displayTitle });
@@ -196,7 +152,7 @@ test("in a kanban the panel has no columns, and hidden columns raise no cue", as
 });
 
 test("on a fixed view the panel has no Group box, and its group raises no cue", async () => {
-  renderIn(() => <DisplayButton {...props} state={{ ...state, viewType: "kanban", group: "location" }} fixed touch={false} disabled={false} />);
+  renderDisplay({ initial: { viewType: "kanban", group: "location" }, fixed: true });
   const button = await screen.findByRole("button", { name: displayTitle });
   expect(button.querySelector("[data-slot=display-cue]")).toBeNull();
   fireEvent.click(button);

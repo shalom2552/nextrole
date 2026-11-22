@@ -51,7 +51,7 @@ function open(search = "") {
   render(<App />);
 }
 
-test("the heading shows at once, and the board has the Stages in order with no view tabs or switch", async () => {
+test("the heading shows at once, the board has the Stages in order with no view tabs or switch, and a card opens its record", async () => {
   open();
 
   expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.pipeline })).toBeDefined();
@@ -63,6 +63,9 @@ test("the heading shows at once, and the board has the Stages in order with no v
   expect(screen.queryByRole("tablist")).toBeNull();
   expect(screen.queryByRole("radio", { name: copy.lists.viewType.table })).toBeNull();
   expect(screen.queryByRole("radio", { name: copy.lists.viewType.kanban })).toBeNull();
+
+  fireEvent.click(screen.getByRole("link", { name: /^Acme/ }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
 });
 
 test("a changed filter saves into the Pipeline view", async () => {
@@ -74,12 +77,4 @@ test("a changed filter saves into the Pipeline view", async () => {
   await waitFor(() =>
     expect(views.fetch.mock.calls.some(([url, init]) => url === `/api/views/${pipelineView.id}` && init?.method === "PATCH")).toBe(true),
   );
-});
-
-test("a card opens its record", async () => {
-  open();
-
-  fireEvent.click(await screen.findByRole("link", { name: /^Acme/ }));
-
-  expect(await screen.findByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
 });

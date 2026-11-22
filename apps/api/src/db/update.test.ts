@@ -22,7 +22,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await pool.end();
-  await testDatabase.drop();
 });
 
 const addNote = async () => ((await db.insert(notes).values({ body: "draft" }).returning()) as [typeof notes.$inferSelect])[0];

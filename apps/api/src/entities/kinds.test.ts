@@ -38,7 +38,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await pool.end();
-  await testDatabase.drop();
 });
 
 const write = (values: Row): Row => Object.assign({}, ...eventType.fields.map((field) => kindPart(field).write(field, values[field.key])));

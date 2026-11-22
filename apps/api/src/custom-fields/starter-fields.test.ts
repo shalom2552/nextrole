@@ -11,32 +11,22 @@ import {
   type UserOptionList,
 } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
-import { afterEach, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { withoutJournal } from "../journal/journal.js";
 import { palette } from "../option-lists/palette.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 import { installStarterFields } from "./starter-fields.js";
 
-let testApp: TestApp | undefined;
-
-afterEach(async () => {
-  await testApp?.close();
-  testApp = undefined;
-});
-
-async function freshApp() {
-  testApp = await createTestApp();
-  return testApp;
-}
+let testApp: TestApp;
 
 async function request<T>(method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, payload?: object): Promise<T> {
-  const response = await (testApp as TestApp).app.inject({ method, url, payload });
+  const response = await testApp.app.inject({ method, url, payload });
   expect(response.statusCode, response.body).toBe(200);
   return response.json();
 }
 
-const install = () => installStarterFields((testApp as TestApp).database.db);
-const unjournaled = (statement: ReturnType<typeof sql>) => withoutJournal((testApp as TestApp).database.db, (tx) => tx.execute(statement));
+const install = () => installStarterFields(testApp.database.db);
+const unjournaled = (statement: ReturnType<typeof sql>) => withoutJournal(testApp.database.db, (tx) => tx.execute(statement));
 async function uninstall(type: EntitySlug, key?: string) {
   const which = key === undefined ? sql`` : sql` AND key = ${key}`;
   await unjournaled(sql`DELETE FROM installed_starter_fields WHERE entity_type = ${type}${which}`);
@@ -58,160 +48,175 @@ async function asDeclared(field: CustomFieldDefinition) {
   return { ...rest, list: { new: title, options } };
 }
 
-test.each(["organizations", "contacts", "applications"] as const)("a fresh install has the %s starter fields as declared, in order", async (type) => {
-  await freshApp();
+describe("a fresh install", () => {
+  beforeAll(async () => {
+    testApp = await createTestApp();
+  });
 
-  const installed = await Promise.all((await fields(type)).map(asDeclared));
+  afterAll(async () => {
+    await testApp.close();
+  });
 
-  expect(installed).toEqual(starterFields[type].map(({ key: _key, ...draft }) => draft));
+  test.each(["organizations", "contacts", "applications"] as const)("a fresh install has the %s starter fields as declared, in order", async (type) => {
+
+    const installed = await Promise.all((await fields(type)).map(asDeclared));
+
+    expect(installed).toEqual(starterFields[type].map(({ key: _key, ...draft }) => draft));
+  });
+
+  test("a fresh database has each built-in list's starter options in order, each with its color", async () => {
+    const colors = await request<Option[]>("GET", "/api/option-lists/palette");
+    const colorName = new Map(colors.map((color) => [color.id, color.name]));
+
+    expect(colors.map(({ name, color }) => ({ name, hex: color }))).toEqual(starterOptions.palette);
+    for (const { slug } of optionLists) {
+      if (slug === "palette") continue;
+      const declared: readonly StarterOption[] = starterOptions[slug];
+      const options = await request<Option[]>("GET", `/api/option-lists/${slug}`);
+      expect(
+        options.map(({ name, color, extras }) => ({ name, color: colorName.get(color), extras })),
+        slug,
+      ).toEqual(declared.map(({ name, color, extras }) => ({ name, color, extras: extras ?? {} })));
+    }
+  });
+
+  test("starter fields that pick a list made with them start with its options", async () => {
+
+    for (const field of starterFields.organizations) {
+      if (field.kind !== "list" || !isNewList(field.list)) continue;
+      const made = (await fields("organizations")).find((one) => one.label === field.label);
+      const options = await request<Option[]>("GET", `/api/option-lists/${made?.kind === "list" ? made.list : ""}`);
+      expect(options.map((option) => option.name)).toEqual(field.list.options);
+      expect(new Set(options.map((option) => option.color)).size).toBeGreaterThan(1);
+    }
+  });
+
+  test("the install record is not journaled, so no undo can bring back a deleted starter field", async () => {
+    const { database } = testApp;
+
+    const { rows } = await database.db.execute(
+      sql`SELECT count(*)::int AS triggers FROM pg_trigger WHERE tgrelid = 'installed_starter_fields'::regclass AND NOT tgisinternal`,
+    );
+
+    expect(rows[0]).toEqual({ triggers: 0 });
+  });
 });
 
-test("a fresh database has each built-in list's starter options in order, each with its color", async () => {
-  await freshApp();
-  const colors = await request<Option[]>("GET", "/api/option-lists/palette");
-  const colorName = new Map(colors.map((color) => [color.id, color.name]));
+describe("on a database the user has used", () => {
+  beforeEach(async () => {
+    testApp = await createTestApp();
+  });
 
-  expect(colors.map(({ name, color }) => ({ name, hex: color }))).toEqual(starterOptions.palette);
-  for (const { slug } of optionLists) {
-    if (slug === "palette") continue;
-    const declared: readonly StarterOption[] = starterOptions[slug];
-    const options = await request<Option[]>("GET", `/api/option-lists/${slug}`);
-    expect(
-      options.map(({ name, color, extras }) => ({ name, color: colorName.get(color), extras })),
-      slug,
-    ).toEqual(declared.map(({ name, color, extras }) => ({ name, color, extras: extras ?? {} })));
-  }
-});
+  afterEach(async () => {
+    await testApp.close();
+  });
 
-test("a starter option the user deleted, or a list they emptied, stays that way after a restart", async () => {
-  const { database } = await freshApp();
-  const roles = await request<Option[]>("GET", "/api/option-lists/roles");
-  const stages = await request<Option[]>("GET", "/api/option-lists/stages");
-  const kept = stages.slice(0, -1);
-  await request("PUT", "/api/option-lists/roles", { options: [], deleted: roles.map((role) => role.id), replacements: {} });
-  await request("PUT", "/api/option-lists/stages", { options: kept, deleted: [stages.at(-1)?.id], replacements: {} });
+  test("a starter option the user deleted, or a list they emptied, stays that way after a restart", async () => {
+    const { database } = testApp;
+    const roles = await request<Option[]>("GET", "/api/option-lists/roles");
+    const stages = await request<Option[]>("GET", "/api/option-lists/stages");
+    const kept = stages.slice(0, -1);
+    await request("PUT", "/api/option-lists/roles", { options: [], deleted: roles.map((role) => role.id), replacements: {} });
+    await request("PUT", "/api/option-lists/stages", { options: kept, deleted: [stages.at(-1)?.id], replacements: {} });
 
-  await database.migrate();
+    await database.migrate();
 
-  expect(await request<Option[]>("GET", "/api/option-lists/roles")).toEqual([]);
-  expect((await request<Option[]>("GET", "/api/option-lists/stages")).map((stage) => stage.name)).toEqual(kept.map((stage) => stage.name));
-});
+    expect(await request<Option[]>("GET", "/api/option-lists/roles")).toEqual([]);
+    expect((await request<Option[]>("GET", "/api/option-lists/stages")).map((stage) => stage.name)).toEqual(kept.map((stage) => stage.name));
+  });
 
-test("starter fields install once: a second start adds nothing", async () => {
-  const { database } = await freshApp();
-  const before = await request<UserOptionList[]>("GET", "/api/option-lists");
+  test("starter fields install once: a second start adds nothing", async () => {
+    const { database } = testApp;
+    const before = await request<UserOptionList[]>("GET", "/api/option-lists");
 
-  await database.migrate();
+    await database.migrate();
 
-  expect(await labels("organizations")).toEqual(declaredLabels("organizations"));
-  expect(await labels("contacts")).toEqual(declaredLabels("contacts"));
-  expect(await request<UserOptionList[]>("GET", "/api/option-lists")).toEqual(before);
-});
+    expect(await labels("organizations")).toEqual(declaredLabels("organizations"));
+    expect(await labels("contacts")).toEqual(declaredLabels("contacts"));
+    expect(await request<UserOptionList[]>("GET", "/api/option-lists")).toEqual(before);
+  });
 
-test("a deleted or renamed starter field stays as the user left it after a restart and after migrations", async () => {
-  const { database } = await freshApp();
-  const [industry, size] = await fields("organizations");
-  const lists = await request<UserOptionList[]>("GET", "/api/option-lists");
-  const industries = lists.find((list) => list.title === copy.starter.lists.industries.title)?.id as string;
-  await request("DELETE", `/api/custom-fields/${industry?.id}`);
-  await request("DELETE", `/api/option-lists/${industries}`);
-  await request("PATCH", `/api/custom-fields/${size?.id}`, { label: "Headcount", kind: "text" });
+  test("a deleted or renamed starter field stays as the user left it after a restart and after migrations", async () => {
+    const { database } = testApp;
+    const [industry, size] = await fields("organizations");
+    const lists = await request<UserOptionList[]>("GET", "/api/option-lists");
+    const industries = lists.find((list) => list.title === copy.starter.lists.industries.title)?.id as string;
+    await request("DELETE", `/api/custom-fields/${industry?.id}`);
+    await request("DELETE", `/api/option-lists/${industries}`);
+    await request("PATCH", `/api/custom-fields/${size?.id}`, { label: "Headcount", kind: "text" });
 
-  await install();
-  await database.migrate();
-  await install();
+    await install();
+    await database.migrate();
+    await install();
 
-  expect(await labels("organizations")).toEqual(["Headcount", ...declaredLabels("organizations").slice(2)]);
-  expect((await request<UserOptionList[]>("GET", "/api/option-lists")).map((list) => list.title)).not.toContain(copy.starter.lists.industries.title);
-});
+    expect(await labels("organizations")).toEqual(["Headcount", ...declaredLabels("organizations").slice(2)]);
+    expect((await request<UserOptionList[]>("GET", "/api/option-lists")).map((list) => list.title)).not.toContain(copy.starter.lists.industries.title);
+  });
 
-test("a starter field the database already has by name, in any case, is not added again; its list title is reused", async () => {
-  await freshApp();
-  await uninstall("organizations");
-  const list = await request<{ data: UserOptionList }>("POST", "/api/option-lists", { title: "company Sizes" });
-  await request("POST", "/api/custom-fields", { entityType: "organizations", label: "industry", kind: "text" });
+  test("a starter field the database already has by name, in any case, is not added again; its list title is reused", async () => {
+    await uninstall("organizations");
+    const list = await request<{ data: UserOptionList }>("POST", "/api/option-lists", { title: "company Sizes" });
+    await request("POST", "/api/custom-fields", { entityType: "organizations", label: "industry", kind: "text" });
 
-  await install();
+    await install();
 
-  expect(await labels("organizations")).toEqual(["industry", ...declaredLabels("organizations").slice(1)]);
-  const size = (await fields("organizations")).find((field) => field.label === copy.starter.fields.size);
-  expect(size?.kind === "list" && size.list).toBe(list.data.id);
-  expect((await request<UserOptionList[]>("GET", "/api/option-lists")).filter((one) => one.title.toLowerCase() === "industries")).toEqual([]);
+    expect(await labels("organizations")).toEqual(["industry", ...declaredLabels("organizations").slice(1)]);
+    const size = (await fields("organizations")).find((field) => field.label === copy.starter.fields.size);
+    expect(size?.kind === "list" && size.list).toBe(list.data.id);
+    expect((await request<UserOptionList[]>("GET", "/api/option-lists")).filter((one) => one.title.toLowerCase() === "industries")).toEqual([]);
 
-  const industry = (await fields("organizations"))[0];
-  await request("DELETE", `/api/custom-fields/${industry?.id}`);
-  await install();
-  expect(await labels("organizations")).not.toContain(copy.starter.fields.industry);
-});
+    const industry = (await fields("organizations"))[0];
+    await request("DELETE", `/api/custom-fields/${industry?.id}`);
+    await install();
+    expect(await labels("organizations")).not.toContain(copy.starter.fields.industry);
+  });
 
-test("starter fields that pick a list made with them start with its options", async () => {
-  await freshApp();
+  test("two starts at once both succeed and install each starter field once", async () => {
+    await uninstall("organizations");
+    await uninstall("contacts");
 
-  for (const field of starterFields.organizations) {
-    if (field.kind !== "list" || !isNewList(field.list)) continue;
-    const made = (await fields("organizations")).find((one) => one.label === field.label);
-    const options = await request<Option[]>("GET", `/api/option-lists/${made?.kind === "list" ? made.list : ""}`);
-    expect(options.map((option) => option.name)).toEqual(field.list.options);
-    expect(new Set(options.map((option) => option.color)).size).toBeGreaterThan(1);
-  }
-});
+    expect(await Promise.all([install(), install(), install()])).toEqual([null, null, null]);
 
-test("two starts at once both succeed and install each starter field once", async () => {
-  await freshApp();
-  await uninstall("organizations");
-  await uninstall("contacts");
+    expect(await labels("organizations")).toEqual(declaredLabels("organizations"));
+    expect(await labels("contacts")).toEqual(declaredLabels("contacts"));
+  });
 
-  expect(await Promise.all([install(), install(), install()])).toEqual([null, null, null]);
+  test("an empty Palette stops the install, not the start: nothing is installed, and the next start installs once it has a color", async () => {
+    const { database } = testApp;
+    await uninstall("organizations");
+    const colors = await database.db.select().from(palette);
+    await unjournaled(sql`TRUNCATE palette CASCADE`);
 
-  expect(await labels("organizations")).toEqual(declaredLabels("organizations"));
-  expect(await labels("contacts")).toEqual(declaredLabels("contacts"));
-});
+    const { starterFieldsRefused } = await database.migrate();
 
-test("an empty Palette stops the install, not the start: nothing is installed, and the next start installs once it has a color", async () => {
-  const { database } = await freshApp();
-  await uninstall("organizations");
-  const colors = await database.db.select().from(palette);
-  await unjournaled(sql`TRUNCATE palette CASCADE`);
+    expect(starterFieldsRefused?.message).toBe(copy.server.optionLists.paletteEmptyError);
+    expect(await labels("organizations")).toEqual([]);
 
-  const { starterFieldsRefused } = await database.migrate();
+    await withoutJournal(database.db, (tx) => tx.insert(palette).values(colors));
+    expect(await database.migrate()).toEqual({ starterFieldsRefused: null });
+    expect(await labels("organizations")).toEqual(declaredLabels("organizations"));
+  });
 
-  expect(starterFieldsRefused?.message).toBe(copy.server.optionLists.paletteEmptyError);
-  expect(await labels("organizations")).toEqual([]);
+  test("a starter field reordered by the user keeps its place after a restart", async () => {
+    const { database } = testApp;
+    const ids = (await fields("contacts")).map((field) => field.id).reverse();
+    await request("PUT", "/api/custom-fields/order", { entityType: "contacts", ids });
 
-  await withoutJournal(database.db, (tx) => tx.insert(palette).values(colors));
-  expect(await database.migrate()).toEqual({ starterFieldsRefused: null });
-  expect(await labels("organizations")).toEqual(declaredLabels("organizations"));
-});
+    await database.migrate();
 
-test("a starter field reordered by the user keeps its place after a restart", async () => {
-  const { database } = await freshApp();
-  const ids = (await fields("contacts")).map((field) => field.id).reverse();
-  await request("PUT", "/api/custom-fields/order", { entityType: "contacts", ids });
+    expect((await fields("contacts")).map((field) => field.id)).toEqual(ids);
+  });
 
-  await database.migrate();
+  test("a starter field declared after a database's first start installs once there, after the fields it has", async () => {
+    const { database } = testApp;
+    const careers = (await fields("organizations")).find((field) => field.label === copy.starter.fields.careers);
+    await request("DELETE", `/api/custom-fields/${careers?.id}`);
+    await uninstall("organizations", "careers");
 
-  expect((await fields("contacts")).map((field) => field.id)).toEqual(ids);
-});
+    await database.migrate();
+    await database.migrate();
 
-test("a starter field declared after a database's first start installs once there, after the fields it has", async () => {
-  const { database } = await freshApp();
-  const careers = (await fields("organizations")).find((field) => field.label === copy.starter.fields.careers);
-  await request("DELETE", `/api/custom-fields/${careers?.id}`);
-  await uninstall("organizations", "careers");
-
-  await database.migrate();
-  await database.migrate();
-
-  const others = declaredLabels("organizations").filter((label) => label !== copy.starter.fields.careers);
-  expect(await labels("organizations")).toEqual([...others, copy.starter.fields.careers]);
-});
-
-test("the install record is not journaled, so no undo can bring back a deleted starter field", async () => {
-  const { database } = await freshApp();
-
-  const { rows } = await database.db.execute(
-    sql`SELECT count(*)::int AS triggers FROM pg_trigger WHERE tgrelid = 'installed_starter_fields'::regclass AND NOT tgisinternal`,
-  );
-
-  expect(rows[0]).toEqual({ triggers: 0 });
+    const others = declaredLabels("organizations").filter((label) => label !== copy.starter.fields.careers);
+    expect(await labels("organizations")).toEqual([...others, copy.starter.fields.careers]);
+  });
 });

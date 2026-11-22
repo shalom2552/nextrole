@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
@@ -42,20 +42,23 @@ const show = async (field: CustomFieldListing, onSetting = vi.fn(async (_setting
 
 const number = (extra = {}) => testCustomField(1, { entityType: "organizations", label: "Excitement", kind: "number", min: null, max: null, ...extra });
 
-test("a number field's Min saves alone, and empty means none", async () => {
+test("a number field's Min saves alone, empty means none, and its box reads its description", async () => {
   const onSetting = await show(number());
 
   const min = screen.getByLabelText(copy.fields.settings.min);
+  const describedBy = min.getAttribute("aria-describedby") ?? "";
+  expect(describedBy.split(" ").map((id) => document.getElementById(id)?.textContent)).toContain(copy.fields.settingDescriptions.min);
   fireEvent.change(min, { target: { value: "1" } });
   fireEvent.blur(min);
   await waitFor(() => expect(onSetting).toHaveBeenCalledWith({ min: 1 }));
-});
+  cleanup();
 
-test("a number field's Min box reads its description", async () => {
-  await show(number());
-
-  const describedBy = screen.getByLabelText(copy.fields.settings.min).getAttribute("aria-describedby") ?? "";
-  expect(describedBy.split(" ").map((id) => document.getElementById(id)?.textContent)).toContain(copy.fields.settingDescriptions.min);
+  const onClear = await show(number({ min: 2 }));
+  const filled = screen.getByLabelText(copy.fields.settings.min);
+  expect(filled).toHaveProperty("value", "2");
+  fireEvent.change(filled, { target: { value: "" } });
+  fireEvent.blur(filled);
+  await waitFor(() => expect(onClear).toHaveBeenCalledWith({ min: null }));
 });
 
 test("a Min the save refuses shows its message at the field", async () => {

@@ -49,27 +49,23 @@ function typeQuietDays(value: string) {
   fireEvent.change(quietDays(), { target: { value } });
 }
 
-test("shows each setting with its label, description and unit", () => {
+test("shows each setting with its label, description and unit, asks for the number keyboard, and has no Save or Cancel button", () => {
   renderRows();
 
   expect(quietDays().value).toBe("14");
+  expect(quietDays().getAttribute("inputmode")).toBe("numeric");
   expect(screen.getByText("Waiting on them turns Quiet after this.")).toBeDefined();
   expect(screen.getByText("days")).toBeDefined();
   expect(screen.getByRole("switch", { name: "Week starts on Monday" }).getAttribute("aria-checked")).toBe("true");
   expect(screen.getByRole("radio", { name: "15 minutes" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.queryByRole("button", { name: copy.common.save })).toBeNull();
+  expect(screen.queryByRole("button", { name: copy.common.cancel })).toBeNull();
 });
 
 test("the unit is singular for one", () => {
   render(<SettingsRows definitions={definitions} keys={["quietDays"]} values={{ ...values, quietDays: 1 }} onSave={vi.fn(async () => {})} />, { wrapper: WithQueries });
 
   expect(screen.getByText("day")).toBeDefined();
-});
-
-test("has no Save or Cancel button", () => {
-  renderRows();
-
-  expect(screen.queryByRole("button", { name: copy.common.save })).toBeNull();
-  expect(screen.queryByRole("button", { name: copy.common.cancel })).toBeNull();
 });
 
 test("a typed number saves on Enter, that setting alone", async () => {
@@ -92,10 +88,10 @@ test("a typed number saves on leaving the field", async () => {
   await waitFor(() => expect(onSave).toHaveBeenCalledWith({ quietDays: 21 }));
 });
 
-test("Escape puts back the saved number", () => {
+test.each(["21", "12a"])("Escape after typing %j puts back the saved number and saves nothing", (typed) => {
   const onSave = renderRows();
 
-  typeQuietDays("21");
+  typeQuietDays(typed);
   fireEvent.keyDown(quietDays(), { key: "Escape" });
 
   expect(quietDays().value).toBe("14");
@@ -203,21 +199,6 @@ test("fixing the number saves it and the error goes", async () => {
 
   await waitFor(() => expect(onSave).toHaveBeenCalledWith({ quietDays: 30 }));
   expect(screen.queryByText(rangeError)).toBeNull();
-});
-
-test("Escape puts the saved number back", () => {
-  renderRows();
-
-  typeQuietDays("12a");
-  fireEvent.keyDown(quietDays(), { key: "Escape" });
-
-  expect(quietDays().value).toBe("14");
-});
-
-test("the number keyboard is asked for", () => {
-  renderRows();
-
-  expect(quietDays().getAttribute("inputmode")).toBe("numeric");
 });
 
 test("a failed save keeps the edit and shows why", async () => {

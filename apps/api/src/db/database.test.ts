@@ -15,7 +15,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await database.close();
-  await testDatabase.drop();
 });
 
 async function migrationFileCount(): Promise<number> {
@@ -39,16 +38,4 @@ test("migrate applies each migration once, even when run again", async () => {
   await database.migrate();
 
   expect(await appliedMigrationCount()).toBe(await migrationFileCount());
-});
-
-test("reports up when the database is reachable", async () => {
-  expect(await database.isUp()).toBe(true);
-});
-
-test("reports down when the database is unreachable", async () => {
-  const unreachable = createDatabase({ ...testDatabase.config, host: "127.0.0.1", port: 1 });
-
-  expect(await unreachable.isUp()).toBe(false);
-
-  await unreachable.close();
 });

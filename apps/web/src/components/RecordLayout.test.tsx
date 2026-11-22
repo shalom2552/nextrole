@@ -131,8 +131,8 @@ test("a wide property spans the full row and keeps its label beside, lined up wi
     </RecordProperties>,
   );
 
-  const wide = screen.getByText("Contact methods").closest("label")?.parentElement?.className;
-  expect(wide).toContain("[column-span:all]");
-  expect(wide).not.toContain("grid-cols-1");
-  expect(screen.getByText("LinkedIn page").closest("label")?.parentElement?.className).not.toContain("col-span-full");
+  const property = (label: string) => screen.getByText(label).closest("[data-slot=record-property]")?.className ?? "";
+  expect(property("Contact methods")).toContain("[column-span:all]");
+  expect(property("Contact methods")).toContain("grid-cols-[var(--spacing-property-label)_minmax(0,1fr)]");
+  expect(property("LinkedIn page")).not.toContain("column-span");
 });

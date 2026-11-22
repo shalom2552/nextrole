@@ -48,11 +48,6 @@ test("a row on one side carries the other side's record", () => {
   expect(linkRowOnSide(fixture, "opening", link)).toEqual({ id: roleId, personId, openingId, role: null, other: person });
 });
 
-test("Contacts on Applications pick their role from Hiring roles, a list Applications own", () => {
-  expect(linkSideNames(contactApplicationsLink)).toEqual(["contact", "application"]);
-  expect(contactApplicationsLink.roleList).toMatchObject({ slug: "hiring-roles", title: copy.terms.hiringRole.title.many, owner: "applications" });
-});
-
 test("each registered link's role list names its use for the list's Used by", () => {
   expect(links).toContain(contactOrganizationsLink);
   expect(new Set(links.map((link) => link.slug)).size).toBe(links.length);

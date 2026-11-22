@@ -117,7 +117,7 @@ test("an existing title, in any case, is not offered for creation", async () => 
 
   await waitFor(() => expect(screen.queryByRole("option", { name: /Acme/ })).toBeNull());
   expect(screen.getByRole("option", { name: /Globex/ })).toBeDefined();
-  expect(screen.queryByRole("option", { name: copy.common.components.relationPicker.create(organizationType.labels.title.one, "acme") })).toBeNull();
+  expect(screen.queryByRole("option", { name: copy.common.components.relationPicker.create(organizationType.labels.title.one, "globex") })).toBeNull();
 });
 
 test("excluded records are not listed, and their exact title is not offered for creation", async () => {
@@ -149,7 +149,7 @@ test("without onCreate there is no Create row", async () => {
   fireEvent.change(screen.getByPlaceholderText(copy.common.search), { target: { value: "zzz" } });
 
   expect(await screen.findByText(copy.common.noMatches)).toBeDefined();
-  expect(screen.queryByRole("option", { name: copy.common.components.relationPicker.create(organizationType.labels.title.one, "acme") })).toBeNull();
+  expect(screen.queryByRole("option", { name: copy.common.components.relationPicker.create(organizationType.labels.title.one, "zzz") })).toBeNull();
 });
 
 test("Enter picks the highlighted record and closes the picker", async () => {

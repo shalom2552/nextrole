@@ -44,6 +44,22 @@ test("a website's open button sits after its box, not inside it", () => {
   expect(screen.getByRole("textbox").nextElementSibling).toBe(open);
 });
 
+test("a link in place reads without its scheme until focused, then shows all of it", () => {
+  render(
+    <TooltipProvider>
+      <UrlControl id="site" name="organizations-website" field={{ key: "website", label: "Website", kind: "url" }} value="https://acme.com" invalid={false} inPlace onChange={noop} />
+    </TooltipProvider>,
+  );
+  const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+  expect(input.value).toBe("acme.com");
+
+  fireEvent.focus(input);
+  expect(input.value).toBe("https://acme.com");
+
+  fireEvent.blur(input);
+  expect(input.value).toBe("acme.com");
+});
+
 test("a phone's call button is named by the number it calls", () => {
   render(
     <TooltipProvider>

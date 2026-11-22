@@ -2,8 +2,9 @@ import { expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import { parseListTitle, parseUserListCreate, parseUserListPatch, userListDefinition } from "./user-lists.js";
 
-test("a list title is trimmed, required, capped and not a built-in title", () => {
+test("a list title is trimmed, NUL dropped, required, capped and not a built-in title", () => {
   expect(parseListTitle("  Modes ")).toEqual({ ok: true, value: "Modes" });
+  expect(parseListTitle(`Mo${String.fromCharCode(0)}des`)).toEqual({ ok: true, value: "Modes" });
   expect(parseListTitle("")).toMatchObject({ ok: false });
   expect(parseListTitle("x".repeat(81))).toMatchObject({ ok: false });
   expect(parseListTitle(copy.terms.organizationKind.title.many.toUpperCase())).toMatchObject({ ok: false });
@@ -32,6 +33,3 @@ test("a user list reads as a Palette-colored list keyed by its id", () => {
   });
 });
 
-test("a NUL in a list title is dropped", () => {
-  expect(parseListTitle(`Mo${String.fromCharCode(0)}des`)).toEqual({ ok: true, value: "Modes" });
-});

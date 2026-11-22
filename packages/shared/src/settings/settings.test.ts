@@ -25,14 +25,11 @@ const definitions = defineSettings({
   },
 });
 
-test("a patch of known settings with valid values is accepted", () => {
+test("a patch of known settings with valid values, or an empty one, is accepted", () => {
   expect(parseSettingsPatch(definitions, { quietDays: 90, weekStartsMonday: false, snapStep: "30" })).toEqual({
     ok: true,
     value: { quietDays: 90, weekStartsMonday: false, snapStep: "30" },
   });
-});
-
-test("an empty patch is accepted", () => {
   expect(parseSettingsPatch(definitions, {})).toEqual({ ok: true, value: {} });
 });
 

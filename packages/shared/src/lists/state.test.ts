@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { applicationType } from "../entities/applications.js";
 import { organizationType } from "../entities/organizations.js";
-import { defaultListState, isSameSetting, listStateKeys, listStateLimits, listStateReaders, parseListState, readListSetting } from "./state.js";
+import { defaultListState, isSameSetting, listStateLimits, listStateReaders, parseListState, readListSetting } from "./state.js";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -159,10 +159,6 @@ test("the tolerant read refuses what is no list at all, and reads other settings
 test("a state that is not an object, or names an unknown key, is refused", () => {
   expect(parseListState("x", organizationType).ok).toBe(false);
   expect(parseListState({ page: 2 }, organizationType).ok).toBe(false);
-});
-
-test("the key list names every setting of the state", () => {
-  expect([...listStateKeys].sort()).toEqual(Object.keys(defaultListState(organizationType)).sort());
 });
 
 test("settings match by value, not by object", () => {

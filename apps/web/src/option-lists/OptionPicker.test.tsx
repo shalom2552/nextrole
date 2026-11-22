@@ -261,25 +261,16 @@ test("a colored list shows each option's dot in the menu and the chosen one's in
   expect(plain.querySelector("[data-slot=color-dot]")).toBeNull();
 });
 
-test("a short list also has the search field, so a choice can be created", async () => {
+test("a short list also has the search field, on top of the options, so a choice can be created", async () => {
   renderInApp(SinglePicker);
 
-  await open("Work mode");
-  fireEvent.change(screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate), { target: { value: "Hybrid" } });
+  const list = await open("Work mode");
+  const search = screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate);
+  expect(search.compareDocumentPosition(within(list).getAllByRole("option")[0] as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.change(search, { target: { value: "Hybrid" } });
 
   expect(await screen.findByRole("option", { name: copy.optionLists.picker.create("Hybrid") })).toBeDefined();
   expect(screen.getByRole("button", { name: copy.optionLists.picker.editList })).toBeDefined();
-});
-
-test("the search field sits on top of the options", async () => {
-  renderInApp(LongPicker);
-
-  const list = await open("City");
-  const search = screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate);
-
-  expect(search.compareDocumentPosition(within(list).getAllByRole("option")[0] as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  fireEvent.change(search, { target: { value: "Hybrid" } });
-  expect(await screen.findByRole("option", { name: copy.optionLists.picker.create("Hybrid") })).toBeDefined();
 });
 
 test("a single picker offers None first, checked while nothing is chosen, and choosing it clears the value", async () => {
@@ -336,11 +327,11 @@ test("on a phone the menu is a sheet, and Edit list pushes the editor onto it wi
   }
 });
 
-test("the search is a one-row textarea so Android Chrome shows no autofill buttons, with the combobox wiring kept", async () => {
+test("the search is a one-row textarea so Android Chrome shows no autofill buttons, with the combobox wiring kept, and pasted line breaks become spaces", async () => {
   renderInApp(LongPicker);
 
   await open("City");
-  const search = screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate);
+  const search = screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate) as HTMLTextAreaElement;
 
   expect(search.tagName).toBe("TEXTAREA");
   expect(search.getAttribute("rows")).toBe("1");
@@ -348,15 +339,7 @@ test("the search is a one-row textarea so Android Chrome shows no autofill butto
   expect(search.getAttribute("autocomplete")).toBe("off");
   expect(search.getAttribute("aria-controls")).toBe(screen.getByRole("listbox").id);
   expect(document.activeElement).toBe(search);
-});
-
-test("pasted line breaks in the search become spaces", async () => {
-  renderInApp(LongPicker);
-
-  await open("City");
-  const search = screen.getByPlaceholderText(copy.optionLists.picker.searchOrCreate) as HTMLTextAreaElement;
   fireEvent.change(search, { target: { value: "New\nYork" } });
-
   expect(search.value).toBe("New York");
 });
 

@@ -48,7 +48,7 @@ One test file running for minutes usually means a render loop, not a slow test. 
 
 Coverage per workspace: `docker compose run --rm deps npm run coverage`. It prints a table per workspace and writes `coverage/coverage-summary.json` in each (gitignored). Not part of `check`.
 
-Database tests create a throwaway database per run with `createTestDatabase` (`apps/api/src/db/test-database.ts`) and drop it after, so they never touch app data.
+Database tests never touch app data: an api test run migrates one template database (`apps/api/src/db/test-template.ts`, a Vitest global setup), `createTestApp` clones it per test file, and `createTestDatabase` gives an empty one for a test of `migrate()` itself. The run drops its databases together when it ends; one a killed run left behind is dropped by the first run an hour or more later. They are named `nextrole_test_<run>_<id>`, and nothing else is ever dropped.
 
 A dependency with an install script is blocked until approved with `npm approve-scripts <pkg>` (recorded in root `package.json` `allowScripts`).
 
@@ -353,6 +353,7 @@ scripts/perf/perf.sh stop
 - `apps/web/vite.config.ts` skips dev server settings in Vitest's `test` mode and in a build, so tests and `web-build` run without the dev server env vars.
 - `apps/web/tsconfig.json` is solution style (`files: []`), so `tsc -p .` there checks nothing. Use `npm run typecheck` (`tsc -b`) or `tsc -p tsconfig.app.json --noEmit`.
 - Web tests have no jest-dom: `toBeInTheDocument` and friends do not exist. Use `toBeTruthy()` and `toBeNull()`.
+- Api and web test files share their worker's modules (`isolate: false` in `apps/api/vitest.config.ts` and `apps/web/vite.config.ts`), which more than halves the run. So a module mocked or a spy left on in one file reaches the files after it: undo a `vi.doMock` with `vi.doUnmock` and `vi.resetModules` (`apps/api/src/compress.test.ts`), and restore spies and stubs in `afterEach`. A file that fails only in a full run: run it with `-- --isolate` to see whether another file leaks into it.
 - PostgreSQL 18+ images keep data under `/var/lib/postgresql`, not `/var/lib/postgresql/data`; the volume mounts the former.
 - The empty root-owned `node_modules/` on the host is Docker's mount point for the volume. Leave it.
 - Backups must cover every schema, not only `public`: Drizzle's migration journal lives in the `drizzle` schema. Without it, `api` applies the baseline again on a restored database and fails.

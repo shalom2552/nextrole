@@ -34,22 +34,22 @@ function renderCell(colored: boolean, plain?: boolean) {
   );
 }
 
-test("an option of a list with its color off shows as plain text", async () => {
-  renderCell(false);
-  expect((await screen.findByText("Employer")).className).not.toContain("bg-option-tint");
+const dot = () => document.querySelector("[data-slot=color-dot]");
+
+test.each([
+  ["a list with its color off", false, undefined],
+  ["a colored list in plain mode", true, true],
+])("an option of %s shows as plain text, with no color dot", async (_case, colored, plain) => {
+  renderCell(colored, plain);
+  await screen.findByText("Employer");
+  expect(document.querySelector("[data-slot=color-option]")).toBeNull();
+  expect(dot()).toBeNull();
 });
 
-test("an option of a colored list shows as its color's dot and its name, not a filled badge", async () => {
+test("an option of a colored list shows as its color's dot and its name", async () => {
   renderCell(true);
   const name = await screen.findByText("Employer");
   await waitFor(() => expect(name.closest("[data-slot=color-option]")?.querySelector("[data-slot=color-dot]")).not.toBeNull());
-  expect(document.querySelector(".bg-option-tint")).toBeNull();
-});
-
-test("a colored list in plain mode shows text", async () => {
-  renderCell(true, true);
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(screen.getByText("Employer").className).not.toContain("bg-option-tint");
 });
 
 test("a checked checkbox reads as its field's name to a screen reader", () => {
@@ -75,8 +75,8 @@ test("a set option whose list is still loading shows as loading, not as an empty
 
 test("a set option whose list failed to load says so, not an empty cell", async () => {
   renderCellWith(async () => Response.json({ message: "Down." }, { status: 500 }));
-  await waitFor(() => expect(document.querySelector("[aria-busy=true]")).toBeNull());
-  expect(document.body.textContent).not.toBe("");
+  expect(await screen.findByText(copy.optionLists.picker.notLoaded)).toBeDefined();
+  expect(document.querySelector("[aria-busy=true]")).toBeNull();
 });
 
 const salary = { key: "salary", label: "Salary", kind: "salary" } as const;

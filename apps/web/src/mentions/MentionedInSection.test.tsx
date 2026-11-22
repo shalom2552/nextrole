@@ -8,6 +8,7 @@ import { testId } from "../option-lists/fake-api";
 import { MentionedInSection } from "./MentionedInSection";
 
 let history: ReturnType<typeof createMemoryHistory>;
+let client: ReturnType<typeof createQueryClient>;
 
 function renderSection(hits: unknown[], status = 200) {
   const fetch = vi.fn(async (url: string) =>
@@ -15,9 +16,10 @@ function renderSection(hits: unknown[], status = 200) {
   );
   vi.stubGlobal("fetch", fetch);
   history = createMemoryHistory();
+  client = createQueryClient();
   const router = createRouter({ routeTree: createRootRoute({ component: () => <MentionedInSection id={testId(1)} /> }), history });
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
@@ -65,9 +67,8 @@ test("a row opens the mentioning record", async () => {
 
 test("nothing shows when no record mentions it", async () => {
   const fetch = renderSection([]);
-  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  await waitFor(() => expect(fetch.mock.calls.length > 0 && client.isFetching() === 0).toBe(true));
 
-  await new Promise((resolve) => setTimeout(resolve, 20));
   expect(screen.queryByRole("region")).toBeNull();
 });
 

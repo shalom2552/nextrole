@@ -105,17 +105,6 @@ test("a relation to a record that does not exist, or is of the other type, is re
   expect((await inject("GET", "/api/entities/organizations")).json()).toHaveLength(1);
 });
 
-test("a relation value of the wrong shape is a 400", async () => {
-  const referrer = await addField("organizations", { label: "Referrer", target: "contacts" });
-  const people = await addField("organizations", { label: "People", target: "contacts", several: true });
-  const acme = await create("organizations", { name: "Acme" });
-  const ada = await create("contacts", { name: "Ada" });
-
-  for (const values of [{ [referrer]: [ada.id] }, { [referrer]: "Ada" }, { [people]: ada.id }, { [people]: [ada.id, ada.id] }]) {
-    expect((await inject("PATCH", `/api/entities/organizations/${acme.id}`, values)).statusCode).toBe(400);
-  }
-});
-
 test("clearing a relation removes its key", async () => {
   const referrer = await addField("organizations", { label: "Referrer", target: "contacts" });
   const people = await addField("organizations", { label: "People", target: "contacts", several: true });

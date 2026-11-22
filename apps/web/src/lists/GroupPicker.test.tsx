@@ -1,47 +1,7 @@
-import { applicationType, boardFields, copy, defaultListState, type ListField, type ListState, listFieldsOf, organizationType, resolveEntityType } from "@nextrole/shared";
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { useState } from "react";
-import { afterEach, expect, test } from "vitest";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { DisplayButton } from "./DisplayButton";
-import type { ListChange } from "./use-list-state";
-
-const fields = listFieldsOf(resolveEntityType(organizationType, []));
-
-const desktopWidth = window.innerWidth;
-
-afterEach(() => {
-  window.innerWidth = desktopWidth;
-});
-
-interface HarnessProps {
-  start: ListState;
-  listFields: readonly ListField[];
-  touch: boolean;
-  onState: (state: ListState) => void;
-}
-
-function Harness({ start, listFields, touch, onState }: HarnessProps) {
-  const [state, setState] = useState(start);
-  onState(state);
-  const onChange = (change: ListChange) => setState((was) => ({ ...was, ...(typeof change === "function" ? change(was) : change) }));
-  return <DisplayButton fields={listFields} state={state} onChange={onChange} context={{ options: () => [] }} touch={touch} disabled={false} />;
-}
-
-function renderDisplay({ width = desktopWidth, initial = {}, listFields = fields }: { width?: number; initial?: Partial<ListState>; listFields?: readonly ListField[] } = {}) {
-  window.innerWidth = width;
-  let latest: ListState = { ...defaultListState(organizationType), ...initial };
-  const start = latest;
-  const component = () => <Harness start={start} listFields={listFields} touch={width < 768} onState={(state) => (latest = state)} />;
-  const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
-  render(
-    <TooltipProvider>
-      <RouterProvider router={router} />
-    </TooltipProvider>,
-  );
-  return { state: () => latest };
-}
+import { applicationType, boardFields, copy, listFieldsOf, resolveEntityType } from "@nextrole/shared";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { builtInFields as fields, renderDisplay } from "./filter-fixtures";
 
 async function openPanel() {
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.lists.display.title}`) }));

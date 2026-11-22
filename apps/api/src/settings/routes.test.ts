@@ -1,11 +1,8 @@
-import { copy } from "@nextrole/shared";
+import { copy, settingDefinitions } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
-const otherDefaults = {
-  reduceMotion: "system",
-  stageGraceMinutes: 5,
-};
+const defaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default]));
 
 let testApp: TestApp;
 
@@ -21,15 +18,15 @@ test("settings start at their defaults", async () => {
   const response = await testApp.app.inject({ method: "GET", url: "/api/settings" });
 
   expect(response.statusCode).toBe(200);
-  expect(response.json()).toEqual({ ...otherDefaults, accentColor: "white" });
+  expect(response.json()).toEqual(defaults);
 });
 
 test("a patch updates the settings it names", async () => {
   const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { accentColor: "blue" } });
 
   expect(response.statusCode).toBe(200);
-  expect(response.json().data).toEqual({ ...otherDefaults, accentColor: "blue" });
-  expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json()).toEqual({ ...otherDefaults, accentColor: "blue" });
+  expect(response.json().data).toEqual({ ...defaults, accentColor: "blue" });
+  expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json()).toEqual({ ...defaults, accentColor: "blue" });
 });
 
 test("an invalid patch is rejected with a message", async () => {

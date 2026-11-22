@@ -99,10 +99,11 @@ test("Escape puts the saved value back and saves nothing", async () => {
   expect(onSave).not.toHaveBeenCalled();
 });
 
-test("leaving it unchanged saves nothing", async () => {
+test("a value typed back to the saved one saves nothing", async () => {
   const onSave = vi.fn();
   render(<Harness onSave={onSave} />, { wrapper: WithQueries });
 
+  type("Globex");
   type("Acme");
   fireEvent.keyDown(nameBox(), { key: "Enter" });
 

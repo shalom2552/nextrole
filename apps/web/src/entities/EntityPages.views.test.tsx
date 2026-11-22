@@ -1,0 +1,281 @@
+import { copy, count as countOf, defaultListState, type EntityType, entityTypes, type Option, optionLists, type SavedView } from "@nextrole/shared";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { App } from "../App";
+import { testCustomField } from "../custom-fields/fake-api";
+import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
+import { fakeViewsApi, testView } from "../views/fake-api";
+import {
+  api,
+  bands,
+  box,
+  headers,
+  hold,
+  json,
+  kinds,
+  openAddress,
+  organizationsTitle,
+  places,
+  resetPage,
+  serve,
+  shownText,
+  titledRecords,
+  titleLabel,
+  titles,
+  typeInto,
+} from "./entity-pages-fixtures";
+
+const type = entityTypes.find((entry) => entry.slug === "organizations") as EntityType;
+const titleHeader = titleLabel(type);
+const stageList = testId(700);
+const [seed, seriesA] = ["Seed", "Series A"].map((name, index) => ({ id: testId(710 + index), name, position: index, color: "gray", extras: {} })) as [Option, Option];
+const score = testCustomField(81, { entityType: "organizations", label: "Score", kind: "number", min: null, max: null, showInTable: true });
+const stage = testCustomField(82, { entityType: "organizations", label: "Funding", kind: "list", list: stageList, several: false });
+const records = titledRecords(type, [
+  [91, "Alpha Works", { [score.id]: 10, [stage.id]: seed.id }],
+  [92, "Beta Labs", { [score.id]: 50, [stage.id]: seriesA.id }],
+  [93, "Gamma Labs", { [score.id]: 70 }],
+  [94, "Delta Labs", {}],
+]);
+const all = ["Alpha Works", "Beta Labs", "Delta Labs", "Gamma Labs"];
+const labs = ["Beta Labs", "Delta Labs", "Gamma Labs"];
+const builtIns = type.fields.filter((field) => field.kind !== "richText").map((field) => field.label);
+const viewOf = (n: number, name: string, state: Partial<SavedView["state"]> = {}) => testView(n, { name, entityType: "organizations", state: { ...defaultListState(type), ...state } });
+let views: ReturnType<typeof fakeViewsApi>;
+let fetchViews: (url: string, init?: RequestInit) => Promise<Response>;
+
+function serveViews(saved: SavedView[] = []) {
+  const lists = fakeOptionListsApi(optionLists, {
+    palette: structuredClone(testPalette),
+    "organization-kinds": structuredClone(kinds),
+    locations: structuredClone(places),
+    [stageList]: [structuredClone(seed), structuredClone(seriesA)],
+  });
+  lists.userLists.push({ id: stageList, title: "Stages" });
+  views = fakeViewsApi(structuredClone(saved), lists.fetch);
+  fetchViews = views.fetch;
+  serve({ records: structuredClone(records), fallback: (url, init) => fetchViews(url, init) }, [score, stage]);
+}
+
+beforeEach(() => serveViews());
+afterEach(resetPage);
+
+async function openTypeList(search = "") {
+  await openAddress(`/organizations${search ? `?${search}` : ""}`);
+  await screen.findByRole("heading", { level: 1, name: organizationsTitle });
+  await screen.findAllByRole("link", { name: /Works|Labs/ });
+}
+
+const tab = (name: string) => screen.getByRole("tab", { name });
+const unsaved = (name: string) =>
+  (tab(name).getAttribute("aria-describedby") ?? "").split(" ").some((id) => document.getElementById(id)?.textContent === copy.lists.views.unsaved);
+const selected = () => {
+  const current = screen.queryAllByRole("tab").find((tab) => tab.getAttribute("aria-selected") === "true");
+  return current && shownText(current);
+};
+const params = () => Object.fromEntries(new URLSearchParams(window.location.search));
+const menu = () => screen.findByRole("dialog", { name: copy.lists.views.options });
+const nameBox = async () => within(await menu()).getByRole("textbox", { name: copy.lists.views.name }) as HTMLTextAreaElement;
+const pause = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+async function openMenu(name: string) {
+  fireEvent.click(tab(name));
+  return menu();
+}
+
+const settings = {
+  search: "labs",
+  filters: [{ field: score.id, type: "number", op: "between", from: 20, to: null }],
+  sort: { field: score.id, direction: "desc" },
+  group: stage.id,
+  columns: [stage.id],
+} as const;
+const settingsParams = `q=labs&filters=${json(settings.filters)}&sort=${json(settings.sort)}&group=${json(settings.group)}&cols=${json(settings.columns)}`;
+
+function expectSettingsShown() {
+  expect(titles()).toEqual(["Beta Labs", "Gamma Labs"]);
+  expect(bands()).toEqual(["Series A1", `${copy.lists.state.noValue("Funding")}1`]);
+  expect(headers()).toEqual([titleHeader]);
+  expect(box(copy.lists.search.label).value).toBe("labs");
+  expect(screen.getByRole("button", { name: copy.lists.filter.active(copy.lists.filter.title, 1) })).toBeDefined();
+}
+
+test("Save as view keeps search, a one-ended filter, sort, group, view type and columns; All and back restore them", async () => {
+  await openTypeList(settingsParams);
+  expectSettingsShown();
+
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveAs }));
+
+  await waitFor(() => expect(selected()).toBe(copy.lists.views.defaultName(1)));
+  expect(views.views).toHaveLength(1);
+  expect(screen.queryByText(copy.changes.added(copy.terms.view, copy.lists.views.defaultName(1)))).toBeNull();
+  expect(views.views[0]?.state).toEqual({ ...settings, viewType: "table" });
+  expect(params()).toEqual({ view: views.views[0]?.id });
+  expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
+
+  const name = await nameBox();
+  fireEvent.change(name, { target: { value: "Labs" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(selected()).toBe("Labs");
+
+  fireEvent.click(tab(copy.lists.views.all));
+  await waitFor(() => expect(titles()).toEqual(all));
+  expect(headers()).toEqual([...builtIns, "Score"]);
+  expect(bands()).toEqual([]);
+  expect(box(copy.lists.search.label).value).toBe("");
+  expect(params()).toEqual({});
+
+  fireEvent.click(tab("Labs"));
+  await waitFor(() => expect(titles()).toEqual(["Beta Labs", "Gamma Labs"]));
+  expectSettingsShown();
+  expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
+});
+
+test("a change to a view marks it unsaved; Save writes it into the view, and Save as new view makes another", async () => {
+  const mine = viewOf(1, "Mine", { search: "labs", sort: { field: type.titleField, direction: "asc" } });
+  serveViews([mine]);
+  await openTypeList(`view=${mine.id}`);
+  await waitFor(() => expect(titles()).toEqual(labs));
+  expect(unsaved("Mine")).toBe(false);
+
+  fireEvent.click(within(screen.getByRole("columnheader", { name: titleHeader })).getByRole("button", { name: titleHeader }));
+  await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Delta Labs", "Beta Labs"]));
+  expect(unsaved("Mine")).toBe(true);
+
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveChanges }));
+
+  await screen.findByText(copy.changes.edited(copy.terms.view, "Mine"));
+  expect(views.views[0]?.state.sort).toEqual({ field: type.titleField, direction: "desc" });
+  await waitFor(() => expect(params()).toEqual({ view: mine.id }));
+  expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
+
+  typeInto(copy.lists.search.label, "gamma");
+  await waitFor(() => expect(titles()).toEqual(["Gamma Labs"]));
+  fireEvent.click(within(await openMenu("Mine")).getByRole("button", { name: copy.lists.views.saveAsNew }));
+
+  await waitFor(() => expect(selected()).toBe(copy.lists.views.defaultName(1)));
+  expect(views.views.map((view) => view.name)).toEqual(["Mine", copy.lists.views.defaultName(1)]);
+  expect(views.views[1]?.state.search).toBe("gamma");
+  expect(views.views[0]?.state.search).toBe("labs");
+  expect((await nameBox()).value).toBe(copy.lists.views.defaultName(1));
+});
+
+test("a reload and Back from a record keep the view and its unsaved change", async () => {
+  const mine = viewOf(1, "Mine", { search: "labs" });
+  serveViews([mine]);
+  await openTypeList(`view=${mine.id}`);
+  await waitFor(() => expect(titles()).toEqual(labs));
+  typeInto(copy.lists.search.label, "beta");
+  await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
+
+  cleanup();
+  render(<App />);
+  await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
+  expect(selected()).toBe("Mine");
+  expect(screen.getByRole("button", { name: copy.lists.views.saveChanges })).toBeDefined();
+
+  fireEvent.click(screen.getByRole("link", { name: "Beta Labs" }));
+  await screen.findByRole("heading", { level: 1, name: "Beta Labs" });
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
+
+  await screen.findByRole("heading", { level: 1, name: organizationsTitle });
+  await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
+  expect(selected()).toBe("Mine");
+  expect(box(copy.lists.search.label).value).toBe("beta");
+});
+
+test("a switch takes the entry's place; a record opened from a view returns to it, and the nav opens the list at All", async () => {
+  const mine = viewOf(1, "Mine", { search: "labs" });
+  serveViews([mine]);
+  await openTypeList(`view=${mine.id}`);
+  await waitFor(() => expect(titles()).toEqual(labs));
+  typeInto(copy.lists.search.label, "beta");
+  await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
+  const entries = window.history.length;
+
+  fireEvent.click(tab(copy.lists.views.all));
+  await waitFor(() => expect(titles()).toEqual(all));
+  expect(selected()).toBe(copy.lists.views.all);
+  expect(window.history.length).toBe(entries);
+
+  fireEvent.click(tab("Mine"));
+  await waitFor(() => expect(titles()).toEqual(labs));
+  fireEvent.click(screen.getByRole("link", { name: "Gamma Labs" }));
+  await screen.findByRole("heading", { level: 1, name: "Gamma Labs" });
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
+  await waitFor(() => expect(titles()).toEqual(labs));
+  expect(selected()).toBe("Mine");
+
+  fireEvent.click(within(screen.getByRole("group", { name: copy.app.nav.collections })).getByRole("link", { name: organizationsTitle }));
+  await waitFor(() => expect(titles()).toEqual(all));
+  expect(selected()).toBe(copy.lists.views.all);
+  expect(params()).toEqual({});
+});
+
+test("while the views load, the list waits for the view the URL names instead of showing All first", async () => {
+  const mine = viewOf(1, "Mine", { search: "beta" });
+  serveViews([mine]);
+  const held = hold();
+  const served = fetchViews;
+  fetchViews = async (url, init) => {
+    if (url.startsWith("/api/views")) await held.promise;
+    return served(url, init);
+  };
+  await openAddress(`/organizations?view=${mine.id}`);
+  await screen.findByRole("heading", { level: 1, name: organizationsTitle });
+  await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/entities\/organizations/), expect.anything()));
+  await pause();
+
+  expect(screen.queryByRole("link", { name: "Alpha Works" })).toBeNull();
+  expect(selected()).toBeUndefined();
+  expect(screen.queryByText(countOf(4, type.labels.sentence))).toBeNull();
+  const drawn = new Set<string>();
+  const observer = new MutationObserver((changes) => {
+    for (const change of changes)
+      for (const node of change.addedNodes)
+        if (node instanceof Element) for (const link of [node, ...node.querySelectorAll("a")]) if (link.matches("tr a")) drawn.add(link.textContent ?? "");
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+
+  act(held.release);
+
+  await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
+  observer.disconnect();
+  expect([...drawn]).toEqual(["Beta Labs"]);
+  expect(selected()).toBe("Mine");
+});
+
+test("when the views fail to load, the list still shows and searches, and the tabs say so", async () => {
+  const served = fetchViews;
+  fetchViews = async (url, init) => (url.startsWith("/api/views") ? Response.json({ message: copy.common.unexpectedError }, { status: 400 }) : served(url, init));
+  await openAddress(`/organizations?view=${json(testId(801))}`);
+
+  await waitFor(() => expect(titles()).toEqual(all));
+  expect(within(await screen.findByRole("alert")).getByRole("button", { name: copy.common.retry })).toBeDefined();
+  expect(screen.queryByRole("button", { name: copy.lists.views.saveAs })).toBeNull();
+  typeInto(copy.lists.search.label, "gamma");
+  await waitFor(() => expect(titles()).toEqual(["Gamma Labs"]));
+});
+
+test("a failed save or delete says why once", async () => {
+  const mine = viewOf(1, "Mine");
+  serveViews([mine]);
+  const served = fetchViews;
+  fetchViews = async (url, init) =>
+    url.startsWith("/api/views/") && init?.method !== undefined ? Response.json({ message: `Refused ${init.method}.` }, { status: 409 }) : served(url, init);
+  await openTypeList(`view=${mine.id}&q=beta`);
+  await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
+
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveChanges }));
+  await screen.findByText(/Refused PATCH\./);
+  await pause();
+  expect(screen.getAllByText(/Refused PATCH/)).toHaveLength(1);
+  expect(params()).toEqual({ view: mine.id, q: "beta" });
+
+  fireEvent.click(within(await openMenu("Mine")).getByRole("button", { name: copy.lists.views.delete }));
+  await screen.findByText(/Refused DELETE\./);
+  await pause();
+  expect(screen.getAllByText(/Refused DELETE\./)).toHaveLength(1);
+  expect(selected()).toBe("Mine");
+});

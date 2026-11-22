@@ -464,10 +464,3 @@ test("a quick-add while a Palette save holds a color waits its turn instead of d
 
   expect(response.statusCode, response.body).toBe(200);
 });
-
-test("a NUL in an option name is dropped", async () => {
-  const response = await add("desk-modes", `Re${String.fromCharCode(0)}mote`);
-
-  expect(response.statusCode, response.body).toBe(200);
-  expect(response.json().data.name).toBe("Remote");
-});

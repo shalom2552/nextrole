@@ -1,6 +1,7 @@
 import type { Option } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
+import { inject } from "vitest";
 import { appParts, buildApp } from "./app.js";
 import { createDatabase, type Database } from "./db/database.js";
 import * as schema from "./db/schema.js";
@@ -24,9 +25,8 @@ export interface TestFixtures {
 }
 
 export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestApp> {
-  const testDatabase = await createTestDatabase();
+  const testDatabase = await createTestDatabase({ template: inject("migratedTemplate") });
   const database = createDatabase(testDatabase.config);
-  await database.migrate();
 
   const fixtureTables = Object.values(fixtures.schema ?? {});
   if (fixtureTables.length > 0) {
@@ -47,7 +47,6 @@ export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestAp
     async close() {
       await app.close();
       await database.close();
-      await testDatabase.drop();
     },
   };
 }

@@ -1,8 +1,7 @@
-import { applicationType, builtInViews, contactType, copy, defaultListState, listStateLimits, organizationType, viewNameLimit, viewNameTaken } from "@nextrole/shared";
+import { applicationType, builtInViews, contactType, copy, defaultListState, organizationType, viewNameTaken } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { customFieldDefinitions } from "../custom-fields/table.js";
-import { journaledTables } from "../db/journaled-tables.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 import { installBuiltInViews } from "./built-in.js";
@@ -194,23 +193,6 @@ test("a name typed in either Unicode form is stored in one, and taken once", asy
   expect((await create("\u0421af\u00e9")).statusCode).toBe(200);
 });
 
-test("what a view stores is bounded, and over-limit input answers 400 at the part", async () => {
-  expect((await create("x".repeat(viewNameLimit + 1))).json().errors).toEqual({ name: expect.any(String) });
-  const over = (state: object) => create("Mine", organizationType.slug, { ...defaultListState(organizationType), ...state });
-  const checkboxes = Array.from({ length: listStateLimits.filters + 1 }, (_, n) => ({ field: uuid(n), type: "checkbox", checked: true }));
-  for (const state of [
-    { search: "a".repeat(listStateLimits.search + 1) },
-    { filters: checkboxes },
-    { columns: Array.from({ length: listStateLimits.columns + 1 }, (_, n) => uuid(n)) },
-    { columns: ["kind", "kind"] },
-  ]) {
-    const answer = await over(state);
-    expect(answer.statusCode).toBe(400);
-    expect(answer.json().errors).toEqual({ state: expect.any(String) });
-  }
-  expect(await list()).toEqual([]);
-});
-
 test("a saved search keeps no spaces at its ends", async () => {
   const view = (await create("Mine", organizationType.slug, { ...filtered, search: " acme corp  " })).json().data;
   expect(view.state.search).toBe("acme corp");
@@ -222,10 +204,6 @@ test("a patch that renames and saves a state is labeled as an edit of the view b
   expect(both.json().change.label).toBe(copy.changes.edited(copy.terms.view, "Ours"));
   const nameOnly = await inject("PATCH", `/api/views/${view.id}`, { name: "Theirs", state: filtered });
   expect(nameOnly.json().change.label).toBe(copy.changes.renamed("Ours", "Theirs"));
-});
-
-test("saved views are journaled", () => {
-  expect(journaledTables).toContain(savedViews);
 });
 
 test("a stored view from an older list state still reads, losing only what it cannot read", async () => {

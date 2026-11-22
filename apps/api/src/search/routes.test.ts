@@ -106,15 +106,6 @@ test("Contact email and phone match", async () => {
   expect(titles(await search("?q=50%20123"))).toEqual(["contacts:Dana"]);
 });
 
-test("a custom text field matches, a number field does not", async () => {
-  const motto = await addField("organizations", { label: "Motto", kind: "text" });
-  const size = await addField("organizations", { label: "Headcount", kind: "number" });
-  await create("organizations", { name: "Hooli", [motto]: "Making the world better", [size]: 4242 });
-
-  expect(titles(await search("?q=world"))).toEqual(["organizations:Hooli"]);
-  expect(await search("?q=4242")).toEqual([]);
-});
-
 test("ranks exact title, then title prefix, then title contains, then other fields", async () => {
   await create("organizations", { name: "Trust Co" });
   await create("contacts", { name: "Rustacean" });

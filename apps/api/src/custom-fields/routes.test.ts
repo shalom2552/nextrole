@@ -72,7 +72,7 @@ test("create puts a field last in its type and returns it with a zero filled cou
 test("create is refused with errors by key", async () => {
   const response = await inject("POST", "/api/custom-fields", { entityType: "organizations", label: "", kind: "text" });
   expect(response.statusCode).toBe(400);
-  expect(response.json().errors.label).toBeTruthy();
+  expect(response.json().errors).toEqual({ label: copy.fields.errors.nameRequired });
   expect((await inject("POST", "/api/custom-fields", { entityType: "nope", label: "A", kind: "text" })).statusCode).toBe(400);
 });
 
@@ -430,13 +430,6 @@ test("reorder needs a record type and a list of field ids", async () => {
 
 test("listing fields of an unknown record type is a bad request, like creating one", async () => {
   expect((await inject("GET", "/api/custom-fields?entityType=nope")).statusCode).toBe(400);
-});
-
-test("a NUL in a field label is dropped", async () => {
-  const response = await inject("POST", "/api/custom-fields", { entityType: "organizations", label: `Head${String.fromCharCode(0)}count`, kind: "text" });
-
-  expect(response.statusCode, response.body).toBe(200);
-  expect(response.json().data.label).toBe("Headcount");
 });
 
 test("the database refuses a field naming a record type or kind the registry lacks", async () => {

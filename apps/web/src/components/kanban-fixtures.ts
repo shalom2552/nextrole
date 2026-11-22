@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
 export const columnHeight = 600;
@@ -41,7 +41,7 @@ export async function dragByKeys(card: HTMLElement, keys: readonly string[]): Pr
   const said: string[] = [];
   for (const code of keys) {
     fireEvent.keyDown(document.activeElement ?? card, { code });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     said.push(document.querySelector("[id^='DndLiveRegion']")?.textContent ?? "");
   }
   placed.mockRestore();

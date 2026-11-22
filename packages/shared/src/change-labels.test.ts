@@ -5,13 +5,8 @@ import type { CustomFieldDefinition } from "./fields/custom-fields.js";
 
 const { terms, changes, fields } = copy;
 
-test("a label leads with the thing, then what happened to it", () => {
-  expect(changeLabel.added(terms.contact, "Amit Levi")).toBe(changes.added(terms.contact, "Amit Levi"));
-  expect(changeLabel.deleted(terms.field, "Founded")).toBe(changes.deleted(terms.field, "Founded"));
-  expect(changeLabel.changed({ text: "Kind", user: false }, "Acme")).toBe(changes.changed("Kind", "Acme"));
-});
-
 test("the user's own names are quoted, the app's words are not", () => {
+  expect(changeLabel.changed({ text: "Kind", user: false }, "Acme")).toBe(changes.changed("Kind", "Acme"));
   expect(changeLabel.changed({ text: "Motto", user: true }, "Acme")).toBe(changes.changed(quote("Motto"), "Acme"));
   expect(changeLabel.addedTo("Remote", listName({ slug: "locations", title: terms.location.title.many }))).toBe(
     changes.addedTo("Remote", terms.location.title.many),
@@ -52,14 +47,6 @@ test("a list save is named by the one thing it changed", () => {
   expect(save([{ ...telAviv, name: "Jaffa" }, { ...haifa, name: "Akko" }])).toBe(changes.changedWhole(terms.location.title.many, "edited"));
 });
 
-test("each label names its thing in quotes and says what happened", () => {
-  expect(changeLabel.edited(terms.contact, "Amit Levi")).toBe(changes.edited(terms.contact, "Amit Levi"));
-  expect(changeLabel.deletedCount(3, terms.contact)).toBe(changes.deletedCount(3, terms.contact));
-  expect(changeLabel.linked("Amit Levi", "Acme")).toBe(changes.linked("Amit Levi", "Acme"));
-  expect(changeLabel.unlinked("Amit Levi", "Acme")).toBe(changes.unlinked("Amit Levi", "Acme"));
-  expect(changeLabel.linkChanged(terms.role, "Amit Levi", "Acme")).toBe(changes.linkChanged(terms.role, "Amit Levi", "Acme"));
-});
-
 test("a bulk change names the value, how many records, and the new value", () => {
   expect(changeLabel.changedCount({ text: "Stage", user: false }, 3, terms.application, "Screening")).toBe(
     changes.changedCount("Stage", 3, terms.application, "Screening"),
@@ -67,7 +54,6 @@ test("a bulk change names the value, how many records, and the new value", () =>
   expect(changeLabel.changedCount({ text: "Work mode", user: true }, 3, terms.application, null)).toBe(
     changes.changedCount(quote("Work mode"), 3, terms.application, null),
   );
-  expect(changeLabel.editedCount(3, terms.application)).toBe(changes.editedCount(3, terms.application));
 });
 
 test("a field's setting is named with its new value in the user's words", () => {

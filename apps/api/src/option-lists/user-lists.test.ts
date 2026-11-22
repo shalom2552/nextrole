@@ -1,5 +1,5 @@
-import { copy, type Option, quote, type UserOptionList } from "@nextrole/shared";
-import { eq, } from "drizzle-orm";
+import { copy, listTitleTaken, type Option, quote, type UserOptionList } from "@nextrole/shared";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { customFieldDefinitions, organizations, userListOptions, userLists } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -182,7 +182,7 @@ test("a field that picks a list deleted meanwhile is refused", async () => {
     () => inject("POST", "/api/custom-fields", { entityType: "organizations", label: "Mode", kind: "list", list: modes.id }),
   );
   expect(response.statusCode).toBe(400);
-  expect(response.json().errors.list).toBeTruthy();
+  expect(response.json().errors).toEqual({ list: copy.server.fields.pickListError });
   expect(await testApp.database.db.select().from(customFieldDefinitions)).toEqual([]);
 });
 
@@ -201,18 +201,11 @@ test("a field made with a new list makes both in one change; picking an existing
   expect(await allLists()).toEqual([]);
 });
 
-test("a new list must have a free name and a picked list must exist", async () => {
+test("a new list must have a free name", async () => {
   await makeList("Modes");
   const taken = await inject("POST", "/api/custom-fields", { entityType: "organizations", label: "Mode", kind: "list", list: { new: "modes" } });
   expect(taken.statusCode).toBe(409);
-  expect(taken.json().errors.list).toBeTruthy();
-  const missing = await inject("POST", "/api/custom-fields", {
-    entityType: "organizations",
-    label: "Mode",
-    kind: "list",
-    list: "0190a1b2-0000-7000-8000-000000000001",
-  });
-  expect(missing.statusCode).toBe(400);
+  expect(taken.json().errors).toEqual({ list: listTitleTaken });
   expect(await testApp.database.db.select().from(customFieldDefinitions)).toEqual([]);
 });
 
@@ -301,11 +294,4 @@ test("a rename to the title the list has writes no change", async () => {
     expect(response.statusCode, response.body).toBe(200);
     expect(response.json()).toEqual({ data: modes, change: null });
   }
-});
-
-test("a NUL in a list title is dropped", async () => {
-  const response = await inject("POST", "/api/option-lists", { title: `Mo${String.fromCharCode(0)}des` });
-
-  expect(response.statusCode, response.body).toBe(200);
-  expect(response.json().data.title).toBe("Modes");
 });

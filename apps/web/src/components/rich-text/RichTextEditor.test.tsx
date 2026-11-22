@@ -4,11 +4,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { createQueryClient } from "../../api/query-client";
 import { fakeEntitiesApi, testRecord } from "../../entities/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../../option-lists/fake-api";
 import { RichTextEditor } from "./RichTextEditor";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 function notes(...lines: string[]): RichTextDoc {
   return { type: "doc", content: lines.map((line) => ({ type: "paragraph", content: [{ type: "text", text: line }] })) };
@@ -153,7 +157,8 @@ test("a mention whose record comes back becomes a link again", async () => {
 function renderMentionable(recordId?: string) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
   const records = { organizations: [testRecord(1, { name: "Acme" }), testRecord(2, { name: "Globex" })], contacts: [testRecord(3, { name: "Ada" })] };
-  return renderNotes(fakeEntitiesApi({ records, fallback: lists.fetch }).fetch, recordId);
+  const api = fakeEntitiesApi({ records, fallback: lists.fetch });
+  return { ...renderNotes(api.fetch, recordId), api };
 }
 
 function renderNotes(fetch: (url: string, init?: RequestInit) => Promise<Response>, recordId?: string) {
@@ -240,25 +245,14 @@ test("@ alone lists records by title", async () => {
   expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual([`Acme${organizationType.labels.title.one}`, `Ada${contactType.labels.title.one}`, `Globex${organizationType.labels.title.one}`]);
 });
 
-test("Down moves the highlight and Tab picks it", async () => {
-  const { onChange } = renderMentionable();
-
-  const textbox = await typeInNotes("@a");
-  await screen.findByRole("option", { name: /Ada/ });
-  fireEvent.keyDown(textbox, { key: "ArrowDown" });
-  fireEvent.keyDown(textbox, { key: "Tab" });
-
-  expect(onChange.mock.lastCall?.[0].content[0].content[0].attrs).toMatchObject({ id: testId(3), label: "Ada" });
-});
-
-test("Down moves the highlight and Enter picks the second row", async () => {
+test.each(["Tab", "Enter"])("Down moves the highlight and %s picks the second row", async (key) => {
   const { onChange } = renderMentionable();
 
   const textbox = await typeInNotes("@a");
   await screen.findByRole("option", { name: /Ada/ });
   fireEvent.keyDown(textbox, { key: "ArrowDown" });
   await waitFor(() => expect(screen.getAllByRole("option")[1]?.getAttribute("aria-selected")).toBe("true"));
-  fireEvent.keyDown(textbox, { key: "Enter" });
+  fireEvent.keyDown(textbox, { key });
 
   expect(onChange.mock.lastCall?.[0].content[0].content[0].attrs).toMatchObject({ id: testId(3), label: "Ada" });
 });
@@ -284,12 +278,17 @@ test("the record the notes belong to is not listed", async () => {
 });
 
 test("deleting back from a query with no matches lists matches again", async () => {
-  renderMentionable();
+  const { api } = renderMentionable();
 
   const textbox = await typeInNotes("@acz");
   const editor = (textbox as HTMLElement & { editor: Editor }).editor;
-  await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  const answer = await vi.waitFor(() => {
+    const at = api.fetch.mock.calls.findIndex(([url]) => url.startsWith("/api/search?q=acz&"));
+    if (at < 0) throw new Error("no search for the query yet");
+    return api.fetch.mock.results[at]?.value;
+  });
+  await act(() => answer);
+  expect(screen.queryByRole("option")).toBeNull();
   act(() => {
     const end = editor.state.selection.from;
     editor.commands.deleteRange({ from: end - 1, to: end });

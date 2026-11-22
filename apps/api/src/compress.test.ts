@@ -48,7 +48,11 @@ test("a HEAD request is not compressed", async () => {
   expect(response.headers["content-encoding"]).toBeUndefined();
 });
 
-test("an encoder that fails sends the answer plain, with no encoding named", async () => {
+test("an encoder that fails sends the answer plain, with no encoding named", async ({ onTestFinished }) => {
+  onTestFinished(() => {
+    vi.doUnmock("node:zlib");
+    vi.resetModules();
+  });
   vi.resetModules();
   vi.doMock("node:zlib", async (original) => ({
     ...(await original<typeof import("node:zlib")>()),
@@ -64,5 +68,4 @@ test("an encoder that fails sends the answer plain, with no encoding named", asy
   expect(response.headers["content-encoding"]).toBeUndefined();
   expect(response.json()).toEqual(large);
   await failing.close();
-  vi.doUnmock("node:zlib");
 });

@@ -13,17 +13,18 @@ const page = `<!doctype html><title>NextRole</title>${"<p>shell</p>".repeat(200)
 const script = `console.log("app");\n`.repeat(200);
 const font = Buffer.alloc(4096, 7);
 const app = Fastify();
-let dir: string;
+let root: string;
 
 beforeAll(async () => {
-  dir = await mkdtemp(join(tmpdir(), "web-files-"));
-  await mkdir(join(dir, "assets"));
+  root = await mkdtemp(join(tmpdir(), "web-files-"));
+  const dir = join(root, "dist");
+  await mkdir(join(dir, "assets"), { recursive: true });
   await writeFile(join(dir, "index.html"), page);
   await writeFile(join(dir, "sw.js"), "self.skipWaiting();");
   await writeFile(join(dir, "manifest.webmanifest"), "{}");
   await writeFile(join(dir, "assets", "index-abc123.js"), script);
   await writeFile(join(dir, "assets", "inter-abc123.woff2"), font);
-  await writeFile(join(dir, "..", "web-files-secret.txt"), "secret");
+  await writeFile(join(root, "web-files-secret.txt"), "secret");
   answerErrors(app);
   compress(app);
   serveWebFiles(app, dir);
@@ -33,8 +34,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app.close();
-  await rm(dir, { recursive: true });
-  await rm(join(dir, "..", "web-files-secret.txt"));
+  await rm(root, { recursive: true });
 });
 
 const get = (url: string, headers: Record<string, string> = {}) => app.inject({ method: "GET", url, headers });

@@ -73,6 +73,7 @@ beforeEach(() => {
 afterEach(() => {
   restoreHeight();
   onRetry.mockClear();
+  vi.restoreAllMocks();
 });
 
 test("a column per column given, in order, each named by its label and count, empty ones too; each card links to its record", async () => {
@@ -100,12 +101,19 @@ test("a click on a card opens its record", async () => {
   await waitFor(() => expect(router.state.location.pathname).toBe("/tasks/t3"));
 });
 
-test("Space, Right, Space moves a card to the next column", async () => {
+test("Space, Right, Space moves a card to the next column, announcing the card and the column it is over, never an id", async () => {
   const { onMove } = renderBoard();
 
-  await drag("Paint the fence", ["Space", "ArrowRight", "Space"]);
+  const said = await drag("Paint the fence", ["Space", "ArrowRight", "Space"]);
 
   expect(onMove.mock.calls).toEqual([[tasks[0], "doing"]]);
+  expect(said).toEqual([
+    copy.lists.kanban.pickedUp("Paint the fence", "Todo"),
+    copy.lists.kanban.over("Paint the fence", "Doing"),
+    copy.lists.kanban.dropped("Paint the fence", "Doing"),
+  ]);
+  expect(said.join(" ")).not.toContain("t1");
+  expect(said.join(" ")).not.toContain("doing");
 });
 
 test("on a board that scrolls sideways each Left or Right moves the card one column, brings that column into view and says so", async () => {
@@ -133,18 +141,6 @@ test("a card moved onto the column for no value moves to no value", async () => 
   await drag("Mow the lawn", ["Space", "ArrowRight", "ArrowRight", "Space"]);
 
   expect(onMove.mock.calls).toEqual([[tasks[2], null]]);
-});
-
-test("moving by keyboard announces the card and the column it is over, never an id", async () => {
-  renderBoard();
-
-  const said = await drag("Paint the fence", ["Space", "ArrowRight", "Space"]);
-
-  expect(said[0]).toBe(copy.lists.kanban.pickedUp("Paint the fence", "Todo"));
-  expect(said[1]).toBe(copy.lists.kanban.over("Paint the fence", "Doing"));
-  expect(said[2]).toBe(copy.lists.kanban.dropped("Paint the fence", "Doing"));
-  expect(said.join(" ")).not.toContain("t1");
-  expect(said.join(" ")).not.toContain("doing");
 });
 
 test("Escape puts the card back and says so; a drop on its own column moves nothing", async () => {
@@ -195,8 +191,8 @@ test("a mouse drag onto a column that takes no drops moves nothing; onto one tha
   const shut = board.map((column) => (column.key === "doing" ? { ...column, droppable: false } : column));
   const { onMove } = renderBoard({ columns: loaded(shut) });
   const card = await screen.findByRole("link", { name: "Paint the fence" });
-  const placed = placeBoard();
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  placeBoard();
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
   const dragTo = async (x: number) => {
     fireEvent.mouseDown(card, { button: 0, clientX: 100, clientY: 70 });
     fireEvent.mouseMove(document, { clientX: 120, clientY: 70 });
@@ -210,7 +206,6 @@ test("a mouse drag onto a column that takes no drops moves nothing; onto one tha
   await dragTo(450);
   expect(onMove).not.toHaveBeenCalled();
   await dragTo(750);
-  placed.mockRestore();
 
   expect(onMove.mock.calls).toEqual([[tasks[0], "done"]]);
 });
@@ -348,14 +343,11 @@ test("cards of different heights each keep their own height", async () => {
   try {
     renderBoard({ columns: loaded([{ key: "todo", label: "Todo", rows: tasks, droppable: true }]) });
     const list = await screen.findByRole("list");
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+    await waitFor(() => expect(list.style.height).toBe("200px"));
 
     const items = within(list).getAllByRole("listitem");
     expect(items[1]?.style.transform).toBe("translateY(40px)");
     expect(items[2]?.style.transform).toBe("translateY(160px)");
-    expect(list.style.height).toBe("200px");
   } finally {
     if (offsetHeight) Object.defineProperty(HTMLElement.prototype, "offsetHeight", offsetHeight);
   }

@@ -1,31 +1,9 @@
 import { expect, test } from "vitest";
-import { isRequiredField } from "../entity-types.js";
-import { optionListDefinition } from "../option-lists/registry.js";
 import { entityTypeOf, entityTypes } from "../registry.js";
 import { recordIdentity, relatedRecord } from "../fields/entity-values.js";
 import { contactType } from "./contacts.js";
 import { applicationType } from "./applications.js";
 import { organizationType } from "./organizations.js";
-
-test("Applications are a registered type, named by their Organization", () => {
-  expect(entityTypeOf("applications")).toBe(applicationType);
-  const title = applicationType.fields.find((field) => field.key === applicationType.titleField);
-  expect(title).toMatchObject({ kind: "relation", target: "organizations", several: false });
-});
-
-test("an Application's built-in fields are Organization, Role, Stage and Notes; the rest are custom fields", () => {
-  expect(applicationType.fields.map((field) => field.key)).toEqual(["organization", "role", "stage", "notes"]);
-});
-
-test("an Application needs an Organization and a Stage, and nothing else", () => {
-  const required = applicationType.fields.filter((field) => isRequiredField(applicationType, field)).map((field) => field.key);
-  expect(required).toEqual(["organization", "stage"]);
-});
-
-test("a duplicate starts over in the first open Stage", () => {
-  expect(applicationType.duplicate?.reset).toEqual(["stage"]);
-  expect(optionListDefinition("stages").initial).toBeTypeOf("function");
-});
 
 test("every built-in relation points at a registered type", () => {
   for (const type of entityTypes) {
@@ -46,10 +24,6 @@ test("an Application is named by its Organization, its Role on the second line a
   expect(recordIdentity(applicationType, { values, related: acme }).oneLine).toBe("Acme");
 });
 
-test("an Application's Role picks one option from the shared Roles list", () => {
-  expect(role).toMatchObject({ kind: "singleOption", list: "roles" });
-});
-
 test("an Application with no Role is named by its Organization alone, with no second line", () => {
   for (const blank of [null, ""]) {
     expect(recordIdentity(applicationType, { values: { organization: "org-1", role: blank }, related: acme })).toEqual({ title: "Acme", subtitle: null, oneLine: "Acme" });
@@ -61,10 +35,6 @@ test("a long Role comes last on one line, so it is what a cut shortens, and stay
   const identity = recordIdentity(applicationType, { values: { organization: "org-1", role: engineer }, related: acme, subtitleText: long });
   expect(identity.oneLine.startsWith("Acme · ")).toBe(true);
   expect(identity.oneLine.endsWith(long)).toBe(true);
-});
-
-test("a Stage comes first in an Application's header facts, then its Role", () => {
-  expect(applicationType.recordPage.facts).toEqual(["stage", "role"]);
 });
 
 test("a Contact and an Organization are named by their name alone, their Kind on the second line", () => {

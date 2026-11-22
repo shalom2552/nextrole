@@ -112,21 +112,7 @@ test("a List field defaults to a new list named after the field, made on save", 
   await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ label: "Stage", kind: "list", list: { new: "Pipeline steps" } })]));
 });
 
-test("choosing an existing list instead makes no new list", async () => {
-  const sheet = await openNewSheet();
-
-  fireEvent.change(within(sheet).getByLabelText(copy.fields.settings.label), { target: { value: "Stage" } });
-  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.kind }));
-  fireEvent.click(await screen.findByRole("option", { name: copy.fields.types.list }));
-  fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.list }));
-  fireEvent.click(await screen.findByRole("option", { name: copy.terms.location.title.many }));
-  expect(within(sheet).queryByLabelText(copy.fields.list.nameLabel)).toBeNull();
-  fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.newField.create }));
-
-  await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ label: "Stage", kind: "list", list: "locations" })]));
-});
-
-test("a List field can allow multiple from the start", async () => {
+test("a List field on an existing list makes no new list, and can allow multiple from the start", async () => {
   const sheet = await openNewSheet();
 
   expect(within(sheet).queryByRole("switch", { name: copy.fields.settings.several })).toBeNull();
@@ -135,10 +121,11 @@ test("a List field can allow multiple from the start", async () => {
   fireEvent.click(await screen.findByRole("option", { name: copy.fields.types.list }));
   fireEvent.click(within(sheet).getByRole("combobox", { name: copy.fields.settings.list }));
   fireEvent.click(await screen.findByRole("option", { name: copy.terms.location.title.many }));
+  expect(within(sheet).queryByLabelText(copy.fields.list.nameLabel)).toBeNull();
   fireEvent.click(within(sheet).getByRole("switch", { name: copy.fields.settings.several }));
   fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.newField.create }));
 
-  await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ kind: "list", list: "locations", several: true })]));
+  await waitFor(() => expect(posts()).toEqual([expect.objectContaining({ label: "Where", kind: "list", list: "locations", several: true })]));
 });
 
 test("creating closes the sheet and opens the new field's sheet", async () => {

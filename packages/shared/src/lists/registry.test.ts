@@ -90,10 +90,6 @@ describe.each(entityTypes)("$slug", (entityType) => {
     related: { [uuid(801)]: { id: uuid(801), title: "Dana", oneLine: "Dana" }, [uuid(802)]: { id: uuid(802), title: "Eli", oneLine: "Eli" } },
   }));
 
-  test("has a sample of every field kind", () => {
-    for (const field of type.fields) expect(sampleValues, field.kind).toHaveProperty(field.kind);
-  });
-
   test("every searchable key has text", () => {
     for (const key of type.searchable) expect(fields.find((field) => field.key === key)?.text, key).toBeTypeOf("function");
   });

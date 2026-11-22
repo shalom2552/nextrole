@@ -70,6 +70,7 @@ export default defineConfig(({ command, mode }) => ({
   build: { chunkSizeWarningLimit: 2000 },
   server: command === "build" || mode === "test" ? {} : devServer(),
   test: {
+    isolate: false,
     projects: [
       {
         extends: true,

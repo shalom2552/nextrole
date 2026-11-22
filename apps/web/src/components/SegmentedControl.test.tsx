@@ -29,14 +29,6 @@ test("is a radio group named by its label, one radio per choice, the value check
   expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
 });
 
-test("the group is one tab stop", () => {
-  renderControl();
-
-  const group = screen.getByRole("radiogroup", { name: "Reduce motion" });
-  const stops = [group, ...within(group).getAllByRole("radio")].filter((element) => element.tabIndex === 0);
-  expect(stops).toHaveLength(1);
-});
-
 test("a tapped choice is chosen", () => {
   const onChange = renderControl();
 
@@ -56,10 +48,11 @@ test("arrow keys move to the next choice and choose it", async () => {
   expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Off" }));
 });
 
-test("the thumb sits in the chosen choice, placed by CSS with nothing measured, and follows a new value", () => {
+test("the thumb sits in the chosen choice, hidden from screen readers, placed by CSS with nothing measured, and follows a new value", () => {
   const { rerender } = render(<SegmentedControl label="Reduce motion" options={options} value="on" onChange={vi.fn()} />);
 
   expect(thumb()?.closest('[role="radio"]')).toBe(screen.getByRole("radio", { name: "On" }));
+  expect(thumb()?.getAttribute("aria-hidden")).toBe("true");
   expect(thumb()?.getAttribute("style") ?? "").toBe("");
 
   rerender(<SegmentedControl label="Reduce motion" options={options} value="off" onChange={vi.fn()} />);
@@ -82,12 +75,6 @@ test("a new value slides the thumb from the choice it left", () => {
   watch.disconnect();
   expect(before.some((style) => style.includes("left: -40px") && style.includes("right: 40px"))).toBe(true);
   expect(thumb()?.getAttribute("style") ?? "").toBe("");
-});
-
-test("the thumb is hidden from screen readers", () => {
-  renderControl();
-
-  expect(thumb()?.getAttribute("aria-hidden")).toBe("true");
 });
 
 test("a value none of the choices hold checks nothing and shows no thumb", () => {

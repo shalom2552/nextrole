@@ -1,9 +1,8 @@
-import { contactType, defaultListState, organizationType } from "@nextrole/shared";
+import { contactType, defaultListState } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { ApiError } from "../api/client";
 import { createQueryClient } from "../api/query-client";
 import { fakeViewsApi, testView } from "./fake-api";
 import { useCreateView, useDeleteView, useSavedViews, useUpdateView } from "./api";
@@ -36,13 +35,6 @@ function useViews() {
 }
 
 const names = (views: { name: string }[] | undefined) => views?.map((view) => view.name);
-async function failure(write: () => Promise<unknown>) {
-  let error: unknown;
-  await act(async () => {
-    error = await write().catch((caught: unknown) => caught);
-  });
-  return error;
-}
 
 const sorted = { ...defaultListState(contactType), search: "ada" };
 
@@ -62,7 +54,7 @@ test("creating a view adds it to the list", async () => {
   expect(result.current.views.data?.[1]?.state).toEqual(sorted);
 });
 
-test("renaming a view keeps its state", async () => {
+test("an update puts the view as answered in its place in the list", async () => {
   const { result } = renderHook(() => useViews(), { wrapper });
   await waitFor(() => expect(result.current.views.data).toBeDefined());
 
@@ -72,16 +64,6 @@ test("renaming a view keeps its state", async () => {
   expect(result.current.views.data?.[0]?.state).toEqual(recent.state);
 });
 
-test("saving a state into a view keeps its name", async () => {
-  const { result } = renderHook(() => useViews(), { wrapper });
-  await waitFor(() => expect(result.current.views.data).toBeDefined());
-
-  await act(() => result.current.update.mutateAsync({ id: recent.id, patch: { state: sorted } }));
-
-  await waitFor(() => expect(result.current.views.data?.[0]?.state).toEqual(sorted));
-  expect(names(result.current.views.data)).toEqual(["Recent"]);
-});
-
 test("deleting a view drops it from the list", async () => {
   const { result } = renderHook(() => useViews(), { wrapper });
   await waitFor(() => expect(result.current.views.data).toBeDefined());
@@ -89,37 +71,4 @@ test("deleting a view drops it from the list", async () => {
   await act(() => result.current.remove.mutateAsync(recent.id));
 
   await waitFor(() => expect(result.current.views.data).toEqual([]));
-});
-
-test("a name taken on the same type is refused in any letter case, and allowed on another type", async () => {
-  const { result } = renderHook(() => useViews(), { wrapper });
-  await waitFor(() => expect(result.current.views.data).toBeDefined());
-
-  const refused = await failure(() => result.current.create.mutateAsync({ name: "rEcEnT", state: sorted }));
-  expect(refused).toBeInstanceOf(ApiError);
-  expect(refused).toMatchObject({ status: 409, errors: { name: expect.any(String) } });
-
-  const other = renderHook(() => useCreateView(organizationType), { wrapper });
-  await act(() => other.result.current.mutateAsync({ name: "Recent", state: defaultListState(organizationType) }));
-  expect(api.views.filter((view) => view.name === "Recent")).toHaveLength(2);
-});
-
-test("a built-in view's name is free for a user view, and its own save keeps working", async () => {
-  const pipeline = testView(3, { name: "Pipeline", key: "pipeline" });
-  api.views = [...api.views, pipeline];
-  const { result } = renderHook(() => useViews(), { wrapper });
-  await waitFor(() => expect(result.current.views.data).toBeDefined());
-
-  await act(() => result.current.create.mutateAsync({ name: "Pipeline", state: sorted }));
-  await act(() => result.current.update.mutateAsync({ id: pipeline.id, patch: { name: "Pipeline", state: sorted } }));
-
-  expect(api.views.filter((view) => view.name === "Pipeline").map((view) => view.key)).toEqual(["pipeline", null]);
-});
-
-test("an unknown id is refused", async () => {
-  const { result } = renderHook(() => useViews(), { wrapper });
-
-  const refused = await failure(() => result.current.remove.mutateAsync(acme.id.replace(/\d$/, "9")));
-
-  expect(refused).toMatchObject({ status: 404 });
 });

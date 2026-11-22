@@ -68,13 +68,6 @@ test("from lg the sidebar is open and its toggle, named for what it will do, col
   expect(sidebarState()).toBe("expanded");
 });
 
-test("below md there is no sidebar", async () => {
-  await renderAppAt(500);
-
-  expect(document.querySelector('[data-slot="sidebar"]')).toBeNull();
-  expect(screen.getByRole("navigation", { name: copy.app.nav.main })).toBeDefined();
-});
-
 test("the skip link comes before the nav and moves focus into the page", async () => {
   await renderAppAt(1440);
   const skip = screen.getByRole("button", { name: copy.app.nav.skipToContent });

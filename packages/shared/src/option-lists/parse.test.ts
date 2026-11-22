@@ -138,22 +138,17 @@ test("a save that is not a list of options is rejected", () => {
   }
 });
 
-test("a quick-add takes a trimmed name", () => {
+test("a quick-add takes a trimmed name, NUL dropped", () => {
   expect(parseOptionName(stages, { name: " Screening " })).toEqual({ ok: true, value: "Screening" });
   expect(parseOptionName(stages, { name: "" })).toEqual({ ok: false, message: copy.optionLists.errors.nameRequired(stages.labels) });
   expect(parseOptionName(stages, "Screening")).toEqual({ ok: false, message: copy.optionLists.errors.nameRequired(stages.labels) });
+  expect(parseOptionName(stages, { name: `Ap${String.fromCharCode(0)}plied` })).toEqual({ ok: true, value: "Applied" });
 });
 
 test("a quick-add refuses a name the list has, whatever its case", () => {
   const taken = parseOptionName(stages, { name: " applied " }, ["Wishlist", "Applied"]);
   expect(taken).toEqual({ ok: false, message: optionNameTaken(stages, "applied") });
   expect(parseOptionName(stages, { name: "Ghosted" }, ["Wishlist", "Applied"])).toEqual({ ok: true, value: "Ghosted" });
-});
-
-test("the taken-name refusal names the option with a or an", () => {
-  const offices = { ...stages, labels: { title: { one: "Office", many: "Offices" }, sentence: { one: "office", many: "offices" } } };
-  expect(optionNameTaken(stages, "applied")).toBe(copy.optionLists.errors.nameTaken(stages.labels, "applied"));
-  expect(optionNameTaken(offices, "Paris")).toBe(copy.optionLists.errors.nameTaken(offices.labels, "Paris"));
 });
 
 test("new options take Palette colors in turn", () => {
@@ -168,18 +163,7 @@ test("a new option's extras start at their defaults", () => {
   expect(extrasDefaults(palette)).toEqual({});
 });
 
-test("a NUL in an option name is dropped", () => {
-  expect(parseOptionName(stages, { name: `Ap${String.fromCharCode(0)}plied` })).toEqual({ ok: true, value: "Applied" });
-});
-
-test("the Stages list takes its category choices from the fixed Stage categories", () => {
-  const { category } = stagesList.extras;
-  expect(category).toMatchObject({ kind: "select", options: [
-      { value: "open", label: copy.optionLists.fixed.stageCategories.open },
-      { value: "active", label: copy.optionLists.fixed.stageCategories.active },
-      { value: "won", label: copy.optionLists.fixed.stageCategories.won },
-      { value: "lost", label: copy.optionLists.fixed.stageCategories.lost },
-    ], default: "active" });
+test("a new Stage starts in the active category", () => {
   expect(extrasDefaults(stagesList)).toEqual({ category: "active" });
 });
 

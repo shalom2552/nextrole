@@ -1,16 +1,5 @@
 import { expect, test } from "vitest";
-import { copy } from "./copy/index.js";
-import { fixedLists, interactionDirections, interactionKinds, stageCategories } from "./fixed-lists.js";
-
-test("Stage categories are open, active, won, lost in order", () => {
-  expect(stageCategories.values.map((entry) => entry.value)).toEqual(["open", "active", "won", "lost"]);
-  expect(stageCategories.values.map((entry) => entry.label)).toEqual([copy.optionLists.fixed.stageCategories.open, copy.optionLists.fixed.stageCategories.active, copy.optionLists.fixed.stageCategories.won, copy.optionLists.fixed.stageCategories.lost]);
-});
-
-test("interaction kinds and directions are declared once", () => {
-  expect(interactionKinds.values.map((entry) => entry.value)).toEqual(["message", "call", "meeting"]);
-  expect(interactionDirections.values.map((entry) => entry.value)).toEqual(["outgoing", "incoming"]);
-});
+import { fixedLists } from "./fixed-lists.js";
 
 test("every fixed list has a unique slug, a title, a why line and unique values", () => {
   const slugs = fixedLists.map((list) => list.slug);

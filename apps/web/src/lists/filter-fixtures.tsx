@@ -13,6 +13,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { render } from "@testing-library/react";
 import { type ReactElement, useState } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { DisplayButton } from "./DisplayButton";
 import type { ListControls } from "./list-controls";
 import type { ListChange } from "./use-list-state";
 
@@ -63,9 +64,8 @@ function Harness({ view, initial, listFields, onState }: HarnessProps) {
   return view({ fields: listFields, state, onChange, context });
 }
 
-export function renderControls(view: HarnessProps["view"], filters: ListFilter[] = [], listFields: readonly ListField[] = fields) {
-  let latest: ListState = { ...defaultListState(organizationType), filters };
-  const initial = latest;
+function renderState(view: HarnessProps["view"], initial: ListState, listFields: readonly ListField[]) {
+  let latest = initial;
   const component = () => <Harness view={view} initial={initial} listFields={listFields} onState={(state) => (latest = state)} />;
   const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
   render(
@@ -73,5 +73,32 @@ export function renderControls(view: HarnessProps["view"], filters: ListFilter[]
       <RouterProvider router={router} />
     </TooltipProvider>,
   );
-  return { filters: () => latest.filters };
+  return () => latest;
+}
+
+export function renderControls(view: HarnessProps["view"], filters: ListFilter[] = [], listFields: readonly ListField[] = fields) {
+  const state = renderState(view, { ...defaultListState(organizationType), filters }, listFields);
+  return { filters: () => state().filters };
+}
+
+export const builtInFields = listFieldsOf(resolveEntityType(organizationType, []));
+export const nextControl = "Next control";
+
+interface DisplayOptions {
+  width?: number;
+  initial?: Partial<ListState>;
+  listFields?: readonly ListField[];
+  disabled?: boolean;
+  fixed?: boolean;
+}
+
+export function renderDisplay({ width = window.innerWidth, initial = {}, listFields = builtInFields, disabled = false, fixed = false }: DisplayOptions = {}) {
+  window.innerWidth = width;
+  const view = (controls: ListControls) => (
+    <>
+      <DisplayButton {...controls} touch={width < 768} disabled={disabled} fixed={fixed} />
+      <button type="button">{nextControl}</button>
+    </>
+  );
+  return { state: renderState(view, { ...defaultListState(organizationType), ...initial }, listFields) };
 }

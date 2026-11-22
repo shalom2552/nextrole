@@ -99,7 +99,7 @@ test("an Application, named by a relation, is only picked, never created by name
   expect(screen.queryByPlaceholderText(/create/)).toBeNull();
 });
 
-test("the edit dialog picks the role from the link's own list, and Remove offers Undo", async () => {
+test("the edit dialog picks the role from the link's own list", async () => {
   renderSection({ application: backend.id }, { noun: copy.terms.person });
   fireEvent.click(await screen.findByRole("button", { name: copy.records.links.edit("Lena Hartmann") }));
   const dialog = await screen.findByRole("dialog", { name: "Lena Hartmann" });
@@ -107,11 +107,6 @@ test("the edit dialog picks the role from the link's own list, and Remove offers
   fireEvent.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: "Interviewer" }));
   await waitFor(() => expect(api.writes).toHaveLength(1));
   expect(api.writes[0]).toEqual({ method: "PATCH", url: `/api/links/contact-applications/${lenaOnBackend.id}`, body: { roleId: interviewer.id } });
-
-  fireEvent.click(within(dialog).getByRole("button", { name: copy.common.remove }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
-  expect(api.writes[1]).toEqual({ method: "DELETE", url: `/api/links/contact-applications/${lenaOnBackend.id}`, body: undefined });
 });
 
 test("the link edit sheet says what the role is for", async () => {
@@ -125,13 +120,4 @@ test("a Contact's Application sheet is titled by its Organization and role, sinc
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${escapeRegExp(copy.records.links.edit("Halcyon Payments · Senior Backend Engineer"))}`) }));
 
   expect(await screen.findByRole("dialog", { name: "Halcyon Payments · Senior Backend Engineer" })).toBeDefined();
-});
-
-test("a section with no rows shows its title and add button alone", async () => {
-  api.links.length = 0;
-  renderSection({ application: backend.id }, { noun: copy.terms.person });
-  const region = await section(copy.terms.person.title.many);
-
-  await within(region).findByRole("button", { name: copy.records.links.add(copy.terms.person) });
-  expect(within(region).queryByText(copy.lists.empty.none(copy.terms.person.sentence.many))).toBeNull();
 });

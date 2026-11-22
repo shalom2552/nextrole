@@ -64,7 +64,6 @@ test("a statement past the timeout is cancelled in the database, and the client 
   expect(running.rows).toEqual([]);
   await app.close();
   await slow.close();
-  await scratch.drop();
 });
 
 function expectPlainMessage(body: unknown) {

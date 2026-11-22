@@ -1,7 +1,11 @@
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { SegmentedNav } from "./SegmentedNav";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const items = [
   { label: "Contacts", to: "/contacts" },
@@ -26,7 +30,7 @@ test("with replace, switching between the views keeps one history entry", async 
 
 test("the current view scrolls into view, so a tab past a phone's edge shows on open", async () => {
   const scrolled: Element[] = [];
-  const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+  vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
     scrolled.push(this);
   });
   const root = createRootRoute({ component: () => (<><SegmentedNav label="Record types" items={items} /><Outlet /></>) });
@@ -36,5 +40,4 @@ test("the current view scrolls into view, so a tab past a phone's edge shows on 
   await screen.findByText("Organizations page");
 
   await waitFor(() => expect(scrolled).toEqual([screen.getByRole("link", { name: "Organizations" })]));
-  scroll.mockRestore();
 });

@@ -120,7 +120,6 @@ test("the URL's view gives the state, a param overrides it, and the overridden l
   await openView(near, "&q=beta");
 
   expect(list().viewQuery.data?.id).toBe(near.id);
-  expect(list().viewQuery.data?.id).toBe(near.id);
   expect(stateOf()).toEqual({ ...near.state, search: "beta" });
   expect(list().dirty).toBe(true);
 });

@@ -21,3 +21,7 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-22] rule | decisions cap 150 to 250
 - `decisions` cap raised to 250 lines in its header and in `rules`. (user)
+
+## [2026-11-22] work | test suite review
+- `gotchas` "Api tests": test databases dropped together at the end of a run; `drizzle-kit/api` imported only for fixture tables.
+- Shared modules between test files (`isolate: false`) went to docs/agents/development.md "Traps", not the wiki.
