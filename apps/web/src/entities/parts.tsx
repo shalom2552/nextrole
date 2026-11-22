@@ -1,7 +1,18 @@
-import { contactApplicationsLink, copy, contactOrganizationsLink, type EntityParts, type EntityType, entityTypes } from "@nextrole/shared";
+import {
+  applicationType,
+  contactApplicationsLink,
+  contactType,
+  copy,
+  contactOrganizationsLink,
+  type EntityParts,
+  type EntityType,
+  entityTypes,
+  organizationType,
+} from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { ApplicationsSection, ApplicationStage, NewApplicationButton } from "../applications/ApplicationsSection";
 import { StageHistorySection } from "../applications/StageHistorySection";
+import { InteractionsSection } from "../interactions/InteractionsSection";
 import { LinksSection } from "../links/LinksSection";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { EntityDetailPage, type Related } from "./EntityDetailPage";
@@ -21,11 +32,17 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   organizations: {
     icon: entityLooks.organizations.icon,
     action: (record) => <NewApplicationButton id={record.id} />,
-    cards: (record) => <ApplicationsSection id={record.id} />,
+    cards: (record) => (
+      <>
+        <ApplicationsSection id={record.id} />
+        <InteractionsSection of={organizationType} id={record.id} />
+      </>
+    ),
     related: (record) => <LinksSection link={contactOrganizationsLink} of={{ organization: record.id }} noun={copy.terms.person} />,
   },
   contacts: {
     icon: entityLooks.contacts.icon,
+    cards: (record) => <InteractionsSection of={contactType} id={record.id} />,
     related: (record) => (
       <>
         <LinksSection link={contactOrganizationsLink} of={{ contact: record.id }} />
@@ -35,7 +52,12 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   },
   applications: {
     icon: entityLooks.applications.icon,
-    cards: (record) => <StageHistorySection applicationId={record.id} />,
+    cards: (record) => (
+      <>
+        <InteractionsSection of={applicationType} id={record.id} />
+        <StageHistorySection applicationId={record.id} />
+      </>
+    ),
     related: (record) => <LinksSection link={contactApplicationsLink} of={{ application: record.id }} noun={copy.terms.person} />,
   },
   interactions: { icon: entityLooks.interactions.icon },

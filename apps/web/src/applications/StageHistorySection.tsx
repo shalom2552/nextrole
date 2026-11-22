@@ -23,6 +23,7 @@ import { TitledCard } from "../components/TitledCard";
 import { DateTimeInput, fromLocalDateTime, localDateTime } from "../entities/fields/controls";
 import { OptionCell } from "../entities/fields/cells";
 import { formatDuration, formatInstantDay } from "../entities/fields/day";
+import { useMinuteClock } from "../hooks/use-minute-clock";
 import { useListDefinition, useOptionList } from "../option-lists/api";
 import { OptionPicker } from "../option-lists/OptionPicker";
 import { useAddStageHistoryEntry, useDeleteStageHistoryEntry, useEditStageHistoryEntry, useStageHistory } from "./stage-history-api";
@@ -99,15 +100,6 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
       </ResponsiveDialog>
     </TitledCard>
   );
-}
-
-function useMinuteClock(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
 }
 
 function timeInStage(entry: StageHistoryEntry, nextEnteredAt: string | undefined, now: Date): string {

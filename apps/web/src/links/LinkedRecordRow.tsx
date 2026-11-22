@@ -1,6 +1,7 @@
 import type { EntityType } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 import { cn } from "@/lib/utils";
 import { EntityAvatar } from "../entities/look";
 import { recordPath } from "../entities/paths";
@@ -16,11 +17,16 @@ interface LinkedRecordRowProps {
   trailing?: ReactNode;
   actions?: ReactNode;
   inCard?: boolean;
+  icon?: LucideIcon;
+  ref?: Ref<HTMLLIElement>;
+  item?: Omit<ComponentProps<"li">, "className" | "children" | "ref">;
 }
 
-export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, avatar = true, trailing, actions, inCard = false }: LinkedRecordRowProps) {
+export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, avatar = true, trailing, actions, inCard = false, icon, ref, item }: LinkedRecordRowProps) {
   return (
     <li
+      {...item}
+      ref={ref}
       data-slot={inCard ? "card-row" : undefined}
       data-row
       className={cn(
@@ -36,9 +42,9 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, a
           inCard ? "px-card" : "px-linked-row-x",
         )}
       >
-        {avatar && <EntityAvatar type={type} title={title} />}
+        {avatar && <EntityAvatar type={type} title={title} icon={icon} />}
         <span className="flex min-w-0 flex-auto flex-col">
-          <span className={cn("truncate text-row-title", !title && "text-faint")} title={title || undefined}>
+          <span data-slot="linked-row-title" className={cn("truncate text-row-title", !title && "text-faint")} title={title || undefined}>
             {title || emptyTitle}
           </span>
           {(subtitle || note) && (

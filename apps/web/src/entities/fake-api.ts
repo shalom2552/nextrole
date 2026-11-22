@@ -33,6 +33,8 @@ import {
   recordIdentity,
   relatedRecord,
   applicationType,
+  interactionType,
+  isRequiredField,
   parseStageHistoryEntry,
   type StageHistoryEntry,
 } from "@nextrole/shared";
@@ -186,6 +188,8 @@ export function fakeEntitiesApi({
     }
     const history = url.match(/^\/api\/entities\/applications\/([^/]+)\/stage-history(?:\/([^/]+))?$/);
     if (history) return stageHistoryRoute(api, history[1] as string, history[2], init, () => nextId++, nextChangeId);
+    const timeline = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/]+)\/([^/]+)\/interactions$/);
+    if (timeline) return timelineRoute(api, timeline[1] as string, timeline[2] as string);
     const bulk = init?.method === "POST" && url.match(/^\/api\/entities\/([^/]+)\/(delete|references)$/);
     if (bulk) return bulkRoute(api, bulk[1] as string, bulk[2] as "delete" | "references", JSON.parse(String(init?.body)), references, nextChangeId);
     const match = url.match(/^\/api\/entities\/([^/]+)(?:\/([^/]+))?(\/references|\/duplicate)?$/);
@@ -236,6 +240,26 @@ export function fakeEntitiesApi({
 
   api.fetch = fetch;
   return api;
+}
+
+const linksTo = (field: EntityType["fields"][number], slug: string) => field.kind === "relation" && field.target === slug;
+
+function timelineRoute(world: RecordsAndLists, slug: string, id: string): Response {
+  const type = entityTypeOf(slug);
+  const links = interactionType.fields.filter((field) => field.kind === "relation" && field.several);
+  if (!type || !links.some((field) => linksTo(field, slug))) return Response.json({ message: copy.server.records.noTypeError(slug) }, { status: 404 });
+  if (!(world.records[slug] ?? []).some((record) => record.id === id)) return Response.json({ message: copy.server.records.noRecordError(type.labels) }, { status: 404 });
+  const targets = new Set([`${slug}:${id}`]);
+  for (const dependent of entityTypes) {
+    const owner = dependent.fields.find((field) => linksTo(field, slug) && isRequiredField(dependent, field));
+    if (!owner) continue;
+    for (const record of world.records[dependent.slug] ?? []) if (record.values[owner.key] === id) targets.add(`${dependent.slug}:${record.id}`);
+  }
+  const linked = (record: EntityRecord) =>
+    links.some((field) => field.kind === "relation" && Array.isArray(record.values[field.key]) && (record.values[field.key] as string[]).some((target) => targets.has(`${field.target}:${target}`)));
+  const at = (record: EntityRecord) => String(record.values.occurredAt);
+  const found = (world.records.interactions ?? []).filter(linked).sort((a, b) => (at(a) === at(b) ? (a.id < b.id ? -1 : 1) : at(a) > at(b) ? -1 : 1));
+  return Response.json(found.map((record) => withRelated(record, world, interactionType)));
 }
 
 function noteStage(api: FakeEntitiesApi, type: EntityType, record: EntityRecord, values: EntityRecord["values"], nextNumber: () => number) {

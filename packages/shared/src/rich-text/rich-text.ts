@@ -96,6 +96,16 @@ export function parseRichText(label: string, input: unknown): ParseResult<RichTe
   return ok({ doc: node.toJSON(), text: plainText(node) });
 }
 
+export function richTextFirstLine(input: unknown): string {
+  const node = documentNode(input);
+  if (!node) return "";
+  for (const line of plainText(node).split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed !== "") return trimmed;
+  }
+  return "";
+}
+
 export function mentionTargets(doc: RichTextDoc): { type: string; id: string }[] {
   const targets = new Map<string, { type: string; id: string }>();
   schema.nodeFromJSON(doc).descendants((node) => {

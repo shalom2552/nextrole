@@ -25,7 +25,7 @@ export const entityLooks: EntityParts<EntityLook> = {
 export const entityIcon = (type: EntityType): LucideIcon => entityLooks[type.slug as EntitySlug].icon;
 export const showsInitials = (type: EntityType): boolean => entityLooks[type.slug as EntitySlug]?.avatar === "initials";
 
-export function EntityAvatar({ type, title }: { type: EntityType; title: string }) {
+export function EntityAvatar({ type, title, icon }: { type: EntityType; title: string; icon?: LucideIcon }) {
   const disc = "flex size-avatar shrink-0 items-center justify-center rounded-full";
   if (showsInitials(type)) {
     return (
@@ -34,7 +34,7 @@ export function EntityAvatar({ type, title }: { type: EntityType; title: string 
       </span>
     );
   }
-  const Icon = entityIcon(type);
+  const Icon = icon ?? entityIcon(type);
   return (
     <span aria-hidden className={`${disc} border bg-surface-2 text-muted-foreground`}>
       <Icon className="size-icon" />

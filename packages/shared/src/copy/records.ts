@@ -75,6 +75,14 @@ export const records = {
       const way = kind !== "message" ? "with" : direction === "incoming" ? "from" : "to";
       return `${kindName} ${way} ${list(shown, "and")}`;
     },
+    upcoming: "Upcoming",
+    past: "Past",
+    empty: `No ${terms.interaction.sentence.many} yet. Log one with the buttons above.`,
+    logButtons: `Log ${terms.interaction.title.one}`,
+    sentMessage: "Sent a Message",
+    theyReplied: "They Replied",
+    hadCall: "Had a Call",
+    met: "Met",
   },
 
   stageHistory: {

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { copy } from "../copy/index.js";
-import { mentionTargets, parseRichText } from "./rich-text.js";
+import { mentionTargets, parseRichText, richTextFirstLine } from "./rich-text.js";
 
 function paragraph(...content: object[]) {
   return { type: "paragraph", content };
@@ -140,4 +140,18 @@ test("a NUL is dropped from the document and its text, and a text node of only N
     ok: true,
     value: { doc: { type: "doc", content: [paragraph(text("Met Dana")), { type: "paragraph" }] }, text: "Met Dana\n" },
   });
+});
+
+test("the first line is the first block with text, a mention read as @ and its label", () => {
+  const doc = { type: "doc", content: [paragraph(), paragraph(text("  Call "), mention("contacts", "c1", "Dana Levi"), text(" soon.")), paragraph(text("Then lunch."))] };
+
+  expect(richTextFirstLine(doc)).toBe("Call @Dana Levi soon.");
+});
+
+test.each([
+  ["no notes", null],
+  ["an empty document", { type: "doc", content: [paragraph()] }],
+  ["a document that does not parse", { type: "doc", content: [{ type: "video" }] }],
+])("the first line of %s is empty", (_, input) => {
+  expect(richTextFirstLine(input)).toBe("");
 });
