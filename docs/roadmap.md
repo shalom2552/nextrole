@@ -45,7 +45,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #19 Stage history
 - [x] #90 Preinstalled custom fields for every record type
 - [x] #73 Bulk actions
-- [ ] #20 Kanban view type and Pipeline
+- [x] #20 Kanban view type and Pipeline
 - [ ] #21 Interactions
 - [ ] #74 Message templates
 - [ ] #22 Waiting on me, Waiting on them, Quiet
