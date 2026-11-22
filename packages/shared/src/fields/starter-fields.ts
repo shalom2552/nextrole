@@ -91,4 +91,5 @@ export const starterFields: EntityParts<readonly StarterField[]> = {
       showInTable: false,
     },
   ],
+  interactions: [],
 };

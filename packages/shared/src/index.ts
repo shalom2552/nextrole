@@ -3,6 +3,7 @@ export * from "./mentions.js";
 export * from "./bulk.js";
 export * from "./entities/applications.js";
 export * from "./entities/contacts.js";
+export * from "./entities/interactions.js";
 export * from "./entities/organizations.js";
 export * from "./entity-types.js";
 export * from "./fields/convert.js";

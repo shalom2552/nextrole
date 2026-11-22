@@ -1,5 +1,5 @@
 import { copy, type EntityParts, type EntitySlug, type EntityType } from "@nextrole/shared";
-import { BriefcaseBusiness, Building2, type LucideIcon, Users } from "lucide-react";
+import { BriefcaseBusiness, Building2, type LucideIcon, MessageSquare, Users } from "lucide-react";
 
 interface EntityLook {
   icon: LucideIcon;
@@ -19,6 +19,7 @@ export const entityLooks: EntityParts<EntityLook> = {
     columnWidths: { organization: 180, role: 200 },
     noValue: { role: copy.records.page.noRole },
   },
+  interactions: { icon: MessageSquare, avatar: "icon", stackedFacts: ["occurredAt"] },
 };
 
 export const entityIcon = (type: EntityType): LucideIcon => entityLooks[type.slug as EntitySlug].icon;

@@ -3,7 +3,7 @@ import { type SQL, sql } from "drizzle-orm";
 import { getTableConfig, jsonb, type PgColumn, type PgTable, pgTable, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, foreignKeyIndexes, snakeCase } from "../db/columns.js";
 import { type ApiOptionListPart, builtInOptions } from "../option-lists/parts.js";
-import { kindPart } from "./kinds.js";
+import { hasColumn, kindPart } from "./kinds.js";
 
 type OptionLists = OptionListParts<ApiOptionListPart>;
 
@@ -23,8 +23,9 @@ const foreignKeyKinds: ReadonlySet<FieldDefinition["kind"]> = new Set(["singleOp
 
 function entityTable(type: EntityType, lists: OptionLists, records: EntityTablesOf): EntityTable {
   const name = entityTableName(type);
-  const columns = type.fields.map((field) => kindPart(field).columns(field, { required: isRequiredField(type, field), lists, records }));
-  const foreignKeys = type.fields.filter((field) => foreignKeyKinds.has(field.kind)).map((field) => field.key);
+  const stored = type.fields.filter((field) => field.computed !== true);
+  const columns = stored.map((field) => kindPart(field).columns(field, { required: isRequiredField(type, field), lists, records }));
+  const foreignKeys = stored.filter((field) => foreignKeyKinds.has(field.kind) && hasColumn(field)).map((field) => field.key);
   return pgTable(name, Object.assign(baseColumns(), { custom: jsonb("custom").notNull().default({}) }, ...columns), (table) => {
     const byKey = table as Record<string, PgColumn>;
     return [
@@ -32,7 +33,7 @@ function entityTable(type: EntityType, lists: OptionLists, records: EntityTables
         name,
         foreignKeys.map((key) => byKey[key] as PgColumn),
       ),
-      ...type.fields.flatMap((field) => kindPart(field).checks?.(field, name, byKey) ?? []),
+      ...stored.flatMap((field) => kindPart(field).checks?.(field, name, byKey) ?? []),
     ];
   }) as unknown as EntityTable;
 }
@@ -60,12 +61,33 @@ function optionLinkTable(type: EntityType, field: FieldOfKind<"multiOption">, re
 
 export type OptionLinkTable = ReturnType<typeof optionLinkTable>;
 
+function relationLinkTable(type: EntityType, field: FieldOfKind<"relation">, records: EntityTable, recordsOf: EntityTablesOf) {
+  const name = `${entityTableName(type)}_${snakeCase(field.key)}_links`;
+  return pgTable(
+    name,
+    {
+      ...baseColumns(),
+      recordId: uuid("record_id")
+        .notNull()
+        .references(() => records.id, { onDelete: "cascade" }),
+      targetId: uuid("target_id")
+        .notNull()
+        .references(() => recordsOf(field.target).table.id, { onDelete: "cascade" }),
+    },
+    (table) => [uniqueIndex(`${name}_unique`).on(table.recordId, table.targetId), ...foreignKeyIndexes(name, [table.targetId])],
+  );
+}
+
+export type RelationLinkTable = ReturnType<typeof relationLinkTable>;
+
 export interface EntityTables {
   table: EntityTable;
   title: () => SQL;
   optionLinks: ReadonlyMap<string, OptionLinkTable>;
+  relationLinks: ReadonlyMap<string, RelationLinkTable>;
   ownTables: readonly PgTable[];
   link: (key: string) => OptionLinkTable;
+  relationLink: (key: string) => RelationLinkTable;
 }
 
 export function entityTables(type: EntityType, lists: OptionLists, records: EntityTablesOf = noRecords): EntityTables {
@@ -73,21 +95,33 @@ export function entityTables(type: EntityType, lists: OptionLists, records: Enti
   const optionLinks = new Map(
     type.fields.flatMap((field) => (field.kind === "multiOption" ? [[field.key, optionLinkTable(type, field, table, lists)] as const] : [])),
   );
+  const relationLinks = new Map(
+    type.fields.flatMap((field) =>
+      field.kind === "relation" && field.several ? [[field.key, relationLinkTable(type, field, table, records)] as const] : [],
+    ),
+  );
   const titleField = titleFieldOf(type);
   const titleColumn = table[type.titleField];
-  if (!titleField || !titleColumn) throw new Error(`${type.slug} has no column for its title field`);
+  if (!titleField || (!titleColumn && !titleField.computed)) throw new Error(`${type.slug} has no column for its title field`);
   return {
     table,
     title() {
+      if (!titleColumn) return sql`NULL::text`;
       if (titleField.kind !== "relation") return qualified(titleColumn);
       const target = records(titleField.target);
       return sql`(SELECT ${target.title()} FROM ${target.table} WHERE ${qualified(target.table.id)} = ${qualified(titleColumn)})`;
     },
     optionLinks,
-    ownTables: [...optionLinks.values()],
+    relationLinks,
+    ownTables: [...optionLinks.values(), ...relationLinks.values()],
     link(key) {
       const found = optionLinks.get(key);
       if (!found) throw new Error(`${type.slug}.${key} is not a multi option field`);
+      return found;
+    },
+    relationLink(key) {
+      const found = relationLinks.get(key);
+      if (!found) throw new Error(`${type.slug}.${key} is not a built-in relation to several records`);
       return found;
     },
   };

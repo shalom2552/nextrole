@@ -2,7 +2,7 @@ import { copy } from "../copy/index.js";
 import type { StageCategory } from "../fixed-lists.js";
 import type { OptionListParts, OptionListSlug } from "./registry.js";
 
-const { palette: colors, organizationKinds, contactKinds, roles, stages, hiringRoles } = copy.starter.options;
+const { palette: colors, organizationKinds, contactKinds, roles, stages, hiringRoles, mediums } = copy.starter.options;
 
 type ColorName = (typeof colors)[keyof typeof colors];
 
@@ -66,5 +66,12 @@ export const starterOptions: StarterOptions = {
     { name: hiringRoles.recruiter, color: colors.blue },
     { name: hiringRoles.hiringManager, color: colors.violet },
     { name: hiringRoles.interviewer, color: colors.green },
+  ],
+  mediums: [
+    { name: mediums.email, color: colors.blue },
+    { name: mediums.linkedin, color: colors.indigo },
+    { name: mediums.whatsapp, color: colors.green },
+    { name: mediums.phone, color: colors.teal },
+    { name: mediums.inPerson, color: colors.amber },
   ],
 };

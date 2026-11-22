@@ -9,7 +9,7 @@ export { applicationStageHistory } from "../entities/parts.js";
 export { customFieldDefinitions, installedStarterFields } from "../custom-fields/table.js";
 export { changeRows, changes } from "../journal/tables.js";
 export { contactApplicationLinks, contactOrganizationLinks } from "../links/parts.js";
-export { contactKinds, hiringRoles, locations, organizationKinds, roles, stages } from "../option-lists/parts.js";
+export { contactKinds, hiringRoles, locations, mediums, organizationKinds, roles, stages } from "../option-lists/parts.js";
 export { mentions } from "../mentions/table.js";
 export { palette } from "../option-lists/palette.js";
 export { userListOptions, userLists } from "../option-lists/user-tables.js";
@@ -26,3 +26,11 @@ export const organizations = apiEntityParts.organizations.table;
 export const contacts = apiEntityParts.contacts.table;
 
 export const applications = apiEntityParts.applications.table;
+
+export const interactions = apiEntityParts.interactions.table;
+
+export const interactionsContactsLinks = apiEntityParts.interactions.relationLink("contacts");
+
+export const interactionsApplicationsLinks = apiEntityParts.interactions.relationLink("applications");
+
+export const interactionsOrganizationsLinks = apiEntityParts.interactions.relationLink("organizations");

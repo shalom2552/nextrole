@@ -1,4 +1,5 @@
 import type { Noun } from "./copy/terms.js";
+import type { FixedListSlug } from "./fixed-lists.js";
 import type { OptionListRef, OptionListSlug } from "./option-lists/registry.js";
 
 export type FieldKind =
@@ -14,7 +15,8 @@ export type FieldKind =
   | "singleOption"
   | "multiOption"
   | "relation"
-  | "salary";
+  | "salary"
+  | "fixedOption";
 
 export type DateRole = "start" | "end" | "due";
 
@@ -23,6 +25,7 @@ interface FieldBase<Key extends string> {
   label: string;
   placeholder?: string;
   required?: true;
+  computed?: true;
 }
 
 type OptionFieldKind = "singleOption" | "multiOption";
@@ -35,22 +38,23 @@ interface NoKindSettings {
   max?: never;
   target?: never;
   several?: never;
+  fixedList?: never;
+  initial?: never;
 }
 
 type SettingsFor<Allowed> = Omit<NoKindSettings, keyof Allowed> & Allowed;
 
 export type FieldDefinition<Key extends string = string, List extends OptionListRef = OptionListRef> =
-  | (FieldBase<Key> & SettingsFor<{ kind: "date"; role?: DateRole; time?: boolean }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "date"; role?: DateRole; time?: boolean; initial?: "now" }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "number"; min?: number; max?: number }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "singleOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "multiOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "fixedOption"; fixedList: FixedListSlug }>)
   | (FieldBase<Key> &
-      SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation"> }>);
+      SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation" | "fixedOption"> }>);
 
-type BuiltInField<Key extends string> =
-  | Exclude<FieldDefinition<Key, OptionListSlug>, { kind: "relation" }>
-  | (FieldDefinition<Key, OptionListSlug> & { kind: "relation"; several: false });
+type BuiltInField<Key extends string> = FieldDefinition<Key, OptionListSlug>;
 
 export type DeclaredFieldKind = FieldDefinition["kind"];
 export type FieldOfKind<K extends DeclaredFieldKind> = FieldDefinition & { kind: K };
@@ -66,6 +70,18 @@ export interface RecordPagePlacement<Key extends string = string> {
   notes?: Key;
 }
 
+export interface DerivedFrom {
+  values: Readonly<Record<string, unknown>>;
+  related?: Readonly<Record<string, { title: string; oneLine: string }>>;
+}
+
+export type Derive = (record: DerivedFrom) => unknown;
+
+export interface AtLeastOne<Key extends string = string> {
+  keys: readonly Key[];
+  message: string;
+}
+
 export interface EntityType<Slug extends string = string, Key extends string = string> {
   slug: Slug;
   labels: Noun;
@@ -77,6 +93,8 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   duplicate?: { reset: readonly NoInfer<Key>[] };
   subtitleField?: NoInfer<Key>;
   list?: { sort?: { field: string; direction: "asc" | "desc" }; kanban?: NoInfer<Key> };
+  atLeastOne?: AtLeastOne<NoInfer<Key>>;
+  derived?: Readonly<Partial<Record<NoInfer<Key>, Derive>>>;
 }
 
 export function defineEntityType<const Slug extends string, const Key extends string>(
@@ -94,7 +112,7 @@ export function namedByText(type: EntityType): boolean {
 }
 
 export function isRequiredField(type: EntityType, field: FieldDefinition): boolean {
-  return field.required === true || field.key === type.titleField;
+  return field.computed !== true && (field.required === true || field.key === type.titleField);
 }
 
 export type EntitySlugOf<Types extends readonly EntityType[]> = Types[number]["slug"];

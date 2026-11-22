@@ -1,4 +1,4 @@
-import { copy, count as countOf, type EntityType, entityTypes, type Option, optionLists } from "@nextrole/shared";
+import { copy, count as countOf, type EntityType, entityTypes, type Option, optionLists, titleFieldOf } from "@nextrole/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { App } from "../App";
@@ -91,7 +91,9 @@ test("an unknown URL shows Page not found inside the shell, with a link to the f
 
 const jobRoles: Option[] = ["Analyst", "Writer"].map((name, index) => ({ id: testId(80 + index), name, position: index, color: testPalette[0]?.id as string, extras: {} }));
 
-describe.each(entityTypes.map((type) => [type.labels.title.many, type] as const))("%s list", (_plural, type: EntityType) => {
+const typedTitles = entityTypes.filter((type) => !titleFieldOf(type)?.computed);
+
+describe.each(typedTitles.map((type) => [type.labels.title.many, type] as const))("%s list", (_plural, type: EntityType) => {
   const titleHeader = titleLabel(type);
   const opensOnTitle = type.list?.sort === undefined;
   const records = titledRecords(type, [

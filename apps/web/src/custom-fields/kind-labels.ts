@@ -1,4 +1,4 @@
-import { copy, customFieldKindLabels, entityTypeOf, type FieldDefinition, optionLists } from "@nextrole/shared";
+import { copy, customFieldKindLabels, entityTypeOf, type FieldDefinition, fixedListOf, optionLists } from "@nextrole/shared";
 import type { CustomFieldListing } from "./api";
 
 export const listTitles: Record<string, string> = Object.fromEntries(optionLists.map((list) => [list.slug, list.title]));
@@ -10,6 +10,10 @@ export function customKindText(field: CustomFieldListing, listTitle: (ref: strin
 }
 
 export function builtInKindText(field: FieldDefinition): string {
+  return field.computed ? copy.fields.kindWith(kindText(field), copy.fields.types.computed) : kindText(field);
+}
+
+function kindText(field: FieldDefinition): string {
   switch (field.kind) {
     case "singleOption":
     case "multiOption":
@@ -20,12 +24,14 @@ export function builtInKindText(field: FieldDefinition): string {
       return copy.fields.types.richText;
     case "salary":
       return copy.fields.types.salary;
+    case "fixedOption":
+      return copy.fields.kindWith(copy.fields.types.list, fixedListOf(field.fixedList).title);
     default:
       return customFieldKindLabels[field.kind];
   }
 }
 
 export function builtInTypeLabel(field: FieldDefinition): string {
-  if (field.kind === "singleOption" || field.kind === "multiOption") return customFieldKindLabels.list;
+  if (field.kind === "singleOption" || field.kind === "multiOption" || field.kind === "fixedOption") return customFieldKindLabels.list;
   return field.kind === "relation" ? customFieldKindLabels.relation : builtInKindText(field);
 }

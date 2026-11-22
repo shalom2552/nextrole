@@ -3,6 +3,7 @@ import {
   hiringRolesList,
   initialOption,
   locationsList,
+  mediumsList,
   type OptionListDefinition,
   type OptionListParts,
   optionLists,
@@ -23,6 +24,7 @@ export const locations = optionListTable(locationsList, palette);
 export const roles = optionListTable(rolesList, palette);
 export const stages = optionListTable(stagesList, palette);
 export const hiringRoles = optionListTable(hiringRolesList, palette);
+export const mediums = optionListTable(mediumsList, palette);
 
 export interface ApiOptionListPart {
   table: OptionTable;
@@ -40,6 +42,7 @@ export const apiOptionListParts: OptionListParts<ApiOptionListPart> = {
   roles: { table: roles },
   stages: { table: stages },
   "hiring-roles": { table: hiringRoles },
+  mediums: { table: mediums },
 };
 
 export const optionListRegistrations: readonly OptionListRegistration[] = optionLists.map((definition) => ({

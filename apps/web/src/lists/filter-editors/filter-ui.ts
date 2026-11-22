@@ -2,6 +2,7 @@ import type { FilterType, ListContext, ListField, ListFilter } from "@nextrole/s
 import { checkboxFilter } from "./CheckboxFilter";
 import { dateFilter } from "./DateFilter";
 import type { FilterUi } from "./filter-change";
+import { fixedFilter } from "./FixedFilter";
 import { numberFilter } from "./NumberFilter";
 import { optionsFilter } from "./OptionsFilter";
 
@@ -10,6 +11,7 @@ const filterUis: { [T in FilterType]: FilterUi<T> } = {
   date: dateFilter,
   options: optionsFilter,
   checkbox: checkboxFilter,
+  fixed: fixedFilter,
 };
 
 export const filterUiOf = <T extends FilterType>(type: T): FilterUi<T> => filterUis[type];

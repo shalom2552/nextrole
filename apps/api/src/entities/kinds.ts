@@ -1,4 +1,4 @@
-import { type DeclaredFieldKind, type FieldDefinition, type FieldOfKind, type RichText, type Salary, salaryPeriods } from "@nextrole/shared";
+import { type DeclaredFieldKind, type FieldDefinition, type FieldOfKind, fixedListOf, type RichText, type Salary, salaryPeriods } from "@nextrole/shared";
 import { ilike, type SQL, sql } from "drizzle-orm";
 import {
   boolean,
@@ -72,13 +72,19 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
     read: (field, row) => row[field.key] ?? null,
     match: (field, { tables }, pattern) => ilike(column(tables, richTextTextKey(field.key)), pattern),
   },
-  number: { columns: (field) => ({ [field.key]: doublePrecision(snakeCase(field.key)) }), ...asIs, match: null },
+  number: {
+    columns: (field, { required }) => {
+      const column = doublePrecision(snakeCase(field.key));
+      return { [field.key]: required ? column.notNull() : column };
+    },
+    ...asIs,
+    match: null,
+  },
   date: {
-    columns: (field) => ({
-      [field.key]: field.time
-        ? timestamp(snakeCase(field.key), { withTimezone: true, mode: "date" })
-        : date(snakeCase(field.key), { mode: "string" }),
-    }),
+    columns: (field, { required }) => {
+      const column = field.time ? timestamp(snakeCase(field.key), { withTimezone: true, mode: "date" }) : date(snakeCase(field.key), { mode: "string" });
+      return { [field.key]: required ? column.notNull() : column };
+    },
     write: (field, value) => ({ [field.key]: field.time && typeof value === "string" ? new Date(value) : value }),
     read: (field, row) => {
       const value = row[field.key] ?? null;
@@ -110,12 +116,14 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
   },
   relation: {
     columns: (field, { required, records }) => {
+      if (field.several) return {};
       const column = uuid(`${snakeCase(field.key)}_id`).references(() => records(field.target).table.id, {
         onDelete: required ? "cascade" : "set null",
       });
       return { [field.key]: required ? column.notNull() : column };
     },
-    ...asIs,
+    write: asIs.write,
+    read: (field, row) => row[field.key] ?? (field.several ? [] : null),
     match: null,
   },
   salary: {
@@ -145,9 +153,26 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
       ];
     },
   },
+  fixedOption: {
+    columns: (field, { required }) => {
+      const column = text(snakeCase(field.key));
+      return { [field.key]: required ? column.notNull() : column };
+    },
+    ...asIs,
+    match: null,
+    checks: (field, tableName, columns) => [
+      oneOf(
+        tableName,
+        columns[field.key] as PgColumn,
+        fixedListOf(field.fixedList).values.map((entry) => entry.value),
+      ),
+    ],
+  },
 };
 
-export const sideTableKinds: ReadonlySet<DeclaredFieldKind> = new Set(["multiOption"]);
+export function hasColumn(field: FieldDefinition): boolean {
+  return field.computed !== true && field.kind !== "multiOption" && !(field.kind === "relation" && field.several);
+}
 
 export function kindPart(field: FieldDefinition): KindPart<DeclaredFieldKind> {
   return kindParts[field.kind] as KindPart<DeclaredFieldKind>;

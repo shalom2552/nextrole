@@ -1,5 +1,7 @@
 import { common } from "./common.js";
 import { article, count, list, quote } from "./format.js";
+import type { InteractionDirection, InteractionKind } from "../fixed-lists.js";
+import { optionLists } from "./option-lists.js";
 import { type Noun, terms } from "./terms.js";
 
 const { application, stage, record, link, role, mention, field, contact, organization } = terms;
@@ -56,6 +58,23 @@ export const records = {
 
   applications: {
     empty: `No ${application.sentence.many}`,
+  },
+
+  interactions: {
+    occurredAt: common.date,
+    kind: terms.fieldType.title.one,
+    direction: "Direction",
+    linkRequired: `Add ${list(
+      [contact, application, organization].map((noun) => `${article(noun.sentence.one)} ${noun.sentence.one}`),
+      "or",
+    )}.`,
+    name: (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) => {
+      const kindName = optionLists.fixed.interactionKinds[kind];
+      if (names.length === 0) return kindName;
+      const shown = names.length > 2 ? [...names.slice(0, 2), `${names.length - 2} more`] : names;
+      const way = kind !== "message" ? "with" : direction === "incoming" ? "from" : "to";
+      return `${kindName} ${way} ${list(shown, "and")}`;
+    },
   },
 
   stageHistory: {

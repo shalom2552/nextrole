@@ -73,5 +73,6 @@ export const starter = {
       rejected: "Rejected",
     },
     hiringRoles: { recruiter: "Recruiter", hiringManager: "Hiring Manager", interviewer: "Interviewer" },
+    mediums: { email: "Email", linkedin: "LinkedIn", whatsapp: "WhatsApp", phone: "Phone", inPerson: "In Person" },
   },
 } as const;

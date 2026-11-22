@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { type CustomFieldDefinition, customFieldKinds, type ResolvedField, resolveEntityType } from "../fields/custom-fields.js";
 import type { EntityRecord } from "../fields/entity-values.js";
+import { fixedListOf, fixedLists } from "../fixed-lists.js";
 import { entityTypes } from "../registry.js";
 import { applyListState } from "./apply.js";
 import { type ListField, listFieldsOf } from "./fields.js";
@@ -60,6 +61,7 @@ const sampleValues: Record<string, [unknown, unknown]> = {
   multiOption: [[uuid(901)], [uuid(902), uuid(901)]],
   relation: [uuid(801), uuid(802)],
   salary: [{ amount: 1, period: "year" }, { amount: 1, period: "month" }],
+  fixedOption: ["", ""],
 };
 
 test("the types cover every field kind", () => {
@@ -68,6 +70,7 @@ test("the types cover every field kind", () => {
 });
 
 function sampleOf(field: ResolvedField, n: 0 | 1): unknown {
+  if (field.kind === "fixedOption") return fixedListOf(field.fixedList).values[n]?.value;
   const value = sampleValues[field.kind]?.[n];
   return field.kind === "relation" && field.several ? [value] : value;
 }
@@ -77,7 +80,13 @@ const sampleFilter: { [T in FilterType]: (field: string) => ListFilter } = {
   date: (field) => ({ field, type: "date", op: "before", date: "2024-01-02" }),
   options: (field) => ({ field, type: "options", ids: [uuid(901)] }),
   checkbox: (field) => ({ field, type: "checkbox", checked: true }),
+  fixed: (field) => ({ field, type: "fixed", values: [...new Set(fixedLists.flatMap((fixed) => fixed.values.map((entry) => entry.value)))] }),
 };
+
+test("the types cover every filter", () => {
+  const filters = entityTypes.flatMap((entityType) => listFieldsOf(resolveEntityType(entityType, customFields(entityType.slug))).map((field) => field.filter));
+  expect(new Set(filters.filter((filter) => filter !== null))).toEqual(new Set(Object.keys(sampleFilter)));
+});
 
 describe.each(entityTypes)("$slug", (entityType) => {
   const type = resolveEntityType(entityType, customFields(entityType.slug));
@@ -119,7 +128,6 @@ describe.each(entityTypes)("$slug", (entityType) => {
   const filterable = fields.filter((field): field is ListField & { filter: FilterType } => field.filter !== null);
 
   test("applyListState filters by every filterable field, and never matches the empty record", () => {
-    expect(new Set(filterable.map((field) => field.filter))).toEqual(new Set(Object.keys(sampleFilter)));
     for (const field of filterable) {
       const filters = [sampleFilter[field.filter](field.key)];
       const result = applyListState(records, { ...defaultListState(type), filters }, fields, context);
@@ -134,7 +142,7 @@ describe.each(entityTypes)("$slug", (entityType) => {
 
   test("applyListState groups by every groupable field, every record in a group, counted once, the empty record in the last group", () => {
     const groupable = fields.filter((field) => field.grouping);
-    expect(new Set(groupable.map((field) => field.field?.kind))).toEqual(new Set(["checkbox", "singleOption", "multiOption"]));
+    for (const field of groupable) expect(["checkbox", "singleOption", "multiOption", "fixedOption"], field.key).toContain(field.field?.kind);
     for (const field of groupable) {
       const { groups, records: shown } = applyListState(records, { ...defaultListState(type), group: field.key }, fields, context);
       expect(new Set(groups.flatMap((group) => group.rows.map((row) => row.id))), field.key).toEqual(new Set(records.map((record) => record.id)));

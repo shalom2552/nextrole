@@ -86,6 +86,16 @@ export const hiringRolesList = defineOptionList({
   extras: {},
 });
 
+export const mediumsList = defineOptionList({
+  slug: "mediums",
+  title: terms.medium.title.many,
+  hint: copy.hints.mediums,
+  labels: terms.medium,
+  color: "palette",
+  owner: "interactions",
+  extras: {},
+});
+
 export const optionLists = [
   paletteList,
   organizationKindsList,
@@ -94,6 +104,7 @@ export const optionLists = [
   rolesList,
   stagesList,
   hiringRolesList,
+  mediumsList,
 ] as const satisfies readonly OptionListDefinition[];
 
 export type OptionListSlug = (typeof optionLists)[number]["slug"];

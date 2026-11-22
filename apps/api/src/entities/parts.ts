@@ -1,4 +1,4 @@
-import { applicationType, contactType, type EntityParts, type EntitySlug, entityTypes, organizationType } from "@nextrole/shared";
+import { applicationType, contactType, type EntityParts, type EntitySlug, entityTypes, interactionType, organizationType } from "@nextrole/shared";
 import { apiOptionListParts } from "../option-lists/parts.js";
 import { stageHistoryTable } from "../stage-history/table.js";
 import type { EntityRegistration } from "./registration.js";
@@ -16,6 +16,7 @@ export const apiEntityParts: EntityParts<ApiEntityPart> = {
   organizations: entityTables(organizationType, apiOptionListParts, tablesOf),
   contacts: entityTables(contactType, apiOptionListParts, tablesOf),
   applications: { ...applications, ownTables: [...applications.ownTables, applicationStageHistory] },
+  interactions: entityTables(interactionType, apiOptionListParts, tablesOf),
 };
 
 export const entityRegistrations: readonly EntityRegistration[] = entityTypes.map((type) => ({

@@ -1,5 +1,5 @@
 {
-  "id": "319a2bde-70c0-4fc3-b08b-7728f94a97ae",
+  "id": "ba4aae34-1cda-4c88-a004-6924de2790a0",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1077,7 +1077,7 @@
       "checkConstraints": {
         "custom_field_definitions_entity_type_known": {
           "name": "custom_field_definitions_entity_type_known",
-          "value": "\"custom_field_definitions\".\"entity_type\" IN ('organizations', 'contacts', 'applications')"
+          "value": "\"custom_field_definitions\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions')"
         },
         "custom_field_definitions_kind_known": {
           "name": "custom_field_definitions_kind_known",
@@ -1251,9 +1251,455 @@
       "checkConstraints": {
         "installed_starter_fields_entity_type_known": {
           "name": "installed_starter_fields_entity_type_known",
-          "value": "\"installed_starter_fields\".\"entity_type\" IN ('organizations', 'contacts', 'applications')"
+          "value": "\"installed_starter_fields\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.interactions": {
+      "name": "interactions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "custom": {
+          "name": "custom",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "direction": {
+          "name": "direction",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "medium_id": {
+          "name": "medium_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notes_text": {
+          "name": "notes_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "interactions_medium_id": {
+          "name": "interactions_medium_id",
+          "columns": [
+            {
+              "expression": "medium_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "interactions_medium_id_mediums_id_fk": {
+          "name": "interactions_medium_id_mediums_id_fk",
+          "tableFrom": "interactions",
+          "tableTo": "mediums",
+          "columnsFrom": [
+            "medium_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "interactions_kind_known": {
+          "name": "interactions_kind_known",
+          "value": "\"interactions\".\"kind\" IN ('message', 'call', 'meeting')"
+        },
+        "interactions_direction_known": {
+          "name": "interactions_direction_known",
+          "value": "\"interactions\".\"direction\" IN ('outgoing', 'incoming')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.interactions_applications_links": {
+      "name": "interactions_applications_links",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "record_id": {
+          "name": "record_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "interactions_applications_links_unique": {
+          "name": "interactions_applications_links_unique",
+          "columns": [
+            {
+              "expression": "record_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "interactions_applications_links_target_id": {
+          "name": "interactions_applications_links_target_id",
+          "columns": [
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "interactions_applications_links_record_id_interactions_id_fk": {
+          "name": "interactions_applications_links_record_id_interactions_id_fk",
+          "tableFrom": "interactions_applications_links",
+          "tableTo": "interactions",
+          "columnsFrom": [
+            "record_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "interactions_applications_links_target_id_applications_id_fk": {
+          "name": "interactions_applications_links_target_id_applications_id_fk",
+          "tableFrom": "interactions_applications_links",
+          "tableTo": "applications",
+          "columnsFrom": [
+            "target_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.interactions_contacts_links": {
+      "name": "interactions_contacts_links",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "record_id": {
+          "name": "record_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "interactions_contacts_links_unique": {
+          "name": "interactions_contacts_links_unique",
+          "columns": [
+            {
+              "expression": "record_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "interactions_contacts_links_target_id": {
+          "name": "interactions_contacts_links_target_id",
+          "columns": [
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "interactions_contacts_links_record_id_interactions_id_fk": {
+          "name": "interactions_contacts_links_record_id_interactions_id_fk",
+          "tableFrom": "interactions_contacts_links",
+          "tableTo": "interactions",
+          "columnsFrom": [
+            "record_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "interactions_contacts_links_target_id_contacts_id_fk": {
+          "name": "interactions_contacts_links_target_id_contacts_id_fk",
+          "tableFrom": "interactions_contacts_links",
+          "tableTo": "contacts",
+          "columnsFrom": [
+            "target_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.interactions_organizations_links": {
+      "name": "interactions_organizations_links",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "record_id": {
+          "name": "record_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "interactions_organizations_links_unique": {
+          "name": "interactions_organizations_links_unique",
+          "columns": [
+            {
+              "expression": "record_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "interactions_organizations_links_target_id": {
+          "name": "interactions_organizations_links_target_id",
+          "columns": [
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "interactions_organizations_links_record_id_interactions_id_fk": {
+          "name": "interactions_organizations_links_record_id_interactions_id_fk",
+          "tableFrom": "interactions_organizations_links",
+          "tableTo": "interactions",
+          "columnsFrom": [
+            "record_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "interactions_organizations_links_target_id_organizations_id_fk": {
+          "name": "interactions_organizations_links_target_id_organizations_id_fk",
+          "tableFrom": "interactions_organizations_links",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "target_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.locations": {
@@ -1336,6 +1782,103 @@
         "locations_color_id_palette_id_fk": {
           "name": "locations_color_id_palette_id_fk",
           "tableFrom": "locations",
+          "tableTo": "palette",
+          "columnsFrom": [
+            "color_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.mediums": {
+      "name": "mediums",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "color_id": {
+          "name": "color_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "mediums_name_unique": {
+          "name": "mediums_name_unique",
+          "columns": [
+            {
+              "expression": "lower(\"name\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mediums_color_id": {
+          "name": "mediums_color_id",
+          "columns": [
+            {
+              "expression": "color_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "mediums_color_id_palette_id_fk": {
+          "name": "mediums_color_id_palette_id_fk",
+          "tableFrom": "mediums",
           "tableTo": "palette",
           "columnsFrom": [
             "color_id"
@@ -1448,11 +1991,11 @@
       "checkConstraints": {
         "mentions_from_type_known": {
           "name": "mentions_from_type_known",
-          "value": "\"mentions\".\"from_type\" IN ('organizations', 'contacts', 'applications')"
+          "value": "\"mentions\".\"from_type\" IN ('organizations', 'contacts', 'applications', 'interactions')"
         },
         "mentions_to_type_known": {
           "name": "mentions_to_type_known",
-          "value": "\"mentions\".\"to_type\" IN ('organizations', 'contacts', 'applications')"
+          "value": "\"mentions\".\"to_type\" IN ('organizations', 'contacts', 'applications', 'interactions')"
         }
       },
       "isRLSEnabled": false
@@ -1955,7 +2498,7 @@
       "checkConstraints": {
         "saved_views_entity_type_known": {
           "name": "saved_views_entity_type_known",
-          "value": "\"saved_views\".\"entity_type\" IN ('organizations', 'contacts', 'applications')"
+          "value": "\"saved_views\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions')"
         }
       },
       "isRLSEnabled": false

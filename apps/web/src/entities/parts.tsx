@@ -38,6 +38,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     cards: (record) => <StageHistorySection applicationId={record.id} />,
     related: (record) => <LinksSection link={contactApplicationsLink} of={{ application: record.id }} noun={copy.terms.person} />,
   },
+  interactions: { icon: entityLooks.interactions.icon },
 };
 
 export function entityNavItems<Slug extends string>(

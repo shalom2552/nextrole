@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import type { FieldDefinition } from "../entity-types.js";
-import { parseFieldValue, webAddress } from "./values.js";
+import { interactionKinds } from "../fixed-lists.js";
+import { parseFieldValue, startingValue, webAddress } from "./values.js";
 
 test("webAddress reads a missing scheme as https and rejects non-web values", () => {
   expect(webAddress("example.com/me")).toBe("https://example.com/me");
@@ -44,4 +45,27 @@ test("a text value is made storable, and one of only NUL is empty", () => {
   expect(parseFieldValue(name, `Dana ${String.fromCharCode(0xd83d)}`)).toEqual({ ok: true, value: "Dana \uFFFD" });
   expect(parseFieldValue(name, `Da${String.fromCharCode(0)}na`)).toEqual({ ok: true, value: "Dana" });
   expect(parseFieldValue(name, String.fromCharCode(0))).toEqual({ ok: true, value: null });
+});
+
+const desk: FieldDefinition = { key: "desk", label: "Desk", kind: "fixedOption", fixedList: "interaction-kinds", required: true };
+const kindLabels = interactionKinds.values.map((entry) => entry.label);
+
+test("a fixed option keeps a value of its list and refuses any other, with the list's labels in the message", () => {
+  expect(parseFieldValue(desk, "call")).toEqual({ ok: true, value: "call" });
+  for (const wrong of ["Call", "phone", 3, ["call"]]) {
+    expect(parseFieldValue(desk, wrong)).toEqual({ ok: false, message: copy.fields.value.fixedChoice("Desk", kindLabels) });
+  }
+  expect(parseFieldValue(desk, null)).toEqual({ ok: true, value: null });
+  expect(parseFieldValue(desk, "")).toEqual({ ok: true, value: null });
+});
+
+test("a required fixed option starts on its list's first value", () => {
+  expect(startingValue(desk, new Date())).toBe(interactionKinds.values[0]?.value);
+  expect(startingValue({ ...desk, required: undefined }, new Date())).toBeUndefined();
+});
+
+test("a date that starts now starts at the given instant", () => {
+  const now = new Date("2026-11-22T09:30:00.000Z");
+  expect(startingValue({ key: "at", label: "At", kind: "date", time: true, initial: "now" }, now)).toBe("2026-11-22T09:30:00.000Z");
+  expect(startingValue({ key: "at", label: "At", kind: "date", time: true }, now)).toBeUndefined();
 });

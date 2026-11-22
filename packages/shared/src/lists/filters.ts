@@ -20,6 +20,7 @@ export type ListFilter =
   | { field: string; type: "date"; op: Exclude<DateFilterOp, "between">; date: string }
   | ({ field: string; type: "date"; op: "between" } & FilterRange<string>)
   | { field: string; type: "options"; ids: readonly string[] }
+  | { field: string; type: "fixed"; values: readonly string[] }
   | { field: string; type: "checkbox"; checked: boolean };
 
 export type FilterType = ListFilter["type"];
@@ -120,6 +121,14 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
       const held: unknown[] = Array.isArray(value) ? value : [value];
       return held.some((id) => typeof id === "string" && filter.ids.includes(id));
     },
+  },
+  fixed: {
+    read: (input, field) => {
+      const { values } = input;
+      const valid = Array.isArray(values) && values.length > 0 && values.every(isKey) && new Set(values).size === values.length;
+      return holdsOnly(input, ["field", "type", "values"]) && valid ? { field, type: "fixed", values } : null;
+    },
+    matches: (filter, value) => typeof value === "string" && filter.values.includes(value),
   },
   checkbox: {
     read: (input, field) =>

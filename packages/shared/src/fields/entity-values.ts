@@ -4,7 +4,7 @@ import type { OptionListDefinition } from "../option-lists/definition.js";
 import { isBuiltInList, optionListDefinition } from "../option-lists/registry.js";
 import { type FieldsResult, failFields, isRecord } from "../parse.js";
 import type { EntitySlug } from "../registry.js";
-import { emptyFieldValue, isEmptyValue, parseFieldValue } from "./values.js";
+import { emptyFieldValue, hasStartingValue, isEmptyValue, parseFieldValue } from "./values.js";
 
 export type EntityValues = Record<string, unknown>;
 
@@ -32,6 +32,8 @@ export interface EntityReferences {
 }
 
 export function entityTitle(type: EntityType, record: Pick<EntityRecord, "values" | "related">): string {
+  const derive = type.derived?.[type.titleField];
+  if (derive) return String(derive(record) ?? "");
   const value = record.values[type.titleField];
   const field = titleFieldOf(type);
   if (field?.kind === "relation") return typeof value === "string" ? (record.related?.[value]?.title ?? "") : "";
@@ -77,7 +79,16 @@ export function initialListOf(field: FieldDefinition): OptionListDefinition | un
 
 export function duplicateValues(type: EntityType, values: EntityValues): EntityValues {
   const reset: readonly string[] = type.duplicate?.reset ?? [];
-  return Object.fromEntries(Object.entries(values).filter(([key]) => !reset.includes(key)));
+  const computed = type.fields.filter((field) => field.computed).map((field) => field.key);
+  return Object.fromEntries(Object.entries(values).filter(([key]) => !reset.includes(key) && !computed.includes(key)));
+}
+
+function startsFilled(field: FieldDefinition): boolean {
+  return initialListOf(field) !== undefined || hasStartingValue(field);
+}
+
+export function leavesNoneOf(type: EntityType, values: EntityValues): boolean {
+  return type.atLeastOne?.keys.every((key) => isEmptyValue(values[key])) === true;
 }
 
 export type EntityWriteMode = "create" | "update";
@@ -85,8 +96,17 @@ export type EntityWriteMode = "create" | "update";
 export function parseEntityValues(type: EntityType, input: unknown, mode: EntityWriteMode): FieldsResult<EntityValues> {
   if (!isRecord(input)) return { ok: false, message: copy.fields.errors.recordMustBeObject, errors: {} };
 
-  const { value, errors } = parseFields(type.fields, input, mode, (field) => isRequiredField(type, field) && !(mode === "create" && initialListOf(field)));
-  return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value };
+  const computed = type.fields.filter((field) => field.computed);
+  const errors: Record<string, string> = {};
+  for (const field of computed) if (!isEmptyValue(input[field.key])) errors[field.key] = copy.fields.value.computed(field.label);
+  const written = type.fields.filter((field) => !field.computed);
+  const writable = Object.fromEntries(Object.entries(input).filter(([key]) => !computed.some((field) => field.key === key)));
+  const parsed = parseFields(written, writable, mode, (field) => isRequiredField(type, field) && !(mode === "create" && startsFilled(field)));
+  Object.assign(errors, parsed.errors);
+  const rule = type.atLeastOne;
+  const [first] = rule?.keys ?? [];
+  if (mode === "create" && rule && first !== undefined && !errors[first] && leavesNoneOf(type, parsed.value)) errors[first] = rule.message;
+  return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value: parsed.value };
 }
 
 export interface ParsedFields {

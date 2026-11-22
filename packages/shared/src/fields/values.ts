@@ -1,5 +1,6 @@
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
 import { copy } from "../copy/index.js";
+import { fixedListOf } from "../fixed-lists.js";
 import { isUuid } from "../ids.js";
 import { cleanText, fail, ok, type ParseResult, tooLong } from "../parse.js";
 import { parseRichText } from "../rich-text/rich-text.js";
@@ -128,6 +129,12 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
     return ok(input);
   },
   salary: (field, input) => parseSalary(field.label, input),
+  fixedOption: (field, input) => {
+    if (isBlank(input)) return ok(null);
+    const { values } = fixedListOf(field.fixedList);
+    const known = values.find((entry) => entry.value === input);
+    return known ? ok(known.value) : fail(copy.fields.value.fixedChoice(field.label, values.map((entry) => entry.label)));
+  },
 };
 
 export function parseFieldValue(field: FieldDefinition, input: unknown): ParseResult<unknown> {
@@ -137,4 +144,14 @@ export function parseFieldValue(field: FieldDefinition, input: unknown): ParseRe
 export function emptyFieldValue(field: FieldDefinition): unknown {
   const parsed = parseFieldValue(field, undefined);
   return parsed.ok ? parsed.value : null;
+}
+
+export function hasStartingValue(field: FieldDefinition): boolean {
+  return (field.kind === "fixedOption" && field.required === true) || (field.kind === "date" && field.initial === "now");
+}
+
+export function startingValue(field: FieldDefinition, now: Date): unknown {
+  if (!hasStartingValue(field)) return undefined;
+  if (field.kind === "fixedOption") return fixedListOf(field.fixedList).values[0]?.value;
+  return field.kind === "date" && !field.time ? now.toISOString().slice(0, 10) : now.toISOString();
 }

@@ -2,6 +2,7 @@ import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-
 import type { EntityRecord } from "../fields/entity-values.js";
 import { yearlySalary } from "../fields/salary.js";
 import { isEmptyValue } from "../fields/values.js";
+import { fixedListOf } from "../fixed-lists.js";
 import type { Option } from "../option-lists/definition.js";
 import type { OptionListRef } from "../option-lists/registry.js";
 import type { FilterType } from "./filters.js";
@@ -64,6 +65,18 @@ const byChecked = (field: FieldOfKind<"checkbox">): ListGrouping => ({
   keysOf: (record) => (record.values[field.key] === true ? [checkedKey] : []),
   noneLabel: lists.filter.notChecked,
   dropValue: (key) => key === checkedKey,
+});
+
+const fixedValues = (field: FieldOfKind<"fixedOption">) => fixedListOf(field.fixedList).values;
+
+const byFixedValue = (field: FieldOfKind<"fixedOption">): ListGrouping => ({
+  groups: () => fixedValues(field).map((entry) => ({ key: entry.value, label: entry.label })),
+  keysOf: (record) => {
+    const value = record.values[field.key];
+    return fixedValues(field).some((entry) => entry.value === value) ? [value as string] : [];
+  },
+  noneLabel: lists.state.noValue(field.label),
+  dropValue: (key) => key,
 });
 
 const optionNames = (value: unknown, list: OptionListRef, context: ListContext) =>
@@ -142,6 +155,16 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
     column: true,
   },
   salary: { text: null, sortKey: yearlySalary, filter: "number", filterValue: yearlySalary, filterHint: lists.filter.salaryHint, grouping: null, column: true },
+  fixedOption: {
+    text: (value, field) => fixedValues(field).find((entry) => entry.value === value)?.label ?? "",
+    sortKey: (value, field) => {
+      const index = fixedValues(field).findIndex((entry) => entry.value === value);
+      return index === -1 ? null : index;
+    },
+    filter: "fixed",
+    grouping: byFixedValue,
+    column: true,
+  },
 };
 
 export function listKindOf(field: FieldDefinition): ListKind<DeclaredFieldKind> {

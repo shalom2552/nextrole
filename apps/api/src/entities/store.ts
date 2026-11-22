@@ -34,7 +34,7 @@ import { Refusal } from "../errors.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
 import { mentions } from "../mentions/table.js";
 import { builtInOptions, holdOptions, type ListsContext, optionSource, startingOption } from "../option-lists/parts.js";
-import { kindPart, type Row, sideTableKinds } from "./kinds.js";
+import { hasColumn, kindPart, type Row } from "./kinds.js";
 import type { Relations } from "./relations.js";
 import type { Dependent, EntityRegistration } from "./registration.js";
 import { createSubtitles } from "./subtitles.js";
@@ -108,7 +108,7 @@ export function createEntityStore(
   { lists, references, relations, dependents, afterWrite }: StoreContext,
 ): EntityStore {
   const { type, table, optionLinks } = registration;
-  const columnFields = type.fields.filter((field) => !sideTableKinds.has(field.kind));
+  const columnFields = type.fields.filter(hasColumn);
   const linkFields = type.fields.filter((field): field is FieldOfKind<"multiOption"> => field.kind === "multiOption");
   const richTextFields = type.fields.filter((field) => field.kind === "richText");
   const relationFields = type.fields.filter((field): field is FieldOfKind<"relation"> => field.kind === "relation");

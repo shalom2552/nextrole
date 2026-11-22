@@ -7,14 +7,14 @@ export interface FixedValue<V extends string = string> {
   label: string;
 }
 
-export interface FixedList<V extends string = string> {
-  slug: string;
+export interface FixedList<V extends string = string, S extends string = string> {
+  slug: S;
   title: string;
   why: string;
   values: readonly FixedValue<V>[];
 }
 
-export function defineFixedList<const V extends string>(list: FixedList<V>): FixedList<V> {
+export function defineFixedList<const V extends string, const S extends string>(list: FixedList<V, S>): FixedList<V, S> {
   return list;
 }
 
@@ -62,6 +62,14 @@ export const salaryPeriods = defineFixedList({
 });
 
 export const fixedLists = [stageCategories, interactionKinds, interactionDirections, salaryPeriods] as const satisfies readonly FixedList[];
+
+export type FixedListSlug = (typeof fixedLists)[number]["slug"];
+
+export function fixedListOf(slug: FixedListSlug): FixedList {
+  const found: FixedList | undefined = fixedLists.find((list) => list.slug === slug);
+  if (!found) throw new Error(`no fixed list ${slug}`);
+  return found;
+}
 
 export type StageCategory = (typeof stageCategories.values)[number]["value"];
 export type InteractionKind = (typeof interactionKinds.values)[number]["value"];

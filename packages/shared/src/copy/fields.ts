@@ -1,5 +1,5 @@
 import { common } from "./common.js";
-import { article, count, quote } from "./format.js";
+import { article, count, list as listOf, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 const { field, record, option, value, list } = terms;
@@ -30,6 +30,7 @@ export const fields = {
     relation: "Relation",
     salary: "Salary",
     richText: "Rich Text",
+    computed: "Automatic",
   },
   settings,
   settingDescriptions: {
@@ -78,6 +79,8 @@ export const fields = {
     oneRecord: (label: string) => `${label} must be ${article(record.sentence.one)} ${record.sentence.one}.`,
     recordList: (label: string) => `${label} must be a list of ${record.sentence.many}.`,
     recordTwice: (label: string) => `${label} has the same ${record.sentence.one} twice.`,
+    fixedChoice: (label: string, choices: readonly string[]) => `${label} must be ${listOf(choices, "or")}.`,
+    computed: (label: string) => `${label} can’t be set. It’s worked out from other ${value.sentence.many}.`,
   },
 
   salary: {

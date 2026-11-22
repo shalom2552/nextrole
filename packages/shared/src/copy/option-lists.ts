@@ -133,6 +133,7 @@ export const optionLists = {
     locations: `Where ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one}, ${terms.contact.sentence.one}, or job is.`,
     roles: `What ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} does at ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one}, or the job ${article(terms.application.sentence.one)} ${terms.application.sentence.one} is for.`,
     hiringRoles: `What ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} does in ${article(terms.application.sentence.one)} ${terms.application.sentence.one}.`,
+    mediums: `Where ${article(terms.interaction.sentence.one)} ${terms.interaction.sentence.one} happened, like email, a phone call, or in person.`,
   },
 
   fixed: {

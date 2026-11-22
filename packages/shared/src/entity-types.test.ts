@@ -157,14 +157,13 @@ test("only date fields take a time", () => {
   expect(type.fields).toHaveLength(3);
 });
 
-test("a built-in relation points at one record, and may be the title", () => {
+test("a built-in relation points at one record or several, and may be the title", () => {
   const type = defineEntityType({
     ...shapeBase,
     titleField: "employer",
     fields: [
       { key: "employer", label: "Employer", kind: "relation", target: "organizations", several: false },
       { key: "referrer", label: "Referrer", kind: "relation", target: "contacts", several: false },
-      // @ts-expect-error a built-in relation holds one record; several would need a link table
       { key: "people", label: "People", kind: "relation", target: "contacts", several: true },
       // @ts-expect-error a relation names its target
       { key: "other", label: "Other", kind: "relation", several: false },
@@ -192,6 +191,26 @@ test("a salary takes no settings, and any field may be required", () => {
   });
 
   expect(type.fields).toHaveLength(4);
+});
+
+test("a fixed option names a fixed list, and only a date starts now", () => {
+  const type = defineEntityType({
+    ...shapeBase,
+    titleField: "roleTitle",
+    fields: [
+      { key: "roleTitle", label: "Role title", kind: "text" },
+      { key: "mode", label: "Mode", kind: "fixedOption", fixedList: "interaction-kinds", required: true },
+      { key: "at", label: "At", kind: "date", time: true, initial: "now" },
+      // @ts-expect-error a fixed option's list is one of the fixed lists
+      { key: "desk", label: "Desk", kind: "fixedOption", fixedList: "stages" },
+      // @ts-expect-error only a date starts now
+      { key: "count", label: "Count", kind: "number", initial: "now" },
+    ],
+    searchable: ["roleTitle"],
+    recordPage: { facts: [] },
+  });
+
+  expect(type.fields).toHaveLength(5);
 });
 
 test("a duplicate resets only declared fields", () => {

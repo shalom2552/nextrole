@@ -39,6 +39,8 @@ export const terms = {
   contactKind: { title: { one: "Contact Kind", many: "Contact Kinds" }, sentence: { one: "contact kind", many: "contact kinds" } },
   location: { title: { one: "Location", many: "Locations" }, sentence: { one: "location", many: "locations" } },
   interaction: { title: { one: "Interaction", many: "Interactions" }, sentence: { one: "interaction", many: "interactions" } },
+  medium: { title: { one: "Medium", many: "Mediums" }, sentence: { one: "medium", many: "mediums" } },
+  lastContact: { title: "Last Contact", sentence: "last contact" },
 
   kind: { title: { one: "Kind", many: "Kinds" }, sentence: { one: "kind", many: "kinds" } },
   notes: { title: "Notes", sentence: "notes" },

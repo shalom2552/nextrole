@@ -2,6 +2,7 @@ import {
   copy,
   type DeclaredFieldKind,
   type FieldOfKind,
+  fixedListOf,
   isRecord,
   isSalaryPeriod,
   parseFieldValue,
@@ -22,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../../components/IconButton";
 import { LineInput } from "../../components/LineInput";
+import { SegmentedControl } from "../../components/SegmentedControl";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { nativeInput } from "../../components/native-input";
 import { useListDefinition } from "../../option-lists/api";
@@ -243,6 +245,20 @@ export function DateControl({ id, name, field, value, invalid, describedBy, inPl
         <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.common.clear} icon={XIcon} data-hit-area="none" className="absolute right-0" onClick={clear} />
       )}
     </div>
+  );
+}
+
+export function FixedOptionControl({ id, field, value, invalid, describedBy, onChange }: FieldControlProps<"fixedOption">) {
+  return (
+    <SegmentedControl
+      id={id}
+      label={field.label}
+      options={fixedListOf(field.fixedList).values}
+      value={asText(value)}
+      invalid={invalid}
+      describedBy={describedBy}
+      onChange={onChange}
+    />
   );
 }
 
