@@ -5,11 +5,15 @@ import {
   type EntityValues,
   emptyEntityValues,
   entityTypeOf,
+  type FieldDefinition,
   type FieldErrors,
+  hasStartingValue,
+  isEmptyValue,
   initialListOf,
   initialOption,
   parseEntityValues,
   type ResolvedEntityType,
+  startingValue,
 } from "@nextrole/shared";
 import { useCanGoBack, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
@@ -58,19 +62,19 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
   const canGoBack = useCanGoBack();
   const idPrefix = useId();
   const name = recordPageFields(type).name;
-  const nameId = fieldControlId(idPrefix, name);
+  const nameId = name.computed ? null : fieldControlId(idPrefix, name);
   const phone = useBelow("md");
 
   useEffect(() => {
-    const control = document.getElementById(nameId);
+    const control = nameId ? document.getElementById(nameId) : null;
     if (control instanceof HTMLButtonElement && !canHover()) return;
     control?.focus();
   }, [nameId]);
 
   function refuse(errors: FieldErrors) {
     draft.refuse(errors);
-    const first = type.fields.find((field) => errors[field.key]);
-    if (first) document.getElementById(fieldControlId(idPrefix, first))?.focus();
+    const refused = type.fields.find((field) => errors[field.key]);
+    if (refused) focusControl(document.getElementById(fieldControlId(idPrefix, refused)));
   }
 
   const editField: SaveField = async (field, value) => {
@@ -82,7 +86,7 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
   async function save() {
     const parsed = parseEntityValues(type, draft.shown, "create");
     if (!parsed.ok) return refuse(parsed.errors);
-    const payload = draft.shown;
+    const payload = Object.fromEntries(type.fields.filter((field) => !field.computed).map((field) => [field.key, draft.shown[field.key]]));
     let id: string;
     try {
       id = (await create.mutateAsync(payload)).data.id;
@@ -123,6 +127,11 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
   );
 }
 
+function focusControl(element: HTMLElement | null) {
+  if (element instanceof HTMLFieldSetElement) [...element.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)")].at(-1)?.focus();
+  else element?.focus();
+}
+
 function FormBar({ children }: { children: ReactNode }) {
   return (
     <ActionRow data-slot="record-form-bar" className="fixed inset-x-0 z-20 border-t bg-background px-edge py-inset *:flex-1">
@@ -131,8 +140,15 @@ function FormBar({ children }: { children: ReactNode }) {
   );
 }
 
+function askedIds(field: FieldDefinition, asked: unknown): string[] {
+  if (field.kind !== "relation") return [];
+  if (typeof asked === "string") return [asked];
+  return field.several && Array.isArray(asked) ? [...new Set(asked.filter((id): id is string => typeof id === "string"))] : [];
+}
+
 function useDraftStart(type: ResolvedEntityType): { values: EntityValues; related: EntityRecord["related"] } {
   const search: Record<string, unknown> = useSearch({ strict: false });
+  const [now] = useState(() => new Date());
   const initials = useMemo(
     () => type.fields.flatMap((field) => {
       const definition = initialListOf(field);
@@ -142,9 +158,8 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
   );
   const lists = useOptionLists(useMemo(() => initials.map(({ definition }) => definition), [initials]));
   const named = type.fields.flatMap((field) => {
-    const id = search[field.key];
-    const target = field.kind === "relation" && !field.several ? entityTypeOf(field.target) : undefined;
-    return target && typeof id === "string" ? [{ key: field.key, type: target, id }] : [];
+    const target = field.kind === "relation" ? entityTypeOf(field.target) : undefined;
+    return target ? askedIds(field, search[field.key]).map((id) => ({ field, type: target, id })) : [];
   });
   const records = useEntities(named);
   const definitionOf = useListDefinitionOf();
@@ -157,6 +172,7 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
 
   const values = emptyEntityValues(type);
   const related: NonNullable<EntityRecord["related"]> = {};
+  for (const field of type.fields) if (hasStartingValue(field)) values[field.key] = startingValue(field, now);
   initials.forEach(({ key, definition }, index) => {
     const options = lists[index]?.data;
     values[key] = (options && initialOption(definition, options)?.id) ?? null;
@@ -168,10 +184,10 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
     const value = search[field.key];
     if (field.kind === "checkbox" && typeof value === "boolean") values[field.key] = value;
   }
-  named.forEach(({ key, type: target }, index) => {
+  named.forEach(({ field, type: target }, index) => {
     const record = records[index]?.data;
     if (!record) return;
-    values[key] = record.id;
+    values[field.key] = field.several ? [...((values[field.key] as string[] | null) ?? []), record.id] : record.id;
     related[record.id] = toRelated(target, record);
   });
   return useSameContent({ values, related });
@@ -197,7 +213,12 @@ function useEntityDraft(type: EntityType, values: EntityValues) {
     errors,
     edit(key: string, value: unknown, error: string | null) {
       setEdits((current) => ({ ...current, [key]: value }));
-      setErrors(({ [key]: _, ...rest }) => (error ? { ...rest, [key]: error } : rest));
+      const rule = type.atLeastOne;
+      const met = rule?.keys.includes(key) && !isEmptyValue(value) ? rule : undefined;
+      setErrors(({ [key]: _, ...rest }) => {
+        const kept = met ? Object.fromEntries(Object.entries(rest).filter(([other, text]) => !(met.keys.includes(other) && text === met.message))) : rest;
+        return error ? { ...kept, [key]: error } : kept;
+      });
     },
     refuse: setErrors,
   };

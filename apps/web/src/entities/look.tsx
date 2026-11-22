@@ -19,7 +19,7 @@ export const entityLooks: EntityParts<EntityLook> = {
     columnWidths: { organization: 180, role: 200 },
     noValue: { role: copy.records.page.noRole },
   },
-  interactions: { icon: MessageSquare, avatar: "icon", stackedFacts: ["occurredAt"] },
+  interactions: { icon: MessageSquare, avatar: "icon", stackedFacts: ["medium"], columnWidths: { title: 280 } },
 };
 
 export const entityIcon = (type: EntityType): LucideIcon => entityLooks[type.slug as EntitySlug].icon;

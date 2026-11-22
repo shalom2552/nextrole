@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, isEmptyValue } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,6 +10,7 @@ import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../c
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { EntityInlineField, type SaveField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
+import { listPart } from "./fields/list-parts";
 import { initials, showsInitials } from "./look";
 import { listParent } from "./paths";
 import { recordPageFields } from "./record-page";
@@ -109,24 +110,29 @@ export function EntityRecordView({
 }: EntityRecordViewProps) {
   const ownPrefix = useId();
   const idPrefix = givenPrefix ?? ownPrefix;
-  const { name, facts, notes, card } = recordPageFields(type);
+  const { name, facts, notes, card: all } = recordPageFields(type);
+  const draft = draftDirty !== undefined;
+  const card = draft ? all.filter((field) => !field.computed) : all;
 
-  const inline = (field: FieldDefinition, placeholder?: string) => (
-    <EntityInlineField
-      type={type}
-      id={fieldControlId(idPrefix, field)}
-      recordId={recordId}
-      current={current}
-      related={relatedRecords}
-      field={field}
-      value={values[field.key]}
-      placeholder={placeholder}
-      error={errors[field.key]}
-      onSave={onSave}
-    />
-  );
+  const inline = (field: FieldDefinition, placeholder?: string) =>
+    field.computed ? (
+      <ComputedValue field={field} value={values[field.key]} related={relatedRecords} placeholder={placeholder} />
+    ) : (
+      <EntityInlineField
+        type={type}
+        id={fieldControlId(idPrefix, field)}
+        recordId={recordId}
+        current={current}
+        related={relatedRecords}
+        field={field}
+        value={values[field.key]}
+        placeholder={placeholder}
+        error={errors[field.key]}
+        onSave={onSave}
+      />
+    );
   const fact = (field: FieldDefinition, placeholder = field.label) => (
-    <RecordFact key={field.key} label={field.label} htmlFor={fieldControlId(idPrefix, field)} typed={webKindPart(field).saveOn === "commit"}>
+    <RecordFact key={field.key} label={field.label} htmlFor={field.computed ? undefined : fieldControlId(idPrefix, field)} typed={webKindPart(field).saveOn === "commit"}>
       {inline(field, placeholder)}
     </RecordFact>
   );
@@ -136,7 +142,7 @@ export function EntityRecordView({
       {card.map((field) => {
         const { placeholder = copy.common.none, wide } = webKindPart(field);
         return (
-          <RecordProperty key={field.key} label={field.label} htmlFor={fieldControlId(idPrefix, field)} wide={wide}>
+          <RecordProperty key={field.key} label={field.label} htmlFor={field.computed ? undefined : fieldControlId(idPrefix, field)} wide={wide}>
             {inline(field, placeholder)}
           </RecordProperty>
         );
@@ -162,7 +168,7 @@ export function EntityRecordView({
       <RecordLayout
         icon={icon}
         initials={showsInitials(type) && typeof values[name.key] === "string" ? initials(values[name.key] as string) || undefined : undefined}
-        name={fact(name, namePlaceholder)}
+        name={name.computed ? <ComputedName name={values[name.key]} placeholder={namePlaceholder} /> : fact(name, namePlaceholder)}
         facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
         action={headerAction}
         menu={menu && <MoreMenu actions={menu} />}
@@ -171,5 +177,30 @@ export function EntityRecordView({
       {children}
     </Page>
   );
-  return draftDirty === undefined ? page : <UnsavedChangesGuard when={draftDirty}>{page}</UnsavedChangesGuard>;
+  return draft ? <UnsavedChangesGuard when={draftDirty === true}>{page}</UnsavedChangesGuard> : page;
+}
+
+function ComputedName({ name, placeholder }: { name: unknown; placeholder?: string }) {
+  const text = typeof name === "string" && name !== "" ? name : null;
+  return (
+    <p data-slot="record-name-text" data-placeholder={text === null || undefined} className="py-hairline text-record-title wrap-break-word data-placeholder:text-faint">
+      {text ?? placeholder}
+    </p>
+  );
+}
+
+function ComputedValue({ field, value, related, placeholder }: { field: FieldDefinition; value: unknown; related?: EntityRecord["related"]; placeholder?: string }) {
+  const Cell = listPart(field)?.Cell;
+  if (!Cell || isEmptyValue(value)) {
+    return (
+      <span data-slot="computed-value" className="min-w-0 truncate text-body text-faint">
+        {placeholder}
+      </span>
+    );
+  }
+  return (
+    <span data-slot="computed-value" className="min-w-0 truncate text-body">
+      <Cell field={field} value={value} plain related={related} />
+    </span>
+  );
 }

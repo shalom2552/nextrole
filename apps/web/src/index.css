@@ -840,6 +840,14 @@
     right: 0;
     padding-inline: calc(var(--spacing-input-x) + var(--spacing-hairline));
 }
+[data-slot="record-facts"] [data-slot="date-words"] {
+    padding-inline-start: 0;
+}
+@variant md {
+    [data-slot="record-facts"] [data-slot="segmented-control"] {
+        margin-block: calc((var(--spacing-choice) - var(--spacing-control)) / 2);
+    }
+}
 @media (hover: none) {
     [data-slot="date-input"]:has(> button) > [data-date-words] {
         padding-inline-end: calc((var(--spacing-control-sm) + var(--spacing-icon)) / 2 + var(--spacing-hairline));

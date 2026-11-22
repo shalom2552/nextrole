@@ -17,7 +17,7 @@ import { idsOf } from "./equals";
 
 const targetOf = (slug: string) => entityTypeOf(slug) as EntityType;
 
-export const RelationControl: FieldControl<"relation"> = ({ id, field, value, related, placeholder, describedBy, required, recordId, onChange }) => {
+export const RelationControl: FieldControl<"relation"> = ({ id, field, value, related, placeholder, invalid, describedBy, required, recordId, onChange }) => {
   const target = targetOf(field.target);
   const self = recordId ? [recordId] : [];
   const create = useCreateEntity(target);
@@ -105,7 +105,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
         exclude={[...ids, ...self]}
         onPick={pick}
         onCreate={onCreate}
-        trigger={<AddButton />}
+        trigger={<AddButton aria-invalid={invalid || undefined} />}
       />
     </fieldset>
   );

@@ -15,7 +15,13 @@ import {
   type EntityReferences,
   type LinkRole,
   type EntityType,
+  type EntityValues,
+  type RelatedRecord,
   duplicateValues,
+  hasStartingValue,
+  isEmptyValue,
+  leavesNoneOf,
+  startingValue,
   emptyEntityValues,
   entityTitle,
   entityTypeOf,
@@ -56,30 +62,76 @@ function subtitleIn({ lists }: RecordsAndLists, type: EntityType, record: Entity
 }
 
 const oneLineIn = (world: RecordsAndLists, type: EntityType, record: EntityRecord) =>
-  recordIdentity(type, { values: record.values, title: titleIn(world.records, type, record), subtitleText: subtitleIn(world, type, record) }).oneLine;
+  recordIdentity(type, { values: record.values, title: titleIn(world, type, record), subtitleText: subtitleIn(world, type, record) }).oneLine;
 
-function titleIn(records: Records, type: EntityType, record: EntityRecord): string {
+function titleIn(world: RecordsAndLists, type: EntityType, record: EntityRecord): string {
   const field = titleFieldOf(type);
+  if (field?.computed) return entityTitle(type, { values: record.values, related: relatedIn(world, record.values) });
   if (field?.kind !== "relation") return entityTitle(type, record);
   const id = record.values[type.titleField];
   const target = entityTypeOf(field.target);
-  const named = (records[field.target] ?? []).find((other) => other.id === id);
-  return target && named ? titleIn(records, target, named) : "";
+  const named = (world.records[field.target] ?? []).find((other) => other.id === id);
+  return target && named ? titleIn(world, target, named) : "";
 }
 
-function withRelated(record: EntityRecord, world: RecordsAndLists): EntityRecord {
-  const { records } = world;
-  const all = new Map(Object.entries(records).flatMap(([slug, list]) => list.map((other) => [other.id, { slug, record: other }] as const)));
-  const related: NonNullable<EntityRecord["related"]> = {};
-  for (const value of Object.values(record.values)) {
+function relatedIn(world: RecordsAndLists, values: EntityValues): Record<string, RelatedRecord> {
+  const all = new Map(Object.entries(world.records).flatMap(([slug, list]) => list.map((other) => [other.id, { slug, record: other }] as const)));
+  const related: Record<string, RelatedRecord> = {};
+  for (const value of Object.values(values)) {
     for (const id of Array.isArray(value) ? value : [value]) {
       const found = typeof id === "string" ? all.get(id) : undefined;
       const type = found && entityTypeOf(found.slug);
-      if (found && type) related[id as string] = relatedRecord(type, { ...found.record, title: titleIn(records, type, found.record), subtitleText: subtitleIn(world, type, found.record) });
+      if (found && type) related[id as string] = relatedRecord(type, { ...found.record, title: titleIn(world, type, found.record), subtitleText: subtitleIn(world, type, found.record) });
     }
   }
+  return related;
+}
+
+function lastContactIn(world: RecordsAndLists, slug: string, id: string): string | null {
+  const now = Date.now();
+  const times = (world.records.interactions ?? []).flatMap(({ values }) => {
+    const linked = Array.isArray(values[slug]) && (values[slug] as unknown[]).includes(id);
+    return linked && typeof values.occurredAt === "string" && Date.parse(values.occurredAt) <= now ? [values.occurredAt] : [];
+  });
+  return times.sort().at(-1) ?? null;
+}
+
+function withRelated(record: EntityRecord, world: RecordsAndLists, type?: EntityType): EntityRecord {
+  const related = relatedIn(world, record.values);
+  const computed = Object.fromEntries(
+    (type?.fields ?? []).flatMap((field) => {
+      if (!field.computed) return [];
+      const derive = type?.derived?.[field.key];
+      return [[field.key, derive ? derive({ values: record.values, related }) : lastContactIn(world, type?.slug ?? "", record.id)]];
+    }),
+  );
   const { related: _, ...rest } = record;
-  return Object.keys(related).length > 0 ? { ...rest, related } : rest;
+  const values = { ...rest.values, ...computed };
+  return Object.keys(related).length > 0 ? { ...rest, values, related } : { ...rest, values };
+}
+
+function settled(world: RecordsAndLists, type: EntityType, values: EntityValues, now?: Date): EntityValues {
+  const result = { ...values };
+  for (const field of type.fields) {
+    if (field.computed) result[field.key] = null;
+    else if (now && hasStartingValue(field) && isEmptyValue(result[field.key])) result[field.key] = startingValue(field, now);
+    else if (field.kind === "relation" && field.several && Array.isArray(result[field.key])) {
+      const target = entityTypeOf(field.target) as EntityType;
+      const nameOf = (id: string) => {
+        const record = (world.records[field.target] ?? []).find((candidate) => candidate.id === id);
+        return record ? titleIn(world, target, record) : "";
+      };
+      result[field.key] = [...(result[field.key] as string[])].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+    }
+  }
+  return result;
+}
+
+function unlinked(type: EntityType, values: EntityValues, sent: EntityValues, mode: "create" | "update"): Response | null {
+  const rule = type.atLeastOne;
+  if (!rule || !leavesNoneOf(type, values)) return null;
+  const keys = mode === "create" ? rule.keys.slice(0, 1) : rule.keys.filter((key) => Object.hasOwn(sent, key) && isEmptyValue(sent[key]));
+  return Response.json({ message: rule.message, errors: Object.fromEntries(keys.map((key) => [key, rule.message])) }, { status: 400 });
 }
 
 async function startingValues(type: EntityType, lists: Fetch): Promise<EntityRecord["values"]> {
@@ -151,12 +203,14 @@ export function fakeEntitiesApi({
     if (method !== "GET") writes.push({ method, url, body });
 
     if (!id) {
-      if (method === "GET") return Response.json(list.map((item) => withRelated(item, api)));
+      if (method === "GET") return Response.json(list.map((item) => withRelated(item, api, type)));
       if (method === "PATCH") return bulkSet(api, type, body, () => nextId++, nextChangeId);
-      const values = { ...emptyEntityValues(type), ...body };
+      const values = settled(api, type, { ...emptyEntityValues(type), ...body }, new Date());
+      const refused = unlinked(type, values, body, "create");
+      if (refused) return refused;
       const record = testRecord(nextId++, values);
       records[slug] = [...list, record];
-      return Response.json({ data: withRelated(record, api), change: change("added", record) });
+      return Response.json({ data: withRelated(record, api, type), change: change("added", record) });
     }
     const record = list.find((candidate) => candidate.id === id);
     if (!record) return Response.json({ message: copy.server.records.noRecordError(type.labels) }, { status: 404 });
@@ -164,15 +218,17 @@ export function fakeEntitiesApi({
       if (!type.duplicate) return Response.json({ message: copy.server.records.noDuplicateError(type.labels) }, { status: 404 });
       const duplicated = testRecord(nextId++, { ...emptyEntityValues(type), ...(await startingValues(type, fallback)), ...duplicateValues(type, record.values) });
       records[slug] = [...list, duplicated];
-      return Response.json({ data: withRelated(duplicated, api), change: change("duplicated", duplicated) });
+      return Response.json({ data: withRelated(duplicated, api, type), change: change("duplicated", duplicated) });
     }
     if (subPath === "/references") return Response.json({ removedFrom: 0, deleted: [], ...references[id] } satisfies EntityReferences);
-    if (method === "GET") return Response.json(withRelated(record, api));
+    if (method === "GET") return Response.json(withRelated(record, api, type));
     if (method === "PATCH") {
-      const updated = { ...record, values: { ...record.values, ...body } };
+      const updated = { ...record, values: settled(api, type, { ...record.values, ...body }) };
+      const refused = unlinked(type, updated.values, body, "update");
+      if (refused) return refused;
       noteStage(api, type, record, body, () => nextId++);
       records[slug] = list.map((candidate) => (candidate.id === id ? updated : candidate));
-      return Response.json({ data: withRelated(updated, api), change: change("edited", updated) });
+      return Response.json({ data: withRelated(updated, api, type), change: change("edited", updated) });
     }
     records[slug] = list.filter((candidate) => candidate.id !== id);
     return Response.json({ data: record, change: change("deleted", record) });
@@ -197,7 +253,7 @@ function bulkSet(api: FakeEntitiesApi, type: EntityType, { ids, values }: { ids:
     written.push(updated);
     return updated;
   });
-  return Response.json({ data: written.map((record) => withRelated(record, api)), change: written.length === 0 ? null : { id: changeId(), label: countedLabel(api, type, written, "edited") } });
+  return Response.json({ data: written.map((record) => withRelated(record, api, type)), change: written.length === 0 ? null : { id: changeId(), label: countedLabel(api, type, written, "edited") } });
 }
 
 function countedLabel(api: FakeEntitiesApi, type: EntityType, records: readonly EntityRecord[], how: "edited" | "deleted"): string {
@@ -271,7 +327,7 @@ function stageHistoryRoute(api: FakeEntitiesApi, applicationId: string, entryId:
       : method === "PATCH"
         ? changeLabel.changed(entryName, name)
         : changeLabel.partOf(entryName, name, method === "POST" ? "added" : "deleted");
-  return Response.json({ data: { entries, record: withRelated(synced, api) }, change: { id: changeId(), label } });
+  return Response.json({ data: { entries, record: withRelated(synced, api, applicationType) }, change: { id: changeId(), label } });
 }
 
 type LinkStore = Pick<FakeEntitiesApi, "links" | "roles">;
@@ -286,7 +342,7 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
   const find = (side: string, id: string) => (records[linkSideType(link, side).slug] ?? []).find((record) => record.id === id);
   const titleOf = (side: string, id: string) => {
     const record = find(side, id);
-    return record ? titleIn(records, linkSideType(link, side), record) : "";
+    return record ? titleIn(api, linkSideType(link, side), record) : "";
   };
   const oneLineOf = (side: string, id: string) => {
     const record = find(side, id);
@@ -352,7 +408,7 @@ function search(world: RecordsAndLists, params: URLSearchParams): Response {
   const named = (params.get("types") ?? "").split(",").filter((slug) => slug !== "");
   const types = entityTypes.filter((type) => type.capabilities.linkable && (named.length === 0 || named.includes(type.slug)));
   const hits = types.flatMap((type) =>
-    (records[type.slug] ?? []).map((record) => ({ type: type.slug, record: withRelated(record, world), title: titleIn(records, type, record).toLowerCase() })),
+    (records[type.slug] ?? []).map((record) => ({ type: type.slug, record: withRelated(record, world, type), title: titleIn(world, type, record).toLowerCase() })),
   );
   const found = hits
     .filter((hit) => hit.title.includes(term))

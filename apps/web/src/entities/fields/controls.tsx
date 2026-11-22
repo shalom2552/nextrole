@@ -207,7 +207,7 @@ export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy,
   );
 }
 
-export function DateControl({ id, name, field, value, invalid, describedBy, inPlace, onChange, onCommit }: FieldControlProps<"date">) {
+export function DateControl({ id, name, field, value, invalid, describedBy, required, inPlace, onChange, onCommit }: FieldControlProps<"date">) {
   const input = useRef<HTMLInputElement>(null);
   const [focused, setFocused] = useState(false);
   const shown = field.time ? localDateTime(value) : asText(value);
@@ -241,7 +241,7 @@ export function DateControl({ id, name, field, value, invalid, describedBy, inPl
           onChange={(event) => onChange(fromText(event.target.value))}
         />
       )}
-      {shown !== "" && (
+      {shown !== "" && !required && (
         <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.common.clear} icon={XIcon} data-hit-area="none" className="absolute right-0" onClick={clear} />
       )}
     </div>

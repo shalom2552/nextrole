@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, expect, test, vi } from "vitest";
 import { createQueryClient } from "../api/query-client";
 import { testId } from "../option-lists/fake-api";
+import { formatInstant } from "../entities/fields/day";
 import { MentionedInSection } from "./MentionedInSection";
 
 let history: ReturnType<typeof createMemoryHistory>;
@@ -79,4 +80,16 @@ test("a load that fails says so with Retry, rather than read as no mentions", as
   expect(within(region).getByRole("alert")).toBeDefined();
   fireEvent.click(within(region).getByRole("button", { name: copy.common.retry }));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+});
+
+test("an Interaction whose notes mention the record is listed too, with its date in words", async () => {
+  const name = copy.records.interactions.name("call", "outgoing", ["Ada Lovelace"]);
+  const at = "2026-11-09T14:40:00.000Z";
+  renderSection([{ type: "interactions", id: testId(4), title: name, subtitle: at, via: [] }]);
+
+  const row = await screen.findByRole("link", { name: new RegExp(name) });
+  expect(row.getAttribute("href")).toBe(`/interactions/${testId(4)}`);
+  expect(row.textContent).toContain(copy.terms.interaction.title.one);
+  expect(row.textContent).toContain(formatInstant(at));
+  expect(row.textContent).not.toContain(at);
 });

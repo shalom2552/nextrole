@@ -11,7 +11,7 @@ const listParts: { [K in DeclaredFieldKind]: ListPart<K> | null } = {
   longText: { Cell: TextCell, minWidth: 180 },
   richText: null,
   number: { Cell: NumberCell, minWidth: 90 },
-  date: { Cell: DateCell, minWidth: (field) => (field.time ? 180 : 120) },
+  date: { Cell: DateCell, minWidth: (field) => (field.time ? 210 : 120) },
   checkbox: { Cell: CheckboxCell, minWidth: 80 },
   url: { Cell: UrlCell, minWidth: 220 },
   email: { Cell: ContactCell, minWidth: 220 },

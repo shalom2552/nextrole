@@ -56,9 +56,13 @@ export interface KnownNames {
   subtitleText?: string | null;
 }
 
+export function subtitleFieldOf(type: EntityType): FieldDefinition | undefined {
+  return type.fields.find((candidate) => candidate.key === (type.subtitleField ?? type.recordPage.facts[0]));
+}
+
 export function recordIdentity(type: EntityType, record: Pick<EntityRecord, "values" | "related"> & KnownNames): RecordIdentity {
   const title = record.title ?? entityTitle(type, record);
-  const field = type.fields.find((candidate) => candidate.key === (type.subtitleField ?? type.recordPage.facts[0]));
+  const field = subtitleFieldOf(type);
   const value = field && record.values[field.key];
   const subtitle = field && !isEmptyValue(value) ? { field, value } : null;
   const ownText = subtitle && subtitle.field.kind !== "singleOption" && subtitle.field.kind !== "multiOption" && typeof subtitle.value === "string" ? subtitle.value : "";
