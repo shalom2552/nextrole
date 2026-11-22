@@ -155,6 +155,10 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
     const options = lists[index]?.data;
     values[key] = (options && initialOption(definition, options)?.id) ?? null;
   });
+  for (const field of type.fields) {
+    const value = search[field.key];
+    if ((field.kind === "singleOption" && typeof value === "string") || (field.kind === "checkbox" && typeof value === "boolean")) values[field.key] = value;
+  }
   named.forEach(({ key, type: target }, index) => {
     const record = records[index]?.data;
     if (!record) return;

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { createQueryClient } from "../api/query-client";
 import { dragByKeys, stubColumnHeight } from "../components/kanban-fixtures";
-import { fakeCustomFieldsApi } from "../custom-fields/fake-api";
+import { fakeCustomFieldsApi, testCustomField } from "../custom-fields/fake-api";
 import { fakeEntitiesApi, testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { createAppRouter } from "../router";
@@ -40,14 +40,14 @@ const pipelineView = testView(9, { name: pipeline.name, entityType: "application
 let api: ReturnType<typeof fakeEntitiesApi>;
 let restoreHeight: () => void = () => {};
 
-function setup(applications: EntityRecord[] = [backend, data]) {
+function setup(applications: EntityRecord[] = [backend, data], definitions: Parameters<typeof fakeCustomFieldsApi>[0] = []) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), roles: structuredClone(roles) });
   api = fakeEntitiesApi({
     records: { organizations: structuredClone([acme, bootcamp]), applications: structuredClone(applications) },
     fallback: fakeViewsApi([structuredClone(pipelineView)], lists.fetch).fetch,
     lists: lists.lists,
   });
-  vi.stubGlobal("fetch", fakeCustomFieldsApi([], api.fetch).fetch);
+  vi.stubGlobal("fetch", fakeCustomFieldsApi(definitions, api.fetch).fetch);
 }
 
 beforeEach(() => {
@@ -288,4 +288,77 @@ test("on a fixed view, Reset hands focus to the search box", async () => {
 
   await waitFor(() => expect(screen.queryByRole("button", { name: copy.lists.views.resetChanges })).toBeNull());
   expect(document.activeElement).toBe(screen.getByRole("textbox", { name: copy.lists.search.label }));
+});
+
+const newIn = (column: string) => copy.lists.kanban.newIn(copy.terms.application, column);
+const newHeading = () => screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.application) });
+
+test("every Stage column has a New button named for it, none for no Stage, though cards sit there", async () => {
+  setup([backend, application(6, bootcamp, { stage: null })]);
+  await openBoard();
+
+  expect(stagesInOrder.map((name) => screen.getAllByRole("link", { name: newIn(name) }).length)).toEqual(stagesInOrder.map(() => 1));
+  const none = copy.lists.state.noValue(copy.terms.stage.title.one);
+  expect(columnNames()).toContain(none);
+  expect(screen.queryByRole("link", { name: newIn(none) })).toBeNull();
+});
+
+test("New in a Stage column opens New Application on that Stage, and Save creates it there", async () => {
+  await openBoard();
+
+  fireEvent.click(screen.getByRole("link", { name: newIn("Saved") }));
+
+  await newHeading();
+  await waitFor(() => expect(screen.getByRole("combobox", { name: copy.terms.stage.title.one }).textContent).toBe("Saved"));
+  fireEvent.click(screen.getByRole("button", { name: copy.terms.organization.title.one }));
+  fireEvent.click(await screen.findByRole("option", { name: /^Bootcamp/ }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
+  await screen.findByRole("heading", { level: 1, name: "Bootcamp" });
+  expect(api.writes.at(-1)?.body).toMatchObject({ organization: bootcamp.id, stage: saved.id });
+});
+
+test("the Stage set from a column can still be changed, and Cancel goes back to the board", async () => {
+  await openBoard();
+
+  fireEvent.click(screen.getByRole("link", { name: newIn("Saved") }));
+  await newHeading();
+  await waitFor(() => expect(screen.getByRole("combobox", { name: copy.terms.stage.title.one }).textContent).toBe("Saved"));
+  fireEvent.click(screen.getByRole("combobox", { name: copy.terms.stage.title.one }));
+  fireEvent.click(await screen.findByRole("option", { name: /Wishlist/ }));
+  await waitFor(() => expect(screen.getByRole("combobox", { name: copy.terms.stage.title.one }).textContent).toBe("Wishlist"));
+
+  fireEvent.click(screen.getByRole("button", { name: copy.common.cancel }));
+  const confirm = await screen.findByRole("alertdialog", { name: copy.common.components.discardChanges.title });
+  fireEvent.click(within(confirm).getByRole("button", { name: copy.common.components.discardChanges.confirmButton }));
+
+  await waitFor(() => expect(board()).not.toBeNull());
+  expect(api.writes).toEqual([]);
+});
+
+test("a board by an optional field offers New on its no-value column too, which leaves the field empty", async () => {
+  await openBoard("&group=role");
+
+  const none = copy.lists.state.noValue(copy.terms.role.title.one);
+  expect(screen.getByRole("link", { name: newIn("Data Engineer") })).toBeDefined();
+  fireEvent.click(screen.getByRole("link", { name: newIn(none) }));
+
+  await newHeading();
+  expect(screen.getByRole("combobox", { name: copy.terms.role.title.one }).textContent).not.toContain("Data Engineer");
+  expect(screen.getByRole("combobox", { name: copy.terms.role.title.one }).textContent).not.toContain("Backend Engineer");
+});
+
+test("on a board by a checkbox, New in the checked column opens New Application with it checked, and in the other unchecked", async () => {
+  const remote = testCustomField(70, { entityType: "applications", label: "Remote", kind: "checkbox" });
+  setup([backend, data], [remote]);
+  await openBoard(`&group=${remote.id}`);
+
+  fireEvent.click(screen.getByRole("link", { name: newIn(copy.lists.filter.checked) }));
+  await newHeading();
+  await waitFor(() => expect(screen.getByRole("checkbox", { name: remote.label }).getAttribute("aria-checked")).toBe("true"));
+
+  act(() => window.history.back());
+  await waitFor(() => expect(board()).not.toBeNull());
+  fireEvent.click(screen.getByRole("link", { name: newIn(copy.lists.filter.notChecked) }));
+  await newHeading();
+  expect(screen.getByRole("checkbox", { name: remote.label }).getAttribute("aria-checked")).toBe("false");
 });

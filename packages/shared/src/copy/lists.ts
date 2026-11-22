@@ -124,6 +124,7 @@ export const lists = {
     dropped: (name: string, column: string) => `${name} dropped in ${column}.`,
     cancelled: (name: string, column: string) => `Move canceled. ${name} is back in ${column}.`,
     moveError: (name: string) => `Couldn’t move ${quote(name)}.`,
+    newIn: (type: Noun, column: string) => `New ${type.title.one} in ${column}`,
   },
 
   bulk: {

@@ -10,7 +10,7 @@ type IconButtonProps = Omit<ComponentProps<typeof Button>, "children" | "aria-la
   tooltip?: string;
   icon: LucideIcon;
   to?: string;
-  search?: Record<string, string>;
+  search?: Record<string, unknown>;
   tone?: "muted" | "default";
   badge?: ReactNode;
 };

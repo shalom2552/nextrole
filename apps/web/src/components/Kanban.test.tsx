@@ -1,9 +1,10 @@
 import { copy } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { InboxIcon } from "lucide-react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError } from "../api/client";
 import { EmptyState } from "./EmptyState";
 import { drag, placeBoard, stubColumnHeight } from "./kanban-fixtures";
@@ -55,7 +56,11 @@ function renderBoard(props: Partial<KanbanProps<Task>> = {}) {
     ),
   });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
-  render(<RouterProvider router={router} />);
+  render(
+    <TooltipProvider>
+      <RouterProvider router={router} />
+    </TooltipProvider>,
+  );
   return Object.assign(router, { onMove });
 }
 
@@ -244,4 +249,44 @@ test("with no cards anywhere the empty message shows in place of the columns whe
 
   renderBoard({ columns: loaded(bare) });
   expect((await screen.findAllByRole("list")).length).toBe(4);
+});
+
+test("a column given an add shows it beside its title, named for the column, opening its address; a column with none shows none", async () => {
+  const add = { label: "Start a task in Todo", tooltip: "Start a task", to: "/tasks/new", search: { status: "todo" } };
+  const router = renderBoard({ columns: loaded(board.map((column) => (column.key === "todo" ? { ...column, add } : column))) });
+
+  const button = await screen.findByRole("link", { name: add.label });
+  const column = button.closest("[data-slot=kanban-column]") as HTMLElement;
+  expect(within(column).getByRole("list", { name: "Todo 2" })).toBeDefined();
+  expect(within(within(column).getByRole("list")).queryByRole("link", { name: add.label })).toBeNull();
+  expect(screen.getAllByRole("link", { name: /^Start a task/ })).toHaveLength(1);
+
+  fireEvent.click(button);
+
+  await waitFor(() => expect(router.state.location.pathname).toBe("/tasks/new"));
+  expect(router.state.location.search).toEqual({ status: "todo" });
+});
+
+test("cards of different heights each keep their own height", async () => {
+  const offsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+  Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.getAttribute("data-index") === "1" ? 120 : (offsetHeight?.get?.call(this) ?? 0);
+    },
+  });
+  try {
+    renderBoard({ columns: loaded([{ key: "todo", label: "Todo", rows: tasks, droppable: true }]) });
+    const list = await screen.findByRole("list");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    const items = within(list).getAllByRole("listitem");
+    expect(items[1]?.style.transform).toBe("translateY(40px)");
+    expect(items[2]?.style.transform).toBe("translateY(160px)");
+    expect(list.style.height).toBe("200px");
+  } finally {
+    if (offsetHeight) Object.defineProperty(HTMLElement.prototype, "offsetHeight", offsetHeight);
+  }
 });

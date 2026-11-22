@@ -22,6 +22,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { Link } from "@tanstack/react-router";
+import { PlusIcon } from "lucide-react";
 import { defaultRangeExtractor, measureElement, type Range, useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 import { type CSSProperties, memo, type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,11 +30,19 @@ import { cn } from "@/lib/utils";
 import type { LoadingQuery } from "../api/query-client";
 import { useBelow } from "../hooks/use-below";
 import { GroupName, groupName, type TableGroup } from "./DataTable";
+import { IconButton } from "./IconButton";
 import { Loaded } from "./LoadError";
 import { kanbanColumnScrollerProps } from "./page-scroller";
 import { useScrollEdges } from "./scroll-edges";
 
-export type KanbanColumn<Row> = Omit<TableGroup<Row>, "label"> & { label: string; droppable: boolean };
+export interface KanbanAdd {
+  label: string;
+  tooltip: string;
+  to: string;
+  search: Record<string, unknown>;
+}
+
+export type KanbanColumn<Row> = Omit<TableGroup<Row>, "label"> & { label: string; droppable: boolean; add?: KanbanAdd };
 
 export interface KanbanProps<Row> {
   columns: LoadingQuery<readonly KanbanColumn<Row>[]>;
@@ -267,10 +276,7 @@ function Column<Row>({ column, rowId, rowLink, rowName, card, kept, keep, focuse
     rangeExtractor,
     measureElement: (element: Element, entry: ResizeObserverEntry | undefined, instance: Virtualizer<HTMLDivElement, Element>) => {
       const size = measureElement(element, entry, instance);
-      if (size > 0 && learned.current === undefined) {
-        learned.current = size;
-        queueMicrotask(() => instance.measure());
-      }
+      if (size > 0 && learned.current === undefined) learned.current = size;
       return size;
     },
     initialRect: { width: 0, height: typeof window === "undefined" ? 0 : window.innerHeight },
@@ -279,9 +285,12 @@ function Column<Row>({ column, rowId, rowLink, rowName, card, kept, keep, focuse
 
   return (
     <div ref={setNodeRef} data-slot="kanban-column" data-over={target || undefined} className={cn(columnFrame, "snap-start transition-colors data-over:bg-primary-tint")}>
-      <h2 aria-labelledby={groupName(nameId)} className="flex h-kanban-head shrink-0 items-center gap-group-gap px-kanban-head-x">
-        <GroupName id={nameId} label={column.label} count={rows.length} color={column.color} />
-      </h2>
+      <div className="flex h-kanban-head shrink-0 items-center gap-group-gap px-kanban-head-x">
+        <h2 aria-labelledby={groupName(nameId)} className="flex min-w-0 flex-1 items-center gap-group-gap">
+          <GroupName id={nameId} label={column.label} count={rows.length} color={column.color} />
+        </h2>
+        {column.add && <IconButton label={column.add.label} tooltip={column.add.tooltip} icon={PlusIcon} to={column.add.to} search={column.add.search} data-edge="end" />}
+      </div>
       <div ref={scroller} {...kanbanColumnScrollerProps} className="min-h-0 flex-1 overflow-y-auto px-kanban-list-x pb-kanban-list-bottom [overflow-anchor:none]">
         <ul aria-labelledby={groupName(nameId)} className="relative" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((item) => {

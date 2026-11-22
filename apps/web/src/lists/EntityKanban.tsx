@@ -1,4 +1,5 @@
 import {
+  copy,
   type EntityRecord,
   type EntitySlug,
   entityTitle,
@@ -15,6 +16,7 @@ import type { TableGroup } from "../components/DataTable";
 import { Kanban, type KanbanColumn } from "../components/Kanban";
 import { listedFields } from "../entities/fields/list-parts";
 import { entityLooks } from "../entities/look";
+import { newLabel, newPath } from "../entities/paths";
 import type { CardMoves } from "./use-card-moves";
 
 export interface EntityKanbanProps {
@@ -57,14 +59,24 @@ export function EntityKanban({ type, fields, context, state, groups, rowLink, na
   const required = !!type && !!field?.field && isRequiredField(type, field.field);
 
   const columns = useMemo(() => {
-    if (!groups.data || !field || !state || !context) return undefined;
+    if (!groups.data || !type || !field || !state || !context) return undefined;
     const admits = admitting(field, state, context);
+    const dropValue = field.grouping?.dropValue;
     return groups.data.flatMap(({ label, ...column }): KanbanColumn<EntityRecord>[] => {
       const none = column.key === null;
       if ((none && required && column.rows.length === 0) || !admits(column.key)) return [];
-      return [{ ...column, label: label ?? "", droppable: !(none && required) }];
+      const name = label ?? "";
+      const droppable = !(none && required);
+      const value = dropValue?.(column.key) ?? null;
+      const add = droppable && dropValue && {
+        label: copy.lists.kanban.newIn(type.labels, name),
+        tooltip: newLabel(type),
+        to: newPath(type),
+        search: value === null ? {} : { [field.key]: value },
+      };
+      return [{ ...column, label: name, droppable, ...(add && { add }) }];
     });
-  }, [groups.data, field, state, context, required]);
+  }, [groups.data, type, field, state, context, required]);
 
   const lines = useMemo(() => (type ? cardLines(type, group) : []), [type, group]);
   const none = type && entityLooks[type.slug as EntitySlug]?.noValue;
