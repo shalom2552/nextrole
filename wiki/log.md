@@ -25,3 +25,4 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-22] work | test suite review
 - `gotchas` "Api tests": test databases dropped together at the end of a run; `drizzle-kit/api` imported only for fixture tables.
 - Shared modules between test files (`isolate: false`) went to docs/agents/development.md "Traps", not the wiki.
+- `gotchas-css`: lint fails on a warning; `noDescendingSpecificity` is off and why. (user: clean lint output)

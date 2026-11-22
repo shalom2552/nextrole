@@ -13,6 +13,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and the reason beh
 - `Field` spreads props last, so a `data-slot` passed to it replaces its own. Use another `data-*` flag as a CSS hook.
 - vaul and Sonner inject their styles after the app's, so a rule that changes their timing or width repeats the library's attributes and stays unlayered.
 - Libraries set durations inline, so the reduce-motion block is unlayered `!important`.
+- Lint fails on a warning (`biome lint --error-on-warnings`), so an `!important` needs a `biome-ignore` that says why. `noDescendingSpecificity` is off (`biome.json`): it compares only the last part of two selectors, and every hit was a pair of rules where order changes nothing.
 - `CommandList` carries its own max height, so a picker sheet's list stopped short: `sheetLists` (`PickerMenu.tsx`).
 
 ## Phone tap areas

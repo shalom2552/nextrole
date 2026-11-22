@@ -32,6 +32,9 @@
       "suspicious": {
         "noImportCycles": "error"
       },
+      "style": {
+        "noDescendingSpecificity": "off"
+      },
       "nursery": {
         "noFloatingPromises": "error"
       }

@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "check": "npm run lint && npm run typecheck && npm test",
-    "lint": "biome lint",
+    "lint": "biome lint --error-on-warnings",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm test --workspaces",
     "coverage": "npm test --workspaces -- --coverage --coverage.include='src/**' --coverage.exclude='src/components/ui/**' --coverage.reporter=text --coverage.reporter=json-summary --coverage.reportOnFailure"

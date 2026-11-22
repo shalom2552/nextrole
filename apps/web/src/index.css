@@ -685,8 +685,10 @@
         box-shadow: var(--focus-field);
     }
     [data-slot="contact-input"] > :is([data-slot="input"], [data-slot="line-input"]) {
+        /* biome-ignore-start lint/complexity/noImportantStyles: beats every input state rule at once. */
         background-color: transparent !important;
         box-shadow: none !important;
+        /* biome-ignore-end lint/complexity/noImportantStyles: beats every input state rule at once. */
         height: 100%;
     }
     [data-slot="inline-field"] [data-slot="contact-input"]:not(:has(> :not(a):focus), [aria-invalid="true"], :has([aria-invalid="true"])) {
@@ -1981,6 +1983,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   }
 }
 
+/* biome-ignore-start lint/complexity/noImportantStyles: libraries set durations inline. */
 html[data-motion="reduce"] {
   scroll-behavior: auto !important;
 
@@ -1995,3 +1998,4 @@ html[data-motion="reduce"] {
     scroll-behavior: auto !important;
   }
 }
+/* biome-ignore-end lint/complexity/noImportantStyles: libraries set durations inline. */
