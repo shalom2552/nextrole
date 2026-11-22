@@ -67,8 +67,9 @@ Terms are the user's unless a line names code. Terms for features not built yet 
 **Custom field**: a field the user adds to an entity type; works as a built-in does everywhere. _Avoid_: Property, Attribute.
 
 **Saved view**: a named list state kept per entity type (decisions D73). "All" is the unsaved default. _Avoid_: Filter set, Preset, Layout.
+**Built-in view**: a saved view the app declares in code (`builtInViews`) and finds by its `key`; it cannot be deleted or renamed and is not an Applications tab. Pipeline is the one. _Avoid_: Starter view, Default view.
 
-**View type**: how a list draws its records: table today, kanban and calendar later. The Pipeline is a kanban of Applications by Stage. _Avoid_: Layout, Mode.
+**View type**: how a list draws its records: table or kanban, calendar later. A kanban draws one column per value of a single-option or checkbox field. The Pipeline is the built-in kanban of Applications by Stage. _Avoid_: Layout, Mode.
 
 **Widget**: one Dashboard tile, added, moved and resized by the user. _Avoid_: Card, Panel.
 

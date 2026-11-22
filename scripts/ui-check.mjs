@@ -44,6 +44,7 @@ async function targets(browser) {
     else console.log(`note: no ${type} record, record page not checked`);
     list.push({ path: `/${type}/new` });
   }
+  list.push({ path: "/pipeline" });
   for (const path of await railLinks(browser, "/settings", "/settings/")) list.push({ path });
   for (const path of await railLinks(browser, "/fields", "/fields/")) list.push({ path });
   const listId = await firstId("/api/option-lists");

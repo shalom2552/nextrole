@@ -33,12 +33,14 @@ Which shared piece to reach for, so screens reuse instead of re-implement and a 
 | Picking an option; picking a record; a record search hit | `OptionPicker`; `RelationPicker`; `HitRow` |
 | An option's value, a neutral chip, a color choice | `ColorOption`, `OptionBadge`, `BadgeLine`, `ColorDot`, `PalettePicker` |
 | Items on one line, then "+N" | `OverflowList`, `HiddenNames` |
-| One of a few fixed choices; sibling views; a config page's sections | `SegmentedControl`, `SegmentedNav`, `PageNav` |
+| One of a few fixed choices (text or icons); sibling views; a config page's sections | `SegmentedControl`, `SegmentedNav`, `PageNav` |
 | A row that scrolls sideways | `useScrollEdges`, `useSidewaysWheel`, `SegmentedScroller` |
 | A card of rows on a config page; its add row; drag to reorder | `RowGroup`, `RowsCard`, `CardRow`, `AddRow`, `LinkRows`, `SortableRows` |
 | A setting's row, field sheets too | `SettingRow`, `SwitchRow`, `SettingsRows` |
 | A rich-text field with mentions | `RichTextEditor` |
 | A list of records | `DataTable`; it only draws (decisions D35) |
+| Records as draggable cards in columns | `Kanban`; it only draws, `EntityKanban` feeds it a list's groups and `useCardMoves` writes a move |
+| Choosing a list's view type (Table, Kanban) | `ViewTypeSwitch`, in `ListToolbar` |
 | An entity type's list, New and record pages | the generic pages in `entities/` and `EntityList`, never per type (decisions D32) |
 | Deleting a record, alone or in bulk | `useDeleteConfirm`, `lossText` |
 | A one-line name of a record | `useRecordIdentity`, `useRelatedRecord`; undefined until loaded, so show a skeleton meanwhile |
@@ -54,4 +56,4 @@ Which shared piece to reach for, so screens reuse instead of re-implement and a 
 
 ## Planned
 
-- Built once by the issue named, then given a row: #28 generic link display; #20 Kanban view and the view type switch; #68 Dashboard Widget base; #29 Calendar component.
+- Built once by the issue named, then given a row: #28 generic link display; #68 Dashboard Widget base; #29 Calendar component.

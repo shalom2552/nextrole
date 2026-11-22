@@ -56,7 +56,7 @@ What every screen follows where the code cannot say why. Builders run the self-c
 - Toolbar as the design: tabs and New; search, Filter, Display and the count; chips on their own row. Folding chips into the search row was tried and rejected. (user, 2026-11-16)
 - The Name column stays in place when the table scrolls sideways. (user, 2026-11-16)
 - A list never filters by something its editor is not showing: a box that reads empty or wrong means no filter.
-- Any field that picks from a list can group. (user) Kanban (#20) is to offer only single-option and checkbox fields: a card in two columns cannot be dragged.
+- Any field that picks from a list can group. (user) Kanban offers only single-option and checkbox fields: a card in two columns cannot be dragged.
 
 ## Records and config pages
 

@@ -30,6 +30,7 @@ function instrument() {
     if (!main) return false;
     if (document.querySelector("main [data-slot=skeleton], main [aria-busy=true], [role=dialog] [data-slot=skeleton], [role=dialog] [aria-busy=true]")) return false;
     const path = location.pathname;
+    if (path === "/pipeline" || (lists.test(path) && main.querySelector("[data-slot=kanban]"))) return !!main.querySelector("[data-slot=kanban-card], [data-slot=kanban-column]");
     if (lists.test(path)) return !!main.querySelector("[data-slot=stacked-row], [data-slot=table-frame] tbody tr");
     if (/^\/fields\/[^/]+\/[^/]+$/.test(path)) return !!document.querySelector("[role=dialog], [data-slot=side-panel]");
     if (record.test(path)) return !!main.querySelector("[data-slot=record-header]") && !!main.querySelector("[data-slot=record-properties]");

@@ -24,6 +24,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and the reason 
 - `SubViews` keeps hidden cmdk lists mounted: a browser script uses `[cmdk-item]:visible`.
 - A list mounted through `@tiptap/suggestion` starts at the end of `body`, and cmdk scrolling its selected row into view jumps the page. Start it fixed and hidden, show it in `onPosition` (`MentionList.tsx`).
 - dnd-kit moves a dragged item on both axes whatever the sorting strategy, which scrolls an `overflow-x-auto` frame sideways: `verticalOnly` (`SortableRows.tsx`).
+- A `Kanban` card is a link and a drop must not open it: dnd-kit blocks the click that follows a drag only until a 50 ms cleanup, so a second drag started inside it loses the block (`Kanban.tsx`).
 - As a drag starts dnd-kit fires an "over" for the dragged row itself, replacing "Picked up" before a screen reader reads it. The first over after a start announces nothing.
 - The on-screen keyboard already resizes the page (`interactive-widget`, `index.html`), so vaul's `repositionInputs` stays false or a drawer moves twice.
 - jsdom keeps a closing vaul sheet mounted, so its close focus never runs: dispatch `animationend` (`finishClosing`, `ViewTabs.test.tsx`).

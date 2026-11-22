@@ -8,3 +8,7 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 - Every page checked against code and docs; copies, false lines and dead pointers fixed. All code comments deleted but tool directives, their reasons moved to the gotchas pages; `no-comments.test.ts` fails `check` on a new one (user).
 - The user asked for the minimum: 22 pages became 12. Dropped: `bugs` (tests and git hold fixes), `questions` (agent choices stand; open ones in index "Open"), `writing` (into rules "Project rules"), `scripts` (usage is in development.md), `speed` (into engineering), the ui and gotchas sub-pages (merged). Old text: `git log -p -- wiki/`.
 - Not checked: lines about features not built yet (Interactions, Planner, Archive).
+
+## [2026-11-22] work | ticket #20: kanban view type and Pipeline
+- Added D75; glossary (View type, Built-in view), ui-catalog rows, one gotcha each in `gotchas` and `gotchas-web`, Open line for touch drag. Kanban build notes are in docs/agents/development.md.
+- To save room, cut seven untagged build-detail lines from `decisions` (D3, D12, D28, D32, D68, D74); each is in development.md or the code.

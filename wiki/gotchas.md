@@ -18,7 +18,7 @@ Traps in the api, the database, shared code and tooling, and the reason behind c
 
 - A fixture list with a real list's slug, or a link fixture with a real link's side names, makes a second table of that name and the suite dies at import.
 - A test that empties Colors must also empty every built-in list table, as `option-lists/routes.test.ts` does.
-- `database.migrate()` also installs starter options and fields, so a test that counts options, fields or values sees them.
+- `database.migrate()` also installs starter options, fields and the built-in views, so a test that counts options, fields, values or Applications views sees them (Pipeline); `views/routes.test.ts` reinstalls it after emptying the table.
 
 ## Database
 

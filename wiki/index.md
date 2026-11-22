@@ -45,3 +45,4 @@ Read the pages whose "Read when" matches your task, and only those. Lines orient
 - Relation fields cannot be filtered or grouped.
 - A record header and phone list rows cannot show a custom field (a Contact's Role under the name); the design does.
 - The Roles list mixes Contact roles (Recruiter, Founder) with kinds of job: one list or two?
+- No touch drag on the kanban until #84: on a phone Stage changes on the record. (user, 2026-11-22)
