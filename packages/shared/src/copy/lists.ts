@@ -110,6 +110,21 @@ export const lists = {
     unknownSetting: (name: string) => `Unknown ${view.sentence.one} setting ${quote(name)}.`,
   },
 
+  viewType: {
+    label: `${view.title.one} Type`,
+    table: `Table ${view.title.one}`,
+    kanban: `Kanban ${view.title.one}`,
+  },
+
+  kanban: {
+    instructions: "To pick up a card, press Space. Press Left or Right to move it to another column, then Space to drop it, or Escape to cancel.",
+    pickedUp: (name: string, column: string) => `Picked up ${name} from ${column}.`,
+    over: (name: string, column: string) => `${name} is over ${column}.`,
+    dropped: (name: string, column: string) => `${name} dropped in ${column}.`,
+    cancelled: (name: string, column: string) => `Move canceled. ${name} is back in ${column}.`,
+    moveError: (name: string) => `Couldn’t move ${quote(name)}.`,
+  },
+
   bulk: {
     selected: (amount: number | string) => `${amount} selected`,
     of: (n: number, total: number) => `${n} of ${total}`,

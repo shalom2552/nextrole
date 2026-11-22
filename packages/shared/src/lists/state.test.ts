@@ -52,9 +52,14 @@ test("search must be text and is made storable", () => {
   expect(listStateReaders.search(`a${String.fromCharCode(0)}b`)).toEqual({ ok: true, value: "ab" });
 });
 
-test("an unknown view type is refused", () => {
+test("table and kanban are the view types; any other is refused", () => {
   expect(listStateReaders.viewType("table")).toEqual({ ok: true, value: "table" });
-  expect(listStateReaders.viewType("kanban").ok).toBe(false);
+  expect(listStateReaders.viewType("kanban")).toEqual({ ok: true, value: "kanban" });
+  expect(listStateReaders.viewType("calendar").ok).toBe(false);
+  expect(parseListState({ viewType: "kanban", group: "stage" }, applicationType)).toEqual({
+    ok: true,
+    value: { ...defaultListState(applicationType), viewType: "kanban", group: "stage" },
+  });
 });
 
 test("group and columns take a field key or empty", () => {

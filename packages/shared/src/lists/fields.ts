@@ -20,6 +20,7 @@ export interface ListField {
   grouping: ListGrouping | null;
   column: boolean;
   opensOn?: SortDirection;
+  boardDefault?: true;
 }
 
 export const updatedKey = "updatedAt";
@@ -61,7 +62,16 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
     };
   });
   const opens = type.list?.sort;
-  return [...fields, updated].map((field) => (field.key === opens?.field ? { ...field, opensOn: opens.direction } : field));
+  const board = type.list?.kanban;
+  return [...fields, updated].map((field) => ({
+    ...field,
+    ...(field.key === opens?.field && { opensOn: opens.direction }),
+    ...(field.key === board && { boardDefault: true as const }),
+  }));
+}
+
+export function boardFields(fields: readonly ListField[]): readonly ListField[] {
+  return fields.filter((field) => field.grouping?.dropValue);
 }
 
 export function openingSort(fields: readonly ListField[]): ListSort | null {

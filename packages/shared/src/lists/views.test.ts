@@ -99,7 +99,7 @@ test("a second filter on the same field is dropped, the first kept", () => {
 });
 
 test("an unreadable setting reads as its default and keeps the rest", () => {
-  const read = readStoredState({ ...fullState, sort: { field: "name", direction: "up" }, viewType: "kanban", filters: "x" }, organizationType);
+  const read = readStoredState({ ...fullState, sort: { field: "name", direction: "up" }, viewType: "calendar", filters: "x" }, organizationType);
   expect(read).toEqual({ ...fullState, sort: defaultListState(organizationType).sort, viewType: "table", filters: [] });
 });
 

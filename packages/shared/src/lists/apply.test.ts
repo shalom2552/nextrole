@@ -1,4 +1,5 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
+import { applicationType } from "../entities/applications.js";
 import { organizationType } from "../entities/organizations.js";
 import { defineEntityType } from "../entity-types.js";
 import { type CustomFieldDefinition, resolveEntityType } from "../fields/custom-fields.js";
@@ -155,6 +156,47 @@ test("resolve drops an ungroupable group and unknown or columnless columns", () 
 test("resolve returns the same state when nothing is dropped", () => {
   const clean = state({ sort: { field: "score", direction: "desc" }, columns: ["kind"] });
   expect(resolveListState(clean, fields, context)).toBe(clean);
+});
+
+describe("a kanban", () => {
+  const kanban = (patch: Partial<ListState>) => state({ viewType: "kanban", ...patch });
+  const resolved = (patch: Partial<ListState>) => {
+    const { viewType, group } = resolveListState(kanban(patch), fields, context);
+    return { viewType, group };
+  };
+
+  test("keeps a board field as its group", () => {
+    expect(resolved({ group: "location" })).toEqual({ viewType: "kanban", group: "location" });
+  });
+
+  test("falls back to the first board field when the group is empty, multi select or gone", () => {
+    for (const group of [null, "sectors", "gone"]) expect(resolved({ group })).toEqual({ viewType: "kanban", group: "kind" });
+  });
+
+  test("falls back to the type's board default", () => {
+    const applications = listFieldsOf(resolveEntityType(applicationType, []));
+    expect(resolveListState({ ...defaultListState(applicationType), viewType: "kanban" }, applications, context).group).toBe("stage");
+  });
+
+  test("on a type with no board field is a table", () => {
+    const unboardable = listFieldsOf(resolveEntityType({ ...organizationType, fields: organizationType.fields.filter((field) => field.kind !== "singleOption") }, []));
+    expect(resolveListState(kanban({ group: null }), unboardable, context)).toMatchObject({ viewType: "table", group: null });
+  });
+
+  test("leaves the state it was given as it was", () => {
+    const given = kanban({ group: "sectors" });
+    resolveListState(given, fields, context);
+    expect(given).toEqual(kanban({ group: "sectors" }));
+  });
+
+  test("groups the records by the resolved field", () => {
+    const records = [record("Acme", { kind: "k-agency" }), record("Globex")];
+    expect(applyListState(records, kanban({ group: null }), fields, context).groups.map((group) => group.key)).toEqual(["k-employer", "k-agency", null]);
+  });
+});
+
+test("a table keeps a multi select group", () => {
+  expect(resolveListState(state({ group: "sectors" }), fields, context).group).toBe("sectors");
 });
 
 const jobs = resolveEntityType(

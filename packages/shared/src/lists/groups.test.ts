@@ -113,6 +113,15 @@ test("single and multi selects and checkboxes group; other kinds do not", () => 
   expect(fields.filter((field) => field.grouping).map((field) => field.key)).toEqual(["kind", "location", "remote", "sectors"]);
 });
 
+test("a card dropped in a column takes that column's value; a multi select has none", () => {
+  const dropValue = (key: string) => fields.find((field) => field.key === key)?.grouping?.dropValue ?? null;
+  expect(dropValue("kind")?.(employer)).toBe(employer);
+  expect(dropValue("kind")?.(null)).toBeNull();
+  expect(dropValue("remote")?.("checked")).toBe(true);
+  expect(dropValue("remote")?.(null)).toBe(false);
+  expect(dropValue("sectors")).toBeNull();
+});
+
 describe("a multi select", () => {
   const [tech, finance] = [12, 13].map(uuid) as [string, string];
   const sectored = [

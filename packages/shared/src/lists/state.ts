@@ -13,7 +13,7 @@ export interface ListSort {
   direction: SortDirection;
 }
 
-export const viewTypeIds = ["table"] as const;
+export const viewTypeIds = ["table", "kanban"] as const;
 
 export type ViewTypeId = (typeof viewTypeIds)[number];
 

@@ -15,6 +15,7 @@ export interface ListGrouping {
   groups: (context: ListContext) => { key: string; label: string; color?: GroupColor }[];
   keysOf: (record: EntityRecord) => readonly string[];
   noneLabel: string;
+  dropValue: ((key: string | null) => unknown) | null;
 }
 
 export interface GroupColor {
@@ -50,6 +51,7 @@ const optionsOf = (field: FieldOfKind<"singleOption" | "multiOption">, context: 
   context.options(field.list).toSorted((a, b) => a.position - b.position);
 
 const byOption = (field: FieldOfKind<"singleOption" | "multiOption">): ListGrouping => ({
+  dropValue: field.kind === "singleOption" ? (key) => key : null,
   groups: (context) => optionsOf(field, context).map((option) => ({ key: option.id, label: option.name, color: { list: field.list, color: option.color } })),
   keysOf: (record) => ids(record.values[field.key]),
   noneLabel: lists.state.noValue(field.label),
@@ -61,6 +63,7 @@ const byChecked = (field: FieldOfKind<"checkbox">): ListGrouping => ({
   groups: () => [{ key: checkedKey, label: lists.filter.checked }],
   keysOf: (record) => (record.values[field.key] === true ? [checkedKey] : []),
   noneLabel: lists.filter.notChecked,
+  dropValue: (key) => key === checkedKey,
 });
 
 const optionNames = (value: unknown, list: OptionListRef, context: ListContext) =>

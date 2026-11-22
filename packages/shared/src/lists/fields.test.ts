@@ -5,7 +5,7 @@ import { organizationType } from "../entities/organizations.js";
 import { type CustomFieldDefinition, type CustomFieldSettings, resolveEntityType } from "../fields/custom-fields.js";
 import { applicationType } from "../entities/applications.js";
 import { resolveListState } from "./apply.js";
-import { listFieldsOf, openingSort } from "./fields.js";
+import { boardFields, listFieldsOf, openingSort } from "./fields.js";
 import { defaultListState } from "./state.js";
 
 const custom = (id: string, settings: CustomFieldSettings): CustomFieldDefinition => ({
@@ -67,4 +67,23 @@ test("a list falls back to the order it opens on: Applications to the most recen
   expect(openingSort(listFieldsOf(resolveEntityType(contactType, [])))).toEqual({ field: "name", direction: "asc" });
   const state = { ...defaultListState(applicationType), sort: { field: "gone", direction: "asc" as const } };
   expect(resolveListState(state, applications, { options: () => [] }).sort).toEqual({ field: "updatedAt", direction: "desc" });
+});
+
+test("a board can group by single selects and checkboxes only", () => {
+  const fields = listFieldsOf(
+    resolveEntityType(organizationType, [
+      custom("tags", { kind: "list", list: "locations", several: true }),
+      custom("pick", { kind: "list", list: "locations", several: false }),
+      custom("remote", { kind: "checkbox" }),
+      custom("score", { kind: "number", min: null, max: null }),
+      custom("contact", { kind: "relation", target: "contacts", several: false }),
+    ]),
+  );
+  expect(boardFields(fields).map((field) => field.key)).toEqual(["kind", "location", "pick", "remote"]);
+});
+
+test("Applications open their board on Stage; other types mark no board default", () => {
+  const marked = (fields: ReturnType<typeof listFieldsOf>) => fields.filter((field) => field.boardDefault).map((field) => field.key);
+  expect(marked(listFieldsOf(resolveEntityType(applicationType, [])))).toEqual(["stage"]);
+  expect(marked(listFieldsOf(resolveEntityType(organizationType, [])))).toEqual([]);
 });

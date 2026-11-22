@@ -76,7 +76,7 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   capabilities: EntityCapabilities;
   duplicate?: { reset: readonly NoInfer<Key>[] };
   subtitleField?: NoInfer<Key>;
-  list?: { sort?: { field: string; direction: "asc" | "desc" } };
+  list?: { sort?: { field: string; direction: "asc" | "desc" }; kanban?: NoInfer<Key> };
 }
 
 export function defineEntityType<const Slug extends string, const Key extends string>(
