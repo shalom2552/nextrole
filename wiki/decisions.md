@@ -42,8 +42,7 @@ Date: 2026-11-11 · Status: accepted
 Date: 2026-11-11 · Status: accepted
 - Why: generic links cannot enforce integrity or cascade, so only Tasks, Blocks and Tags use them. Ids are UUID v7, unique across types. Rejected: serial ids. (user)
 - Interactions link many-to-many to Contacts, Applications and Organizations: a panel call has two people, a recruiter can pitch two roles. (user)
-- Deleting an Organization deletes its Applications; Undo brings them back. Rejected: refusing until they are moved.
-- People on an Application take a role from Hiring Roles, not Roles: a part in one hiring is not a job.
+- Deleting an Organization deletes its Applications; Undo brings them back. Rejected: refusing until they are moved. People on an Application take a role from Hiring Roles, not Roles: a part in one hiring is not a job.
 
 ## D13 Option lists share one shape, each in its own table; colors come from an editable Colors list
 Date: 2026-11-11 · Status: accepted
@@ -82,8 +81,7 @@ Date: 2026-11-11 · Status: accepted
 
 ## D28 Option lists and Fixed lists are declared once in the shared package; each Option list gets its table from one helper and one generic api
 Date: 2026-11-11 · Status: accepted
-- Why: a value exists once and a new list shows with no page change. Rejected: values written out per screen and per column.
-- A list with its own page section (Colors, Stages) stays out of custom fields: a custom Stage field would hold a stage stats never read.
+- Why: a value exists once and a new list shows with no page change. Rejected: values written out per screen and per column. A list with its own page section (Colors, Stages) stays out of custom fields: a custom Stage field would hold a stage stats never read.
 - There is no can-employ flag: any Organization can have Applications. (user, 2026-11-17)
 
 ## D31 The rich-text schema lives in the shared package; the api validates documents and derives their plain text
@@ -133,18 +131,20 @@ Date: 2026-11-15 · Status: accepted
 
 ## D72 Relation fields keep record ids in the record's JSONB and strip them when a record is deleted
 Date: 2026-11-15 · Status: accepted
-- Why: one place for every custom value, so list, search and export read it alike. Integrity is code, not a foreign key.
-- Rejected: a join table per field, because fields are made at runtime.
+- Why: one place for every custom value, so list, search and export read it alike. Integrity is code, not a foreign key. Rejected: a join table per field, because fields are made at runtime.
 
 ## D73 Saved views are rows of their own, storing the whole list state as saved
 Date: 2026-11-16 · Status: accepted
 - A row keeps parts naming fields or options since deleted, because Undo of the delete brings them back. "All" is the default in code, not a row.
-- A stored view never fails to open and a read never rewrites it: an unreadable part is skipped alone, so a later version can still read it.
-- Rejected: checking fields on write; migrating a row when read.
+- A stored view never fails to open and a read never rewrites it: an unreadable part is skipped alone, so a later version can still read it. Rejected: checking fields on write; migrating a row when read.
 
 ## D74 An Application's Stage is its newest Stage history entry
 Date: 2026-11-18 · Status: accepted
-- Adding, editing or deleting an entry can therefore move the Stage; the last entry cannot be deleted.
-- A Stage change soon after the newest entry corrects it instead of adding one (Merge Stage Changes): a misclick should not leave a step.
-- A Stage used only in history still counts as used: deleting it asks for a replacement.
-- Rejected: refusing two entries in a row with the same Stage, because delete would then need merge rules.
+- Adding, editing or deleting an entry can therefore move the Stage; the last entry cannot be deleted. A Stage change soon after the newest entry corrects it instead of adding one (Merge Stage Changes): a misclick should not leave a step.
+- A Stage used only in history still counts as used: deleting it asks for a replacement. Rejected: refusing two entries in a row with the same Stage, because delete would then need merge rules.
+
+## D75 Pipeline is a built-in saved view found by a key; kanban is a view type on every list
+Date: 2026-11-22 · Status: accepted
+- Pipeline is a saved view row with a `key`, always a kanban by Stage, not deletable or renamable; its search, filters and sort can be saved. Kanban is a view type on every list, grouped by a single-option or checkbox field the user picks, so a card sits in one column. (user)
+- It is not among the Applications tabs, so the tabs need no built-in case and the nav item cannot lead nowhere; its name stays free for a user view. Rejected: a deletable starter view, because once deleted `/pipeline` is an unsaved board and it returns only with an install record; a page defined in code with nothing saved, because it keeps no filters or sort and is not a saved view.
+- Rejected: a move menu on cards for phones, because a control inside a link card is clumsy; the Stage changes on the record, touch drag is #84. (user)
