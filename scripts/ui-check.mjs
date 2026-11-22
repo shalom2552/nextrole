@@ -39,6 +39,7 @@ async function targets(browser) {
   const list = [];
   for (const type of TYPES) {
     list.push({ path: `/${type}` });
+    list.push({ path: `/${type}?type=kanban`, label: `/${type} (kanban)` });
     const id = await firstId(`/api/entities/${type}`);
     if (id) list.push({ path: `/${type}/${id}`, label: `/${type}/:id` });
     else console.log(`note: no ${type} record, record page not checked`);
@@ -183,6 +184,48 @@ function measure() {
       if (over > 0.5) add("clip-parent", `${desc(e)} cut by ${p.dataset.slot ?? p.tagName.toLowerCase()} by ${tenths(over)}px`);
       break;
     }
+  }
+
+  const ONE_LINE = [
+    "[data-slot=list-toolbar]", "button", "a[data-variant]", "[role=tab]", "[data-slot=segmented-control]", "[data-slot=view-tabs]",
+    "[data-slot=page-nav-link]", "[data-slot=table-head]", "[data-slot=table-cell]", "[data-slot=stacked-row]", "[data-slot=card-row]",
+    "[data-slot=option-row]", "[data-slot=kanban-column] h2", "[data-slot=kanban-card]",
+  ].join(", ");
+  const MAY_WRAP = "[data-slot=record-properties], [data-slot$=-title], [data-slot$=-description], [data-slot=command-item]";
+  const lineOwner = (n) => {
+    let p = n.parentElement;
+    while (p.parentElement && getComputedStyle(p).display === "inline") p = p.parentElement;
+    return p;
+  };
+  const lines = new Map();
+  for (const zone of document.querySelectorAll(ONE_LINE)) {
+    if (!visible(zone)) continue;
+    const walker = document.createTreeWalker(zone, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() ? 1 : 2) });
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.parentElement.closest(MAY_WRAP) || !visible(n.parentElement)) continue;
+      const owner = lineOwner(n);
+      if (lines.has(owner)) {
+        if (!lines.get(owner).nodes.includes(n)) lines.get(owner).nodes.push(n);
+      } else lines.set(owner, { zone, nodes: [n] });
+    }
+  }
+  for (const [owner, { zone, nodes }] of lines) {
+    const rects = nodes.flatMap((n) => {
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      return [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5);
+    });
+    const bands = [];
+    for (const r of rects) {
+      const band = bands.find((b) => Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) >= Math.min(b.bottom - b.top, r.height) * 0.5);
+      if (band) [band.top, band.bottom] = [Math.min(band.top, r.top), Math.max(band.bottom, r.bottom)];
+      else bands.push({ top: r.top, bottom: r.bottom });
+    }
+    if (bands.length < 2) continue;
+    const text = nodes.map((n) => n.textContent).join("").trim().replace(/\s+/g, " ").slice(0, 40);
+    const inner = owner.closest(ONE_LINE) ?? zone;
+    const where = inner.dataset.slot ?? inner.getAttribute("role") ?? inner.tagName.toLowerCase();
+    add("text-wrap", `"${text}" in ${where} is on ${bands.length} lines, ${tenths(owner.getBoundingClientRect().width)}px wide`);
   }
 
   const scrollWidth = document.documentElement.scrollWidth;
