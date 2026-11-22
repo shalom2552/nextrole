@@ -1,15 +1,19 @@
-import { contactType, copy, defaultListState, listStateLimits, organizationType, viewNameLimit, viewNameTaken } from "@nextrole/shared";
+import { applicationType, builtInViews, contactType, copy, defaultListState, listStateLimits, organizationType, viewNameLimit, viewNameTaken } from "@nextrole/shared";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { customFieldDefinitions } from "../custom-fields/table.js";
 import { journaledTables } from "../db/journaled-tables.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp } from "../test-app.js";
+import { installBuiltInViews } from "./built-in.js";
 import { savedViews } from "./table.js";
 
 let testApp: TestApp;
+let freshApplicationViews: unknown;
 
 beforeAll(async () => {
   testApp = await createTestApp();
+  freshApplicationViews = (await testApp.app.inject({ method: "GET", url: "/api/views?entityType=applications" })).json();
 });
 
 afterAll(async () => {
@@ -21,6 +25,7 @@ beforeEach(async () => {
     await tx.delete(savedViews);
     await tx.delete(customFieldDefinitions);
   });
+  await installBuiltInViews(testApp.database.db);
 });
 
 const inject = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) => testApp.app.inject({ method, url, payload });
@@ -234,6 +239,87 @@ test("a stored view from an older list state still reads, losing only what it ca
 
   const [view] = await list();
   expect(view.state).toEqual({ ...filtered, filters: [filtered.filters[0]], viewType: "table" });
-  const [row] = await testApp.database.db.select().from(savedViews);
+  const [row] = await testApp.database.db.select().from(savedViews).where(eq(savedViews.name, "Old"));
   expect(row?.state).toEqual(stored);
+});
+
+const pipeline = builtInViews.find((view) => view.key === "pipeline");
+
+const pipelineView = async () => {
+  const views = await list(applicationType.slug);
+  return views.find((view: { key: string | null }) => view.key === "pipeline");
+};
+
+test("a fresh database has one Applications view, the Pipeline, a kanban by Stage", () => {
+  expect(freshApplicationViews).toEqual([
+    {
+      id: expect.any(String),
+      entityType: "applications",
+      key: "pipeline",
+      name: copy.terms.pipeline.title,
+      state: { ...defaultListState(applicationType), viewType: "kanban", group: "stage" },
+      createdAt: expect.any(String),
+      updatedAt: expect.any(String),
+    },
+  ]);
+  expect(pipeline?.state).toEqual((freshApplicationViews as { state: unknown }[])[0]?.state);
+});
+
+test("a view the user makes has no key, and a draft naming one is refused", async () => {
+  expect((await create("Mine")).json().data.key).toBeNull();
+  const keyed = await inject("POST", "/api/views", { entityType: "applications", name: "Mine", state: {}, key: "mine" });
+  expect(keyed.statusCode).toBe(400);
+  expect(keyed.json().errors).toEqual({ key: expect.any(String) });
+  expect((await inject("PATCH", `/api/views/${(await pipelineView()).id}`, { key: null })).statusCode).toBe(400);
+});
+
+test("starting again adds no second Pipeline and records no change", async () => {
+  const before = await pipelineView();
+  const mine = await create("Mine", applicationType.slug, defaultListState(applicationType));
+  await testApp.database.migrate();
+  await testApp.database.migrate();
+  expect(await list(applicationType.slug)).toEqual([before, mine.json().data]);
+
+  const undone = await inject("POST", "/api/changes/undo-latest", {});
+  expect(undone.json().undone.id).toBe(mine.json().change.id);
+  expect(await list(applicationType.slug)).toEqual([before]);
+});
+
+test("the Pipeline can't be deleted, and stays", async () => {
+  const view = await pipelineView();
+  const deleted = await inject("DELETE", `/api/views/${view.id}`);
+  expect(deleted.statusCode).toBe(409);
+  expect(deleted.json()).toEqual({ message: copy.lists.views.builtInKept("deleted") });
+  expect(await pipelineView()).toEqual(view);
+});
+
+test("the Pipeline can't be renamed, in any case, and a patch keeping its name is no rename", async () => {
+  const view = await pipelineView();
+  for (const name of ["Board", "PIPELINE"]) {
+    const renamed = await inject("PATCH", `/api/views/${view.id}`, { name, state: { ...view.state, search: "acme" } });
+    expect(renamed.statusCode).toBe(409);
+    expect(renamed.json()).toEqual({ message: copy.lists.views.builtInKept("renamed"), errors: { name: copy.lists.views.builtInKept("renamed") } });
+  }
+  expect(await pipelineView()).toEqual(view);
+  const same = await inject("PATCH", `/api/views/${view.id}`, { name: view.name });
+  expect(same.statusCode).toBe(200);
+  expect(same.json().change).toBeNull();
+});
+
+test("saving into the Pipeline is one change, and its undo puts the state back", async () => {
+  const view = await pipelineView();
+  const state = { ...view.state, search: "acme", sort: { field: "role", direction: "asc" } };
+  const saved = await inject("PATCH", `/api/views/${view.id}`, { state });
+  expect(saved.statusCode).toBe(200);
+  expect(saved.json().data).toMatchObject({ key: "pipeline", name: view.name, state });
+  expect(saved.json().change.label).toBe(copy.changes.edited(copy.terms.view, view.name));
+
+  expect((await inject("POST", `/api/changes/${saved.json().change.id}/undo`, {})).statusCode).toBe(200);
+  expect((await pipelineView()).state).toEqual(view.state);
+});
+
+test("another Applications view can't take the Pipeline's name", async () => {
+  const taken = await create("pipeline", applicationType.slug, defaultListState(applicationType));
+  expect(taken.statusCode).toBe(409);
+  expect(taken.json().errors).toEqual({ name: viewNameTaken });
 });

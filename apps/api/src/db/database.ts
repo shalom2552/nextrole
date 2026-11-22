@@ -6,6 +6,7 @@ import { installStarterFields } from "../custom-fields/starter-fields.js";
 import { requireEnv } from "../env.js";
 import type { Refusal } from "../errors.js";
 import { installJournal } from "../journal/install.js";
+import { installBuiltInViews } from "../views/built-in.js";
 import { journaledTables } from "./journaled-tables.js";
 import * as schema from "./schema.js";
 
@@ -72,7 +73,9 @@ export function createDatabase(
         const migrator = drizzle({ client });
         await applyMigrations(migrator, { migrationsFolder: drizzleFolder });
         await installJournal(migrator, journaledTables);
-        return { starterFieldsRefused: await installStarterFields(migrator) };
+        const starterFieldsRefused = await installStarterFields(migrator);
+        await installBuiltInViews(migrator);
+        return { starterFieldsRefused };
       } finally {
         await client.end();
       }

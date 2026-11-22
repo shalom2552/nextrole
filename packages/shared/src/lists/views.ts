@@ -10,6 +10,7 @@ import { lists } from "../copy/lists.js";
 export interface SavedView {
   id: string;
   entityType: string;
+  key: string | null;
   name: string;
   state: ListState;
   createdAt: string;

@@ -10,11 +10,13 @@ export const savedViews = pgTable(
   {
     ...baseColumns(),
     entityType: text("entity_type").notNull(),
+    key: text("key"),
     name: text("name").notNull(),
     state: jsonb("state").$type<unknown>().notNull(),
   },
   (table) => [
     uniqueIndex(viewNameUnique).on(table.entityType, sql`lower(${table.name})`),
+    uniqueIndex("saved_views_key_unique").on(table.entityType, table.key),
     oneOf("saved_views", table.entityType, entityTypes.map((type) => type.slug)),
   ],
 );

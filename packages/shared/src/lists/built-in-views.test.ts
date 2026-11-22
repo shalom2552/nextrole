@@ -1,0 +1,28 @@
+import { expect, test } from "vitest";
+import { resolveEntityType } from "../fields/custom-fields.js";
+import { entityTypeOf } from "../registry.js";
+import { builtInViews } from "./built-in-views.js";
+import { boardFields, listFieldsOf } from "./fields.js";
+import { parseListState } from "./state.js";
+
+test("every built-in view's state parses for its type, and a kanban one groups by a board field", () => {
+  expect(builtInViews.length).toBeGreaterThan(0);
+  for (const view of builtInViews) {
+    const type = entityTypeOf(view.entityType);
+    if (!type) throw new Error(`No record type ${view.entityType}.`);
+    expect(parseListState(view.state, type)).toEqual({ ok: true, value: view.state });
+    if (view.state.viewType === "kanban") {
+      expect(boardFields(listFieldsOf(resolveEntityType(type, []))).map((field) => field.key)).toContain(view.state.group);
+    }
+  }
+});
+
+test("a built-in view's key and name are each used once within its type", () => {
+  const within = (part: (view: (typeof builtInViews)[number]) => string) => new Set(builtInViews.map((view) => `${view.entityType}|${part(view).toLowerCase()}`)).size;
+  expect(within((view) => view.key)).toBe(builtInViews.length);
+  expect(within((view) => view.name)).toBe(builtInViews.length);
+});
+
+test("the Pipeline is the Applications kanban by Stage", () => {
+  expect(builtInViews.find((view) => view.key === "pipeline")).toMatchObject({ entityType: "applications", state: { viewType: "kanban", group: "stage" } });
+});

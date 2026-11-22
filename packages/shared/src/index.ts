@@ -17,6 +17,7 @@ export * from "./links/contact-organizations.js";
 export * from "./links/links.js";
 export * from "./links/registry.js";
 export * from "./lists/apply.js";
+export * from "./lists/built-in-views.js";
 export * from "./lists/columns.js";
 export * from "./lists/fields.js";
 export * from "./lists/filters.js";

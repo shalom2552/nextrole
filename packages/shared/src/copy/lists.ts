@@ -108,6 +108,7 @@ export const lists = {
     gone: `This ${view.sentence.one} doesn’t exist. Reload the page.`,
     mustBeObject: `${article(view.sentence.one, { start: true })} ${view.sentence.one} must be a set of named values.`,
     unknownSetting: (name: string) => `Unknown ${view.sentence.one} setting ${quote(name)}.`,
+    builtInKept: (how: "renamed" | "deleted") => `${article(terms.builtIn.sentence, { start: true })} ${terms.builtIn.sentence} ${view.sentence.one} can’t be ${how}.`,
   },
 
   viewType: {

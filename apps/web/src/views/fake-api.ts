@@ -27,7 +27,7 @@ export function testView(n: number, view: Partial<SavedView> & Pick<SavedView, "
   const entityType = view.entityType ?? "contacts";
   const type = entityTypeOf(entityType);
   if (!type) throw new Error(`No record type ${entityType}.`);
-  return { id: testId(800 + n), entityType, state: defaultListState(type), createdAt: stamp, updatedAt: stamp, ...view };
+  return { id: testId(800 + n), entityType, key: null, state: defaultListState(type), createdAt: stamp, updatedAt: stamp, ...view };
 }
 
 export function fakeViewsApi(views: SavedView[], fallback: Fetch): FakeViewsApi {
@@ -38,6 +38,10 @@ export function fakeViewsApi(views: SavedView[], fallback: Fetch): FakeViewsApi 
   const taken = (entityType: string, name: string, except?: string) =>
     api.views.some((view) => view.id !== except && view.entityType === entityType && view.name.toLowerCase() === name.toLowerCase());
   const refuse = () => Response.json({ message: viewNameTaken, errors: { name: viewNameTaken } }, { status: 409 });
+  const kept = (how: "renamed" | "deleted") => {
+    const message = copy.lists.views.builtInKept(how);
+    return Response.json({ message, ...(how === "renamed" && { errors: { name: message } }) }, { status: 409 });
+  };
   const invalid = ({ message, errors }: { message: string; errors: FieldErrors }) => Response.json({ message, errors }, { status: 400 });
 
   api.fetch = vi.fn(async (url: string, init?: RequestInit) => {
@@ -53,7 +57,7 @@ export function fakeViewsApi(views: SavedView[], fallback: Fetch): FakeViewsApi 
       if (!parsed.ok) return invalid(parsed);
       const draft = parsed.value;
       if (taken(draft.entityType, draft.name)) return refuse();
-      const created = { id: testId(nextId++), createdAt: stamp, updatedAt: stamp, ...draft };
+      const created = { id: testId(nextId++), key: null, createdAt: stamp, updatedAt: stamp, ...draft };
       api.views = [...api.views, created];
       return Response.json({ data: created, change: change(changeLabel.added(copy.terms.view, created.name)) });
     }
@@ -63,12 +67,14 @@ export function fakeViewsApi(views: SavedView[], fallback: Fetch): FakeViewsApi 
       const parsed = parseViewPatch(body, entityTypeOf(current.entityType) as EntityType);
       if (!parsed.ok) return invalid(parsed);
       const patch = parsed.value;
+      if (current.key !== null && patch.name !== undefined && patch.name !== current.name) return kept("renamed");
       if (patch.name !== undefined && taken(current.entityType, patch.name, current.id)) return refuse();
       const updated = { ...current, ...patch };
       api.views = api.views.map((view) => (view.id === id ? updated : view));
       const label = updated.name !== current.name ? changeLabel.renamed(current.name, updated.name) : changeLabel.edited(copy.terms.view, current.name);
       return Response.json({ data: updated, change: change(label) });
     }
+    if (current.key !== null) return kept("deleted");
     api.views = api.views.filter((view) => view.id !== id);
     return Response.json({ data: current, change: change(changeLabel.deleted(copy.terms.view, current.name)) });
   });

@@ -345,10 +345,12 @@ async function main() {
     ["contacts", "Recruiters", { filters: [{ field: "kind", type: "options", ids: [pick(contactKinds, "Recruiter")] }], sort: { field: contactFields.rating.id, direction: "desc" } }],
     ["contacts", "Would Refer Me", { filters: [{ field: contactFields.wouldRefer.id, type: "checkbox", checked: true }], sort: { field: contactFields.rating.id, direction: "desc" } }],
     ["contacts", "By Kind", { group: "kind", columns: ["email", contactFields.role.id, contactFields.location.id] }],
+    ["contacts", "Board by Kind", { viewType: "kanban", group: "kind" }],
     ["contacts", "By How You Met", { group: contactFields.howWeMet.id, columns: [contactFields.howWeMet.id, contactFields.role.id] }],
     ["contacts", "Coffee Chats in November", { filters: [{ field: contactFields.coffeeChat.id, type: "date", op: "between", from: "2026-11-01", to: "2026-11-30" }] }],
     ["contacts", "Close Network", { filters: [{ field: contactFields.rating.id, type: "number", op: "between", from: 4, to: 5 }], search: "" }],
     ["applications", "By Priority", { group: appFields.priority.id }],
+    ["applications", "Board by Priority", { viewType: "kanban", group: appFields.priority.id }],
     ["applications", "Deadlines This Year", { filters: [{ field: appFields.deadline.id, type: "date", op: "before", date: "2027-01-01" }], sort: { field: appFields.deadline.id, direction: "asc" } }],
     ["applications", "Over 150K a Year", { filters: [{ field: appFields.salary.id, type: "number", op: "gt", value: 150000 }], sort: { field: appFields.salary.id, direction: "desc" } }],
   ];

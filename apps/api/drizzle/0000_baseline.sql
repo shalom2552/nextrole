@@ -178,6 +178,7 @@ CREATE TABLE "saved_views" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"entity_type" text NOT NULL,
+	"key" text,
 	"name" text NOT NULL,
 	"state" jsonb NOT NULL,
 	CONSTRAINT "saved_views_entity_type_known" CHECK ("saved_views"."entity_type" IN ('organizations', 'contacts', 'applications'))
@@ -277,6 +278,7 @@ CREATE UNIQUE INDEX "palette_name_unique" ON "palette" USING btree (lower("name"
 CREATE UNIQUE INDEX "roles_name_unique" ON "roles" USING btree (lower("name"));--> statement-breakpoint
 CREATE INDEX "roles_color_id" ON "roles" USING btree ("color_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "saved_views_name_unique" ON "saved_views" USING btree ("entity_type",lower("name"));--> statement-breakpoint
+CREATE UNIQUE INDEX "saved_views_key_unique" ON "saved_views" USING btree ("entity_type","key");--> statement-breakpoint
 CREATE UNIQUE INDEX "settings_single_row" ON "settings" USING btree ((true));--> statement-breakpoint
 CREATE UNIQUE INDEX "stages_name_unique" ON "stages" USING btree (lower("name"));--> statement-breakpoint
 CREATE INDEX "stages_color_id" ON "stages" USING btree ("color_id");--> statement-breakpoint
