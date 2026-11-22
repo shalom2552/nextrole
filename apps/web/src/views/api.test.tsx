@@ -104,6 +104,18 @@ test("a name taken on the same type is refused in any letter case, and allowed o
   expect(api.views.filter((view) => view.name === "Recent")).toHaveLength(2);
 });
 
+test("a built-in view's name is free for a user view, and its own save keeps working", async () => {
+  const pipeline = testView(3, { name: "Pipeline", key: "pipeline" });
+  api.views = [...api.views, pipeline];
+  const { result } = renderHook(() => useViews(), { wrapper });
+  await waitFor(() => expect(result.current.views.data).toBeDefined());
+
+  await act(() => result.current.create.mutateAsync({ name: "Pipeline", state: sorted }));
+  await act(() => result.current.update.mutateAsync({ id: pipeline.id, patch: { name: "Pipeline", state: sorted } }));
+
+  expect(api.views.filter((view) => view.name === "Pipeline").map((view) => view.key)).toEqual(["pipeline", null]);
+});
+
 test("an unknown id is refused", async () => {
   const { result } = renderHook(() => useViews(), { wrapper });
 

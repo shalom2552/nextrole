@@ -36,7 +36,7 @@ export function fakeViewsApi(views: SavedView[], fallback: Fetch): FakeViewsApi 
   let nextChange = 1;
   const change = (label: string) => ({ id: `view-change-${nextChange++}`, label });
   const taken = (entityType: string, name: string, except?: string) =>
-    api.views.some((view) => view.id !== except && view.entityType === entityType && view.name.toLowerCase() === name.toLowerCase());
+    api.views.some((view) => view.id !== except && view.key === null && view.entityType === entityType && view.name.toLowerCase() === name.toLowerCase());
   const refuse = () => Response.json({ message: viewNameTaken, errors: { name: viewNameTaken } }, { status: 409 });
   const kept = (how: "renamed" | "deleted") => {
     const message = copy.lists.views.builtInKept(how);
@@ -68,7 +68,7 @@ export function fakeViewsApi(views: SavedView[], fallback: Fetch): FakeViewsApi 
       if (!parsed.ok) return invalid(parsed);
       const patch = parsed.value;
       if (current.key !== null && patch.name !== undefined && patch.name !== current.name) return kept("renamed");
-      if (patch.name !== undefined && taken(current.entityType, patch.name, current.id)) return refuse();
+      if (patch.name !== undefined && current.key === null && taken(current.entityType, patch.name, current.id)) return refuse();
       const updated = { ...current, ...patch };
       api.views = api.views.map((view) => (view.id === id ? updated : view));
       const label = updated.name !== current.name ? changeLabel.renamed(current.name, updated.name) : changeLabel.edited(copy.terms.view, current.name);

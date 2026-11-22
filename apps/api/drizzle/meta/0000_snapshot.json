@@ -1,5 +1,5 @@
 {
-  "id": "c1d3a850-4b37-46b5-88b0-07e5de36ea82",
+  "id": "319a2bde-70c0-4fc3-b08b-7728f94a97ae",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1921,6 +1921,7 @@
             }
           ],
           "isUnique": true,
+          "where": "\"saved_views\".\"key\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

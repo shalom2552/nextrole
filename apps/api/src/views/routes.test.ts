@@ -318,8 +318,38 @@ test("saving into the Pipeline is one change, and its undo puts the state back",
   expect((await pipelineView()).state).toEqual(view.state);
 });
 
-test("another Applications view can't take the Pipeline's name", async () => {
-  const taken = await create("pipeline", applicationType.slug, defaultListState(applicationType));
-  expect(taken.statusCode).toBe(409);
-  expect(taken.json().errors).toEqual({ name: viewNameTaken });
+test("a user view may take the Pipeline's name, once, and the Pipeline still saves", async () => {
+  const mine = await create("Pipeline", applicationType.slug, defaultListState(applicationType));
+  expect(mine.statusCode).toBe(200);
+  const again = await create("PIPELINE", applicationType.slug, defaultListState(applicationType));
+  expect(again.statusCode).toBe(409);
+  expect(again.json().errors).toEqual({ name: viewNameTaken });
+
+  const other = (await create("Other", applicationType.slug, defaultListState(applicationType))).json().data;
+  expect((await inject("PATCH", `/api/views/${other.id}`, { name: "pipeline" })).statusCode).toBe(409);
+
+  const view = await pipelineView();
+  const saved = await inject("PATCH", `/api/views/${view.id}`, { name: view.name, state: { ...view.state, search: "acme" } });
+  expect(saved.statusCode).toBe(200);
+  expect(saved.json().data.state.search).toBe("acme");
+});
+
+test("the Pipeline installs beside a user view of its name, and only once", async () => {
+  await withoutJournal(testApp.database.db, (tx) => tx.delete(savedViews));
+  const mine = (await create("Pipeline", applicationType.slug, defaultListState(applicationType))).json().data;
+
+  await installBuiltInViews(testApp.database.db);
+  await installBuiltInViews(testApp.database.db);
+
+  const views = await list(applicationType.slug);
+  expect(views).toHaveLength(2);
+  expect(views).toContainEqual(mine);
+  expect(views.filter((view: { key: string | null }) => view.key === "pipeline")).toHaveLength(1);
+});
+
+test("undoing a delete of a user view named like the Pipeline puts it back", async () => {
+  const mine = (await create("Pipeline", applicationType.slug, defaultListState(applicationType))).json().data;
+  const deleted = await inject("DELETE", `/api/views/${mine.id}`);
+  expect((await inject("POST", `/api/changes/${deleted.json().change.id}/undo`, {})).statusCode).toBe(200);
+  expect(await list(applicationType.slug)).toContainEqual(mine);
 });

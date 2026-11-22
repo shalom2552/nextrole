@@ -277,7 +277,7 @@ CREATE INDEX "organizations_location_id" ON "organizations" USING btree ("locati
 CREATE UNIQUE INDEX "palette_name_unique" ON "palette" USING btree (lower("name"));--> statement-breakpoint
 CREATE UNIQUE INDEX "roles_name_unique" ON "roles" USING btree (lower("name"));--> statement-breakpoint
 CREATE INDEX "roles_color_id" ON "roles" USING btree ("color_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "saved_views_name_unique" ON "saved_views" USING btree ("entity_type",lower("name"));--> statement-breakpoint
+CREATE UNIQUE INDEX "saved_views_name_unique" ON "saved_views" USING btree ("entity_type",lower("name")) WHERE "saved_views"."key" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX "saved_views_key_unique" ON "saved_views" USING btree ("entity_type","key");--> statement-breakpoint
 CREATE UNIQUE INDEX "settings_single_row" ON "settings" USING btree ((true));--> statement-breakpoint
 CREATE UNIQUE INDEX "stages_name_unique" ON "stages" USING btree (lower("name"));--> statement-breakpoint

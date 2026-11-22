@@ -1,5 +1,5 @@
 import { copy, entityTypeOf, readStoredState, type SavedView, type SavedViewDraft, type SavedViewPatch, viewGone, viewNameTaken } from "@nextrole/shared";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { updateChanged } from "../db/update.js";
 import { Refusal, type Violations } from "../errors.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
@@ -42,7 +42,7 @@ export function createViewStore(): ViewStore {
     const [taken] = await tx
       .select({ id: savedViews.id })
       .from(savedViews)
-      .where(and(eq(savedViews.entityType, entityType), sql`lower(${savedViews.name}) = lower(${name})`, ownId ? ne(savedViews.id, ownId) : undefined));
+      .where(and(eq(savedViews.entityType, entityType), isNull(savedViews.key), sql`lower(${savedViews.name}) = lower(${name})`, ownId ? ne(savedViews.id, ownId) : undefined));
     if (taken) throw nameTaken();
   }
 
@@ -67,7 +67,7 @@ export function createViewStore(): ViewStore {
       const current = await lockRow(tx, id);
       if (!current) throw gone();
       if (current.key !== null && patch.name !== undefined && patch.name !== current.name) throw builtInKept("renamed");
-      if (patch.name !== undefined) await checkNameFree(tx, current.entityType, patch.name, id);
+      if (patch.name !== undefined && current.key === null) await checkNameFree(tx, current.entityType, patch.name, id);
       await updateChanged(tx, savedViews, id, patch);
       return toView((await lockRow(tx, id)) as Row);
     },
