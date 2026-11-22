@@ -21,6 +21,7 @@ import { entityRoutes } from "./entities/routes.js";
 import { createRelations } from "./entities/relations.js";
 import { dependentsOf, type EntityRegistration, registrationOf } from "./entities/registration.js";
 import { createEntityStore } from "./entities/store.js";
+import { linksTo, sweepsOf } from "./entities/sweeps.js";
 import { createFieldStores } from "./field-stores.js";
 import { createSubtitles } from "./entities/subtitles.js";
 import { type LinkRegistration, linkRegistrations } from "./links/parts.js";
@@ -82,16 +83,19 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(settingsRoutes(settings, journal));
   app.register(journalRoutes(journal));
   const entityParts = parts.entities.map((registration) => {
-    const ownTables = new Set<PgTable>(registration.ownTables);
     const dependents = dependentsOf(parts.entities, registration.type.slug);
+    const sweeps = sweepsOf(parts.entities, registration.type.slug, dependents);
+    const counted = new Set<PgTable>([...registration.ownTables, ...linksTo(sweeps, registration.type.slug)]);
     const store = createEntityStore(registration, {
       lists: apiOptionListParts,
       references: createReferences(
-        parts.tables.filter((table) => !ownTables.has(table)),
+        parts.tables.filter((table) => !counted.has(table)),
         dependents.map(({ column }) => column),
       ),
       relations,
       dependents,
+      sweeps,
+      now,
       ...(registration.type.slug === applicationType.slug && { afterWrite: stageHistory.afterWrite }),
     });
     return { registration, store };

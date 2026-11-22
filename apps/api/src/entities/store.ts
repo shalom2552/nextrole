@@ -14,19 +14,25 @@ import type {
 import {
   copy,
   emptyFieldValue,
+  hasStartingValue,
   initialListOf,
   isEmptyValue,
   isUuid,
+  leavesNoneOf,
   mentionTargets,
   parseFieldValue,
   recordIdentity,
+  relatedRecord,
   resolveEntityType,
   type RichTextDoc,
+  startingValue,
+  titleFieldOf,
 } from "@nextrole/shared";
-import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
 import { merged } from "../custom-fields/values-sql.js";
-import type { References } from "../db/references.js";
+import { anyOf, type References } from "../db/references.js";
 import { inBatches, rowParameters } from "../db/batches.js";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
 import { updateChangedMany } from "../db/update.js";
@@ -38,6 +44,7 @@ import { hasColumn, kindPart, type Row } from "./kinds.js";
 import type { Relations } from "./relations.js";
 import type { Dependent, EntityRegistration } from "./registration.js";
 import { createSubtitles } from "./subtitles.js";
+import { type GoingTargets, type Sweep, sweepConditions } from "./sweeps.js";
 import type { OptionLinkTable } from "./table.js";
 
 export const noSuchRecord = (type: EntityType) => copy.server.records.noRecordError(type.labels);
@@ -100,19 +107,31 @@ interface StoreContext extends ListsContext {
   references: References;
   relations: Relations;
   dependents: readonly Dependent[];
+  sweeps: readonly Sweep[];
+  now: () => Date;
   afterWrite?: AfterWrite;
+}
+
+interface SideTable {
+  field: FieldDefinition;
+  link: PgTable & { id: PgColumn; recordId: PgColumn };
+  other: PgColumn;
+  otherKey: "optionId" | "targetId";
 }
 
 export function createEntityStore(
   registration: EntityRegistration,
-  { lists, references, relations, dependents, afterWrite }: StoreContext,
+  { lists, references, relations, dependents, sweeps, now, afterWrite }: StoreContext,
 ): EntityStore {
   const { type, table, optionLinks } = registration;
   const columnFields = type.fields.filter(hasColumn);
   const linkFields = type.fields.filter((field): field is FieldOfKind<"multiOption"> => field.kind === "multiOption");
   const richTextFields = type.fields.filter((field) => field.kind === "richText");
   const relationFields = type.fields.filter((field): field is FieldOfKind<"relation"> => field.kind === "relation");
+  const severalRelations = relationFields.filter((field) => field.several);
   const builtInKeys = new Set(type.fields.map((field) => field.key));
+  const derived = Object.entries(type.derived ?? {}).flatMap(([key, derive]) => (derive ? [{ key, derive }] : []));
+  const computedTitle = titleFieldOf(type)?.computed === true;
   const title = registration.title();
   const subtitles = createSubtitles({ lists });
 
@@ -121,6 +140,17 @@ export function createEntityStore(
     if (!link) throw new Error(`${type.slug}.${field.key} has no link table`);
     return link;
   }
+
+  const sideTables: SideTable[] = [
+    ...linkFields.map((field) => {
+      const link = linkTable(field);
+      return { field, link, other: link.optionId, otherKey: "optionId" as const };
+    }),
+    ...severalRelations.map((field) => {
+      const link = registration.relationLink(field.key);
+      return { field, link, other: link.targetId, otherKey: "targetId" as const };
+    }),
+  ];
 
   async function readLinks(db: JournalReader, ids: readonly string[]): Promise<Map<string, Row>> {
     const byRecord = new Map<string, Row>(ids.map((id) => [id, {}]));
@@ -137,7 +167,25 @@ export function createEntityStore(
       for (const id of ids) (byRecord.get(id) as Row)[field.key] = [];
       for (const row of rows) ((byRecord.get(row.recordId) as Row)[field.key] as string[]).push(row.optionId);
     }
+    for (const field of severalRelations) {
+      const link = registration.relationLink(field.key);
+      const rows = await inBatches(ids, 1, (batch) => db.select({ recordId: link.recordId, targetId: link.targetId }).from(link).where(inArray(link.recordId, batch)));
+      for (const id of ids) (byRecord.get(id) as Row)[field.key] = [];
+      for (const row of rows) ((byRecord.get(row.recordId) as Row)[field.key] as string[]).push(row.targetId);
+    }
     return byRecord;
+  }
+
+  function withDerived(record: EntityRecord): EntityRecord {
+    for (const { key, derive } of derived) record.values[key] = derive(record) ?? null;
+    return record;
+  }
+
+  function listOrder(): SQL[] {
+    const sort = type.list?.sort;
+    const column = sort && table[sort.field];
+    if (!computedTitle || !column) return [sql`lower(${title})`, asc(table.id)];
+    return [sort.direction === "desc" ? desc(column) : asc(column), asc(table.id)];
   }
 
   async function resolve(db: JournalReader, lock = false): Promise<ResolvedEntityType> {
@@ -169,7 +217,7 @@ export function createEntityStore(
     const records = rows.map((row) => toRecord(row, links.get(row.id as string) ?? {}, custom));
     await readCustomOptions(db, records, custom);
     await attachRelated(db, records, custom);
-    return records;
+    return records.map(withDerived);
   }
 
   async function attachRelated(db: JournalReader, records: EntityRecord[], custom: readonly ResolvedField[]) {
@@ -184,12 +232,14 @@ export function createEntityStore(
       const wanted = fields.filter((field) => field.target === target).flatMap((field) => records.flatMap((record) => idsOf(record, field)));
       for (const [id, found] of await relations.related(db, target as EntitySlug, [...new Set(wanted)])) named.set(id, found);
     }
+    const rank = new Map([...named.keys()].map((id, index) => [id, index]));
+    const byName = (a: string, b: string) => (rank.get(a) as number) - (rank.get(b) as number);
     for (const record of records) {
       const related: Record<string, RelatedRecord> = {};
       for (const field of fields) {
         const known = idsOf(record, field).filter((id) => named.has(id));
         for (const id of known) related[id] = named.get(id) as RelatedRecord;
-        record.values[field.key] = field.several ? known : (known[0] ?? null);
+        record.values[field.key] = !field.several ? (known[0] ?? null) : severalRelations.includes(field) ? known.toSorted(byName) : known;
       }
       if (Object.keys(related).length > 0) record.related = related;
     }
@@ -249,9 +299,13 @@ export function createEntityStore(
     await holdBuiltInOptions(tx, values);
     const builtIn = relationFields.flatMap((field) => {
       const value = values[field.key];
-      return Object.hasOwn(values, field.key) && typeof value === "string" ? [{ target: field.target as EntitySlug, ids: [value] }] : [];
+      if (!Object.hasOwn(values, field.key)) return [];
+      const ids = Array.isArray(value) ? (value as string[]) : typeof value === "string" ? [value] : [];
+      return ids.length > 0 ? [{ target: field.target as EntitySlug, ids }] : [];
     });
-    for (const { target, ids } of [...builtIn, ...(custom?.targets ?? [])]) {
+    const byTarget = new Map<EntitySlug, string[]>();
+    for (const { target, ids } of [...builtIn, ...(custom?.targets ?? [])]) byTarget.set(target, [...(byTarget.get(target) ?? []), ...ids]);
+    for (const [target, ids] of [...byTarget].toSorted(([a], [b]) => compareKeys(a, b))) {
       if (!(await relations.hold(tx, target, ids))) throw new RelationGone();
     }
     return custom;
@@ -269,7 +323,9 @@ export function createEntityStore(
 
   async function withInitial(tx: JournalTx, values: EntityValues): Promise<EntityValues> {
     const filled = { ...values };
+    const at = now();
     for (const field of type.fields) {
+      if (hasStartingValue(field) && isEmptyValue(filled[field.key])) filled[field.key] = startingValue(field, at);
       const definition = initialListOf(field);
       if (!definition || !isEmptyValue(filled[field.key])) continue;
       const id = await startingOption(tx, lists, definition);
@@ -288,16 +344,15 @@ export function createEntityStore(
 
   async function writeLinks(tx: JournalTx, ids: readonly string[], values: EntityValues): Promise<Set<string>> {
     const changed = new Set<string>();
-    for (const field of linkFields) {
+    for (const { field, link, other, otherKey } of sideTables) {
       if (!Object.hasOwn(values, field.key)) continue;
-      const link = linkTable(field);
       const next = values[field.key] as string[];
-      const current = await inBatches(ids, 1, (batch) =>
-        tx.select({ id: link.id, recordId: link.recordId, optionId: link.optionId }).from(link).where(inArray(link.recordId, batch)),
-      );
-      const removed = current.filter((row) => !next.includes(row.optionId));
+      const current = (await inBatches(ids, 1, (batch) =>
+        tx.select({ id: link.id, recordId: link.recordId, otherId: other }).from(link).where(inArray(link.recordId, batch)),
+      )) as { id: string; recordId: string; otherId: string }[];
+      const removed = current.filter((row) => !next.includes(row.otherId));
       const added = ids.flatMap((recordId) =>
-        next.filter((optionId) => !current.some((row) => row.recordId === recordId && row.optionId === optionId)).map((optionId) => ({ recordId, optionId })),
+        next.filter((otherId) => !current.some((row) => row.recordId === recordId && row.otherId === otherId)).map((otherId) => ({ recordId, [otherKey]: otherId })),
       );
       await inBatches(
         removed.map((row) => row.id).toSorted(compareKeys),
@@ -307,7 +362,7 @@ export function createEntityStore(
         },
       );
       await inBatches(added, rowParameters(link), async (batch) => {
-        await tx.insert(link).values(batch);
+        await tx.insert(link).values(batch as never);
       });
       for (const { recordId } of [...removed, ...added]) changed.add(recordId);
     }
@@ -378,9 +433,17 @@ export function createEntityStore(
         .where(inIdOrder(table, inArray(table.id, batch)));
     });
     const records = await mustGetMany(tx, held, custom?.fields);
+    refuseUnlinked(records, values);
     await writeMentions(tx, records, values);
     await afterWrite?.(tx, records, values, "update");
     return records;
+  }
+
+  function refuseUnlinked(records: readonly EntityRecord[], values: EntityValues) {
+    const rule = type.atLeastOne;
+    if (!rule || !records.some((record) => leavesNoneOf(type, record.values))) return;
+    const emptied = rule.keys.filter((key) => Object.hasOwn(values, key) && isEmptyValue(values[key]));
+    throw new Refusal(400, rule.message, Object.fromEntries(emptied.map((key) => [key, rule.message])));
   }
 
   return {
@@ -389,13 +452,17 @@ export function createEntityStore(
     resolve: (db) => resolve(db),
 
     async list(db) {
-      const rows = (await db.select().from(table).orderBy(sql`lower(${title})`, asc(table.id))) as Row[];
+      const rows = (await db.select().from(table).orderBy(...listOrder())) as Row[];
       return toRecords(db, rows);
     },
 
     get,
 
-    related: (db, ids) => relations.related(db, type.slug as EntitySlug, ids),
+    async related(db, ids) {
+      if (!computedTitle) return relations.related(db, type.slug as EntitySlug, ids);
+      const rows = (await inBatches(ids, 1, (batch) => db.select().from(table).where(inArray(table.id, batch)))) as Row[];
+      return new Map((await toRecords(db, rows, [])).map((record) => [record.id, relatedRecord(type, record)]));
+    },
 
     async getMany(db, ids, customFields) {
       if (ids.length === 0) return [];
@@ -431,7 +498,9 @@ export function createEntityStore(
       const pointing = await relations.pointingAt(tx, type.slug as EntitySlug);
       const dependentPointing = [];
       for (const dependent of dependents) dependentPointing.push(await relations.pointingAt(tx, dependent.registration.type.slug as EntitySlug));
-      if ([pointing, ...dependentPointing].some((fields) => fields.length > 0)) {
+      const sweptPointing = [];
+      for (const sweep of sweeps) sweptPointing.push(await relations.pointingAt(tx, sweep.registration.type.slug as EntitySlug));
+      if ([pointing, ...dependentPointing, ...sweptPointing].some((fields) => fields.length > 0)) {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('relation_strip'))`);
       }
       const held = (await tx.select({ id: table.id }).from(table).where(inArray(table.id, [...ids])).orderBy(asc(table.id)).for("update")).map(
@@ -443,10 +512,31 @@ export function createEntityStore(
         const rows = await tx.select({ id: dependent.table.id }).from(dependent.table).where(inArray(column, held)).orderBy(asc(dependent.table.id)).for("update");
         going.push(rows.map((row) => row.id as string));
       }
+      const goingIds = new Map<string, string[]>([[type.slug, held]]);
+      for (const [index, { registration: dependent }] of dependents.entries()) {
+        goingIds.set(dependent.type.slug, [...(goingIds.get(dependent.type.slug) ?? []), ...(going[index] ?? [])]);
+      }
+      const goingTargets: GoingTargets = (target) => {
+        const found = goingIds.get(target);
+        return found && found.length > 0 ? anyOf(found) : null;
+      };
+      const linked: { table: EntityRegistration["table"]; unlinked: SQL; ids: string[] }[] = [];
+      for (const sweep of sweeps) {
+        const { table: records } = sweep.registration;
+        const { going: linkedToGoing, unlinked } = sweepConditions(sweep, goingTargets);
+        const rows = await tx.select({ id: records.id }).from(records).where(linkedToGoing).orderBy(asc(records.id)).for("update");
+        linked.push({ table: records, unlinked, ids: rows.map((row) => row.id as string) });
+      }
       await tx.delete(table).where(inArray(table.id, held));
-      await tx.delete(mentions).where(inIdOrder(mentions, inArray(mentions.fromId, [...held, ...going.flat()]), "update"));
+      const swept: string[][] = [];
+      for (const { table: records, unlinked, ids: candidates } of linked) {
+        const rows = candidates.length === 0 ? [] : await tx.delete(records).where(and(inArray(records.id, candidates), unlinked)).returning({ id: records.id });
+        swept.push(rows.map((row) => row.id as string));
+      }
+      await tx.delete(mentions).where(inIdOrder(mentions, inArray(mentions.fromId, [...held, ...going.flat(), ...swept.flat()]), "update"));
       await relations.strip(tx, pointing, held);
       for (const [index, fields] of dependentPointing.entries()) await relations.strip(tx, fields, going[index] ?? []);
+      for (const [index, fields] of sweptPointing.entries()) await relations.strip(tx, fields, swept[index] ?? []);
       return held;
     },
 
@@ -457,13 +547,41 @@ export function createEntityStore(
         if (row && row.count > 0) deleted.push({ type: dependent.type.slug as EntitySlug, count: row.count });
       }
       const going = dependents.map((dependent) => dependent.column);
-      return { removedFrom: (await references.count(db, table, ids)) + (await relations.count(db, type.slug as EntitySlug, ids, going)), deleted };
+      const own = anyOf(ids);
+      const goingTargets: GoingTargets = (target) => {
+        if (target === type.slug) return own;
+        const of = dependents.filter(({ registration: dependent }) => dependent.type.slug === target);
+        const [first] = of;
+        if (!first) return null;
+        return sql`(SELECT id FROM ${first.registration.table} WHERE ${sql.join(
+          of.map(({ column }) => inArray(column, [...ids])),
+          sql` OR `,
+        )})`;
+      };
+      let kept = 0;
+      for (const sweep of sweeps) {
+        const all = sweepConditions(sweep, goingTargets);
+        const direct = sweepConditions(sweep, (target) => (target === type.slug ? own : null)).going;
+        const swept = sweep.registration.table;
+        const [row] = await db
+          .select({
+            deleted: sql<number>`count(*) FILTER (WHERE NOT ${all.staying})::int`,
+            kept: sql<number>`count(*) FILTER (WHERE ${direct} AND ${all.staying})::int`,
+          })
+          .from(swept)
+          .where(all.going);
+        if (row && row.deleted > 0) deleted.push({ type: sweep.registration.type.slug as EntitySlug, count: row.deleted });
+        kept += row?.kept ?? 0;
+      }
+      return { removedFrom: (await references.count(db, table, ids)) + (await relations.count(db, type.slug as EntitySlug, ids, going)) + kept, deleted };
     },
 
     async describe(db, values, resolved) {
       const record: EntityRecord = { id: "", createdAt: "", updatedAt: "", values: { ...values } };
       await attachRelated(db, [record], customOf(resolved ?? (await resolve(db))));
-      return { values: { ...values }, ...(record.related && { related: record.related }) };
+      withDerived(record);
+      const own = Object.fromEntries(derived.map(({ key }) => [key, record.values[key]]));
+      return { values: { ...values, ...own }, ...(record.related && { related: record.related }) };
     },
 
     async oneLine(db, record) {

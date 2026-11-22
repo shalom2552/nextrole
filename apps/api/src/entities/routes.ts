@@ -12,6 +12,7 @@ import {
   parseEntityValues,
   type ResolvedEntityType,
   type ResolvedField,
+  titleFieldOf,
 } from "@nextrole/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -57,15 +58,15 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
 
   const fieldName = (field: ResolvedField) => ({ text: field.label, user: field.custom !== null });
 
-  async function label(how: "added" | "edited" | "deleted" | "duplicated", store: EntityStore, record: Named) {
-    return changeLabel[how](store.type.labels, await store.oneLine(db, record));
+  async function label(how: "added" | "edited" | "deleted" | "duplicated", store: EntityStore, record: Named, reader: JournalReader = db) {
+    return changeLabel[how](store.type.labels, await store.oneLine(reader, record));
   }
 
   async function editLabel(type: ResolvedEntityType, store: EntityStore, before: EntityRecord, after: Named, keys: string[]) {
     const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
     if (!field) return label("edited", store, after);
     const [was, now] = [entityTitle(type, before), entityTitle(type, after)];
-    return was === now ? changeLabel.changed(fieldName(field), await store.oneLine(db, after)) : changeLabel.renamed(was, now);
+    return was === now || titleFieldOf(type)?.computed ? changeLabel.changed(fieldName(field), await store.oneLine(db, after)) : changeLabel.renamed(was, now);
   }
 
   async function valueName(db: JournalReader, field: ResolvedField, value: unknown): Promise<string | null | undefined> {
@@ -92,8 +93,11 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return field && to !== undefined ? changeLabel.changedCount(fieldName(field), written.length, type.labels, to) : changeLabel.editedCount(written.length, type.labels);
   }
 
-  async function create(store: EntityStore, type: ResolvedEntityType, values: EntityValues, how: "added" | "duplicated" = "added") {
-    return journal.record(await label(how, store, await store.describe(db, values, type)), (tx) => store.create(tx, values));
+  async function create(store: EntityStore, values: EntityValues, how: "added" | "duplicated" = "added") {
+    return journal.record(
+      (tx, record: EntityRecord) => label(how, store, record, tx),
+      (tx) => store.create(tx, values),
+    );
   }
 
   return async (app: FastifyInstance) => {
@@ -109,7 +113,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       if (namesGoneField(type, request.body)) throw new FieldGone();
       const parsed = parseEntityValues(type, request.body, "create");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      return create(store, type, parsed.value);
+      return create(store, parsed.value);
     });
 
     app.patch<{ Params: TypeParams }>("/api/entities/:slug", async (request, reply) => {
@@ -195,7 +199,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const type = await store.resolve(db);
       const parsed = parseEntityValues(type, duplicateValues(type, record.values), "create");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      return create(store, type, parsed.value, "duplicated");
+      return create(store, parsed.value, "duplicated");
     });
   };
 }
