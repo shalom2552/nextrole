@@ -272,6 +272,48 @@ test("?organization= starts the New page on that Organization", async () => {
   expect(api.writes.at(-1)?.body).toMatchObject({ organization: bootcamp.id });
 });
 
+const stageShown = () => screen.getByRole("combobox", { name: copy.terms.stage.title.one }).textContent;
+
+test("?stage= starts the New page in that Stage, and an id that is no Stage starts it in the first open one", async () => {
+  await openAddress(`/applications/new?stage=${applied.id}`);
+  await waitFor(() => expect(stageShown()).toBe("Applied"));
+  cleanup();
+
+  for (const asked of ["bogus", testId(99), location.id]) {
+    await openAddress(`/applications/new?stage=${asked}`);
+    await waitFor(() => expect(stageShown()).toBe("Wishlist"));
+    cleanup();
+  }
+});
+
+test("an id that is no option of an optional choice leaves it empty", async () => {
+  await openAddress(`/applications/new?role=${applied.id}`);
+  await waitFor(() => expect(stageShown()).toBe("Wishlist"));
+  fireEvent.click(organizationPicker());
+  fireEvent.click(await screen.findByRole("option", { name: /Bootcamp/ }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
+
+  await screen.findByRole("heading", { level: 1, name: "Bootcamp" });
+  expect(api.writes.at(-1)?.body).toMatchObject({ role: null });
+});
+
+test("a checkbox starts checked only from true in the address", async () => {
+  const remote = testCustomField(70, { entityType: "applications", label: "Remote", kind: "checkbox" });
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([...structuredClone(preinstalled), remote], api.fetch).fetch);
+  const checked = () => screen.getByRole("checkbox", { name: remote.label }).getAttribute("aria-checked");
+
+  await openAddress(`/applications/new?${remote.id}=true`);
+  await waitFor(() => expect(checked()).toBe("true"));
+  cleanup();
+
+  for (const asked of ["yes", "1", '"true"']) {
+    await openAddress(`/applications/new?${remote.id}=${encodeURIComponent(asked)}`);
+    await waitFor(() => expect(stageShown()).toBe("Wishlist"));
+    expect(checked()).toBe("false");
+    cleanup();
+  }
+});
+
 async function openMoreMenu() {
   fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
   return screen.findByRole("menu");

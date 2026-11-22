@@ -30,7 +30,7 @@ import { loadFailure } from "../api/query-client";
 import { ActionRow } from "../components/Actions";
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
-import { useOptionLists } from "../option-lists/api";
+import { useListDefinitionOf, useOptionLists } from "../option-lists/api";
 import { showErrorToast } from "../undo/undo";
 import { canHover } from "@/lib/can-hover";
 import { useBelow } from "../hooks/use-below";
@@ -147,6 +147,12 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
     return target && typeof id === "string" ? [{ key: field.key, type: target, id }] : [];
   });
   const records = useEntities(named);
+  const definitionOf = useListDefinitionOf();
+  const asked = type.fields.flatMap((field) => {
+    const id = search[field.key];
+    return field.kind === "singleOption" && typeof id === "string" ? [{ key: field.key, id, definition: definitionOf(field.list) }] : [];
+  });
+  const askedLists = useOptionLists(asked.map(({ definition }) => definition));
   const toRelated = useRelatedRecord();
 
   const values = emptyEntityValues(type);
@@ -155,9 +161,12 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
     const options = lists[index]?.data;
     values[key] = (options && initialOption(definition, options)?.id) ?? null;
   });
+  asked.forEach(({ key, id }, index) => {
+    if (askedLists[index]?.data?.some((option) => option.id === id)) values[key] = id;
+  });
   for (const field of type.fields) {
     const value = search[field.key];
-    if ((field.kind === "singleOption" && typeof value === "string") || (field.kind === "checkbox" && typeof value === "boolean")) values[field.key] = value;
+    if (field.kind === "checkbox" && typeof value === "boolean") values[field.key] = value;
   }
   named.forEach(({ key, type: target }, index) => {
     const record = records[index]?.data;
