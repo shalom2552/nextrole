@@ -43,3 +43,5 @@ _Kind: current. Cap: 60 lines._
 - **Two tabs overwrite each other**: a save of a whole value (notes, an option list) replaces what the other tab saved since. Needs a version check. (2026-11-20)
 
 - **Speed rules have no test**: engineering "Speed" asks for a fixed statement count and a GET count after a write; only the harness reports them. (2026-11-20)
+
+- **`ColumnKeyboardSensor` leans on dnd-kit internals**: it empties `context.current.scrollableAncestors`, which is how the sensor happens to read its scroll ancestors, so a dnd-kit upgrade can break board keyboard moves silently. Real fix needs a public option in dnd-kit to turn off the sensor's ancestor scroll, or our own keyboard sensor; `Kanban.tsx`. (2026-11-22)

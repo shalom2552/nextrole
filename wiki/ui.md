@@ -54,6 +54,7 @@ What every screen follows where the code cannot say why. Builders run the self-c
 ## Lists
 
 - Toolbar as the design: tabs and New; search, Filter, Display and the count; chips on their own row. Folding chips into the search row was tried and rejected. (user, 2026-11-16)
+- The Table and Kanban switch sits at the end of the tabs row, before New, at every width: in the search row it wrapped the count. A fixed view (Pipeline) has no tabs row: New ends the search row, and on desktop Reset and Save get a row of their own (on a phone they share the count row) only while there are changes, so the search box keeps its width at 768 (`ListToolbar`).
 - The Name column stays in place when the table scrolls sideways. (user, 2026-11-16)
 - A list never filters by something its editor is not showing: a box that reads empty or wrong means no filter.
 - Any field that picks from a list can group. (user) Kanban offers only single-option and checkbox fields: a card in two columns cannot be dragged.
