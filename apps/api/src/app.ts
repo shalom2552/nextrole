@@ -23,6 +23,7 @@ import { dependentsOf, type EntityRegistration, registrationOf } from "./entitie
 import { createEntityStore } from "./entities/store.js";
 import { linksTo, sweepsOf } from "./entities/sweeps.js";
 import { createFieldStores } from "./field-stores.js";
+import { timelineRoutes } from "./interactions/routes.js";
 import { createSubtitles } from "./entities/subtitles.js";
 import { type LinkRegistration, linkRegistrations } from "./links/parts.js";
 import { linkRoutes } from "./links/routes.js";
@@ -108,6 +109,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(optionListRoutes(database.db, optionLists, userLists, journal));
   app.register(entityRoutes(database.db, entities, journal));
   app.register(stageHistoryRoutes(database.db, stageHistory, registrationOf(entities, applicationType.slug), journal));
+  app.register(timelineRoutes(database.db, parts.entities, entities));
   for (const store of links) app.register(linkRoutes(database.db, store, journal));
   app.register(mentionRoutes(database.db, createMentionStore(entities, relations, createSubtitles({ lists: apiOptionListParts }))));
   app.register(searchRoutes(database.db, createSearchStore(entityParts, { lists: apiOptionListParts })));

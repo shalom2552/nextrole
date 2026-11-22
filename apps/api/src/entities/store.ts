@@ -79,6 +79,7 @@ export interface EntityStore {
   list: (db: JournalDb) => Promise<EntityRecord[]>;
   get: (db: JournalReader, id: string, type?: ResolvedEntityType) => Promise<EntityRecord | undefined>;
   getMany: (db: JournalReader, ids: readonly string[], customFields?: readonly ResolvedField[]) => Promise<EntityRecord[]>;
+  listWhere: (db: JournalReader, where: SQL) => Promise<EntityRecord[]>;
   related: (db: JournalReader, ids: readonly string[]) => Promise<Map<string, RelatedRecord>>;
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
@@ -132,6 +133,14 @@ export function createEntityStore(
   const builtInKeys = new Set(type.fields.map((field) => field.key));
   const derived = Object.entries(type.derived ?? {}).flatMap(([key, derive]) => (derive ? [{ key, derive }] : []));
   const computedTitle = titleFieldOf(type)?.computed === true;
+  const readers = type.fields.flatMap((field) => {
+    const read = registration.computed?.[field.key];
+    if (field.computed && !read && !type.derived?.[field.key]) throw new Error(`${type.slug}.${field.key} is computed by nothing`);
+    return read ? [{ field, read }] : [];
+  });
+  for (const key of Object.keys(registration.computed ?? {})) {
+    if (!readers.some(({ field }) => field.key === key && field.computed)) throw new Error(`${type.slug}.${key} is not a computed field`);
+  }
   const title = registration.title();
   const subtitles = createSubtitles({ lists });
 
@@ -208,6 +217,16 @@ export function createEntityStore(
     };
   }
 
+  async function readComputed(db: JournalReader, records: EntityRecord[]) {
+    for (const { field, read } of readers) {
+      const found = await read(
+        db,
+        records.map((record) => record.id),
+      );
+      for (const record of records) record.values[field.key] = kindPart(field).read(field, { [field.key]: found.get(record.id) });
+    }
+  }
+
   async function toRecords(db: JournalReader, rows: Row[], fields?: readonly ResolvedField[]): Promise<EntityRecord[]> {
     const custom = fields ?? customOf(await resolve(db));
     const links = await readLinks(
@@ -215,6 +234,7 @@ export function createEntityStore(
       rows.map((row) => row.id as string),
     );
     const records = rows.map((row) => toRecord(row, links.get(row.id as string) ?? {}, custom));
+    await readComputed(db, records);
     await readCustomOptions(db, records, custom);
     await attachRelated(db, records, custom);
     return records.map(withDerived);
@@ -453,6 +473,11 @@ export function createEntityStore(
 
     async list(db) {
       const rows = (await db.select().from(table).orderBy(...listOrder())) as Row[];
+      return toRecords(db, rows);
+    },
+
+    async listWhere(db, where) {
+      const rows = (await db.select().from(table).where(where).orderBy(...listOrder())) as Row[];
       return toRecords(db, rows);
     },
 

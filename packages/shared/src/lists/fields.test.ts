@@ -51,6 +51,17 @@ test("the title field is marked and rich text has no column", () => {
   expect(fields.filter((field) => !field.column).map((field) => field.key)).toEqual(["notes", "updatedAt"]);
 });
 
+test("Last Contact of Contacts and Applications is a column the list sorts and filters by date", () => {
+  for (const type of [contactType, applicationType]) {
+    const lastContact = listFieldsOf(resolveEntityType(type, [])).find((field) => field.key === "lastContact");
+    expect([lastContact?.column, lastContact?.filter]).toEqual([true, "date"]);
+    const record = (at: string | null) => ({ id: "r", createdAt: "", updatedAt: "", values: { lastContact: at } });
+    const key = (at: string | null) => lastContact?.sortKey?.(record(at), { options: () => [] });
+    expect(key("2026-11-17T10:00:00.000Z")).toBeGreaterThan(key("2026-11-16T10:00:00.000Z") as number);
+    expect(key(null)).toBeNull();
+  }
+});
+
 test("every list can sort by when a record was last updated; it is no column, filter or group", () => {
   const updated = fieldsOf([]).updatedAt;
   expect(updated?.label).toBe(copy.lists.state.updated);

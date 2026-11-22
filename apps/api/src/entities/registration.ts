@@ -6,8 +6,11 @@ import { apiOptionListParts } from "../option-lists/parts.js";
 import { createSubtitles } from "./subtitles.js";
 import type { EntityTables } from "./table.js";
 
+export type ComputedReader = (db: JournalReader, ids: readonly string[]) => Promise<ReadonlyMap<string, unknown>>;
+
 export interface EntityRegistration extends EntityTables {
   type: EntityType;
+  computed?: Readonly<Record<string, ComputedReader>>;
 }
 
 export function registrationOf<T extends { type: EntityType }>(entities: readonly T[], slug: string): T {
