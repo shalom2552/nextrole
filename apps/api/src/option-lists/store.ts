@@ -1,6 +1,7 @@
 import {
   copy,
   extrasDefaults,
+  isInUse,
   newColorHex,
   nextColor,
   type Option,
@@ -153,8 +154,9 @@ export function createOptionListStore(
 
   async function usersOf(db: JournalReader, optionId: string): Promise<OptionUsers> {
     return {
-      records: (await references.count(db, table, [optionId], (name) => !isLink(name))) + (await countCustom(db, optionId)),
+      records: (await references.count(db, table, [optionId], (name, owned) => !owned && !isLink(name))) + (await countCustom(db, optionId)),
       links: await references.count(db, table, [optionId], isLink),
+      history: await references.count(db, table, [optionId], (_name, owned) => owned),
     };
   }
 
@@ -181,8 +183,8 @@ export function createOptionListStore(
       }
       const users = await usersOf(tx, row.id);
       const replacement = replacements[row.id];
-      if (users.records + users.links > 0 && !replacement) {
-        throw new Refusal(409, copy.server.optionLists.inUseError(definition.labels, row.name, users));
+      if (isInUse(users) && !replacement) {
+        throw new Refusal(409, copy.server.optionLists.inUseError(definition.labels, row.name, { records: users.records + users.history, links: users.links }));
       }
       if (replacement) {
         await references.move(tx, table, row.id, replacement);

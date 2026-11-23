@@ -139,4 +139,7 @@ export function extrasDefaults(definition: OptionListDefinition): Record<string,
 export interface OptionUsers {
   records: number;
   links: number;
+  history: number;
 }
+
+export const isInUse = ({ records, links, history }: OptionUsers) => records + links + history > 0;

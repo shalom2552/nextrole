@@ -28,7 +28,13 @@ test("without fields of those starter names the default is the type's own line a
   expect(shownCardFields(null, cardSetup(bare, listFieldsOf(bare), "stage", "lastContact"))).toEqual(["role"]);
 });
 
-test("a type with no starter field marked for cards shows its own lines alone: none on Contacts by Kind", () => {
+test("a Contacts card shows the starter Role field, found by name, by default, as the contact list does under the name", () => {
+  const role: CustomFieldDefinition = { entityType: "contacts", showInTable: true, position: 0, id: "role-id", label: names.role, kind: "list", list: "roles", several: false };
+  const contacts = resolveEntityType(contactType, [role]);
+  expect(shownCardFields(null, cardSetup(contacts, listFieldsOf(contacts), "kind"))).toEqual(["role-id"]);
+});
+
+test("without the starter field a Contacts card shows its own lines alone, none by Kind", () => {
   const contacts = resolveEntityType(contactType, []);
   expect(shownCardFields(null, cardSetup(contacts, listFieldsOf(contacts), "kind"))).toEqual([]);
 });

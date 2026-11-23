@@ -63,7 +63,7 @@ export function fakeOptionListsApi(
     const usageMatch = url.match(/^\/api\/option-lists\/([^/]+)\/([^/]+)\/usages$/);
     if (method === "GET" && usageMatch) {
       const users = usages[usageMatch[2] as string] ?? 0;
-      return Response.json({ ...(typeof users === "number" ? { records: users, links: 0 } : users), clearable });
+      return Response.json({ ...(typeof users === "number" ? { records: users, links: 0, history: 0 } : users), clearable });
     }
 
     if (url === "/api/option-lists" && method === "GET") return Response.json(userLists);

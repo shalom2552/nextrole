@@ -94,4 +94,4 @@ export const starterFields: EntityParts<readonly StarterField[]> = {
   interactions: [],
 };
 
-export const starterCardFields: Partial<EntityParts<readonly string[]>> = { applications: ["source", "referrer"] };
+export const starterCardFields: Partial<EntityParts<readonly string[]>> = { applications: ["source", "referrer"], contacts: ["role"] };

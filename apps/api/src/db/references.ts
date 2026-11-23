@@ -6,7 +6,7 @@ import type { JournalDb } from "../journal/journal.js";
 type Executor = Pick<JournalDb, "execute">;
 
 export interface References {
-  count: (db: Executor, table: PgTable, ids: readonly string[], of?: (table: string) => boolean) => Promise<number>;
+  count: (db: Executor, table: PgTable, ids: readonly string[], of?: (table: string, owned: boolean) => boolean) => Promise<number>;
   move: (db: Executor, table: PgTable, from: string, to: string) => Promise<void>;
   clearable: (target: PgTable) => boolean;
   clear: (db: Executor, table: PgTable, id: string) => Promise<void>;
@@ -126,7 +126,7 @@ export function createReferences(tables: readonly PgTable[], ignore: readonly Pg
     async count(db, target, ids, of = () => true) {
       const all = references(target);
       let total = 0;
-      for (const reference of all.filter((candidate) => of(candidate.owner?.table ?? candidate.table))) {
+      for (const reference of all.filter((candidate) => of(candidate.owner?.table ?? candidate.table, candidate.owner !== undefined))) {
         const table = sql.identifier(reference.table);
         const where = sql`${table}.${sql.identifier(reference.column)} IN ${anyOf(ids)}${staying(ignore, reference.table, ids)}`;
         const result = await db.execute<{ count: number }>(

@@ -95,7 +95,7 @@ test("a Stage a required field holds can only be moved, and undo puts it back", 
   await withoutJournal(testApp.database.db, (tx) => tx.insert(stageHolders).values({ title: "A", stageId: applied.id }));
 
   const usages = await testApp.app.inject({ method: "GET", url: `/api/option-lists/stages/${applied.id}/usages` });
-  expect(usages.json()).toEqual({ records: 1, links: 0, clearable: false });
+  expect(usages.json()).toEqual({ records: 1, links: 0, history: 0, clearable: false });
 
   const rest = seeded.filter((option) => option.id !== applied.id);
   const refused = await save(rest, { deleted: [applied.id] });

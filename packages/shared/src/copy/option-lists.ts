@@ -5,17 +5,29 @@ import { type Noun, terms } from "./terms.js";
 interface Users {
   records: number;
   links: number;
+  history?: number;
 }
 
-const usedOnce = ({ records, links }: Users) => records + links === 1;
+const holders = ({ records, links }: Users) => records + links;
 
-const inUse = (users: Users) => `${common.optionUsers(users)} ${plural(users.records + users.links, { one: "uses", many: "use" })} it.`;
+const usedOnce = (users: Users) => holders(users) === 1;
+
+const inUse = (users: Users) => `${common.optionUsers(users)} ${plural(holders(users), { one: "uses", many: "use" })} it.`;
+
+const historyOnly = (history: number) => `The ${terms.stageHistory.sentence} of ${count(history, terms.record.sentence)} names it.`;
+
+const historyMoves = `${capitalized(terms.stageHistory.sentence)} that names it moves there too.`;
 
 const those = (users: Users) => {
   if (usedOnce(users)) return `that ${users.links ? terms.link.sentence.one : terms.record.sentence.one}`;
   if (users.records && users.links) return "them";
   return `those ${users.links ? terms.link.sentence.many : terms.record.sentence.many}`;
 };
+
+const usedBy = (users: Users, then: (subject: string, one: boolean) => string) =>
+  holders(users) === 0 && users.history
+    ? `${historyOnly(users.history)} ${then("it", true)}`
+    : `${inUse(users)} ${then(those(users), usedOnce(users))}${users.history ? ` ${historyMoves}` : ""}`;
 
 const usersTitle = ({ records, links }: Users) =>
   list([...(records > 0 || links === 0 ? [count(records, terms.record.title)] : []), ...(links > 0 ? [count(links, terms.link.title)] : [])], "and");
@@ -106,9 +118,9 @@ export const optionLists = {
 
   deleteOption: {
     confirmTitle: (name: string) => `Delete ${quote(name)}?`,
-    moveBody: (users: Users) => `${inUse(users)} Choose where ${those(users)} ${usedOnce(users) ? "goes" : "go"}.`,
+    moveBody: (users: Users) => usedBy(users, (subject, one) => `Choose where ${subject} ${one ? "goes" : "go"}.`),
     noReplacementBody: (users: Users, option: Noun) =>
-      `${inUse(users)} Add and save another ${option.sentence.one} first, so ${those(users)} ${usedOnce(users) ? "has" : "have"} somewhere to go.`,
+      usedBy(users, (subject, one) => `Add and save another ${option.sentence.one} first, so ${subject} ${one ? "has" : "have"} somewhere to go.`),
     confirmButton: common.delete,
     replacementLabel: "Replacement",
     replacementPlaceholder: "Choose",

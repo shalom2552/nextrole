@@ -120,7 +120,7 @@ export const lists = {
   },
 
   board: {
-    hidden: (n: number) => `${n} hidden`,
+    hidden: hiddenSpoken,
     hiddenSpoken,
     afterCount: (n: number) => `, ${hiddenSpoken(n)}`,
     allHidden: (title: string) => `All ${title} Hidden`,

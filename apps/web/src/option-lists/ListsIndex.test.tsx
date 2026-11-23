@@ -22,7 +22,7 @@ beforeEach(() => {
     locations: [option(30, "Berlin, Germany", 0), option(31, "Remote", 1), option(32, "Online", 2)],
     [seniority]: [option(50, "Junior", 0)],
     "hiring-roles": [recruiter, option(61, "Interviewer", 1)],
-  }, { [recruiter.id]: { records: 0, links: 1 } });
+  }, { [recruiter.id]: { records: 0, links: 1, history: 0 } });
   lists.userLists.push({ id: seniority, title: "Seniority" });
   custom = fakeCustomFieldsApi(
     [testCustomField(0, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false })],

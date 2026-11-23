@@ -1,4 +1,4 @@
-import { type Option, type OptionListDefinition, type OptionListSave, type OptionUsers, parseOptionListSave, parseOptionName } from "@nextrole/shared";
+import { type Option, type OptionListDefinition, type OptionListSave, isInUse, type OptionUsers, parseOptionListSave, parseOptionName } from "@nextrole/shared";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import { useQueryClient } from "@tanstack/react-query";
@@ -115,7 +115,7 @@ export function useOptionListDraft(definition: OptionListDefinition, { onError, 
     setError(null);
     try {
       const { clearable, ...users } = await fetchOptionUsages(definition, option.id);
-      if (users.records + users.links > 0) {
+      if (isInUse(users)) {
         setDeleting({ option, users, clearable });
         return "asked";
       }
