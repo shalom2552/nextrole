@@ -91,22 +91,22 @@ export function CheckSection({ title, rows, onToggle, action, touch, scrolls = f
         className={cn("flex shrink-0 flex-col", sticky && cn(bleed, "sticky top-0 z-10 bg-popover data-stuck:shadow-[0_var(--spacing-hairline)_0_var(--border)]"))}
       >
         <div className={cn("flex items-center justify-between gap-picker-x px-picker-item-x", touch ? "min-h-button-hit" : "min-h-control-sm")}>
-        <span id={heading} className="min-w-0 truncate text-field-label text-faint">
-          {title}
-        </span>
-        {action && (
-          <Button
-            variant="ghost"
-            size="sm"
-            data-edge="end"
-            aria-label={action.text === undefined ? undefined : action.label}
-            className="text-primary-ink! max-md:text-field-label"
-            onClick={act}
-          >
-            <action.icon data-icon="inline-start" />
-            {action.text ?? action.label}
-          </Button>
-        )}
+          <span id={heading} className="min-w-0 truncate text-field-label text-faint">
+            {title}
+          </span>
+          {action && (
+            <Button
+              variant="ghost"
+              size="sm"
+              data-edge="end"
+              aria-label={action.text === undefined ? undefined : action.label}
+              className="text-primary-ink! max-md:text-field-label"
+              onClick={act}
+            >
+              <action.icon data-icon="inline-start" />
+              {action.text ?? action.label}
+            </Button>
+          )}
         </div>
       </div>
       {scrolls ? (

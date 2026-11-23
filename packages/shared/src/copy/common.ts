@@ -32,6 +32,7 @@ export const common = {
 
   unexpectedError: "Something went wrong. Try again.",
   tryAgain: "Try again.",
+  reload: "Reload.",
   offlineError: `${offline} ${checkConnection}`,
   unreachableError: `Couldn’t reach the server. ${checkConnection}`,
   checkConnection,

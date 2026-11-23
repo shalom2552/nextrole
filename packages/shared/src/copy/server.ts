@@ -5,7 +5,7 @@ import { type Noun, terms } from "./terms.js";
 
 const { builtIn, color, field, link, list, option, palette, record, recordType, value } = terms;
 
-const reload = "Reload.";
+const { reload } = common;
 
 const listChanges = { renamed: "renamed", deleted: "deleted" } as const;
 
