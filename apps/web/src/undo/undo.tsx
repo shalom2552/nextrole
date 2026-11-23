@@ -1,6 +1,6 @@
 import { type ChangeSummary, copy, moveLabel, type Written } from "@nextrole/shared";
 import { type QueryClient, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useCallback, useEffect, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { type ExternalToast, toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useBulkBarShown, useSheetOpen } from "@/components/open-sheets";
@@ -27,13 +27,23 @@ export function showToast(label: string, { lost = false, ...data }: ExternalToas
   else toast.success(title, data);
 }
 
+function fitToLines(text: HTMLElement | null) {
+  const box = text?.closest<HTMLElement>("[data-title]");
+  if (!text || !box) return;
+  const lines = Array.from(text.getClientRects());
+  if (lines.length < 2) return;
+  box.style.width = `${Math.ceil(Math.max(...lines.map((line) => line.right)) - box.getBoundingClientRect().left)}px`;
+}
+
 function ToastLabel({ label }: { label: string }) {
-  if (!label.includes("“")) return label;
+  const text = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => fitToLines(text.current), []);
+  if (!label.includes("“")) return <span ref={text}>{label}</span>;
   const parts = label.split(/(“[^”]*”)/);
   return (
     <>
       <span className="sr-only">{label}</span>
-      <span aria-hidden>
+      <span ref={text} aria-hidden>
         {parts.map((part, index) => {
           const end = /^\.?$/.test(parts[index + 1] ?? "");
           return index % 2 === 1 ? (
@@ -55,13 +65,12 @@ function ToastLabel({ label }: { label: string }) {
 }
 
 export function showErrorToast(error: unknown, failed: string) {
-  placeOnMainPanel();
-  toast.error(failureMessage(error, failed));
+  showMessageToast(failureMessage(error, failed));
 }
 
 export function showMessageToast(message: string) {
   placeOnMainPanel();
-  toast.error(message);
+  toast.error(<ToastLabel label={message} />);
 }
 
 export function placeOnMainPanel() {

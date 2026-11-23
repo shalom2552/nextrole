@@ -1,12 +1,12 @@
 import { copy, type SavedView } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { type ReactNode, useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { LoadingQuery } from "../api/query-client";
 import { ApiError } from "../api/client";
 import { WithQueries } from "../test-queries";
+import { UndoProvider } from "../undo/undo";
 import { testView } from "../views/fake-api";
 import type { ViewsHandle } from "./use-views";
 import { useViewTabs } from "./ViewTabs";
@@ -320,20 +320,25 @@ test("on a phone, naming the new view and pressing Enter leaves focus on its tab
   await waitFor(() => expect(document.activeElement).toBe(document.querySelector("[data-view-tab=v3]")));
 });
 
+const WithToasts = ({ children }: { children: ReactNode }) => (
+  <WithQueries>
+    <UndoProvider>{children}</UndoProvider>
+  </WithQueries>
+);
+
 test("a failed save says that the save failed, then why, and leaves Save to try again", async () => {
-  const error = vi.spyOn(toast, "error");
   const given = handle({ dirty: true, saveAsNew: vi.fn(() => Promise.reject(new Error("offline"))) });
-  const { rerender } = render(<ViewTabs views={given} />, { wrapper: WithQueries });
+  const { rerender } = render(<ViewTabs views={given} />, { wrapper: WithToasts });
   const save = screen.getByRole("button", { name: copy.lists.views.saveAs });
   fireEvent.click(save);
 
-  await waitFor(() => expect(error).toHaveBeenCalledWith(`${copy.lists.views.saveError} ${copy.common.tryAgain}`));
+  expect(await screen.findByText(`${copy.lists.views.saveError} ${copy.common.tryAgain}`)).toBeTruthy();
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(save.hasAttribute("aria-disabled")).toBe(false);
 
   rerender(<ViewTabs views={handle({ dirty: true, current: "v2", save: vi.fn(() => Promise.reject(new ApiError("The server isn't answering.", 0))) })} />);
   fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveChanges }));
-  await waitFor(() => expect(error).toHaveBeenLastCalledWith(`${copy.lists.views.saveNamedError("Berlin")} The server isn't answering.`));
+  expect(await screen.findByText(`${copy.lists.views.saveNamedError("Berlin")} The server isn't answering.`)).toBeTruthy();
 });
 
 test("deleting the current view from its menu leaves focus on All", async () => {

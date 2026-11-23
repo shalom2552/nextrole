@@ -233,6 +233,28 @@ test("a toast keeps the user's text apart, so a phone can cut a long name and ke
   expect(label.closest("[data-sonner-toast]")?.querySelector("[data-slot=toast-name]")?.textContent).toBe("A very long name indeed");
 });
 
+test("a toast whose text wraps is only as wide as its longest line, so it sits centered", async () => {
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>{null}</UndoProvider>
+    </QueryClientProvider>,
+  );
+  const lines = [new DOMRect(40, 0, 200, 20), new DOMRect(40, 20, 120, 20)];
+  vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+    return (this.closest("[data-title]") && this.tagName === "SPAN" ? lines : []) as unknown as DOMRectList;
+  });
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => new DOMRect(30, 0, 320, 40));
+
+  act(() => showErrorToast(new ApiError("Unknown display setting “cardFields”.", 400), copy.lists.views.saveNamedError("Pipeline")));
+
+  const toastTitle = await vi.waitFor(() => {
+    const found = document.querySelector<HTMLElement>("[data-sonner-toast] [data-title]");
+    if (!found) throw new Error("no toast");
+    return found;
+  });
+  expect(toastTitle.style.width).toBe("210px");
+});
+
 test("Ctrl+Z in a text box is left to the browser's own undo, and on any other control undoes the last change", async () => {
   const sent = vi.fn(async (_url: string) => Response.json({ undone: { id: "change-1", label: "Renamed “Before” to “After”" } }));
   vi.stubGlobal("fetch", sent);
@@ -256,19 +278,21 @@ test("Ctrl+Z in a text box is left to the browser's own undo, and on any other c
   expect(sent.mock.calls.map(([url]) => url)).toEqual(["/api/changes/undo-latest"]);
 });
 
-test("a failed write's toast says what failed, then why: the api's reason, check the connection, or Try again", () => {
-  const shown = vi.spyOn(toast, "error");
+test.each([
+  ["the api's reason", new ApiError(copy.server.links.noLinkError, 404), copy.server.links.noLinkError],
+  ["check the connection", new ApiError(copy.common.unreachableError, 0), copy.common.checkConnection],
+  ["Try again", new TypeError("x is undefined"), copy.common.tryAgain],
+])("a failed write's toast says what failed, then why: %s", async (_name, error, why) => {
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>{null}</UndoProvider>
+    </QueryClientProvider>,
+  );
   const failed = copy.records.links.removeError("Acme");
 
-  showErrorToast(new ApiError(copy.server.links.noLinkError, 404), failed);
-  showErrorToast(new ApiError(copy.common.unreachableError, 0), failed);
-  showErrorToast(new TypeError("x is undefined"), failed);
+  act(() => showErrorToast(error, failed));
 
-  expect(shown.mock.calls.map(([message]) => message)).toEqual([
-    `${failed} ${copy.server.links.noLinkError}`,
-    `${failed} ${copy.common.checkConnection}`,
-    `${failed} ${copy.common.tryAgain}`,
-  ]);
+  expect(await screen.findByText(`${failed} ${why}`)).toBeTruthy();
 });
 
 test.each([
@@ -276,7 +300,6 @@ test.each([
   ["an undo that got no answer says it couldn't undo, then why", 503, copy.server.busyError, `${copy.app.undo.error} ${copy.server.busyError}`],
   ["a redo that got no answer says it couldn't redo, then why", 503, copy.server.busyError, `${copy.app.undo.redoError} ${copy.server.busyError}`, true],
 ])("%s", async (_name, status, message, toastText, shiftKey = false) => {
-  const shown = vi.spyOn(toast, "error");
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => Response.json({ message }, { status })),
@@ -289,5 +312,5 @@ test.each([
 
   fireEvent.keyDown(window, { key: "z", ctrlKey: true, shiftKey });
 
-  await vi.waitFor(() => expect(shown).toHaveBeenCalledWith(toastText));
+  expect(await screen.findByText(toastText)).toBeTruthy();
 });

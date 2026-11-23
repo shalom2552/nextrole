@@ -140,6 +140,7 @@ export const lists = {
     hide: "Hide",
     editList: (title: string) => `Edit ${title}`,
     choiceChanged: (what: string, name: string, to: string) => `${what} of ${quote(name)} changed to ${to}`,
+    choiceError: (name: string) => `Couldn’t change ${quote(name)}.`,
   },
 
   kanban: {

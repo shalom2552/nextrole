@@ -1,7 +1,6 @@
 import { copy, type EntityRecord, groupKeyOf, type Option, type OptionListDefinition, type SelectSetting } from "@nextrole/shared";
 import { ArrowLeftIcon, ArrowRightIcon, EyeOffIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { type FocusEvent, type KeyboardEvent, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { errorMessage } from "../api/client";
 import { type Action, type MenuEntry, MoreMenu } from "../components/Actions";
 import { InlineField } from "../components/InlineField";
 import { Kanban, type KanbanColumn, type KanbanProps } from "../components/Kanban";
@@ -11,7 +10,7 @@ import { DraftDeleteDialog } from "../option-lists/DeleteOptionDialog";
 import { editListAction } from "../option-lists/edit-list-action";
 import { ColorDot } from "../option-lists/OptionBadge";
 import { type OptionListDraft, type OptionRow, useOptionListDraft } from "../option-lists/use-option-list-draft";
-import { showMessageToast, showToast } from "../undo/undo";
+import { showErrorToast, showMessageToast, showToast } from "../undo/undo";
 
 type Column = KanbanColumn<EntityRecord>;
 
@@ -143,8 +142,9 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
     const side = step < 0 ? shown.slice(0, Math.max(at, 0)).reverse() : shown.slice(at + 1);
     return side.find((one) => options.has(one));
   };
+  const nameOf = (key: string) => rows.find((row) => row.id === key)?.name ?? key;
   const move = (key: string, over: string | undefined) => {
-    if (over !== undefined) draft.moveTo(key, over).catch((failure: unknown) => showMessageToast(errorMessage(failure)));
+    if (over !== undefined) draft.moveTo(key, over).catch((failure: unknown) => showErrorToast(failure, copy.lists.kanban.moveError(nameOf(key))));
   };
   const keepFocus = (key: string) => () => focus.focusOn(key);
   const moveColumn = (key: string | null, over: string | null) => {
@@ -154,7 +154,7 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
     const chosen = extra.options.find((one) => one.value === value)?.label ?? value;
     draft.update(row.id, { extras: { ...row.extras, [extraKey]: value } }).then(
       (refused) => (refused ? showMessageToast(refused) : showToast(copy.lists.board.choiceChanged(extra.label, row.name, chosen))),
-      (failure: unknown) => showMessageToast(errorMessage(failure)),
+      (failure: unknown) => showErrorToast(failure, copy.lists.board.choiceError(row.name)),
     );
   };
   const confirmDelete = (key: string, replacement: string | undefined) => {

@@ -32,6 +32,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and the reason beh
 - A fixed bar inside a page pins to the page's container, not the window. The phone New page portals its Save bar to `body` (`FormBar`).
 - An inline-flex box whose child is clipped takes its bottom edge as its baseline and sits a pixel low beside text: `align-top` (`ColorOption`).
 - A button's line box is only as tall as its text, so a `truncate` span at the default line height clips descenders (`FilterChips.tsx`).
+- A `max-content` box whose text wraps stays as wide as its `max-width`, not its longest line, so a two-line toast sat off center with a gap on the right. `fitToLines` (`undo.tsx`) narrows the toast title to its widest line.
 - On touch the tab bar hides while a text field has focus. On the phone New page it stays hidden: coming back as a tap on Save takes focus, it would jump up under the finger.
 
 ## Browsers

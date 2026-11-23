@@ -258,6 +258,8 @@ test("when the views fail to load, the list still shows and searches, and the ta
   await waitFor(() => expect(titles()).toEqual(["Gamma Labs"]));
 });
 
+const spoken = { ignore: "[aria-hidden=true], script, style" };
+
 test("a failed save or delete says why once", async () => {
   const mine = viewOf(1, "Mine");
   serveViews([mine]);
@@ -268,14 +270,14 @@ test("a failed save or delete says why once", async () => {
   await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
 
   fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveChanges }));
-  await screen.findByText(/Refused PATCH\./);
+  await screen.findByText(/Refused PATCH\./, spoken);
   await pause();
-  expect(screen.getAllByText(/Refused PATCH/)).toHaveLength(1);
+  expect(screen.getAllByText(/Refused PATCH/, spoken)).toHaveLength(1);
   expect(params()).toEqual({ view: mine.id, q: "beta" });
 
   fireEvent.click(within(await openMenu("Mine")).getByRole("button", { name: copy.lists.views.delete }));
-  await screen.findByText(/Refused DELETE\./);
+  await screen.findByText(/Refused DELETE\./, spoken);
   await pause();
-  expect(screen.getAllByText(/Refused DELETE\./)).toHaveLength(1);
+  expect(screen.getAllByText(/Refused DELETE\./, spoken)).toHaveLength(1);
   expect(selected()).toBe("Mine");
 });

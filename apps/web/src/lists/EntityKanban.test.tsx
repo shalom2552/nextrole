@@ -189,7 +189,6 @@ test("a keyboard move shows the card in its new column before the answer comes, 
 });
 
 test("a move that fails puts the card back and says what failed", async () => {
-  const error = vi.spyOn(toast, "error");
   const served = globalThis.fetch;
   const refusal = copy.server.records.noRecordError(copy.terms.application);
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
@@ -199,7 +198,7 @@ test("a move that fails puts the card back and says what failed", async () => {
 
   await dragByKeys(within(column("Applied")).getByRole("link"), ["Space", "ArrowRight", "Space"]);
 
-  await waitFor(() => expect(error).toHaveBeenCalledWith(`${copy.lists.kanban.moveError(acmeName)} ${refusal}`));
+  expect(await screen.findByText(`${copy.lists.kanban.moveError(acmeName)} ${refusal}`)).toBeTruthy();
   await waitFor(() => expect(cardsIn("Applied")).toEqual(["AcmeBackend Engineer"]));
   expect(cardsIn("Wishlist")).toEqual(["BootcampData Engineer"]);
 });
@@ -529,14 +528,13 @@ test("a name another Stage has shows its error at the field and keeps the text; 
 test("Category changes the Stage's category; one that would leave no open Stage is refused with a toast", async () => {
   const lost = { category: "lost" };
   setup(undefined, undefined, undefined, { stages: stages.map((one) => (one.id === applied.id || one.id === saved.id ? one : { ...one, extras: lost })) });
-  const error = vi.spyOn(toast, "error");
   await openBoard();
 
   fireEvent.click(within(await openColumnMenu("Saved")).getByRole("menuitemradio", { name: copy.optionLists.fixed.stageCategories.won }));
   await waitFor(() => expect(optionApi.saves.at(-1)?.body.options.find((option) => option.id === saved.id)?.extras).toEqual({ category: "won" }));
 
   fireEvent.click(within(await openColumnMenu("Applied")).getByRole("menuitemradio", { name: copy.optionLists.fixed.stageCategories.lost }));
-  await waitFor(() => expect(error).toHaveBeenCalledWith(copy.optionLists.stages.rule));
+  expect(await screen.findByText(copy.optionLists.stages.rule)).toBeTruthy();
   expect(optionApi.saves).toHaveLength(1);
 });
 
@@ -653,4 +651,23 @@ test("a Category chosen from the column menu says so in a toast, since the board
   expect(
     await screen.findByText(copy.lists.board.choiceChanged(copy.optionLists.stages.categoryLabel, "Saved", copy.optionLists.fixed.stageCategories.won)),
   ).toBeDefined();
+});
+
+test.each([
+  ["a Move Right", (name: string) => chooseInColumn(name, copy.lists.board.moveRight), copy.lists.kanban.moveError],
+  [
+    "a Category",
+    async (name: string) => fireEvent.click(within(await openColumnMenu(name)).getByRole("menuitemradio", { name: copy.optionLists.fixed.stageCategories.won })),
+    copy.lists.board.choiceError,
+  ],
+])("%s that fails to save says what failed, then why", async (_name, act, failed) => {
+  const served = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    init?.method === "PUT" ? Response.json({ message: copy.server.busyError }, { status: 503 }) : served(url, init),
+  );
+  await openBoard();
+
+  await act("Applied");
+
+  expect(await screen.findByText(`${failed("Applied")} ${copy.server.busyError}`)).toBeTruthy();
 });
