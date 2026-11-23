@@ -27,7 +27,7 @@ export function IntegerControl({ id, name, definition, value, invalid, described
           onChange(parse(event.target.value));
         }}
       />
-      {definition.unit && <span className="text-field-label text-faint">{plural(value, definition.unit)}</span>}
+      {definition.unit && <span className="w-input-unit text-field-label text-faint">{plural(value, definition.unit)}</span>}
     </div>
   );
 }

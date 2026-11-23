@@ -1,7 +1,8 @@
 import { type EntityRecord, type EntityType, type FieldDefinition, isRequiredField, parseEntityValues } from "@nextrole/shared";
 import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
-import { recordCopyPrefix, useUpdateEntity } from "./api";
+import { useQueryClient } from "@tanstack/react-query";
+import { recordCopyPrefix, recordKey, useUpdateEntity } from "./api";
 import { sameFieldValue, webKindPart } from "./fields/kinds";
 
 export type SaveField = (field: FieldDefinition, value: unknown) => Promise<string | null>;
@@ -13,10 +14,12 @@ export function checkEntityField(type: EntityType, field: FieldDefinition, value
 
 export function useSaveEntityField(type: EntityType, id: string): SaveField {
   const update = useUpdateEntity(type);
+  const queryClient = useQueryClient();
   return async (field, value) => {
     const refusal = checkEntityField(type, field, value);
     if (refusal) return refusal;
-    await update.mutateAsync({ id, values: { [field.key]: value } });
+    const before = queryClient.getQueryData<EntityRecord>(recordKey(type, id))?.values[field.key];
+    await update.mutateAsync({ id, values: { [field.key]: value }, undoable: webKindPart(field).loses?.(before, value) === true });
     return null;
   };
 }

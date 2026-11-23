@@ -19,10 +19,10 @@ type Moved = { undone: ChangeSummary } | { redone: ChangeSummary };
 const undoToastDuration = 6500;
 const toastDuration = 2800;
 
-export function showToast(label: string, { lost = false, ...data }: ExternalToast & { lost?: boolean } = {}) {
+export function showToast(label: string, { lost = false, note, ...data }: ExternalToast & { lost?: boolean; note?: string } = {}) {
   toast.dismiss();
   placeOnMainPanel();
-  const title = <ToastLabel label={label} />;
+  const title = note ? <ToastLines label={label} note={note} /> : <ToastLabel label={label} />;
   if (lost) toast.message(title, data);
   else toast.success(title, data);
 }
@@ -35,9 +35,22 @@ function fitToLines(text: HTMLElement | null) {
   box.style.width = `${Math.ceil(Math.max(...lines.map((line) => line.right)) - box.getBoundingClientRect().left)}px`;
 }
 
-function ToastLabel({ label }: { label: string }) {
+function ToastLines({ label, note }: { label: string; note: string }) {
+  return (
+    <>
+      <span className="block truncate">
+        <ToastLabel label={label} fit={false} />
+      </span>
+      <span className="block">{note}</span>
+    </>
+  );
+}
+
+function ToastLabel({ label, fit = true }: { label: string; fit?: boolean }) {
   const text = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => fitToLines(text.current), []);
+  useLayoutEffect(() => {
+    if (fit) fitToLines(text.current);
+  }, [fit]);
   if (!label.includes("“")) return <span ref={text}>{label}</span>;
   const parts = label.split(/(“[^”]*”)/);
   return (
@@ -148,8 +161,16 @@ function ToastButton({ label, onPress }: { label: string; onPress: () => void })
   );
 }
 
+function ToastButtons({ children }: { children: ReactNode }) {
+  return (
+    <span data-slot="toast-buttons" className="ms-auto flex shrink-0">
+      {children}
+    </span>
+  );
+}
+
 export interface ToastOffer {
-  label: string;
+  note: string;
   action: string;
   onAction: () => Promise<unknown>;
 }
@@ -188,7 +209,7 @@ export function useUndoableMutation<Data, Variables>({
       await (keys === "all" ? queryClient.cancelQueries() : Promise.all(keys.map((queryKey) => queryClient.cancelQueries({ queryKey }))));
       cache(queryClient, data, variables);
       const offer = offers?.(answer);
-      const named = offer ? offer.label : toastLabel?.(variables, data);
+      const named = toastLabel?.(variables, data);
       const pressed = document.activeElement;
       if (change && named !== null) {
         const offersUndo = offer !== undefined || (typeof undoable === "function" ? undoable(variables) : undoable);
@@ -197,8 +218,13 @@ export function useUndoableMutation<Data, Variables>({
           offersUndo
             ? {
                 lost: true,
-                cancel: offer && <ToastButton label={offer.action} onPress={() => void offer.onAction().then(() => refocusIfLost(pressed))} />,
-                action: <ToastButton label={copy.app.undo.button} onPress={() => undo.mutate({ kind: "change", id: change.id, refocus: pressed })} />,
+                note: offer?.note,
+                action: (
+                  <ToastButtons>
+                    {offer && <ToastButton label={offer.action} onPress={() => void offer.onAction().then(() => refocusIfLost(pressed))} />}
+                    <ToastButton label={copy.app.undo.button} onPress={() => undo.mutate({ kind: "change", id: change.id, refocus: pressed })} />
+                  </ToastButtons>
+                ),
                 duration: undoToastDuration,
               }
             : undefined,

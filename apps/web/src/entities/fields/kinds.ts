@@ -1,4 +1,4 @@
-import { copy, type DeclaredFieldKind, type FieldDefinition, parseFieldValue } from "@nextrole/shared";
+import { copy, type DeclaredFieldKind, type FieldDefinition, parseFieldValue, readFollowUp } from "@nextrole/shared";
 import type { InlineSaveOn } from "../../components/InlineField";
 import {
   CheckboxControl,
@@ -26,6 +26,13 @@ interface WebKindPart<K extends DeclaredFieldKind> {
   placeholder?: string;
   wide: boolean;
   equals: (a: unknown, b: unknown) => boolean;
+  loses?: (before: unknown, after: unknown) => boolean;
+}
+
+function losesTimeOrNote(before: unknown, after: unknown): boolean {
+  const was = readFollowUp(before);
+  const now = readFollowUp(after);
+  return was !== null && ((was.timed && !now?.timed) || (was.note !== null && !now?.note));
 }
 
 const noChoice = copy.common.none;
@@ -44,7 +51,7 @@ const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   multiOption: { Control: MultiOptionControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
   relation: { Control: RelationControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
   salary: { Control: SalaryControl, saveOn: "commit", placeholder: copy.records.fields.amountPlaceholder, wide: false, equals: sameJson },
-  followUp: { Control: FollowUpControl, saveOn: "commit", wide: false, equals: sameJson },
+  followUp: { Control: FollowUpControl, saveOn: "commit", wide: false, equals: sameJson, loses: losesTimeOrNote },
   fixedOption: { Control: FixedOptionControl, saveOn: "change", wide: false, equals: Object.is },
 };
 

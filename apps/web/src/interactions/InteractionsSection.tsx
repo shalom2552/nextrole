@@ -21,7 +21,8 @@ import { Loaded } from "../components/LoadError";
 import { RecordProperty, RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
 import { recordKey } from "../entities/api";
-import { EntityInlineField, useSaveEntityField } from "../entities/EntityInlineField";
+import { EntityInlineField, type SaveField, useSaveEntityField } from "../entities/EntityInlineField";
+import { followUpText } from "../entities/fields/cells";
 import { formatInstant } from "../entities/fields/day";
 import { newLabel, newPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
@@ -187,10 +188,69 @@ const TimelineRow = memo(function TimelineRow({ record, pageId, options, phone, 
 function FollowUpLine({ of, record, field }: { of: EntityType; record: EntityRecord; field: FieldDefinition }) {
   const id = useId();
   const save = useSaveEntityField(of, record.id);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const saving = useRef(0);
+  const value = record.values[field.key];
+  const shown = followUpText(value);
+
+  useEffect(() => {
+    if (open) document.getElementById(id)?.focus();
+  }, [open, id]);
+
+  const closeIfLeft = () => {
+    const element = box.current;
+    if (element && saving.current === 0 && !element.contains(document.activeElement) && !element.querySelector("[aria-invalid]")) setOpen(false);
+  };
+  const saveThenClose: SaveField = async (saved, next) => {
+    saving.current += 1;
+    let refusal: string | null;
+    try {
+      refusal = await save(saved, next);
+    } finally {
+      saving.current -= 1;
+    }
+    if (refusal === null) closeIfLeft();
+    return refusal;
+  };
+
+  if (!open && shown === null) {
+    return (
+      <div className="border-b px-card py-card-hint">
+        <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+          <PlusIcon data-icon="inline-start" />
+          {copy.records.followUps.add}
+        </Button>
+      </div>
+    );
+  }
   return (
-    <div data-slot="record-properties" className="border-b px-card py-card-hint">
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only hears focus leaving the control inside.
+    <div
+      ref={box}
+      data-slot="record-properties"
+      className="border-b px-card py-card-hint"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) closeIfLeft();
+      }}
+    >
       <RecordProperty label={field.label} htmlFor={id}>
-        <EntityInlineField type={of} id={id} field={field} value={record.values[field.key]} onSave={save} />
+        {open ? (
+          <EntityInlineField type={of} id={id} field={field} value={value} onSave={saveThenClose} />
+        ) : (
+          <button
+            id={id}
+            type="button"
+            data-slot="follow-up-summary"
+            aria-describedby={`${id}-shown`}
+            className="-mx-input-x flex min-h-property min-w-0 items-center rounded-item px-input-x text-left text-body transition-colors hover:bg-muted"
+            onClick={() => setOpen(true)}
+          >
+            <span id={`${id}-shown`} className="truncate">
+              {shown}
+            </span>
+          </button>
+        )}
       </RecordProperty>
     </div>
   );

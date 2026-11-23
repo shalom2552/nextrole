@@ -77,7 +77,10 @@ const toastSays = (text: string) => screen.findByText(text);
 const toastButton = (name: string) => screen.getByRole("button", { name });
 const noToastButton = (name: string) => screen.queryByRole("button", { name });
 const stored = (slug: "contacts" | "applications") => api.records[slug]?.[0]?.values.followUp;
-const lineDay = (card: HTMLElement) => within(card).getByLabelText(label) as HTMLInputElement;
+const lineDay = (card: HTMLElement) => within(card).getByLabelText(label, { selector: "input" }) as HTMLInputElement;
+const summary = (card: HTMLElement) => within(card).findByRole("button", { name: label });
+const addButton = (card: HTMLElement) => within(card).findByRole("button", { name: words.add });
+const leave = (card: HTMLElement) => act(() => within(card).getByRole("button", { name: quick.met }).focus());
 
 test("a log with no Follow-Up to clear toasts what it logged with Undo alone", async () => {
   setup();
@@ -87,45 +90,45 @@ test("a log with no Follow-Up to clear toasts what it logged with Undo alone", a
 
   await toastSays(quick.logged(quick.name("message", "outgoing", ["Lena Hartmann"])));
   expect(toastButton(copy.app.undo.button)).toBeDefined();
-  expect(noToastButton(words.keep)).toBeNull();
+  expect(noToastButton(words.keep(1))).toBeNull();
 });
 
-test("a log that clears the Follow-Up says so, and Keep puts it back as it was", async () => {
+test("a log that clears the Follow-Up says what it logged, then that the Follow-Up was cleared, and Keep puts it back as it was", async () => {
   setup({ contact: due });
   const card = await openCard();
-  await waitFor(() => expect(lineDay(card).value).toBe(dayText(due.at)));
+  expect((await summary(card)).textContent).toContain(due.note);
 
   fireEvent.click(within(card).getByRole("button", { name: quick.theyReplied }));
 
+  await toastSays(quick.logged(quick.name("message", "incoming", ["Lena Hartmann"])));
   await toastSays(words.cleared(1));
   expect(stored("contacts")).toBeNull();
-  await waitFor(() => expect(lineDay(card).value).toBe(""));
+  await addButton(card);
   expect(toastButton(copy.app.undo.button)).toBeDefined();
 
-  fireEvent.click(toastButton(words.keep));
+  fireEvent.click(toastButton(words.keep(1)));
 
   await screen.findByText(words.kept(1));
   expect(api.writes.at(-1)).toEqual({ method: "PATCH", url: `/api/entities/contacts/${lena.id}`, body: { followUp: due } });
   expect(stored("contacts")).toEqual(due);
-  await waitFor(() => expect(lineDay(card).value).toBe(dayText(due.at)));
+  expect((await summary(card)).textContent).toContain(due.note);
   expect(api.records.interactions).toHaveLength(2);
 });
 
 test("Keep leaves alone a Follow-Up set again since the log", async () => {
   setup({ contact: due });
   const card = await openCard();
-  await waitFor(() => expect(lineDay(card).value).toBe(dayText(due.at)));
+  await summary(card);
   fireEvent.click(within(card).getByRole("button", { name: quick.theyReplied }));
   await toastSays(words.cleared(1));
-  await waitFor(() => expect(lineDay(card).value).toBe(""));
 
   const moved = new Date(new Date(Date.now() + 5 * day).setHours(0, 0, 0, 0)).toISOString();
-  act(() => lineDay(card).focus());
+  fireEvent.click(await addButton(card));
   fireEvent.change(lineDay(card), { target: { value: dayText(moved) } });
-  act(() => within(card).getByRole("button", { name: quick.met }).focus());
+  leave(card);
   await waitFor(() => expect(stored("contacts")).toEqual({ at: moved, timed: false, note: null }));
 
-  fireEvent.click(toastButton(words.keep));
+  fireEvent.click(toastButton(words.keep(1)));
 
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
   expect(stored("contacts")).toEqual({ at: moved, timed: false, note: null });
@@ -135,14 +138,15 @@ test("Keep leaves alone a Follow-Up set again since the log", async () => {
 test("Undo on a log that cleared the Follow-Up takes back the log and shows the Follow-Up again", async () => {
   setup({ contact: due });
   const card = await openCard();
-  await waitFor(() => expect(lineDay(card).value).toBe(dayText(due.at)));
+  await summary(card);
 
   fireEvent.click(within(card).getByRole("button", { name: quick.hadCall }));
   await toastSays(words.cleared(1));
+  await addButton(card);
   fireEvent.click(toastButton(copy.app.undo.button));
 
   await waitFor(() => expect(undone).toEqual([`/api/changes/${logs[0]?.change}/undo`]));
-  await waitFor(() => expect(lineDay(card).value).toBe(dayText(due.at)));
+  expect((await summary(card)).textContent).toContain(due.note);
   expect(api.records.interactions).toHaveLength(1);
   expect(api.writes.filter(({ method }) => method === "PATCH")).toEqual([]);
 });
@@ -158,7 +162,7 @@ test("an Interaction saved from the full form with a Contact and an Application 
   await toastSays(words.cleared(2));
   expect(stored("contacts")).toBeNull();
   expect(stored("applications")).toBeNull();
-  fireEvent.click(toastButton(words.keep));
+  fireEvent.click(toastButton(words.keep(2)));
 
   await screen.findByText(words.kept(2));
   expect(stored("contacts")).toEqual(due);
@@ -184,24 +188,62 @@ test("a planned Interaction clears nothing and toasts as any new record does", a
   fireEvent.click(save);
 
   await toastSays(copy.changes.added(copy.terms.interaction, quick.name("message", "outgoing", ["Lena Hartmann"])));
-  expect(noToastButton(words.keep)).toBeNull();
+  expect(noToastButton(words.keep(1))).toBeNull();
   expect(stored("contacts")).toEqual(due);
 });
 
-test("the card's Follow-Up line shows the record's Follow-Up, saves a new day, and clears it", async () => {
+test("with no Follow-Up the card shows only Add Follow-Up, which opens the control with the day focused and closes when left empty", async () => {
+  setup();
+  const card = await openCard(`/applications/${application.id}`);
+
+  fireEvent.click(await addButton(card));
+
+  expect(document.activeElement).toBe(lineDay(card));
+  expect(lineDay(card).value).toBe("");
+  leave(card);
+  await addButton(card);
+  expect(within(card).queryByLabelText(label)).toBeNull();
+});
+
+test("the card's Follow-Up shows as one line that opens the same control in place, saves a new day, and closes once focus leaves", async () => {
   setup({ onApplication: later });
   const card = await openCard(`/applications/${application.id}`);
-  await waitFor(() => expect(lineDay(card).value).toBe(dayText(later.at)));
+  expect(within(card).queryByLabelText(label, { selector: "input" })).toBeNull();
 
+  fireEvent.click(await summary(card));
+
+  expect(document.activeElement).toBe(lineDay(card));
+  expect(lineDay(card).value).toBe(dayText(later.at));
   const moved = new Date(Date.parse(later.at) + 2 * day).toISOString();
-  act(() => lineDay(card).focus());
   fireEvent.change(lineDay(card), { target: { value: dayText(moved) } });
-  act(() => within(card).getByRole("button", { name: quick.met }).focus());
+  leave(card);
   await waitFor(() => expect(stored("applications")).toEqual({ at: moved, timed: false, note: null }));
+  await summary(card);
+  expect(within(card).queryByLabelText(label, { selector: "input" })).toBeNull();
+});
+
+test("Clear on a Follow-Up with a note offers Undo", async () => {
+  setup({ contact: due });
+  const card = await openCard();
+  fireEvent.click(await summary(card));
 
   fireEvent.click(within(card).getByRole("button", { name: copy.records.fields.clear(label) }));
-  await waitFor(() => expect(stored("applications")).toBeNull());
+
+  await waitFor(() => expect(stored("contacts")).toBeNull());
+  expect(await screen.findByRole("button", { name: copy.app.undo.button })).toBeDefined();
   expect(lineDay(card).value).toBe("");
+});
+
+test("Clear on a Follow-Up that is a day alone offers no Undo", async () => {
+  setup({ onApplication: later });
+  const card = await openCard(`/applications/${application.id}`);
+  fireEvent.click(await summary(card));
+
+  fireEvent.click(within(card).getByRole("button", { name: copy.records.fields.clear(label) }));
+
+  await waitFor(() => expect(stored("applications")).toBeNull());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(noToastButton(copy.app.undo.button)).toBeNull();
 });
 
 test("an Organization's card has no Follow-Up line", async () => {
@@ -210,6 +252,7 @@ test("an Organization's card has no Follow-Up line", async () => {
   await within(card).findByRole("button", { name: quick.met });
 
   expect(within(card).queryByLabelText(label)).toBeNull();
+  expect(within(card).queryByRole("button", { name: words.add })).toBeNull();
 });
 
 test("on a phone the icon-only log buttons keep their names, and the toast's Keep and Undo are named", async () => {
@@ -225,7 +268,7 @@ test("on a phone the icon-only log buttons keep their names, and the toast's Kee
 
     fireEvent.click(within(card).getByRole("button", { name: quick.sentMessage }));
     await toastSays(words.cleared(1));
-    expect(toastButton(words.keep)).toBeDefined();
+    expect(toastButton(words.keep(1))).toBeDefined();
     expect(toastButton(copy.app.undo.button)).toBeDefined();
   } finally {
     window.innerWidth = desktopWidth;

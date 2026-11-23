@@ -118,8 +118,8 @@ export function useKeepFollowUps() {
       cleared.length === 0
         ? undefined
         : {
-            label: copy.records.followUps.cleared(cleared.length),
-            action: copy.records.followUps.keep,
+            note: copy.records.followUps.cleared(cleared.length),
+            action: copy.records.followUps.keep(cleared.length),
             onAction: async () => {
               const keeping = cleared.filter((each) => !followUpNow(queryClient, each));
               if (keeping.length === 0) return;
@@ -156,9 +156,10 @@ export function useDuplicateEntity(type: EntityType, name: string) {
 
 export function useUpdateEntity(type: EntityType) {
   return useUndoableMutation({
-    mutationFn: ({ id, values }: { id: string; values: EntityValues }) =>
+    mutationFn: ({ id, values }: { id: string; values: EntityValues; undoable?: boolean }) =>
       apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "PATCH", body: values }),
-    toastLabel: () => null,
+    undoable: ({ undoable = false }) => undoable,
+    toastLabel: ({ undoable }) => (undoable ? undefined : null),
     cache: (queryClient, record, { values }) => cacheRecord(queryClient, type, record, values),
     refetch: updateWrites(type),
   });

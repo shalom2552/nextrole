@@ -247,7 +247,7 @@ export function DateControl({ id, name, field, value, invalid, describedBy, requ
         />
       )}
       {shown !== "" && !required && (
-        <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.common.clear} icon={XIcon} data-hit-area="none" className="absolute right-0" onClick={clear} />
+        <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.common.clear} icon={XIcon} className="absolute right-0" onClick={clear} />
       )}
     </div>
   );
@@ -316,7 +316,7 @@ export function FollowUpControl({ id, name, field, value, invalid, describedBy, 
               onChange={(event) => onChange(onTime(fromText(event.target.value)))}
             />
             {time !== null && (
-              <IconButton label={copy.records.fields.clear(timeLabel)} tooltip={copy.common.clear} icon={XIcon} data-hit-area="none" className="absolute right-0" onClick={clearTime} />
+              <IconButton label={copy.records.fields.clear(timeLabel)} tooltip={copy.common.clear} icon={XIcon} className="absolute right-0" onClick={clearTime} />
             )}
           </div>
           <LineInput

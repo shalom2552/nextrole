@@ -308,6 +308,7 @@
     --spacing-choice-chevron: 0.75rem;
     --spacing-input-number: 9rem;
     --spacing-input-digits-min: 2.5rem;
+    --spacing-input-unit: 4rem;
     --spacing-input-date: 12rem;
     --spacing-input-datetime: 14.75em;
     --spacing-input-choice: 12rem;
@@ -556,6 +557,12 @@
     width: max-content;
     max-width: calc(var(--toast-room, 100vw) - 2 * var(--spacing-edge));
     translate: -50% 0;
+}
+[data-sonner-toast]:has([data-slot="toast-buttons"] > :nth-child(2)) {
+    flex-wrap: wrap;
+    & [data-content] {
+        flex: 1 1 auto;
+    }
 }
 [data-slot="bulk-bar"] {
     left: var(--toast-center, 50%);

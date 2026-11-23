@@ -99,7 +99,8 @@ export const records = {
   followUps: {
     cleared: (n: number) => `${followUpCount(n)} cleared`,
     kept: (n: number) => `${followUpCount(n)} kept`,
-    keep: "Keep",
+    keep: (n: number) => `Keep ${plural(n, terms.followUp.title)}`,
+    add: `Add ${terms.followUp.title.one}`,
     keepError: (n: number) => `Couldn’t keep the ${plural(n, terms.followUp.sentence)}.`,
   },
   applied: {

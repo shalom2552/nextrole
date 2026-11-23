@@ -200,6 +200,7 @@ export const spacingTokens = [
   "choice-chevron",
   "input-number",
   "input-digits-min",
+  "input-unit",
   "input-date",
   "input-datetime",
   "input-choice",
