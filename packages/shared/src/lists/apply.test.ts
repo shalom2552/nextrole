@@ -272,3 +272,10 @@ test("a salary filter compares the yearly value", () => {
   expect(over(50000)).toEqual(["Monthly 10k", "Yearly 100k"]);
   expect(jobNames(records, { filters: [{ field: "salary", type: "number", op: "eq", value: 120000 }] })).toEqual(["Monthly 10k"]);
 });
+
+test("a list filters by when a record was last updated, read on the local day", () => {
+  const touched = (name: string, updatedAt: string): EntityRecord => ({ ...record(name), updatedAt });
+  const records = [touched("Fresh", "2024-01-31T09:00:00.000Z"), touched("Stale", "2024-01-02T09:00:00.000Z"), record("Never")];
+  expect(names(records, { filters: [{ field: "updatedAt", type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }] })).toEqual(["Fresh"]);
+  expect(names(records, { filters: [{ field: "updatedAt", type: "date", op: "before", date: { days: -14 } }] })).toEqual(["Stale"]);
+});

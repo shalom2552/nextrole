@@ -48,3 +48,17 @@ test("coming back to the app after a midnight it slept through updates at once",
   act(() => document.dispatchEvent(new Event("visibilitychange")));
   expect(result.current).toBe("2024-03-11");
 });
+
+test("once unmounted it leaves no timer or listener behind", () => {
+  const added = vi.spyOn(document, "addEventListener");
+  const removed = vi.spyOn(document, "removeEventListener");
+  const { unmount } = renderHook(() => useToday());
+  const listener = added.mock.calls.find(([name]) => name === "visibilitychange")?.[1];
+  expect(vi.getTimerCount()).toBe(1);
+
+  unmount();
+  expect(vi.getTimerCount()).toBe(0);
+  expect(removed).toHaveBeenCalledWith("visibilitychange", listener);
+  added.mockRestore();
+  removed.mockRestore();
+});

@@ -1,6 +1,6 @@
 import { copy, count as countOf, type EntityType, entityTypes, type Option, optionLists, titleFieldOf } from "@nextrole/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { testCustomField } from "../custom-fields/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
@@ -272,6 +272,20 @@ describe("Organizations list settings", () => {
     await waitFor(() => expect(titles()).toEqual(["Alpha Works"]));
     expect(chipTexts().map((text) => text?.split(":")[0])).toEqual(["Founded", "Met", "Rounds", "Remote", "Score"]);
     expect(screen.getByRole("button", { name: copy.lists.filter.active(copy.lists.filter.title, 5) })).toBeDefined();
+  });
+
+  test("a list filtered by days from today shows other rows once midnight passes, with no reload", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(new Date(2024, 0, 9, 23, 59, 30));
+    try {
+      await openTypeList(`filters=${json([{ field: founded.id, type: "date", op: "after", date: { days: 0 } }])}`);
+      await waitFor(() => expect(titles()).toEqual(["Alpha Works", "Beta Labs"]));
+
+      act(() => vi.advanceTimersByTime(60_000));
+      await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("a filter or group naming a deleted field or option is dropped as the list is read, with no error", async () => {

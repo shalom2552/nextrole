@@ -76,7 +76,8 @@ export const dayOf = (date: Date) => isoDay(date.getFullYear(), date.getMonth(),
 export function resolveFilterDay(day: FilterDay, today: string): string {
   if (typeof day === "string") return day;
   const [year, month, date] = today.split("-").map(Number) as [number, number, number];
-  const at = new Date(Date.UTC(year, month - 1, date + day.days));
+  const at = new Date(0);
+  at.setUTCFullYear(year, month - 1, date + day.days);
   return isoDay(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
 }
 

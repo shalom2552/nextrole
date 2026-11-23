@@ -96,7 +96,7 @@ describe.each(entityTypes)("$slug", (entityType) => {
   const records: EntityRecord[] = ([0, 1, 2] as const).map((n) => ({
     id: uuid(700 + n),
     createdAt: "",
-    updatedAt: "",
+    updatedAt: `2024-01-0${n + 1}T12:00:00.000Z`,
     values: Object.fromEntries(type.fields.map((field) => [field.key, n === 2 ? null : sampleOf(field, n)])),
     related: { [uuid(801)]: { id: uuid(801), title: "Dana", oneLine: "Dana" }, [uuid(802)]: { id: uuid(802), title: "Eli", oneLine: "Eli" } },
   }));

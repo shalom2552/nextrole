@@ -1,4 +1,4 @@
-import { copy, type CustomFieldDefinition, dayOf, type SalaryPeriod } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, dayOf, resolveFilterDay, type SalaryPeriod } from "@nextrole/shared";
 
 const names = copy.starter.fields;
 
@@ -6,7 +6,7 @@ const base = process.env.SEED_API_URL ?? "http://api:3000";
 
 const dayMs = 86_400_000;
 
-const daysFromNow = (days: number) => dayOf(new Date(Date.now() + days * dayMs));
+const daysFromNow = (days: number) => resolveFilterDay({ days }, dayOf(new Date()));
 
 type Json = Record<string, unknown>;
 
@@ -414,7 +414,7 @@ async function main() {
     ["contacts", "Close Network", { filters: [{ field: contactFields.rating.id, type: "number", op: "between", from: 4, to: 5 }], search: "" }],
     ["applications", "By Priority", { group: appFields.priority.id }],
     ["applications", "Board by Priority", { viewType: "kanban", group: appFields.priority.id }],
-    ["applications", "Deadlines This Year", { filters: [{ field: appFields.deadline.id, type: "date", op: "before", date: "2027-01-01" }], sort: { field: appFields.deadline.id, direction: "asc" } }],
+    ["applications", "Overdue", { filters: [{ field: appFields.deadline.id, type: "date", op: "before", date: { days: 0 } }], sort: { field: appFields.deadline.id, direction: "asc" } }],
     ["applications", "Deadline in 2 Weeks", { filters: [{ field: appFields.deadline.id, type: "date", op: "between", from: { days: 0 }, to: { days: 14 } }], sort: { field: appFields.deadline.id, direction: "asc" } }],
     ["applications", "Over 150K a Year", { filters: [{ field: appFields.salary.id, type: "number", op: "gt", value: 150000 }], sort: { field: appFields.salary.id, direction: "desc" } }],
     ["interactions", "Upcoming", { filters: [{ field: "occurredAt", type: "date", op: "after", date: { days: 0 } }], sort: { field: "occurredAt", direction: "asc" } }],

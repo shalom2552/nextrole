@@ -163,10 +163,14 @@ test("a filter day is a day as it is, or days from today counted on the calendar
   expect(resolveFilterDay({ days: -1 }, "2024-01-01")).toBe("2023-12-31");
   expect(resolveFilterDay({ days: 366 }, "2024-01-01")).toBe("2025-01-01");
   expect(resolveFilterDay({ days: -9999 }, "2024-02-01")).toBe("1996-09-16");
+  expect(resolveFilterDay({ days: 1 }, "0050-01-01")).toBe("0050-01-02");
+  expect(resolveFilterDay({ days: -1 }, "0100-01-01")).toBe("0099-12-31");
 });
 
-test.each(["America/New_York", "Pacific/Kiritimati", "Europe/London"])("days from today count whole days across a clock change in %s", (zone) => {
+test.each(["America/New_York", "Australia/Lord_Howe", "Europe/London"])("days from today count whole days across a clock change in %s", (zone) => {
   vi.stubEnv("TZ", zone);
+  expect(resolveFilterDay({ days: 1 }, "2024-04-06")).toBe("2024-04-07");
+  expect(resolveFilterDay({ days: 1 }, "2024-10-05")).toBe("2024-10-06");
   expect(resolveFilterDay({ days: 1 }, "2024-03-09")).toBe("2024-03-10");
   expect(resolveFilterDay({ days: 1 }, "2024-03-10")).toBe("2024-03-11");
   expect(resolveFilterDay({ days: -1 }, "2024-03-31")).toBe("2024-03-30");

@@ -75,11 +75,11 @@ test("Contacts sort by Last Contact, either way, those never contacted last", ()
   expect(sorted("asc")).toEqual(["Dee", "Ada", "Cy", "Ben"]);
 });
 
-test("every list can sort by when a record was last updated; it is no column, filter or group", () => {
+test("every list can sort and filter by when a record was last updated; it is no column or group", () => {
   const updated = fieldsOf([]).updatedAt;
   expect(updated?.label).toBe(copy.lists.state.updated);
   expect(updated?.field).toBeNull();
-  expect([updated?.column, updated?.filter, updated?.grouping, updated?.text]).toEqual([false, null, null, null]);
+  expect([updated?.column, updated?.filter, updated?.grouping, updated?.text]).toEqual([false, "date", null, null]);
   const record = (updatedAt: string) => ({ id: "r", createdAt: "", updatedAt, values: {} });
   const key = (updatedAt: string) => updated?.sortKey?.(record(updatedAt), { options: () => [] }) as number;
   expect(key("2026-11-17T10:00:00Z")).toBeGreaterThan(key("2026-11-16T10:00:00Z"));

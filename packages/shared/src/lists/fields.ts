@@ -32,7 +32,7 @@ const updated: ListField = {
   title: false,
   text: null,
   sortKey: (record) => Date.parse(record.updatedAt) || null,
-  filter: null,
+  filter: "date",
   filterValue: (record) => record.updatedAt,
   options: null,
   grouping: null,
