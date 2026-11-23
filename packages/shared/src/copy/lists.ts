@@ -130,6 +130,7 @@ export const lists = {
     cardFields: `Card ${field.title.many}`,
     cardFieldsReset: `Reset Card ${field.title.many}`,
     cardFieldsChanged: (n: number) => `${count(n, field.sentence)} on cards`,
+    cardJoin: " · ",
   },
 
   kanban: {

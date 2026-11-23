@@ -59,6 +59,7 @@ export interface KanbanProps<Row> {
   errorTitle: string;
   empty?: ReactNode;
   allHidden?: ReactNode;
+  cardShape?: string;
 }
 
 type BoardProps<Row> = Omit<KanbanProps<Row>, "columns" | "errorTitle" | "empty" | "allHidden"> & { columns: readonly KanbanColumn<Row>[] };
@@ -220,7 +221,7 @@ function useStillColumn(board: RefObject<HTMLElement | null>, spacer: RefObject<
   return hold;
 }
 
-function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove }: BoardProps<Row>) {
+function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, cardShape = "" }: BoardProps<Row>) {
   const board = useRef<HTMLDivElement>(null);
   const spacer = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(board);
@@ -236,7 +237,8 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove }: Boa
     focusedRef.current = id;
     setFocused(id);
   }, []);
-  const [sizes] = useState(() => new Map<string, number>());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new card shape starts the learned sizes over.
+  const sizes = useMemo(() => new Map<string, number>(), [cardShape]);
   const stops = useRef<readonly Stop[]>([]);
   useLayoutEffect(() => {
     stops.current = columns.map((column) => ({ id: columnId(column.key), accepts: column.droppable }));
@@ -338,6 +340,13 @@ function Column<Row>({ column, rowId, rowLink, rowName, card, kept, keep, focuse
   const keys = useMemo(() => rows.map(rowId), [rows, rowId]);
   const options = useListWindow<HTMLDivElement>({ keys, kept, overscan, sizes, sizeKey: cardSize, firstGuess });
   const virtualizer = useVirtualizer({ ...options, getScrollElement: () => scroller.current });
+  const measured = useRef(sizes);
+  useLayoutEffect(() => {
+    if (measured.current === sizes) return;
+    measured.current = sizes;
+    virtualizer.measure();
+    for (const item of scroller.current?.querySelectorAll("li[data-index]") ?? []) virtualizer.measureElement(item);
+  }, [sizes, virtualizer]);
   const target = isOver && active?.data.current?.column !== id;
 
   return (

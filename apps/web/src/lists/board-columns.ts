@@ -1,4 +1,5 @@
 import {
+  type CardSetup,
   copy,
   type EntityRecord,
   groupKeyOf,
@@ -28,6 +29,7 @@ export interface Board {
 export interface BoardDisplay {
   title: string;
   columns: readonly Pick<KanbanColumn<EntityRecord>, "key" | "label" | "color">[];
+  cards: CardSetup;
 }
 
 export function toggleHidden(hidden: readonly string[], board: BoardDisplay, key: string): readonly string[] {

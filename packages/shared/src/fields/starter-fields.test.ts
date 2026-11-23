@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { entityTypes } from "../registry.js";
 import { isNewList, parseCustomFieldCreate } from "./custom-fields.js";
-import { starterFields } from "./starter-fields.js";
+import { starterCardFields, starterFields } from "./starter-fields.js";
 
 test("every starter field is a valid create for its record type, as the api would take it", () => {
   for (const type of entityTypes) {
@@ -25,5 +25,12 @@ test("a starter list made with its field comes with options", () => {
     for (const field of starterFields[type.slug]) {
       if (field.kind === "list" && isNewList(field.list)) expect(field.list.options.length, field.label).toBeGreaterThan(0);
     }
+  }
+});
+
+test("every starter field a type shows on its cards by default is one of its starter fields", () => {
+  for (const type of entityTypes) {
+    const keys = starterFields[type.slug].map((field) => field.key);
+    for (const key of starterCardFields[type.slug] ?? []) expect(keys, `${type.slug} ${key}`).toContain(key);
   }
 });

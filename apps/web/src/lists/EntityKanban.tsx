@@ -1,5 +1,5 @@
-import { copy, type EntityRecord, type EntitySlug, entityTitle, type ListField, type ResolvedEntityType } from "@nextrole/shared";
-import { type ReactNode, useCallback, useMemo } from "react";
+import { copy, type EntityRecord, type EntitySlug, entityTitle, isEmptyValue, type ListField, type ResolvedEntityType } from "@nextrole/shared";
+import { Fragment, type ReactNode, useCallback, useMemo } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import { Kanban, type KanbanColumn } from "../components/Kanban";
 import { calendarDaysSince, formatDays } from "../entities/fields/day";
@@ -18,20 +18,19 @@ export interface EntityKanbanProps {
   errorTitle: string;
   empty: ReactNode;
   allHidden: ReactNode;
+  cards: readonly string[];
+  own: readonly string[];
 }
 
 const rowId = (record: EntityRecord) => record.id;
 
-function cardLines(type: ResolvedEntityType, group: string | null) {
-  const keys = new Set([type.subtitleField ?? type.recordPage.facts[0], ...type.recordPage.facts]);
-  keys.delete(group ?? undefined);
-  keys.delete(type.titleField);
-  return listedFields([...keys].flatMap((key) => type.fields.find((field) => field.key === key) ?? []));
-}
+const fieldsOf = (type: ResolvedEntityType, keys: readonly string[]) => listedFields(keys.flatMap((key) => type.fields.find((field) => field.key === key) ?? []));
 
-export function EntityKanban({ type, field, columns, rowLink, name, move, errorTitle, empty, allHidden }: EntityKanbanProps) {
-  const group = field?.key ?? null;
-  const lines = useMemo(() => (type ? cardLines(type, group) : []), [type, group]);
+export function EntityKanban({ type, field, columns, rowLink, name, move, errorTitle, empty, allHidden, cards, own }: EntityKanbanProps) {
+  const ownKeys = own.filter((key) => cards.includes(key)).join("\n");
+  const extraKeys = cards.filter((key) => !own.includes(key)).join("\n");
+  const lines = useMemo(() => (type && ownKeys ? fieldsOf(type, ownKeys.split("\n")) : []), [type, ownKeys]);
+  const extra = useMemo(() => (type && extraKeys ? fieldsOf(type, extraKeys.split("\n")) : []), [type, extraKeys]);
   const look = type && entityLooks[type.slug as EntitySlug];
   const emptyText = look?.noValue;
   const ageKey = look?.cardAge;
@@ -48,9 +47,21 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
             <Cell field={line} value={record.values[line.key]} plain related={record.related} />
           </div>
         ))}
+        {extra.length > 0 && (
+          <div data-slot="card-fields" className="min-h-lh truncate text-caption text-muted-foreground">
+            {extra
+              .filter(({ field: one }) => !isEmptyValue(record.values[one.key]) && record.values[one.key] !== false)
+              .map(({ field: one, list: { Cell } }, index) => (
+                <Fragment key={one.key}>
+                  {index > 0 && copy.lists.board.cardJoin}
+                  {one.kind === "checkbox" ? one.label : <Cell field={one} value={record.values[one.key]} plain related={record.related} />}
+                </Fragment>
+              ))}
+          </div>
+        )}
       </>
     ),
-    [type, lines, emptyText, ageKey, today],
+    [type, lines, extra, emptyText, ageKey, today],
   );
 
   const dropValue = field?.grouping?.dropValue;
@@ -72,6 +83,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
       errorTitle={errorTitle}
       empty={empty}
       allHidden={allHidden}
+      cardShape={`${ownKeys}|${extra.length > 0}`}
     />
   );
 }

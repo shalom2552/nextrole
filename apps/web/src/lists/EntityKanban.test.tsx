@@ -52,8 +52,13 @@ const pipelineView = testView(9, { name: pipeline.name, entityType: "application
 let api: ReturnType<typeof fakeEntitiesApi>;
 let restoreHeight: () => void = () => {};
 
-function setup(applications: EntityRecord[] = [backend, data], definitions: Parameters<typeof fakeCustomFieldsApi>[0] = [], views: SavedView[] = [pipelineView]) {
-  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), roles: structuredClone(roles) });
+function setup(
+  applications: EntityRecord[] = [backend, data],
+  definitions: Parameters<typeof fakeCustomFieldsApi>[0] = [],
+  views: SavedView[] = [pipelineView],
+  more: Record<string, Option[]> = {},
+) {
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), roles: structuredClone(roles), ...more });
   api = fakeEntitiesApi({
     records: { organizations: structuredClone([acme, bootcamp]), applications: structuredClone(applications) },
     fallback: fakeViewsApi(structuredClone(views), lists.fetch).fetch,
@@ -220,7 +225,7 @@ test("unchecked and empty columns leave the board, and the toolbar counts them o
   expect(document.querySelector("[data-slot=hidden-count]")?.textContent).toBe(copy.lists.board.hidden(4));
 });
 
-test("with every column holding cards hidden the board says so, not that nothing matches, and Show All brings them back", async () => {
+test("with every column holding cards hidden the board says so, not that nothing matches, and Show All brings them back and keeps focus in the search box", async () => {
   openAt(`/applications?type=kanban&hide=${json([applied.id, wishlist.id])}&empty=true`);
 
   const showAll = await screen.findByRole("button", { name: copy.lists.board.showAll });
@@ -229,6 +234,7 @@ test("with every column holding cards hidden the board says so, not that nothing
 
   await waitFor(() => expect(cardsIn("Applied")).toEqual(["AcmeBackend Engineer"]));
   expect(columnNames()).toEqual(["Applied", "Wishlist"]);
+  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: copy.lists.search.label }));
 });
 
 test("when search hides every card the board gives way to the no-matches message with Clear", async () => {
@@ -358,4 +364,23 @@ test("on a board by a checkbox, New in the checked column opens New with it chec
 
   expect(newHref(copy.lists.filter.checked)).toBe(`${newPath(applicationType)}?${remote.id}=true`);
   expect(newHref(copy.lists.filter.notChecked)).toBe(`${newPath(applicationType)}?${remote.id}=false`);
+});
+
+test("a Pipeline card shows its Source and Referred By joined on one line by default, keeps that line when both are empty, and Card Fields changes it", async () => {
+  const source = testCustomField(71, { entityType: "applications", label: copy.starter.fields.source, kind: "list", list: "locations", several: false });
+  const referrer = testCustomField(72, { entityType: "applications", label: copy.starter.fields.referrer, kind: "relation", target: "organizations", several: false });
+  const referral: Option = { id: testId(80), name: "Referral", position: 0, color: gray.id, extras: {} };
+  const referred = { ...backend, values: { ...backend.values, [source.id]: referral.id, [referrer.id]: bootcamp.id } };
+  setup([referred, data], [source, referrer], [pipelineView], { locations: [referral] });
+  openAt("/board");
+  await waitFor(() => expect(document.querySelectorAll("[data-slot=card-fields]")).toHaveLength(2));
+
+  const lines = () => [...document.querySelectorAll("[data-slot=card-fields]")].map((line) => line.textContent);
+  expect(lines()).toEqual([`Referral${copy.lists.board.cardJoin}Bootcamp`, ""]);
+  expect(cardsIn("Applied")).toEqual([`AcmeBackend EngineerReferral${copy.lists.board.cardJoin}Bootcamp`]);
+
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.display.title }));
+  const panel = await screen.findByRole("dialog", { name: copy.lists.display.title });
+  fireEvent.click(within(within(panel).getByRole("group", { name: copy.lists.board.cardFields })).getByRole("checkbox", { name: copy.starter.fields.source }));
+  await waitFor(() => expect(lines()).toEqual(["Bootcamp", ""]));
 });

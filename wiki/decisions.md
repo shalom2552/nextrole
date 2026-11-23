@@ -148,6 +148,7 @@ Date: 2026-11-22 · Status: accepted
 - Pipeline is a saved view row with a `key`, always a kanban by Stage, not deletable or renamable; its search, filters and sort can be saved. Kanban is a view type on every list, grouped by a single-option or checkbox field the user picks, so a card sits in one column. (user)
 - It is not among the Applications tabs, so the tabs need no built-in case and the nav item cannot lead nowhere; its name stays free for a user view. Rejected: a deletable starter view, because once deleted `/pipeline` is an unsaved board and it returns only with an install record; a page defined in code with nothing saved, because it keeps no filters or sort and is not a saved view.
 - Rejected: a move menu on cards for phones, because a control inside a link card is clumsy; the Stage changes on the record, touch drag is #84. (user)
+- Its hidden Stages, Hide Empty switch and card fields are saved with it too (#93), so hiding a column is a view change with the changed dot and Save. (user, 2026-11-22)
 
 ## D76 An Interaction is a record type whose links to Contacts, Applications and Organizations are built in, at least one required; deleting its last linked record deletes it
 Date: 2026-11-22 · Status: accepted

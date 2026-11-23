@@ -1,8 +1,8 @@
-import { copy } from "@nextrole/shared";
+import { cardSetup, copy, organizationType, resolveEntityType } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { follows, tabStops } from "../components/picker/PickerSurface";
-import { nextControl, renderDisplay } from "./filter-fixtures";
+import { builtInFields, nextControl, renderDisplay } from "./filter-fixtures";
 
 const displayTitle = copy.lists.display.title;
 const label = { name: copy.records.fields.name, kind: copy.terms.kind.title.one, location: copy.terms.location.title.one };
@@ -140,7 +140,11 @@ test("on a desktop Tab walks the Display popover from the top and on out of it, 
   await waitFor(() => expect(document.activeElement).toBe(button));
 });
 
-const kinds = { title: "Kinds of Organization", columns: [{ key: "k1", label: "Agency", color: "#ff0000" }, { key: "k2", label: "Employer", color: "#00ff00" }, { key: null, label: "No Kind" }] };
+const kinds = {
+  title: "Kinds of Organization",
+  columns: [{ key: "k1", label: "Agency", color: "#ff0000" }, { key: "k2", label: "Employer", color: "#00ff00" }, { key: null, label: "No Kind" }],
+  cards: cardSetup(resolveEntityType(organizationType, []), builtInFields, "kind"),
+};
 const boardRows = (panel: HTMLElement) =>
   within(within(panel).getByRole("group", { name: kinds.title }))
     .getAllByRole("checkbox")
@@ -245,4 +249,27 @@ test("on a phone only the Columns list scrolls in the Display sheet: the view sw
   ];
   expect(outside.map((control) => columns.contains(control))).toEqual([false, false, false]);
   expect(within(columns).getAllByRole("checkbox")).toHaveLength(3);
+});
+
+const cardRows = (panel: HTMLElement) =>
+  within(within(panel).getByRole("group", { name: copy.lists.board.cardFields }))
+    .getAllByRole("checkbox")
+    .map((box) => [box.closest("label")?.textContent, box.getAttribute("aria-checked"), (box as HTMLButtonElement).disabled]);
+
+test("Card Fields lists what a card can show, the title fixed and the type's own lines checked; a change says so and Reset goes back", async () => {
+  const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind" }, board: kinds });
+  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
+  const panel = await screen.findByRole("dialog", { name: displayTitle });
+  expect(cardRows(panel)).toEqual([
+    [label.name, "true", true],
+    [label.location, "true", false],
+  ]);
+
+  fireEvent.click(within(panel).getByRole("checkbox", { name: label.location }));
+  expect(state().cardFields).toEqual([]);
+  expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.board.cardFieldsChanged(0)}` }).querySelector("[data-slot=display-cue]")).not.toBeNull();
+
+  fireEvent.click(within(panel).getByRole("button", { name: copy.lists.board.cardFieldsReset }));
+  await waitFor(() => expect(state().cardFields).toBeNull());
+  expect(screen.getByRole("button", { name: displayTitle })).toBeDefined();
 });

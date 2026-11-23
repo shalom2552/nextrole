@@ -1,6 +1,8 @@
 import {
   applyListState,
+  cardSetup,
   copy,
+  shownCardFields,
   visibleFields,
   recordIdentity,
   type EntityRecord,
@@ -60,6 +62,8 @@ function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], s
 
 const noFields: readonly ListField[] = [];
 
+const noKeys: readonly string[] = [];
+
 const noContext: ListContext = { options: () => [] };
 
 const rowId = (record: EntityRecord) => record.id;
@@ -114,7 +118,14 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const labels = builtIn.labels;
   const boardList = boardField?.field?.kind === "singleOption" ? boardField.field.list : undefined;
   const boardTitle = boardList ? definitionOf(boardList).title : boardField?.label;
-  const boardDisplay = useMemo(() => (board && boardTitle !== undefined ? { title: boardTitle, columns: board.columns } : undefined), [board, boardTitle]);
+  const cardAge = entityLooks[builtIn.slug as EntitySlug]?.cardAge;
+  const cards = useMemo(() => (data && boardField ? cardSetup(data.type, data.fields, boardField.key, cardAge) : undefined), [data, boardField, cardAge]);
+  const cardKeys = cards && deferredState ? shownCardFields(deferredState.cardFields, cards).join("\n") : "";
+  const shownCards = useMemo(() => (cardKeys ? cardKeys.split("\n") : []), [cardKeys]);
+  const boardDisplay = useMemo(
+    () => (board && cards && boardTitle !== undefined ? { title: boardTitle, columns: board.columns, cards } : undefined),
+    [board, cards, boardTitle],
+  );
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
   const phone = useBelow("md");
   const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
@@ -136,6 +147,11 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
 
   function clearFilters() {
     change({ search: "", filters: [] });
+    if (!phone) searchBox.current?.focus();
+  }
+
+  function showAll() {
+    change({ hiddenColumns: [] });
     if (!phone) searchBox.current?.focus();
   }
 
@@ -182,7 +198,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
 
   const allHidden = (
     <EmptyState icon={EyeIcon} title={copy.lists.board.allHidden} description={copy.lists.board.allHiddenBody}>
-      <Button variant="outline" onClick={() => change({ hiddenColumns: [] })}>
+      <Button variant="outline" onClick={showAll}>
         {copy.lists.board.showAll}
       </Button>
     </EmptyState>
@@ -203,6 +219,8 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
             errorTitle={errorTitle}
             empty={empty}
             allHidden={allHidden}
+            cards={shownCards}
+            own={cards?.own ?? noKeys}
           />
         ) : (
           <DataTable

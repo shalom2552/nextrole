@@ -391,3 +391,45 @@ test("with every column hidden the board shows what it is given for that, not th
   expect(screen.queryByText("Nothing matches")).toBeNull();
   expect(screen.queryByRole("list")).toBeNull();
 });
+
+function ShapedBoard({ rows }: { rows: Task[] }) {
+  const [shape, setShape] = useState("short");
+  return (
+    <>
+      <button type="button" onClick={() => setShape("tall")}>
+        Taller
+      </button>
+      <Kanban
+        columns={loaded([{ key: "todo", label: "Todo", rows, droppable: true }])}
+        rowId={taskId}
+        rowLink={taskLink}
+        rowName={taskName}
+        card={taskName}
+        onMove={() => {}}
+        errorTitle="Couldn't load tasks"
+        cardShape={shape}
+      />
+    </>
+  );
+}
+
+test("a new card shape drops the learned card sizes, so cards not drawn yet take the new size", async () => {
+  let tall = false;
+  const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    if (!this.matches("li[data-index]")) return 0;
+    const base = tall ? 90 : 70;
+    return this.getAttribute("data-index") === "0" ? base : base + 6;
+  });
+  const many = Array.from({ length: 500 }, (_, index) => ({ id: `m${index}`, name: `Chore ${index}` }));
+  try {
+    render(<RouterProvider router={createRouter({ routeTree: createRootRoute({ component: () => <ShapedBoard rows={many} /> }), history: createMemoryHistory({ initialEntries: ["/"] }) })} />);
+    const list = await screen.findByRole("list");
+    await waitFor(() => expect(list.style.height).toBe(`${70 + 499 * 76}px`));
+
+    tall = true;
+    fireEvent.click(screen.getByRole("button", { name: "Taller" }));
+    await waitFor(() => expect(list.style.height).toBe(`${90 + 499 * 96}px`));
+  } finally {
+    height.mockRestore();
+  }
+});

@@ -43,7 +43,8 @@ Which shared piece to reach for, so screens reuse instead of re-implement and a 
 | A record's Interactions, with log buttons | `InteractionsSection`, in a type's `cards` |
 | A value that follows the clock by the minute | `useMinuteClock` |
 | Days since a date on a kanban card | `cardAge` in `entityLooks`; `calendarDaysSince`, `formatDays` in `day.ts` |
-| Records as draggable cards in columns | `Kanban`; it only draws, `EntityKanban` feeds it a list's groups and `useCardMoves` writes a move |
+| Records as draggable cards in columns | `Kanban`; it only draws, `EntityKanban` feeds it the columns `boardColumns` builds (hidden ones marked) and `useCardMoves` writes a move |
+| Checkbox rows under a title in a panel (Columns, a board's columns, Card Fields), with an optional reset | `CheckSection` |
 | Choosing a list's view type (Table, Kanban) | `ViewTypeSwitch`, in `ListToolbar` |
 | An entity type's list, New and record pages | the generic pages in `entities/` and `EntityList`, never per type (decisions D32) |
 | Deleting a record, alone or in bulk | `useDeleteConfirm`, `lossText` |

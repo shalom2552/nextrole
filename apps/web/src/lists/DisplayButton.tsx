@@ -1,4 +1,4 @@
-import { copy, groupKeyOf, type ListState } from "@nextrole/shared";
+import { copy, groupKeyOf, isDefaultCardFields, type ListState, shownCardFields, toggleCardField } from "@nextrole/shared";
 import { EyeIcon, SlidersHorizontalIcon } from "lucide-react";
 import { type ComponentType, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -38,7 +38,11 @@ export function DisplayButton({ touch, disabled, fixed = false, switchable = fal
     ...(fixed ? [] : [groupChanged]),
     ...(controls.state.viewType === "kanban" ? [hiddenChanged, hideEmptyChanged] : [columnsChanged]),
   ];
-  const changed = disabled ? [] : changes.flatMap((change) => change(controls.state, controls.fields) ?? []);
+  const cardsChanged =
+    controls.state.viewType === "kanban" && board && !isDefaultCardFields(controls.state.cardFields, board.cards)
+      ? [copy.lists.board.cardFieldsChanged(shownCardFields(controls.state.cardFields, board.cards).length)]
+      : [];
+  const changed = disabled ? [] : [...changes.flatMap((change) => change(controls.state, controls.fields) ?? []), ...cardsChanged];
   const name = copy.lists.display.name(changed);
   const cue = changed.length > 0 && <span data-slot="display-cue" className="pointer-events-none absolute top-cue-inset right-cue-inset size-cue rounded-chip bg-primary-ink" />;
 
@@ -147,6 +151,7 @@ function BoardSection({ state, onChange, board, touch }: Pick<ListControls, "sta
     return { key, label: column.label, color: column.color, checked: !hidden.has(key) };
   });
   const emptyId = useId();
+  const shown = new Set(shownCardFields(state.cardFields, board.cards));
   return (
     <>
       <CheckSection
@@ -161,6 +166,14 @@ function BoardSection({ state, onChange, board, touch }: Pick<ListControls, "sta
         <span className="min-w-0 truncate">{copy.lists.board.hideEmpty}</span>
         <Switch id={emptyId} checked={state.hideEmpty} onCheckedChange={(hideEmpty) => onChange({ hideEmpty })} />
       </label>
+      <MenuRule />
+      <CheckSection
+        title={copy.lists.board.cardFields}
+        rows={board.cards.choices.map((field) => ({ key: field.key, label: field.label, checked: field.title || shown.has(field.key), fixed: field.title }))}
+        onToggle={(key) => onChange((current) => ({ cardFields: toggleCardField(current.cardFields, board.cards, key) }))}
+        reset={isDefaultCardFields(state.cardFields, board.cards) ? undefined : { label: copy.lists.board.cardFieldsReset, onSelect: () => onChange({ cardFields: null }) }}
+        touch={touch}
+      />
     </>
   );
 }

@@ -37,3 +37,8 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-23] work | ticket #92: phone Display sheet and the count
 - Added decisions D79 (count only on desktop list pages, may change). `ui` Lists: the toolbar and fixed-view lines say where the count and Reset and Save go now. (user)
+
+## [2026-11-23] work | ticket #93: hidden board columns, Hide Empty, card fields
+- decisions D75: the Pipeline also saves hidden Stages, Hide Empty and card fields. `ui` Lists: "N hidden" in the count's place and the all-hidden state. (user)
+- `ui-catalog`: `CheckSection` row, Kanban row names `boardColumns`. `gotchas-web`: origin column kept still on reveal, sizes dropped on a card shape change, both merged into existing bullets to stay at cap.
+- `tech-debt`: default card fields found by starter name.
