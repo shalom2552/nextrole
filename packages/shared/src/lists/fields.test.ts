@@ -3,9 +3,10 @@ import { copy } from "../copy/index.js";
 import { contactType } from "../entities/contacts.js";
 import { organizationType } from "../entities/organizations.js";
 import { type CustomFieldDefinition, type CustomFieldSettings, resolveEntityType } from "../fields/custom-fields.js";
+import { type WaitingState, waitingStates } from "../fixed-lists.js";
 import { applicationType } from "../entities/applications.js";
 import { applyListState, resolveListState } from "./apply.js";
-import { boardFields, boardGroup, canBeBoard, listFieldsOf, openingSort } from "./fields.js";
+import { boardFields, boardGroup, canBeBoard, listFieldsOf, openingSort, relevanceKey } from "./fields.js";
 import { defaultListState } from "./state.js";
 
 const today = "2024-02-01";
@@ -126,4 +127,55 @@ test("a board groups by the field asked for when it can, else by the type's boar
   expect(boardGroup(applications, "notes")).toBe("stage");
   expect(boardGroup(listFieldsOf(resolveEntityType(organizationType, [])), null)).toBe("kind");
   expect(boardGroup(listFieldsOf(resolveEntityType(contactType, [])).filter((field) => !field.grouping), null)).toBeNull();
+});
+
+const waitingField = { key: "waiting", label: waitingStates.title, kind: "fixedOption", fixedList: waitingStates.slug, computed: true } as const;
+const tracked = resolveEntityType({ ...contactType, fields: [...contactType.fields, waitingField] }, []);
+
+const thread = (name: string, waiting: WaitingState | null, updatedAt: string, lastContact: string | null = null) => ({
+  id: name,
+  createdAt: "",
+  updatedAt,
+  values: { name, waiting, lastContact },
+});
+const byRelevance = (records: ReturnType<typeof thread>[], direction: "asc" | "desc" = "asc") =>
+  applyListState(records, { ...defaultListState(tracked), sort: { field: relevanceKey, direction } }, listFieldsOf(tracked), { options: () => [] }, today).records.map(
+    (record) => record.id,
+  );
+
+test("Relevance is a sort offered only on a type with a Waiting field, never a column, filter or group", () => {
+  expect(listFieldsOf(resolveEntityType(organizationType, [])).some((field) => field.key === relevanceKey)).toBe(false);
+  const relevance = listFieldsOf(tracked).find((field) => field.key === relevanceKey);
+  expect(relevance?.label).toBe(copy.lists.state.relevance);
+  expect([relevance?.field, relevance?.column, relevance?.filter, relevance?.grouping, relevance?.text]).toEqual([null, false, null, null, null]);
+  expect(relevance?.sortKey).not.toBeNull();
+});
+
+test("Relevance puts what needs the user first: Follow-up Due, Waiting on Me, Quiet, Waiting on Them, Not Started, Closed, then no state", () => {
+  const at = "2026-11-20T09:00:00.000Z";
+  const records = [
+    thread("closed", "closed", at),
+    thread("none", null, at),
+    thread("them", "waitingOnThem", at),
+    thread("due", "followUpDue", at),
+    thread("notStarted", "notStarted", at),
+    thread("quiet", "quiet", at),
+    thread("me", "waitingOnMe", at),
+  ];
+  expect(byRelevance(records)).toEqual(["due", "me", "quiet", "them", "notStarted", "closed", "none"]);
+  expect(byRelevance(records, "desc")).toEqual(["none", "closed", "notStarted", "them", "quiet", "me", "due"]);
+});
+
+test("Relevance orders one state by the most recent activity, the later of Last Contact and the last update", () => {
+  const records = [
+    thread("contactedNov14", "quiet", "2026-11-01T09:00:00.000Z", "2026-11-14T09:00:00.000Z"),
+    thread("updatedNov20", "quiet", "2026-11-20T09:00:00.000Z", "2026-11-02T09:00:00.000Z"),
+    thread("updatedNov10", "quiet", "2026-11-10T09:00:00.000Z"),
+  ];
+  expect(byRelevance(records)).toEqual(["updatedNov20", "contactedNov14", "updatedNov10"]);
+});
+
+test("Relevance still orders a list where nothing is logged, newest update first", () => {
+  const records = [thread("old", null, "2026-10-01T09:00:00.000Z"), thread("new", null, "2026-11-22T09:00:00.000Z"), thread("mid", null, "2026-11-01T09:00:00.000Z")];
+  expect(byRelevance(records)).toEqual(["new", "mid", "old"]);
 });

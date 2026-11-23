@@ -1,5 +1,7 @@
+import { lastContactField } from "../entities/interactions.js";
 import type { EntityRecord } from "../fields/entity-values.js";
 import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.js";
+import { waitingStates } from "../fixed-lists.js";
 import type { Option } from "../option-lists/definition.js";
 import type { FilterType } from "./filters.js";
 import { byMonth, type ListContext, type ListGrouping, listKindOf, type SortKey } from "./kinds.js";
@@ -39,6 +41,33 @@ const updated: ListField = {
   column: false,
 };
 
+export const relevanceKey = "relevance";
+
+const instantOf = (value: unknown) => (typeof value === "string" && Date.parse(value)) || 0;
+
+const lastActivity = (record: EntityRecord) => Math.max(instantOf(record.updatedAt), instantOf(record.values[lastContactField.key]));
+
+const latestInstant = 2 ** 43;
+
+const waitingRank = (value: unknown) => {
+  const index = waitingStates.values.findIndex((entry) => entry.value === value);
+  return index === -1 ? waitingStates.values.length : index;
+};
+
+const relevance = (waiting: string): ListField => ({
+  key: relevanceKey,
+  label: lists.state.relevance,
+  field: null,
+  title: false,
+  text: null,
+  sortKey: (record) => waitingRank(record.values[waiting]) * latestInstant - lastActivity(record),
+  filter: null,
+  filterValue: () => null,
+  options: null,
+  grouping: null,
+  column: false,
+});
+
 export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
   const fields = type.fields.map((field): ListField => {
     const kind = listKindOf(field);
@@ -63,7 +92,8 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
   });
   const opens = type.list?.sort;
   const board = type.list?.kanban;
-  return [...fields, updated].map((field) => ({
+  const waiting = type.fields.find((field) => field.kind === "fixedOption" && field.fixedList === waitingStates.slug);
+  return [...fields, updated, ...(waiting ? [relevance(waiting.key)] : [])].map((field) => ({
     ...field,
     ...(field.key === opens?.field && { opensOn: opens.direction }),
     ...(field.key === board && { boardDefault: true as const }),

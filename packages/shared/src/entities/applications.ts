@@ -1,6 +1,7 @@
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType, type FieldOfKind } from "../entity-types.js";
+import { lastContactField } from "./interactions.js";
 
 export const applicationStageField = {
   key: "stage",
@@ -31,7 +32,7 @@ export const applicationType = defineEntityType({
     applicationRoleField,
     applicationStageField,
     applicationAppliedField,
-    { key: "lastContact", label: terms.lastContact.title, kind: "date", time: true, computed: true },
+    lastContactField,
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["organization", "role", "notes"],

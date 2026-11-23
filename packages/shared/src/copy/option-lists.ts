@@ -171,6 +171,16 @@ export const optionLists = {
       outgoing: "Outgoing",
       incoming: "Incoming",
     },
+    waitingStates: {
+      title: "Waiting States",
+      why: `Who acts next on ${article(terms.application.sentence.one)} ${terms.application.sentence.one} or ${terms.contact.sentence.one}, from its ${list([terms.interaction.sentence.many, terms.followUp.sentence, `latest ${terms.stage.sentence.one} change`], "and")}.`,
+      followUpDue: `${terms.followUp.title} Due`,
+      waitingOnMe: terms.waitingOnMe.title,
+      quiet: terms.quiet.title,
+      waitingOnThem: terms.waitingOnThem.title,
+      notStarted: "Not Started",
+      closed: "Closed",
+    },
     salaryPeriods: {
       title: "Salary Periods",
       why: "A salary is an amount per one of these. Sorting and filtering compare yearly amounts.",

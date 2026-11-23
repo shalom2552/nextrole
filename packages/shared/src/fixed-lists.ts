@@ -61,7 +61,21 @@ export const salaryPeriods = defineFixedList({
   ],
 });
 
-export const fixedLists = [stageCategories, interactionKinds, interactionDirections, salaryPeriods] as const satisfies readonly FixedList[];
+export const waitingStates = defineFixedList({
+  slug: "waiting-states",
+  title: fixed.waitingStates.title,
+  why: fixed.waitingStates.why,
+  values: [
+    { value: "followUpDue", label: fixed.waitingStates.followUpDue },
+    { value: "waitingOnMe", label: fixed.waitingStates.waitingOnMe },
+    { value: "quiet", label: fixed.waitingStates.quiet },
+    { value: "waitingOnThem", label: fixed.waitingStates.waitingOnThem },
+    { value: "notStarted", label: fixed.waitingStates.notStarted },
+    { value: "closed", label: fixed.waitingStates.closed },
+  ],
+});
+
+export const fixedLists = [stageCategories, interactionKinds, interactionDirections, waitingStates, salaryPeriods] as const satisfies readonly FixedList[];
 
 export type FixedListSlug = (typeof fixedLists)[number]["slug"];
 
@@ -78,4 +92,5 @@ export function fixedValueOf<V extends string>(list: FixedList<V>, value: unknow
 export type StageCategory = (typeof stageCategories.values)[number]["value"];
 export type InteractionKind = (typeof interactionKinds.values)[number]["value"];
 export type InteractionDirection = (typeof interactionDirections.values)[number]["value"];
-export type SalaryPeriod = (typeof salaryPeriods.values)[number]["value"];
+export type WaitingState = (typeof waitingStates.values)[number]["value"];
+export type SalaryPeriod =(typeof salaryPeriods.values)[number]["value"];

@@ -1,6 +1,6 @@
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
-import { type DerivedFrom, defineEntityType } from "../entity-types.js";
+import { type DerivedFrom, defineEntityType, type FieldOfKind } from "../entity-types.js";
 import { fixedValueOf, interactionKinds } from "../fixed-lists.js";
 
 function namesAt(record: DerivedFrom, key: string, name: (found: { title: string; oneLine: string }) => string, leaveOut: string | undefined): string[] {
@@ -11,6 +11,14 @@ function namesAt(record: DerivedFrom, key: string, name: (found: { title: string
     return found ? [name(found)] : [];
   });
 }
+
+export const lastContactField = {
+  key: "lastContact",
+  label: terms.lastContact.title,
+  kind: "date",
+  time: true,
+  computed: true,
+} as const satisfies FieldOfKind<"date">;
 
 export function interactionName(record: DerivedFrom, leaveOut?: string): string {
   const kind = fixedValueOf(interactionKinds, record.values.kind)?.value;

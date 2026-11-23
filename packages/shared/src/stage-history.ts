@@ -44,15 +44,19 @@ export function parseStageHistoryEntry(input: unknown, mode: EntityWriteMode, no
 
 const oldestFirst = (a: StageHistoryEntry, b: StageHistoryEntry) => Date.parse(a.enteredAt) - Date.parse(b.enteredAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-type Stage = Pick<Option, "id" | "extras">;
+export type StageOption = Pick<Option, "id" | "extras">;
 
-export function appliedEntry(entries: readonly StageHistoryEntry[], stages: readonly Stage[]): StageHistoryEntry | null {
+export function currentEntry(entries: readonly StageHistoryEntry[]): StageHistoryEntry | null {
+  return entries.toSorted(oldestFirst).at(-1) ?? null;
+}
+
+export function appliedEntry(entries: readonly StageHistoryEntry[], stages: readonly StageOption[]): StageHistoryEntry | null {
   const open = new Set(stages.filter(isOpenStage).map((stage) => stage.id));
   const ordered = entries.toSorted(oldestFirst);
   return ordered[ordered.findLastIndex((entry) => open.has(entry.stageId)) + 1] ?? null;
 }
 
-export function appliedAt(entries: readonly StageHistoryEntry[], stages: readonly Stage[]): string | null {
+export function appliedAt(entries: readonly StageHistoryEntry[], stages: readonly StageOption[]): string | null {
   return appliedEntry(entries, stages)?.enteredAt ?? null;
 }
 

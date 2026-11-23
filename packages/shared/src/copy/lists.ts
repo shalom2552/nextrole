@@ -191,6 +191,7 @@ export const lists = {
 
   state: {
     updated: "Updated",
+    relevance: "Relevance",
     searchLabel: common.search,
     keyLists: {
       columns: {
