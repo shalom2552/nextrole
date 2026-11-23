@@ -1,10 +1,10 @@
 import type { LucideIcon } from "lucide-react";
 import { RadioGroup } from "radix-ui";
-import { useLayoutEffect, useRef } from "react";
+import { type ComponentProps, useLayoutEffect, useRef } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-interface SegmentedControlProps<V extends string> {
+interface SegmentedControlProps<V extends string> extends Pick<ComponentProps<"div">, "onPointerDown" | "onKeyDown"> {
   id?: string;
   label: string;
   options: readonly { value: V; label: string; icon?: LucideIcon }[];
@@ -21,7 +21,7 @@ export const segmentedChoice =
   "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground max-md:min-w-button-hit";
 export const segmentedCurrent = "bg-segment-thumb text-foreground";
 
-export function SegmentedControl<V extends string>({ id, label, options, value, onChange, disabled, invalid, describedBy, className }: SegmentedControlProps<V>) {
+export function SegmentedControl<V extends string>({ id, label, options, value, onChange, disabled, invalid, describedBy, className, onPointerDown, onKeyDown }: SegmentedControlProps<V>) {
   const root = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
   const chosen = options.findIndex((option) => option.value === value);
@@ -54,6 +54,8 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
       aria-label={label}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
+      onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
       orientation="horizontal"
       data-slot="segmented-control"
       className={cn(segmentedTrack, "relative isolate align-top", className)}

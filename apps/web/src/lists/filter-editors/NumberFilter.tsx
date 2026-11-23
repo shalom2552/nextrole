@@ -71,7 +71,7 @@ function NumberFilter({ field, filter, touch, onChange }: FilterEditorProps<"num
       range="between"
       upper={upper}
       draft={draft}
-      errors={draftErrors(draft, "between", readNumber, notReadMessage(field, "number"))}
+      errors={draftErrors(draft, "between", readNumber, () => notReadMessage(field, "number"))}
       name={inputName("filters", field.key)}
       hint={field.filterHint}
       touch={touch}

@@ -1,5 +1,5 @@
 import { copy } from "@nextrole/shared";
-import { type ComponentType, useId, useState } from "react";
+import { type ComponentType, type ReactNode, useId, useState } from "react";
 import { Label } from "@/components/ui/label";
 import { ErrorText } from "../../components/ErrorText";
 import { SegmentedControl } from "../../components/SegmentedControl";
@@ -27,12 +27,13 @@ interface ComparisonProps<Op extends string> {
   errors: Partial<Record<Box, string>>;
   name: string;
   hint?: string;
+  lead?: ReactNode;
   touch: boolean;
   onDraft: (draft: ComparisonDraft<Op>) => void;
   Input: ComponentType<ComparisonInputProps>;
 }
 
-export function Comparison<Op extends string>({ ops, range, upper, draft, errors, name, hint, touch, onDraft, Input }: ComparisonProps<Op>) {
+export function Comparison<Op extends string>({ ops, range, upper, draft, errors, name, hint, lead, touch, onDraft, Input }: ComparisonProps<Op>) {
   const id = useId();
   const [left, setLeft] = useState<ReadonlySet<Box>>(new Set());
   const label = "text-field-label text-muted-foreground";
@@ -44,7 +45,7 @@ export function Comparison<Op extends string>({ ops, range, upper, draft, errors
     else onDraft({ ...draft, op });
   }
 
-  function box(which: Box, boxId: string, boxName: string, boxLabel?: string) {
+  function box(which: Box, boxId: string, boxName: string, boxLabel: string | undefined) {
     const error = left.has(which) ? errors[which] : undefined;
     return (
       <>
@@ -73,17 +74,18 @@ export function Comparison<Op extends string>({ ops, range, upper, draft, errors
 
   return (
     <div className="flex flex-col gap-icon-label px-picker-item-x py-picker-item-y">
+      {lead}
       <SegmentedControl label={copy.lists.filter.condition} options={ops} value={draft.op} onChange={choose} className="flex w-full shrink-0 *:flex-auto" />
       {draft.op === range ? (
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-icon-label gap-y-rows">
           <Label htmlFor={`${id}-from`} className={label}>
             {copy.lists.filter.from}
           </Label>
-          {box("first", `${id}-from`, `${name}-from`)}
+          {box("first", `${id}-from`, `${name}-from`, copy.lists.filter.from)}
           <Label htmlFor={`${id}-to`} className={label}>
             {copy.lists.filter.to}
           </Label>
-          {box("second", `${id}-to`, `${name}-to`)}
+          {box("second", `${id}-to`, `${name}-to`, copy.lists.filter.to)}
         </div>
       ) : (
         box(

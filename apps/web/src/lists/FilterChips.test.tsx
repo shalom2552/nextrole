@@ -158,3 +158,11 @@ test("on a phone a chip's editor is a sheet that raises no keyboard", async () =
   const sheet = await screen.findByRole("dialog", { name: copy.lists.filter.title });
   for (const box of within(sheet).getAllByRole("textbox")) expect(box).not.toBe(document.activeElement);
 });
+
+test("a chip of a shortcut's days opens its editor with that shortcut pressed", async () => {
+  renderChips([{ ...founded, op: "between", from: { days: 0 }, to: { days: 7 } }]);
+  fireEvent.click(await screen.findByRole("button", { name: /^Founded:/ }));
+  const editor = await screen.findByRole("dialog", { name: copy.lists.filter.title });
+  const shortcuts = within(within(editor).getByRole("group", { name: words.shortcuts })).getAllByRole("button");
+  expect(shortcuts.filter((button) => button.getAttribute("aria-pressed") === "true").map((button) => button.textContent)).toEqual([words.shortcut.next(7)]);
+});

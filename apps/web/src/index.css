@@ -1530,7 +1530,7 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
         --button-tint: var(--row-hover);
     }
 }
-:is(button, a)[data-variant="outline"][data-size]:is(:active, [aria-expanded="true"]) {
+:is(button, a)[data-variant="outline"][data-size]:is(:active, [aria-expanded="true"], [aria-pressed="true"]) {
     border-color: var(--rule-strong);
     --button-tint: var(--muted);
 }

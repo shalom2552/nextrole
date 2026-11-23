@@ -54,11 +54,11 @@ export function readDraft<Op extends string, V>(draft: ComparisonDraft<Op>, rang
   return second === null ? null : { from: null, to: second };
 }
 
-export function draftErrors<Op extends string>(draft: ComparisonDraft<Op>, range: Op, read: Read<unknown>, message: string) {
+export function draftErrors<Op extends string>(draft: ComparisonDraft<Op>, range: Op, read: Read<unknown>, message: (text: string) => string) {
   const wrong = (text: string) => readBox(text, read) === undefined;
   return {
-    ...(wrong(draft.first) && { first: message }),
-    ...(draft.op === range && wrong(draft.second) && { second: message }),
+    ...(wrong(draft.first) && { first: message(draft.first) }),
+    ...(draft.op === range && wrong(draft.second) && { second: message(draft.second) }),
   };
 }
 

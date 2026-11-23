@@ -30,6 +30,8 @@ export function SubViewHeader({ title, onBack, action, sheet = false }: SubViewH
   );
 }
 
+const viewStart = `${pickerStart}, [data-slot="line-input"]`;
+
 export const subViewRow = (id: string) => ({ "data-sub-view-row": id });
 
 interface SubViewsProps<Id extends string> {
@@ -53,7 +55,7 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
   useLayoutEffect(() => {
     if (open !== null) {
       const root = viewRoot.current;
-      const start = touch ? null : root?.querySelector<HTMLElement>(pickerStart);
+      const start = touch ? null : root?.querySelector<HTMLElement>(viewStart);
       (start ?? root?.querySelector<HTMLElement>("[data-sub-view-back]"))?.focus();
       return;
     }

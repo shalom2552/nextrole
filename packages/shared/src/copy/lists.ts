@@ -1,5 +1,5 @@
 import { common } from "./common.js";
-import { article, count, list, quote } from "./format.js";
+import { article, count, list, plural, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 const { field, column, view, record, option } = terms;
@@ -80,6 +80,14 @@ export const lists = {
     tomorrow: "tomorrow",
     daysAgo: (n: number) => `${count(n, days)} ago`,
     daysFromNow: (n: number) => `${count(n, days)} from now`,
+    dayKinds: { date: common.date, ago: "Ago", fromNow: "From Now" },
+    dayKind: (label: string) => `${label} Type`,
+    agoUnit: (n: number) => `${plural(n, days)} ago`,
+    fromNowUnit: (n: number) => `${plural(n, days)} from now`,
+    zeroIsToday: "0 is today.",
+    daysError: (max: number) => `Days must be a whole number from 0 to ${max.toLocaleString("en-US")}.`,
+    shortcuts: "Shortcuts",
+    shortcut: { today: "Today", past: (n: number) => `Past ${n} Days`, next: (n: number) => `Next ${n} Days` },
     before: (day: string) => `before ${day}`,
     after: (day: string) => `after ${day}`,
     onOrBefore: (day: string) => `on or before ${day}`,
