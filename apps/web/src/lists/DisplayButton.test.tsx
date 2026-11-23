@@ -278,7 +278,7 @@ test("on a phone a board's Display sheet keeps the view switch, Sort and Hide Em
 
   const sheet = await screen.findByRole("dialog", { name: displayTitle });
   const body = sheet.querySelector("[data-slot=toolbar-menu]") as HTMLElement;
-  const scrollers = [...body.querySelectorAll<HTMLElement>("[data-scroll]")];
+  const scrollers = [...body.querySelectorAll<HTMLElement>("[data-menu-scroll]")];
   expect(scrollers).toHaveLength(1);
   const [scroller] = scrollers as [HTMLElement];
   const columns = within(sheet).getByRole("group", { name: kindsTitle });
@@ -308,26 +308,25 @@ test("on a fixed view the panel has no Group box, and its group raises no cue", 
   expect(within(panel).queryByText(copy.lists.display.group)).toBeNull();
 });
 
-test("on a phone only the Columns list scrolls in the Display sheet: the view switch, Sort, Group and the heading's Reset stay outside it", async () => {
+test("on a phone only the Columns section scrolls in the Display sheet, its heading and Reset held over its rows; the view switch, Sort and Group stay outside it", async () => {
   renderDisplay({ width: 400, switchable: true, initial: { columns: ["kind"] } });
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
 
   const sheet = await screen.findByRole("dialog", { name: displayTitle });
   const body = sheet.querySelector("[data-slot=toolbar-menu]") as HTMLElement;
-  const scrollers = [...body.querySelectorAll<HTMLElement>("[data-scroll]")];
+  const scrollers = [...body.querySelectorAll<HTMLElement>("[data-menu-scroll]")];
   expect(scrollers).toHaveLength(1);
   const [scroller] = scrollers as [HTMLElement];
   const columns = within(sheet).getByRole("group", { name: copy.lists.columns.title });
-  expect(scroller.contains(columns)).toBe(true);
   const reset = within(sheet).getByRole("button", { name: copy.lists.columns.reset });
+  const head = within(sheet).getByText(copy.lists.columns.title).closest("[data-slot=check-section-head]") as HTMLElement;
+  expect([scroller.contains(columns), head.contains(reset), head.contains(columns)]).toEqual([true, true, false]);
   const outside = [
     within(sheet).getByRole("radiogroup", { name: copy.lists.viewType.label }),
     within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }),
     within(sheet).getByRole("button", { name: copy.lists.display.noGrouping }),
-    reset,
   ];
-  expect(outside.map((control) => scroller.contains(control))).toEqual([false, false, false, false]);
-  expect(within(sheet).getByText(copy.lists.columns.title).closest("[data-slot=check-section-head]")?.contains(reset)).toBe(true);
+  expect(outside.map((control) => scroller.contains(control))).toEqual([false, false, false]);
   expect(before(reset, columns)).toBe(true);
   expect(within(columns).getAllByRole("checkbox")).toHaveLength(3);
 });
@@ -361,7 +360,7 @@ test("on a phone a section heading shows an edge under it once its list scrolls 
   const sheet = await screen.findByRole("dialog", { name: displayTitle });
   const list = within(sheet).getByRole("group", { name: kindsTitle });
   const head = within(sheet).getByText(kindsTitle).closest("[data-slot=check-section-head]") as HTMLElement;
-  const scroller = head.closest("[data-scroll]") as HTMLElement;
+  const scroller = head.closest("[data-menu-scroll]") as HTMLElement;
   let listTop = 100;
   head.getBoundingClientRect = () => new DOMRect(0, 0, 400, 88);
   list.getBoundingClientRect = () => new DOMRect(0, listTop, 400, 300);
@@ -374,22 +373,30 @@ test("on a phone a section heading shows an edge under it once its list scrolls 
   expect(head.hasAttribute("data-stuck")).toBe(true);
 });
 
-test("on a phone, scrolled to the end, the rule between Stages and Card Fields hides once it reaches the rule above the list, so two never stack", async () => {
-  renderDisplay({ width: 400, initial: { viewType: "kanban", group: "kind" }, board: kinds });
+test("Stages and Card Fields share one scroller with no rule in it: the Card Fields heading carries the line, so two never stack", async () => {
+  renderDisplay({ initial: { viewType: "kanban", group: "kind" }, board: kinds });
+  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
+  const panel = await screen.findByRole("dialog", { name: displayTitle });
+  const scroller = within(panel).getByRole("group", { name: kindsTitle }).closest("[data-menu-scroll]") as HTMLElement;
+
+  expect(scroller.contains(within(panel).getByRole("group", { name: copy.lists.board.cardFields }))).toBe(true);
+  expect(scroller.querySelector("[data-slot=menu-rule]")).toBeNull();
+  expect(scroller.querySelectorAll("[data-slot=check-section-head]")).toHaveLength(2);
+});
+
+test.each([
+  ["on a desktop", desktopWidth],
+  ["on a phone", 400],
+])("%s the board's lists keep their scroll when a picker opens and Back comes back to them", async (_case, width) => {
+  renderDisplay({ width, initial: { viewType: "kanban", group: "kind" }, board: kinds });
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
-  const sheet = await screen.findByRole("dialog", { name: displayTitle });
-  const scroller = within(sheet).getByRole("group", { name: kindsTitle }).closest("[data-scroll]") as HTMLElement;
-  const rule = scroller.querySelector(":scope > [data-slot=menu-rule]") as HTMLElement;
-  let ruleTop = 300;
-  scroller.getBoundingClientRect = () => new DOMRect(0, 200, 400, 600);
-  rule.getBoundingClientRect = () => new DOMRect(0, ruleTop, 400, 1);
-  const cardsHead = within(sheet).getByText(copy.lists.board.cardFields).closest("[data-slot=check-section-head]") as HTMLElement;
-  cardsHead.getBoundingClientRect = () => new DOMRect(0, ruleTop + 8, 400, 44);
+  const panel = await screen.findByRole("dialog", { name: displayTitle });
+  const scroller = within(panel).getByRole("group", { name: kindsTitle }).closest("[data-menu-scroll]") as HTMLElement;
+  Object.defineProperty(scroller, "scrollTop", { value: 120, writable: true });
 
-  fireEvent.scroll(scroller);
-  expect(rule.style.visibility).toBe("");
+  fireEvent.click(within(panel).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }));
+  scroller.scrollTop = 0;
+  fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
 
-  ruleTop = 202;
-  fireEvent.scroll(scroller);
-  expect(rule.style.visibility).toBe("hidden");
+  expect(scroller.scrollTop).toBe(120);
 });

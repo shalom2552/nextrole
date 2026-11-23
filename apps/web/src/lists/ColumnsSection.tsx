@@ -1,10 +1,10 @@
 import { columnFields, isDefaultColumns, type ListField, type ListState, toggleColumn, visibleFields, copy } from "@nextrole/shared";
 import { type LucideIcon, RotateCcwIcon } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
-import { bleed, pickerRow } from "../components/picker/PickerMenu";
+import { bleed, MenuScroller, pickerRow } from "../components/picker/PickerMenu";
 import { ColorDot } from "../option-lists/OptionBadge";
 import type { ListControls } from "./list-controls";
 
@@ -28,18 +28,17 @@ interface CheckSectionProps {
   onToggle: (key: string) => void;
   action?: { label: string; text?: string; icon: LucideIcon; onSelect: () => void } | undefined;
   touch: boolean;
-  scrolls?: boolean;
-  sticky?: boolean;
+  ruled?: boolean;
 }
 
-export function CheckSection({ title, rows, onToggle, action, touch, scrolls = false, sticky = false }: CheckSectionProps) {
+export function CheckSection({ title, rows, onToggle, action, touch, ruled = false }: CheckSectionProps) {
   const root = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
-  const group = useRef<HTMLDivElement>(null);
+  const group = useRef<HTMLFieldSetElement>(null);
   const heading = useId();
 
   useEffect(() => {
-    const scroller = sticky ? root.current?.closest<HTMLElement>("[data-scroll]") : null;
+    const scroller = root.current?.closest<HTMLElement>("[data-menu-scroll]");
     if (!scroller) return;
     const mark = () => {
       const top = head.current?.getBoundingClientRect();
@@ -49,7 +48,7 @@ export function CheckSection({ title, rows, onToggle, action, touch, scrolls = f
     mark();
     scroller.addEventListener("scroll", mark, { passive: true });
     return () => scroller.removeEventListener("scroll", mark);
-  }, [sticky]);
+  }, []);
 
   function act() {
     action?.onSelect();
@@ -57,8 +56,7 @@ export function CheckSection({ title, rows, onToggle, action, touch, scrolls = f
   }
 
   const list = (
-    // biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds, so the rows ran past the popover.
-    <div ref={group} role="group" aria-labelledby={heading} className="flex min-w-0 shrink-0 flex-col">
+    <fieldset ref={group} aria-labelledby={heading} className="flex min-w-0 shrink-0 flex-col">
       {rows.map((row) => {
         const id = `${heading}-${row.key}`;
         return (
@@ -80,15 +78,19 @@ export function CheckSection({ title, rows, onToggle, action, touch, scrolls = f
           </label>
         );
       })}
-    </div>
+    </fieldset>
   );
 
   return (
-    <div ref={root} className={cn("flex min-w-0 flex-col", scrolls ? "min-h-columns flex-1" : "shrink-0")}>
+    <div ref={root} className={cn("flex min-w-0 shrink-0 flex-col", ruled && "mt-menu-pad")}>
       <div
         ref={head}
         data-slot="check-section-head"
-        className={cn("flex shrink-0 flex-col", sticky && cn(bleed, "sticky top-0 z-10 bg-popover data-stuck:shadow-[0_var(--spacing-hairline)_0_var(--border)]"))}
+        className={cn(
+          bleed,
+          "sticky top-0 z-10 flex shrink-0 flex-col bg-popover data-stuck:shadow-[0_var(--spacing-hairline)_0_var(--border)]",
+          ruled && "-top-(--ruled-head) border-t pt-menu-pad [--ruled-head:calc(var(--spacing-hairline)+var(--spacing-menu-pad))]",
+        )}
       >
         <div className={cn("flex items-center justify-between gap-picker-x px-picker-item-x", touch ? "min-h-button-hit" : "min-h-control-sm")}>
           <span id={heading} className="min-w-0 truncate text-field-label text-faint">
@@ -109,13 +111,7 @@ export function CheckSection({ title, rows, onToggle, action, touch, scrolls = f
           )}
         </div>
       </div>
-      {scrolls ? (
-        <div data-scroll className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto">
-          {list}
-        </div>
-      ) : (
-        list
-      )}
+      {list}
     </div>
   );
 }
@@ -132,7 +128,20 @@ export function ColumnsSection({ fields, state: { columns }, onChange, touch }: 
       onToggle={(key) => onChange((state) => ({ columns: toggleColumn(state.columns, fields, key) }))}
       action={isDefaultColumns(columns, fields) ? undefined : { label: copy.lists.columns.reset, text: copy.common.reset, icon: RotateCcwIcon, onSelect: () => onChange({ columns: null }) }}
       touch={touch}
-      scrolls
     />
+  );
+}
+
+export function CheckSections({ touch, children }: { touch: boolean; children: ReactNode }) {
+  return (
+    <MenuScroller
+      className={cn(
+        bleed,
+        "scroll-pt-(--fade-inset) [--fade-inset:calc(var(--check-head)+var(--spacing-hairline))]",
+        touch ? "[--check-head:var(--spacing-button-hit)]" : "[--check-head:var(--spacing-control-sm)]",
+      )}
+    >
+      {children}
+    </MenuScroller>
   );
 }

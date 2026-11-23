@@ -1,10 +1,11 @@
 import { copy } from "@nextrole/shared";
 import { Command as CommandPrimitive } from "cmdk";
 import { CheckIcon, ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
-import { type ComponentProps, createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ComponentProps, createContext, type ReactNode, useContext, useRef } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../../api/client";
+import { useScrollEdges } from "../scroll-edges";
 
 const item = "min-h-picker-item gap-icon-label rounded-item px-picker-item-x py-picker-item-y";
 
@@ -56,33 +57,18 @@ interface PickerListProps {
   children: ReactNode;
 }
 
-function verticalEdges(box: HTMLElement) {
-  const end = box.scrollHeight - box.clientHeight - box.scrollTop;
-  return [box.scrollTop > 1 && "start", end > 1 && "end"].filter(Boolean).join(" ");
-}
-
 export const UncappedLists = createContext(false);
+
+export const menuScroll = { "data-menu-scroll": "" };
 
 export function PickerList({ label, touch, children }: PickerListProps) {
   const uncapped = useContext(UncappedLists);
   const list = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState("");
-  const measure = () => {
-    if (list.current) setMore(verticalEdges(list.current));
-  };
-  useLayoutEffect(measure);
-  useEffect(() => {
-    const box = list.current;
-    if (!box || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (list.current) setMore(verticalEdges(list.current));
-    });
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, []);
+  const { more, measure } = useScrollEdges(list, "y");
   return (
     <CommandList
       ref={list}
+      {...menuScroll}
       label={label}
       data-more={more || undefined}
       onScroll={measure}
@@ -90,6 +76,16 @@ export function PickerList({ label, touch, children }: PickerListProps) {
     >
       {children}
     </CommandList>
+  );
+}
+
+export function MenuScroller({ className, children }: { className?: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const { more, measure } = useScrollEdges(box, "y");
+  return (
+    <div ref={box} {...menuScroll} data-more={more || undefined} onScroll={measure} className={cn("flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto scroll-py-scroll-fade scroll-fade-y", className)}>
+      {children}
+    </div>
   );
 }
 

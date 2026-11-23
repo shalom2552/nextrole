@@ -1,20 +1,28 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useState } from "react";
 
-export function scrollEdges(box: HTMLElement) {
-  const end = box.scrollWidth - box.clientWidth - box.scrollLeft;
-  return [box.scrollLeft > 1 && "start", end > 1 && "end"].filter(Boolean).join(" ");
+export type ScrollAxis = "x" | "y";
+
+export function scrollEdges(box: HTMLElement, axis: ScrollAxis = "x") {
+  const [at, size, view] = axis === "x" ? [box.scrollLeft, box.scrollWidth, box.clientWidth] : [box.scrollTop, box.scrollHeight, box.clientHeight];
+  return [at > 1 && "start", size - view - at > 1 && "end"].filter(Boolean).join(" ");
 }
 
-export function useScrollEdges(row: RefObject<HTMLElement | null>) {
+export function useScrollEdges(row: RefObject<HTMLElement | null>, axis: ScrollAxis = "x") {
   const [more, setMore] = useState("");
   const measure = useCallback(() => {
-    if (row.current) setMore(scrollEdges(row.current));
-  }, [row]);
+    if (row.current) setMore(scrollEdges(row.current, axis));
+  }, [row, axis]);
   useLayoutEffect(measure);
   useEffect(() => {
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [measure]);
+    const box = row.current;
+    const observer = box && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (box) observer?.observe(box);
+    return () => {
+      window.removeEventListener("resize", measure);
+      observer?.disconnect();
+    };
+  }, [measure, row]);
   return { more, measure };
 }
 

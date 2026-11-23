@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
-import { bleed, MenuRule } from "../components/picker/PickerMenu";
+import { MenuRule } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { type BoardDisplay, showAllColumns, toggleHidden } from "./board-columns";
-import { CheckSection, ColumnsSection, columnsChanged } from "./ColumnsSection";
+import { CheckSection, CheckSections, ColumnsSection, columnsChanged } from "./ColumnsSection";
 import { GroupPicker, groupChanged, groupLabel } from "./GroupPicker";
 import type { ListControls, PanelPickerProps } from "./list-controls";
 import { SortDirection, SortPicker, sortChanged, sortLabel } from "./SortPicker";
@@ -81,6 +81,7 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
   const label = "text-field-label text-faint";
   const onBoard = state.viewType === "kanban" ? board : undefined;
   const emptyId = useId();
+  const sections = state.viewType !== "kanban" ? <ColumnsSection {...controls} touch={touch} /> : board && <BoardSections {...controls} board={board} touch={touch} />;
 
   return (
     <SubViews<DisplayPicker>
@@ -127,18 +128,11 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
                 </label>
               )}
             </div>
-            {state.viewType !== "kanban" ? (
+            {sections && (
               <>
                 <MenuRule />
-                <ColumnsSection {...controls} touch={touch} />
+                <CheckSections touch={touch}>{sections}</CheckSections>
               </>
-            ) : (
-              board && (
-                <>
-                  <MenuRule />
-                  <BoardSection {...controls} board={board} touch={touch} />
-                </>
-              )
             )}
           </>
         );
@@ -157,15 +151,7 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
   );
 }
 
-function hideStackedRule(scroller: HTMLElement) {
-  const rule = scroller.querySelector<HTMLElement>(":scope > [data-slot=menu-rule]");
-  const next = rule?.nextElementSibling?.querySelector("[data-slot=check-section-head]");
-  if (!rule || !next) return;
-  const near = rule.getBoundingClientRect().top - scroller.getBoundingClientRect().top < next.getBoundingClientRect().height;
-  rule.style.visibility = near ? "hidden" : "";
-}
-
-function BoardSection({ state, onChange, board, touch }: Pick<ListControls, "state" | "onChange"> & { board: BoardDisplay; touch: boolean }) {
+function BoardSections({ state, onChange, board, touch }: Pick<ListControls, "state" | "onChange"> & { board: BoardDisplay; touch: boolean }) {
   const hidden = new Set(state.hiddenColumns);
   const rows = board.columns.map((column) => {
     const key = groupKeyOf(column.key);
@@ -173,16 +159,14 @@ function BoardSection({ state, onChange, board, touch }: Pick<ListControls, "sta
   });
   const shown = new Set(shownCardFields(state.cardFields, board.cards));
   return (
-    <div data-scroll onScroll={(event) => hideStackedRule(event.currentTarget)} className={cn(bleed, "flex min-h-columns min-w-0 flex-col overflow-x-hidden overflow-y-auto")}>
+    <>
       <CheckSection
         title={board.title}
         rows={rows}
         onToggle={(key) => onChange((current) => ({ hiddenColumns: toggleHidden(current.hiddenColumns, board, key) }))}
         action={board.hidden > 0 ? { label: copy.lists.board.showAll, icon: EyeIcon, onSelect: () => onChange(showAllColumns) } : undefined}
         touch={touch}
-        sticky
       />
-      <MenuRule />
       <CheckSection
         title={copy.lists.board.cardFields}
         rows={board.cards.choices.map((field) => ({ key: field.key, label: field.label, checked: field.title || shown.has(field.key), fixed: field.title }))}
@@ -193,8 +177,8 @@ function BoardSection({ state, onChange, board, touch }: Pick<ListControls, "sta
             : { label: copy.lists.board.cardFieldsReset, text: copy.common.reset, icon: RotateCcwIcon, onSelect: () => onChange({ cardFields: null }) }
         }
         touch={touch}
-        sticky
+        ruled
       />
-    </div>
+    </>
   );
 }

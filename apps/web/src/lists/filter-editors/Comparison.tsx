@@ -2,6 +2,7 @@ import { copy } from "@nextrole/shared";
 import { type ComponentType, type ReactNode, useId, useState } from "react";
 import { Label } from "@/components/ui/label";
 import { ErrorText } from "../../components/ErrorText";
+import { MenuScroller } from "../../components/picker/PickerMenu";
 import { SegmentedControl, segmentedFill } from "../../components/SegmentedControl";
 import type { ComparisonDraft } from "./filter-change";
 
@@ -133,7 +134,7 @@ export function Comparison<Op extends string>({ ops, range, upper, draft, errors
   );
 
   return (
-    <div className="flex flex-col gap-icon-label px-picker-item-x py-picker-item-y">
+    <MenuScroller className="gap-icon-label px-picker-item-x py-picker-item-y">
       {lead}
       <SegmentedControl label={copy.lists.filter.condition} options={ops} value={draft.op} onChange={choose} className={segmentedFill} />
       {touch && draft.op !== range ? (
@@ -146,7 +147,7 @@ export function Comparison<Op extends string>({ ops, range, upper, draft, errors
       ) : (
         shown
       )}
-    </div>
+    </MenuScroller>
   );
 }
 

@@ -32,7 +32,6 @@ _Kind: current. Cap: 60 lines._
 
 - **`saveAsNew` does not retry a taken "View N"**: another tab taking the name in the same moment shows the name error (`useViews`). (2026-11-16)
 
-- **Display's Columns list is a `div role="group"`, not a `fieldset`**: Chrome neither scrolls nor shrinks a flex `fieldset`'s content (`ColumnsSection.tsx`, at its biome ignore). (2026-11-19)
 
 - **View menu rows use `disabled` while a write is out**: focus drops inside the menu; `PickerAction` should take `aria-disabled` as the Save button does. (2026-11-16)
 

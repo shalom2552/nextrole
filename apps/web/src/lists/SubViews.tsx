@@ -30,6 +30,8 @@ export function SubViewHeader({ title, onBack, action, sheet = false }: SubViewH
   );
 }
 
+const pageScrollers = (page: HTMLElement | null) => [...(page?.querySelectorAll<HTMLElement>("[data-menu-scroll]") ?? [])];
+
 const viewStart = `${pickerStart}, [data-slot="line-input"]`;
 
 export const subViewRow = (id: string) => ({ "data-sub-view-row": id });
@@ -47,6 +49,7 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
   const listRoot = useRef<HTMLDivElement>(null);
   const viewRoot = useRef<HTMLDivElement>(null);
   const left = useRef<Id | null>(null);
+  const scrolled = useRef<number[]>([]);
   const view = open === null ? null : children(open, back);
   const shown = view !== null && view !== undefined && view !== false;
 
@@ -59,7 +62,13 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
     }
     const from = left.current;
     left.current = null;
-    if (from !== null) listRoot.current?.querySelector<HTMLElement>(returnTo ?? `[data-sub-view-row="${CSS.escape(from)}"]`)?.focus();
+    if (from === null) return;
+    const scrollers = pageScrollers(listRoot.current);
+    scrolled.current.forEach((top, at) => {
+      const scroller = scrollers[at];
+      if (scroller) scroller.scrollTop = top;
+    });
+    listRoot.current?.querySelector<HTMLElement>(returnTo ?? `[data-sub-view-row="${CSS.escape(from)}"]`)?.focus();
   }, [open, touch, returnTo]);
 
   useEffect(() => {
@@ -85,18 +94,21 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
   backRef.current = back;
   useBackCloses(touch && shown ? 1 : 0, () => backRef.current());
 
+  function openView(id: Id) {
+    scrolled.current = pageScrollers(listRoot.current).map((scroller) => scroller.scrollTop);
+    setOpen(id);
+  }
+
   return (
-    <>
-      <UncappedLists value>
-        <div ref={listRoot} hidden={shown} className="flex min-h-0 flex-1 flex-col">
-          {list(setOpen)}
+    <UncappedLists value>
+      <div ref={listRoot} hidden={shown} className="flex min-h-0 flex-1 flex-col">
+        {list(openView)}
+      </div>
+      {shown && (
+        <div ref={viewRoot} className="flex min-h-0 flex-1 flex-col">
+          {view}
         </div>
-        {shown && (
-          <div ref={viewRoot} className="flex min-h-0 flex-1 flex-col">
-            {view}
-          </div>
-        )}
-      </UncappedLists>
-    </>
+      )}
+    </UncappedLists>
   );
 }
