@@ -50,3 +50,6 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-23] work | ticket #94: board menus and Stage order from the board
 - `ui`: Move Left and Move Right as the approved exception to drag-only reorder; the page menu ends a fixed view's search row, no Add Stage on the board. (user)
 - `ui-catalog`: `MenuKanban` row, `MoreMenu` and `DraftDeleteDialog` named. `gotchas-web`: focus from a menu item goes in `afterClose`; a late hook refetches unless `refetchOnMount` is off, both merged into existing bullets to stay at cap.
+
+## [2026-11-23] work | #92 to #94 final fixes
+- `gotchas-web`: the menu focus bullet again says to open the next thing from `onCloseAutoFocus`; the `refetchOnMount` trap has its own bullet; new bullet on the delete preview and `boardOrder`. Two test-only traps moved to docs/agents/development.md "Traps" to stay at cap.

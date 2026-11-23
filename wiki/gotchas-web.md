@@ -7,7 +7,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and the reason 
 ## Radix, cmdk, drag, sheets, editor
 
 - A dialog opened from state, with no `Trigger`, sends focus to `body` on close. Use `useReturnFocus`, which reads the opener from the press itself: what had focus is no guide (Safari focuses no button on click, Radix none on a pointer-opened menu).
-- A menu's return of focus closes anything opened before it, and focus moved from an item's `onSelect` loses to the open menu's focus trap. Place focus from the menu's `onCloseAutoFocus`, after `preventDefault`: `MoreMenu` `afterClose` (column menus, `BoardColumnMenu.tsx`), or by hand (`OptionListRows.tsx`).
+- A menu's return of focus closes anything opened before it, and focus moved from an item's `onSelect` loses to the open menu's focus trap. Open the next thing, or place focus, from the menu's `onCloseAutoFocus`, after `preventDefault`: `MoreMenu` `afterClose` (column menus, `BoardColumnMenu.tsx`), or by hand (`OptionListRows.tsx`).
 - A closing menu or dialog hands focus to its trigger even when the trigger is gone. The bulk bar waits a tick before focusing Select All as it unmounts; its test covers only Clear (`BulkBar.tsx`).
 - Build pickers on `PickerSurface`: it fixes Tab leaving a portaled popover for the page's last link, the hidden radio input that takes first focus, and a cmdk list with no search that hears no arrows. It also keeps a popover below its trigger while there is room: Radix flips it above and covers what it picks for; no test pins that.
 - A tip on a pushed view's Back takes the Escape that should go back a view, so that tip opens on hover only (`ResponsiveDialog.tsx`).
@@ -43,16 +43,16 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and the reason 
 
 - `mutate(variables, { onError })` callbacks run only while the caller is mounted, so a write from a dialog that then closes fails silently. Put the reaction on the hook (`errorToast` on `useUndoableMutation`) or await `mutateAsync`.
 - `invalidateQueries` swallows a refetch's failure, so a write resolves while the cache holds old data. Put the write's answer in the cache first (`cache` on `useUndoableMutation`).
-- Under `networkMode: "always"`, `refetchOnReconnect` defaults to false and `onlineManager` starts online, so an app opened offline never refetched. Both are set in `createQueryClient`. Queries are stale at once, so a hook that mounts after the page's first read fetches again: the board's column menus read their list with `refetchOnMount` off, or the Pipeline made two more requests (`OptionKanban`).
+- Under `networkMode: "always"`, `refetchOnReconnect` defaults to false and `onlineManager` starts online, so an app opened offline never refetched. Both are set in `createQueryClient`.
+- Queries are stale at once, so a hook that mounts after the page's first read fetches again: the board's column menus read their list with `refetchOnMount` off, or the Pipeline made two more requests (`OptionKanban`).
+- An option list draft drops a deleted option from its rows at once, but the records keep it until the save answers: the board ranks a column missing from the rows by the cached list (`boardOrder`, `BoardColumnMenu.tsx`), or its cards vanished for the whole write.
 - `isFetchedAfterMount` and `dataUpdatedAt` count a `setQueryData` as an update: to know the server was read, use `useReadSinceMount`.
 - `useQueries` returns a new array every render, so `useMemo` cannot key on it (`use-list-data.ts`).
 - Search pages by offset, so a record added or deleted between two loads repeats a hit. `useRecordSearch` keeps one hit per id; no test covers it.
-- In tests, observers hear of a fetch on a zero timeout and `mutationFn` runs some microtasks after `mutate`: wait for what the screen shows, and `await act(async () => {})` before swapping a `fetch` stub.
 - The default search parser reads every param as JSON: a hand-typed `?q=42` arrives as a number. Way around: `searchParam` (`use-list-state.ts`).
 - History changes made in one tick become a single `pushState`: a replace then a push drops the replace. Await each navigation (`Layers`, `history-layers.ts`).
 - A navigate drops the history entry's state unless it passes `state: true`, and scrolls to the top unless `resetScroll: false`. On a phone that state marks an open sheet (`replace`, `use-list-state.ts`).
 - `scrollToTopSelectors` resets one element per selector, so each area that scrolls has its own selector (`pageScrollerSelectors`).
-- `useListState` writes return the router's promise though typed `void`: use `await act(() => ...)`, or every later test in the file renders nothing.
 - `DataTable` rebuilds its cells when `columns`, `rowLink` or `rowId` change identity, and rebuilt option cells refetch. Keep them stable.
 - Measured row sizes are kept for the module, not per mount, so a list reopened with Back has its full height at once and its scroll comes back (`learnedSizes`).
 - A windowed list whose scroll box has no bounded height when it first measures draws every row: the phone board drew all 3,000 cards at first paint. A column's layout effect runs before the board's, so on a phone `useFitHeight` (`Kanban.tsx`) bounds the board from the first render, before it knows its top. The first card, with no gap above it, learns its own size (`cardSize`): sharing one, every card not yet drawn was a gap short and a column scrolled far down landed 42px off. The learned sizes are dropped and the drawn cards measured again when the card's lines change (`cardShape`), or they land off the same way.
