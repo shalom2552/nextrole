@@ -29,7 +29,7 @@ export function ColumnsSection({ fields, state: { columns }, onChange, touch }: 
         {copy.lists.columns.title}
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds, so the rows ran past the popover. */}
-      <div role="group" aria-labelledby={heading} className={cn("flex min-w-0 flex-col", !touch && "min-h-0 overflow-x-hidden overflow-y-auto")}>
+      <div role="group" aria-labelledby={heading} className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto">
         {columnFields(fields).map((field) => (
           <label key={field.key} htmlFor={`${heading}-${field.key}`} className={cn(pickerRow(touch), "shrink-0 cursor-pointer has-disabled:cursor-default")}>
             <Checkbox

@@ -161,3 +161,21 @@ test("on a fixed view the panel has no Group box, and its group raises no cue", 
   expect(panelControls(panel)).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending]);
   expect(within(panel).queryByText(copy.lists.display.group)).toBeNull();
 });
+
+test("on a phone only the Columns list scrolls in the Display sheet: the view switch, Sort and Group stay outside it", async () => {
+  renderDisplay({ width: 400, switchable: true });
+  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
+
+  const sheet = await screen.findByRole("dialog", { name: displayTitle });
+  const body = sheet.querySelector("[data-slot=toolbar-menu]") as HTMLElement;
+  const scrollers = [...body.querySelectorAll<HTMLElement>(".overflow-y-auto")];
+  const columns = within(sheet).getByRole("group", { name: copy.lists.columns.title });
+  expect(scrollers).toEqual([columns]);
+  const outside = [
+    within(sheet).getByRole("radiogroup", { name: copy.lists.viewType.label }),
+    within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }),
+    within(sheet).getByRole("button", { name: copy.lists.display.noGrouping }),
+  ];
+  expect(outside.map((control) => columns.contains(control))).toEqual([false, false, false]);
+  expect(within(columns).getAllByRole("checkbox")).toHaveLength(3);
+});

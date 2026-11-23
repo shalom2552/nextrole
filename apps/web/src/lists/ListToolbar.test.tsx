@@ -94,15 +94,24 @@ test("on a desktop the first row holds the tabs, the view's Reset and Save, then
   expect(count().compareDocumentPosition(kanban()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
-test("on a phone the rows are the tabs alone; search, Filter, Display and New; the chips; then Reset and Save, and the count", async () => {
+test("on a phone the rows are the tabs alone; search, Filter, Display and New; the chips; then Reset and Save", async () => {
   renderToolbar({ width: 400, initial: { filters: [kindFilter] }, views });
   await screen.findByRole("button", { name: kindChip });
 
   expect(order()).toEqual([copy.lists.views.tabs, copy.lists.search.label, filterOne, displayTitle, newOrganization, kindChip, removeKind, copy.lists.views.resetChanges]);
-  const { tabs, reset, create, search, filter, display, count, chip } = parts;
-  expect(rowsOf([tabs(), search(), filter(), display(), create(), chip(), reset(), count()])).toEqual([0, 1, 1, 1, 1, 2, 3, 3]);
+  const { tabs, reset, create, search, filter, display, chip } = parts;
+  expect(rowsOf([tabs(), search(), filter(), display(), create(), chip(), reset()])).toEqual([0, 1, 1, 1, 1, 2, 3]);
   expect(tabs().parentElement?.childElementCount).toBe(1);
   expect(screen.queryByRole("radiogroup", { name: viewType.label })).toBeNull();
+});
+
+const shownRows = () => [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])].filter((row) => !row.matches(".sr-only") && (row.textContent !== "" || row.querySelector("button, a, textarea")));
+
+test("on a phone an unchanged view adds no row after the chips", async () => {
+  renderToolbar({ width: 400, views: { tabs: null, actions: null } });
+  await screen.findByRole("button", { name: displayTitle });
+
+  expect(shownRows()).toHaveLength(1);
 });
 
 test("on a phone the view type is the Display sheet's first row, as text, and a choice writes only the view type and keeps the sheet open", async () => {
@@ -122,13 +131,13 @@ test("on a phone the view type is the Display sheet's first row, as text, and a 
 
 const fixedViews = { tabs: null, actions: views.actions };
 
-test("on a desktop a fixed view has no tabs row: search, Filter, Display, the count and New share the first, then the chips end with Reset and Save", async () => {
+test("on a desktop a fixed view has no tabs row: search, Filter, Display and New share the first, then the chips end with Reset and Save", async () => {
   renderToolbar({ fixed: true, initial: { filters: [kindFilter] }, views: fixedViews });
   await screen.findByRole("button", { name: kindChip });
 
   expect(order()).toEqual([copy.lists.search.label, filterOne, displayTitle, newOrganization, kindChip, removeKind, copy.lists.views.resetChanges]);
-  const { reset, create, search, filter, display, count, chip } = parts;
-  expect(rowsOf([search(), filter(), display(), count(), create(), chip(), reset()])).toEqual([0, 0, 0, 0, 0, 1, 1]);
+  const { reset, create, search, filter, display, chip } = parts;
+  expect(rowsOf([search(), filter(), display(), create(), chip(), reset()])).toEqual([0, 0, 0, 0, 1, 1]);
 });
 
 test("on a desktop a fixed view with changes and no chips puts Reset and Save on a row of their own", async () => {
@@ -139,13 +148,13 @@ test("on a desktop a fixed view with changes and no chips puts Reset and Save on
   expect(rowsOf([search(), reset()])).toEqual([0, 1]);
 });
 
-test("on a phone a fixed view has no tabs row: search, Filter, Display and New, then the chips, then Reset and Save, and the count", async () => {
+test("on a phone a fixed view has no tabs row: search, Filter, Display and New, then the chips, then Reset and Save", async () => {
   renderToolbar({ width: 400, fixed: true, initial: { filters: [kindFilter] }, views: fixedViews });
   await screen.findByRole("button", { name: kindChip });
 
   expect(order()).toEqual([copy.lists.search.label, filterOne, displayTitle, newOrganization, kindChip, removeKind, copy.lists.views.resetChanges]);
-  const { reset, create, search, filter, display, count, chip } = parts;
-  expect(rowsOf([search(), filter(), display(), create(), chip(), reset(), count()])).toEqual([0, 0, 0, 0, 1, 2, 2]);
+  const { reset, create, search, filter, display, chip } = parts;
+  expect(rowsOf([search(), filter(), display(), create(), chip(), reset()])).toEqual([0, 0, 0, 0, 1, 2]);
 });
 
 test.each([
@@ -155,8 +164,7 @@ test.each([
   renderToolbar({ width, fixed: true, views: { tabs: null, actions: null } });
   await screen.findByRole("button", { name: displayTitle });
 
-  const rows = [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])].filter((row) => row.textContent !== "" || row.querySelector("button, a, textarea"));
-  expect(rows).toHaveLength(width === 400 ? 2 : 1);
+  expect(shownRows()).toHaveLength(1);
 });
 
 test.each([
@@ -209,12 +217,26 @@ test.each([
 test.each([
   ["on a desktop", desktopWidth],
   ["on a phone", 400],
-])("%s the Filter button is the one way to add a filter, and the count shows", async (_case, width) => {
+])("%s the Filter button is the one way to add a filter", async (_case, width) => {
   renderToolbar({ width, initial: { filters: [kindFilter] } });
   await screen.findByRole("button", { name: kindChip });
 
   expect(screen.getAllByRole("button", { name: new RegExp(`^${filterTitle}`) })).toHaveLength(1);
-  expect(screen.getByText(count(12, copy.terms.organization.sentence)).closest(".sr-only")).toBeNull();
+});
+
+test.each([
+  ["a desktop list the count shows and", desktopWidth, false, true],
+  ["a phone list the count is hidden but", 400, false, false],
+  ["a desktop fixed view the count is hidden but", desktopWidth, true, false],
+  ["a phone fixed view the count is hidden but", 400, true, false],
+])("on %s is read out politely", async (_case, width, fixed, shown) => {
+  renderToolbar({ width, fixed });
+  await screen.findByRole("button", { name: displayTitle });
+
+  const regions = document.querySelectorAll("[data-slot=list-toolbar] [aria-live=polite]");
+  expect(regions).toHaveLength(1);
+  expect(regions[0]?.textContent).toBe(count(12, copy.terms.organization.sentence));
+  expect(regions[0]?.closest(".sr-only") === null).toBe(shown);
 });
 
 test("on a phone the Display sheet holds the Sort and Group boxes and the columns, and a group choice goes back to it", async () => {

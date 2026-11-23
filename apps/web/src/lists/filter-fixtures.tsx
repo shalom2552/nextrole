@@ -90,13 +90,14 @@ interface DisplayOptions {
   listFields?: readonly ListField[];
   disabled?: boolean;
   fixed?: boolean;
+  switchable?: boolean;
 }
 
-export function renderDisplay({ width = window.innerWidth, initial = {}, listFields = builtInFields, disabled = false, fixed = false }: DisplayOptions = {}) {
+export function renderDisplay({ width = window.innerWidth, initial = {}, listFields = builtInFields, disabled = false, fixed = false, switchable = false }: DisplayOptions = {}) {
   window.innerWidth = width;
   const view = (controls: ListControls) => (
     <>
-      <DisplayButton {...controls} touch={width < 768} disabled={disabled} fixed={fixed} />
+      <DisplayButton {...controls} touch={width < 768} disabled={disabled} fixed={fixed} switchable={switchable} />
       <button type="button">{nextControl}</button>
     </>
   );

@@ -46,15 +46,7 @@ export function DisplayButton({ touch, disabled, fixed = false, switchable = fal
 
   return (
     <PickerSurface open={open && !disabled} onOpenChange={setOpen} title={copy.lists.display.title} slot="toolbar-menu" className="w-filter-menu" trigger={trigger}>
-      {(inSheet) =>
-        inSheet ? (
-          <div>
-            <DisplayPanel {...controls} fixed={fixed} switchable={switchable} touch />
-          </div>
-        ) : (
-          <DisplayPanel {...controls} fixed={fixed} switchable={switchable} touch={false} />
-        )
-      }
+      {(inSheet) => <DisplayPanel {...controls} fixed={fixed} switchable={switchable} touch={inSheet} />}
     </PickerSurface>
   );
 }

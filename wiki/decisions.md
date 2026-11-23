@@ -168,3 +168,10 @@ Date: 2026-11-22 · Status: accepted
 Date: 2026-11-22 · Status: accepted
 - An Interaction's Type (message, call, meeting) and Direction are fixed lists. Rejected: Option lists, because the user could rename what Waiting reads. (user, 2026-11-22)
 - Built-in only, not a custom field kind. The Medium, which no logic reads, is an Option list the user edits.
+
+## D79 The record count shows only on desktop list pages, not on a phone or the Pipeline
+Date: 2026-11-22 · Status: accepted
+- A choice that "might change". (user, 2026-11-22)
+- On a phone it took a full row just for the number. That row stays only for Reset and Save, shown while a view has changes. Desktop list pages keep the count where it was. (user, 2026-11-22)
+- Screen readers still hear the number after a search or filter change, through visually hidden text. (user, 2026-11-22)
+- Rejected: the count next to the page title, offered and not chosen. (user, 2026-11-22)

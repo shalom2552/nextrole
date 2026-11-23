@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import type { Ref } from "react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { type Action, ActionRow, Actions } from "../components/Actions";
 import { useBelow } from "../hooks/use-below";
 import { DisplayButton } from "./DisplayButton";
@@ -38,7 +37,12 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
   const viewType = !fixed && (loading || canBeBoard(controls.fields)) && <ViewTypeSwitch {...controls} disabled={loading} />;
   const matchedText = matched !== undefined && count(matched, labels.sentence);
   const chips = <FilterChips {...controls} />;
-  const counted = "whitespace-nowrap text-count text-faint";
+  const countShown = !phone && !fixed;
+  const countRegion = (
+    <span aria-live="polite" className={countShown ? "ml-auto whitespace-nowrap text-count text-faint" : "sr-only"}>
+      {matchedText}
+    </span>
+  );
   const newButton = create && <Actions actions={[{ ...create, icon: PlusIcon, primary: true }]} />;
 
   if (phone) {
@@ -58,12 +62,12 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
           )}
         </ActionRow>
         {chips}
-        <div data-action-row="" className="flex min-h-control-sm items-center gap-buttons">
-          {views?.actions}
-          <span aria-live="polite" className={cn("ml-auto min-h-lh", counted)}>
-            {matchedText}
-          </span>
-        </div>
+        {views?.actions && (
+          <div data-action-row="" className="flex min-h-control-sm items-center gap-buttons">
+            {views.actions}
+          </div>
+        )}
+        {countRegion}
       </div>
     );
   }
@@ -80,11 +84,9 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
       <ActionRow>
         <div className="w-list-search min-w-0">{search}</div>
         {menus}
-        <span aria-live="polite" className={cn("ml-auto", counted)}>
-          {matchedText}
-        </span>
+        {countRegion}
         {viewType}
-        {fixed && newButton}
+        {fixed && <div className="ml-auto shrink-0">{newButton}</div>}
       </ActionRow>
       {fixed ? (
         <div className="flex items-center gap-buttons has-[>:empty:only-child]:hidden">
