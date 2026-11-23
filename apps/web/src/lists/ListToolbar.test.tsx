@@ -304,7 +304,7 @@ const liveRegion = () => document.querySelector("[data-slot=list-toolbar] [aria-
 
 test.each([
   ["a desktop list, after the count and before the view type", desktopWidth, false, 1],
-  ["a desktop fixed view, before New", desktopWidth, true, 0],
+  ["a desktop fixed view, on the chips row so the search box keeps its width", desktopWidth, true, 1],
   ["a tablet fixed view, on the chips row so the search box keeps its width", 800, true, 1],
   ["a phone list, in the Reset and Save row after the chips", 400, false, 3],
   ["a phone fixed view, in the Reset and Save row after the chips", 400, true, 2],
@@ -317,7 +317,6 @@ test.each([
   expect(rowsOf([shown])).toEqual([row]);
   expect(liveRegion()).toBe(`${count(12, copy.terms.organization.sentence)}, ${copy.lists.board.hidden(2)}`);
   if (width === desktopWidth && !fixed) expect(parts.count().compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  if (width === desktopWidth && fixed) expect(shown.compareDocumentPosition(parts.create()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test.each([

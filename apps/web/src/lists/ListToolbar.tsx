@@ -29,7 +29,6 @@ export interface ListToolbarProps extends ListControls {
 
 export function ListToolbar({ matched, labels, loading, searchRef, views, create, fixed = false, hidden = 0, board, menu, ...controls }: ListToolbarProps) {
   const phone = useBelow("md");
-  const tablet = useBelow("lg");
   const { state, onChange } = controls;
   const search = <SearchField ref={searchRef} value={state.search} onChange={(search) => onChange({ search })} />;
   const button = { ...controls, touch: phone, disabled: loading };
@@ -103,7 +102,6 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
         {viewType}
         {fixed && (
           <div className="ml-auto flex shrink-0 items-center gap-buttons">
-            {!tablet && hiddenText}
             {newButton}
             {pageMenu}
           </div>
@@ -112,10 +110,10 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
       {fixed ? (
         <div className="flex items-center gap-buttons has-[>:empty:only-child]:hidden">
           {chips}
-          {(views?.actions || (tablet && hiddenText)) && (
+          {(views?.actions || hiddenText) && (
             <div className="ml-auto flex shrink-0 items-center gap-buttons">
               {views?.actions}
-              {tablet && hiddenText}
+              {hiddenText}
             </div>
           )}
         </div>
