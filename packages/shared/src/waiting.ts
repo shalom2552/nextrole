@@ -30,6 +30,8 @@ export interface WaitingFacts extends ThreadFacts {
 
 const dayMs = 86_400_000;
 
+export const dormantDaysAfterQuiet = 30;
+
 export const happenedBy = (now: Date) => new Date(now.getTime() + clockSkewMs);
 
 export const hasHappened = (at: string, now: Date) => Date.parse(at) <= happenedBy(now).getTime();
@@ -41,11 +43,15 @@ function lastTouch({ last, stage }: Pick<WaitingFacts, "last" | "stage">, option
   return moved !== null && (logged === null || moved > logged.at) ? { at: moved, direction: "outgoing" } : logged;
 }
 
+const dormant = (last: ThreadInteraction | null, now: Date, quietDays: number) =>
+  last !== null && now.getTime() - Date.parse(last.occurredAt) >= (quietDays + dormantDaysAfterQuiet) * dayMs;
+
 export function waitingState({ now, quietDays, last, planned, followUp, stage }: WaitingFacts): WaitingState | null {
   const option = stage?.stages.find((candidate) => candidate.id === stage.stageId);
   if (option && isClosedStage(option)) return "closed";
   if (followUp) return Date.parse(followUp.at) <= now.getTime() ? "followUpDue" : "waitingOnThem";
-  const touch = lastTouch({ last, stage }, option);
+  const counted = stage || !dormant(last, now, quietDays) ? last : null;
+  const touch = lastTouch({ last: counted, stage }, option);
   if (!touch) return stage ? "notStarted" : planned ? "waitingOnThem" : null;
   if (touch.direction === "incoming") return "waitingOnMe";
   return !planned && now.getTime() - touch.at > quietDays * dayMs ? "quiet" : "waitingOnThem";

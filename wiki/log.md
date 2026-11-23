@@ -82,3 +82,6 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-23] work | follow-up round: date Clear overlap, quick log direction
 - `gotchas-css` Browsers: Android draws date inputs with an arrow through `appearance`, under the Clear X.
 - `glossary` Log button: one per kind, in the chosen direction.
+
+## [2026-11-23] work | follow-up round: dormant Contacts, phone row day
+- `decisions` D81: a Contact with nothing logged for Quiet After plus 30 days has no state (user delegated). Index Open: the #22 "states never end" part closed.

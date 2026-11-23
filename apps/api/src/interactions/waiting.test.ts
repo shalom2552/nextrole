@@ -105,6 +105,20 @@ test("Quiet follows the Quiet After setting", async () => {
   expect(await waiting("contacts", lena)).toBe("quiet");
 });
 
+test("a Contact with nothing logged for Quiet After plus 30 days has no state, an Application keeps one", async () => {
+  const [lena, amit] = [await contact("Lena Hartmann"), await contact("Amit Levi")];
+  const backend = await application();
+  await log("incoming", "2026-10-17T12:00:00.000Z", { contacts: [lena], applications: [backend] });
+  await log("outgoing", "2026-10-17T12:00:01.000Z", { contacts: [amit] });
+
+  expect(await waiting("contacts", lena)).toBeNull();
+  expect(await waiting("contacts", amit)).toBe("quiet");
+  expect(await waiting("applications", backend)).toBe("waitingOnMe");
+
+  await quietAfter(8);
+  expect(await waiting("contacts", lena)).toBe("waitingOnMe");
+});
+
 test("a Follow-Up overrides the Interactions: due is Follow-Up Due, still ahead is Waiting on Them", async () => {
   const lena = await contact("Lena Hartmann");
   await log("incoming", iso(1), { contacts: [lena] });

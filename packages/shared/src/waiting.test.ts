@@ -147,6 +147,43 @@ describe("a Contact", () => {
   });
 });
 
+describe("a Contact gone dormant", () => {
+  const thirtySevenDaysAgo = "2026-10-17T12:00:00.000Z";
+  const justAfter = "2026-10-17T12:00:00.001Z";
+
+  test("with nothing logged for Quiet After plus 30 days has no state, an instant earlier it is Quiet", () => {
+    expect(contact({ last: sent(thirtySevenDaysAgo) })).toBeNull();
+    expect(contact({ last: sent(justAfter) })).toBe("quiet");
+    expect(contact({ last: sent("2026-07-01T09:00:00.000Z") })).toBeNull();
+  });
+
+  test("stops waiting on me too", () => {
+    expect(contact({ last: replied(justAfter) })).toBe("waitingOnMe");
+    expect(contact({ last: replied(thirtySevenDaysAgo) })).toBeNull();
+  });
+
+  test("moves with Quiet After", () => {
+    expect(contact({ quietDays: 1, last: sent("2026-10-23T12:00:00.000Z") })).toBeNull();
+    expect(contact({ quietDays: 1, last: sent("2026-10-23T12:00:00.001Z") })).toBe("quiet");
+    expect(contact({ quietDays: 60, last: sent("2026-08-25T12:00:00.000Z") })).toBeNull();
+    expect(contact({ quietDays: 60, last: sent("2026-08-25T12:00:00.001Z") })).toBe("quiet");
+  });
+
+  test("still shows a Follow-Up and a planned Interaction", () => {
+    const old = replied("2026-07-01T09:00:00.000Z");
+    expect(contact({ last: old, followUp: { at: "2026-11-22T00:00:00.000Z" } })).toBe("followUpDue");
+    expect(contact({ last: old, followUp: { at: "2026-11-26T00:00:00.000Z" } })).toBe("waitingOnThem");
+    expect(contact({ last: old, planned: true })).toBe("waitingOnThem");
+  });
+
+  test("never happens to an Application, which has Closed instead", () => {
+    const stage = history(entry(applied, "2026-06-01T09:00:00.000Z"));
+    expect(application({ stage, last: sent("2026-07-01T09:00:00.000Z") })).toBe("quiet");
+    expect(application({ stage, last: replied("2026-07-01T09:00:00.000Z") })).toBe("waitingOnMe");
+    expect(application({ stage })).toBe("quiet");
+  });
+});
+
 describe("an Interaction has happened", () => {
   test("once its time has passed, or when it is at most a minute ahead, for a clock that runs fast", () => {
     expect(hasHappened("2026-11-23T11:00:00.000Z", now)).toBe(true);

@@ -44,5 +44,5 @@ Read the pages whose "Read when" matches your task, and only those. Lines orient
 - No touch drag on the kanban until #84: on a phone Stage changes on the record. (user, 2026-11-22)
 - Interactions are not linkable: not in record search, not mentionable, no relation can target them. If #24 changes that, a delete that sweeps Interactions must also strip relation values naming them.
 - #21 left for the user: phone card rows show no notes; the log toast drops the quotes the Toast pattern puts round a name; Contacts kanban cards could show days since Last Contact as Applications do.
-- #22 left for the user: Contact states never end: one whose last message was a rejection reads Waiting on Me for good, and anyone messaged once reads Quiet for good (asked 2026-11-23, unanswered). The Quiet pill shows no day count.
+- #22 left for the user: the Quiet pill shows no day count.
 - #95 left for the user: the date shortcuts are the same four on every date field (Next 7 Days on Last Contact and Applied never matches) and none is "more than 14 days ago"; weeks, months, "this week" and "this month" wait for a week-start setting (#77).

@@ -192,4 +192,5 @@ Date: 2026-11-23 · Status: accepted
 - Applying and the latest Stage change count as activity, so a user who logs nothing still gets sensible states. (user, 2026-11-23) While a thread has a planned Interaction it never reads Quiet.
 - Every feature is optional and an unused one stays silent: a user who skips one still has a useful app. It widens D76. (user, 2026-11-23)
 - Logging clears the Follow-Ups of the records in its threads, and the toast offers Keep. (user, 2026-11-23)
+- A Contact with no past Interaction for Quiet After plus 30 days (`dormantDaysAfterQuiet`) has no state, so one messaged once is not Quiet or Waiting on Me for good; a Follow-Up or a planned Interaction still shows. An Application keeps its state and ends in Closed. Rejected: a setting for the days. (user delegated, 2026-11-23)
 - Supersedes: D16, its Contact part (a Contact's personal thread only)

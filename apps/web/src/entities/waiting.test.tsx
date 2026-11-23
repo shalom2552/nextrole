@@ -50,6 +50,23 @@ test("the Contacts list opens on Relevance: a reply owed first, then the quiet o
   expect(panel.queryByRole("button", { name: directions.descending })).toBeNull();
 });
 
+test("a Contact with nothing logged for Quiet After plus 30 days has no state and sorts with the Contacts that have none", async () => {
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
+  const noa = contact(4, "Noa Peretz");
+  const long = interaction(12, { occurredAt: daysAgo(40), direction: "incoming", contacts: [noa.id] });
+  serve({
+    records: { contacts: [structuredClone(aaron), structuredClone(lena), structuredClone(amit), noa], organizations: [], applications: [], interactions: [structuredClone(sent), structuredClone(replied), long] },
+    fallback: fakeViewsApi([], lists.fetch).fetch,
+    lists: lists.lists,
+  });
+  await openAddress("/contacts");
+  await loadedRows();
+
+  await waitFor(() => expect(titles().slice(0, 2)).toEqual(["Amit Levi", "Lena Hartmann"]));
+  expect(titles().slice(2).toSorted()).toEqual(["Aaron Abel", "Noa Peretz"]);
+  expect(waitingCell("Noa Peretz")).toBe("");
+});
+
 test("an empty Follow-Up cell is left blank, as an empty Waiting cell is, not drawn as a dash", async () => {
   setupContacts();
   await openAddress("/contacts");
