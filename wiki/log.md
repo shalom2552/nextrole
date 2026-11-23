@@ -60,3 +60,7 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-23] work | #92 to #94 review fixes
 - `gotchas-css`: mandatory snapping re-snaps after a layout change; the phone board stops snapping while a card is dragged.
+
+## [2026-11-23] work | #92 to #94 Display and error toast redesign
+- `ui-catalog`: `CheckSection` row says where a section's bulk action sits and names `bleed`.
+- `ui-writing`: errors fit a 2-line toast at 360 (user); stale reasons end "Reload."
