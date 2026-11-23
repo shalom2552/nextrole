@@ -52,6 +52,7 @@ Which shared piece to reach for, so screens reuse instead of re-implement and a 
 | An entity type's list, New and record pages | the generic pages in `entities/` and `EntityList`, never per type (decisions D32) |
 | Deleting a record, alone or in bulk | `useDeleteConfirm`, `lossText` |
 | A one-line name of a record | `useRecordIdentity`, `useRelatedRecord`; undefined until loaded, so show a skeleton meanwhile |
+| A date, time or date-time box (its picker icon on touch, Clear's room) | `DateBox` (`controls.tsx`) |
 | A field kind's control and list cell | `entities/fields/kinds.ts` and `list-parts.ts`: add a kind in both; `day.ts` words every date and time |
 | A record page and its panel parts; a main-column card | `RecordLayout`, `RecordSection`, `RecordProperties`; `TitledCard` |
 | A panel section of linked records | `LinksSection`, `LinkedRecordRow`, `MentionedInSection` |

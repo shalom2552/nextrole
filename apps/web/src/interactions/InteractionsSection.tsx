@@ -29,6 +29,7 @@ import { formatInstant } from "../entities/fields/day";
 import { newLabel, newPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
 import { useMinuteClock } from "../hooks/use-minute-clock";
+import { useToday } from "../hooks/use-today";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
 import { useListDefinition, useOptionList } from "../option-lists/api";
 import { useLogInteraction, useTimeline } from "./api";
@@ -187,7 +188,7 @@ function FollowUpLine({ of, record, field }: { of: EntityType; record: EntityRec
   const box = useRef<HTMLDivElement>(null);
   const saving = useRef(0);
   const value = record.values[field.key];
-  const shown = followUpText(value);
+  const shown = followUpText(value, useToday());
 
   useEffect(() => {
     if (open) document.getElementById(id)?.focus();
@@ -279,8 +280,8 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
     setShownBusy(new Set(busy.current));
     log.mutateAsync({ kind, direction: kind === "meeting" ? "outgoing" : direction, [linkKey]: [id] }).then(
       () => {
-        const pending = timers.current;
         setDirection("outgoing");
+        const pending = timers.current;
         if (!pending) return;
         const timer = setTimeout(() => {
           pending.delete(timer);

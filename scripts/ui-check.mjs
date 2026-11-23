@@ -230,12 +230,22 @@ function measure() {
     add("text-wrap", `"${text}" in ${where} is on ${bands.length} lines, ${tenths(owner.getBoundingClientRect().width)}px wide`);
   }
 
+  for (const input of document.querySelectorAll("input:is([type=date], [type=time], [type=datetime-local])")) {
+    if (visible(input) && getComputedStyle(input).appearance !== "none") add("date-box", `${desc(input)}: the date box keeps its native look, so Android draws its own arrow`);
+  }
   for (const clear of document.querySelectorAll("[data-slot=date-input] > button")) {
     const input = clear.parentElement.querySelector(":scope > input");
-    if (!input || !visible(input) || !visible(clear)) continue;
-    const under = innerBox(input).right - clear.getBoundingClientRect().left;
-    if (under > 0.5) add("under-clear", `${desc(clear)}: the date box's content runs ${tenths(under)}px under it`);
-    if (getComputedStyle(input).appearance !== "none") add("under-clear", `${desc(clear)}: the date box keeps its native look, so Android draws its arrow under it`);
+    if (!input || !visible(input)) continue;
+    const at = () => [innerBox(input).right, clear.getBoundingClientRect().left];
+    const [restEnd, restClear] = at();
+    const had = document.activeElement;
+    input.focus({ preventScroll: true });
+    const [focusEnd, focusClear] = at();
+    if (had instanceof HTMLElement) had.focus({ preventScroll: true });
+    else input.blur();
+    const under = Math.max(restEnd - restClear, focusEnd - focusClear);
+    if (under > 0.5) add("date-box", `${desc(clear)}: the date box's content runs ${tenths(under)}px under it`);
+    if (Math.abs(focusEnd - restEnd) > 0.5 || Math.abs(focusClear - restClear) > 0.5) add("date-box", `${desc(clear)}: the date box moves ${tenths(focusEnd - restEnd)}px when it takes focus`);
   }
 
   const scrollWidth = document.documentElement.scrollWidth;

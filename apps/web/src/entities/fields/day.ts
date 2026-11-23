@@ -1,13 +1,27 @@
-import { copy } from "@nextrole/shared";
-export function formatDay(day: string): string {
+import { copy, dayOf } from "@nextrole/shared";
+
+function localDate(day: string): Date {
   const [year, month, date] = day.split("-").map(Number) as [number, number, number];
-  return new Date(year, month - 1, date).toLocaleDateString(undefined, { dateStyle: "medium" });
+  return new Date(year, month - 1, date);
+}
+
+const shortDay = (day: string, today: string): Intl.DateTimeFormatOptions => ({
+  month: "short",
+  day: "numeric",
+  ...(day.slice(0, 4) !== today.slice(0, 4) && { year: "numeric" }),
+});
+
+export function formatDay(day: string): string {
+  return localDate(day).toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
 export function formatShortDay(day: string, today: string): string {
-  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
-  const otherYear = day.slice(0, 4) !== today.slice(0, 4);
-  return new Date(year, month - 1, date).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(otherYear && { year: "numeric" }) });
+  return localDate(day).toLocaleDateString(undefined, shortDay(day, today));
+}
+
+export function formatShortInstant(at: string, today: string): string {
+  const date = new Date(at);
+  return date.toLocaleString(undefined, { ...shortDay(dayOf(date), today), hour: "numeric", minute: "2-digit" });
 }
 
 export function formatInstantDay(at: string): string {

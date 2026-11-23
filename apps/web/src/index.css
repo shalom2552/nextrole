@@ -818,29 +818,51 @@
     color: var(--faint);
 }
 
+:is(input[type="date"], input[type="datetime-local"], input[type="time"]) {
+    appearance: none;
+}
+[data-slot="date-input"] {
+    --date-clear-inset: max(0px, var(--spacing-input-x) + var(--spacing-hairline) - (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
+    --date-clear: 0px;
+    --date-icon: 0px;
+    --date-end: calc(var(--spacing-input-x) + var(--date-clear) + var(--date-icon));
+}
+[data-slot="date-input"][data-clearable] {
+    --date-clear: calc(var(--spacing-control-sm) + var(--date-clear-inset));
+}
+[data-slot="date-input"] > input {
+    padding-inline-end: var(--date-end);
+}
+[data-slot="date-input"] > button {
+    right: var(--date-clear-inset);
+}
+[data-slot="date-icon"] {
+    display: none;
+}
 @media (hover: hover) {
     [data-slot="inline-field"]:not(:hover, :focus-within) [data-slot="date-input"] > input::-webkit-calendar-picker-indicator {
-        display: none;
-    }
-    [data-slot="inline-field"]:not(:focus-within) [data-slot="date-input"] > button {
         visibility: hidden;
     }
-}
-[data-slot="date-input"]:has(> button) > input {
-    appearance: none;
-    padding-inline-end: var(--spacing-control-sm);
-}
-@media (hover: hover) {
-    [data-slot="inline-field"]:not(:focus-within) [data-slot="date-input"] > input {
-        padding-inline-end: var(--spacing-input-x);
+    [data-slot="inline-field"]:not(:hover, :focus-within) [data-slot="date-input"] > button {
+        visibility: hidden;
     }
-    [data-slot="record-properties"] [data-slot="inline-field"]:focus-within [data-slot="date-input"]:has(> button) > input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-        display: none;
+    [data-slot="date-input"]:hover > [data-slot="date-words"] {
+        padding-inline-end: calc(var(--date-end) + var(--spacing-icon) + var(--spacing-hairline));
     }
 }
 @media (hover: none) {
-    [data-slot="inline-field"] [data-slot="date-input"] > input::-webkit-calendar-picker-indicator {
+    [data-slot="date-input"] {
+        --date-icon: calc(var(--spacing-icon) + var(--spacing-icon-label));
+    }
+    [data-slot="date-input"] > input::-webkit-calendar-picker-indicator {
         display: none;
+    }
+    [data-slot="date-icon"] {
+        display: block;
+        right: calc(var(--spacing-input-x) + var(--spacing-hairline) + var(--date-clear));
+        width: var(--spacing-icon);
+        height: var(--spacing-icon);
+        color: var(--muted-foreground);
     }
 }
 [data-slot="date-input"][data-worded] > input {
@@ -848,7 +870,7 @@
 }
 [data-slot="date-words"] {
     right: 0;
-    padding-inline: calc(var(--spacing-input-x) + var(--spacing-hairline));
+    padding-inline: calc(var(--spacing-input-x) + var(--spacing-hairline)) calc(var(--date-end) + var(--spacing-hairline));
 }
 [data-slot="record-facts"] [data-slot="date-words"] {
     padding-inline-start: 0;
@@ -856,16 +878,6 @@
 @variant md {
     [data-slot="record-facts"] [data-slot="segmented-control"] {
         margin-block: calc((var(--spacing-choice) - var(--spacing-control)) / 2);
-    }
-}
-@media (hover: none) {
-    [data-slot="date-input"]:has(> button) > [data-date-words] {
-        padding-inline-end: calc(var(--spacing-control-sm) + var(--spacing-hairline));
-    }
-}
-@media (hover: hover) {
-    [data-slot="date-input"]:hover > [data-slot="date-words"] {
-        padding-inline-end: calc(var(--spacing-input-x) + var(--spacing-icon) + var(--spacing-hairline));
     }
 }
 
@@ -1360,6 +1372,9 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 [data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="contact-input"], [data-slot="date-input"]) {
     width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline) + (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
 }
+[data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="date-input"][data-clearable] {
+    width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline) + (var(--spacing-control-sm) - var(--spacing-icon)) / 2 + var(--date-clear-inset));
+}
 [data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="relation-input"] {
     width: calc(100% + (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
 }
@@ -1521,21 +1536,6 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
         height: 100%;
     }
 }
-:is(button, a)[data-variant="default"][data-size] {
-    border-color: transparent;
-    background-color: var(--primary);
-    color: var(--primary-foreground);
-}
-:is(button, a)[data-variant="default"][data-size]:is(:active, [aria-expanded="true"]) {
-    background-color: var(--primary-hover);
-}
-@media (hover: hover) {
-    :is(button, a)[data-variant="default"][data-size]:hover {
-        background-color: var(--primary-hover);
-    }
-}
-:is(button, a):is([data-variant="outline"], [data-variant="destructive"])[data-size] {
-    border-color: var(--border);
 [data-slot="log-direction"] > button[data-variant][data-size] {
     position: relative;
     &:is(:hover, :focus-visible) {
@@ -1567,6 +1567,21 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
         }
     }
 }
+:is(button, a)[data-variant="default"][data-size] {
+    border-color: transparent;
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+:is(button, a)[data-variant="default"][data-size]:is(:active, [aria-expanded="true"]) {
+    background-color: var(--primary-hover);
+}
+@media (hover: hover) {
+    :is(button, a)[data-variant="default"][data-size]:hover {
+        background-color: var(--primary-hover);
+    }
+}
+:is(button, a):is([data-variant="outline"], [data-variant="destructive"])[data-size] {
+    border-color: var(--border);
     background-color: var(--card);
     color: var(--foreground);
 }

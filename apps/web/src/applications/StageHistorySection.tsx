@@ -20,7 +20,7 @@ import { inputName } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from "../components/ResponsiveDialog";
 import { SettingRow } from "../components/SettingRow";
 import { TitledCard } from "../components/TitledCard";
-import { DateTimeInput, fromLocalDateTime, localDateTime } from "../entities/fields/controls";
+import { DateBox, DateTimeInput, fromLocalDateTime, localDateTime } from "../entities/fields/controls";
 import { OptionCell } from "../entities/fields/cells";
 import { formatDuration, formatInstantDay } from "../entities/fields/day";
 import { useMinuteClock } from "../hooks/use-minute-clock";
@@ -151,7 +151,11 @@ const dateError = (enteredAt: string | null) => {
 };
 
 function EnteredAtInput(props: Omit<ComponentProps<typeof DateTimeInput>, "name" | "max">) {
-  return <DateTimeInput {...props} name={inputName("stage-history", "entered-at")} max={new Date().toISOString()} />;
+  return (
+    <DateBox>
+      <DateTimeInput {...props} name={inputName("stage-history", "entered-at")} max={new Date().toISOString()} />
+    </DateBox>
+  );
 }
 
 function StageInput(props: { id: string; value: string | null; describedBy: string | undefined; onChange: (value: string) => void }) {

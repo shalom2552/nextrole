@@ -1,8 +1,9 @@
 import { type ClearedFollowUp, contactType, copy, emptyEntityValues, followUpField, interactionType, organizationType } from "@nextrole/shared";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { api, applicationLists, backend, openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
+import { formatTime } from "../entities/fields/day";
 import { fakeViewsApi } from "../views/fake-api";
 
 const day = 86_400_000;
@@ -224,6 +225,24 @@ test("the card's Follow-Up shows as one line that opens the same control in plac
   await waitFor(() => expect(stored("applications")).toEqual({ at: moved, timed: false, note: null }));
   await summary(card);
   expect(within(card).queryByLabelText(label, { selector: "input" })).toBeNull();
+});
+
+test("the card's Follow-Up line leaves out this year, so the time and note have room, and names another year", async () => {
+  const year = new Date().getFullYear();
+  const thisYear = new Date(year, 5, 10, 15, 45).toISOString();
+  const values = { contact: { at: thisYear, timed: true, note: "Call back" }, onApplication: { at: new Date(year + 1, 5, 10).toISOString(), timed: false, note: null } };
+  setup(values);
+  const card = await openCard();
+
+  const line = (await summary(card)).textContent ?? "";
+  expect(line).not.toContain(String(year));
+  expect(line).toContain(formatTime(thisYear));
+  expect(line).toContain("Call back");
+  cleanup();
+  setup(values);
+
+  const applicationCard = await openCard(`/applications/${application.id}`);
+  expect((await summary(applicationCard)).textContent).toContain(String(year + 1));
 });
 
 test("Clear on a Follow-Up with a note offers Undo", async () => {

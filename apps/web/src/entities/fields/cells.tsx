@@ -1,4 +1,4 @@
-import { copy, type DeclaredFieldKind, type EntityValues, type FieldOfKind, fixedListOf, fixedValueOf, type Option, type OptionListDefinition, type OptionListRef, parseSalary, readFollowUp, type RelatedRecord, salaryText } from "@nextrole/shared";
+import { copy, dayOf, type DeclaredFieldKind, type EntityValues, type FieldOfKind, type FollowUp, fixedListOf, fixedValueOf, type Option, type OptionListDefinition, type OptionListRef, parseSalary, readFollowUp, type RelatedRecord, salaryText } from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,7 +9,7 @@ import { FixedValueMark, fixedListMarks } from "../../fixed-lists/marks";
 import { useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
 import { BadgeLine, ColorOption } from "../../option-lists/OptionBadge";
-import { formatDay, formatInstant, formatInstantDay } from "./day";
+import { formatDay, formatInstant, formatInstantDay, formatShortDay, formatShortInstant } from "./day";
 import { idsOf } from "./equals";
 import { contactHref, linkLabel, linkText } from "./href";
 
@@ -52,10 +52,15 @@ export function DateCell({ field, value }: FieldCellProps<"date">) {
   return dateText(field, value);
 }
 
-export function followUpText(value: unknown): string | null {
+function followUpWhen({ at, timed }: FollowUp, today: string | undefined): string {
+  if (today !== undefined) return timed ? formatShortInstant(at, today) : formatShortDay(dayOf(new Date(at)), today);
+  return timed ? formatInstant(at) : formatInstantDay(at);
+}
+
+export function followUpText(value: unknown, today?: string): string | null {
   const followUp = readFollowUp(value);
   if (!followUp) return null;
-  const when = followUp.timed ? formatInstant(followUp.at) : formatInstantDay(followUp.at);
+  const when = followUpWhen(followUp, today);
   return followUp.note ? copy.records.fields.withNote(when, followUp.note) : when;
 }
 

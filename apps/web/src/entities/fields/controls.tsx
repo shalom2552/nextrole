@@ -15,9 +15,9 @@ import {
   type SalaryPeriod,
   salaryPeriods,
 } from "@nextrole/shared";
-import { ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
+import { CalendarIcon, ClockIcon, ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { type ChangeEvent, type ComponentProps, type ReactElement, type Ref, useRef, useState } from "react";
+import { type ChangeEvent, type ComponentProps, type ReactElement, type ReactNode, type Ref, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -211,18 +211,47 @@ export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy,
   );
 }
 
-export function DateControl({ id, name, field, value, invalid, describedBy, required, inPlace, max, onChange, onCommit }: FieldControlProps<"date"> & { max?: string }) {
+interface DateBoxProps {
+  time?: boolean;
+  clearable?: boolean;
+  worded?: boolean;
+  className?: string;
+  children: ReactNode;
+}
+
+export function DateBox({ time, clearable, worded, className, children }: DateBoxProps) {
+  const Icon = time ? ClockIcon : CalendarIcon;
+  return (
+    <div data-slot="date-input" data-clearable={clearable || undefined} data-worded={worded || undefined} className={cn("relative flex min-w-0 items-center", className)}>
+      {children}
+      <Icon data-slot="date-icon" aria-hidden className="pointer-events-none absolute" />
+    </div>
+  );
+}
+
+interface DateControlProps extends FieldControlProps<"date"> {
+  max?: string;
+  onLeave?: () => void;
+}
+
+export function DateControl({ id, name, field, value, invalid, describedBy, required, inPlace, max, onChange, onCommit, onLeave }: DateControlProps) {
   const input = useRef<HTMLInputElement>(null);
   const [focused, setFocused] = useState(false);
   const shown = field.time ? localDateTime(value) : asText(value);
-  const focus = { onFocus: () => setFocused(true), onBlur: () => setFocused(false) };
+  const focus = {
+    onFocus: () => setFocused(true),
+    onBlur: () => {
+      setFocused(false);
+      onLeave?.();
+    },
+  };
   const words = inPlace && !focused && shown !== "" && !invalid ? (field.time ? formatInstant(String(value)) : formatDay(shown)) : null;
   function clear() {
     void (onCommit ?? onChange)(null);
     input.current?.focus();
   }
   return (
-    <div data-slot="date-input" data-worded={words !== null || undefined} className="relative flex min-w-0 items-center">
+    <DateBox clearable={!required} worded={words !== null}>
       {words !== null && (
         <span data-slot="date-words" data-date-words="" aria-hidden className="pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate">
           {words}
@@ -247,13 +276,16 @@ export function DateControl({ id, name, field, value, invalid, describedBy, requ
         />
       )}
       {shown !== "" && !required && (
-        <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.common.clear} icon={XIcon} className="absolute right-0" onClick={clear} />
+        <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.common.clear} icon={XIcon} className="absolute" onClick={clear} />
       )}
-    </div>
+    </DateBox>
   );
 }
 
-const clockOf = (at: string) => localDateTime(at).slice(11);
+function clockOf(at: string): string {
+  const date = new Date(at);
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 function placed(day: string, time: string | null): string {
   const [hours, minutes] = (time ?? "00:00").split(":").map(Number) as [number, number];
@@ -264,6 +296,7 @@ export function FollowUpControl({ id, name, field, value, invalid, describedBy, 
   const followUp = readFollowUp(value);
   const timeInput = useRef<HTMLInputElement>(null);
   const [timeFocused, setTimeFocused] = useState(false);
+  const [dayTyped, setDayTyped] = useState(false);
   const day = followUp && dayOf(new Date(followUp.at));
   const time = followUp?.timed ? clockOf(followUp.at) : null;
   const timeLabel = copy.fields.followUp.timeLabel(field.label);
@@ -283,16 +316,25 @@ export function FollowUpControl({ id, name, field, value, invalid, describedBy, 
         id={id}
         name={name}
         field={{ key: field.key, label: field.label, kind: "date" }}
-        value={day}
+        value={dayTyped ? null : day}
         invalid={invalid}
         describedBy={describedBy}
         inPlace={inPlace}
-        onChange={(next) => onChange(onDay(next))}
-        onCommit={onCommit && ((next) => onCommit(onDay(next)))}
+        onChange={(next) => {
+          setDayTyped(next === null && followUp !== null);
+          if (next !== null || followUp === null) onChange(onDay(next));
+        }}
+        onCommit={async (next) => {
+          setDayTyped(false);
+          if (onCommit) return onCommit(onDay(next));
+          onChange(onDay(next));
+          return true;
+        }}
+        onLeave={() => setDayTyped(false)}
       />
       {followUp && day && (
         <>
-          <div data-slot="date-input" data-worded={timeWords !== null || undefined} className="relative flex min-w-0 items-center">
+          <DateBox time clearable worded={timeWords !== null}>
             {timeWords !== null && (
               <span
                 data-slot="date-words"
@@ -316,9 +358,9 @@ export function FollowUpControl({ id, name, field, value, invalid, describedBy, 
               onChange={(event) => onChange(onTime(fromText(event.target.value)))}
             />
             {time !== null && (
-              <IconButton label={copy.records.fields.clear(timeLabel)} tooltip={copy.common.clear} icon={XIcon} className="absolute right-0" onClick={clearTime} />
+              <IconButton label={copy.records.fields.clear(timeLabel)} tooltip={copy.common.clear} icon={XIcon} className="absolute" onClick={clearTime} />
             )}
-          </div>
+          </DateBox>
           <LineInput
             name={inputName(name, "note")}
             {...nativeInput.text}

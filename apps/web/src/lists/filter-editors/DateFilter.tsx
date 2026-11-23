@@ -8,6 +8,7 @@ import { LineInput, numberBoxSize } from "../../components/LineInput";
 import { inputName, nativeInput } from "../../components/native-input";
 import { SegmentedControl, segmentedFill } from "../../components/SegmentedControl";
 import { Comparison, type ComparisonInputProps } from "./Comparison";
+import { DateBox } from "../../entities/fields/controls";
 import { formatDay } from "../../entities/fields/day";
 import { applyDraft, type ComparisonDraft, draftErrors, type FilterEditorProps, type FilterUi, notReadMessage, readDraft, readsAsFilter } from "./filter-change";
 
@@ -130,23 +131,25 @@ function DateInput({ id, name, label, end, value, touch, invalid, describedBy, o
         className={segmentedFill}
       />
       {kind === "date" ? (
-        <Input
-          {...boxProps}
-          aria-describedby={describedBy}
-          type="date"
-          value={value === partDay ? "" : value}
-          data-empty={value === "" || undefined}
-          className="col-start-2 w-full"
-          onChange={(event) => onChange(boxText(event.target))}
-          onBlur={(event) => {
-            const text = boxText(event.currentTarget);
-            if (text !== value) onChange(text);
-            onLeave();
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") onLeave();
-          }}
-        />
+        <DateBox className="col-start-2">
+          <Input
+            {...boxProps}
+            aria-describedby={describedBy}
+            type="date"
+            value={value === partDay ? "" : value}
+            data-empty={value === "" || undefined}
+            className="w-full"
+            onChange={(event) => onChange(boxText(event.target))}
+            onBlur={(event) => {
+              const text = boxText(event.currentTarget);
+              if (text !== value) onChange(text);
+              onLeave();
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") onLeave();
+            }}
+          />
+        </DateBox>
       ) : (
         <div className="col-start-2 flex min-w-0 items-center gap-icon-label">
           <LineInput

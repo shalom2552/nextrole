@@ -41,7 +41,8 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and the reason beh
 
 - `window.innerWidth` disagreed with Tailwind's `md:` classes on a zoomed window: it is rounded. Ask `matchMedia` the query the classes compile to (`useBelow`).
 - The page's `color-scheme` meta says dark, so date inputs take `color-scheme: light` in the light theme, or the native picker draws dark.
-- Android Chrome draws date and time inputs as a menu list (`appearance`) with its own arrow at the end, not the `::-webkit-calendar-picker-indicator` the phone rules hide, and emulation never shows it: it sat under the Clear X. A date box with Clear takes `appearance: none` and pads its end by the whole button (`[data-slot="date-input"]`); `ui-check` flags both.
+- Android Chrome draws date and time inputs as a menu list (`appearance`) with its own arrow at the end, not the `::-webkit-calendar-picker-indicator` the phone rules hide, and emulation never shows it: it sat under the Clear X. Every date, time and date-time box takes `appearance: none`, and on touch `DateBox` draws the app's own picker icon instead; `ui-check` flags a native look.
+- A date box that pads for Clear only on focus moved its picker icon under the pointer on mousedown, so a second click cleared the date. A clearable box keeps Clear's room at rest and only hides the button (`--date-clear`); `ui-check` focuses each box to catch a move.
 - Chrome Autofill ignores `autocomplete="off"` when it guesses a field's type from its name, id, label or placeholder; a plain name like "email" brings back the user's own address. Keep names scoped (`inputName`; `docs/agents/research/chrome-autofill.md`).
 - Chromium's datetime-local AM/PM field and picker icon sit in a UA shadow root: measure them with CDP `DOM.getDocument({ pierce: true })`.
 - A date input that starts empty fires no change for a partly typed day, so the filter's date box is read again on blur; jsdom cannot show it (`DateFilter.tsx`).

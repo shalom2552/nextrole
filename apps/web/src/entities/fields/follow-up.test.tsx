@@ -126,6 +126,36 @@ test("moving a timed Follow-Up to another day keeps its time", async () => {
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(followUpField, { at: localAt(2026, 10, 28, 15, 30), timed: true, note: null }));
 });
 
+test("a timed Follow-Up's day emptied while typing keeps its time and note and saves nothing, then a new day saves with them", async () => {
+  const onSave = renderFollowUp({ at: nov26At1530, timed: true, note: "Ask" });
+
+  act(() => day().focus());
+  fireEvent.change(day(), { target: { value: "" } });
+
+  expect(screen.getByLabelText(timeLabel)).toBeDefined();
+  expect((screen.getByRole("textbox", { name: noteLabel }) as HTMLInputElement).value).toBe("Ask");
+  leave();
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(onSave).not.toHaveBeenCalled();
+  expect(day().value).toBe("2026-11-26");
+
+  act(() => day().focus());
+  fireEvent.change(day(), { target: { value: "" } });
+  fireEvent.change(day(), { target: { value: "2026-11-25" } });
+  leave();
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(followUpField, { at: localAt(2026, 10, 25, 15, 30), timed: true, note: "Ask" }));
+});
+
+test("a year typed digit by digit keeps the Follow-Up's time", async () => {
+  const onSave = renderFollowUp({ at: nov26At1530, timed: true, note: "Ask" });
+
+  act(() => day().focus());
+  for (const typed of ["0002-11-26", "0020-11-26", "0202-11-26", "2026-11-27"]) fireEvent.change(day(), { target: { value: typed } });
+  leave();
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(followUpField, { at: localAt(2026, 10, 27, 15, 30), timed: true, note: "Ask" }));
+});
+
 test("Clear empties the whole Follow-Up at once, its time and note too", async () => {
   const onSave = renderFollowUp({ at: nov26At1530, timed: true, note: "Ask" });
 
