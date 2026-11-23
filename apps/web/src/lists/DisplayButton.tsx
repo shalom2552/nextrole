@@ -26,8 +26,6 @@ interface DisplayProps extends ListControls {
 
 const kanbanChanged = ({ viewType }: ListState) => (viewType === "kanban" ? copy.lists.display.kanbanChanged : null);
 
-const hiddenChanged = ({ hiddenColumns }: ListState) => (hiddenColumns.length > 0 ? copy.lists.board.hiddenChanged(hiddenColumns.length) : null);
-
 const hideEmptyChanged = ({ hideEmpty }: ListState) => (hideEmpty ? copy.lists.board.hideEmptyChanged : null);
 
 export function DisplayButton({ touch, disabled, fixed = false, switchable = false, board, ...controls }: DisplayProps) {
@@ -36,13 +34,16 @@ export function DisplayButton({ touch, disabled, fixed = false, switchable = fal
     ...(switchable ? [kanbanChanged] : []),
     sortChanged,
     ...(fixed ? [] : [groupChanged]),
-    ...(controls.state.viewType === "kanban" ? [hiddenChanged, hideEmptyChanged] : [columnsChanged]),
+    ...(controls.state.viewType === "kanban" ? [hideEmptyChanged] : [columnsChanged]),
   ];
-  const cardsChanged =
-    controls.state.viewType === "kanban" && board && !isDefaultCardFields(controls.state.cardFields, board.cards)
-      ? [copy.lists.board.cardFieldsChanged(shownCardFields(controls.state.cardFields, board.cards).length)]
-      : [];
-  const changed = disabled ? [] : [...changes.flatMap((change) => change(controls.state, controls.fields) ?? []), ...cardsChanged];
+  const onBoard = controls.state.viewType === "kanban" ? board : undefined;
+  const boardChanged = onBoard
+    ? [
+        ...(onBoard.picked > 0 ? [copy.lists.board.hiddenSpoken(onBoard.picked)] : []),
+        ...(isDefaultCardFields(controls.state.cardFields, onBoard.cards) ? [] : [copy.lists.board.cardFieldsChanged(shownCardFields(controls.state.cardFields, onBoard.cards).length)]),
+      ]
+    : [];
+  const changed = disabled ? [] : [...changes.flatMap((change) => change(controls.state, controls.fields) ?? []), ...boardChanged];
   const name = copy.lists.display.name(changed);
   const cue = changed.length > 0 && <span data-slot="display-cue" className="pointer-events-none absolute top-cue-inset right-cue-inset size-cue rounded-chip bg-primary-ink" />;
 
@@ -121,7 +122,7 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
               board && (
                 <>
                   <MenuRule />
-                  <div data-slot="board-display" className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto">
+                  <div data-slot="board-display" data-scroll className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto">
                     <BoardSection {...controls} board={board} touch={touch} />
                   </div>
                 </>
@@ -158,7 +159,7 @@ function BoardSection({ state, onChange, board, touch }: Pick<ListControls, "sta
         title={board.title}
         rows={rows}
         onToggle={(key) => onChange((current) => ({ hiddenColumns: toggleHidden(current.hiddenColumns, board, key) }))}
-        reset={hidden.size > 0 ? { label: copy.lists.board.showAll, icon: EyeIcon, onSelect: () => onChange({ hiddenColumns: [] }) } : undefined}
+        reset={board.picked > 0 ? { label: copy.lists.board.showAll, icon: EyeIcon, onSelect: () => onChange({ hiddenColumns: [] }) } : undefined}
         touch={touch}
       />
       <MenuRule />

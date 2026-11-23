@@ -7,6 +7,7 @@ const { field, column, view, record, option } = terms;
 type Hiding = "search" | "filters" | "both";
 const hiding = { both: "search and filters", filters: "filters", search: "search" } as const;
 const clearSearch = "Clear Search";
+const hiddenSpoken = (n: number) => `${count(n, column.sentence)} hidden`;
 const clearHiding = { both: "Clear Search and Filters", filters: "Clear Filters", search: clearSearch } as const;
 
 export const lists = {
@@ -120,12 +121,12 @@ export const lists = {
 
   board: {
     hidden: (n: number) => `${n} hidden`,
-    hiddenSpoken: (n: number) => `${count(n, column.sentence)} hidden`,
+    hiddenSpoken,
+    afterCount: (n: number) => `, ${hiddenSpoken(n)}`,
     allHidden: `All ${column.title.many} Hidden`,
     allHiddenBody: "The cards are in hidden columns.",
     showAll: "Show All",
     hideEmpty: "Hide Empty",
-    hiddenChanged: (n: number) => `${count(n, column.sentence)} hidden`,
     hideEmptyChanged: "empty columns hidden",
     cardFields: `Card ${field.title.many}`,
     cardFieldsReset: `Reset Card ${field.title.many}`,
@@ -164,17 +165,20 @@ export const lists = {
     searchLabel: common.search,
     keyLists: {
       columns: {
-        error: `${column.title.many} must be a list of ${field.sentence.many}, or empty.`,
+        notList: `${column.title.many} must be a list of ${field.sentence.many}, or empty.`,
+        badEntry: `Each ${column.sentence.one} must be a ${field.sentence.one} ID.`,
         once: `Each ${column.sentence.one} can be shown only once.`,
         tooMany: (n: string) => `${article(view.sentence.one, { start: true })} ${view.sentence.one} can have at most ${n} ${column.sentence.many}.`,
       },
       hiddenColumns: {
-        error: `Hidden ${column.sentence.many} must be a list of ${column.sentence.many}.`,
+        notList: `Hidden ${column.sentence.many} must be a list of ${column.sentence.many}.`,
+        badEntry: `Each hidden ${column.sentence.one} must be a ${column.sentence.one} ID.`,
         once: `Each ${column.sentence.one} can be hidden only once.`,
         tooMany: (n: string) => `${article(view.sentence.one, { start: true })} ${view.sentence.one} can hide at most ${n} ${column.sentence.many}.`,
       },
       cardFields: {
-        error: `Card ${field.sentence.many} must be a list of ${field.sentence.many}, or empty.`,
+        notList: `Card ${field.sentence.many} must be a list of ${field.sentence.many}, or empty.`,
+        badEntry: `Each card ${field.sentence.one} must be a ${field.sentence.one} ID.`,
         once: `Each ${field.sentence.one} can be on a card only once.`,
         tooMany: (n: string) => `Cards can show at most ${n} ${field.sentence.many}.`,
       },

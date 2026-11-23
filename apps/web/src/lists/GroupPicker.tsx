@@ -3,7 +3,7 @@ import type { ListField, ListState } from "@nextrole/shared";
 import { CheckList } from "./CheckList";
 import type { PanelPickerProps } from "./list-controls";
 
-const noneValue = "~none";
+const noneValue = "~ungrouped";
 
 export const groupLabel = ({ group }: ListState, fields: readonly ListField[]) =>
   group === null ? undefined : fields.find((field) => field.key === group)?.label;

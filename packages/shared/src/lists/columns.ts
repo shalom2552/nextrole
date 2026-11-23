@@ -1,4 +1,5 @@
 import type { ListField } from "./fields.js";
+import { isSameKeys, toggleKey } from "./keys.js";
 
 export function columnFields(fields: readonly ListField[]): readonly ListField[] {
   const listable = fields.filter((field) => field.column);
@@ -14,14 +15,10 @@ export function visibleFields(columns: readonly string[] | null, fields: readonl
 const keysOf = (shown: readonly ListField[]) => shown.filter((field) => !field.title).map((field) => field.key);
 
 export function isDefaultColumns(columns: readonly string[] | null, fields: readonly ListField[]): boolean {
-  const shown = keysOf(visibleFields(columns, fields));
-  const byDefault = keysOf(visibleFields(null, fields));
-  return shown.length === byDefault.length && shown.every((key, index) => key === byDefault[index]);
+  return isSameKeys(keysOf(visibleFields(columns, fields)), keysOf(visibleFields(null, fields)));
 }
 
 export function toggleColumn(columns: readonly string[] | null, fields: readonly ListField[], key: string): readonly string[] | null {
-  const shown = keysOf(visibleFields(columns, fields));
-  const next = shown.includes(key) ? shown.filter((other) => other !== key) : [...shown, key];
-  const ordered = keysOf(columnFields(fields)).filter((other) => next.includes(other));
+  const ordered = toggleKey(keysOf(visibleFields(columns, fields)), keysOf(columnFields(fields)), key);
   return isDefaultColumns(ordered, fields) ? null : ordered;
 }

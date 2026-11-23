@@ -1,7 +1,9 @@
 import type { EntityRecord } from "../fields/entity-values.js";
+import { columnFields } from "./columns.js";
 import { boardGroup, canBeBoard, type ListField, openingSort } from "./fields.js";
 import { type ListFilter, matchesFilter } from "./filters.js";
 import { groupRecords, type ListGroup, noneGroupKey } from "./groups.js";
+import { inOrder } from "./keys.js";
 import type { ListContext, SortKey } from "./kinds.js";
 import { isSameSetting, type ListSort, type ListState } from "./state.js";
 
@@ -105,11 +107,12 @@ export function resolveListState(state: ListState, fields: readonly ListField[],
   const viewType = state.viewType === "kanban" && !canBeBoard(fields) ? "table" : state.viewType;
   const group =
     viewType === "kanban" ? boardGroup(fields, state.group) : state.group !== null && fieldOf(state.group)?.grouping ? state.group : null;
-  const columns = state.columns?.filter((key) => fieldOf(key)?.column) ?? null;
-  const grouping = group === null ? null : fieldOf(group)?.grouping;
-  const groupKeys = grouping ? new Set([...grouping.groups(context).map((one) => one.key), noneGroupKey]) : null;
-  const hiddenColumns = state.hiddenColumns.filter((key) => groupKeys?.has(key));
-  const cardFields = state.cardFields?.filter((key) => fieldOf(key)?.column) ?? null;
+  const fieldOrder = columnFields(fields).map((field) => field.key);
+  const columns = state.columns && inOrder(state.columns, fieldOrder);
+  const grouping = group === null || (state.group !== null && group !== state.group) ? null : fieldOf(group)?.grouping;
+  const groupOrder = grouping ? [...grouping.groups(context).map((one) => one.key), noneGroupKey] : [];
+  const hiddenColumns = inOrder(state.hiddenColumns, groupOrder);
+  const cardFields = state.cardFields && inOrder(state.cardFields, fieldOrder);
   if (
     filters === state.filters &&
     sort === state.sort &&

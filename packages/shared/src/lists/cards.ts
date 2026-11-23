@@ -2,6 +2,7 @@ import type { EntityType } from "../entity-types.js";
 import { starterCardFields, starterFields } from "../fields/starter-fields.js";
 import type { EntitySlug } from "../registry.js";
 import { columnFields } from "./columns.js";
+import { isSameKeys, toggleKey } from "./keys.js";
 import type { ListField } from "./fields.js";
 
 export interface CardSetup {
@@ -36,13 +37,10 @@ export function shownCardFields(cardFields: readonly string[] | null, setup: Car
 }
 
 export function isDefaultCardFields(cardFields: readonly string[] | null, setup: CardSetup): boolean {
-  const shown = shownCardFields(cardFields, setup);
-  return shown.length === setup.defaults.length && shown.every((key, index) => key === setup.defaults[index]);
+  return isSameKeys(shownCardFields(cardFields, setup), setup.defaults);
 }
 
 export function toggleCardField(cardFields: readonly string[] | null, setup: CardSetup, key: string): readonly string[] | null {
-  const shown = shownCardFields(cardFields, setup);
-  const next = new Set(shown.includes(key) ? shown.filter((other) => other !== key) : [...shown, key]);
-  const ordered = setup.choices.filter((field) => next.has(field.key)).map((field) => field.key);
+  const ordered = toggleKey(shownCardFields(cardFields, setup), setup.choices.map((field) => field.key), key);
   return isDefaultCardFields(ordered, setup) ? null : ordered;
 }

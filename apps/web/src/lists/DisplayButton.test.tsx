@@ -1,7 +1,8 @@
-import { cardSetup, copy, organizationType, resolveEntityType } from "@nextrole/shared";
+import { cardSetup, copy, groupKeyOf, type ListState, organizationType, resolveEntityType } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { follows, tabStops } from "../components/picker/PickerSurface";
+import type { BoardDisplay } from "./board-columns";
 import { builtInFields, nextControl, renderDisplay } from "./filter-fixtures";
 
 const displayTitle = copy.lists.display.title;
@@ -140,13 +141,23 @@ test("on a desktop Tab walks the Display popover from the top and on out of it, 
   await waitFor(() => expect(document.activeElement).toBe(button));
 });
 
-const kinds = {
-  title: "Kinds of Organization",
-  columns: [{ key: "k1", label: "Agency", color: "#ff0000" }, { key: "k2", label: "Employer", color: "#00ff00" }, { key: null, label: "No Kind" }],
-  cards: cardSetup(resolveEntityType(organizationType, []), builtInFields, "kind"),
-};
+const kindsTitle = "Kinds of Organization";
+
+const kindColumns = [{ key: "k1", label: "Agency", color: "#ff0000" }, { key: "k2", label: "Employer", color: "#00ff00" }, { key: null, label: "No Kind" }];
+
+const boardOf =
+  (columns: typeof kindColumns) =>
+  ({ hiddenColumns }: ListState): BoardDisplay => ({
+    title: kindsTitle,
+    columns,
+    order: kindColumns.map((column) => groupKeyOf(column.key)),
+    picked: columns.filter((column) => hiddenColumns.includes(groupKeyOf(column.key))).length,
+    cards: cardSetup(resolveEntityType(organizationType, []), builtInFields, "kind"),
+  });
+
+const kinds = boardOf(kindColumns);
 const boardRows = (panel: HTMLElement) =>
-  within(within(panel).getByRole("group", { name: kinds.title }))
+  within(within(panel).getByRole("group", { name: kindsTitle }))
     .getAllByRole("checkbox")
     .map((box) => [box.closest("label")?.textContent, box.getAttribute("aria-checked"), !!box.closest("label")?.querySelector("[data-slot=color-dot]")]);
 
@@ -168,15 +179,25 @@ test("in a kanban the panel lists the board's columns in order in place of the c
   fireEvent.click(within(panel).getByRole("checkbox", { name: "Agency" }));
   expect(state().hiddenColumns).toEqual(["k1", "~none"]);
   expect(boardRows(panel).map(([, checked]) => checked)).toEqual(["false", "true", "false"]);
-  expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.board.hiddenChanged(2)}` }).querySelector("[data-slot=display-cue]")).not.toBeNull();
+  expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.board.hiddenSpoken(2)}` }).querySelector("[data-slot=display-cue]")).not.toBeNull();
 
   fireEvent.click(within(panel).getByRole("checkbox", { name: "Agency" }));
   expect(state().hiddenColumns).toEqual(["~none"]);
 });
 
+test("a hidden column the board does not show, as a filter left it out, sets no dot and offers no Show All", async () => {
+  renderDisplay({ initial: { viewType: "kanban", group: "kind", hiddenColumns: ["k2"] }, board: boardOf(kindColumns.filter((column) => column.key !== "k2")) });
+  const button = await screen.findByRole("button", { name: displayTitle });
+  expect(button.querySelector("[data-slot=display-cue]")).toBeNull();
+  fireEvent.click(button);
+  const panel = await screen.findByRole("dialog", { name: displayTitle });
+  expect(boardRows(panel).map(([, checked]) => checked)).toEqual(["true", "true"]);
+  expect(within(panel).queryByRole("button", { name: copy.lists.board.showAll })).toBeNull();
+});
+
 test("Show All brings every hidden column back and keeps focus in the panel", async () => {
   const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind", hiddenColumns: ["k1", "k2"] }, board: kinds });
-  fireEvent.click(await screen.findByRole("button", { name: `${displayTitle}, ${copy.lists.board.hiddenChanged(2)}` }));
+  fireEvent.click(await screen.findByRole("button", { name: `${displayTitle}, ${copy.lists.board.hiddenSpoken(2)}` }));
   const panel = await screen.findByRole("dialog", { name: displayTitle });
 
   fireEvent.click(within(panel).getByRole("button", { name: copy.lists.board.showAll }));
@@ -204,7 +225,7 @@ test("on a fixed board the panel has Sort and the board's columns, with no Group
   const panel = await screen.findByRole("dialog", { name: displayTitle });
 
   expect(within(panel).queryByText(copy.lists.display.group)).toBeNull();
-  expect(within(panel).getByRole("group", { name: kinds.title })).toBeDefined();
+  expect(within(panel).getByRole("group", { name: kindsTitle })).toBeDefined();
 });
 
 test("on a phone a board's Display sheet keeps the view switch and Sort in place while its sections scroll in one box", async () => {
@@ -216,7 +237,7 @@ test("on a phone a board's Display sheet keeps the view switch and Sort in place
   const scrollers = [...body.querySelectorAll<HTMLElement>("[data-scroll]")];
   expect(scrollers).toHaveLength(1);
   const [scroller] = scrollers as [HTMLElement];
-  expect(scroller.contains(within(sheet).getByRole("group", { name: kinds.title }))).toBe(true);
+  expect(scroller.contains(within(sheet).getByRole("group", { name: kindsTitle }))).toBe(true);
   expect(scroller.contains(within(sheet).getByRole("switch", { name: copy.lists.board.hideEmpty }))).toBe(true);
   expect(scroller.contains(within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }))).toBe(false);
   expect(scroller.contains(within(sheet).getByRole("radiogroup", { name: copy.lists.viewType.label }))).toBe(false);

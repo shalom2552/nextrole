@@ -96,6 +96,13 @@ test("a column a filter on the board field leaves out, and a required field's em
   expect(filtered.hidden).toBe(1);
 });
 
+test("only unchecked columns the board shows count as picked, and every column key stays in board order", () => {
+  const board = onStages({ hiddenColumns: [offer, "~none", interviewing], filters: [{ field: "stage", type: "options", ids: [applied, interviewing] }] });
+  expect(board.picked).toBe(1);
+  expect(board.order).toEqual([applied, interviewing, offer, "~none"]);
+  expect(onKinds({ hideEmpty: true, hiddenColumns: [kindB] }).picked).toBe(1);
+});
+
 test("a required field's no-value column with cards is listed and can be hidden", () => {
   const groups = stageGroups.map((group) => (group.key === null ? { ...group, rows: [card(9)] } : group));
   const board = boardColumns(groups, { type: applications, field: stage, state: pipeline({ hiddenColumns: ["~none"] }), context });

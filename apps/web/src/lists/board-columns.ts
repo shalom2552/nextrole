@@ -9,6 +9,7 @@ import {
   type ListState,
   matchesFilter,
   type ResolvedEntityType,
+  toggleKey,
 } from "@nextrole/shared";
 import type { TableGroup } from "../components/DataTable";
 import type { KanbanColumn } from "../components/Kanban";
@@ -23,21 +24,18 @@ export interface BoardSetup {
 
 export interface Board {
   columns: readonly KanbanColumn<EntityRecord>[];
+  order: readonly string[];
   hidden: number;
+  picked: number;
 }
 
-export interface BoardDisplay {
+export interface BoardDisplay extends Pick<Board, "order" | "picked"> {
   title: string;
   columns: readonly Pick<KanbanColumn<EntityRecord>, "key" | "label" | "color">[];
   cards: CardSetup;
 }
 
-export function toggleHidden(hidden: readonly string[], board: BoardDisplay, key: string): readonly string[] {
-  const order = board.columns.map((column) => groupKeyOf(column.key));
-  const next = new Set(hidden);
-  if (!next.delete(key)) next.add(key);
-  return [...order.filter((one) => next.has(one)), ...hidden.filter((one) => !order.includes(one) && next.has(one))];
-}
+export const toggleHidden = (hidden: readonly string[], board: BoardDisplay, key: string) => toggleKey(hidden, board.order, key);
 
 function columnMatcher(field: ListField, state: ListState, context: ListContext) {
   const filters = state.filters.filter((filter) => filter.field === field.key);
@@ -56,6 +54,7 @@ export function boardColumns(groups: readonly TableGroup<EntityRecord>[], { type
   const dropValue = field.grouping?.dropValue;
   const picked = new Set(state.hiddenColumns);
   let hidden = 0;
+  let pickedShown = 0;
   const columns = groups.flatMap(({ label, ...column }): KanbanColumn<EntityRecord>[] => {
     const noValue = column.key === null;
     if ((noValue && required && column.rows.length === 0) || !matches(column.key)) return [];
@@ -71,7 +70,8 @@ export function boardColumns(groups: readonly TableGroup<EntityRecord>[], { type
       };
     const mark = picked.has(groupKeyOf(column.key)) ? "picked" : state.hideEmpty && column.rows.length === 0 ? "empty" : null;
     if (mark) hidden += 1;
+    if (mark === "picked") pickedShown += 1;
     return [{ ...column, label: name, droppable, ...(add && { add }), ...(mark && { hidden: mark }) }];
   });
-  return { columns, hidden };
+  return { columns, order: groups.map((group) => groupKeyOf(group.key)), hidden, picked: pickedShown };
 }

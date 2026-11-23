@@ -140,7 +140,7 @@ test("hidden columns are a list of group keys, each once", () => {
   expect(listStateReaders.hiddenColumns([uuid(1), "checked", "~none"])).toEqual({ ok: true, value: [uuid(1), "checked", "~none"] });
   const refusals = [null, "checked", [uuid(1), 2], [""], [uuid(1), uuid(1)]].map((input) => listStateReaders.hiddenColumns(input));
   expect(refusals.map((read) => read.ok)).toEqual([false, false, false, false, false]);
-  expect(new Set(refusals.map((read) => (read.ok ? "" : read.message))).size).toBe(2);
+  expect(new Set(refusals.map((read) => (read.ok ? "" : read.message))).size).toBe(3);
   expect(readListSetting("hiddenColumns", [uuid(1), 3, uuid(1), "checked"])).toEqual({ ok: true, value: [uuid(1), "checked"] });
 });
 
@@ -165,6 +165,13 @@ test("each list setting refuses with its own words", () => {
     return read.ok ? "" : read.message;
   });
   expect(new Set(words).size).toBe(4);
+});
+
+test("a key list that is not a list and one with an entry that is not a key refuse with different words", () => {
+  for (const key of ["columns", "hiddenColumns", "cardFields"] as const) {
+    const words = [listStateReaders[key]("x"), listStateReaders[key]([2])].map((read) => (read.ok ? "" : read.message));
+    expect(new Set(words).size).toBe(2);
+  }
 });
 
 test("a column is listed once", () => {

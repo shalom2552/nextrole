@@ -24,6 +24,7 @@ export * from "./lists/columns.js";
 export * from "./lists/fields.js";
 export * from "./lists/filters.js";
 export { groupKeyOf, type ListGroup, noneGroupKey } from "./lists/groups.js";
+export { toggleKey } from "./lists/keys.js";
 export type { GroupColor, ListContext, ListGrouping, SortKey } from "./lists/kinds.js";
 export * from "./lists/state.js";
 export * from "./lists/views.js";

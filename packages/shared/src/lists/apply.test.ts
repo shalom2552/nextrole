@@ -174,6 +174,18 @@ test("resolve keeps a board's hidden columns and card fields as they were when a
   expect(resolveListState(clean, fields, context)).toBe(clean);
 });
 
+test("resolve puts hidden columns in board order and columns and card fields in field order, so a reorder is no change", () => {
+  const resolved = resolveListState(state({ viewType: "kanban", group: "kind", hiddenColumns: ["~none", "k-agency"], columns: ["location", "kind"], cardFields: ["location", "kind"] }), fields, context);
+  expect(resolved.hiddenColumns).toEqual(["k-agency", "~none"]);
+  expect(resolved.columns).toEqual(["kind", "location"]);
+  expect(resolved.cardFields).toEqual(["kind", "location"]);
+});
+
+test("resolve drops the hidden columns when the board falls back to another field", () => {
+  expect(resolveListState(state({ viewType: "kanban", group: "gone", hiddenColumns: ["~none", "k-agency"] }), fields, context).hiddenColumns).toEqual([]);
+  expect(resolveListState(state({ viewType: "kanban", group: null, hiddenColumns: ["~none"] }), fields, context).hiddenColumns).toEqual(["~none"]);
+});
+
 describe("a kanban", () => {
   const kanban = (patch: Partial<ListState>) => state({ viewType: "kanban", ...patch });
   const resolved = (patch: Partial<ListState>) => {

@@ -123,7 +123,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const cardKeys = cards && deferredState ? shownCardFields(deferredState.cardFields, cards).join("\n") : "";
   const shownCards = useMemo(() => (cardKeys ? cardKeys.split("\n") : []), [cardKeys]);
   const boardDisplay = useMemo(
-    () => (board && cards && boardTitle !== undefined ? { title: boardTitle, columns: board.columns, cards } : undefined),
+    () => (board && cards && boardTitle !== undefined ? { title: boardTitle, columns: board.columns, order: board.order, picked: board.picked, cards } : undefined),
     [board, cards, boardTitle],
   );
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);

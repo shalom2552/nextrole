@@ -14,7 +14,6 @@ What every screen follows where the code cannot say why. Builders run the self-c
 
 - Toasts: one at a time. Undo is offered only where a change destroys something (deletes, archives, bulk changes, field changes that clear values); Ctrl+Z undoes any change. (user)
 - A value saved in place shows itself and toasts nothing, unless it changes something the screen hides.
-- Every screen names a record through `useRecordIdentity`, never its own text; an Application reads Organization first, then Role.
 - Errors show at the field, one wording per error, from shared or api text; the client checks only what the server cannot. (user)
 - Act at once and offer Undo. Confirm only before a loss Undo cannot restore or the user cannot see coming (user); bulk delete always asks, since picked rows may be off screen.
 
@@ -53,7 +52,8 @@ What every screen follows where the code cannot say why. Builders run the self-c
 
 ## Lists
 
-- Toolbar as the design: tabs and New; search, Filter, Display and the count; chips on their own row. Folding chips into the search row was tried and rejected. (user, 2026-11-16) The count: decisions D79. A board with hidden columns says "N hidden" in the count's place, so cards never disappear without notice (user, 2026-11-22); with every column hidden it says so with Show All, not "no matches".
+- Toolbar as the design: tabs and New; search, Filter, Display and the count; chips on their own row. Folding chips into the search row was tried and rejected. (user, 2026-11-16) The count: decisions D79.
+- A board with hidden columns says "N hidden" in the count's place, so cards never disappear without notice (user, 2026-11-22); with every column hidden it says so with Show All, not "no matches".
 - On desktop the Table and Kanban switch ends the search row, after the count (user, 2026-11-22: there over the tabs row, a wrapped count is fine); on a phone it is the Display sheet's first row, in words, so saved views keep the tabs row. A fixed view (Pipeline) has no tabs row and no switch: New ends the search row, so the search box keeps its width at 768. Its search is passing, never a change, so typing never moves the board; Reset and Save end the chips row on desktop (a row of their own with no chips). On a phone, on every list, they take a row of their own only while there are changes (`ListToolbar`).
 - The Name column stays in place when the table scrolls sideways. (user, 2026-11-16)
 - A list never filters by something its editor is not showing: a box that reads empty or wrong means no filter.

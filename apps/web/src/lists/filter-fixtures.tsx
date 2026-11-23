@@ -92,7 +92,7 @@ interface DisplayOptions {
   disabled?: boolean;
   fixed?: boolean;
   switchable?: boolean;
-  board?: BoardDisplay;
+  board?: (state: ListState) => BoardDisplay;
 }
 
 export function renderDisplay({
@@ -107,7 +107,7 @@ export function renderDisplay({
   window.innerWidth = width;
   const view = (controls: ListControls) => (
     <>
-      <DisplayButton {...controls} touch={width < 768} disabled={disabled} fixed={fixed} switchable={switchable} board={board} />
+      <DisplayButton {...controls} touch={width < 768} disabled={disabled} fixed={fixed} switchable={switchable} board={board?.(controls.state)} />
       <button type="button">{nextControl}</button>
     </>
   );

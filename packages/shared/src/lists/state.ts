@@ -49,7 +49,8 @@ type KeyListSetting = "columns" | "hiddenColumns" | "cardFields";
 
 function readKeys(setting: KeyListSetting, input: unknown): ParseResult<readonly string[]> {
   const words = lists.state.keyLists[setting];
-  if (!Array.isArray(input) || !input.every(isKey)) return fail(words.error);
+  if (!Array.isArray(input)) return fail(words.notList);
+  if (!input.every(isKey)) return fail(words.badEntry);
   if (new Set(input).size !== input.length) return fail(words.once);
   const limit = listStateLimits[setting];
   if (input.length > limit) return fail(words.tooMany(limit.toLocaleString("en-US")));
