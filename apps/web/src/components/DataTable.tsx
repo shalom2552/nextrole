@@ -50,6 +50,7 @@ export const sortDirectionFaces: Record<SortDirection, { word: "ascending" | "de
 
 export interface RowDay<Row> {
   id: string;
+  label: string;
   text: (row: Row) => string | null;
 }
 
@@ -73,7 +74,7 @@ export interface DataTableProps<Row> {
   sort?: ListSort;
   onSort?: (column: string) => void;
   groupedBy?: string | null;
-  day?: RowDay<Row> | undefined;
+  days?: readonly RowDay<Row>[] | undefined;
   selection?: TableSelection<Row> | undefined;
   bar?: ReactNode;
 }
@@ -187,7 +188,7 @@ function windowOf<Row, Scroller extends Element | Window>(virtualizer: Virtualiz
 
 const isGap = (part: VirtualItem | Gap): part is Gap => "gap" in part;
 
-export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, sort, onSort, groupedBy, day, selection, bar }: DataTableProps<Row>) {
+export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, sort, onSort, groupedBy, days, selection, bar }: DataTableProps<Row>) {
   const stacked = useBelow("md");
   const primary = columns.find((column) => column.primary) ?? columns[0];
   const [more, setMore] = useState("");
@@ -240,7 +241,7 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
           {() => {
             const rowsProps = { groups: drawn, primary, columns, rowId, rowLink, groupedBy: drawn.some((group) => group.label !== null) ? groupedBy : null, selection, bar };
             const none = drawn.length === 0;
-            if (stacked) return none ? empty : <StackedRows {...rowsProps} day={day} />;
+            if (stacked) return none ? empty : <StackedRows {...rowsProps} days={days} />;
             return (
               <>
                 <TableRows {...rowsProps} sort={sort} onSort={onSort} />
@@ -310,7 +311,7 @@ interface RowsProps<Row> {
   rowId: (row: Row) => string;
   rowLink: (row: Row) => string;
   groupedBy: string | null | undefined;
-  day?: RowDay<Row> | undefined;
+  days?: readonly RowDay<Row>[] | undefined;
   selection: TableSelection<Row> | undefined;
   bar?: ReactNode;
 }
@@ -663,7 +664,7 @@ interface StackedRowProps<Row> {
 
 const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of, measure, selected, parts: { primary, subtitle, fact, fact2, day }, rowLink, openRow, picking }: StackedRowProps<Row>) {
   const second = fact2?.cell(row, true);
-  const dayText = day?.text(row);
+  const dayText = day?.text(row) ?? null;
   const pickOnTap = (event: MouseEvent<HTMLElement>) => {
     if (!picking?.picking() || (event.target as Element).closest("[data-select]")) return;
     event.preventDefault();
@@ -693,42 +694,39 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
           </div>
         )}
       </div>
-      {(fact || second || dayText) && (
+      {(fact || second || day) && (
         <div className="flex min-w-min flex-initial flex-col text-right">
-          {dayText ? (
-            <div className={cn("ml-auto flex items-baseline justify-end", stackedValueLine)}>
-              {fact && (
-                <>
-                  <div className="peer min-w-0 truncate text-body empty:hidden">{fact.cell(row, true)}</div>
-                  <span aria-hidden className="whitespace-pre text-caption text-muted-foreground peer-empty:hidden">
-                    {copy.common.separator}
+          {(fact || day) && <div className={cn("ml-auto text-body", stackedValueLine)}>{fact?.cell(row, true)}</div>}
+          {(second || day) && <div className={cn("text-caption text-muted-foreground", stackedSecondLine)}>{second}</div>}
+          {day && (
+            <div data-slot="stacked-day" className="flex h-stacked-line justify-end text-caption text-muted-foreground leading-(--spacing-stacked-line) [contain:inline-size]">
+              {dayText && (
+                <span className="flex min-w-0 max-w-stacked-fact shrink-0">
+                  <span className="min-w-0 truncate">{day.label}</span>
+                  <span className="shrink-0 whitespace-pre">
+                    {" "}
+                    {dayText}
                   </span>
-                </>
+                </span>
               )}
-              <span data-slot="stacked-day" className="shrink-0 text-caption text-muted-foreground">
-                {dayText}
-              </span>
             </div>
-          ) : (
-            fact && <div className={cn("ml-auto text-body", stackedValueLine)}>{fact.cell(row, true)}</div>
           )}
-          {second && <div className={cn("text-caption text-muted-foreground", stackedSecondLine)}>{second}</div>}
         </div>
       )}
     </li>
   );
 }) as <Row>(props: StackedRowProps<Row>) => ReactNode;
 
-function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, groupedBy, day, selection, bar }: RowsProps<Row>) {
+function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, groupedBy, days, selection, bar }: RowsProps<Row>) {
   const parts = useMemo(() => {
     const others = columns.filter((column) => column !== primary);
     const flagged = others.filter((column) => column.fact);
     const [subtitle, fact, fact2] = (flagged.length ? [others.find((column) => !column.fact), ...flagged] : others.slice(0, stackedSecondary)).map((column) =>
       column?.id === groupedBy ? undefined : column,
     );
-    const shown = [subtitle, fact, fact2].some((column) => column?.id === day?.id);
-    return { primary, subtitle, fact, fact2, day: shown ? undefined : day };
-  }, [columns, primary, groupedBy, day]);
+    const shown = new Set([subtitle, fact, fact2].map((column) => column?.id));
+    return { primary, subtitle, fact, fact2, day: days?.find((day) => !shown.has(day.id)) };
+  }, [columns, primary, groupedBy, days]);
   const openRow = useOpenRow(rowLink);
   const picking = useRowPicking(selection);
   const id = useId();

@@ -71,16 +71,19 @@ function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], s
   }));
 }
 
-function rowDay(fields: readonly ListField[], keys: readonly (string | null | undefined)[], context: ListContext, today: string): RowDay<EntityRecord> | undefined {
-  const field = keys.flatMap((key) => fields.find((one) => one.key === key && one.filter === "date") ?? [])[0];
-  if (!field) return undefined;
-  return {
-    id: field.key,
-    text: (record) => {
-      const day = localDay(field.filterValue(record, context));
-      return day && formatShortDay(day, today);
-    },
-  };
+function rowDays(fields: readonly ListField[], keys: readonly (string | null | undefined)[], context: ListContext, today: string): readonly RowDay<EntityRecord>[] {
+  return [...new Set(keys)].flatMap((key) => {
+    const field = fields.find((one) => one.key === key && one.filter === "date");
+    if (!field) return [];
+    return {
+      id: field.key,
+      label: field.label,
+      text: (record: EntityRecord) => {
+        const day = localDay(field.filterValue(record, context));
+        return day && formatShortDay(day, today);
+      },
+    };
+  });
 }
 
 const noFields: readonly ListField[] = [];
@@ -131,7 +134,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const fields = data?.fields;
   const daySort = deferredState?.sort.field;
   const dayGroup = deferredState?.group;
-  const day = useMemo(() => (fields && listContext ? rowDay(fields, [daySort, dayGroup], listContext, today) : undefined), [fields, listContext, daySort, dayGroup, today]);
+  const days = useMemo(() => (fields && listContext ? rowDays(fields, [daySort, dayGroup], listContext, today) : undefined), [fields, listContext, daySort, dayGroup, today]);
   const hiddenColumn = useMemo(() => groupHidesColumn(fields ?? noFields, state.group), [fields, state.group]);
   const boardField = kanban && deferredState ? fields?.find((field) => field.key === deferredState.group) : undefined;
   const board = useMemo(
@@ -277,7 +280,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
             sort={state.sort}
             onSort={sortBy}
             groupedBy={hiddenColumn}
-            day={day}
+            days={days}
             empty={empty}
             bar={data && <BulkBar type={data.type} records={picked} total={shown?.length ?? 0} selection={selection} actions={bulkActionsOf(data.type)} />}
           />
