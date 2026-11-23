@@ -261,7 +261,10 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMov
   const spacer = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(board);
   useSidewaysWheel(board, undefined, kanbanColumnSelector);
-  const fit = useFitHeight(board, useBelow("md"));
+  const phone = useBelow("md");
+  const fit = useFitHeight(board, phone);
+  const centered = useRef(phone);
+  centered.current = phone;
   const [dragged, setDragged] = useState<Dragged<Row> | null>(null);
   const [headDragged, setHeadDragged] = useState<HeadDragged | null>(null);
   const hasEmpty = all.some((column) => column.hidden === "empty");
@@ -292,7 +295,7 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMov
     const ahead = step > 0 ? order.slice(at + 1) : order.slice(0, Math.max(at, 0)).reverse();
     const next = ahead.find((stop) => (stop.accepts || stop.id === origin) && rects.has(stop.id));
     if (!next) return undefined;
-    context.droppableContainers.get(next.id)?.node.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    context.droppableContainers.get(next.id)?.node.current?.scrollIntoView({ block: "nearest", inline: centered.current ? "center" : "nearest" });
     const rect = rects.get(next.id);
     return rect && { x: rect.left + rect.width / 2 - width / 2, y: currentCoordinates.y };
   }, []);
@@ -343,7 +346,11 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMov
         data-more={more || undefined}
         onScroll={measure}
         style={fit}
-        className={cn(boardFrame, "scroll-fade scroll-px-edge overflow-x-auto overflow-y-hidden [overflow-anchor:none] max-md:snap-x max-md:snap-mandatory md:min-h-0 md:flex-1")}
+        className={cn(
+          boardFrame,
+          "scroll-fade scroll-px-edge overflow-x-auto overflow-y-hidden overscroll-x-contain [overflow-anchor:none] max-md:snap-x max-md:snap-mandatory md:min-h-0 md:flex-1",
+          dragged !== null && "max-md:snap-none",
+        )}
       >
         {columns.map((column, index) => (
           <Column

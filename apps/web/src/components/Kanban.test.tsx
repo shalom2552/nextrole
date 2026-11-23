@@ -135,6 +135,34 @@ test("on a board that scrolls sideways each Left or Right moves the card one col
   expect(onMove).not.toHaveBeenCalled();
 });
 
+test("on a phone a picked-up card stops the board snapping, so a column shown beside it moves nothing, and each Left or Right centers its column", async () => {
+  const desktopWidth = window.innerWidth;
+  window.innerWidth = 412;
+  try {
+    renderBoard();
+    const frame = (await screen.findAllByRole("list"))[0]?.closest("[data-slot=kanban]") as HTMLElement;
+    const snaps = () => !frame.className.includes("snap-none");
+    const shown: [ScrollLogicalPosition | undefined, boolean][] = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element, options?: boolean | ScrollIntoViewOptions) {
+      if (this.matches("[data-slot=kanban-column]") && typeof options === "object") shown.push([options.inline, snaps()]);
+    });
+    expect(snaps()).toBe(true);
+
+    await drag("Paint the fence", ["Space", "ArrowRight", "Escape"]);
+
+    expect(shown[0]).toEqual(["center", false]);
+    expect(snaps()).toBe(true);
+  } finally {
+    window.innerWidth = desktopWidth;
+  }
+});
+
+test("a sideways swipe past the board's last column stays on the board and never goes Back", async () => {
+  renderBoard();
+  const frame = (await screen.findAllByRole("list"))[0]?.closest("[data-slot=kanban]") as HTMLElement;
+  expect(frame.className.split(" ")).toContain("overscroll-x-contain");
+});
+
 test("a card moved onto the column for no value moves to no value", async () => {
   const { onMove } = renderBoard();
 
@@ -526,7 +554,7 @@ test("on a board wider than the screen a wheel over a column's head scrolls the 
   const scroller = (await screen.findAllByRole("list"))[0]?.closest("[data-slot=kanban]") as HTMLElement;
   Object.defineProperties(scroller, { clientWidth: { value: 600 }, scrollWidth: { value: 1200 } });
 
-  expect(fireEvent.wheel(screen.getByText("Paint the fence"), { deltaY: 80 })).toBe(true);
+  expect(fireEvent.wheel(screen.getByRole("link", { name: "Paint the fence" }), { deltaY: 80 })).toBe(true);
   expect(scroller.scrollLeft).toBe(0);
   expect(fireEvent.wheel(columnHead("Doing"), { deltaY: 80 })).toBe(false);
   expect(scroller.scrollLeft).toBe(80);
