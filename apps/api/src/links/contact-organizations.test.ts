@@ -132,7 +132,7 @@ test("a Contact links to an Organization once", async () => {
 
   const again = await request("POST", url, { contactId: dana.id, organizationId: acme.id, roleId: (roles[0] as Option).id });
   expect(again.statusCode).toBe(409);
-  expect(again.json().message).toBe(copy.server.links.alreadyLinkedError("Dana", "Acme"));
+  expect(again.json().message).toBe(copy.server.links.alreadyLinkedError);
   expect(await linksOf("contact", dana.id)).toHaveLength(1);
 });
 
@@ -188,7 +188,7 @@ test("a Role an Application and a link both use counts and clears each by what i
 
   expect((await request("GET", `/api/option-lists/roles/${temp.id}/usages`)).json()).toEqual({ records: 1, links: 1, history: 0, clearable: true });
   const refused = await request("PUT", "/api/option-lists/roles", { options: kept, deleted: [temp.id], replacements: {} });
-  expect(refused.json().message).toBe(copy.server.optionLists.inUseError(copy.terms.role, "Shared role", { records: 1, links: 1 }));
+  expect(refused.json().message).toBe(copy.server.optionLists.inUseError("Shared role", { records: 1, links: 1 }));
 
   const cleared = await request("PUT", "/api/option-lists/roles", { options: kept, deleted: [temp.id], replacements: {}, cleared: [temp.id] });
   expect(cleared.statusCode, cleared.body).toBe(200);

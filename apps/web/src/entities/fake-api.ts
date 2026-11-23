@@ -454,7 +454,7 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
     };
     const row = { id: testId(nextNumber()), [linkIdKey(first)]: sideId(first), [linkIdKey(second)]: sideId(second), role: roleOf(body.roleId) } as LinkOf;
     if (store.links.some((other) => idOf(other, first) === idOf(row, first) && idOf(other, second) === idOf(row, second))) {
-      return Response.json({ message: copy.server.links.alreadyLinkedError(titleOf(first, idOf(row, first)), titleOf(second, idOf(row, second))) }, { status: 409 });
+      return Response.json({ message: copy.server.links.alreadyLinkedError }, { status: 409 });
     }
     store.links.push(row);
     return Response.json(written("linked", { ...row, [first]: end(first, row), [second]: end(second, row) }));

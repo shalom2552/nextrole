@@ -232,10 +232,10 @@ test("deleting a Stage moves the entries to its replacement; one only history us
     });
   const refused = await save({});
   expect(refused.statusCode).toBe(409);
-  expect(refused.json().message).toBe(copy.server.optionLists.inUseError(copy.terms.stage, "Phone screen", { records: 1, links: 0, history: 1 }));
+  expect(refused.json().message).toBe(copy.server.optionLists.inUseError("Phone screen", { records: 1, links: 0, history: 1 }));
 
   await request("DELETE", `/api/entities/applications/${other.json().data.id}`);
-  expect((await save({})).json().message).toBe(copy.server.optionLists.inUseError(copy.terms.stage, "Phone screen", { records: 0, links: 0, history: 1 }));
+  expect((await save({})).json().message).toBe(copy.server.optionLists.inUseError("Phone screen", { records: 0, links: 0, history: 1 }));
 
   const saved = await save({ [phoneScreen]: stage("Interviewing") });
   expect(saved.statusCode, saved.body).toBe(200);

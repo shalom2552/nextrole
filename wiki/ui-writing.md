@@ -41,7 +41,7 @@ Apple's interface voice: "short, plain and calm, saying what happened, with no '
 | Toast | The thing, then what happened; Undo's reads "Undone: <label>" | Contact “Amit Levi” added |
 | Confirm | Title "<Verb> <thing>?"; body is the loss in full sentences, none when nothing else is lost; button is the title's verb alone | Delete “Acme Corp”? |
 | Server message | Names things by their UI names. A refusal names exactly what was wrong, even one only a broken client can cause, so a rare bug can be found from its message; two checks never share one text (user, 2026-11-19) | Unknown view setting “layout”. |
-| Stale page | What doesn’t exist or was changed, then "Reload the page." Say "doesn’t exist", not "was deleted": the id may never have been made | This list doesn’t exist. Reload the page. |
+| Stale page | What doesn’t exist or was changed, then "Reload." Say "doesn’t exist", not "was deleted": the id may never have been made | This list doesn’t exist. Reload. |
 | Progress | The button's verb, -ing, then … | Adding… |
 
 ## Descriptions
@@ -55,3 +55,4 @@ Apple's interface voice: "short, plain and calm, saying what happened, with no '
 - A key names the purpose, never the words, and is never renamed.
 - A domain name inside a string comes from `terms.ts`; never lowercase one in code.
 - Nothing wraps or is cut at 360 px and up, counting the app's own words. Prove it with `scripts/ui-check.mjs` and a look at each screen whose text changed.
+- Errors are short: a toast stays at 2 lines, and one that does not fit at 360 is reworded, never cut (user, 2026-11-23). After "Couldn’t move “Interviewing”." a reason has about 35 characters, so server reasons stay that short (as of 2026-11-23).

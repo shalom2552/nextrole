@@ -69,11 +69,11 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
     return (await created.create(tx, values.value)).id;
   }
 
-  function refusingStale<T>([first, second]: Titles, write: () => Promise<T>) {
+  function refusingStale<T>(write: () => Promise<T>) {
     return refusingViolations(
       {
         ...Object.fromEntries(sideKeys.map((key) => [key, recordGone])),
-        [linkUniqueName(table)]: copy.server.links.alreadyLinkedError(first, second),
+        [linkUniqueName(table)]: copy.server.links.alreadyLinkedError,
       },
       write,
     );
@@ -100,7 +100,7 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
       const titles = await Promise.all(sideNames.map((side, index) => sideTitle(side, given[index] as LinkSide)));
       if (titles.some((title) => title === undefined)) return reply.code(409).send({ message: recordGone });
       const [first, second] = titles as [string, string];
-      return refusingStale([first, second], () =>
+      return refusingStale(() =>
         journal.record(changeLabel.linked(first, second), async (tx) => {
           const ids: Record<string, string> = {};
           for (const [index, side] of sideNames.entries()) ids[linkIdKey(side)] = await sideId(tx, side, given[index] as LinkSide);
@@ -116,7 +116,7 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message });
       const [first, second] = found.titles;
       const label = changeLabel.linkChanged(link.roleList.labels, first, second);
-      return refusingStale(found.titles, () => journal.record(label, (tx) => store.update(tx, found.found.id, parsed.value)));
+      return refusingStale(() => journal.record(label, (tx) => store.update(tx, found.found.id, parsed.value)));
     });
 
     app.delete<{ Params: LinkParams }>(`${url}/:id`, async (request, reply) => {
@@ -124,7 +124,7 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
       if (!found) return reply;
       const [first, second] = found.titles;
       const label = changeLabel.unlinked(first, second);
-      return refusingStale(found.titles, () => journal.record(label, (tx) => store.remove(tx, found.found.id)));
+      return refusingStale(() => journal.record(label, (tx) => store.remove(tx, found.found.id)));
     });
   };
 }

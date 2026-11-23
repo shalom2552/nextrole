@@ -301,12 +301,10 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     to: Side,
   ): Promise<UndoResult> {
     const since = retentionStart();
-    let label = "";
     try {
       return await db.transaction(async (tx): Promise<UndoResult> => {
         const change = await find(tx, since);
         if (!change) return { ok: false, reason: "not_found", message: missing };
-        label = change.label;
         return moveChange(tx, change, to);
       });
     } catch (error) {
@@ -314,7 +312,7 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
         error instanceof UndoConflict
           ? error.message
           : (violationOf(violations, error)?.message ?? conflictReasons.get(pgErrorCode(error) ?? ""));
-      if (reason) return { ok: false, reason: "conflict", message: moveLabel.refused(to === "before" ? "undo" : "redo", label, reason) };
+      if (reason) return { ok: false, reason: "conflict", message: moveLabel.refused(to === "before" ? "undo" : "redo", reason) };
       throw error;
     }
   }

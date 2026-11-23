@@ -236,7 +236,7 @@ test("deleting an option in use needs a replacement, which takes its records", a
 
   const refused = await save("desk-modes", [office], { deleted: [remote.id] });
   expect(refused.statusCode).toBe(409);
-  expect(refused.json()).toEqual({ message: copy.server.optionLists.inUseError(workModes.labels, "Remote", { records: 1, links: 0 }) });
+  expect(refused.json()).toEqual({ message: copy.server.optionLists.inUseError("Remote", { records: 1, links: 0 }) });
 
   const response = await save("desk-modes", [office], { deleted: [remote.id], replacements: { [remote.id]: office.id } });
   expect(response.statusCode).toBe(200);

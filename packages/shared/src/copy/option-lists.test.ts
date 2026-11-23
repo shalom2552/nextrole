@@ -18,15 +18,15 @@ test("a delete counts only the records that hold the option, and says the stage 
 test.each([
   ["a delete's body", moveBody({ records: 0, links: 0, history: 2 })],
   ["a delete with nowhere to go", noReplacementBody({ records: 0, links: 0, history: 1 }, terms.stage)],
-  ["the api's refusal", inUseError(terms.stage, "Offer", { records: 0, links: 0, history: 2 })],
+  ["the api's refusal", inUseError("Offer", { records: 0, links: 0, history: 2 })],
 ])("when only stage history names an option, %s says so and never says records use it", (_name, text) => {
-  expect([text.includes(history), /\buses?\b|used by/.test(text)]).toEqual([true, false]);
+  expect([text.toLowerCase().includes(history), /\buses?\b|used by/.test(text)]).toEqual([true, false]);
 });
 
-test("the api's refusal counts the records that hold the option, as the delete does, and names the history apart", () => {
-  const refusal = inUseError(terms.stage, "Offer", { records: 83, links: 0, history: 316 });
-  expect([refusal.includes("83 records"), refusal.includes("399"), refusal.includes(history)]).toEqual([true, false, true]);
+test("the api's refusal counts the records that hold the option, as the delete does, and never the history", () => {
+  const refusal = inUseError("Offer", { records: 83, links: 0, history: 316 });
+  expect([refusal.includes("83 records"), refusal.includes("316"), refusal.includes("399")]).toEqual([true, false, false]);
 
-  const held = inUseError(terms.stage, "Offer", { records: 1, links: 0, history: 0 });
+  const held = inUseError("Offer", { records: 1, links: 0, history: 0 });
   expect([held.includes("1 record"), held.includes(history)]).toEqual([true, false]);
 });

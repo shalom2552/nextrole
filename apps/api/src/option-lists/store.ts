@@ -175,7 +175,7 @@ export function createOptionListStore(
     for (const row of deleted) {
       if (cleared.includes(row.id)) {
         if (!references.clearable(table)) {
-          throw new Refusal(409, copy.server.optionLists.notClearableError(definition.labels, row.name));
+          throw new Refusal(409, copy.server.optionLists.notClearableError(row.name));
         }
         await references.clear(tx, table, row.id);
         await clearCustom(tx, row.id);
@@ -184,7 +184,7 @@ export function createOptionListStore(
       const users = await usersOf(tx, row.id);
       const replacement = replacements[row.id];
       if (isInUse(users) && !replacement) {
-        throw new Refusal(409, copy.server.optionLists.inUseError(definition.labels, row.name, users));
+        throw new Refusal(409, copy.server.optionLists.inUseError(row.name, users));
       }
       if (replacement) {
         await references.move(tx, table, row.id, replacement);

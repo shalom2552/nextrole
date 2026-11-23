@@ -126,7 +126,7 @@ test("a Hiring role in use counts as a usage, and deleting it moves its links to
 
   const refused = await request("PUT", "/api/option-lists/hiring-roles", { options: kept, deleted: [temp.id], replacements: {} });
   expect(refused.statusCode).toBe(409);
-  expect(refused.json().message).toBe(copy.server.optionLists.inUseError(copy.terms.hiringRole, "Temp role", { records: 0, links: 1 }));
+  expect(refused.json().message).toBe(copy.server.optionLists.inUseError("Temp role", { records: 0, links: 1 }));
 
   const saved = await request("PUT", "/api/option-lists/hiring-roles", { options: kept, deleted: [temp.id], replacements: { [temp.id]: keep.id } });
   expect(saved.statusCode, saved.body).toBe(200);

@@ -1,7 +1,7 @@
 import { article, count, list, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
-const checkConnection = "Check your connection and try again.";
+const checkConnection = "Check your connection.";
 const offline = "You’re offline.";
 
 export const common = {
@@ -36,8 +36,8 @@ export const common = {
   unreachableError: `Couldn’t reach the server. ${checkConnection}`,
   checkConnection,
   offlineReason: offline,
-  timedOutError: "The server took too long to respond. Try again.",
-  serverDownError: "The server isn’t responding. Try again in a moment.",
+  timedOutError: "The server took too long. Try again.",
+  serverDownError: "The server isn’t responding. Try again.",
   saveError: "Couldn’t save.",
   notFoundError: "Not found.",
   loadError: (what: string) => `Couldn’t Load ${what}`,

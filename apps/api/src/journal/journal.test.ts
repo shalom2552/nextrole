@@ -1,3 +1,4 @@
+import { copy, moveLabel } from "@nextrole/shared";
 import { asc, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
@@ -154,8 +155,7 @@ test("undo is refused when a row changed since, and nothing is restored", async 
   expect(refused).toMatchObject({ ok: false, reason: "conflict" });
   expect(await snapshot()).toEqual(current);
   const message = refused.ok ? "" : refused.message;
-  expect(message).toContain(label);
-  expect(message.split("“")).toHaveLength(3);
+  expect(message).toBe(moveLabel.refused("undo", copy.changes.undo.reasons.changedAgain));
 });
 
 test("undo is refused when it would also change rows outside the change", async () => {

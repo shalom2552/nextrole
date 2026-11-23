@@ -103,7 +103,7 @@ test("a pair links once, and deleting either side takes the link in an undoable 
 
   const again = await request("POST", url, { personId: dana.id, openingId: opening.id });
   expect(again.statusCode).toBe(409);
-  expect(again.json().message).toBe(copy.server.links.alreadyLinkedError("Dana", "Acme · Engineer"));
+  expect(again.json().message).toBe(copy.server.links.alreadyLinkedError);
 
   expect((await request("DELETE", `/api/entities/applications/${opening.id}`)).statusCode).toBe(200);
   expect(await linksOf("person", dana.id)).toEqual([]);

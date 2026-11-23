@@ -31,7 +31,7 @@ export const changes = {
   undo: {
     undoneToast: (label: string) => `Undone: ${label}`,
     redoneToast: (label: string) => `Redone: ${label}`,
-    refusedToast: (move: keyof typeof moves, label: string, reason: string) => `Can’t ${moves[move]}: ${label}. ${reason}`,
+    refusedToast: (move: keyof typeof moves, reason: string) => `Can’t ${moves[move]} this change. ${reason}`,
     alreadyUndoneToast: (label: string) => `Already undone: ${label}`,
     goneError: "That change is too old or doesn’t exist.",
     nothingToUndoError: "Nothing to undo.",
@@ -39,11 +39,11 @@ export const changes = {
     reasons: {
       laterChanges: "Later changes depend on it.",
       stillPointedAt: `Other ${terms.record.sentence.many} still point at it.`,
-      wouldDuplicate: `It would duplicate ${article(terms.record.sentence.one)} ${terms.record.sentence.one} that exists now.`,
-      changedShape: `The ${terms.field.sentence.many} of these ${terms.record.sentence.many} have changed since.`,
+      wouldDuplicate: `It would duplicate ${article(terms.record.sentence.one)} ${terms.record.sentence.one}.`,
+      changedShape: `${capitalized(terms.field.sentence.many)} have changed since.`,
       notKept: "What it changed is no longer kept.",
-      changedAgain: "Something it changed was changed again since.",
-      pointedAtGone: "Something it points at was deleted since.",
+      changedAgain: "What it changed was changed again.",
+      pointedAtGone: "What it points at was deleted.",
     },
   },
 } as const;

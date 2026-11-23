@@ -100,7 +100,7 @@ test("a Stage a required field holds can only be moved, and undo puts it back", 
   const rest = seeded.filter((option) => option.id !== applied.id);
   const refused = await save(rest, { deleted: [applied.id] });
   expect(refused.statusCode).toBe(409);
-  expect(refused.json().message).toBe(copy.server.optionLists.inUseError(copy.terms.stage, "Applied", { records: 1, links: 0 }));
+  expect(refused.json().message).toBe(copy.server.optionLists.inUseError("Applied", { records: 1, links: 0 }));
 
   const moved = await save(rest, { deleted: [applied.id], replacements: { [applied.id]: interviewing.id } });
   expect(moved.statusCode).toBe(200);
