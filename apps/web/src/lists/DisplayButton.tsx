@@ -85,7 +85,6 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
   return (
     <SubViews<DisplayPicker>
       touch={touch}
-      holdHeight={!touch}
       list={(open) => {
         const box = (id: DisplayPicker) => ({ ...subViewRow(id), onClick: () => open(id) });
         return (

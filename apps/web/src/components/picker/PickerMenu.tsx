@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Command as CommandPrimitive } from "cmdk";
 import { CheckIcon, ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
-import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ComponentProps, createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../../api/client";
@@ -61,7 +61,10 @@ function verticalEdges(box: HTMLElement) {
   return [box.scrollTop > 1 && "start", end > 1 && "end"].filter(Boolean).join(" ");
 }
 
+export const UncappedLists = createContext(false);
+
 export function PickerList({ label, touch, children }: PickerListProps) {
+  const uncapped = useContext(UncappedLists);
   const list = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState("");
   const measure = () => {
@@ -83,14 +86,12 @@ export function PickerList({ label, touch, children }: PickerListProps) {
       label={label}
       data-more={more || undefined}
       onScroll={measure}
-      className={cn("min-h-0 scroll-py-scroll-fade scroll-fade-y", !touch && "max-h-picker-list")}
+      className={cn("min-h-0 scroll-py-scroll-fade scroll-fade-y", uncapped ? "max-h-none" : !touch && "max-h-picker-list")}
     >
       {children}
     </CommandList>
   );
 }
-
-export const sheetLists = "**:data-[slot=command-list]:max-h-none";
 
 export const bleed = "[--bleed:var(--picker-x,var(--spacing-menu-pad))] -mx-(--bleed) px-(--bleed)";
 

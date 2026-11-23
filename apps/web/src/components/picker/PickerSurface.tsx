@@ -6,7 +6,7 @@ import { useBelow } from "../../hooks/use-below";
 import { useBackCloses } from "../history-layers";
 import { pageGutter } from "../page-gutter";
 import { ResponsiveDialog, useDialogStack } from "../ResponsiveDialog";
-import { sheetLists, sheetRules } from "./PickerMenu";
+import { sheetRules, UncappedLists } from "./PickerMenu";
 
 export function usePickerSheet() {
   const stack = useDialogStack();
@@ -36,8 +36,8 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
       <>
         <Slot.Root onClick={() => onOpenChange(true)}>{trigger}</Slot.Root>
         <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={title} autoFocus={false}>
-          <div data-slot={slot} className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-display-x pt-menu-pad pb-dialog-y [--picker-x:var(--spacing-display-x)]", sheetRules, sheetLists)}>
-            {children(true)}
+          <div data-slot={slot} className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-display-x pt-menu-pad pb-dialog-y [--picker-x:var(--spacing-display-x)]", sheetRules)}>
+            <UncappedLists value>{children(true)}</UncappedLists>
           </div>
         </ResponsiveDialog>
       </>
@@ -74,7 +74,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
         collisionPadding={pageGutter()}
         style={belowRoom(open ? triggerRef.current : null)}
         className={cn(
-          "w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-(--radix-popover-content-available-height) gap-0 rounded-menu p-menu-pad ring-0",
+          "w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-[min(var(--radix-popover-content-available-height),var(--spacing-menu-cap))] gap-0 rounded-menu p-menu-pad ring-0",
           className,
         )}
       >
@@ -112,6 +112,6 @@ function belowRoom(trigger: HTMLElement | null): CSSProperties | undefined {
   const rem = parseFloat(root.fontSize) || 0;
   const room = window.innerHeight - trigger.getBoundingClientRect().bottom - popoverOffset - pageGutter();
   const least = (parseFloat(root.getPropertyValue("--spacing-picker-room")) || 0) * rem;
-  return room >= least ? { maxHeight: `min(var(--radix-popover-content-available-height), ${room}px)` } : undefined;
+  return room >= least ? { maxHeight: `min(var(--radix-popover-content-available-height), var(--spacing-menu-cap), ${room}px)` } : undefined;
 }
 

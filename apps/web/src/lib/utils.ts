@@ -185,6 +185,7 @@ export const spacingTokens = [
   "picker-menu",
   "picker-menu-max",
   "picker-room",
+  "menu-cap",
   "relation-picker",
   "record-menu",
   "menu-pad",

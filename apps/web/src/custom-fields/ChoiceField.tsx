@@ -17,8 +17,8 @@ import {
   PickerLoading,
   PickerRetry,
   pickerItem,
-  sheetLists,
   sheetRules,
+  UncappedLists,
 } from "../components/picker/PickerMenu";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
@@ -128,8 +128,10 @@ interface ChoiceViewProps<V extends string> {
 function ChoiceView<V extends string>(props: ChoiceViewProps<V>) {
   const view = useDialogView();
   return (
-    <div data-slot="option-picker" className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-display-x pt-menu-pad pb-dialog-y [--picker-x:var(--spacing-display-x)]", sheetRules, sheetLists)}>
-      <ChoiceMenu {...props} touch close={view.close} />
+    <div data-slot="option-picker" className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-display-x pt-menu-pad pb-dialog-y [--picker-x:var(--spacing-display-x)]", sheetRules)}>
+      <UncappedLists value>
+        <ChoiceMenu {...props} touch close={view.close} />
+      </UncappedLists>
     </div>
   );
 }

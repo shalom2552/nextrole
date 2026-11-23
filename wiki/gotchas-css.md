@@ -14,7 +14,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and the reason beh
 - vaul and Sonner inject their styles after the app's, so a rule that changes their timing or width repeats the library's attributes and stays unlayered.
 - Libraries set durations inline, so the reduce-motion block is unlayered `!important`.
 - Lint fails on a warning (`biome lint --error-on-warnings`), so an `!important` needs a `biome-ignore` that says why. `noDescendingSpecificity` is off (`biome.json`): it compares only the last part of two selectors, and every hit was a pair of rules where order changes nothing.
-- `CommandList` carries its own max height, so a picker sheet's list stopped short: `sheetLists` (`PickerMenu.tsx`).
+- `CommandList` carries its own max height, so a list in a sheet or a menu page stopped short: `UncappedLists` (`PickerMenu.tsx`) lifts it.
 
 ## Phone tap areas
 

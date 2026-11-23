@@ -295,6 +295,7 @@
     --spacing-menu-pad: 0.25rem;
     --spacing-picker-list: calc(var(--spacing-picker-item) * 13.5);
     --spacing-picker-room: 15rem;
+    --spacing-menu-cap: 34rem;
     --radius-menu: 0.625rem;
     --spacing-picker-item: 1.875rem;
     --spacing-picker-item-phone: 2.75rem;

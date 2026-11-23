@@ -1,6 +1,6 @@
 import { cardSetup, copy, groupKeyOf, type ListState, organizationType, resolveEntityType } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { follows, tabStops } from "../components/picker/PickerSurface";
 import type { KanbanHidden } from "../components/Kanban";
 import type { BoardDisplay } from "./board-columns";
@@ -241,6 +241,24 @@ test("the Hide Empty switch sits with Sort and Group, above the board's columns,
   expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.board.hideEmptyChanged}` })).toBeDefined();
   fireEvent.click(toggle);
   expect(state().hideEmpty).toBe(false);
+});
+
+test("on a desktop a picker opened from a tall board panel takes its own height, its list held only by the panel", async () => {
+  const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(860);
+  try {
+    renderDisplay({ initial: { viewType: "kanban", group: "kind" }, board: kinds });
+    fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
+    const panel = await screen.findByRole("dialog", { name: displayTitle });
+    fireEvent.click(within(panel).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }));
+
+    const list = within(panel).getByRole("listbox", { name: copy.lists.display.sortBy });
+    const held: string[] = [];
+    for (let box: HTMLElement | null = list; box && box !== panel; box = box.parentElement) held.push(box.style.minHeight);
+    expect(held.filter(Boolean)).toEqual([]);
+    expect(list.classList.contains("max-h-picker-list")).toBe(false);
+  } finally {
+    tall.mockRestore();
+  }
 });
 
 test("on a fixed board the panel has Sort and the board's columns, with no Group box", async () => {

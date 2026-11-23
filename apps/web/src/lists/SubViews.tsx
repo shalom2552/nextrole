@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
 import { useBackCloses } from "../components/history-layers";
-import { MenuRule } from "../components/picker/PickerMenu";
+import { MenuRule, UncappedLists } from "../components/picker/PickerMenu";
 import { pickerStart } from "../components/picker/PickerSurface";
 
 interface SubViewHeaderProps {
@@ -40,12 +40,10 @@ interface SubViewsProps<Id extends string> {
   children: (id: Id, back: () => void) => ReactNode;
   returnTo?: string;
   onBack?: (id: Id) => void;
-  holdHeight?: boolean;
 }
 
-export function SubViews<Id extends string>({ touch, list, children, returnTo, onBack, holdHeight = false }: SubViewsProps<Id>) {
+export function SubViews<Id extends string>({ touch, list, children, returnTo, onBack }: SubViewsProps<Id>) {
   const [open, setOpen] = useState<Id | null>(null);
-  const [height, setHeight] = useState<number>();
   const listRoot = useRef<HTMLDivElement>(null);
   const viewRoot = useRef<HTMLDivElement>(null);
   const left = useRef<Id | null>(null);
@@ -87,21 +85,18 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
   backRef.current = back;
   useBackCloses(touch && shown ? 1 : 0, () => backRef.current());
 
-  function openView(id: Id) {
-    if (holdHeight) setHeight(listRoot.current?.offsetHeight);
-    setOpen(id);
-  }
-
   return (
     <>
-      <div ref={listRoot} hidden={shown} className="flex min-h-0 flex-1 flex-col">
-        {list(openView)}
-      </div>
-      {shown && (
-        <div ref={viewRoot} className="flex min-h-0 flex-1 flex-col" style={holdHeight && height ? { minHeight: height } : undefined}>
-          {view}
+      <UncappedLists value>
+        <div ref={listRoot} hidden={shown} className="flex min-h-0 flex-1 flex-col">
+          {list(setOpen)}
         </div>
-      )}
+        {shown && (
+          <div ref={viewRoot} className="flex min-h-0 flex-1 flex-col">
+            {view}
+          </div>
+        )}
+      </UncappedLists>
     </>
   );
 }
