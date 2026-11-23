@@ -23,8 +23,8 @@ function instrument() {
       perf.events.push(...list.getEntries().filter((e) => e.interactionId).map((e) => ({ name: e.name, start: e.startTime, duration: e.duration }))),
     ).observe({ type: "event", durationThreshold: 16, buffered: true });
   } catch {}
-  const lists = /^\/(applications|contacts|organizations)$/;
-  const record = /^\/(applications|contacts|organizations)\/(?!new$)[^/]+$/;
+  const lists = /^\/(applications|contacts|organizations|interactions)$/;
+  const record = /^\/(applications|contacts|organizations|interactions)\/(?!new$)[^/]+$/;
   perf.ready = () => {
     const main = document.querySelector("main");
     if (!main) return false;
@@ -230,10 +230,13 @@ async function screens() {
   const bigOrg = [...byOrg].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0];
   const app = apps.find((a) => a.values.organization === bigOrg);
   const contact = (await getJson("/api/entities/contacts"))[0];
+  const byContact = new Map();
+  for (const i of await getJson("/api/entities/interactions")) for (const id of i.values.contacts) byContact.set(id, (byContact.get(id) ?? 0) + 1);
+  const busyContact = [...byContact].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0];
   const listId = (await getJson("/api/option-lists"))[0]?.id;
   const field = (await getJson("/api/custom-fields"))[0];
   const settingsSections = [...readFileSync("/app/apps/web/src/settings/layout.ts", "utf8").matchAll(/id: "([a-z-]+)"/g)].map((m) => `/settings/${m[1]}`);
-  const fieldsSections = ["/fields/organizations", "/fields/contacts", "/fields/applications", "/fields/stages", "/fields/lists", "/fields/colors", "/fields/built-in"];
+  const fieldsSections = ["/fields/organizations", "/fields/contacts", "/fields/applications", "/fields/interactions", "/fields/stages", "/fields/lists", "/fields/colors", "/fields/built-in"];
   return [
     { path: "/", label: "/ (startup, Dashboard)" },
     { path: "/calendar" },
@@ -243,7 +246,10 @@ async function screens() {
     { path: "/organizations/new" },
     { path: "/contacts" },
     { path: `/contacts/${contact.id}`, label: "/contacts/:id" },
+    { path: `/contacts/${busyContact}`, label: "/contacts/:id (most Interactions)" },
     { path: "/contacts/new" },
+    { path: "/interactions" },
+    { path: "/interactions/new" },
     { path: "/applications" },
     { path: "/applications?type=kanban" },
     { path: `/applications/${app.id}`, label: "/applications/:id" },

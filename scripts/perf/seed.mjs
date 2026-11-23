@@ -278,6 +278,28 @@ for (let i = 0; i < counts.applications; i++) {
 }
 
 clock = new Date("2026-11-01T09:00:00Z");
+const mediums = await ids("mediums");
+const interactionKinds = ["message", "call", "meeting"];
+const interactionCount = counts.contacts * 3;
+for (let i = 0; i < interactionCount; i++) {
+  const links = chance(0.15)
+    ? { contacts: some(people, 2, 3).map((person) => person.id), applications: [one(applications)], organizations: [skewed(orgs).id] }
+    : chance(0.25)
+      ? { applications: [one(applications)] }
+      : chance(0.15)
+        ? { organizations: [skewed(orgs).id] }
+        : { contacts: [skewed(people, 1.5).id] };
+  const future = chance(0.03);
+  await call("POST", "/api/entities/interactions", {
+    kind: one(interactionKinds),
+    direction: chance(0.4) ? "incoming" : "outgoing",
+    occurredAt: new Date(Date.now() + (future ? int(1, 30) : -int(1, 400)) * day).toISOString(),
+    ...(chance(0.7) && { medium: one(mediums) }),
+    ...(chance(0.4) && { notes: note([["contacts", people], ["organizations", orgs]]) }),
+    ...links,
+  });
+}
+
 const views = [
   ["organizations", "Top interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [priorities[0]] }] }],
   ["organizations", "By industry", { group: orgFields.industry.id, columns: [orgFields.industry.id, orgFields.size.id, orgFields.interest.id, "location"] }],
@@ -304,6 +326,7 @@ const summary = await withClient(name, async (client) => {
     organizations: await count("organizations"),
     contacts: await count("contacts"),
     applications: await count("applications"),
+    interactions: await count("interactions"),
     stageHistory: await count("application_stage_history"),
     contactOrganizationLinks: await count("contact_organization_links"),
     contactApplicationLinks: await count("contact_application_links"),

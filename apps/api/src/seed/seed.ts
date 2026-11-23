@@ -337,6 +337,65 @@ async function main() {
   ];
   for (const [type, id, doc] of notes) await call("PATCH", `/api/entities/${type}/${id}`, { notes: doc });
 
+  const mediums = await optionIds("mediums", []);
+  const mediumNames = copy.starter.options.mediums;
+  const interactionKinds = ["message", "call", "meeting"] as const;
+  const dayMs = 86_400_000;
+  const stamp = (days: number, hour: number) => {
+    const at = new Date(Date.now() + days * dayMs);
+    at.setUTCHours(hour, (hour * 7) % 60, 0, 0);
+    return at.toISOString();
+  };
+  const about = (index: number): Json => {
+    const kinds = ["Reached out about the role.", "Followed up after the screen.", "Talked through the team and process.", "Quick catch up on the search."];
+    return note(paragraph(text(kinds[index % kinds.length] as string), ...(index % 4 === 0 ? [text(" Intro came from "), c((index + 5) % contactIds.length)] : [])));
+  };
+  const mediumFor = (index: number, kind: string): string | undefined => {
+    if (index % 5 === 4) return undefined;
+    const names = kind === "message" ? [mediumNames.email, mediumNames.linkedin, mediumNames.whatsapp] : kind === "call" ? [mediumNames.phone, mediumNames.whatsapp] : [mediumNames.inPerson];
+    return pick(mediums, names[index % names.length] as string);
+  };
+  let interactionCount = 0;
+  for (let index = 0; index < 36; index++) {
+    const kind = interactionKinds[index % 3] as string;
+    const link: Json =
+      index % 6 === 5
+        ? { contacts: [contactIds[index % contactIds.length], contactIds[(index + 3) % contactIds.length]], applications: [applicationIds[index % applicationIds.length]], organizations: [orgIds[index % orgIds.length]] }
+        : index % 6 === 4
+          ? { applications: [applicationIds[index % applicationIds.length]] }
+          : index % 6 === 3
+            ? { organizations: [orgIds[index % orgIds.length]], contacts: [contactIds[index % contactIds.length]] }
+            : { contacts: [contactIds[index % contactIds.length]] };
+    const medium = mediumFor(index, kind);
+    await call("POST", "/api/entities/interactions", {
+      kind,
+      direction: index % 3 === 1 || index % 4 === 0 ? "incoming" : "outgoing",
+      occurredAt: stamp(-1 - index * 2, 9 + (index % 8)),
+      ...(medium && { medium }),
+      ...(index % 3 !== 2 && { notes: about(index) }),
+      ...link,
+    });
+    interactionCount++;
+  }
+  const planned: [kind: string, days: number, contact: number, application?: number][] = [
+    ["call", 2, 1, 0],
+    ["meeting", 5, 0],
+    ["message", 9, 6],
+    ["meeting", 16, 16, 8],
+  ];
+  for (const [kind, days, contact, application] of planned) {
+    const medium = kind === "meeting" ? pick(mediums, mediumNames.inPerson) : kind === "call" ? pick(mediums, mediumNames.phone) : undefined;
+    await call("POST", "/api/entities/interactions", {
+      kind,
+      direction: "outgoing",
+      occurredAt: stamp(days, 14),
+      ...(medium && { medium }),
+      contacts: [contactIds[contact]],
+      ...(application !== undefined && { applications: [applicationIds[application]] }),
+    });
+    interactionCount++;
+  }
+
   const views: [entityType: string, name: string, state: Json][] = [
     ["organizations", "Top Interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [pick(priorities, priorityNames[0])] }] }],
     ["organizations", "By Industry", { group: orgFields.industry.id, columns: [orgFields.industry.id, orgFields.size.id, orgFields.interest.id, "location"] }],
@@ -356,7 +415,7 @@ async function main() {
   ];
   for (const [entityType, name, state] of views) await written("POST", "/api/views", { entityType, name, state });
 
-  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} notes, ${Object.keys(orgFields).length + Object.keys(contactFields).length + Object.keys(appFields).length} custom fields, ${views.length} views.`);
+  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} notes, ${interactionCount} interactions, ${Object.keys(orgFields).length + Object.keys(contactFields).length + Object.keys(appFields).length} custom fields, ${views.length} views.`);
 }
 
 main().catch((error) => {

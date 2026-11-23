@@ -290,7 +290,7 @@ docker compose start api
 
 `api` builds the database again on start; wait for it before seeding.
 
-Seed made-up data (about 15 Organizations, 20 Contacts, 20 Applications in every Stage, most with a Role from the Roles list, with yearly, monthly and no salaries, most with a Source channel and some with referrers, links with Roles, notes with mentions, user lists, custom fields of every kind with relations between records, saved views with filters, sorts and groups). It fills the starter fields, found by name, and makes none of them; its own extra fields come after them:
+Seed made-up data (about 15 Organizations, 20 Contacts, 20 Applications in every Stage, 40 Interactions (every Type and Direction, with and without a Medium, linked to one or several records, four planned in the future), most with a Role from the Roles list, with yearly, monthly and no salaries, most with a Source channel and some with referrers, links with Roles, notes with mentions, user lists, custom fields of every kind with relations between records, saved views with filters, sorts and groups). It fills the starter fields, found by name, and makes none of them; its own extra fields come after them:
 
 ```sh
 docker compose run --rm deps npm run db:seed -w @nextrole/api
@@ -334,7 +334,7 @@ scripts/perf/perf.sh report a.json b.json     # markdown tables
 scripts/perf/perf.sh stop
 ```
 
-- Data: S is about 300 Applications, 100 Organizations, 200 Contacts; L is about 3,000, 1,000, 2,000. They live in the databases `perf_s` and `perf_l` (seeds `perf_s_seed`, `perf_l_seed`) on the dev Postgres server; the scripts refuse any other name, so the dev database is never touched. `seed` takes minutes at L.
+- Data: S is about 300 Applications, 100 Organizations, 200 Contacts, 600 Interactions; L is about 3,000, 1,000, 2,000, 6,000. They live in the databases `perf_s` and `perf_l` (seeds `perf_s_seed`, `perf_l_seed`) on the dev Postgres server; the scripts refuse any other name, so the dev database is never touched. `seed` takes minutes at L.
 - `start` copies the seed into `perf_<size>` and runs the containers `nextrole-perf-api` (statement counter loaded) and `nextrole-perf-web` (port 5174, own Vite cache). Dev web by default, a production build with `prod`. After an api edit, run `start` again. `web` writes data, so `start` again before the next `web` run.
 - `api` resets `perf_<size>` from the seed itself, then reports per route: `statements`, `bytes`, `ms`. `web` reports per screen and flow: ready time, requests, bytes, long tasks.
 - Phone profile for `web`: 412x915, touch, CPU 6x slower, Slow 4G. Its `only` filter is `screens`, `flows`, `flows:<name part>`, `/<path part>` or `desktop` (1440x900, no throttling).

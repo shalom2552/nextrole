@@ -37,10 +37,12 @@ async function railLinks(browser, path, prefix) {
 
 async function targets(browser) {
   const list = [];
+  const logged = await getJson("/api/entities/interactions");
+  const linked = (logged.find((record) => record.values.contacts.length && record.values.applications.length) ?? logged[0])?.values;
   for (const type of TYPES) {
     list.push({ path: `/${type}` });
     list.push({ path: `/${type}?type=kanban`, label: `/${type} (kanban)` });
-    const id = await firstId(`/api/entities/${type}`);
+    const id = linked?.[type]?.[0] ?? (await firstId(`/api/entities/${type}`));
     if (id) list.push({ path: `/${type}/${id}`, label: `/${type}/:id` });
     else console.log(`note: no ${type} record, record page not checked`);
     list.push({ path: `/${type}/new` });

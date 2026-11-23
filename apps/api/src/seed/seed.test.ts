@@ -33,4 +33,16 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const picked = (await testApp.app.inject({ url: "/api/entities/applications" })).json<{ values: { role: string | null } }[]>().flatMap(({ values }) => values.role ?? []);
   expect(picked.length).toBeGreaterThan(0);
   expect(picked.every((role) => roles.has(role))).toBe(true);
+
+  const list = (await testApp.app.inject({ url: "/api/entities/interactions" })).json<{ values: { kind: string; direction: string; medium: string | null; occurredAt: string; contacts: string[]; applications: string[]; organizations: string[] } }[]>();
+  const values = list.map((record) => record.values);
+  expect(new Set(values.map((value) => value.kind))).toEqual(new Set(["message", "call", "meeting"]));
+  expect(new Set(values.map((value) => value.direction))).toEqual(new Set(["outgoing", "incoming"]));
+  expect(values.some((value) => value.medium === null)).toBe(true);
+  expect(values.some((value) => value.medium !== null)).toBe(true);
+  expect(values.some((value) => Date.parse(value.occurredAt) > Date.now())).toBe(true);
+  expect(values.some((value) => Date.parse(value.occurredAt) < Date.now())).toBe(true);
+  expect(values.some((value) => value.contacts.length + value.applications.length + value.organizations.length > 1)).toBe(true);
+  expect(values.some((value) => value.applications.length > 0)).toBe(true);
+  expect(values.some((value) => value.organizations.length > 0)).toBe(true);
 });

@@ -97,12 +97,15 @@ const picks = await withClient(measuredName(size), async (client) => {
     longApp: (await one("SELECT application_id AS id FROM application_stage_history GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
     mentioned: (await one("SELECT to_id AS id FROM mentions GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
     busyContact: (await one("SELECT contact_id AS id FROM contact_application_links GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
+    timelineContact: (await one("SELECT target_id AS id FROM interactions_contacts_links GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
+    timelineOrg: (await one("SELECT target_id AS id FROM interactions_organizations_links GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
+    timelineApp: (await one("SELECT target_id AS id FROM interactions_applications_links GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
   };
 });
 const expected = size === "s" ? 300 : 3000;
 if (Math.abs(picks.applications - expected) > expected * 0.1) throw new Error(`perf_${size} has ${picks.applications} applications; is the instance started on ${size}?`);
 
-const types = ["organizations", "contacts", "applications"];
+const types = ["organizations", "contacts", "applications", "interactions"];
 const lists = Object.fromEntries(await Promise.all(types.map(async (type) => [type, await ok("GET", `/api/entities/${type}`)])));
 const stages = await ok("GET", "/api/option-lists/stages");
 const stageId = (name) => stages.find((s) => s.name === name).id;
@@ -122,6 +125,10 @@ await measure("GET /api/entities/:slug/:id", "application", get(`/api/entities/a
 await measure("GET /api/entities/:slug/:id/references", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}/references`));
 await measure("GET /api/entities/:slug/:id/references", "contact", get(`/api/entities/contacts/${picks.busyContact}/references`));
 await measure("GET /api/entities/applications/:id/stage-history", "longest history", get(`/api/entities/applications/${picks.longApp}/stage-history`));
+await measure("GET /api/entities/contacts/:id/interactions", "most Interactions", get(`/api/entities/contacts/${picks.timelineContact}/interactions`));
+await measure("GET /api/entities/organizations/:id/interactions", "most Interactions", get(`/api/entities/organizations/${picks.timelineOrg}/interactions`));
+await measure("GET /api/entities/applications/:id/interactions", "most Interactions", get(`/api/entities/applications/${picks.timelineApp}/interactions`));
+await measure("GET /api/entities/:slug/:id", "contact with most Interactions (Last Contact)", get(`/api/entities/contacts/${picks.timelineContact}`));
 await measure("GET /api/links/contact-organizations", "organization with most applications", get(`/api/links/contact-organizations?organization=${picks.bigOrg}`));
 await measure("GET /api/links/contact-organizations", "contact", get(`/api/links/contact-organizations?contact=${contact.id}`));
 await measure("GET /api/links/contact-applications", "application", get(`/api/links/contact-applications?application=${picks.longApp}`));
@@ -151,6 +158,23 @@ await measure("POST /api/entities/:slug", "application (adds first Stage history
   const result = await request("POST", "/api/entities/applications", { organization: picks.bigOrg, stage: stageId("Applied") });
   createdApps.push(result.json?.data?.id);
   return result;
+});
+const madeInteractions = [];
+await measure("POST /api/entities/:slug", "interaction, one contact", async (i) => {
+  const result = await request("POST", "/api/entities/interactions", { kind: "call", contacts: [contact.id] });
+  if (i >= 0) madeInteractions.push(result.json?.data?.id);
+  return result;
+}, { warm: true });
+await measure("PATCH /api/entities/:slug/:id", "save an interaction's notes", (i) =>
+  request("PATCH", `/api/entities/interactions/${madeInteractions[0]}`, { notes: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `Perf note ${i}` }] }] } }),
+);
+await measure("DELETE /api/entities/:slug/:id", "interaction", (i) => request("DELETE", `/api/entities/interactions/${madeInteractions[i]}`, {}));
+const orphaned = [];
+await measure("DELETE /api/entities/:slug/:id", "contact with orphaned Interactions", (i) => request("DELETE", `/api/entities/contacts/${orphaned[i]}`, {}), {
+  before: async (i) => {
+    orphaned[i] = (await ok("POST", "/api/entities/contacts", { name: `Perf orphan ${i}` })).data.id;
+    for (let n = 0; n < 5; n++) await ok("POST", "/api/entities/interactions", { kind: "message", contacts: [orphaned[i]] });
+  },
 });
 await measure("PATCH /api/entities/:slug/:id", "save a field (contact email)", (i) => request("PATCH", `/api/entities/contacts/${contact.id}`, { email: `perf${i}@example.com` }));
 await measure("PATCH /api/entities/:slug/:id", "save notes", (i) =>
