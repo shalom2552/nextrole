@@ -1,7 +1,7 @@
 import type { EntityRecord } from "../fields/entity-values.js";
 import { boardGroup, canBeBoard, type ListField, openingSort } from "./fields.js";
 import { type ListFilter, matchesFilter } from "./filters.js";
-import { groupRecords, type ListGroup } from "./groups.js";
+import { groupRecords, type ListGroup, noneGroupKey } from "./groups.js";
 import type { ListContext, SortKey } from "./kinds.js";
 import { isSameSetting, type ListSort, type ListState } from "./state.js";
 
@@ -106,9 +106,21 @@ export function resolveListState(state: ListState, fields: readonly ListField[],
   const group =
     viewType === "kanban" ? boardGroup(fields, state.group) : state.group !== null && fieldOf(state.group)?.grouping ? state.group : null;
   const columns = state.columns?.filter((key) => fieldOf(key)?.column) ?? null;
-  if (filters === state.filters && sort === state.sort && viewType === state.viewType && group === state.group && isSameSetting(columns, state.columns))
+  const grouping = group === null ? null : fieldOf(group)?.grouping;
+  const groupKeys = grouping ? new Set([...grouping.groups(context).map((one) => one.key), noneGroupKey]) : null;
+  const hiddenColumns = state.hiddenColumns.filter((key) => groupKeys?.has(key));
+  const cardFields = state.cardFields?.filter((key) => fieldOf(key)?.column) ?? null;
+  if (
+    filters === state.filters &&
+    sort === state.sort &&
+    viewType === state.viewType &&
+    group === state.group &&
+    isSameSetting(columns, state.columns) &&
+    isSameSetting(hiddenColumns, state.hiddenColumns) &&
+    isSameSetting(cardFields, state.cardFields)
+  )
     return state;
-  return { ...state, filters, sort, viewType, group, columns };
+  return { ...state, filters, sort, viewType, group, columns, hiddenColumns, cardFields };
 }
 
 export function applyListState(

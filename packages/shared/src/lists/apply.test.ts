@@ -158,6 +158,22 @@ test("resolve returns the same state when nothing is dropped", () => {
   expect(resolveListState(clean, fields, context)).toBe(clean);
 });
 
+test("resolve drops hidden columns that are no group of the board field, and card fields that are no column", () => {
+  const resolved = resolveListState(
+    state({ viewType: "kanban", group: "kind", hiddenColumns: ["k-agency", "l-zurich", "~none", "checked"], cardFields: ["location", "gone", "notes"] }),
+    fields,
+    context,
+  );
+  expect(resolved.hiddenColumns).toEqual(["k-agency", "~none"]);
+  expect(resolved.cardFields).toEqual(["location"]);
+  expect(resolveListState(state({ hiddenColumns: ["k-agency"] }), fields, context).hiddenColumns).toEqual([]);
+});
+
+test("resolve keeps a board's hidden columns and card fields as they were when all are live", () => {
+  const clean = state({ viewType: "kanban", group: "kind", hiddenColumns: ["k-agency", "~none"], hideEmpty: true, cardFields: ["location"] });
+  expect(resolveListState(clean, fields, context)).toBe(clean);
+});
+
 describe("a kanban", () => {
   const kanban = (patch: Partial<ListState>) => state({ viewType: "kanban", ...patch });
   const resolved = (patch: Partial<ListState>) => {

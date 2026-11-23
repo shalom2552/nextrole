@@ -8,6 +8,10 @@ export interface ListGroup<Row = EntityRecord> {
   rows: readonly Row[];
 }
 
+export const noneGroupKey = "~none";
+
+export const groupKeyOf = (key: string | null) => key ?? noneGroupKey;
+
 export function groupRecords(records: readonly EntityRecord[], grouping: ListGrouping | null, context: ListContext): ListGroup[] {
   if (!grouping) return [{ key: null, label: null, rows: records }];
   const groups = grouping.groups(context).map((group) => ({ ...group, rows: [] as EntityRecord[] }));

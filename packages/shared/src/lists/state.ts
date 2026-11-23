@@ -24,6 +24,9 @@ export interface ListState {
   group: string | null;
   viewType: ViewTypeId;
   columns: readonly string[] | null;
+  hiddenColumns: readonly string[];
+  hideEmpty: boolean;
+  cardFields: readonly string[] | null;
 }
 
 export function defaultListState(type: EntityType): ListState {
@@ -34,18 +37,32 @@ export function defaultListState(type: EntityType): ListState {
     group: null,
     viewType: "table",
     columns: null,
+    hiddenColumns: [],
+    hideEmpty: false,
+    cardFields: null,
   };
 }
 
-export const listStateLimits = { search: 500, filters: 200, columns: 200 } as const;
+export const listStateLimits = { search: 500, filters: 200, columns: 200, hiddenColumns: 1000, cardFields: 200 } as const;
 
-function readColumns(input: unknown): ParseResult<readonly string[] | null> {
-  if (input === null) return ok(null);
-  if (!Array.isArray(input) || !input.every(isKey)) return fail(lists.state.columnsError);
-  if (new Set(input).size !== input.length) return fail(lists.state.columnOnce);
-  if (input.length > listStateLimits.columns) return fail(lists.state.tooManyColumns(listStateLimits.columns.toLocaleString("en-US")));
+type KeyListSetting = "columns" | "hiddenColumns" | "cardFields";
+
+function readKeys(setting: KeyListSetting, input: unknown): ParseResult<readonly string[]> {
+  const words = lists.state.keyLists[setting];
+  if (!Array.isArray(input) || !input.every(isKey)) return fail(words.error);
+  if (new Set(input).size !== input.length) return fail(words.once);
+  const limit = listStateLimits[setting];
+  if (input.length > limit) return fail(words.tooMany(limit.toLocaleString("en-US")));
   return ok(input);
 }
+
+const readColumns = (input: unknown): ParseResult<readonly string[] | null> => (input === null ? ok(null) : readKeys("columns", input));
+
+const readCardFields = (input: unknown): ParseResult<readonly string[] | null> => (input === null ? ok(null) : readKeys("cardFields", input));
+
+const readHiddenColumns = (input: unknown) => readKeys("hiddenColumns", input);
+
+const firstKeys = (input: unknown) => (Array.isArray(input) ? [...new Set(input.filter(isKey))] : input);
 
 export const listStateReaders: { [K in keyof ListState]: (input: unknown) => ParseResult<ListState[K]> } = {
   search: (input) => {
@@ -71,6 +88,9 @@ export const listStateReaders: { [K in keyof ListState]: (input: unknown) => Par
   group: (input) => (input === null || isKey(input) ? ok(input) : fail(lists.state.groupError)),
   viewType: (input) => (isOneOf(viewTypeIds, input) ? ok(input) : fail(lists.state.viewTypeError)),
   columns: readColumns,
+  hiddenColumns: readHiddenColumns,
+  hideEmpty: (input) => (typeof input === "boolean" ? ok(input) : fail(lists.state.hideEmptyError)),
+  cardFields: readCardFields,
 };
 
 export const listStateKeys = Object.keys(listStateReaders) as readonly (keyof ListState)[];
@@ -88,7 +108,9 @@ function firstFilterPerField(input: readonly unknown[]): ListFilter[] {
 const tolerantReaders: typeof listStateReaders = {
   ...listStateReaders,
   filters: (input) => listStateReaders.filters(Array.isArray(input) ? firstFilterPerField(input) : input),
-  columns: (input) => readColumns(Array.isArray(input) ? [...new Set(input.filter(isKey))] : input),
+  columns: (input) => readColumns(firstKeys(input)),
+  hiddenColumns: (input) => readHiddenColumns(firstKeys(input)),
+  cardFields: (input) => readCardFields(firstKeys(input)),
 };
 
 export function readListSetting<K extends keyof ListState>(key: K, input: unknown): ParseResult<ListState[K]> {

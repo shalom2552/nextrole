@@ -43,6 +43,9 @@ const params: { [K in keyof ListState]: string } = {
   group: "group",
   viewType: "type",
   columns: "cols",
+  hiddenColumns: "hide",
+  hideEmpty: "empty",
+  cardFields: "card",
 };
 
 const searchParam = (value: unknown) => (typeof value === "number" || typeof value === "boolean" ? String(value) : value);
@@ -51,9 +54,9 @@ function readParam<K extends keyof ListState>(key: K, value: unknown) {
   return readListSetting(key, key === "search" ? searchParam(value) : value);
 }
 
-const builtInEditable: readonly (keyof ListState)[] = ["search", "filters", "sort"];
+const builtInSaved: readonly (keyof ListState)[] = ["filters", "sort", "hiddenColumns", "hideEmpty", "cardFields"];
 
-const builtInSaved: readonly (keyof ListState)[] = ["filters", "sort"];
+const builtInEditable: readonly (keyof ListState)[] = ["search", ...builtInSaved];
 
 const editableKeys = (builtIn: BuiltInView | null) => (builtIn ? builtInEditable : listStateKeys);
 

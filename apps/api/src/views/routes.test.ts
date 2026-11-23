@@ -296,6 +296,24 @@ test("saving into the Pipeline is one change, and its undo puts the state back",
   expect((await pipelineView()).state).toEqual(view.state);
 });
 
+test("the Pipeline saves its hidden columns, Hide Empty and card fields, and refuses each when unreadable with its own words", async () => {
+  const view = await pipelineView();
+  const state = { ...view.state, hiddenColumns: [uuid(4), "~none"], hideEmpty: true, cardFields: ["role", uuid(5)] };
+  const saved = await inject("PATCH", `/api/views/${view.id}`, { state });
+  expect(saved.statusCode).toBe(200);
+  expect((await pipelineView()).state).toEqual(state);
+
+  const refusals = await Promise.all(
+    [{ hiddenColumns: "x" }, { hideEmpty: "yes" }, { cardFields: [1] }].map(async (bad) => {
+      const refused = await inject("PATCH", `/api/views/${view.id}`, { state: { ...state, ...bad } });
+      expect(refused.statusCode).toBe(400);
+      return refused.json().errors.state;
+    }),
+  );
+  expect(new Set(refusals).size).toBe(3);
+  expect((await pipelineView()).state).toEqual(state);
+});
+
 test("a user view may take the Pipeline's name, once, and the Pipeline still saves", async () => {
   const mine = await create("Pipeline", applicationType.slug, defaultListState(applicationType));
   expect(mine.statusCode).toBe(200);

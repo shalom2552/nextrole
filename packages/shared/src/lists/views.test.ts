@@ -16,6 +16,9 @@ const fullState = {
   group: "kind",
   viewType: "table",
   columns: ["kind"],
+  hiddenColumns: [uuid(2), "~none"],
+  hideEmpty: true,
+  cardFields: ["location"],
 };
 
 test("a draft reads its type, a trimmed name and the whole state", () => {
@@ -86,6 +89,11 @@ test("a stored state reads back as itself", () => {
 test("a stored state ignores a setting the list state no longer has and defaults one it has gained", () => {
   const { group: _, ...older } = fullState;
   expect(readStoredState({ ...older, archived: "hide" }, organizationType)).toEqual({ ...fullState, group: null });
+});
+
+test("a stored state saved before hidden columns, Hide Empty and card fields existed opens with their defaults", () => {
+  const { hiddenColumns: _, hideEmpty: __, cardFields: ___, ...older } = fullState;
+  expect(readStoredState(older, organizationType)).toEqual({ ...fullState, hiddenColumns: [], hideEmpty: false, cardFields: null });
 });
 
 test("one unreadable filter costs only itself", () => {

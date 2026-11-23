@@ -109,7 +109,7 @@ test("Save as view keeps search, a one-ended filter, sort, group, view type and 
   await waitFor(() => expect(selected()).toBe(copy.lists.views.defaultName(1)));
   expect(views.views).toHaveLength(1);
   expect(screen.queryByText(copy.changes.added(copy.terms.view, copy.lists.views.defaultName(1)))).toBeNull();
-  expect(views.views[0]?.state).toEqual({ ...settings, viewType: "table" });
+  expect(views.views[0]?.state).toEqual({ ...settings, viewType: "table", hiddenColumns: [], hideEmpty: false, cardFields: null });
   expect(params()).toEqual({ view: views.views[0]?.id });
   expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
 

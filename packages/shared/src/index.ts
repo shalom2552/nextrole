@@ -22,7 +22,7 @@ export * from "./lists/built-in-views.js";
 export * from "./lists/columns.js";
 export * from "./lists/fields.js";
 export * from "./lists/filters.js";
-export type { ListGroup } from "./lists/groups.js";
+export { groupKeyOf, type ListGroup, noneGroupKey } from "./lists/groups.js";
 export type { GroupColor, ListContext, ListGrouping, SortKey } from "./lists/kinds.js";
 export * from "./lists/state.js";
 export * from "./lists/views.js";

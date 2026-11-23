@@ -12,6 +12,7 @@ import {
   live,
   loaded,
   near,
+  offer,
   offers,
   openPipeline,
   openView,
@@ -211,6 +212,30 @@ test("save on a fixed view writes its filters and sort into the built-in view's 
   expect(viewsApi().views.find(({ id }) => id === pipeline.id)?.state).toEqual({ ...pipelineState, filters: [offers] });
   expect(router.state.location.search).toEqual({ q: "beta" });
   expect(stateOf()).toEqual({ ...pipelineState, search: "beta", filters: [offers] });
+  expect(list().dirty).toBe(false);
+});
+
+test.each([
+  ["hidden columns", { hiddenColumns: [offer] }, { hide: [offer] }],
+  ["Hide Empty", { hideEmpty: true }, { empty: true }],
+  ["card fields", { cardFields: ["role"] }, { card: ["role"] }],
+] as const)("on a fixed view a change to %s goes to the URL, is an unsaved change, saves into its row, and Reset clears it", async (_name, patch, params) => {
+  loaded.current = applicationData;
+  const { router } = await openPipeline("?q=beta");
+
+  await act(() => list().change(patch));
+  expect(router.state.location.search).toEqual({ q: "beta", ...params });
+  expect(list().dirty).toBe(true);
+
+  await act(() => list().reset());
+  expect(router.state.location.search).toEqual({ q: "beta" });
+  expect(list().dirty).toBe(false);
+
+  await act(() => list().change(patch));
+  await act(() => views().save());
+  expect(viewsApi().views.find(({ id }) => id === pipeline.id)?.state).toEqual({ ...pipelineState, ...patch });
+  expect(router.state.location.search).toEqual({ q: "beta" });
+  expect(stateOf()).toEqual({ ...pipelineState, search: "beta", ...patch });
   expect(list().dirty).toBe(false);
 });
 

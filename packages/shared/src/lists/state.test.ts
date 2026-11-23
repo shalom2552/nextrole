@@ -13,6 +13,9 @@ test("the default state sorts by title ascending and holds nothing else", () => 
     group: null,
     viewType: "table",
     columns: null,
+    hiddenColumns: [],
+    hideEmpty: false,
+    cardFields: null,
   });
 });
 
@@ -32,6 +35,9 @@ test("a full state reads back as itself", () => {
     group: "kind",
     viewType: "table",
     columns: ["kind"],
+    hiddenColumns: [uuid(2), "~none"],
+    hideEmpty: true,
+    cardFields: ["location"],
   };
   expect(parseListState(state, organizationType)).toEqual({ ok: true, value: state });
 });
@@ -130,6 +136,37 @@ test("the tolerant read drops an unreadable filter or column alone, and a second
   expect(readListSetting("columns", ["kind", 3, "", "location"])).toEqual({ ok: true, value: ["kind", "location"] });
 });
 
+test("hidden columns are a list of group keys, each once", () => {
+  expect(listStateReaders.hiddenColumns([uuid(1), "checked", "~none"])).toEqual({ ok: true, value: [uuid(1), "checked", "~none"] });
+  const refusals = [null, "checked", [uuid(1), 2], [""], [uuid(1), uuid(1)]].map((input) => listStateReaders.hiddenColumns(input));
+  expect(refusals.map((read) => read.ok)).toEqual([false, false, false, false, false]);
+  expect(new Set(refusals.map((read) => (read.ok ? "" : read.message))).size).toBe(2);
+  expect(readListSetting("hiddenColumns", [uuid(1), 3, uuid(1), "checked"])).toEqual({ ok: true, value: [uuid(1), "checked"] });
+});
+
+test("hide empty is on or off", () => {
+  expect(listStateReaders.hideEmpty(true)).toEqual({ ok: true, value: true });
+  expect(listStateReaders.hideEmpty(false)).toEqual({ ok: true, value: false });
+  expect(listStateReaders.hideEmpty("true").ok).toBe(false);
+  expect(listStateReaders.hideEmpty(null).ok).toBe(false);
+});
+
+test("card fields take field keys, each once, or empty for the default set", () => {
+  expect(listStateReaders.cardFields(null)).toEqual({ ok: true, value: null });
+  expect(listStateReaders.cardFields([])).toEqual({ ok: true, value: [] });
+  expect(listStateReaders.cardFields(["role", 2]).ok).toBe(false);
+  expect(listStateReaders.cardFields(["role", "role"]).ok).toBe(false);
+  expect(readListSetting("cardFields", ["role", "", "role", "source"])).toEqual({ ok: true, value: ["role", "source"] });
+});
+
+test("each list setting refuses with its own words", () => {
+  const words = (["columns", "hiddenColumns", "hideEmpty", "cardFields"] as const).map((key) => {
+    const read = listStateReaders[key]("x");
+    return read.ok ? "" : read.message;
+  });
+  expect(new Set(words).size).toBe(4);
+});
+
 test("a column is listed once", () => {
   expect(listStateReaders.columns(["kind", "kind"]).ok).toBe(false);
   expect(readListSetting("columns", ["kind", "location", "kind"])).toEqual({ ok: true, value: ["kind", "location"] });
@@ -138,8 +175,12 @@ test("a column is listed once", () => {
 test("a search, the filters and the columns are bounded, whether read strictly or tolerantly", () => {
   const checkboxes = (count: number) => Array.from({ length: count }, (_, n) => ({ field: `f${n}`, type: "checkbox", checked: true }));
   const keys = (count: number) => Array.from({ length: count }, (_, n) => `f${n}`);
-  const { search, filters, columns } = listStateLimits;
-  for (const read of [(key: "search" | "filters" | "columns", input: unknown) => listStateReaders[key](input), readListSetting]) {
+  const { search, filters, columns, hiddenColumns, cardFields } = listStateLimits;
+  for (const read of [(key: "search" | "filters" | "columns" | "hiddenColumns" | "cardFields", input: unknown) => listStateReaders[key](input), readListSetting]) {
+    expect(read("hiddenColumns", keys(hiddenColumns)).ok).toBe(true);
+    expect(read("hiddenColumns", keys(hiddenColumns + 1)).ok).toBe(false);
+    expect(read("cardFields", keys(cardFields)).ok).toBe(true);
+    expect(read("cardFields", keys(cardFields + 1)).ok).toBe(false);
     expect(read("search", "a".repeat(search)).ok).toBe(true);
     expect(read("search", "a".repeat(search + 1)).ok).toBe(false);
     expect(read("filters", checkboxes(filters)).ok).toBe(true);

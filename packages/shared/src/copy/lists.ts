@@ -147,10 +147,25 @@ export const lists = {
   state: {
     updated: "Updated",
     searchLabel: common.search,
-    tooManyColumns: (n: string) => `${article(view.sentence.one, { start: true })} ${view.sentence.one} can have at most ${n} ${column.sentence.many}.`,
+    keyLists: {
+      columns: {
+        error: `${column.title.many} must be a list of ${field.sentence.many}, or empty.`,
+        once: `Each ${column.sentence.one} can be shown only once.`,
+        tooMany: (n: string) => `${article(view.sentence.one, { start: true })} ${view.sentence.one} can have at most ${n} ${column.sentence.many}.`,
+      },
+      hiddenColumns: {
+        error: `Hidden ${column.sentence.many} must be a list of ${column.sentence.many}.`,
+        once: `Each ${column.sentence.one} can be hidden only once.`,
+        tooMany: (n: string) => `${article(view.sentence.one, { start: true })} ${view.sentence.one} can hide at most ${n} ${column.sentence.many}.`,
+      },
+      cardFields: {
+        error: `Card ${field.sentence.many} must be a list of ${field.sentence.many}, or empty.`,
+        once: `Each ${field.sentence.one} can be on a card only once.`,
+        tooMany: (n: string) => `Cards can show at most ${n} ${field.sentence.many}.`,
+      },
+    },
+    hideEmptyError: "Hide Empty must be on or off.",
     tooManyFilters: (n: string) => `${article(view.sentence.one, { start: true })} ${view.sentence.one} can have at most ${n} filters.`,
-    columnsError: `${column.title.many} must be a list of ${field.sentence.many}, or empty.`,
-    columnOnce: `Each ${column.sentence.one} can be shown only once.`,
     searchError: "Search must be text.",
     filtersError: "Filters must be a list of filters.",
     filterError: `Each filter must name ${article(field.sentence.one)} ${field.sentence.one} and hold a complete value.`,
