@@ -29,7 +29,7 @@ Terms are the user's unless a line names code. Terms for features not built yet 
 **Medium**: how an Interaction went (email, LinkedIn, in person, ...), an option of the Mediums list (`mediums`). _Avoid_: Channel (a Source's).
 **Planned Interaction**: an Interaction dated in the future (`isPlanned`). A record's Interactions card (the timeline in #21) lists it under Upcoming, soonest first, above the past ones. _Avoid_: Scheduled, Reminder.
 **Last Contact**: when the latest Interaction linked to that Contact or Application itself took place, planned ones left out (`lastContact`). _Avoid_: Last activity, Last touch.
-**Log button**: one of the one-tap buttons on a record's Interactions card (sent a message, they replied, had a call, met) that logs an Interaction now, linked to that record (`LogButtons`). _Avoid_: Quick add.
+**Log button**: one of the one-tap buttons on a record's Interactions card, one per kind, that logs an Interaction now in the direction chosen beside them, linked to that record (`LogButtons`). _Avoid_: Quick add.
 
 **Interview step**: one step of an Application's hiring process, added as it becomes known. _Avoid_: Round, Stage.
 

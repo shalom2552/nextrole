@@ -1,15 +1,8 @@
-import type { InteractionDirection, InteractionKind } from "@nextrole/shared";
-import { type LucideIcon, PhoneIcon, ReplyIcon, SendIcon, UsersIcon } from "lucide-react";
-
-const kindIcons: Record<Exclude<InteractionKind, "message">, LucideIcon> = { call: PhoneIcon, meeting: UsersIcon };
+import { type LucideIcon, PhoneIncomingIcon, PhoneOutgoingIcon, ReplyIcon, SendIcon, UsersIcon } from "lucide-react";
 
 export function interactionIcon(kind: unknown, direction: unknown): LucideIcon {
-  if (kind === "call" || kind === "meeting") return kindIcons[kind];
-  return direction === "incoming" ? ReplyIcon : SendIcon;
-}
-
-export interface QuickLog {
-  label: string;
-  kind: InteractionKind;
-  direction: InteractionDirection;
+  const incoming = direction === "incoming";
+  if (kind === "meeting") return UsersIcon;
+  if (kind === "call") return incoming ? PhoneIncomingIcon : PhoneOutgoingIcon;
+  return incoming ? ReplyIcon : SendIcon;
 }

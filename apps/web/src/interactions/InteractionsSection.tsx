@@ -4,6 +4,10 @@ import {
   type EntityType,
   type FieldDefinition,
   followUpField,
+  type InteractionDirection,
+  type InteractionKind,
+  interactionDirections,
+  interactionKinds,
   interactionName,
   interactionType,
   type Option,
@@ -18,6 +22,7 @@ import { bothLoaded } from "../api/query-client";
 import { ActionRow } from "../components/Actions";
 import { IconButton } from "../components/IconButton";
 import { Loaded } from "../components/LoadError";
+import { SegmentedControl, segmentedFill } from "../components/SegmentedControl";
 import { RecordProperty, RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
 import { recordKey } from "../entities/api";
@@ -30,17 +35,10 @@ import { useMinuteClock } from "../hooks/use-minute-clock";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
 import { useListDefinition, useOptionList } from "../option-lists/api";
 import { useLogInteraction, useTimeline } from "./api";
-import { interactionIcon, type QuickLog } from "./look";
+import { interactionIcon } from "./look";
 import { type RowPlace, samePlace, type TimelineItem, TimelineRows } from "./TimelineRows";
 
 const words = copy.records.interactions;
-
-const quickLogs: readonly QuickLog[] = [
-  { label: words.sentMessage, kind: "message", direction: "outgoing" },
-  { label: words.theyReplied, kind: "message", direction: "incoming" },
-  { label: words.hadCall, kind: "call", direction: "outgoing" },
-  { label: words.met, kind: "meeting", direction: "outgoing" },
-];
 
 const logCooldown = 1000;
 
@@ -259,6 +257,7 @@ function FollowUpLine({ of, record, field }: { of: EntityType; record: EntityRec
 function LogButtons({ of, id, linkKey }: { of: EntityType; id: string; linkKey: string }) {
   const log = useLogInteraction(of, id);
   const phone = useBelow("md");
+  const [direction, setDirection] = useState<InteractionDirection>("outgoing");
   const busy = useRef(new Set<string>());
   const [shownBusy, setShownBusy] = useState<ReadonlySet<string>>(new Set());
   const timers = useRef<Set<ReturnType<typeof setTimeout>> | null>(null);
@@ -271,57 +270,51 @@ function LogButtons({ of, id, linkKey }: { of: EntityType; id: string; linkKey: 
     };
   }, []);
 
-  const release = (label: string) => {
-    busy.current.delete(label);
+  const release = (key: string) => {
+    busy.current.delete(key);
     setShownBusy(new Set(busy.current));
   };
 
-  const tap = (preset: QuickLog) => () => {
-    if (busy.current.has(preset.label)) return;
-    busy.current.add(preset.label);
+  const busyKey = (kind: InteractionKind) => `${kind} ${direction}`;
+  const tap = (kind: InteractionKind) => () => {
+    const key = busyKey(kind);
+    if (busy.current.has(key)) return;
+    busy.current.add(key);
     setShownBusy(new Set(busy.current));
-    log.mutateAsync({ kind: preset.kind, direction: preset.direction, [linkKey]: [id] }).then(
+    log.mutateAsync({ kind, direction, [linkKey]: [id] }).then(
       () => {
         const pending = timers.current;
         if (!pending) return;
         const timer = setTimeout(() => {
           pending.delete(timer);
-          release(preset.label);
+          release(key);
         }, logCooldown);
         pending.add(timer);
       },
-      () => release(preset.label),
+      () => release(key),
     );
   };
   return (
-    <ActionRow role="group" aria-label={words.logButtons} className="flex-wrap border-b px-card py-card-hint">
-      {quickLogs.map((preset) => {
-        const disabled = shownBusy.has(preset.label) || undefined;
-        return phone ? (
-          <IconButton
-            key={preset.label}
-            label={preset.label}
-            icon={interactionIcon(preset.kind, preset.direction)}
-            variant="outline"
-            size="icon"
-            tone="default"
-            aria-disabled={disabled}
-            onClick={tap(preset)}
-          />
-        ) : (
-          <LabeledLog key={preset.label} preset={preset} disabled={disabled} onClick={tap(preset)} />
-        );
-      })}
-    </ActionRow>
-  );
-}
-
-function LabeledLog({ preset, disabled, onClick }: { preset: QuickLog; disabled: true | undefined; onClick: () => void }) {
-  const Icon = interactionIcon(preset.kind, preset.direction);
-  return (
-    <Button variant="outline" aria-disabled={disabled} onClick={onClick}>
-      <Icon data-icon="inline-start" />
-      {preset.label}
-    </Button>
+    <fieldset aria-label={words.logButtons} className="flex min-w-0 flex-wrap items-center gap-buttons border-b px-card py-card-hint">
+      <SegmentedControl label={words.direction} options={interactionDirections.values} value={direction} onChange={setDirection} className={phone ? segmentedFill : undefined} />
+      <ActionRow className="max-md:w-full">
+        {interactionKinds.values.map(({ value: kind, label }) => {
+          const Icon = interactionIcon(kind, direction);
+          return (
+            <Button
+              key={kind}
+              variant="outline"
+              aria-label={words.logKind(kind)}
+              aria-disabled={shownBusy.has(busyKey(kind)) || undefined}
+              className="max-md:min-w-0 max-md:flex-1"
+              onClick={tap(kind)}
+            >
+              {!phone && <Icon data-icon="inline-start" />}
+              <span className="truncate">{label}</span>
+            </Button>
+          );
+        })}
+      </ActionRow>
+    </fieldset>
   );
 }

@@ -87,10 +87,7 @@ export const records = {
     logError: `Couldn’t log the ${terms.interaction.sentence.one}.`,
     sinceLastContact: (days: string) => `${days} since ${terms.lastContact.sentence}`,
     logButtons: `Log ${terms.interaction.title.one}`,
-    sentMessage: "Sent a Message",
-    theyReplied: "They Replied",
-    hadCall: "Had a Call",
-    met: "Met",
+    logKind: (kind: InteractionKind) => `Log ${optionLists.fixed.interactionKinds[kind]}`,
   },
 
   waiting: {
