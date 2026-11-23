@@ -23,7 +23,8 @@ export function useLogInteraction(of: EntityType, id: string) {
   return useUndoableMutation({
     mutationFn: (values: EntityValues) => apiRequest<Written<EntityRecord>>(`/api/entities/${interactionType.slug}`, { method: "POST", body: values }),
     undoable: true,
-    errorToast: copy.records.page.createError(interactionType.labels),
+    toastLabel: (_, record) => copy.records.interactions.logged(String(record.values.title ?? "")),
+    errorToast: copy.records.interactions.logError,
     cache: (queryClient, record) => {
       cacheRecord(queryClient, interactionType, record);
       putRow(queryClient, timelineKey(of, id), record, newestFirst);

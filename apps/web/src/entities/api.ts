@@ -14,6 +14,7 @@ import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { useReadSinceMount } from "../api/query-client";
 import { dropDraftCopies } from "../components/draft-copy";
+import { focusMainColumnIfLost } from "../components/page-scroller";
 import { customFieldsKey, entitiesKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
 
@@ -27,7 +28,7 @@ function recordApiPath(type: EntityType, id: string): string {
 
 const listKey = (type: EntityType) => [...entitiesKey, type.slug, "list"];
 
-const recordKey = (type: EntityType, id: string) => [...entitiesKey, type.slug, id];
+export const recordKey = (type: EntityType, id: string) => [...entitiesKey, type.slug, id];
 
 export const recordCopyPrefix = (type: EntityType, id: string) => `${type.slug}/${id}/`;
 
@@ -143,6 +144,7 @@ export function useDeleteEntity(type: EntityType, name: string, onDeleted: () =>
     onSuccess: async (record) => {
       await onDeleted();
       forgetRecord(queryClient, type, record.id);
+      focusMainColumnIfLost();
     },
     refetch: entityWrites,
   });

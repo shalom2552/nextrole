@@ -2,12 +2,14 @@ import {
   copy,
   type EntityRecord,
   type EntityType,
+  interactionName,
   interactionType,
   type Option,
   richTextFirstLine,
 } from "@nextrole/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
-import { type ComponentProps, type MouseEvent, memo } from "react";
+import { type ComponentProps, memo, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { bothLoaded } from "../api/query-client";
@@ -16,7 +18,8 @@ import { IconButton } from "../components/IconButton";
 import { Loaded } from "../components/LoadError";
 import { RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
-import { formatInstantShort } from "../entities/fields/day";
+import { recordKey } from "../entities/api";
+import { formatInstant } from "../entities/fields/day";
 import { newLabel, newPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
 import { useMinuteClock } from "../hooks/use-minute-clock";
@@ -35,19 +38,31 @@ const quickLogs: readonly QuickLog[] = [
   { label: words.met, kind: "meeting", direction: "outgoing" },
 ];
 
-const linkFields = interactionType.fields.flatMap((field) => (field.kind === "relation" && field.several ? [field] : []));
+const logCooldown = 1000;
 
-const mediumList = interactionType.fields.flatMap((field) => (field.key === "medium" && field.kind === "singleOption" ? [field.list] : []))[0] ?? "mediums";
+const loggedNowSlack = 60_000;
+
+function linkKeyTo(of: EntityType): string {
+  const field = interactionType.fields.find((candidate) => candidate.kind === "relation" && candidate.several && candidate.target === of.slug);
+  if (!field) throw new Error(`no interaction link to ${of.slug}`);
+  return field.key;
+}
+
+function mediumListOf(): string {
+  const field = interactionType.fields.find((candidate) => candidate.key === "medium");
+  if (field?.kind !== "singleOption") throw new Error("no interaction medium list");
+  return field.list;
+}
+
+const mediumList = mediumListOf();
 
 const pad = "px-card py-card";
 
 export function InteractionsSection({ of, id }: { of: EntityType; id: string }) {
-  const linkKey = linkFields.find((field) => field.target === of.slug)?.key ?? of.slug;
+  const linkKey = linkKeyTo(of);
   const timeline = useTimeline(of, id);
   const mediumOptions = useOptionList(useListDefinition(mediumList));
   const loaded = bothLoaded(timeline, mediumOptions);
-  const year = useMinuteClock().getFullYear();
-  const phone = useBelow("md");
   const count = timeline.data?.length ?? 0;
   return (
     <TitledCard
@@ -74,11 +89,7 @@ export function InteractionsSection({ of, id }: { of: EntityType; id: string }) 
               <RecordSectionEmpty>{words.empty}</RecordSectionEmpty>
             </div>
           ) : (
-            <TimelineRows
-              items={timelineItems(records, Date.now())}
-              rowShape={(record) => (phone ? "phone" : richTextFirstLine(record.values.notes) || record.values.medium ? "two" : "one")}
-              renderRow={(record, place) => <TimelineRow key={record.id} record={record} options={mediumOptions.data} year={year} phone={phone} place={place} />}
-            />
+            <Timeline of={of} id={id} records={records} options={mediumOptions.data} />
           )
         }
       </Loaded>
@@ -86,8 +97,15 @@ export function InteractionsSection({ of, id }: { of: EntityType; id: string }) 
   );
 }
 
+const occurredAt = (record: EntityRecord) => Date.parse(String(record.values.occurredAt));
+
+function isPlanned(record: EntityRecord, now: number): boolean {
+  const at = occurredAt(record);
+  return at > now && at > Date.parse(record.createdAt) + loggedNowSlack;
+}
+
 function timelineItems(records: readonly EntityRecord[], now: number): TimelineItem[] {
-  const upcoming = records.filter((record) => Date.parse(String(record.values.occurredAt)) > now).reverse();
+  const upcoming = records.filter((record) => isPlanned(record, now)).reverse();
   const past = records.filter((record) => !upcoming.includes(record));
   const rows = (group: readonly EntityRecord[]) => group.map((record): TimelineItem => ({ kind: "row", record }));
   if (upcoming.length === 0) return rows(past);
@@ -98,25 +116,59 @@ function timelineItems(records: readonly EntityRecord[], now: number): TimelineI
   ];
 }
 
+interface TimelineProps {
+  of: EntityType;
+  id: string;
+  records: readonly EntityRecord[];
+  options: readonly Option[] | undefined;
+}
+
+function Timeline({ of, id, records, options }: TimelineProps) {
+  const now = useMinuteClock();
+  const phone = useBelow("md");
+  const items = useMemo(() => timelineItems(records, Math.max(now.getTime(), Date.now())), [records, now]);
+  useRefreshWhenPlannedPass(of, id, records, now);
+  return (
+    <TimelineRows
+      items={items}
+      rowShape={() => (phone ? "phone" : "two")}
+      renderRow={(record, place) => <TimelineRow key={record.id} record={record} pageId={id} options={options} phone={phone} place={place} />}
+    />
+  );
+}
+
+function useRefreshWhenPlannedPass(of: EntityType, id: string, records: readonly EntityRecord[], now: Date) {
+  const queryClient = useQueryClient();
+  const seen = useRef(now);
+  useEffect(() => {
+    const before = seen.current.getTime();
+    seen.current = now;
+    if (records.some((record) => isPlanned(record, before) && !isPlanned(record, now.getTime()))) {
+      void queryClient.invalidateQueries({ queryKey: recordKey(of, id) });
+    }
+  }, [queryClient, of, id, records, now]);
+}
+
 interface TimelineRowProps {
   record: EntityRecord;
+  pageId: string;
   options: readonly Option[] | undefined;
-  year: number;
   phone: boolean;
   place: RowPlace;
 }
 
-const TimelineRow = memo(function TimelineRow({ record, options, year, phone, place: { index, position, total, measure } }: TimelineRowProps) {
+const TimelineRow = memo(function TimelineRow({ record, pageId, options, phone, place: { index, position, total, measure } }: TimelineRowProps) {
   const { values } = record;
   const medium = options?.find((option) => option.id === values.medium)?.name;
-  const date = formatInstantShort(String(values.occurredAt), year);
+  const date = formatInstant(String(values.occurredAt));
   return (
     <LinkedRecordRow
       type={interactionType}
       id={record.id}
-      title={String(values.title ?? "")}
+      title={interactionName(record, pageId)}
       subtitle={phone ? date : richTextFirstLine(values.notes) || undefined}
       note={medium}
+      twoLines
       icon={interactionIcon(values.kind, values.direction)}
       trailing={phone ? undefined : <span className="truncate text-caption text-muted-foreground">{date}</span>}
       inCard
@@ -129,27 +181,67 @@ const TimelineRow = memo(function TimelineRow({ record, options, year, phone, pl
 function LogButtons({ of, id, linkKey }: { of: EntityType; id: string; linkKey: string }) {
   const log = useLogInteraction(of, id);
   const phone = useBelow("md");
-  const tap = (preset: QuickLog) => (event: MouseEvent) => {
-    if (event.detail > 1) return;
-    log.mutate({ kind: preset.kind, direction: preset.direction, [linkKey]: [id] });
+  const busy = useRef(new Set<string>());
+  const [shownBusy, setShownBusy] = useState<ReadonlySet<string>>(new Set());
+  const timers = useRef<Set<ReturnType<typeof setTimeout>> | null>(null);
+  useEffect(() => {
+    const pending = new Set<ReturnType<typeof setTimeout>>();
+    timers.current = pending;
+    return () => {
+      timers.current = null;
+      for (const timer of pending) clearTimeout(timer);
+    };
+  }, []);
+
+  const release = (label: string) => {
+    busy.current.delete(label);
+    setShownBusy(new Set(busy.current));
+  };
+
+  const tap = (preset: QuickLog) => () => {
+    if (busy.current.has(preset.label)) return;
+    busy.current.add(preset.label);
+    setShownBusy(new Set(busy.current));
+    log.mutateAsync({ kind: preset.kind, direction: preset.direction, [linkKey]: [id] }).then(
+      () => {
+        const pending = timers.current;
+        if (!pending) return;
+        const timer = setTimeout(() => {
+          pending.delete(timer);
+          release(preset.label);
+        }, logCooldown);
+        pending.add(timer);
+      },
+      () => release(preset.label),
+    );
   };
   return (
     <ActionRow role="group" aria-label={words.logButtons} className="flex-wrap border-b px-card py-card-hint">
-      {quickLogs.map((preset) =>
-        phone ? (
-          <IconButton key={preset.label} label={preset.label} icon={interactionIcon(preset.kind, preset.direction)} variant="outline" size="icon" tone="default" onClick={tap(preset)} />
+      {quickLogs.map((preset) => {
+        const disabled = shownBusy.has(preset.label) || undefined;
+        return phone ? (
+          <IconButton
+            key={preset.label}
+            label={preset.label}
+            icon={interactionIcon(preset.kind, preset.direction)}
+            variant="outline"
+            size="icon"
+            tone="default"
+            aria-disabled={disabled}
+            onClick={tap(preset)}
+          />
         ) : (
-          <LabeledLog key={preset.label} preset={preset} onClick={tap(preset)} />
-        ),
-      )}
+          <LabeledLog key={preset.label} preset={preset} disabled={disabled} onClick={tap(preset)} />
+        );
+      })}
     </ActionRow>
   );
 }
 
-function LabeledLog({ preset, onClick }: { preset: QuickLog; onClick: (event: MouseEvent) => void }) {
+function LabeledLog({ preset, disabled, onClick }: { preset: QuickLog; disabled: true | undefined; onClick: () => void }) {
   const Icon = interactionIcon(preset.kind, preset.direction);
   return (
-    <Button variant="outline" onClick={onClick}>
+    <Button variant="outline" aria-disabled={disabled} onClick={onClick}>
       <Icon data-icon="inline-start" />
       {preset.label}
     </Button>

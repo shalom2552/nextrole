@@ -3,23 +3,23 @@ import { terms } from "../copy/terms.js";
 import { type DerivedFrom, defineEntityType } from "../entity-types.js";
 import { fixedValueOf, interactionKinds } from "../fixed-lists.js";
 
-function namesAt(record: DerivedFrom, key: string, name: (found: { title: string; oneLine: string }) => string): string[] {
+function namesAt(record: DerivedFrom, key: string, name: (found: { title: string; oneLine: string }) => string, leaveOut: string | undefined): string[] {
   const value = record.values[key];
-  const ids = Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
+  const ids = Array.isArray(value) ? value.filter((id): id is string => typeof id === "string" && id !== leaveOut) : [];
   return ids.flatMap((id) => {
     const found = record.related?.[id];
     return found ? [name(found)] : [];
   });
 }
 
-export function interactionName(record: DerivedFrom): string {
+export function interactionName(record: DerivedFrom, leaveOut?: string): string {
   const kind = fixedValueOf(interactionKinds, record.values.kind)?.value;
   if (!kind) return terms.interaction.title.one;
   const direction = record.values.direction === "incoming" ? "incoming" : "outgoing";
   const names = [
-    namesAt(record, "contacts", (found) => found.title),
-    namesAt(record, "applications", (found) => found.oneLine),
-    namesAt(record, "organizations", (found) => found.title),
+    namesAt(record, "contacts", (found) => found.title, leaveOut),
+    namesAt(record, "applications", (found) => found.oneLine, leaveOut),
+    namesAt(record, "organizations", (found) => found.title, leaveOut),
   ].find((found) => found.length > 0);
   return records.interactions.name(kind, direction, names ?? []);
 }
@@ -44,5 +44,5 @@ export const interactionType = defineEntityType({
   capabilities: { taggable: true, linkable: false, inNav: true },
   list: { sort: { field: "occurredAt", direction: "desc" } },
   atLeastOne: { keys: ["contacts", "applications", "organizations"], message: records.interactions.linkRequired },
-  derived: { title: interactionName },
+  derived: { title: (record) => interactionName(record) },
 });

@@ -17,12 +17,14 @@ interface LinkedRecordRowProps {
   trailing?: ReactNode;
   actions?: ReactNode;
   inCard?: boolean;
+  twoLines?: boolean;
   icon?: LucideIcon;
   ref?: Ref<HTMLLIElement>;
   item?: Omit<ComponentProps<"li">, "className" | "children" | "ref">;
 }
 
-export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, avatar = true, trailing, actions, inCard = false, icon, ref, item }: LinkedRecordRowProps) {
+export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, avatar = true, trailing, actions, inCard = false, twoLines = false, icon, ref, item }: LinkedRecordRowProps) {
+  const second = !!subtitle || !!note || twoLines;
   return (
     <li
       {...item}
@@ -32,7 +34,7 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, a
       className={cn(
         "flex min-w-0 items-center transition-colors hover:bg-row-hover has-[>a:active]:bg-muted",
         inCard ? "border-b last:border-b-0" : "-mx-linked-row-x rounded-item",
-        inCard && !subtitle && !note ? "min-h-option-row" : "min-h-linked-row-min",
+        inCard && !second ? "min-h-option-row" : "min-h-linked-row-min",
       )}
     >
       <Link
@@ -47,8 +49,8 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, a
           <span data-slot="linked-row-title" className={cn("truncate text-row-title", !title && "text-faint")} title={title || undefined}>
             {title || emptyTitle}
           </span>
-          {(subtitle || note) && (
-            <span className="flex min-w-0 gap-chips text-caption text-muted-foreground">
+          {second && (
+            <span className="flex min-h-lh min-w-0 gap-chips text-caption text-muted-foreground">
               {subtitle && (
                 <span className="truncate" title={subtitle}>
                   {subtitle}

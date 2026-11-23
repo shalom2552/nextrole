@@ -1,8 +1,9 @@
 import { contactType, copy, emptyEntityValues, type EntityRecord, interactionType, type Option, organizationType } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { api, applicationLists, backend, openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
+import { api, applicationLists, backend, escapeRegExp, openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
+import { formatInstant } from "../entities/fields/day";
 import { testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
 
@@ -25,11 +26,15 @@ const sooner = interaction(13, { occurredAt: at(2 * day), kind: "call", contacts
 const viaApplication = interaction(14, { occurredAt: at(-2 * day), kind: "meeting", applications: [application.id] });
 
 const made = copy.records.interactions.name;
+const details = () => screen.getByRole("region", { name: copy.records.page.detailsTitle });
 const title = copy.terms.interaction.title.many;
 const quick = copy.records.interactions;
 
+let undone: string[] = [];
+
 function setup(interactions: EntityRecord[]) {
   const lists = applicationLists({ mediums: [structuredClone(linkedin)] });
+  undone = [];
   serve({
     records: {
       contacts: [structuredClone(lena)],
@@ -39,6 +44,7 @@ function setup(interactions: EntityRecord[]) {
     },
     fallback: async (url, init) => {
       if (url.startsWith("/api/changes/")) {
+        undone.push(url);
         api.records.interactions = (api.records.interactions ?? []).slice(0, -1);
         return Response.json({ undone: { id: "x", label: "x" } });
       }
@@ -46,6 +52,17 @@ function setup(interactions: EntityRecord[]) {
     },
     lists: lists.lists,
   });
+}
+
+function watchLogs() {
+  const served = globalThis.fetch;
+  const changes: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const response = await served(url, init);
+    if (url === "/api/entities/interactions" && init?.method === "POST" && response.ok) changes.push((await response.clone().json()).change.id);
+    return response;
+  });
+  return changes;
 }
 
 beforeEach(() => setup([older, newer, later, sooner]));
@@ -62,26 +79,45 @@ test("planned Interactions come first under Upcoming, soonest first, then past o
   const card = await openCard();
   await waitFor(() => expect(rowNames(card)).toHaveLength(4));
 
-  expect(rowNames(card)).toEqual([
-    made("call", "outgoing", ["Lena Hartmann"]),
-    made("meeting", "outgoing", ["Lena Hartmann"]),
-    made("message", "incoming", ["Lena Hartmann"]),
-    made("call", "outgoing", ["Lena Hartmann"]),
-  ]);
+  expect(rowNames(card)).toEqual([made("call", "outgoing", []), made("meeting", "outgoing", []), made("message", "incoming", []), made("call", "outgoing", [])]);
   const headings = within(card).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
   expect(headings).toEqual([expect.stringContaining(quick.upcoming), expect.stringContaining(quick.past)]);
   expect(within(card).getByRole("heading", { level: 2 }).parentElement?.textContent).toContain("4");
 });
 
-test("a row links to its Interaction and shows its Medium, the first line of its notes and its date", async () => {
+test("a row links to its Interaction and shows its Medium, the first line of its notes and its date as the list and Last Contact word it", async () => {
   const card = await openCard();
-  const name = made("message", "incoming", ["Lena Hartmann"]);
-  const row = await within(card).findByRole("link", { name: new RegExp(name) });
+  const name = made("message", "incoming", []);
+  const row = await within(card).findByRole("link", { name: new RegExp(`^${name}`) });
 
   expect(row.getAttribute("href")).toBe(`/interactions/${newer.id}`);
   expect(row.textContent).toContain(linkedin.name);
   expect(row.textContent).toContain("Asked about the team");
-  expect(row.textContent).toContain(new Date(newer.values.occurredAt as string).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+  expect(row.textContent).toContain(formatInstant(newer.values.occurredAt as string));
+});
+
+test("a row names the other linked records, never the record whose page it is on", async () => {
+  const amit = testRecord(30, { ...emptyEntityValues(contactType), name: "Amit Levi" });
+  setup([interaction(15, { occurredAt: at(-day), kind: "call", contacts: [lena.id, amit.id] }), viaApplication]);
+  api.records.contacts?.push(structuredClone(amit));
+  const card = await openCard();
+  await waitFor(() => expect(rowNames(card)).toEqual([made("call", "outgoing", ["Amit Levi"])]));
+  cleanup();
+
+  const applicationCard = await openCard(`/applications/${application.id}`);
+  await waitFor(() => expect(rowNames(applicationCard)).toEqual([made("meeting", "outgoing", [])]));
+});
+
+test("an Interaction the server stamped as it was logged is past, even when this browser's clock runs behind", async () => {
+  const ahead = at(5 * 60_000);
+  const logged = { ...interaction(16, { occurredAt: ahead, kind: "call", contacts: [lena.id] }), createdAt: new Date(Date.parse(ahead) - 20).toISOString() };
+  setup([later, logged]);
+  const card = await openCard();
+  await waitFor(() => expect(rowNames(card)).toHaveLength(2));
+
+  const bands = within(card).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+  expect(bands).toEqual([`${quick.upcoming}1`, `${quick.past}1`]);
+  expect(rowNames(card)).toEqual([made("meeting", "outgoing", []), made("call", "outgoing", [])]);
 });
 
 test("with no Interactions the card invites the first log, and its + opens New with this Contact", async () => {
@@ -126,44 +162,88 @@ test("a failed first load shows why with Retry, and Retry loads it", async () =>
   await waitFor(() => expect(rowNames(card)).toHaveLength(4));
 });
 
-test("one tap logs a message now, linked to this Contact, toasts what it logged with Undo, and the card and Last Contact refresh", async () => {
+test("one tap logs a message now, linked to this Contact, toasts what it logged with Undo, and Undo takes back that change and Last Contact and hands focus back", async () => {
   setup([older]);
+  const changes = watchLogs();
   const card = await openCard();
   await waitFor(() => expect(rowNames(card)).toHaveLength(1));
+  const lastContact = () => (within(details()).getByText(copy.terms.lastContact.title).closest("[data-slot=record-property]") as HTMLElement).textContent;
+  await waitFor(() => expect(lastContact()).toContain(formatInstant(older.values.occurredAt as string)));
 
-  fireEvent.click(within(card).getByRole("button", { name: quick.sentMessage }));
+  const sent = within(card).getByRole("button", { name: quick.sentMessage });
+  sent.focus();
+  fireEvent.click(sent);
 
-  const logged = made("message", "outgoing", ["Lena Hartmann"]);
-  const toast = await screen.findByText(copy.changes.added(copy.terms.interaction, logged));
+  const toast = await screen.findByText(quick.logged(made("message", "outgoing", ["Lena Hartmann"])));
   expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/interactions", body: { kind: "message", direction: "outgoing", contacts: [lena.id] } }]);
-  await waitFor(() => expect(rowNames(card)).toEqual([logged, made("call", "outgoing", ["Lena Hartmann"])]));
+  await waitFor(() => expect(rowNames(card)).toEqual([made("message", "outgoing", []), made("call", "outgoing", [])]));
   expect(within(card).queryByRole("heading", { level: 3 })).toBeNull();
-  const lastContact = api.records.interactions?.at(-1)?.values.occurredAt as string;
-  await waitFor(() => expect(screen.getByText(new Date(lastContact).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))).toBeDefined());
+  const logged = api.records.interactions?.at(-1)?.values.occurredAt as string;
+  await waitFor(() => expect(lastContact()).toContain(formatInstant(logged)));
 
   const undo = within(toast.closest("li") as HTMLElement).getByRole("button", { name: copy.app.undo.button });
+  undo.focus();
   fireEvent.click(undo);
   await waitFor(() => expect(rowNames(card)).toHaveLength(1));
+  expect(undone).toEqual([`/api/changes/${changes[0]}/undo`]);
+  await waitFor(() => expect(lastContact()).toContain(formatInstant(older.values.occurredAt as string)));
+  await waitFor(() => expect(document.activeElement).toBe(sent));
 });
 
-test("each log button sets its kind and direction, and a double tap logs once", async () => {
+test("each log button sets its kind and direction", async () => {
   setup([]);
   const card = await openCard();
   await within(card).findByText(quick.empty);
 
-  fireEvent.click(within(card).getByRole("button", { name: quick.theyReplied }), { detail: 1 });
-  fireEvent.click(within(card).getByRole("button", { name: quick.theyReplied }), { detail: 2 });
-  await screen.findByText(copy.changes.added(copy.terms.interaction, made("message", "incoming", ["Lena Hartmann"])));
+  fireEvent.click(within(card).getByRole("button", { name: quick.theyReplied }));
+  await screen.findByText(quick.logged(made("message", "incoming", ["Lena Hartmann"])));
   fireEvent.click(within(card).getByRole("button", { name: quick.hadCall }));
-  await screen.findByText(copy.changes.added(copy.terms.interaction, made("call", "outgoing", ["Lena Hartmann"])));
+  await screen.findByText(quick.logged(made("call", "outgoing", ["Lena Hartmann"])));
   fireEvent.click(within(card).getByRole("button", { name: quick.met }));
-  await screen.findByText(copy.changes.added(copy.terms.interaction, made("meeting", "outgoing", ["Lena Hartmann"])));
+  await screen.findByText(quick.logged(made("meeting", "outgoing", ["Lena Hartmann"])));
 
   expect(api.writes.map(({ body }) => body)).toEqual([
     { kind: "message", direction: "incoming", contacts: [lena.id] },
     { kind: "call", direction: "outgoing", contacts: [lena.id] },
     { kind: "meeting", direction: "outgoing", contacts: [lena.id] },
   ]);
+});
+
+test("two fast taps on one button log once, whether the second comes while the first is out or just after it lands", async () => {
+  setup([]);
+  const card = await openCard();
+  await within(card).findByText(quick.empty);
+  const button = within(card).getByRole("button", { name: quick.hadCall });
+
+  fireEvent.click(button);
+  fireEvent.click(button);
+  await screen.findByText(quick.logged(made("call", "outgoing", ["Lena Hartmann"])));
+  await waitFor(() => expect(rowNames(card)).toHaveLength(1));
+  fireEvent.click(button);
+  await act(async () => {});
+
+  expect(api.writes).toHaveLength(1);
+  expect(document.activeElement === document.body || card.contains(document.activeElement)).toBe(true);
+});
+
+test("a log the server refuses says it couldn't log, adds no row, and the button logs on the next tap", async () => {
+  setup([older]);
+  const served = globalThis.fetch;
+  let fail = true;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    fail && init?.method === "POST" && url === "/api/entities/interactions" ? Promise.resolve(Response.json({ message: "The server is busy." }, { status: 500 })) : served(url, init),
+  );
+  const card = await openCard();
+  await waitFor(() => expect(rowNames(card)).toHaveLength(1));
+
+  fireEvent.click(within(card).getByRole("button", { name: quick.met }));
+
+  expect(await screen.findByText(new RegExp(escapeRegExp(quick.logError)))).toBeDefined();
+  expect(rowNames(card)).toHaveLength(1);
+  expect(api.records.interactions).toHaveLength(1);
+  fail = false;
+  fireEvent.click(within(card).getByRole("button", { name: quick.met }));
+  await waitFor(() => expect(rowNames(card)).toHaveLength(2));
 });
 
 test("a long timeline draws only the rows near the screen, and scrolling draws the rest", async () => {

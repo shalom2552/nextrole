@@ -91,14 +91,19 @@ async function refetchAfterWrite(queryClient: QueryClient, refetch: Refetch, ove
   if (overMove) await resetFailedSince(queryClient, refetchedAt);
 }
 
+type Move = UndoTarget | { kind: "redo" };
+
 function useUndo() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (target: UndoTarget | { kind: "redo" }) =>
+    mutationFn: (target: Move & { refocus?: Element | null }) =>
       apiRequest<Moved>(target.kind === "redo" ? "/api/changes/redo-latest" : undoPath(target), { method: "POST" }),
-    onSuccess: async (moved) => {
+    onSuccess: async (moved, { refocus }) => {
       showToast("undone" in moved ? moveLabel.undone(moved.undone.label) : moveLabel.redone(moved.redone.label));
       await refetchAfterMove(queryClient);
+      const active = document.activeElement;
+      const lost = active === null || active === document.body || active.closest("[data-sonner-toaster]") !== null;
+      if (lost && refocus instanceof HTMLElement && refocus.isConnected) refocus.focus();
     },
     onError: (error, target) => {
       if (!(error instanceof ApiError && error.status >= 400 && error.status < 500)) {
@@ -141,6 +146,7 @@ export function useUndoableMutation<Data, Variables>({
       await (keys === "all" ? queryClient.cancelQueries() : Promise.all(keys.map((queryKey) => queryClient.cancelQueries({ queryKey }))));
       cache(queryClient, data, variables);
       const named = toastLabel?.(variables, data);
+      const pressed = document.activeElement;
       if (change && named !== null) {
         const offersUndo = typeof undoable === "function" ? undoable(variables) : undoable;
         showToast(
@@ -155,7 +161,7 @@ export function useUndoableMutation<Data, Variables>({
                     className="ms-buttons shrink-0"
                     onClick={() => {
                       toast.dismiss();
-                      undo.mutate({ kind: "change", id: change.id });
+                      undo.mutate({ kind: "change", id: change.id, refocus: pressed });
                     }}
                   >
                     {copy.app.undo.button}

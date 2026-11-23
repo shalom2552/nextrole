@@ -7,6 +7,7 @@ interface EntityLook {
   stackedFacts?: readonly string[];
   columnWidths?: Readonly<Record<string, number>>;
   noValue?: Readonly<Record<string, string>>;
+  cardAge?: string;
 }
 
 export const entityLooks: EntityParts<EntityLook> = {
@@ -18,6 +19,7 @@ export const entityLooks: EntityParts<EntityLook> = {
     stackedFacts: ["stage"],
     columnWidths: { organization: 180, role: 200 },
     noValue: { role: copy.records.page.noRole },
+    cardAge: "lastContact",
   },
   interactions: { icon: MessageSquare, avatar: "icon", stackedFacts: ["medium"], columnWidths: { title: 280 } },
 };

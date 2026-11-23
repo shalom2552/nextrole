@@ -1,4 +1,14 @@
-import { applicationType, builtInViews, copy, type EntityRecord, emptyEntityValues, type Option, optionLists, organizationType } from "@nextrole/shared";
+import {
+  applicationType,
+  builtInViews,
+  copy,
+  type EntityRecord,
+  emptyEntityValues,
+  interactionType,
+  type Option,
+  optionLists,
+  organizationType,
+} from "@nextrole/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
@@ -16,6 +26,11 @@ const stagesInOrder = ["Applied", "Saved", "Rejected"];
 
 const acme = testRecord(1, { ...emptyEntityValues(organizationType), name: "Acme" });
 const backend: EntityRecord = testRecord(3, { ...emptyEntityValues(applicationType), organization: acme.id, stage: applied.id });
+const globex = testRecord(2, { ...emptyEntityValues(organizationType), name: "Globex" });
+const frontend: EntityRecord = testRecord(4, { ...emptyEntityValues(applicationType), organization: globex.id, stage: applied.id });
+const day = 86_400_000;
+const touch = (n: number, offset: number) =>
+  testRecord(n, { ...emptyEntityValues(interactionType), kind: "call", direction: "outgoing", occurredAt: new Date(Date.now() + offset).toISOString(), applications: [backend.id] });
 
 const pipeline = builtInViews.find((view) => view.key === "pipeline");
 if (!pipeline) throw new Error("No Pipeline view.");
@@ -24,15 +39,15 @@ const pipelineView = testView(9, { name: pipeline.name, entityType: "application
 let views: ReturnType<typeof fakeViewsApi>;
 let restoreHeight: () => void = () => {};
 
-beforeEach(() => {
+function serve(records: Record<string, EntityRecord[]>) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages) });
   views = fakeViewsApi([structuredClone(pipelineView)], lists.fetch);
-  const api = fakeEntitiesApi({
-    records: { organizations: [structuredClone(acme)], applications: [structuredClone(backend)] },
-    fallback: views.fetch,
-    lists: lists.lists,
-  });
+  const api = fakeEntitiesApi({ records: structuredClone(records), fallback: views.fetch, lists: lists.lists });
   vi.stubGlobal("fetch", fakeCustomFieldsApi([], api.fetch).fetch);
+}
+
+beforeEach(() => {
+  serve({ organizations: [acme], applications: [backend] });
   restoreHeight = stubColumnHeight();
 });
 
@@ -77,4 +92,14 @@ test("a changed filter saves into the Pipeline view", async () => {
   await waitFor(() =>
     expect(views.fetch.mock.calls.some(([url, init]) => url === `/api/views/${pipelineView.id}` && init?.method === "PATCH")).toBe(true),
   );
+});
+
+test("a card shows the days since its Application's last Interaction, counting no planned one, and nothing when there is none", async () => {
+  serve({ organizations: [acme, globex], applications: [backend, frontend], interactions: [touch(30, -3 * day), touch(31, -day), touch(32, 2 * day)] });
+  open();
+
+  const since = copy.records.interactions.sinceLastContact("");
+  const acmeCard = await screen.findByRole("link", { name: /^Acme/ });
+  expect(acmeCard.textContent).toContain(copy.records.interactions.sinceLastContact(new Intl.NumberFormat(undefined, { style: "unit", unit: "day", unitDisplay: "long" }).format(1)));
+  expect((await screen.findByRole("link", { name: /^Globex/ })).textContent).not.toContain(since.trim());
 });

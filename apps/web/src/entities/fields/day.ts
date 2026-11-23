@@ -12,17 +12,18 @@ export function formatInstant(at: string): string {
   return new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-export function formatInstantShort(at: string, thisYear: number): string {
-  const when = new Date(at);
-  if (when.getFullYear() !== thisYear) return when.toLocaleDateString(undefined, { dateStyle: "medium" });
-  return when.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-}
-
 const dayMs = 86_400_000;
 const wallClock = (at: Date) => Date.UTC(at.getFullYear(), at.getMonth(), at.getDate(), at.getHours(), at.getMinutes(), at.getSeconds(), at.getMilliseconds());
 const calendarDay = (at: Date) => Date.UTC(at.getFullYear(), at.getMonth(), at.getDate());
 
-const unitFormat = (unit: "day" | "hour" | "minute", count: number) => new Intl.NumberFormat(undefined, { style: "unit", unit, unitDisplay: "long" }).format(count);
+const unitFormat = (unit: "day" | "hour" | "minute", count: number, unitDisplay: "long" | "narrow" = "long") =>
+  new Intl.NumberFormat(undefined, { style: "unit", unit, unitDisplay }).format(count);
+
+export function calendarDaysSince(at: string, now: Date): number {
+  return Math.max(0, Math.round((calendarDay(now) - calendarDay(new Date(at))) / dayMs));
+}
+
+export const formatDays = (days: number, display: "long" | "narrow") => unitFormat("day", days, display);
 
 export function formatDuration(from: Date, to: Date): string {
   if (wallClock(to) - wallClock(from) >= dayMs) return unitFormat("day", Math.round((calendarDay(to) - calendarDay(from)) / dayMs));

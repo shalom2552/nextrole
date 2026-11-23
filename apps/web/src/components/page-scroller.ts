@@ -12,3 +12,8 @@ const listTable = '[data-slot="table-frame"] > [data-slot="table-container"]';
 export const kanbanColumnScrollerProps = { "data-kanban-column-scroller": "" };
 const kanbanBoard = '[data-slot="kanban"]';
 export const pageScrollerSelectors = [marked, `[${configAttribute}]`, `[${recordMainAttribute}]`, `[${recordPanelAttribute}]`, listTable, kanbanBoard];
+
+export function focusMainColumnIfLost() {
+  if (document.activeElement && document.activeElement !== document.body) return;
+  document.querySelector<HTMLElement>(mainColumnSelector)?.focus({ preventScroll: true });
+}

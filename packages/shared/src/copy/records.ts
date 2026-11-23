@@ -31,6 +31,7 @@ export const records = {
     createError: (typed: string) => `Couldn’t add ${quote(typed)}.`,
     open: (name: string) => `Open ${name}`,
     remove: (name: string) => `Remove ${name}`,
+    add: (target: Noun) => `Add ${target.title.one}`,
   },
 
   page: {
@@ -64,8 +65,8 @@ export const records = {
     occurredAt: common.date,
     kind: terms.fieldType.title.one,
     direction: "Direction",
-    linkRequired: `Add ${list(
-      [contact, application, organization].map((noun) => `${article(noun.sentence.one)} ${noun.sentence.one}`),
+    linkRequired: `Link at least one ${list(
+      [contact, application, organization].map((noun) => noun.sentence.one),
       "or",
     )}.`,
     name: (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) => {
@@ -77,7 +78,10 @@ export const records = {
     },
     upcoming: "Upcoming",
     past: "Past",
-    empty: `No ${terms.interaction.sentence.many} yet. Log one with the buttons above.`,
+    empty: `No ${terms.interaction.sentence.many}`,
+    logged: (name: string) => `${name} added`,
+    logError: `Couldn’t log the ${terms.interaction.sentence.one}.`,
+    sinceLastContact: (days: string) => `${days} since ${terms.lastContact.sentence}`,
     logButtons: `Log ${terms.interaction.title.one}`,
     sentMessage: "Sent a Message",
     theyReplied: "They Replied",

@@ -4,7 +4,7 @@ import { entityTitle, type EntityValues, parseEntityValues, type RelatedRecord }
 import { interactionKinds } from "../fixed-lists.js";
 import { applicationType } from "./applications.js";
 import { contactType } from "./contacts.js";
-import { interactionType } from "./interactions.js";
+import { interactionName, interactionType } from "./interactions.js";
 
 const id = (n: number) => `0190a1b2-0000-7000-8000-${String(n).padStart(12, "0")}`;
 const links = ["contacts", "applications", "organizations"] as const;
@@ -114,5 +114,14 @@ describe("an Interaction's name", () => {
 
   test("a name the related records do not hold yet is left out", () => {
     expect(name({ contacts: [id(99)] })).toBe(name({}));
+  });
+
+  test("on a record's own page it leaves that record out and names only the others", () => {
+    const shown = (values: EntityValues, leaveOut: string) =>
+      interactionName({ values: { kind: "call", direction: "outgoing", contacts: [], applications: [], organizations: [], ...values }, related }, leaveOut);
+    expect(shown({ contacts: [lena.id] }, lena.id)).toBe(copy.optionLists.fixed.interactionKinds.call);
+    expect(shown({ contacts: [lena.id, amit.id] }, lena.id)).toBe(name({ kind: "call", contacts: [amit.id] }));
+    expect(shown({ contacts: [lena.id], applications: [halcyon.id] }, lena.id)).toBe(name({ kind: "call", applications: [halcyon.id] }));
+    expect(shown({ contacts: [lena.id] }, acme.id)).toBe(name({ kind: "call", contacts: [lena.id] }));
   });
 });
