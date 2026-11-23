@@ -1,6 +1,7 @@
 import { applicationType, contactType, type EntityParts, type EntitySlug, entityTypes, interactionType, organizationType } from "@nextrole/shared";
 import { lastContact } from "../interactions/last-contact.js";
 import { apiOptionListParts } from "../option-lists/parts.js";
+import { applied } from "../stage-history/applied.js";
 import { stageHistoryTable } from "../stage-history/table.js";
 import type { EntityRegistration } from "./registration.js";
 import { type EntityTables, entityTables } from "./table.js";
@@ -21,7 +22,7 @@ export const apiEntityParts: EntityParts<ApiEntityPart> = {
   applications: {
     ...applications,
     ownTables: [...applications.ownTables, applicationStageHistory],
-    computed: { lastContact: lastContact(interactions, "applications") },
+    computed: { lastContact: lastContact(interactions, "applications"), applied: applied(applicationStageHistory) },
   },
   interactions: entityTables(interactionType, apiOptionListParts, tablesOf),
 };

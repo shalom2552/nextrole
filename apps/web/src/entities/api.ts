@@ -65,7 +65,8 @@ export function cacheRecord(queryClient: QueryClient, type: EntityType, record: 
   const onto = (cached: EntityRecord | undefined): EntityRecord => {
     if (!cached || !sent) return record;
     const values = { ...cached.values };
-    for (const key of Object.keys(sent)) values[key] = record.values[key];
+    const computed = type.fields.flatMap((field) => (field.computed ? [field.key] : []));
+    for (const key of [...Object.keys(sent), ...computed]) values[key] = record.values[key];
     return { ...record, values, related: { ...cached.related, ...record.related } };
   };
   queryClient.setQueryData<EntityRecord>(recordKey(type, record.id), onto);

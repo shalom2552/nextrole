@@ -1,5 +1,7 @@
 import {
   applicationStageField,
+  appliedAt,
+  isOpenStage,
   changeLabel,
   copy,
   contactOrganizationsLink,
@@ -58,7 +60,7 @@ interface FakeEntitiesApi {
 
 type Records = Record<string, EntityRecord[]>;
 
-type RecordsAndLists = Pick<FakeEntitiesApi, "records" | "lists">;
+type RecordsAndLists = Pick<FakeEntitiesApi, "records" | "lists" | "stageHistory">;
 
 function subtitleIn({ lists }: RecordsAndLists, type: EntityType, record: EntityRecord | undefined): string | null {
   const subtitle = record && recordIdentity(type, record).subtitle;
@@ -101,13 +103,25 @@ function lastContactIn(world: RecordsAndLists, slug: string, id: string): string
   return times.sort().at(-1) ?? null;
 }
 
+function appliedIn(world: RecordsAndLists, application: EntityRecord): string | null {
+  const stages = world.lists[applicationStageField.list] ?? [];
+  return appliedAt(historyOf(world, application), (stageId) => stages.some((stage) => stage.id === stageId && isOpenStage(stage)));
+}
+
+const readers: Record<string, (world: RecordsAndLists, slug: string, record: EntityRecord) => string | null> = {
+  lastContact: (world, slug, record) => lastContactIn(world, slug, record.id),
+  applied: (world, _slug, record) => appliedIn(world, record),
+};
+
 function withRelated(record: EntityRecord, world: RecordsAndLists, type?: EntityType): EntityRecord {
   const related = relatedIn(world, record.values);
   const computed = Object.fromEntries(
     (type?.fields ?? []).flatMap((field) => {
       if (!field.computed) return [];
       const derive = type?.derived?.[field.key];
-      return [[field.key, derive ? derive({ values: record.values, related }) : lastContactIn(world, type?.slug ?? "", record.id)]];
+      const read = readers[field.key];
+      if (!derive && !read) throw new Error(`${type?.slug}.${field.key} is computed by nothing`);
+      return [[field.key, derive ? derive({ values: record.values, related }) : read?.(world, type?.slug ?? "", record)]];
     }),
   );
   const { related: _, ...rest } = record;
@@ -357,7 +371,7 @@ function bulkRoute(
   return Response.json({ data: gone, change: gone.length === 0 ? null : { id: changeId(), label: countedLabel(api, type, gone, "deleted") } });
 }
 
-function historyOf(api: FakeEntitiesApi, application: EntityRecord): StageHistoryEntry[] {
+function historyOf(api: Pick<FakeEntitiesApi, "stageHistory">, application: EntityRecord): StageHistoryEntry[] {
   api.stageHistory[application.id] ??= [{ id: `${application.id}-first`, stageId: String(application.values.stage), enteredAt: application.createdAt }];
   return api.stageHistory[application.id] as StageHistoryEntry[];
 }

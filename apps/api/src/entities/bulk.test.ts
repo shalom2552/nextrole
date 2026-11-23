@@ -119,6 +119,19 @@ test("moving Applications to a Stage adds a history entry to each, and one undo 
   expect((await get("applications", second.id)).json()).toEqual(second);
 });
 
+test("a bulk Stage move answers each record with its Applied date", async () => {
+  const acme = await organization("Acme");
+  const first = await create("applications", { organization: acme.id });
+  const second = await create("applications", { organization: acme.id, stage: named(stages, "Applied") });
+  clock = new Date(start.getTime() + 24 * 60 * 60_000);
+
+  const response = await request("PATCH", "/api/entities/applications", { ids: [first.id, second.id], values: { stage: named(stages, "Interviewing") } });
+
+  expect(response.statusCode, response.body).toBe(200);
+  const applied = Object.fromEntries((response.json().data as EntityRecord[]).map((record) => [record.id, record.values.applied]));
+  expect(applied).toEqual({ [first.id]: clock.toISOString(), [second.id]: start.toISOString() });
+});
+
 test("a bulk Stage move inside the merge window replaces each newest entry, and one undo puts both back", async () => {
   const acme = await organization("Acme");
   const first = await create("applications", { organization: acme.id });

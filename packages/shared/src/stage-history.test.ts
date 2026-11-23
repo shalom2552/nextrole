@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseStageHistoryEntry } from "./stage-history.js";
+import { appliedAt, appliedEntry, parseStageHistoryEntry, type StageHistoryEntry } from "./stage-history.js";
 
 const now = new Date("2026-11-18T12:00:00.000Z");
 const stageId = "0192f0a0-0000-7000-8000-000000000001";
@@ -35,4 +35,45 @@ test("an unknown key is refused at its own name", () => {
   const unknown = parseStageHistoryEntry({ stageId, note: "x" }, "update", now);
   expect(unknown.ok).toBe(false);
   if (!unknown.ok) expect(Object.keys(unknown.errors)).toEqual(["note"]);
+});
+
+const wishlist = "0192f0a0-0000-7000-8000-00000000000a";
+const applied = "0192f0a0-0000-7000-8000-00000000000b";
+const interviewing = "0192f0a0-0000-7000-8000-00000000000c";
+const rejected = "0192f0a0-0000-7000-8000-00000000000d";
+const accepted = "0192f0a0-0000-7000-8000-00000000000e";
+const isOpen = (id: string) => id === wishlist;
+const entry = (n: number, stage: string, enteredAt: string): StageHistoryEntry => ({ id: `0192f0a0-0000-7000-8000-0000000001${String(n).padStart(2, "0")}`, stageId: stage, enteredAt });
+
+test("Applied is empty with no entries or only open ones", () => {
+  expect(appliedEntry([], isOpen)).toBeNull();
+  expect(appliedAt([entry(1, wishlist, "2026-11-01T09:00:00.000Z")], isOpen)).toBeNull();
+  expect(appliedAt([entry(1, wishlist, "2026-11-01T09:00:00.000Z"), entry(2, wishlist, "2026-11-03T09:00:00.000Z")], isOpen)).toBeNull();
+});
+
+test("Applied is when the Application first left an open Stage, whatever order the entries come in", () => {
+  const entries = [entry(3, interviewing, "2026-11-10T09:00:00.000Z"), entry(1, wishlist, "2026-11-01T09:00:00.000Z"), entry(2, applied, "2026-11-04T09:00:00.000Z")];
+  expect(appliedEntry(entries, isOpen)).toEqual(entry(2, applied, "2026-11-04T09:00:00.000Z"));
+  expect(appliedAt(entries, isOpen)).toBe("2026-11-04T09:00:00.000Z");
+});
+
+test("Applied starts at the first entry when the Application never was in an open Stage", () => {
+  expect(appliedAt([entry(2, interviewing, "2026-11-08T09:00:00.000Z"), entry(1, applied, "2026-11-02T09:00:00.000Z")], isOpen)).toBe("2026-11-02T09:00:00.000Z");
+});
+
+test("after a move back to an open Stage only the latest run counts, and an open Stage last empties it", () => {
+  const back = [entry(1, applied, "2026-11-01T09:00:00.000Z"), entry(2, wishlist, "2026-11-05T09:00:00.000Z")];
+  expect(appliedAt(back, isOpen)).toBeNull();
+  expect(appliedAt([...back, entry(3, applied, "2026-11-07T09:00:00.000Z"), entry(4, interviewing, "2026-11-09T09:00:00.000Z")], isOpen)).toBe("2026-11-07T09:00:00.000Z");
+});
+
+test("a won or lost Stage counts as applied, straight from an open one too", () => {
+  expect(appliedAt([entry(1, wishlist, "2026-11-01T09:00:00.000Z"), entry(2, rejected, "2026-11-02T09:00:00.000Z")], isOpen)).toBe("2026-11-02T09:00:00.000Z");
+  expect(appliedAt([entry(1, wishlist, "2026-11-01T09:00:00.000Z"), entry(2, accepted, "2026-11-03T09:00:00.000Z")], isOpen)).toBe("2026-11-03T09:00:00.000Z");
+});
+
+test("entries at the same time are ordered by id", () => {
+  const same = "2026-11-04T09:00:00.000Z";
+  expect(appliedEntry([entry(2, applied, same), entry(1, wishlist, same)], isOpen)?.id).toBe(entry(2, applied, same).id);
+  expect(appliedEntry([entry(1, applied, same), entry(2, wishlist, same)], isOpen)).toBeNull();
 });

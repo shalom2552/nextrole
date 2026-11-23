@@ -1,5 +1,6 @@
 import { applicationType, contactType, emptyEntityValues, type EntityRecord, interactionType, organizationType } from "@nextrole/shared";
 import { expect, test } from "vitest";
+import { testId } from "../option-lists/fake-api";
 import { fakeEntitiesApi, testRecord } from "./fake-api";
 
 const lena = testRecord(1, { ...emptyEntityValues(contactType), name: "Lena Hartmann" });
@@ -74,4 +75,30 @@ test("a type no Interaction links to has no timeline route", async () => {
   const api = world();
 
   expect((await send(api, "GET", `/api/entities/interactions/${alone.id}/interactions`)).body).toEqual({});
+});
+
+test("an Application's Applied is read from its history: when it first left an open Stage after the latest open one", async () => {
+  const wishlist = testId(90);
+  const applied = testId(91);
+  const stages = [
+    { id: wishlist, name: "Wishlist", position: 0, color: "gray", extras: { category: "open" } },
+    { id: applied, name: "Applied", position: 1, color: "gray", extras: { category: "active" } },
+  ];
+  const api = fakeEntitiesApi({
+    records: structuredClone({ organizations: [acme], applications: [{ ...halcyon, values: { ...halcyon.values, stage: applied } }] }),
+    fallback: async () => Response.json({}, { status: 404 }),
+    lists: { stages },
+    stageHistory: {
+      [halcyon.id]: [
+        { id: "e2", stageId: applied, enteredAt: "2026-11-04T09:00:00.000Z" },
+        { id: "e1", stageId: wishlist, enteredAt: "2026-11-01T09:00:00.000Z" },
+      ],
+    },
+  });
+
+  expect((await send(api, "GET", `/api/entities/applications/${halcyon.id}`)).body.values.applied).toBe("2026-11-04T09:00:00.000Z");
+  const moved = await send(api, "PATCH", `/api/entities/applications/${halcyon.id}`, { stage: wishlist });
+  expect(moved.body.data.values.applied).toBeNull();
+  const bulk = await send(api, "PATCH", "/api/entities/applications", { ids: [halcyon.id], values: { stage: applied } });
+  expect(bulk.body.data[0].values.applied).toEqual(expect.any(String));
 });

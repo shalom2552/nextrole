@@ -36,3 +36,14 @@ export function parseStageHistoryEntry(input: unknown, mode: EntityWriteMode, no
   }
   return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value: value as StageHistoryPatch };
 }
+
+const oldestFirst = (a: StageHistoryEntry, b: StageHistoryEntry) => Date.parse(a.enteredAt) - Date.parse(b.enteredAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+export function appliedEntry(entries: readonly StageHistoryEntry[], isOpen: (stageId: string) => boolean): StageHistoryEntry | null {
+  const ordered = entries.toSorted(oldestFirst);
+  return ordered[ordered.findLastIndex((entry) => isOpen(entry.stageId)) + 1] ?? null;
+}
+
+export function appliedAt(entries: readonly StageHistoryEntry[], isOpen: (stageId: string) => boolean): string | null {
+  return appliedEntry(entries, isOpen)?.enteredAt ?? null;
+}

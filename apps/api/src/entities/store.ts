@@ -442,7 +442,10 @@ export function createEntityStore(
     const records = await mustGetMany(tx, held, custom?.fields);
     refuseUnlinked(records, values);
     await writeMentions(tx, records, values);
-    await afterWrite?.(tx, records, values, "update");
+    if (afterWrite) {
+      await afterWrite(tx, records, values, "update");
+      await readComputed(tx, records);
+    }
     return records;
   }
 
@@ -492,7 +495,10 @@ export function createEntityStore(
       await writeLinks(tx, [id], values);
       const records = await mustGetMany(tx, [id], custom?.fields);
       await writeMentions(tx, records, values);
-      await afterWrite?.(tx, records, values, "create");
+      if (afterWrite) {
+        await afterWrite(tx, records, values, "create");
+        await readComputed(tx, records);
+      }
       return records[0] as EntityRecord;
     },
 

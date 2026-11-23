@@ -412,3 +412,69 @@ test("an entry write waits for a Stage save that holds the Stages, instead of de
   );
   expect(response.statusCode, response.body).toBe(200);
 });
+
+const appliedNow = async (id: string) => ((await request("GET", `/api/entities/applications/${id}`)).json() as EntityRecord).values.applied;
+
+test("Applied is empty for an Application made in an open Stage, and the create time for one made past it", async () => {
+  expect((await application()).values.applied).toBeNull();
+  expect((await application("Applied")).values.applied).toBe(iso(0));
+});
+
+test("a move out of an open Stage sets Applied in the move's own answer; back to open empties it, and the next move sets a new date", async () => {
+  const created = await application();
+  expect((await moveTo(created.id, "Applied", minutes(60))).data.values.applied).toBe(iso(minutes(60)));
+  expect((await moveTo(created.id, "Interviewing", minutes(120))).data.values.applied).toBe(iso(minutes(60)));
+  expect((await moveTo(created.id, "Wishlist", minutes(180))).data.values.applied).toBeNull();
+  expect((await moveTo(created.id, "Applied", minutes(240))).data.values.applied).toBe(iso(minutes(240)));
+  expect(await appliedNow(created.id)).toBe(iso(minutes(240)));
+});
+
+test("a change inside the grace window keeps Applied, and going back to the open Stage there empties it", async () => {
+  const created = await application();
+  await moveTo(created.id, "Applied", minutes(60));
+  expect((await moveTo(created.id, "Interviewing", minutes(61))).data.values.applied).toBe(iso(minutes(60)));
+  expect((await moveTo(created.id, "Wishlist", minutes(62))).data.values.applied).toBeNull();
+});
+
+test("editing or deleting a history entry moves Applied with it", async () => {
+  const created = await application();
+  await moveTo(created.id, "Applied", minutes(60));
+  await moveTo(created.id, "Interviewing", minutes(120));
+  clock = at(minutes(180));
+  const entry = (await entriesOf(created.id)).find((each) => each.stageId === stage("Applied")) as StageHistoryEntry;
+
+  const edited = await request("PATCH", `/api/entities/applications/${created.id}/stage-history/${entry.id}`, { enteredAt: iso(minutes(30)) });
+  expect(edited.statusCode, edited.body).toBe(200);
+  expect(edited.json().data.record.values.applied).toBe(iso(minutes(30)));
+
+  const deleted = await request("DELETE", `/api/entities/applications/${created.id}/stage-history/${entry.id}`, {});
+  expect(deleted.statusCode, deleted.body).toBe(200);
+  expect(deleted.json().data.record.values.applied).toBe(iso(minutes(120)));
+});
+
+test("a Stage made open stops counting as applied for every Application at once, and undo brings it back", async () => {
+  const created = await application();
+  await moveTo(created.id, "Applied", minutes(60));
+  await moveTo(created.id, "Interviewing", minutes(120));
+  const current: Option[] = (await request("GET", "/api/option-lists/stages")).json();
+
+  const saved = await request("PUT", "/api/option-lists/stages", {
+    options: current.map((option) => (option.id === stage("Applied") ? { ...option, extras: { ...option.extras, category: "open" } } : option)),
+    deleted: [],
+    replacements: {},
+  });
+  expect(saved.statusCode, saved.body).toBe(200);
+  expect(await appliedNow(created.id)).toBe(iso(minutes(120)));
+
+  expect((await undo(saved.json().change.id)).statusCode).toBe(200);
+  expect(await appliedNow(created.id)).toBe(iso(minutes(60)));
+});
+
+test("undo and redo of a move take Applied back and forth", async () => {
+  const created = await application();
+  const moved = await moveTo(created.id, "Applied", minutes(60));
+  expect((await undo(moved.change.id)).statusCode).toBe(200);
+  expect(await appliedNow(created.id)).toBeNull();
+  expect((await redo()).statusCode).toBe(200);
+  expect(await appliedNow(created.id)).toBe(iso(minutes(60)));
+});

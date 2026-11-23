@@ -20,6 +20,7 @@ export const applicationType = defineEntityType({
     { key: "organization", label: terms.organization.title.one, kind: "relation", target: "organizations", several: false },
     applicationRoleField,
     applicationStageField,
+    { key: "applied", label: terms.applied.title, kind: "date", time: true, computed: true },
     { key: "lastContact", label: terms.lastContact.title, kind: "date", time: true, computed: true },
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],

@@ -51,9 +51,9 @@ export const rolesList = defineOptionList({
   extras: {},
 });
 
-const openCategory: StageCategory = "open";
+export const openStageCategory: StageCategory = "open";
 
-const isOpen = (option: { extras: Record<string, unknown> }) => option.extras.category === openCategory;
+export const isOpenStage = (option: { extras: Record<string, unknown> }) => option.extras.category === openStageCategory;
 
 export const stagesList = defineOptionList({
   slug: "stages",
@@ -62,8 +62,8 @@ export const stagesList = defineOptionList({
   color: "palette",
   colored: true,
   ownSection: true,
-  initial: (options) => options.find(isOpen),
-  rule: (options) => (options.some(isOpen) ? null : copy.stages.rule),
+  initial: (options) => options.find(isOpenStage),
+  rule: (options) => (options.some(isOpenStage) ? null : copy.stages.rule),
   pickerGroups: "category",
   extras: defineSettings({
     category: {

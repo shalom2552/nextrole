@@ -279,3 +279,15 @@ test("a list filters by when a record was last updated, read on the local day", 
   expect(names(records, { filters: [{ field: "updatedAt", type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }] })).toEqual(["Fresh"]);
   expect(names(records, { filters: [{ field: "updatedAt", type: "date", op: "before", date: { days: -14 } }] })).toEqual(["Stale"]);
 });
+
+test("Applications sort by Applied with empties last, and filter it to the past 7 days", () => {
+  const applicationFields = listFieldsOf(resolveEntityType(applicationType, []));
+  const application = (role: string, applied: string | null) => record(role, { role, applied });
+  const records = [application("Old", "2024-01-10T12:00:00.000Z"), application("Never", null), application("Recent", "2024-01-30T12:00:00.000Z"), application("Today", "2024-02-01T12:00:00.000Z")];
+  const shown = (patch: Partial<ListState>) =>
+    applyListState(records, { ...defaultListState(applicationType), ...patch }, applicationFields, context, today).records.map((found) => found.values.role);
+
+  expect(shown({ sort: { field: "applied", direction: "desc" } })).toEqual(["Today", "Recent", "Old", "Never"]);
+  expect(shown({ sort: { field: "applied", direction: "asc" } })).toEqual(["Old", "Recent", "Today", "Never"]);
+  expect(shown({ filters: [{ field: "applied", type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: "applied", direction: "desc" } })).toEqual(["Today", "Recent"]);
+});

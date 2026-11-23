@@ -41,6 +41,7 @@ export const terms = {
   interaction: { title: { one: "Interaction", many: "Interactions" }, sentence: { one: "interaction", many: "interactions" } },
   medium: { title: { one: "Medium", many: "Mediums" }, sentence: { one: "medium", many: "mediums" } },
   lastContact: { title: "Last Contact", sentence: "last contact" },
+  applied: { title: "Applied", sentence: "applied" },
 
   kind: { title: { one: "Kind", many: "Kinds" }, sentence: { one: "kind", many: "kinds" } },
   notes: { title: "Notes", sentence: "notes" },
