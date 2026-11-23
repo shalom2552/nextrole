@@ -12,7 +12,7 @@ import { fieldsPagePath } from "../option-lists/paths";
 import { useResolvedType } from "../custom-fields/api";
 import { useEntity, useEntityReadSincePageOpened } from "./api";
 import { type SaveField, useSaveEntityField } from "./EntityInlineField";
-import { EntityRecordSkeleton, EntityRecordView } from "./EntityRecordView";
+import { type ComputedControls, EntityRecordSkeleton, EntityRecordView } from "./EntityRecordView";
 import { listParent } from "./paths";
 import { useDeleteEntityAction } from "./use-delete-entity-action";
 import { useDuplicateEntityAction } from "./use-duplicate-entity-action";
@@ -27,9 +27,10 @@ interface EntityDetailPageProps {
   action?: Related;
   cards?: Related;
   related?: Related;
+  controls?: (record: EntityRecord) => ComputedControls;
 }
 
-export function EntityDetailPage({ type: builtIn, icon, action, cards, related }: EntityDetailPageProps) {
+export function EntityDetailPage({ type: builtIn, icon, action, cards, related, controls }: EntityDetailPageProps) {
   const { type, fields } = useResolvedType(builtIn);
   const { id } = useParams({ strict: false }) as { id: string };
   const query = useEntity(type, id);
@@ -49,7 +50,7 @@ export function EntityDetailPage({ type: builtIn, icon, action, cards, related }
   if (!record || !identify) return <EntityRecordSkeleton type={type} icon={icon} menu action={action !== undefined} cards={cards !== undefined} />;
 
   const identity = identify(type, record);
-  return <RecordPage key={record.id} type={type} icon={icon} record={record} identity={identity} current={current} action={action} cards={cards} related={related} />;
+  return <RecordPage key={record.id} type={type} icon={icon} record={record} identity={identity} current={current} action={action} cards={cards} related={related} controls={controls} />;
 }
 
 function missingTitle(type: EntityType, error: Error) {
@@ -78,9 +79,10 @@ interface RecordPageProps {
   action?: Related;
   cards?: Related;
   related?: Related;
+  controls?: (record: EntityRecord) => ComputedControls;
 }
 
-function RecordPage({ type, icon, record, identity: { title, oneLine }, current, action, cards, related }: RecordPageProps) {
+function RecordPage({ type, icon, record, identity: { title, oneLine }, current, action, cards, related, controls }: RecordPageProps) {
   const remove = useDeleteEntityAction(type, record, oneLine);
   const duplicate = useDuplicateEntityAction(type, record, oneLine);
   const { save, errors } = useLinkRuleRefusals(type, record, useSaveEntityField(type, record.id));
@@ -100,6 +102,7 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
       recordId={record.id}
       current={current}
       relatedRecords={record.related}
+      controls={controls?.(record)}
       related={
         <>
           {related?.(record)}

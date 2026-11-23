@@ -20,7 +20,7 @@ export const applicationType = defineEntityType({
     { key: "organization", label: terms.organization.title.one, kind: "relation", target: "organizations", several: false },
     applicationRoleField,
     applicationStageField,
-    { key: "applied", label: terms.applied.title, kind: "date", time: true, computed: true },
+    { key: "applied", label: terms.applied.title, kind: "date", time: true, dayOnly: true, computed: true },
     { key: "lastContact", label: terms.lastContact.title, kind: "date", time: true, computed: true },
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
@@ -29,5 +29,5 @@ export const applicationType = defineEntityType({
   capabilities: { taggable: true, linkable: true, inNav: true },
   duplicate: { reset: ["stage"] },
   subtitleField: "role",
-  list: { sort: { field: "updatedAt", direction: "desc" }, kanban: "stage" },
+  list: { sort: { field: "updatedAt", direction: "desc" }, kanban: "stage", cardFields: ["applied"] },
 });

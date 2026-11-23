@@ -162,7 +162,7 @@ test("a card with no second line keeps its place for one, so every card is one h
   await openBoard();
 
   const bare = within(column("Applied")).getByRole("link", { name: /^Bootcamp/ });
-  expect(bare.children).toHaveLength(2);
+  expect(bare.children).toHaveLength(3);
   expect(bare.children[1]?.getAttribute("data-none")).toBe(copy.records.page.noRole);
 });
 
@@ -398,6 +398,15 @@ test("a Pipeline card shows its Source and Referred By joined on one line by def
   const panel = await screen.findByRole("dialog", { name: copy.lists.display.title });
   fireEvent.click(within(within(panel).getByRole("group", { name: copy.lists.board.cardFields })).getByRole("checkbox", { name: copy.starter.fields.source }));
   await waitFor(() => expect(lines()).toEqual(["Bootcamp", ""]));
+});
+
+test("a date on a card's fields line is led by its field's name, so it cannot be taken for another date", async () => {
+  const deadline = testCustomField(73, { entityType: "applications", label: "Deadline", kind: "date", time: false });
+  const due = { ...backend, values: { ...backend.values, [deadline.id]: "2026-11-21" } };
+  setup([due, data], [deadline]);
+  await openBoard(`&card=${encodeURIComponent(JSON.stringify(["role", deadline.id]))}`);
+
+  await waitFor(() => expect(document.querySelector("[data-slot=card-fields]")?.textContent).toBe("Deadline Nov 21, 2026"));
 });
 
 test("a list page's board has no page menu", async () => {

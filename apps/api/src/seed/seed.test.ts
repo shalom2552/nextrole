@@ -34,6 +34,15 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(picked.length).toBeGreaterThan(0);
   expect(picked.every((role) => roles.has(role))).toBe(true);
 
+  const appliedDays = (await testApp.app.inject({ url: "/api/entities/applications" })).json<{ values: { applied: string | null } }[]>().map(({ values }) => values.applied);
+  const daysAgo = appliedDays.flatMap((at) => (at === null ? [] : [(Date.now() - Date.parse(at)) / 86_400_000]));
+  expect(appliedDays.some((at) => at === null)).toBe(true);
+  expect(daysAgo.some((days) => days < 7)).toBe(true);
+  expect(daysAgo.some((days) => days > 7)).toBe(true);
+  expect(daysAgo.every((days) => days >= 0 && days <= 60)).toBe(true);
+  const views = (await testApp.app.inject({ url: "/api/views?entityType=applications" })).json<{ name: string; state: { filters?: { field: string }[] } }[]>();
+  expect(views.find((view) => view.name === "Applied in the Past 7 Days")?.state.filters?.[0]?.field).toBe("applied");
+
   const list = (await testApp.app.inject({ url: "/api/entities/interactions" })).json<{ values: { kind: string; direction: string; medium: string | null; occurredAt: string; contacts: string[]; applications: string[]; organizations: string[] } }[]>();
   const values = list.map((record) => record.values);
   expect(new Set(values.map((value) => value.kind))).toEqual(new Set(["message", "call", "meeting"]));

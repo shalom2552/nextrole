@@ -8,7 +8,7 @@ import { HiddenNames, OverflowList } from "../../components/OverflowList";
 import { useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
 import { BadgeLine, ColorOption } from "../../option-lists/OptionBadge";
-import { formatDay, formatInstant } from "./day";
+import { formatDay, formatInstant, formatInstantDay } from "./day";
 import { idsOf } from "./equals";
 import { contactHref, linkLabel, linkText } from "./href";
 
@@ -41,7 +41,7 @@ export function SalaryCell({ field, value }: FieldCellProps<"salary">) {
 
 export function DateCell({ field, value }: FieldCellProps<"date">) {
   if (typeof value !== "string") return null;
-  if (field.time) return formatInstant(value);
+  if (field.time) return field.dayOnly ? formatInstantDay(value) : formatInstant(value);
   return formatDay(value);
 }
 

@@ -1,5 +1,5 @@
-import { expect, test } from "vitest";
-import { appliedAt, appliedEntry, parseStageHistoryEntry, type StageHistoryEntry } from "./stage-history.js";
+import { afterEach, expect, test, vi } from "vitest";
+import { appliedAt, appliedEntry, movedToDay, outOfOrder, parseStageHistoryEntry, type StageHistoryEntry } from "./stage-history.js";
 
 const now = new Date("2026-11-18T12:00:00.000Z");
 const stageId = "0192f0a0-0000-7000-8000-000000000001";
@@ -76,4 +76,33 @@ test("entries at the same time are ordered by id", () => {
   const same = "2026-11-04T09:00:00.000Z";
   expect(appliedEntry([entry(2, applied, same), entry(1, wishlist, same)], isOpen)?.id).toBe(entry(2, applied, same).id);
   expect(appliedEntry([entry(1, applied, same), entry(2, wishlist, same)], isOpen)).toBeNull();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+test("moving an entry to another day keeps its local time of day, across a daylight saving change", () => {
+  vi.stubEnv("TZ", "America/New_York");
+  expect(movedToDay("2026-11-05T15:30:00.000Z", "2026-11-02", now)).toBe("2026-11-02T15:30:00.000Z");
+  expect(movedToDay("2026-11-05T15:30:00.000Z", "2026-10-20", now)).toBe("2026-10-20T14:30:00.000Z");
+});
+
+test("moving an entry to today, at a time of day not reached yet, puts it at now", () => {
+  vi.stubEnv("TZ", "America/New_York");
+  expect(movedToDay("2026-11-05T15:30:00.000Z", "2026-11-18", now)).toBe(now.toISOString());
+});
+
+test("a move that would pass the entry before it or the one after it is out of order, naming that neighbor", () => {
+  const before = { id: "a", stageId: wishlist, enteredAt: "2026-11-01T10:00:00.000Z" };
+  const moved = { id: "b", stageId: applied, enteredAt: "2026-11-05T10:00:00.000Z" };
+  const after = { id: "c", stageId: interviewing, enteredAt: "2026-11-10T10:00:00.000Z" };
+  const entries = [after, moved, before];
+
+  expect(outOfOrder(entries, moved.id, "2026-11-03T10:00:00.000Z")).toBeNull();
+  expect(outOfOrder(entries, moved.id, "2026-10-30T10:00:00.000Z")).toEqual({ must: "after", neighbor: before });
+  expect(outOfOrder(entries, moved.id, before.enteredAt)).toEqual({ must: "after", neighbor: before });
+  expect(outOfOrder(entries, moved.id, "2026-11-12T10:00:00.000Z")).toEqual({ must: "before", neighbor: after });
+  expect(outOfOrder(entries, moved.id, after.enteredAt)).toEqual({ must: "before", neighbor: after });
+  expect(outOfOrder(entries, after.id, "2026-11-17T10:00:00.000Z")).toBeNull();
 });

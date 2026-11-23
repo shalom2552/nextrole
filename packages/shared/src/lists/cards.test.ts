@@ -18,14 +18,14 @@ const fields = listFieldsOf(applications);
 const onStages = cardSetup(applications, fields, "stage", "lastContact");
 const keys = (shown: readonly { key: string }[]) => shown.map((field) => field.key);
 
-test("an Applications card shows its Role, then the starter Source and Referred By fields found by name, by default", () => {
-  expect(shownCardFields(null, onStages)).toEqual(["role", "source-id", "referrer-id"]);
+test("an Applications card shows its Role, then Applied, then the starter Source and Referred By fields found by name, by default", () => {
+  expect(shownCardFields(null, onStages)).toEqual(["role", "applied", "source-id", "referrer-id"]);
   expect(onStages.own).toEqual(["role"]);
 });
 
-test("without fields of those starter names the default is the type's own line alone", () => {
+test("without fields of those starter names the default is the type's own line and Applied", () => {
   const bare = resolveEntityType(applicationType, [definitions[1] as CustomFieldDefinition]);
-  expect(shownCardFields(null, cardSetup(bare, listFieldsOf(bare), "stage", "lastContact"))).toEqual(["role"]);
+  expect(shownCardFields(null, cardSetup(bare, listFieldsOf(bare), "stage", "lastContact"))).toEqual(["role", "applied"]);
 });
 
 test("a Contacts card shows the starter Role field, found by name, by default, as the contact list does under the name", () => {
@@ -57,10 +57,10 @@ test("a board by another field offers Stage and draws it as its own line", () =>
 
 test("toggling keeps field order, and coming back to the default set reads as the default", () => {
   const added = toggleCardField(null, onStages, "notes-id");
-  expect(added).toEqual(["role", "source-id", "notes-id", "referrer-id"]);
+  expect(added).toEqual(["role", "applied", "source-id", "notes-id", "referrer-id"]);
   expect(isDefaultCardFields(added, onStages)).toBe(false);
   const removed = toggleCardField(added, onStages, "role");
-  expect(shownCardFields(removed, onStages)).toEqual(["source-id", "notes-id", "referrer-id"]);
+  expect(shownCardFields(removed, onStages)).toEqual(["applied", "source-id", "notes-id", "referrer-id"]);
   expect(toggleCardField(toggleCardField(removed, onStages, "notes-id"), onStages, "role")).toBeNull();
   expect(isDefaultCardFields(null, onStages)).toBe(true);
 });

@@ -40,12 +40,13 @@ interface NoKindSettings {
   several?: never;
   fixedList?: never;
   initial?: never;
+  dayOnly?: never;
 }
 
 type SettingsFor<Allowed> = Omit<NoKindSettings, keyof Allowed> & Allowed;
 
 export type FieldDefinition<Key extends string = string, List extends OptionListRef = OptionListRef> =
-  | (FieldBase<Key> & SettingsFor<{ kind: "date"; role?: DateRole; time?: boolean; initial?: "now" }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "date"; role?: DateRole; time?: boolean; initial?: "now"; dayOnly?: true }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "number"; min?: number; max?: number }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "singleOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "multiOption"; list: List }>)
@@ -92,7 +93,7 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   capabilities: EntityCapabilities;
   duplicate?: { reset: readonly NoInfer<Key>[] };
   subtitleField?: NoInfer<Key>;
-  list?: { sort?: { field: string; direction: "asc" | "desc" }; kanban?: NoInfer<Key> };
+  list?: { sort?: { field: string; direction: "asc" | "desc" }; kanban?: NoInfer<Key>; cardFields?: readonly NoInfer<Key>[] };
   atLeastOne?: AtLeastOne<NoInfer<Key>>;
   derived?: Readonly<Partial<Record<NoInfer<Key>, Derive>>>;
 }

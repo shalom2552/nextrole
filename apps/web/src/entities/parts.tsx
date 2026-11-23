@@ -5,17 +5,20 @@ import {
   copy,
   contactOrganizationsLink,
   type EntityParts,
+  type EntityRecord,
   type EntityType,
   entityTypes,
   organizationType,
 } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { ApplicationsSection, ApplicationStage, NewApplicationButton } from "../applications/ApplicationsSection";
+import { AppliedField } from "../applications/AppliedField";
 import { StageHistorySection } from "../applications/StageHistorySection";
 import { InteractionsSection } from "../interactions/InteractionsSection";
 import { LinksSection } from "../links/LinksSection";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { EntityDetailPage, type Related } from "./EntityDetailPage";
+import type { ComputedControls } from "./EntityRecordView";
 import { EntityListPage } from "./EntityListPage";
 import { EntityNewPage } from "./EntityNewPage";
 import { entityLooks } from "./look";
@@ -26,6 +29,7 @@ interface WebEntityPart {
   action?: Related;
   cards?: Related;
   related?: Related;
+  controls?: (record: EntityRecord) => ComputedControls;
 }
 
 export const webEntityParts: EntityParts<WebEntityPart> = {
@@ -59,6 +63,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
       </>
     ),
     related: (record) => <LinksSection link={contactApplicationsLink} of={{ application: record.id }} noun={copy.terms.person} />,
+    controls: (record) => ({ applied: (id) => <AppliedField id={id} record={record} /> }),
   },
   interactions: { icon: entityLooks.interactions.icon },
 };

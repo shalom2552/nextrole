@@ -26,7 +26,8 @@ export function cardSetup(type: EntityType, fields: readonly ListField[], group:
   const onCards = starterCardFields[slug] ?? [];
   const starters = new Set((starterFields[slug] ?? []).filter((field) => onCards.includes(field.key)).map((field) => field.label.toLowerCase()));
   const marked = choices.filter((field) => field.field?.custom && starters.has(field.label.toLowerCase())).map((field) => field.key);
-  const byDefault = new Set([...own, ...marked]);
+  const builtIn = (type.list?.cardFields ?? []).filter((key) => offered.has(key));
+  const byDefault = new Set([...own, ...builtIn, ...marked]);
   return { choices, own, defaults: choices.filter((field) => byDefault.has(field.key)).map((field) => field.key) };
 }
 

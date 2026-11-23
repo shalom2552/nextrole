@@ -47,3 +47,26 @@ export function appliedEntry(entries: readonly StageHistoryEntry[], isOpen: (sta
 export function appliedAt(entries: readonly StageHistoryEntry[], isOpen: (stageId: string) => boolean): string | null {
   return appliedEntry(entries, isOpen)?.enteredAt ?? null;
 }
+
+export function movedToDay(enteredAt: string, day: string, now: Date): string {
+  const at = new Date(enteredAt);
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  const moved = new Date(year, month - 1, date, at.getHours(), at.getMinutes(), at.getSeconds(), at.getMilliseconds());
+  return (moved > now ? now : moved).toISOString();
+}
+
+export interface OutOfOrder {
+  must: "after" | "before";
+  neighbor: StageHistoryEntry;
+}
+
+export function outOfOrder(entries: readonly StageHistoryEntry[], id: string, enteredAt: string): OutOfOrder | null {
+  const ordered = entries.toSorted(oldestFirst);
+  const index = ordered.findIndex((entry) => entry.id === id);
+  const at = Date.parse(enteredAt);
+  const before = ordered[index - 1];
+  const after = ordered[index + 1];
+  if (before && at <= Date.parse(before.enteredAt)) return { must: "after", neighbor: before };
+  if (after && at >= Date.parse(after.enteredAt)) return { must: "before", neighbor: after };
+  return null;
+}

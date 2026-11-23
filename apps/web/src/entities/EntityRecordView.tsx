@@ -15,6 +15,8 @@ import { initials, showsInitials } from "./look";
 import { listParent } from "./paths";
 import { recordPageFields } from "./record-page";
 
+export type ComputedControls = Readonly<Partial<Record<string, (id: string) => ReactNode>>>;
+
 interface EntityRecordViewProps {
   type: EntityType;
   icon: LucideIcon;
@@ -33,6 +35,7 @@ interface EntityRecordViewProps {
   relatedRecords?: EntityRecord["related"];
   idPrefix?: string;
   draftDirty?: boolean;
+  controls?: ComputedControls;
   children?: ReactNode;
 }
 
@@ -106,6 +109,7 @@ export function EntityRecordView({
   relatedRecords,
   idPrefix: givenPrefix,
   draftDirty,
+  controls = {},
   children,
 }: EntityRecordViewProps) {
   const ownPrefix = useId();
@@ -114,8 +118,11 @@ export function EntityRecordView({
   const draft = draftDirty !== undefined;
   const card = draft ? all.filter(isStoredField) : all;
 
+  const controlOf = (field: FieldDefinition) => (field.computed ? controls[field.key] : undefined);
+  const labelFor = (field: FieldDefinition) => (field.computed && !controlOf(field) ? undefined : fieldControlId(idPrefix, field));
   const inline = (field: FieldDefinition, placeholder?: string) =>
-    field.computed ? (
+    controlOf(field)?.(fieldControlId(idPrefix, field)) ??
+    (field.computed ? (
       <ComputedValue field={field} value={values[field.key]} related={relatedRecords} placeholder={placeholder} />
     ) : (
       <EntityInlineField
@@ -130,9 +137,9 @@ export function EntityRecordView({
         error={errors[field.key]}
         onSave={onSave}
       />
-    );
+    ));
   const fact = (field: FieldDefinition, placeholder = field.label) => (
-    <RecordFact key={field.key} label={field.label} htmlFor={field.computed ? undefined : fieldControlId(idPrefix, field)} typed={webKindPart(field).saveOn === "commit"}>
+    <RecordFact key={field.key} label={field.label} htmlFor={labelFor(field)} typed={webKindPart(field).saveOn === "commit"}>
       {inline(field, placeholder)}
     </RecordFact>
   );
@@ -142,7 +149,7 @@ export function EntityRecordView({
       {card.map((field) => {
         const { placeholder = copy.common.none, wide } = webKindPart(field);
         return (
-          <RecordProperty key={field.key} label={field.label} htmlFor={field.computed ? undefined : fieldControlId(idPrefix, field)} wide={wide}>
+          <RecordProperty key={field.key} label={field.label} htmlFor={labelFor(field)} wide={wide}>
             {inline(field, placeholder)}
           </RecordProperty>
         );

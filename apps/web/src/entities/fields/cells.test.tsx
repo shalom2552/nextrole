@@ -1,11 +1,11 @@
-import { copy, type Option, organizationKindsList, paletteList } from "@nextrole/shared";
+import { applicationType, copy, type FieldOfKind, type Option, organizationKindsList, paletteList } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "../../api/query-client";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { fakeOptionListsApi, testId, testPalette } from "../../option-lists/fake-api";
-import { CheckboxCell, OptionCell, RelationCell, SalaryCell } from "./cells";
+import { CheckboxCell, DateCell, OptionCell, RelationCell, SalaryCell } from "./cells";
 
 const kind: Option = { id: testId(10), name: "Employer", position: 0, color: testPalette[0]?.id as string, extras: {} };
 const field = { key: "kind", label: "Kind", kind: "singleOption", list: "organization-kinds" } as const;
@@ -77,6 +77,16 @@ test("a set option whose list failed to load says so, not an empty cell", async 
   renderCellWith(async () => Response.json({ message: "Down." }, { status: 500 }));
   expect(await screen.findByText(copy.optionLists.picker.notLoaded)).toBeDefined();
   expect(document.querySelector("[aria-busy=true]")).toBeNull();
+});
+
+const dateField = (key: string) => applicationType.fields.find((field) => field.key === key) as FieldOfKind<"date">;
+
+test("Applied prints its day alone, while another date with a time prints the time too", () => {
+  const { container: applied } = render(<DateCell field={dateField("applied")} value="2026-11-21T12:00:00.000Z" />);
+  const { container: lastContact } = render(<DateCell field={dateField("lastContact")} value="2026-11-21T12:00:00.000Z" />);
+
+  expect(applied.textContent).toBe("Nov 21, 2026");
+  expect(lastContact.textContent).toMatch(/^Nov 21, 2026, \d{1,2}:00/);
 });
 
 const salary = { key: "salary", label: "Salary", kind: "salary" } as const;

@@ -66,7 +66,14 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
               .map(({ field: one, list: { Cell } }, index) => (
                 <Fragment key={one.key}>
                   {index > 0 && copy.lists.board.cardJoin}
-                  {one.kind === "checkbox" ? one.label : <Cell field={one} value={record.values[one.key]} plain related={record.related} />}
+                  {one.kind === "checkbox" ? (
+                    one.label
+                  ) : (
+                    <>
+                      {one.kind === "date" && `${one.label} `}
+                      <Cell field={one} value={record.values[one.key]} plain related={record.related} />
+                    </>
+                  )}
                 </Fragment>
               ))}
           </div>
