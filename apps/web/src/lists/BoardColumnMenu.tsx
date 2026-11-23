@@ -1,6 +1,7 @@
 import { copy, type EntityRecord, groupKeyOf, type Option, type OptionListDefinition, type SelectSetting } from "@nextrole/shared";
 import { ArrowLeftIcon, ArrowRightIcon, EyeOffIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { type FocusEvent, type KeyboardEvent, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { failedBecause } from "../api/client";
 import { type Action, type MenuEntry, MoreMenu } from "../components/Actions";
 import { InlineField } from "../components/InlineField";
 import { Kanban, type KanbanColumn, type KanbanProps } from "../components/Kanban";
@@ -116,7 +117,8 @@ function boardOrder(rows: readonly OptionRow[], cached: readonly Option[]): stri
 }
 
 function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanbanProps, "list"> & { list: OptionListDefinition }) {
-  const draft = useOptionListDraft(list, { onError: showMessageToast, refetchOnMount: false });
+  const removing = useRef("");
+  const draft = useOptionListDraft(list, { onError: (why) => showMessageToast(failedBecause(copy.lists.board.deleteError(removing.current), why)), refetchOnMount: false });
   const [renaming, setRenaming] = useState<string | null>(null);
   const { rows } = draft;
   const cached = draft.list.data;
@@ -196,6 +198,7 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
         variant: "destructive",
         separated: true,
         onClick: () => {
+          removing.current = row.name;
           removal = draft.remove(row);
         },
         afterClose: () =>

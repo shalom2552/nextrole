@@ -80,6 +80,9 @@ const shortReasons = new Map<string, string>([
 ]);
 
 export function failureMessage(error: unknown, failed: string): string {
-  const why = errorMessage(error, copy.common.tryAgain);
+  return failedBecause(failed, errorMessage(error, copy.common.tryAgain));
+}
+
+export function failedBecause(failed: string, why: string): string {
   return `${failed} ${shortReasons.get(why) ?? why}`;
 }

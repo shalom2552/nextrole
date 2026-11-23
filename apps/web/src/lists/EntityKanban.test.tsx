@@ -671,3 +671,15 @@ test.each([
 
   expect(await screen.findByText(`${failed("Applied")} ${copy.server.busyError}`)).toBeTruthy();
 });
+
+test("a Delete that fails to save says what failed, then why", async () => {
+  const served = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    init?.method === "PUT" ? Response.json({ message: copy.server.busyError }, { status: 503 }) : served(url, init),
+  );
+  await openBoard();
+
+  await chooseInColumn("Saved", copy.common.delete);
+
+  expect(await screen.findByText(`${copy.lists.board.deleteError("Saved")} ${copy.server.busyError}`)).toBeTruthy();
+});
