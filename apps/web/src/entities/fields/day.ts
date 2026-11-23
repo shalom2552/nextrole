@@ -4,6 +4,12 @@ export function formatDay(day: string): string {
   return new Date(year, month - 1, date).toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
+export function formatShortDay(day: string, today: string): string {
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  const otherYear = day.slice(0, 4) !== today.slice(0, 4);
+  return new Date(year, month - 1, date).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(otherYear && { year: "numeric" }) });
+}
+
 export function formatInstantDay(at: string): string {
   return new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
 }

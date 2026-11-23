@@ -11,6 +11,7 @@ import {
   type EntityType,
   type ListContext,
   type ListField,
+  localDay,
   type OptionListRef,
   type ResolvedEntityType,
 } from "@nextrole/shared";
@@ -18,9 +19,10 @@ import { Link } from "@tanstack/react-router";
 import { EyeOffIcon, PlusIcon, SearchXIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { type DataTableColumn, DataTable, type TableGroup } from "../components/DataTable";
+import { type DataTableColumn, DataTable, type RowDay, type TableGroup } from "../components/DataTable";
 import { EmptyState } from "../components/EmptyState";
 import { type OptionSource, OptionSources } from "../entities/fields/cells";
+import { formatShortDay } from "../entities/fields/day";
 import { blankWhenEmpty, listedFields } from "../entities/fields/list-parts";
 import { entityLooks } from "../entities/look";
 import { leftOffCards } from "../fixed-lists/marks";
@@ -69,6 +71,18 @@ function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], s
   }));
 }
 
+function rowDay(fields: readonly ListField[], keys: readonly (string | null | undefined)[], context: ListContext, today: string): RowDay<EntityRecord> | undefined {
+  const field = keys.flatMap((key) => fields.find((one) => one.key === key && one.filter === "date") ?? [])[0];
+  if (!field) return undefined;
+  return {
+    id: field.key,
+    text: (record) => {
+      const day = localDay(field.filterValue(record, context));
+      return day && formatShortDay(day, today);
+    },
+  };
+}
+
 const noFields: readonly ListField[] = [];
 
 const noKeys: readonly string[] = [];
@@ -115,6 +129,9 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
     [listContext, definitionOf, colorOf],
   );
   const fields = data?.fields;
+  const daySort = deferredState?.sort.field;
+  const dayGroup = deferredState?.group;
+  const day = useMemo(() => (fields && listContext ? rowDay(fields, [daySort, dayGroup], listContext, today) : undefined), [fields, listContext, daySort, dayGroup, today]);
   const hiddenColumn = useMemo(() => groupHidesColumn(fields ?? noFields, state.group), [fields, state.group]);
   const boardField = kanban && deferredState ? fields?.find((field) => field.key === deferredState.group) : undefined;
   const board = useMemo(
@@ -260,6 +277,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
             sort={state.sort}
             onSort={sortBy}
             groupedBy={hiddenColumn}
+            day={day}
             empty={empty}
             bar={data && <BulkBar type={data.type} records={picked} total={shown?.length ?? 0} selection={selection} actions={bulkActionsOf(data.type)} />}
           />

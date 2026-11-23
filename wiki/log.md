@@ -85,3 +85,4 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-23] work | follow-up round: dormant Contacts, phone row day
 - `decisions` D81: a Contact with nothing logged for Quiet After plus 30 days has no state (user delegated). Index Open: the #22 "states never end" part closed.
+- `ui`: a date field groups by month (user delegated).
