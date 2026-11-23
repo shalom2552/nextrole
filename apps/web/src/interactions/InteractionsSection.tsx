@@ -2,27 +2,24 @@ import {
   copy,
   type EntityRecord,
   type EntityType,
+  entityTitle,
   type FieldDefinition,
   followUpField,
   type InteractionDirection,
   type InteractionKind,
-  interactionDirections,
-  interactionKinds,
   interactionName,
   interactionType,
   type Option,
   richTextFirstLine,
 } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { PlusIcon } from "lucide-react";
+import { ArrowRightIcon, ArrowRightLeftIcon, PlusIcon } from "lucide-react";
 import { type ComponentProps, memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { bothLoaded } from "../api/query-client";
-import { ActionRow } from "../components/Actions";
 import { IconButton } from "../components/IconButton";
 import { Loaded } from "../components/LoadError";
-import { SegmentedControl, segmentedFill } from "../components/SegmentedControl";
 import { RecordProperty, RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
 import { recordKey } from "../entities/api";
@@ -75,7 +72,7 @@ export function InteractionsSection({ of, record }: { of: EntityType; record: En
       control={<IconButton label={newLabel(interactionType)} icon={PlusIcon} size="icon-sm" data-edge="end" to={newPath(interactionType)} search={{ [linkKey]: id }} />}
       flush
     >
-      <LogButtons of={of} id={id} linkKey={linkKey} />
+      <LogButtons of={of} record={record} linkKey={linkKey} />
       {followUp && <FollowUpLine of={of} record={record} field={followUp} />}
       <Loaded
         query={loaded}
@@ -254,12 +251,13 @@ function FollowUpLine({ of, record, field }: { of: EntityType; record: EntityRec
   );
 }
 
-function LogButtons({ of, id, linkKey }: { of: EntityType; id: string; linkKey: string }) {
+function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRecord; linkKey: string }) {
+  const { id } = record;
   const log = useLogInteraction(of, id);
-  const phone = useBelow("md");
+  const hint = useId();
   const [direction, setDirection] = useState<InteractionDirection>("outgoing");
-  const busy = useRef(new Set<string>());
-  const [shownBusy, setShownBusy] = useState<ReadonlySet<string>>(new Set());
+  const busy = useRef(new Set<InteractionKind>());
+  const [shownBusy, setShownBusy] = useState<ReadonlySet<InteractionKind>>(new Set());
   const timers = useRef<Set<ReturnType<typeof setTimeout>> | null>(null);
   useEffect(() => {
     const pending = new Set<ReturnType<typeof setTimeout>>();
@@ -270,51 +268,65 @@ function LogButtons({ of, id, linkKey }: { of: EntityType; id: string; linkKey: 
     };
   }, []);
 
-  const release = (key: string) => {
-    busy.current.delete(key);
+  const release = (kind: InteractionKind) => {
+    busy.current.delete(kind);
     setShownBusy(new Set(busy.current));
   };
 
-  const busyKey = (kind: InteractionKind) => `${kind} ${direction}`;
   const tap = (kind: InteractionKind) => () => {
-    const key = busyKey(kind);
-    if (busy.current.has(key)) return;
-    busy.current.add(key);
+    if (busy.current.has(kind)) return;
+    busy.current.add(kind);
     setShownBusy(new Set(busy.current));
-    log.mutateAsync({ kind, direction, [linkKey]: [id] }).then(
+    log.mutateAsync({ kind, direction: kind === "meeting" ? "outgoing" : direction, [linkKey]: [id] }).then(
       () => {
         const pending = timers.current;
+        setDirection("outgoing");
         if (!pending) return;
         const timer = setTimeout(() => {
           pending.delete(timer);
-          release(key);
+          release(kind);
         }, logCooldown);
         pending.add(timer);
       },
-      () => release(key),
+      () => release(kind),
+    );
+  };
+  const them = entityTitle(of, record);
+  const [from, to] = direction === "outgoing" ? [words.you, them] : [them, words.you];
+  const side = (name: string) => <span className={name === words.you ? "shrink-0" : "min-w-0 truncate leading-(--spacing-stacked-line)"}>{name}</span>;
+  const logButton = (kind: InteractionKind, className: string) => {
+    const Icon = interactionIcon(kind, direction);
+    return (
+      <Button key={kind} variant="outline" aria-label={words.logKind(kind)} aria-disabled={shownBusy.has(kind) || undefined} className={className} onClick={tap(kind)}>
+        <Icon data-icon="inline-start" />
+        <span className="truncate leading-(--spacing-stacked-line)">{words.logShown[kind]}</span>
+      </Button>
     );
   };
   return (
-    <fieldset aria-label={words.logButtons} className="flex min-w-0 flex-wrap items-center gap-buttons border-b px-card py-card-hint">
-      <SegmentedControl label={words.direction} options={interactionDirections.values} value={direction} onChange={setDirection} className={phone ? segmentedFill : undefined} />
-      <ActionRow className="max-md:w-full">
-        {interactionKinds.values.map(({ value: kind, label }) => {
-          const Icon = interactionIcon(kind, direction);
-          return (
-            <Button
-              key={kind}
-              variant="outline"
-              aria-label={words.logKind(kind)}
-              aria-disabled={shownBusy.has(busyKey(kind)) || undefined}
-              className="max-md:min-w-0 max-md:flex-1"
-              onClick={tap(kind)}
-            >
-              {!phone && <Icon data-icon="inline-start" />}
-              <span className="truncate">{label}</span>
-            </Button>
-          );
-        })}
-      </ActionRow>
-    </fieldset>
+    // biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds.
+    <div role="group" aria-label={words.logButtons} className="flex min-w-0 items-end gap-buttons border-b px-card py-card-hint md:items-center">
+      <div data-slot="log-direction" className="grid min-w-0 flex-auto grid-cols-[auto_auto] md:flex md:flex-initial">
+        <Button
+          variant="outline"
+          aria-label={words.directionLine(from, to)}
+          aria-describedby={hint}
+          data-slot="direction-line"
+          className="col-span-2 min-w-0 justify-start max-md:h-button-hit"
+          onClick={() => setDirection(direction === "outgoing" ? "incoming" : "outgoing")}
+        >
+          <ArrowRightLeftIcon data-icon="inline-start" />
+          {side(from)}
+          <ArrowRightIcon className="text-muted-foreground" />
+          {side(to)}
+        </Button>
+        {logButton("message", "min-w-0 max-md:h-button-hit")}
+        {logButton("call", "min-w-0 max-md:h-button-hit")}
+      </div>
+      <span id={hint} hidden>
+        {words.swapDirection}
+      </span>
+      {logButton("meeting", "max-md:h-button-hit")}
+    </div>
   );
 }

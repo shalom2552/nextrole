@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type EntityType, type EntityValues, interactionType } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type EntityValues, interactionLogged, interactionType } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
@@ -23,7 +23,7 @@ export function useLogInteraction(of: EntityType, id: string) {
   return useUndoableMutation({
     mutationFn: (values: EntityValues) => apiRequest<Created>(`/api/entities/${interactionType.slug}`, { method: "POST", body: values }),
     undoable: true,
-    toastLabel: (_, record) => copy.records.interactions.logged(String(record.values.title ?? "")),
+    toastLabel: (_, record) => interactionLogged(record),
     errorToast: copy.records.interactions.logError,
     cache: (queryClient, record) => {
       cacheRecord(queryClient, interactionType, record);

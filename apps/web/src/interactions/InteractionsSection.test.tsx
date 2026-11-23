@@ -5,7 +5,6 @@ import { api, applicationLists, backend, escapeRegExp, openAddress, resetPage, s
 import { testRecord } from "../entities/fake-api";
 import { formatInstant } from "../entities/fields/day";
 import { testId, testPalette } from "../option-lists/fake-api";
-import { interactionIcon } from "./look";
 import { fakeViewsApi } from "../views/fake-api";
 
 const lena = testRecord(1, { ...emptyEntityValues(contactType), name: "Lena Hartmann" });
@@ -30,10 +29,11 @@ const made = copy.records.interactions.name;
 const details = () => screen.getByRole("region", { name: copy.records.page.detailsTitle });
 const title = copy.terms.interaction.title.many;
 const quick = copy.records.interactions;
-const directions = copy.optionLists.fixed.interactionDirections;
 const kinds = ["message", "call", "meeting"] as const;
 const logButton = (card: HTMLElement, kind: (typeof kinds)[number]) => within(card).getByRole("button", { name: quick.logKind(kind) });
-const direction = (card: HTMLElement, name: string) => within(card).getByRole("radio", { name });
+const directionLine = (card: HTMLElement, name: string) => within(card).getByRole("button", { name });
+
+const pastCooldown = () => act(() => new Promise((resolve) => setTimeout(resolve, 1050)));
 
 let undone: string[] = [];
 
@@ -179,7 +179,7 @@ test("one tap logs a message now, linked to this Contact, toasts what it logged 
   sent.focus();
   fireEvent.click(sent);
 
-  const toast = await screen.findByText(quick.logged(made("message", "outgoing", ["Lena Hartmann"])));
+  const toast = await screen.findByText(quick.logged("message", "outgoing", ["Lena Hartmann"]));
   expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/interactions", body: { kind: "message", direction: "outgoing", contacts: [lena.id] } }]);
   await waitFor(() => expect(rowNames(card)).toEqual([made("message", "outgoing", []), made("call", "outgoing", [])]));
   expect(within(card).queryByRole("heading", { level: 3 })).toBeNull();
@@ -195,27 +195,63 @@ test("one tap logs a message now, linked to this Contact, toasts what it logged 
   await waitFor(() => expect(document.activeElement).toBe(sent));
 });
 
-test("each kind logs in the direction chosen beside the buttons, Outgoing until another is chosen, which stays chosen, and a new direction logs at once", async () => {
+test("the line reads You to the Contact and a tap swaps it; each kind logs that way, a meeting always outgoing, and the line is back on You after each log", async () => {
   setup([]);
   const card = await openCard();
   await within(card).findByText(quick.empty);
-  expect(direction(card, directions.outgoing).getAttribute("aria-checked")).toBe("true");
+  const outgoing = quick.directionLine(quick.you, "Lena Hartmann");
+  const incoming = quick.directionLine("Lena Hartmann", quick.you);
+  expect(directionLine(card, outgoing)).toBeDefined();
 
   for (const [index, kind] of kinds.entries()) {
     fireEvent.click(logButton(card, kind));
     await waitFor(() => expect(api.writes).toHaveLength(index + 1));
   }
-  fireEvent.click(direction(card, directions.incoming));
+  await pastCooldown();
   for (const [index, kind] of kinds.entries()) {
+    fireEvent.click(directionLine(card, outgoing));
+    expect(directionLine(card, incoming)).toBeDefined();
     fireEvent.click(logButton(card, kind));
     await waitFor(() => expect(api.writes).toHaveLength(kinds.length + index + 1));
+    await waitFor(() => expect(directionLine(card, outgoing)).toBeDefined());
   }
 
-  expect(direction(card, directions.incoming).getAttribute("aria-checked")).toBe("true");
-  expect(api.writes.map(({ body }) => body)).toEqual(
-    ["outgoing", "incoming"].flatMap((way) => kinds.map((kind) => ({ kind, direction: way, contacts: [lena.id] }))),
-  );
+  expect(api.writes.map(({ body }) => body)).toEqual([
+    ...kinds.map((kind) => ({ kind, direction: "outgoing", contacts: [lena.id] })),
+    { kind: "message", direction: "incoming", contacts: [lena.id] },
+    { kind: "call", direction: "incoming", contacts: [lena.id] },
+    { kind: "meeting", direction: "outgoing", contacts: [lena.id] },
+  ]);
   await waitFor(() => expect(rowNames(card)).toHaveLength(6));
+});
+
+test("the toast says which way a message or a call went, and a meeting has no direction", async () => {
+  setup([]);
+  const card = await openCard();
+  await within(card).findByText(quick.empty);
+  const said = (kind: (typeof kinds)[number], way: "outgoing" | "incoming") => quick.logged(kind, way, ["Lena Hartmann"]);
+  expect(new Set(kinds.flatMap((kind) => [said(kind, "outgoing"), said(kind, "incoming")])).size).toBe(5);
+
+  for (const way of ["outgoing", "incoming"] as const) {
+    if (way === "incoming") await pastCooldown();
+    for (const kind of kinds) {
+      if (way === "incoming") fireEvent.click(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann")));
+      fireEvent.click(logButton(card, kind));
+      expect(await screen.findByText(said(kind, way))).toBeDefined();
+      await waitFor(() => expect(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann"))).toBeDefined());
+    }
+  }
+});
+
+test("on an Application the line names its Organization, and on an Organization the Organization", async () => {
+  setup([]);
+  const applicationCard = await openCard(`/applications/${application.id}`);
+  expect(await within(applicationCard).findByRole("button", { name: quick.directionLine(quick.you, "Acme") })).toBeDefined();
+  cleanup();
+  setup([]);
+
+  const organizationCard = await openCard(`/organizations/${acme.id}`);
+  expect(await within(organizationCard).findByRole("button", { name: quick.directionLine(quick.you, "Acme") })).toBeDefined();
 });
 
 test("an incoming log leaves the Contact Waiting on Me and an outgoing one Waiting on Them", async () => {
@@ -224,21 +260,16 @@ test("an incoming log leaves the Contact Waiting on Me and an outgoing one Waiti
   await within(card).findByText(quick.empty);
   const waiting = copy.optionLists.fixed.waitingStates;
 
-  fireEvent.click(direction(card, directions.incoming));
+  fireEvent.click(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann")));
   fireEvent.click(logButton(card, "call"));
   expect(await screen.findByText(waiting.waitingOnMe)).toBeDefined();
   await waitFor(() => expect(rowNames(card)).toEqual([made("call", "incoming", [])]));
 
-  fireEvent.click(direction(card, directions.outgoing));
+  await waitFor(() => expect(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann"))).toBeDefined());
+  await pastCooldown();
   fireEvent.click(logButton(card, "call"));
   expect(await screen.findByText(waiting.waitingOnThem)).toBeDefined();
   expect(api.writes.map(({ body }) => (body as { direction: string }).direction)).toEqual(["incoming", "outgoing"]);
-});
-
-test("the timeline marks which way a call or message went", () => {
-  expect(interactionIcon("call", "incoming")).not.toBe(interactionIcon("call", "outgoing"));
-  expect(interactionIcon("message", "incoming")).not.toBe(interactionIcon("message", "outgoing"));
-  expect(interactionIcon("meeting", "incoming")).toBe(interactionIcon("meeting", "outgoing"));
 });
 
 test("two fast taps on one button log once, whether the second comes while the first is out or just after it lands", async () => {
@@ -249,7 +280,7 @@ test("two fast taps on one button log once, whether the second comes while the f
 
   fireEvent.click(button);
   fireEvent.click(button);
-  await screen.findByText(quick.logged(made("call", "outgoing", ["Lena Hartmann"])));
+  await screen.findByText(quick.logged("call", "outgoing", ["Lena Hartmann"]));
   await waitFor(() => expect(rowNames(card)).toHaveLength(1));
   fireEvent.click(button);
   await act(async () => {});

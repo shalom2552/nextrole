@@ -1536,6 +1536,37 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
 }
 :is(button, a):is([data-variant="outline"], [data-variant="destructive"])[data-size] {
     border-color: var(--border);
+[data-slot="log-direction"] > button[data-variant][data-size] {
+    position: relative;
+    &:is(:hover, :focus-visible) {
+        z-index: 1;
+    }
+    &:nth-child(n + 2) {
+        margin-inline-start: calc(-1 * var(--spacing-hairline));
+        border-start-start-radius: 0;
+        border-end-start-radius: 0;
+    }
+    &:nth-child(-n + 2) {
+        border-start-end-radius: 0;
+        border-end-end-radius: 0;
+    }
+    @variant max-md {
+        &:nth-child(1) {
+            border-radius: var(--radius-item) var(--radius-item) 0 0;
+        }
+        &:nth-child(2) {
+            margin-inline-start: 0;
+            border-start-start-radius: 0;
+            border-end-start-radius: var(--radius-item);
+        }
+        &:nth-child(3) {
+            border-start-end-radius: 0;
+        }
+        &:nth-child(n + 2) {
+            margin-top: calc(-1 * var(--spacing-hairline));
+        }
+    }
+}
     background-color: var(--card);
     color: var(--foreground);
 }

@@ -81,7 +81,7 @@ const lineDay = (card: HTMLElement) => within(card).getByLabelText(label, { sele
 const summary = (card: HTMLElement) => within(card).findByRole("button", { name: label });
 const addButton = (card: HTMLElement) => within(card).findByRole("button", { name: words.add });
 const replied = (card: HTMLElement) => {
-  fireEvent.click(within(card).getByRole("radio", { name: copy.optionLists.fixed.interactionDirections.incoming }));
+  fireEvent.click(within(card).getByRole("button", { name: quick.directionLine(quick.you, "Lena Hartmann") }));
   fireEvent.click(within(card).getByRole("button", { name: quick.logKind("message") }));
 };
 const leave = (card: HTMLElement) => act(() => within(card).getByRole("button", { name: quick.logKind("meeting") }).focus());
@@ -92,7 +92,7 @@ test("a log with no Follow-Up to clear toasts what it logged with Undo alone", a
 
   fireEvent.click(await within(card).findByRole("button", { name: quick.logKind("message") }));
 
-  await toastSays(quick.logged(quick.name("message", "outgoing", ["Lena Hartmann"])));
+  await toastSays(quick.logged("message", "outgoing", ["Lena Hartmann"]));
   expect(toastButton(copy.app.undo.button)).toBeDefined();
   expect(noToastButton(words.keep(1))).toBeNull();
 });
@@ -104,7 +104,7 @@ test("a log that clears the Follow-Up says what it logged, then that the Follow-
 
   replied(card);
 
-  await toastSays(quick.logged(quick.name("message", "incoming", ["Lena Hartmann"])));
+  await toastSays(quick.logged("message", "incoming", ["Lena Hartmann"]));
   await toastSays(words.cleared(1));
   expect(stored("contacts")).toBeNull();
   await addButton(card);
@@ -259,20 +259,17 @@ test("an Organization's card has no Follow-Up line", async () => {
   expect(within(card).queryByRole("button", { name: words.add })).toBeNull();
 });
 
-test("on a phone the direction choices and log buttons show their words with no icon, and the toast's Keep and Undo are named", async () => {
+test("on a phone the direction line and the log buttons show their words, and the toast's Keep and Undo are named", async () => {
   const desktopWidth = window.innerWidth;
   window.innerWidth = 360;
   try {
     setup({ contact: due });
     const card = await openCard();
     for (const kind of ["message", "call", "meeting"] as const) {
-      expect(await within(card).findByRole("button", { name: quick.logKind(kind) })).toBeDefined();
+      const button = await within(card).findByRole("button", { name: quick.logKind(kind) });
+      expect(button.textContent).toBe(quick.logShown[kind]);
     }
-    const { outgoing, incoming } = copy.optionLists.fixed.interactionDirections;
-    for (const name of [outgoing, incoming]) expect(within(card).getByRole("radio", { name })).toBeDefined();
-    const message = within(card).getByRole("button", { name: quick.logKind("message") });
-    expect(message.textContent).toBe(copy.optionLists.fixed.interactionKinds.message);
-    expect(message.querySelector("svg")).toBeNull();
+    expect(within(card).getByRole("button", { name: quick.directionLine(quick.you, "Lena Hartmann") }).textContent).toContain(quick.you);
 
     replied(card);
     await toastSays(words.cleared(1));

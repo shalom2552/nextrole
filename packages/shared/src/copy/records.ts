@@ -6,7 +6,16 @@ import { type Noun, terms } from "./terms.js";
 
 const { application, stage, record, link, role, mention, field, contact, organization } = terms;
 
-const followUpCount = (n: number) => (n === 1 ? capitalized(terms.followUp.sentence.one) : count(n, terms.followUp.sentence));
+const toward = (direction: InteractionDirection) => (direction === "incoming" ? "from" : "to");
+
+function interactionWords(kind: InteractionKind, way: string, names: readonly string[]): string {
+  const kindName = optionLists.fixed.interactionKinds[kind];
+  if (names.length === 0) return kindName;
+  const shown = names.length > 2 ? [...names.slice(0, 2), `${names.length - 2} more`] : names;
+  return `${kindName} ${way} ${list(shown, "and")}`;
+}
+
+const followUpCount =(n: number) => (n === 1 ? capitalized(terms.followUp.sentence.one) : count(n, terms.followUp.sentence));
 
 export const records = {
   fields: {
@@ -73,21 +82,21 @@ export const records = {
       [contact, application, organization].map((noun) => noun.sentence.one),
       "or",
     )}.`,
-    name: (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) => {
-      const kindName = optionLists.fixed.interactionKinds[kind];
-      if (names.length === 0) return kindName;
-      const shown = names.length > 2 ? [...names.slice(0, 2), `${names.length - 2} more`] : names;
-      const way = kind !== "message" ? "with" : direction === "incoming" ? "from" : "to";
-      return `${kindName} ${way} ${list(shown, "and")}`;
-    },
+    name: (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) =>
+      interactionWords(kind, kind === "message" ? toward(direction) : "with", names),
     upcoming: "Upcoming",
     past: "Past",
     empty: `No ${terms.interaction.sentence.many}`,
-    logged: (name: string) => `${name} added`,
+    logged: (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) =>
+      `${interactionWords(kind, kind === "meeting" ? "with" : toward(direction), names)} added`,
     logError: `Couldn’t log the ${terms.interaction.sentence.one}.`,
     sinceLastContact: (days: string) => `${days} since ${terms.lastContact.sentence}`,
     logButtons: `Log ${terms.interaction.title.one}`,
     logKind: (kind: InteractionKind) => `Log ${optionLists.fixed.interactionKinds[kind]}`,
+    logShown: { message: "Messaged", call: "Called", meeting: "Met" } satisfies Record<InteractionKind, string>,
+    you: "You",
+    directionLine: (from: string, to: string) => `${from} to ${to}`,
+    swapDirection: "Swaps the direction.",
   },
 
   waiting: {

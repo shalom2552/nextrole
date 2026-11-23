@@ -1,7 +1,7 @@
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { type DerivedFrom, defineEntityType, type FieldOfKind } from "../entity-types.js";
-import { fixedValueOf, interactionKinds } from "../fixed-lists.js";
+import { fixedValueOf, type InteractionDirection, type InteractionKind, interactionKinds } from "../fixed-lists.js";
 
 function namesAt(record: DerivedFrom, key: string, name: (found: { title: string; oneLine: string }) => string, leaveOut: string | undefined): string[] {
   const value = record.values[key];
@@ -29,7 +29,9 @@ export const waitingField = {
   noValue: records.waiting.none,
 } as const satisfies FieldOfKind<"fixedOption">;
 
-export function interactionName(record: DerivedFrom, leaveOut?: string): string {
+type Words = (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) => string;
+
+function wordsFor(record: DerivedFrom, words: Words, leaveOut?: string): string {
   const kind = fixedValueOf(interactionKinds, record.values.kind)?.value;
   if (!kind) return terms.interaction.title.one;
   const direction = record.values.direction === "incoming" ? "incoming" : "outgoing";
@@ -38,8 +40,12 @@ export function interactionName(record: DerivedFrom, leaveOut?: string): string 
     namesAt(record, "applications", (found) => found.oneLine, leaveOut),
     namesAt(record, "organizations", (found) => found.title, leaveOut),
   ].find((found) => found.length > 0);
-  return records.interactions.name(kind, direction, names ?? []);
+  return words(kind, direction, names ?? []);
 }
+
+export const interactionName = (record: DerivedFrom, leaveOut?: string): string => wordsFor(record, records.interactions.name, leaveOut);
+
+export const interactionLogged = (record: DerivedFrom): string => wordsFor(record, records.interactions.logged);
 
 export const interactionType = defineEntityType({
   slug: "interactions",
