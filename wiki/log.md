@@ -64,3 +64,8 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-23] work | #92 to #94 Display and error toast redesign
 - `ui-catalog`: `CheckSection` row says where a section's bulk action sits and names `bleed`.
 - `ui-writing`: errors fit a 2-line toast at 360 (user); stale reasons end "Reload."
+
+## [2026-11-23] work | #95 date filters relative to today
+- `decisions` D80: date boxes hold `{ days }` from today, read on the browser's local day; the user's editor and days-only choices, and what review changed.
+- `gotchas-web`, `gotchas-css`, `gotchas`: the date editor's focus, `{ days: 0 }`, unit label, still phone sheet and UTC day math; four merges kept `gotchas-web` at cap. `tech-debt`: the `-`/`+` draft, two "N days" sources, kanban card age.
+- `ui-catalog`: `useToday`, `segmentedFill`, `numberBoxSize`. Index Open: no applied date, #95 left for the user, two items merged to stay at 10.

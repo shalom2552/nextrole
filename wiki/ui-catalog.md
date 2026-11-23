@@ -21,7 +21,7 @@ Which shared piece to reach for, so screens reuse instead of re-implement and a 
 | Buttons side by side, with an overflow menu; a menu with a choice group or a step after it closes | `Actions`, `ActionRow`, `MoreMenu` |
 | An icon-only button; a row's delete; an add beside chips; a faint state icon | `IconButton`, `RowDeleteButton`, `AddButton`, `IconMark` |
 | A value edited in place | `InlineField` |
-| A one-line text, url, email, phone or integer box | `LineInput` (why not `<input>`: tech-debt) |
+| A one-line text, url, email, phone or integer box; a number box sized to its digits | `LineInput` (why not `<input>`: tech-debt); `numberBoxSize` |
 | A dialog; one with typed text | `ResponsiveDialog`; `useDialogDraft` so closing asks first |
 | A confirmation; asking before unsaved edits are dropped | `ConfirmDialog`; `UnsavedChangesGuard`, `DiscardChangesDialog` |
 | Something opened from state that must hand focus back | `useReturnFocus` |
@@ -33,7 +33,7 @@ Which shared piece to reach for, so screens reuse instead of re-implement and a 
 | Picking an option; picking a record; a record search hit | `OptionPicker`; `RelationPicker`; `HitRow` |
 | An option's value, a neutral chip, a color choice | `ColorOption`, `OptionBadge`, `BadgeLine`, `ColorDot`, `PalettePicker` |
 | Items on one line, then "+N" | `OverflowList`, `HiddenNames` |
-| One of a few fixed choices (text or icons); sibling views; a config page's sections | `SegmentedControl`, `SegmentedNav`, `PageNav` |
+| One of a few fixed choices (text or icons), `segmentedFill` to fill its row; sibling views; a config page's sections | `SegmentedControl`, `SegmentedNav`, `PageNav` |
 | A row that scrolls sideways | `useScrollEdges`, `useSidewaysWheel`, `SegmentedScroller` |
 | A card of rows on a config page; its add row; drag to reorder | `RowGroup`, `RowsCard`, `CardRow`, `AddRow`, `LinkRows`, `SortableRows` |
 | A setting's row, field sheets too | `SettingRow`, `SwitchRow`, `SettingsRows` |
@@ -41,7 +41,7 @@ Which shared piece to reach for, so screens reuse instead of re-implement and a 
 | A list of records | `DataTable`; it only draws (decisions D35) |
 | Windowed rows that keep the focused row drawn; rows under count bands in a card | `useFocusKeptWindow` (over `useListWindow`; `DataTable` and `TimelineRows` use it); `TimelineRows` |
 | A record's Interactions, with log buttons | `InteractionsSection`, in a type's `cards` |
-| A value that follows the clock by the minute | `useMinuteClock` |
+| A value that follows the clock by the minute; today's local day, for anything that changes by the day | `useMinuteClock`; `useToday` |
 | Days since a date on a kanban card | `cardAge` in `entityLooks`; `calendarDaysSince`, `formatDays` in `day.ts` |
 | Records as draggable cards in columns | `Kanban`; it only draws, `EntityKanban` feeds it the columns `boardColumns` builds (hidden ones marked) and `useCardMoves` writes a move |
 | A board column's menu (rename, category, move, hide, delete, edit the list) and header drag | `MenuKanban` (`BoardColumnMenu.tsx`), between `EntityKanban` and `Kanban`; `editListAction` for an Edit List item |

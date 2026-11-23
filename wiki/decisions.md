@@ -177,3 +177,10 @@ Date: 2026-11-22 · Status: accepted
 - On a phone it took a full row just for the number. That row stays only for Reset and Save, shown while a view has changes. Desktop list pages keep the count where it was. (user, 2026-11-22)
 - Screen readers still hear the number after a search or filter change, through visually hidden text. (user, 2026-11-22)
 - Rejected: the count next to the page title, offered and not chosen. (user, 2026-11-22)
+
+## D80 A date filter can hold days from today, stored as `{ days }` and resolved on the browser's local day
+Date: 2026-11-23 · Status: accepted
+- Each date box holds a day or a signed number of days from today (`{ days: n }`, negative in the past). (user, 2026-11-23) Why: a saved view stays current on later days, and old filters and views read unchanged with no migration. Rejected: a token string such as `"today-7"` in the day slot, a grammar inside a date string; a separate "relative" condition, because it cannot say "before 14 days ago".
+- Today is the browser's local calendar day, the zone instants are already read in, so a device in another zone sees its own today; fine for one user. An open list refilters when the day changes.
+- The editor gives each box Date, Ago or From Now, with shortcuts Today, Past 7 Days, Past 30 Days and Next 7 Days that write the same shapes as the boxes. Days only: no weeks, months, "this week" or "this month". (user, 2026-11-23) On is a condition and the default for a new date filter.
+- After review: a range from N days ago to today prints "past N days" and today to N days ahead "next N days", replacing the "7 days ago to today" of the mock-up the user picked, so chips fit at 360; a second tap on a pressed shortcut clears the filter; Updated filters like every other date field, as nothing had kept it out.

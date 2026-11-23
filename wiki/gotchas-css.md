@@ -33,6 +33,8 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and the reason beh
 - An inline-flex box whose child is clipped takes its bottom edge as its baseline and sits a pixel low beside text: `align-top` (`ColorOption`).
 - A button's line box is only as tall as its text, so a `truncate` span at the default line height clips descenders (`FilterChips.tsx`).
 - A `max-content` box whose text wraps stays as wide as its `max-width`, not its longest line, so a two-line toast sat off center with a gap on the right. `fitToLines` (`undo.tsx`) narrows the toast title to its widest line.
+- On the phone sheet `Comparison` keeps the height of its tallest state: an inert, invisible copy of the Between layout under a single-box condition, and a hidden hint that keeps its line. The sheet is bottom-anchored, so a height change moved every control above the tapped one (84 px on Between); a desktop popover grows downward and skips this. An error line still grows it.
+- A Filter menu row's label is capped at `--spacing-filter-label` and does not shrink: with both spans shrinking, "Last Contact" was cut to "Last Con…" before its value (`FilterButton.tsx`).
 - On touch the tab bar hides while a text field has focus. On the phone New page it stays hidden: coming back as a tap on Save takes focus, it would jump up under the finger.
 
 ## Browsers

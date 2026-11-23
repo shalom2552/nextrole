@@ -49,7 +49,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #92 Phone Display drawer keeps its top rows; no count on phones or the Pipeline
 - [x] #93 Show and hide kanban columns, and choose card fields
 - [x] #94 Pipeline menus and stage order from the board
-- [ ] #95 Date filters relative to today
+- [x] #95 Date filters relative to today
 - [x] #21 Interactions
 - [ ] #74 Message templates
 - [ ] #22 Waiting on me, Waiting on them, Quiet
