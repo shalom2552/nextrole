@@ -39,9 +39,9 @@ export const applicationType = defineEntityType({
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["organization", "role", "notes"],
-  recordPage: { facts: ["stage", "role"], notes: "notes" },
+  recordPage: { facts: ["stage", "waiting", "role"], notes: "notes" },
   capabilities: { taggable: true, linkable: true, inNav: true },
   duplicate: { reset: ["stage", "followUp"] },
   subtitleField: "role",
-  list: { sort: { field: "updatedAt", direction: "desc" }, kanban: "stage", cardFields: ["applied", "source", "referrer"] },
+  list: { sort: { field: "relevance", direction: "asc" }, kanban: "stage", cardFields: ["applied", "source", "referrer"] },
 });

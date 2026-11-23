@@ -1048,6 +1048,9 @@ tbody [data-slot="table-cell"] > div:empty::before {
     content: "\2014" / "";
     color: var(--faint);
 }
+tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
+    content: none;
+}
 [data-none]:empty::before {
     content: attr(data-none);
     color: var(--faint);
@@ -1386,6 +1389,10 @@ tbody [data-slot="table-cell"] > div:empty::before {
 }
 [data-slot="record-facts"] :is([data-slot="record-fact"], [data-slot="record-fact"] > [data-slot="inline-field"]) {
     display: contents;
+}
+[data-slot="record-facts"] [data-slot="computed-value"] {
+    flex: none;
+    line-height: var(--spacing-choice);
 }
 [data-slot="record-facts"] [data-slot="inline-field"] > [role="alert"] {
     order: 1;

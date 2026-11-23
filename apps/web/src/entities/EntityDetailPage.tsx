@@ -2,7 +2,7 @@ import { copy, type EntityRecord, type EntityType, type FieldErrors, linkRuleErr
 import { Link, useParams } from "@tanstack/react-router";
 import { FileQuestionIcon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { ApiError } from "../api/client";
 import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
@@ -17,6 +17,7 @@ import { listParent } from "./paths";
 import { useDeleteEntityAction } from "./use-delete-entity-action";
 import { useDuplicateEntityAction } from "./use-duplicate-entity-action";
 import { useRecordIdentity } from "./use-record-identity";
+import { useRefetchWhenDue } from "./use-refetch-when-due";
 import { LoadError } from "../components/LoadError";
 
 export type Related = (record: EntityRecord) => ReactNode;
@@ -39,6 +40,8 @@ export function EntityDetailPage({ type: builtIn, icon, action, cards, related, 
   const failure = loadFailure(entity);
   const record = entity.data;
   const identify = useRecordIdentity();
+  const shown = useMemo(() => query.data && [query.data], [query.data]);
+  useRefetchWhenDue(shown, query.refetch);
 
   if (failure) {
     return (

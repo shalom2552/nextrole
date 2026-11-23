@@ -132,7 +132,7 @@ export function EntityRecordView({
   const inline = (field: FieldDefinition, placeholder?: string) =>
     shownOf(field) ??
     (field.computed ? (
-      <ComputedValue field={field} value={values[field.key]} related={relatedRecords} placeholder={placeholder} />
+      <ComputedValue field={field} value={values[field.key]} values={values} related={relatedRecords} placeholder={placeholder} />
     ) : (
       <EntityInlineField
         type={type}
@@ -147,6 +147,7 @@ export function EntityRecordView({
         onSave={onSave}
       />
     ));
+  const shownFacts = facts.filter((field) => !field.computed || controlOf(field) || !isEmptyValue(values[field.key]));
   const fact = (field: FieldDefinition, placeholder = field.label) => (
     <RecordFact key={field.key} label={field.label} htmlFor={labelFor(field)} typed={webKindPart(field).saveOn === "commit"}>
       {inline(field, placeholder)}
@@ -185,7 +186,7 @@ export function EntityRecordView({
         icon={icon}
         initials={showsInitials(type) && typeof values[name.key] === "string" ? initials(values[name.key] as string) || undefined : undefined}
         name={name.computed ? <ComputedName name={values[name.key]} placeholder={namePlaceholder} /> : fact(name, namePlaceholder)}
-        facts={facts.length > 0 ? facts.map((field) => fact(field)) : undefined}
+        facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
         action={headerAction}
         menu={menu && <MoreMenu actions={menu} />}
         notes={notes && inline(notes, notes.placeholder ?? notes.label)}
@@ -205,7 +206,7 @@ function ComputedName({ name, placeholder }: { name: unknown; placeholder?: stri
   );
 }
 
-function ComputedValue({ field, value, related, placeholder }: { field: FieldDefinition; value: unknown; related?: EntityRecord["related"]; placeholder?: string }) {
+function ComputedValue({ field, value, values, related, placeholder }: { field: FieldDefinition; value: unknown; values: EntityValues; related?: EntityRecord["related"]; placeholder?: string }) {
   const Cell = listPart(field)?.Cell;
   if (!Cell || isEmptyValue(value)) {
     return (
@@ -216,7 +217,7 @@ function ComputedValue({ field, value, related, placeholder }: { field: FieldDef
   }
   return (
     <span data-slot="computed-value" className="min-w-0 truncate text-body">
-      <Cell field={field} value={value} plain related={related} />
+      <Cell field={field} value={value} plain related={related} values={values} />
     </span>
   );
 }

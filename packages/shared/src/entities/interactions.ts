@@ -26,6 +26,7 @@ export const waitingField = {
   kind: "fixedOption",
   fixedList: "waiting-states",
   computed: true,
+  noValue: records.waiting.none,
 } as const satisfies FieldOfKind<"fixedOption">;
 
 export function interactionName(record: DerivedFrom, leaveOut?: string): string {

@@ -87,12 +87,13 @@ test("every list can sort, filter and group by when a record was last updated; i
   expect(key("2026-11-17T10:00:00Z")).toBeGreaterThan(key("2026-11-16T10:00:00Z"));
 });
 
-test("a list falls back to the order it opens on: Applications to the most recently updated, others to the title", () => {
+test("a list falls back to the order it opens on: Applications and Contacts to Relevance, others to the title", () => {
   const applications = listFieldsOf(resolveEntityType(applicationType, []));
-  expect(openingSort(applications)).toEqual({ field: "updatedAt", direction: "desc" });
-  expect(openingSort(listFieldsOf(resolveEntityType(contactType, [])))).toEqual({ field: "name", direction: "asc" });
+  expect(openingSort(applications)).toEqual({ field: relevanceKey, direction: "asc" });
+  expect(openingSort(listFieldsOf(resolveEntityType(contactType, [])))).toEqual({ field: relevanceKey, direction: "asc" });
+  expect(openingSort(listFieldsOf(resolveEntityType(organizationType, [])))).toEqual({ field: "name", direction: "asc" });
   const state = { ...defaultListState(applicationType), sort: { field: "gone", direction: "asc" as const } };
-  expect(resolveListState(state, applications, { options: () => [] }).sort).toEqual({ field: "updatedAt", direction: "desc" });
+  expect(resolveListState(state, applications, { options: () => [] }).sort).toEqual({ field: relevanceKey, direction: "asc" });
 });
 
 test("a board can group by single selects and checkboxes only", () => {

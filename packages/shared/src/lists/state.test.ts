@@ -243,6 +243,6 @@ test("settings match by value, not by object", () => {
   expect(isSameSetting({ a: undefined }, { b: undefined })).toBe(false);
 });
 
-test("a type can open its list on another order: Applications on the most recently updated", () => {
-  expect(defaultListState(applicationType).sort).toEqual({ field: "updatedAt", direction: "desc" });
+test("a type can open its list on another order: Applications on Relevance", () => {
+  expect(defaultListState(applicationType).sort).toEqual({ field: "relevance", direction: "asc" });
 });

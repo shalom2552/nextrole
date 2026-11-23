@@ -57,7 +57,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
         </div>
         {lines.map(({ field: line, list: { Cell } }) => (
           <div key={line.key} data-none={emptyText?.[line.key]} className="min-h-lh truncate text-caption text-muted-foreground">
-            <Cell field={line} value={record.values[line.key]} plain related={record.related} />
+            <Cell field={line} value={record.values[line.key]} plain related={record.related} values={record.values} />
           </div>
         ))}
         {extra.length > 0 && (
@@ -72,7 +72,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
                   ) : one.kind === "date" ? (
                     copy.lists.board.cardDate(one.label, dateText(one, record.values[one.key]) ?? "")
                   ) : (
-                    <Cell field={one} value={record.values[one.key]} plain related={record.related} />
+                    <Cell field={one} value={record.values[one.key]} plain related={record.related} values={record.values} />
                   )}
                 </Fragment>
               ))}

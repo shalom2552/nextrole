@@ -40,6 +40,7 @@ export interface DataTableColumn<Row> {
   fact?: boolean;
   sortable?: boolean;
   none?: string;
+  blank?: boolean;
   cell: (row: Row, plain?: boolean) => ReactNode;
 }
 
@@ -426,6 +427,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
       })),
     [columns, primary, rowLink],
   );
+  const blank = useMemo(() => new Set(columns.filter((column) => column.blank).map((column) => column.id)), [columns]);
   const data = useMemo(() => [...new Set(groups.flatMap((group) => group.rows))], [groups]);
   const table = useTable({ features, columns: definitions, data, getRowId: rowId });
   const tableRows = new Map(table.getRowModel().rows.map((row) => [row.id, row]));
@@ -568,6 +570,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                       original={item.row}
                       selected={selection?.has(row.id) ?? false}
                       titleId={primary?.id}
+                      blank={blank}
                       picking={picking}
                       openRow={openRow}
                     />
@@ -591,6 +594,7 @@ interface BodyRowProps<Row extends RowData> {
   original: Row;
   selected: boolean;
   titleId: string | undefined;
+  blank: ReadonlySet<string>;
   picking: RowPicking<Row> | undefined;
   openRow: (row: Row) => RowOpeners;
 }
@@ -599,7 +603,7 @@ function sameRow(before: BodyRowProps<RowData>, after: BodyRowProps<RowData>) {
   return (Object.keys(after) as (keyof BodyRowProps<RowData>)[]).every((key) => key === "row" || before[key] === after[key]);
 }
 
-const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, measure, original, selected, titleId, picking, openRow }: BodyRowProps<Row>) {
+const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, measure, original, selected, titleId, blank, picking, openRow }: BodyRowProps<Row>) {
   return (
     <TableRow
       ref={measure}
@@ -616,7 +620,11 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, measure
         const box = title && picking && <RowBox picking={picking} row={original} id={row.id} checked={selected} />;
         return (
           <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", cellPadding, title && pinned, box && boxedCellPadding)}>
-            <div className={cn(title ? oneLine : oneLineClipped, box && boxedLine)} onPointerEnter={title ? undefined : nameIfCut}>
+            <div
+              data-blank={blank.has(cell.column.id) || undefined}
+              className={cn(title ? oneLine : oneLineClipped, box && boxedLine)}
+              onPointerEnter={title ? undefined : nameIfCut}
+            >
               {box}
               <FlexRender cell={cell} />
             </div>

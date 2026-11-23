@@ -18,25 +18,25 @@ const fields = listFieldsOf(applications);
 const onStages = cardSetup(applications, fields, "stage", "lastContact");
 const keys = (shown: readonly { key: string }[]) => shown.map((field) => field.key);
 
-test("an Applications card shows its Role, then Applied, then the starter Source and Referred By fields found by name, by default", () => {
-  expect(shownCardFields(null, onStages)).toEqual(["role", "applied", "source-id", "referrer-id"]);
-  expect(onStages.own).toEqual(["role"]);
+test("an Applications card shows its Role and Waiting lines, then Applied and the starter Source and Referred By fields found by name, by default", () => {
+  expect(shownCardFields(null, onStages)).toEqual(["role", "applied", "waiting", "source-id", "referrer-id"]);
+  expect(onStages.own).toEqual(["role", "waiting"]);
 });
 
-test("without fields of those starter names the default is the type's own line and Applied", () => {
+test("without fields of those starter names the default is the type's own lines and Applied", () => {
   const bare = resolveEntityType(applicationType, [definitions[1] as CustomFieldDefinition]);
-  expect(shownCardFields(null, cardSetup(bare, listFieldsOf(bare), "stage", "lastContact"))).toEqual(["role", "applied"]);
+  expect(shownCardFields(null, cardSetup(bare, listFieldsOf(bare), "stage", "lastContact"))).toEqual(["role", "applied", "waiting"]);
 });
 
 test("a Contacts card shows the starter Role field, found by name, by default, as the contact list does under the name", () => {
   const role: CustomFieldDefinition = { entityType: "contacts", showInTable: true, position: 0, id: "role-id", label: names.role, kind: "list", list: "roles", several: false };
   const contacts = resolveEntityType(contactType, [role]);
-  expect(shownCardFields(null, cardSetup(contacts, listFieldsOf(contacts), "kind"))).toEqual(["role-id"]);
+  expect(shownCardFields(null, cardSetup(contacts, listFieldsOf(contacts), "kind"))).toEqual(["waiting", "role-id"]);
 });
 
 test("without the starter field a Contacts card shows its own lines alone, none by Kind", () => {
   const contacts = resolveEntityType(contactType, []);
-  expect(shownCardFields(null, cardSetup(contacts, listFieldsOf(contacts), "kind"))).toEqual([]);
+  expect(shownCardFields(null, cardSetup(contacts, listFieldsOf(contacts), "kind"))).toEqual(["waiting"]);
 });
 
 test("the choices are the column fields with the title first and fixed, leaving out the board's field and the age field", () => {
@@ -50,17 +50,17 @@ test("the choices are the column fields with the title first and fixed, leaving 
 
 test("a board by another field offers Stage and draws it as its own line", () => {
   const byRole = cardSetup(applications, fields, "role", "lastContact");
-  expect(byRole.own).toEqual(["stage"]);
+  expect(byRole.own).toEqual(["stage", "waiting"]);
   expect(keys(byRole.choices)).toContain("stage");
   expect(keys(byRole.choices)).not.toContain("role");
 });
 
 test("toggling keeps field order, and coming back to the default set reads as the default", () => {
   const added = toggleCardField(null, onStages, "notes-id");
-  expect(added).toEqual(["role", "applied", "source-id", "notes-id", "referrer-id"]);
+  expect(added).toEqual(["role", "applied", "waiting", "source-id", "notes-id", "referrer-id"]);
   expect(isDefaultCardFields(added, onStages)).toBe(false);
   const removed = toggleCardField(added, onStages, "role");
-  expect(shownCardFields(removed, onStages)).toEqual(["applied", "source-id", "notes-id", "referrer-id"]);
+  expect(shownCardFields(removed, onStages)).toEqual(["applied", "waiting", "source-id", "notes-id", "referrer-id"]);
   expect(toggleCardField(toggleCardField(removed, onStages, "notes-id"), onStages, "role")).toBeNull();
   expect(isDefaultCardFields(null, onStages)).toBe(true);
 });

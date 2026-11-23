@@ -21,12 +21,13 @@ import { Button } from "@/components/ui/button";
 import { type DataTableColumn, DataTable, type TableGroup } from "../components/DataTable";
 import { EmptyState } from "../components/EmptyState";
 import { type OptionSource, OptionSources } from "../entities/fields/cells";
-import { listedFields } from "../entities/fields/list-parts";
+import { blankWhenEmpty, listedFields } from "../entities/fields/list-parts";
 import { entityLooks } from "../entities/look";
 import { useBelow } from "../hooks/use-below";
 import { useToday } from "../hooks/use-today";
 import { newLabel, newPath, recordPath } from "../entities/paths";
 import { useRecordIdentity } from "../entities/use-record-identity";
+import { useRefetchWhenDue } from "../entities/use-refetch-when-due";
 import { useListDefinitionOf } from "../option-lists/api";
 import { useOptionColors } from "../option-lists/colors";
 import { useSavedViews } from "../views/api";
@@ -58,8 +59,13 @@ function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], s
     fact: facts.includes(field.key),
     sortable: sortable.has(field.key),
     none: look?.noValue?.[field.key],
+    blank: blankWhenEmpty(field),
     cell: (record, plain) =>
-      field.key === type.titleField ? recordIdentity(type, record).title : <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} />,
+      field.key === type.titleField ? (
+        recordIdentity(type, record).title
+      ) : (
+        <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} values={record.values} />
+      ),
   }));
 }
 
@@ -83,6 +89,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const kanban = state.viewType === "kanban";
   const waiting = list.viewQuery.data === undefined && !list.viewQuery.error;
   const deferredState = useDeferredValue(waiting ? null : state);
+  useRefetchWhenDue(data?.records, query.refetch);
   const moves = useCardMoves(builtIn, data?.records);
   const records = moves.records;
   const today = useToday();

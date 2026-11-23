@@ -260,13 +260,16 @@ test("on a phone a row shows the role under the Organization and the Stage on th
   await waitFor(() => expect(right?.textContent).toBe("Applied"));
 });
 
-test("the list opens on the most recently updated Application first", async () => {
-  setupApplications([backend, { ...elsewhere, updatedAt: "2026-11-12T09:00:00.000Z" }]);
+test("the list opens on Relevance: an Application waiting on someone before one not started, then the most recently active first", async () => {
+  const lateApplied = { ...backend, id: testId(9), updatedAt: "2026-11-01T09:00:00.000Z" };
+  setupApplications([lateApplied, backend, { ...elsewhere, updatedAt: "2026-11-12T09:00:00.000Z" }]);
   await openAddress("/applications");
 
   await screen.findByRole("link", { name: "Bootcamp" });
-  const names = screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("link")[0]?.textContent);
-  expect(names).toEqual(["Bootcamp", "Acme"]);
+  const rows = screen.getAllByRole("row").slice(1);
+  expect(rows.map((row) => within(row).getAllByRole("link")[0]?.getAttribute("href"))).toEqual(
+    [backend.id, lateApplied.id, elsewhere.id].map((id) => `/applications/${id}`),
+  );
 });
 
 function setupPeople(links: LinkOf[]) {

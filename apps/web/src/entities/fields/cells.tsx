@@ -1,10 +1,11 @@
-import { copy, type DeclaredFieldKind, type FieldOfKind, fixedListOf, fixedValueOf, followUpAt, isRecord, type Option, type OptionListDefinition, type OptionListRef, parseSalary, type RelatedRecord, salaryText } from "@nextrole/shared";
+import { copy, type DeclaredFieldKind, type EntityValues, type FieldOfKind, fixedListOf, fixedValueOf, followUpAt, isRecord, type Option, type OptionListDefinition, type OptionListRef, parseSalary, type RelatedRecord, salaryText } from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { type LoadingQuery, loadFailure } from "../../api/query-client";
 import { HiddenNames, OverflowList } from "../../components/OverflowList";
+import { FixedValueMark, fixedListMarks } from "../../fixed-lists/marks";
 import { useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
 import { BadgeLine, ColorOption } from "../../option-lists/OptionBadge";
@@ -17,6 +18,7 @@ interface FieldCellProps<K extends DeclaredFieldKind> {
   value: unknown;
   plain?: boolean;
   related?: Record<string, RelatedRecord>;
+  values?: EntityValues;
 }
 
 export type FieldCell<K extends DeclaredFieldKind> = (props: FieldCellProps<K>) => ReactNode;
@@ -61,8 +63,12 @@ export function FollowUpCell({ value }: FieldCellProps<"followUp">) {
   return shown && <span title={shown}>{shown}</span>;
 }
 
-export function FixedOptionCell({ field, value }: FieldCellProps<"fixedOption">) {
-  return fixedValueOf(fixedListOf(field.fixedList), value)?.label ?? null;
+export function FixedOptionCell({ field, value, values }: FieldCellProps<"fixedOption">) {
+  const found = fixedValueOf(fixedListOf(field.fixedList), value);
+  const marks = fixedListMarks[field.fixedList];
+  const tone = found && marks?.tones[found.value];
+  if (!found || !tone) return found?.label ?? null;
+  return <FixedValueMark label={found.label} tone={tone} age={values && marks.age?.(found.value, values, new Date())} />;
 }
 
 export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {

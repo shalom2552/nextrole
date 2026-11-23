@@ -115,7 +115,12 @@ const column = (name: string) =>
     .getAllByRole("list")
     .find((list) => document.getElementById(list.getAttribute("aria-labelledby")?.split(" ")[0] ?? "")?.textContent === name) as HTMLElement;
 
-const cardsIn = (name: string) => within(column(name)).queryAllByRole("link").map((link) => link.textContent);
+const withoutState = (card: HTMLElement) => {
+  const copied = card.cloneNode(true) as HTMLElement;
+  for (const mark of copied.querySelectorAll("[data-slot=value-mark]")) mark.remove();
+  return copied.textContent;
+};
+const cardsIn = (name: string) => within(column(name)).queryAllByRole("link").map(withoutState);
 
 const newIn = (column: string) => copy.lists.kanban.newIn(copy.terms.application, column);
 const newHeading = () => screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.application) });
@@ -147,13 +152,14 @@ test("a board by an optional list with no colors draws no dots, keeps a column f
   expect(newHref(none)).toBe(newPath(applicationType));
 });
 
-test("a card shows its record's name and second line, not the value it is grouped by, and links to its record", async () => {
+test("a card shows its record's name, second line and Waiting state, not the value it is grouped by, and links to its record", async () => {
   await openBoard();
 
   const card = within(column("Applied")).getByRole("link");
   expect(within(card).getByText("Acme")).toBeDefined();
   expect(within(card).getByText("Backend Engineer")).toBeDefined();
   expect(within(card).queryByText("Applied")).toBeNull();
+  expect(card.querySelector("[data-slot=value-mark]")).not.toBeNull();
   expect(card.getAttribute("href")).toBe(recordPath(applicationType, backend.id));
 });
 

@@ -91,6 +91,9 @@ export const records = {
     met: "Met",
   },
 
+  waiting: {
+    none: "Not in Touch Yet",
+  },
   applied: {
     none: `Not ${terms.applied.title} Yet`,
     openHint: `Fills in at a later ${stage.sentence.one}.`,
