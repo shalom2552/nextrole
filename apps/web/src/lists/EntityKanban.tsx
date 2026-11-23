@@ -5,6 +5,7 @@ import {
   entityTitle,
   isEmptyValue,
   type ListField,
+  localInstant,
   type OptionListDefinition,
   type ResolvedEntityType,
 } from "@nextrole/shared";
@@ -14,7 +15,7 @@ import type { KanbanColumn } from "../components/Kanban";
 import { dateText } from "../entities/fields/cells";
 import { calendarDaysSince, formatDays } from "../entities/fields/day";
 import { listedFields } from "../entities/fields/list-parts";
-import { useMinuteClock } from "../hooks/use-minute-clock";
+import { useToday } from "../hooks/use-today";
 import { entityLooks } from "../entities/look";
 import { MenuKanban } from "./BoardColumnMenu";
 import type { CardMoves } from "./use-card-moves";
@@ -47,7 +48,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
   const look = type && entityLooks[type.slug as EntitySlug];
   const emptyText = look?.noValue;
   const ageKey = look?.cardAge;
-  const today = useMinuteClock().toDateString();
+  const today = useToday();
   const card = useCallback(
     (record: EntityRecord) => (
       <>
@@ -57,7 +58,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
         </div>
         {lines.map(({ field: line, list: { Cell } }) => (
           <div key={line.key} data-none={emptyText?.[line.key]} className="min-h-lh truncate text-caption text-muted-foreground">
-            <Cell field={line} value={record.values[line.key]} plain related={record.related} values={record.values} />
+            <Cell field={line} value={record.values[line.key]} plain related={record.related} values={record.values} today={today} />
           </div>
         ))}
         {extra.length > 0 && (
@@ -72,7 +73,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
                   ) : one.kind === "date" ? (
                     copy.lists.board.cardDate(one.label, dateText(one, record.values[one.key]) ?? "")
                   ) : (
-                    <Cell field={one} value={record.values[one.key]} plain related={record.related} values={record.values} />
+                    <Cell field={one} value={record.values[one.key]} plain related={record.related} values={record.values} today={today} />
                   )}
                 </Fragment>
               ))}
@@ -111,7 +112,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
 
 function CardAge({ at, today }: { at: unknown; today: string }) {
   if (typeof at !== "string") return null;
-  const days = calendarDaysSince(at, new Date(today));
+  const days = calendarDaysSince(at, localInstant(today));
   return (
     <span className="shrink-0 text-caption text-muted-foreground">
       <span aria-hidden>{formatDays(days, "narrow")}</span>

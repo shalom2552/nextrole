@@ -84,6 +84,35 @@ test("a planned Interaction clears nothing", async () => {
   expect(await followUpOf("contacts", lena)).toEqual(later);
 });
 
+test("a log stamped up to a minute ahead, by a browser clock that runs fast, clears as one made now", async () => {
+  const lena = await contact("Lena Hartmann", later);
+  const amit = await contact("Amit Levi", later);
+
+  expect((await log({ contacts: [lena], occurredAt: new Date(start.getTime() + 30_000).toISOString() })).clearedFollowUps).toEqual([{ type: "contacts", id: lena, followUp: later }]);
+  expect((await log({ contacts: [amit], occurredAt: new Date(start.getTime() + 61_000).toISOString() })).clearedFollowUps).toEqual([]);
+});
+
+test("editing an Interaction never clears a Follow-Up, not when it moves into the past nor when it gains a record", async () => {
+  const lena = await contact("Lena Hartmann", later);
+  const amit = await contact("Amit Levi", due);
+  const planned = await log({ contacts: [lena], occurredAt: iso(25) });
+
+  const moved = await request("PATCH", `/api/entities/interactions/${planned.data.id}`, { occurredAt: iso(22), contacts: [lena, amit] });
+
+  expect(moved.statusCode, moved.body).toBe(200);
+  expect(moved.json().clearedFollowUps).toBeUndefined();
+  expect(await followUpOf("contacts", lena)).toEqual(later);
+  expect(await followUpOf("contacts", amit)).toEqual(due);
+});
+
+test("deleting the Interaction that cleared a Follow-Up does not put it back", async () => {
+  const lena = await contact("Lena Hartmann", due);
+  const logged = await log({ contacts: [lena] });
+
+  expect((await request("DELETE", `/api/entities/interactions/${logged.data.id}`, {})).statusCode).toBe(200);
+  expect(await followUpOf("contacts", lena)).toBeNull();
+});
+
 test("a backdated Interaction clears only the records with nothing logged after it", async () => {
   const lena = await contact("Lena Hartmann");
   const backend = await application(later);

@@ -146,3 +146,30 @@ test("Waiting is worked out by the shared rule, and a log clears the Follow-Ups 
     "waitingOnThem",
   ]);
 });
+
+test("Waiting in the fake reads its Quiet After setting, holds a thread with a planned Interaction at Waiting on Them, and a clear moves Updated", async () => {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const settings: Record<string, unknown> = {};
+  const api = fakeEntitiesApi({
+    records: structuredClone({
+      contacts: [{ ...lena, values: { ...lena.values, followUp: { at: daysAgo(1), timed: false, note: null } } }, amit],
+      organizations: [acme],
+      applications: [],
+      interactions: [interaction(13, { direction: "outgoing", contacts: [amit.id], occurredAt: daysAgo(10) })],
+    }),
+    fallback: async () => Response.json({}, { status: 404 }),
+    settings,
+  });
+  const read = async (id: string) => (await send(api, "GET", `/api/entities/contacts/${id}`)).body;
+  expect((await read(amit.id)).values.waiting).toBe("quiet");
+
+  settings.quietDays = 14;
+  expect((await read(amit.id)).values.waiting).toBe("waitingOnThem");
+
+  settings.quietDays = 7;
+  await send(api, "POST", "/api/entities/interactions", { contacts: [amit.id], occurredAt: daysAgo(-2) });
+  expect((await read(amit.id)).values.waiting).toBe("waitingOnThem");
+
+  await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id] });
+  expect((await read(lena.id)).updatedAt > lena.updatedAt).toBe(true);
+});

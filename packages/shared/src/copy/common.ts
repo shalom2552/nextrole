@@ -25,6 +25,8 @@ export const common = {
   email: "Email",
   phone: "Phone",
   date: "Date",
+  separator: " · ",
+  days: { one: "day", many: "days" },
   noMatches: "No results",
   noMatchesTitle: "No Results",
   loading: "Loading…",

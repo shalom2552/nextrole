@@ -1,21 +1,21 @@
-import { type ClearedFollowUp, clearsFollowUp, type EntityRecord, type EntitySlug, type FollowUp } from "@nextrole/shared";
-import { and, asc, eq, inArray, lte, max, ne } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
+import { type ClearedFollowUp, clearsFollowUp, type EntityRecord, type EntitySlug, type FollowUp, followUpField } from "@nextrole/shared";
+import { and, asc, eq, inArray, max, ne } from "drizzle-orm";
 import { inBatches } from "../db/batches.js";
 import { compareKeys } from "../db/lock-order.js";
 import { updateChangedMany } from "../db/update.js";
 import { kindPart, type Row } from "../entities/kinds.js";
 import { type EntityRegistration, recordLockOrder } from "../entities/registration.js";
 import type { JournalTx } from "../journal/journal.js";
+import { happened, interactionColumns } from "./happened.js";
 
 export interface FollowUpsCleared {
   clearedFollowUps: ClearedFollowUp[];
 }
 
 export function clearFollowUpsOnLog(entities: readonly EntityRegistration[], interactions: EntityRegistration, now: () => Date) {
-  const occurred = interactions.table.occurredAt as PgColumn;
+  const { occurredAt: occurred } = interactionColumns(interactions);
   const threads = recordLockOrder(entities).flatMap((registration) => {
-    const field = registration.type.fields.find((candidate) => candidate.kind === "followUp");
+    const field = registration.type.fields.find((candidate) => candidate.key === followUpField.key);
     const relation = interactions.type.fields.find(
       (candidate) => candidate.kind === "relation" && candidate.several && candidate.target === registration.type.slug,
     );
@@ -46,7 +46,7 @@ export function clearFollowUpsOnLog(entities: readonly EntityRegistration[], int
             .select({ id: link.targetId, at: max(occurred) })
             .from(link)
             .innerJoin(interactions.table, eq(interactions.table.id, link.recordId))
-            .where(and(inArray(link.targetId, batch), ne(link.recordId, interaction.id), lte(occurred, at)))
+            .where(and(inArray(link.targetId, batch), ne(link.recordId, interaction.id), happened(occurred, at)))
             .groupBy(link.targetId),
       );
       const latestOf = new Map(latest.map((row) => [row.id as string, row.at as Date | null]));

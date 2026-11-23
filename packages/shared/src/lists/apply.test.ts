@@ -311,3 +311,21 @@ test("Contacts sort and filter by the Follow-Up's date, empties last, and group 
     [null, ["None"]],
   ]);
 });
+
+test("Contacts group by Waiting into only the states a Contact can hold, those with none last", () => {
+  const contactFields = listFieldsOf(resolveEntityType(contactType, []));
+  const contact = (name: string, waiting: string | null) => record(name, { waiting });
+  const records = [contact("Owed", "waitingOnMe"), contact("New", null), contact("Asked", "waitingOnThem")];
+
+  const { groups } = applyListState(records, { ...defaultListState(contactType), group: "waiting" }, contactFields, context, today);
+  const field = contactFields.find((one) => one.key === "waiting");
+
+  expect(field?.grouping?.groups(context, records, null).map((group) => group.key)).toEqual(["followUpDue", "waitingOnMe", "quiet", "waitingOnThem"]);
+  expect(groups.map((group) => [group.key, group.rows.map((row) => row.values.name)])).toEqual([
+    ["followUpDue", []],
+    ["waitingOnMe", ["Owed"]],
+    ["quiet", []],
+    ["waitingOnThem", ["Asked"]],
+    [null, ["New"]],
+  ]);
+});

@@ -1,4 +1,4 @@
-import type { ComponentProps, CSSProperties } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { HiddenNames, OverflowList } from "../components/OverflowList";
 
@@ -17,14 +17,30 @@ export function ColorDot({ hex, className }: { hex: string | undefined; classNam
   );
 }
 
-export function ColorOption({ name, hex, className }: { name: string; hex: string | undefined; className?: string }) {
+interface DotNameProps {
+  slot: string;
+  dot: ReactNode;
+  title: string;
+  className?: string;
+  children: ReactNode;
+}
+
+export function DotName({ slot, dot, title, className, children }: DotNameProps) {
   return (
-    <span data-slot="color-option" className={cn("inline-flex min-w-0 max-w-full items-center gap-option-dot-gap align-top", className)}>
-      {hex && <ColorDot hex={hex} className="size-option-dot" />}
-      <span className="truncate" title={name}>
-        {name}
+    <span data-slot={slot} className={cn("inline-flex min-w-0 max-w-full items-center gap-option-dot-gap align-top", className)}>
+      {dot}
+      <span className="truncate" title={title}>
+        {children}
       </span>
     </span>
+  );
+}
+
+export function ColorOption({ name, hex, className }: { name: string; hex: string | undefined; className?: string }) {
+  return (
+    <DotName slot="color-option" dot={hex && <ColorDot hex={hex} className="size-option-dot" />} title={name} className={className}>
+      {name}
+    </DotName>
   );
 }
 

@@ -8,6 +8,7 @@ import {
   type EntityValues,
   entityTitle,
   entityTypeOf,
+  followUpAt,
   followUpField,
   type Written,
 } from "@nextrole/shared";
@@ -85,13 +86,31 @@ function typeOfSlug(slug: string): EntityType {
   return type;
 }
 
+function followUpNow(queryClient: QueryClient, { type, id }: ClearedFollowUp): boolean {
+  const entityType = typeOfSlug(type);
+  const record = queryClient.getQueryData<EntityRecord>(recordKey(entityType, id)) ?? queryClient.getQueryData<EntityRecord[]>(listKey(entityType))?.find((row) => row.id === id);
+  return followUpAt(record?.values[followUpField.key]) !== null;
+}
+
 export function useKeepFollowUps() {
+  const queryClient = useQueryClient();
   const { mutateAsync: keep } = useUndoableMutation({
-    mutationFn: ({ type, id, followUp }: ClearedFollowUp) =>
-      apiRequest<Written<EntityRecord>>(recordApiPath(typeOfSlug(type), id), { method: "PATCH", body: { [followUpField.key]: followUp } }),
+    mutationFn: async (cleared: readonly ClearedFollowUp[]): Promise<Written<EntityRecord[]>> => {
+      const answers = await Promise.all(
+        cleared.map(({ type, id, followUp }) =>
+          apiRequest<Written<EntityRecord>>(recordApiPath(typeOfSlug(type), id), { method: "PATCH", body: { [followUpField.key]: followUp } }),
+        ),
+      );
+      return { data: answers.map((answer) => answer.data), change: answers.at(-1)?.change ?? null };
+    },
     toastLabel: () => null,
-    errorToast: copy.records.followUps.keepError,
-    cache: (queryClient, record, { type, followUp }) => cacheRecord(queryClient, typeOfSlug(type), record, { [followUpField.key]: followUp }),
+    errorToast: (cleared) => copy.records.followUps.keepError(cleared.length),
+    cache: (client, records, cleared) => {
+      for (const [index, record] of records.entries()) {
+        const { type, followUp } = cleared[index] as ClearedFollowUp;
+        cacheRecord(client, typeOfSlug(type), record, { [followUpField.key]: followUp });
+      }
+    },
     refetch: [entitiesKey],
   });
   return useCallback(
@@ -102,15 +121,18 @@ export function useKeepFollowUps() {
             label: copy.records.followUps.cleared(cleared.length),
             action: copy.records.followUps.keep,
             onAction: async () => {
+              const keeping = cleared.filter((each) => !followUpNow(queryClient, each));
+              if (keeping.length === 0) return;
               try {
-                for (const each of cleared) await keep(each);
+                await keep(keeping);
               } catch {
+                void queryClient.invalidateQueries({ queryKey: entitiesKey });
                 return;
               }
-              showToast(copy.records.followUps.kept(cleared.length));
+              showToast(copy.records.followUps.kept(keeping.length));
             },
           },
-    [keep],
+    [keep, queryClient],
   );
 }
 

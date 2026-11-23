@@ -8,8 +8,14 @@ export interface FollowUp {
   note: string | null;
 }
 
-export const followUpField = { key: "followUp", label: terms.followUp.title, kind: "followUp" } as const satisfies FieldOfKind<"followUp">;
+export const followUpField = { key: "followUp", label: terms.followUp.title.one, kind: "followUp" } as const satisfies FieldOfKind<"followUp">;
 
 export function followUpAt(value: unknown): string | null {
   return isRecord(value) && typeof value.at === "string" ? value.at : null;
+}
+
+export function readFollowUp(value: unknown): FollowUp | null {
+  const at = followUpAt(value);
+  if (at === null || !isRecord(value)) return null;
+  return { at, timed: value.timed === true, note: typeof value.note === "string" ? value.note : null };
 }

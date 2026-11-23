@@ -6,7 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { EntityInlineField } from "../EntityInlineField";
 import { WithQueries } from "../../test-queries";
 import { FollowUpCell } from "./cells";
-import { formatInstant, formatInstantDay } from "./day";
+import { formatInstant, formatInstantDay, formatTime } from "./day";
 
 const label = followUpField.label;
 const timeLabel = copy.fields.followUp.timeLabel(label);
@@ -46,6 +46,21 @@ function renderFollowUp(value: unknown) {
 
 const day = () => screen.getByLabelText(label) as HTMLInputElement;
 const leave = () => act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
+
+test("a day picked west of UTC is saved as that zone's local midnight, not UTC midnight", async () => {
+  vi.stubEnv("TZ", "America/Los_Angeles");
+  try {
+    const onSave = renderFollowUp(null);
+
+    act(() => day().focus());
+    fireEvent.change(day(), { target: { value: "2026-11-26" } });
+    leave();
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(followUpField, { at: "2026-11-26T08:00:00.000Z", timed: false, note: null }));
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 
 test("an empty Follow-Up is one quiet day box, with no time, note or Clear", () => {
   renderFollowUp(null);
@@ -125,7 +140,7 @@ test("a day and its time read in words at rest", () => {
   renderFollowUp({ at: nov26At1530, timed: true, note: null });
 
   const words = [...document.querySelectorAll("[data-slot=date-words]")].map((span) => span.textContent);
-  expect(words).toEqual([formatInstantDay(nov26At1530), new Date(nov26At1530).toLocaleTimeString(undefined, { timeStyle: "short" })]);
+  expect(words).toEqual([formatInstantDay(nov26At1530), formatTime(nov26At1530)]);
 });
 
 test("a list shows the day, the time when it has one, and the note after it", () => {

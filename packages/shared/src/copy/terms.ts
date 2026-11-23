@@ -43,7 +43,7 @@ export const terms = {
   lastContact: { title: "Last Contact", sentence: "last contact" },
   applied: { title: "Applied", sentence: "applied" },
   waiting: { title: "Waiting", sentence: "waiting" },
-  followUp: { title: "Follow-Up", sentence: "follow-up" },
+  followUp: { title: { one: "Follow-Up", many: "Follow-Ups" }, sentence: { one: "follow-up", many: "follow-ups" } },
   waitingOnMe: { title: "Waiting on Me", sentence: "waiting on me" },
   waitingOnThem: { title: "Waiting on Them", sentence: "waiting on them" },
   quiet: { title: "Quiet", sentence: "quiet" },

@@ -3,7 +3,7 @@ import { terms } from "./copy/terms.js";
 import { applicationStageField } from "./entities/applications.js";
 import type { FieldDefinition } from "./entity-types.js";
 import { type EntityRecord, type EntityWriteMode, parseFields } from "./fields/entity-values.js";
-import { dayOf, localDay } from "./lists/filters.js";
+import { dayOf, localDay, localInstant } from "./lists/filters.js";
 import type { Option } from "./option-lists/definition.js";
 import { isOpenStage } from "./option-lists/registry.js";
 import { type FieldsResult, failFields, isRecord } from "./parse.js";
@@ -29,7 +29,7 @@ const fields: readonly FieldDefinition[] = [
   { key: "enteredAt", label: stageHistoryLabels.enteredAt, kind: "date", time: true, required: true },
 ];
 
-const clockSkewMs = 60_000;
+export const clockSkewMs = 60_000;
 
 export function parseStageHistoryEntry(input: unknown, mode: "create", now: Date): FieldsResult<StageHistoryDraft>;
 export function parseStageHistoryEntry(input: unknown, mode: "update", now: Date): FieldsResult<StageHistoryPatch>;
@@ -62,8 +62,7 @@ export function appliedAt(entries: readonly StageHistoryEntry[], stages: readonl
 
 export function movedToDay(enteredAt: string, day: string, now: Date): string {
   const at = new Date(enteredAt);
-  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
-  const moved = new Date(year, month - 1, date, at.getHours(), at.getMinutes(), at.getSeconds(), at.getMilliseconds());
+  const moved = localInstant(day, at.getHours(), at.getMinutes(), at.getSeconds(), at.getMilliseconds());
   return (moved > now && day === dayOf(now) ? now : moved).toISOString();
 }
 

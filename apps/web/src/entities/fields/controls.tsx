@@ -1,14 +1,15 @@
 import {
   copy,
   dayOf,
+  localInstant,
   type DeclaredFieldKind,
   type FieldOfKind,
   type FollowUp,
-  fixedListOf,
-  followUpAt,
+  fixedValuesOf,
   isRecord,
   isSalaryPeriod,
   parseFieldValue,
+  readFollowUp,
   type RelatedRecord,
   type RichTextDoc,
   type SalaryPeriod,
@@ -252,21 +253,11 @@ export function DateControl({ id, name, field, value, invalid, describedBy, requ
   );
 }
 
-function readFollowUp(value: unknown): FollowUp | null {
-  const at = followUpAt(value);
-  if (at === null || !isRecord(value)) return null;
-  return { at, timed: value.timed === true, note: typeof value.note === "string" ? value.note : null };
-}
-
 const clockOf = (at: string) => localDateTime(at).slice(11);
 
 function placed(day: string, time: string | null): string {
-  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
   const [hours, minutes] = (time ?? "00:00").split(":").map(Number) as [number, number];
-  const at = new Date(0);
-  at.setFullYear(year, month - 1, date);
-  at.setHours(hours, minutes, 0, 0);
-  return at.toISOString();
+  return localInstant(day, hours, minutes).toISOString();
 }
 
 export function FollowUpControl({ id, name, field, value, invalid, describedBy, inPlace, onChange, onCommit }: FieldControlProps<"followUp">) {
@@ -348,7 +339,7 @@ export function FixedOptionControl({ id, field, value, invalid, describedBy, onC
     <SegmentedControl
       id={id}
       label={field.label}
-      options={fixedListOf(field.fixedList).values}
+      options={fixedValuesOf(field)}
       value={asText(value)}
       invalid={invalid}
       describedBy={describedBy}

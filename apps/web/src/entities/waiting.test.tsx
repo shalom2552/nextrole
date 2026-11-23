@@ -1,6 +1,6 @@
-import { contactType, copy, emptyEntityValues, type EntityRecord, interactionType, optionLists } from "@nextrole/shared";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { contactType, copy, emptyEntityValues, type EntityRecord, interactionType, optionLists, waitingStates } from "@nextrole/shared";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 import { fakeOptionListsApi, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
 import { elsewhere, loadedRows, openAddress, resetPage, serve, setupApplications, titles } from "./entity-pages-fixtures";
@@ -30,7 +30,7 @@ afterEach(resetPage);
 const waitingCell = (name: string) => {
   const column = screen.getAllByRole("columnheader").findIndex((header) => header.textContent === copy.terms.waiting.title);
   const row = screen.getAllByRole("row").find((one) => within(one).queryAllByRole("cell")[0]?.textContent === name) as HTMLElement;
-  return row.children[column]?.textContent;
+  return within(row).getAllByRole("cell")[column]?.textContent;
 };
 
 test("the Contacts list opens on Relevance: a reply owed first, then the quiet ones, and Contacts with no state last with an empty cell", async () => {
@@ -68,16 +68,15 @@ test("a Contact's header shows its state, and a Contact with no state shows noth
   await openAddress(`/contacts/${aaron.id}`);
   await screen.findByRole("heading", { level: 1, name: "Aaron Abel" });
   expect(within(facts()).queryAllByText(copy.terms.waiting.title)).toEqual([]);
-  expect(facts().querySelector("[data-slot=value-mark]")).toBeNull();
+  expect(waitingStates.values.filter(({ label }) => within(facts()).queryByText(label))).toEqual([]);
 });
 
-test("an Application with nothing logged reads Not Started in its header, as plain", async () => {
+test("an Application with nothing logged reads Not Started in its header", async () => {
   setupApplications([elsewhere], { records: { interactions: [] } });
   await openAddress(`/applications/${elsewhere.id}`);
   await screen.findByRole("heading", { level: 1, name: /Bootcamp/ });
 
-  const mark = await waitFor(() => within(facts()).getByText(states.notStarted).closest("[data-slot=value-mark]"));
-  expect(mark?.getAttribute("data-tone")).not.toBe("attention");
+  await waitFor(() => expect(within(facts()).getByText(states.notStarted)).toBeDefined());
 });
 
 test("a Follow-Up that comes due while the list is open turns the row to Follow-Up Due with no reload", async () => {
@@ -89,4 +88,35 @@ test("a Follow-Up that comes due while the list is open turns the row to Follow-
   await waitFor(() => expect(waitingCell("Aaron Abel")).toBe(states.waitingOnThem));
 
   await waitFor(() => expect(waitingCell("Aaron Abel")).toBe(states.followUpDue), { timeout: 3000 });
+});
+
+test("the Contacts Waiting filter offers only the states a Contact can hold", async () => {
+  setupContacts();
+  await openAddress(`/contacts?filters=${JSON.stringify([{ field: "waiting", type: "fixed", values: ["waitingOnMe"] }])}`);
+  await loadedRows();
+
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.terms.waiting.title}:`) }));
+  const editor = within(await screen.findByRole("dialog", { name: copy.lists.filter.title }));
+
+  expect(editor.getAllByRole("option").map((option) => option.textContent)).toEqual([states.followUpDue, states.waitingOnMe, states.quiet, states.waitingOnThem]);
+});
+
+test("a due Follow-Up on an open list says it is a day overdue once midnight passes, with no reload", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  try {
+    vi.setSystemTime(new Date(2026, 10, 23, 23, 59, 30));
+    const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
+    const due = { at: new Date(2026, 10, 23).toISOString(), timed: false, note: null };
+    serve({ records: { contacts: [testRecord(1, { ...emptyEntityValues(contactType), name: "Aaron Abel", followUp: due })], interactions: [] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
+    await openAddress("/contacts");
+    await loadedRows();
+    await waitFor(() => expect(waitingCell("Aaron Abel")).toBe(states.followUpDue));
+
+    act(() => vi.advanceTimersByTime(60_000));
+
+    const row = screen.getAllByRole("row").find((one) => within(one).queryAllByRole("cell")[0]?.textContent === "Aaron Abel") as HTMLElement;
+    await waitFor(() => expect(within(row).getByText(states.followUpOverdue("1d"))).toBeDefined());
+  } finally {
+    vi.useRealTimers();
+  }
 });

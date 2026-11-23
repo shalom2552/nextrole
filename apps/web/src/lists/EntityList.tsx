@@ -46,7 +46,7 @@ import { useCardMoves } from "./use-card-moves";
 
 const titleMinWidth = 200;
 
-function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], shown: readonly string[]): DataTableColumn<EntityRecord>[] {
+function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], shown: readonly string[], today: string): DataTableColumn<EntityRecord>[] {
   const listed = listedFields(shown.flatMap((key) => type.fields.find((field) => field.key === key) ?? []));
   const sortable = new Set(fields.filter((field) => field.sortKey !== null).map((field) => field.key));
   const look = entityLooks[type.slug as EntitySlug];
@@ -58,13 +58,12 @@ function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], s
     primary: field.key === type.titleField,
     fact: facts.includes(field.key),
     sortable: sortable.has(field.key),
-    none: look?.noValue?.[field.key],
-    blank: blankWhenEmpty(field),
+    none: blankWhenEmpty(field) ? "" : look?.noValue?.[field.key],
     cell: (record, plain) =>
       field.key === type.titleField ? (
         recordIdentity(type, record).title
       ) : (
-        <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} values={record.values} />
+        <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} values={record.values} today={today} />
       ),
   }));
 }
@@ -125,8 +124,8 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const { type, fields: columnFields } = data ?? (waiting ? {} : (query.shape ?? {}));
   const shownKeys = columnFields ? visibleFields(state.columns, columnFields).map((field) => field.key).join("\n") : "";
   const columns = useMemo(
-    () => (type && columnFields ? entityColumns(type, columnFields, shownKeys.split("\n")) : []),
-    [type, columnFields, shownKeys],
+    () => (type && columnFields ? entityColumns(type, columnFields, shownKeys.split("\n"), today) : []),
+    [type, columnFields, shownKeys, today],
   );
   const labels = builtIn.labels;
   const boardList = boardField?.field?.kind === "singleOption" ? boardField.field.list : undefined;

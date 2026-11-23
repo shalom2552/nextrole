@@ -58,7 +58,6 @@ export const app = {
     mustBeOneOfChoices: (label: string) => `${label} must be one of its choices.`,
     mustBeOneOfColors: (label: string) => `${label} must be one of its ${color.sentence.many}.`,
     minutes: { one: "minute", many: "minutes" },
-    days: { one: "day", many: "days" },
     accentColor: {
       label: `Accent ${color.title.one}`,
       white: "White",

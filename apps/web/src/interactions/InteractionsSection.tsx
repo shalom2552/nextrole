@@ -3,6 +3,7 @@ import {
   type EntityRecord,
   type EntityType,
   type FieldDefinition,
+  followUpField,
   interactionName,
   interactionType,
   type Option,
@@ -63,7 +64,7 @@ const pad = "px-card py-card";
 export function InteractionsSection({ of, record }: { of: EntityType; record: EntityRecord }) {
   const { id } = record;
   const linkKey = linkKeyTo(of);
-  const followUp = of.fields.find((field) => field.kind === "followUp");
+  const followUp = of.fields.find((field) => field.key === followUpField.key);
   const timeline = useTimeline(of, id);
   const mediumOptions = useOptionList(useListDefinition(mediumList));
   const loaded = bothLoaded(timeline, mediumOptions);

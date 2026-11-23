@@ -1,13 +1,12 @@
 import { common } from "./common.js";
-import { article, capitalized, count, list, quote } from "./format.js";
+import { article, capitalized, count, list, plural, quote } from "./format.js";
 import type { InteractionDirection, InteractionKind } from "../fixed-lists.js";
 import { optionLists } from "./option-lists.js";
 import { type Noun, terms } from "./terms.js";
 
 const { application, stage, record, link, role, mention, field, contact, organization } = terms;
 
-const followUpCount = (n: number) =>
-  n === 1 ? capitalized(terms.followUp.sentence) : count(n, { one: terms.followUp.sentence, many: `${terms.followUp.sentence}s` });
+const followUpCount = (n: number) => (n === 1 ? capitalized(terms.followUp.sentence.one) : count(n, terms.followUp.sentence));
 
 export const records = {
   fields: {
@@ -21,7 +20,7 @@ export const records = {
     amountPlaceholder: "Amount",
     clear: (label: string) => `Clear ${label}`,
     salaryPeriod: (label: string) => `${label} Period`,
-    withNote: (when: string, note: string) => `${when} · ${note}`,
+    withNote: (when: string, note: string) => `${when}${common.separator}${note}`,
     timePlaceholder: "Add a time",
     openLink: (label: string) => `Open ${label}`,
     emailLink: (address: string) => `Send Email to ${address}`,
@@ -101,7 +100,7 @@ export const records = {
     cleared: (n: number) => `${followUpCount(n)} cleared`,
     kept: (n: number) => `${followUpCount(n)} kept`,
     keep: "Keep",
-    keepError: `Couldn’t keep the ${terms.followUp.sentence}.`,
+    keepError: (n: number) => `Couldn’t keep the ${plural(n, terms.followUp.sentence)}.`,
   },
   applied: {
     none: `Not ${terms.applied.title} Yet`,

@@ -13,7 +13,7 @@ export const contactType = defineEntityType({
     { key: "kind", label: terms.kind.title.one, kind: "singleOption", list: "contact-kinds" },
     { key: "email", label: records.fields.email, kind: "email" },
     { key: "phone", label: records.fields.phone, kind: "phone" },
-    waitingField,
+    { ...waitingField, holds: ["followUpDue", "waitingOnMe", "quiet", "waitingOnThem"] },
     lastContactField,
     followUpField,
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },

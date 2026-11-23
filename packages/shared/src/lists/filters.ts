@@ -73,6 +73,14 @@ const isoDay = (year: number, month: number, day: number) => `${pad(year, 4)}-${
 
 export const dayOf = (date: Date) => isoDay(date.getFullYear(), date.getMonth(), date.getDate());
 
+export function localInstant(day: string, hours = 0, minutes = 0, seconds = 0, ms = 0): Date {
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  const at = new Date(0);
+  at.setFullYear(year, month - 1, date);
+  at.setHours(hours, minutes, seconds, ms);
+  return at;
+}
+
 export function resolveFilterDay(day: FilterDay, today: string): string {
   if (typeof day === "string") return day;
   const [year, month, date] = today.split("-").map(Number) as [number, number, number];

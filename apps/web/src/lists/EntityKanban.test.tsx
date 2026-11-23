@@ -9,6 +9,7 @@ import {
   optionLists,
   organizationType,
   type SavedView,
+  waitingStates,
 } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
@@ -115,11 +116,8 @@ const column = (name: string) =>
     .getAllByRole("list")
     .find((list) => document.getElementById(list.getAttribute("aria-labelledby")?.split(" ")[0] ?? "")?.textContent === name) as HTMLElement;
 
-const withoutState = (card: HTMLElement) => {
-  const copied = card.cloneNode(true) as HTMLElement;
-  for (const mark of copied.querySelectorAll("[data-slot=value-mark]")) mark.remove();
-  return copied.textContent;
-};
+const stateNames = waitingStates.values.map(({ label }) => label);
+const withoutState = (card: HTMLElement) => stateNames.reduce((text, name) => text.replace(name, ""), card.textContent ?? "");
 const cardsIn = (name: string) => within(column(name)).queryAllByRole("link").map(withoutState);
 
 const newIn = (column: string) => copy.lists.kanban.newIn(copy.terms.application, column);
@@ -159,7 +157,7 @@ test("a card shows its record's name, second line and Waiting state, not the val
   expect(within(card).getByText("Acme")).toBeDefined();
   expect(within(card).getByText("Backend Engineer")).toBeDefined();
   expect(within(card).queryByText("Applied")).toBeNull();
-  expect(card.querySelector("[data-slot=value-mark]")).not.toBeNull();
+  expect(stateNames.filter((name) => within(card).queryByText(name))).toHaveLength(1);
   expect(card.getAttribute("href")).toBe(recordPath(applicationType, backend.id));
 });
 

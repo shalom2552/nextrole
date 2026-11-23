@@ -67,7 +67,7 @@ export function recordIdentity(type: EntityType, record: Pick<EntityRecord, "val
   const subtitle = field && !isEmptyValue(value) ? { field, value } : null;
   const ownText = subtitle && subtitle.field.kind !== "singleOption" && subtitle.field.kind !== "multiOption" && typeof subtitle.value === "string" ? subtitle.value : "";
   const tail = type.subtitleField === undefined ? "" : record.subtitleText !== undefined ? (record.subtitleText ?? "") : ownText;
-  return { title, subtitle, oneLine: tail ? `${title} · ${tail}` : title };
+  return { title, subtitle, oneLine: tail ? `${title}${copy.common.separator}${tail}` : title };
 }
 
 export function relatedRecord(type: EntityType, record: Pick<EntityRecord, "id" | "values" | "related"> & KnownNames): RelatedRecord {

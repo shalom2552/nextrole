@@ -43,7 +43,7 @@ test("a Contact starts with no Follow-Up, takes a day alone, then a time and a n
   const set = await request("PATCH", `/api/entities/contacts/${lena.id}`, { followUp: day });
   expect(set.statusCode, set.body).toBe(200);
   expect(set.json().data.values.followUp).toEqual(day);
-  expect(set.json().change.label).toBe(copy.changes.changed(copy.terms.followUp.title, "Lena"));
+  expect(set.json().change.label).toBe(copy.changes.changed(copy.terms.followUp.title.one, "Lena"));
 
   const timed = { at: "2026-11-26T15:30:00+01:00", timed: true, note: " Ask about the take-home " };
   expect((await request("PATCH", `/api/entities/contacts/${lena.id}`, { followUp: timed })).statusCode).toBe(200);
@@ -70,7 +70,7 @@ test("a note with no date is refused at the field and nothing is written", async
   const response = await request("PATCH", `/api/entities/contacts/${lena.id}`, { followUp: { at: null, timed: false, note: "Ask" } });
 
   expect(response.statusCode).toBe(400);
-  expect(response.json().errors).toEqual({ followUp: copy.fields.followUp.noteNeedsDate(copy.terms.followUp.title) });
+  expect(response.json().errors).toEqual({ followUp: copy.fields.followUp.noteNeedsDate(copy.terms.followUp.title.one) });
   expect(await read(lena.id)).toEqual(day);
 });
 

@@ -1,9 +1,9 @@
-import { type FixedValue, fixedListOf, type ListField } from "@nextrole/shared";
+import { type FixedValue, fixedValuesOf, type ListField } from "@nextrole/shared";
 import { CommandItem } from "@/components/ui/command";
 import { PickerCheckBox, PickerCommand, PickerItemName, PickerList, pickerItem } from "../../components/picker/PickerMenu";
 import { dropFilter, type FilterEditorProps, type FilterUi, filterFor, putFilter } from "./filter-change";
 
-const valuesOf = (field: ListField): readonly FixedValue[] => (field.field?.kind === "fixedOption" ? fixedListOf(field.field.fixedList).values : []);
+const valuesOf = (field: ListField): readonly FixedValue[] => (field.field?.kind === "fixedOption" ? fixedValuesOf(field.field) : []);
 
 function FixedFilter({ field, filter, touch, onChange }: FilterEditorProps<"fixed">) {
   const chosen = filter?.values ?? [];

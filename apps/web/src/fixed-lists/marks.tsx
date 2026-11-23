@@ -1,6 +1,7 @@
-import { copy, type EntityValues, type FixedListSlug, followUpAt, followUpField, type WaitingState } from "@nextrole/shared";
+import { copy, type EntityValues, type FixedListSlug, followUpAt, followUpField, localInstant, type WaitingState, waitingStates } from "@nextrole/shared";
 import { cn } from "@/lib/utils";
 import { calendarDaysSince, formatDays } from "../entities/fields/day";
+import { DotName } from "../option-lists/OptionBadge";
 
 type Tone = "attention" | "notice" | "pending" | "idle" | "done";
 
@@ -12,7 +13,7 @@ interface Age {
 interface FixedListMarks {
   tones: Readonly<Record<string, Tone>>;
   minWidth: number;
-  age?: (value: string, values: EntityValues, now: Date) => Age | null;
+  age?: (value: string, values: EntityValues, today: string) => Age | null;
 }
 
 const waitingTones: Record<WaitingState, Tone> = {
@@ -26,14 +27,14 @@ const waitingTones: Record<WaitingState, Tone> = {
 
 const overdue = copy.optionLists.fixed.waitingStates.followUpOverdue;
 
-function followUpOverdue(value: string, values: EntityValues, now: Date): Age | null {
+function followUpOverdue(value: string, values: EntityValues, today: string): Age | null {
   const at = value === "followUpDue" ? followUpAt(values[followUpField.key]) : null;
-  const days = at === null ? 0 : calendarDaysSince(at, now);
+  const days = at === null ? 0 : calendarDaysSince(at, localInstant(today));
   return days > 0 ? { shown: overdue(formatDays(days, "narrow")), spoken: overdue(formatDays(days, "long")) } : null;
 }
 
 export const fixedListMarks: Partial<Record<FixedListSlug, FixedListMarks>> = {
-  "waiting-states": { tones: waitingTones, minWidth: 220, age: followUpOverdue },
+  [waitingStates.slug]: { tones: waitingTones, minWidth: 220, age: followUpOverdue },
 };
 
 const dotTones: Record<Tone, string> = {
@@ -54,18 +55,20 @@ const textTones: Record<Tone, string> = {
 
 export function FixedValueMark({ label, tone, age }: { label: string; tone: Tone; age?: Age | null }) {
   return (
-    <span data-slot="value-mark" data-tone={tone} className={cn("inline-flex min-w-0 max-w-full items-center gap-option-dot-gap align-top", textTones[tone])}>
-      <span aria-hidden className={cn("inline-block size-option-dot shrink-0 rounded-chip", dotTones[tone])} />
-      <span className="truncate" title={age?.shown ?? label}>
-        {age ? (
-          <>
-            <span aria-hidden>{age.shown}</span>
-            <span className="sr-only">{age.spoken}</span>
-          </>
-        ) : (
-          label
-        )}
-      </span>
-    </span>
+    <DotName
+      slot="value-mark"
+      dot={<span aria-hidden className={cn("inline-block size-option-dot shrink-0 rounded-chip", dotTones[tone])} />}
+      title={age?.shown ?? label}
+      className={textTones[tone]}
+    >
+      {age ? (
+        <>
+          <span aria-hidden>{age.shown}</span>
+          <span className="sr-only">{age.spoken}</span>
+        </>
+      ) : (
+        label
+      )}
+    </DotName>
   );
 }

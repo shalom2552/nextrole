@@ -94,6 +94,10 @@ test("moving an entry to another day keeps its local time of day, across a dayli
   expect(movedToDay("2026-11-05T15:30:00.000Z", "2026-10-20", now)).toBe("2026-10-20T14:30:00.000Z");
 });
 
+test("moving an entry to a day in the years 0 to 99 keeps that year", () => {
+  expect(new Date(movedToDay("2026-11-05T15:30:00.000Z", "0099-03-04", now)).getFullYear()).toBe(99);
+});
+
 test("moving an entry to today, at a time of day not reached yet, puts it at now", () => {
   vi.stubEnv("TZ", "America/New_York");
   expect(movedToDay("2026-11-05T15:30:00.000Z", "2026-11-18", now)).toBe(now.toISOString());

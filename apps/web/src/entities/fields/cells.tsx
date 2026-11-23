@@ -1,4 +1,4 @@
-import { copy, type DeclaredFieldKind, type EntityValues, type FieldOfKind, fixedListOf, fixedValueOf, followUpAt, isRecord, type Option, type OptionListDefinition, type OptionListRef, parseSalary, type RelatedRecord, salaryText } from "@nextrole/shared";
+import { copy, type DeclaredFieldKind, type EntityValues, type FieldOfKind, fixedListOf, fixedValueOf, type Option, type OptionListDefinition, type OptionListRef, parseSalary, readFollowUp, type RelatedRecord, salaryText } from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,6 +19,7 @@ interface FieldCellProps<K extends DeclaredFieldKind> {
   plain?: boolean;
   related?: Record<string, RelatedRecord>;
   values?: EntityValues;
+  today?: string;
 }
 
 export type FieldCell<K extends DeclaredFieldKind> = (props: FieldCellProps<K>) => ReactNode;
@@ -52,10 +53,10 @@ export function DateCell({ field, value }: FieldCellProps<"date">) {
 }
 
 export function followUpText(value: unknown): string | null {
-  const at = followUpAt(value);
-  if (at === null || !isRecord(value)) return null;
-  const when = value.timed === true ? formatInstant(at) : formatInstantDay(at);
-  return typeof value.note === "string" && value.note !== "" ? copy.records.fields.withNote(when, value.note) : when;
+  const followUp = readFollowUp(value);
+  if (!followUp) return null;
+  const when = followUp.timed ? formatInstant(followUp.at) : formatInstantDay(followUp.at);
+  return followUp.note ? copy.records.fields.withNote(when, followUp.note) : when;
 }
 
 export function FollowUpCell({ value }: FieldCellProps<"followUp">) {
@@ -63,12 +64,12 @@ export function FollowUpCell({ value }: FieldCellProps<"followUp">) {
   return shown && <span title={shown}>{shown}</span>;
 }
 
-export function FixedOptionCell({ field, value, values }: FieldCellProps<"fixedOption">) {
+export function FixedOptionCell({ field, value, values, today }: FieldCellProps<"fixedOption">) {
   const found = fixedValueOf(fixedListOf(field.fixedList), value);
   const marks = fixedListMarks[field.fixedList];
   const tone = found && marks?.tones[found.value];
   if (!found || !tone) return found?.label ?? null;
-  return <FixedValueMark label={found.label} tone={tone} age={values && marks.age?.(found.value, values, new Date())} />;
+  return <FixedValueMark label={found.label} tone={tone} age={values && today !== undefined ? marks.age?.(found.value, values, today) : null} />;
 }
 
 export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {

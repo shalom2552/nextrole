@@ -3,7 +3,7 @@ import type { EntityRecord } from "../fields/entity-values.js";
 import { followUpAt } from "../fields/follow-up.js";
 import { yearlySalary } from "../fields/salary.js";
 import { isEmptyValue } from "../fields/values.js";
-import { fixedListOf, fixedValueOf } from "../fixed-lists.js";
+import { fixedListOf, fixedValueOf, fixedValuesOf } from "../fixed-lists.js";
 import type { Option } from "../option-lists/definition.js";
 import type { OptionListRef } from "../option-lists/registry.js";
 import { type FilterType, localDay } from "./filters.js";
@@ -77,10 +77,8 @@ const byChecked = (field: FieldOfKind<"checkbox">): ListGrouping => ({
   dropValue: (key) => key === checkedKey,
 });
 
-const fixedValues = (field: FieldOfKind<"fixedOption">) => fixedListOf(field.fixedList).values;
-
 const byFixedValue = (field: FieldOfKind<"fixedOption">): ListGrouping => ({
-  groups: () => fixedValues(field).map((entry) => ({ key: entry.value, label: entry.label })),
+  groups: () => fixedValuesOf(field).map((entry) => ({ key: entry.value, label: entry.label })),
   keysOf: (record) => {
     const value = record.values[field.key];
     return fixedValueOf(fixedListOf(field.fixedList), value) ? [value as string] : [];
@@ -194,7 +192,7 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
   fixedOption: {
     text: (value, field) => fixedValueOf(fixedListOf(field.fixedList), value)?.label ?? "",
     sortKey: (value, field) => {
-      const index = fixedValues(field).findIndex((entry) => entry.value === value);
+      const index = fixedListOf(field.fixedList).values.findIndex((entry) => entry.value === value);
       return index === -1 ? null : index;
     },
     filter: "fixed",

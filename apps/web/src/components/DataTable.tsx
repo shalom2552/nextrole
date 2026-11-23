@@ -40,7 +40,6 @@ export interface DataTableColumn<Row> {
   fact?: boolean;
   sortable?: boolean;
   none?: string;
-  blank?: boolean;
   cell: (row: Row, plain?: boolean) => ReactNode;
 }
 
@@ -427,7 +426,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
       })),
     [columns, primary, rowLink],
   );
-  const blank = useMemo(() => new Set(columns.filter((column) => column.blank).map((column) => column.id)), [columns]);
+  const blank = useMemo(() => new Set(columns.filter((column) => column.none === "").map((column) => column.id)), [columns]);
   const data = useMemo(() => [...new Set(groups.flatMap((group) => group.rows))], [groups]);
   const table = useTable({ features, columns: definitions, data, getRowId: rowId });
   const tableRows = new Map(table.getRowModel().rows.map((row) => [row.id, row]));

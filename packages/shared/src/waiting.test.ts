@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { StageHistoryEntry } from "./stage-history.js";
-import { clearsFollowUp, type ThreadInteraction, type WaitingFacts, waitingState } from "./waiting.js";
+import { clearsFollowUp, hasHappened, type ThreadInteraction, type WaitingFacts, waitingState } from "./waiting.js";
 
 const now = new Date("2026-11-23T12:00:00.000Z");
 const quietDays = 7;
@@ -18,39 +18,35 @@ const entry = (stageId: string, enteredAt: string): StageHistoryEntry => {
   nextId += 1;
   return { id: `0192f0a0-0000-7000-8000-0000000001${String(nextId).padStart(2, "0")}`, stageId, enteredAt };
 };
-const history = (...entries: StageHistoryEntry[]) => ({ entries, stages });
+const history = (...entries: StageHistoryEntry[]) => ({ stageId: entries.at(-1)?.stageId, entries, stages });
 const inWishlist = history(entry(wishlist, "2026-11-01T09:00:00.000Z"));
 const appliedOn = (at: string) => history(entry(wishlist, "2026-11-01T09:00:00.000Z"), entry(applied, at));
 
-const said = (direction: ThreadInteraction["direction"], occurredAt: string, id = "0192f0a0-0000-7000-8000-000000000201"): ThreadInteraction => ({
-  id,
-  occurredAt,
-  direction,
-});
-const sent = (at: string, id?: string) => said("outgoing", at, id);
-const replied = (at: string, id?: string) => said("incoming", at, id);
+const said = (direction: ThreadInteraction["direction"], occurredAt: string): ThreadInteraction => ({ id: "0192f0a0-0000-7000-8000-000000000201", occurredAt, direction });
+const sent = (at: string) => said("outgoing", at);
+const replied = (at: string) => said("incoming", at);
 
-const application = (facts: Partial<WaitingFacts>) => waitingState({ now, quietDays, interactions: [], followUp: null, stageHistory: inWishlist, ...facts });
-const contact = (facts: Partial<Omit<WaitingFacts, "stageHistory">>) => waitingState({ now, quietDays, interactions: [], followUp: null, ...facts });
+const application = (facts: Partial<WaitingFacts>) => waitingState({ now, quietDays, last: null, planned: false, followUp: null, stage: inWishlist, ...facts });
+const contact = (facts: Partial<Omit<WaitingFacts, "stage">>) => waitingState({ now, quietDays, last: null, planned: false, followUp: null, ...facts });
 
 describe("an Application", () => {
   test("in a won or lost Stage is Closed, whatever its Follow-up or Interactions say", () => {
     const due = { at: "2026-11-20T00:00:00.000Z" };
-    expect(application({ stageHistory: history(entry(applied, "2026-11-02T09:00:00.000Z"), entry(rejected, "2026-11-10T09:00:00.000Z")), followUp: due })).toBe("closed");
-    expect(application({ stageHistory: history(entry(accepted, "2026-11-10T09:00:00.000Z")), interactions: [replied("2026-11-22T09:00:00.000Z")] })).toBe("closed");
+    expect(application({ stage: history(entry(applied, "2026-11-02T09:00:00.000Z"), entry(rejected, "2026-11-10T09:00:00.000Z")), followUp: due })).toBe("closed");
+    expect(application({ stage: history(entry(accepted, "2026-11-10T09:00:00.000Z")), last: replied("2026-11-22T09:00:00.000Z") })).toBe("closed");
   });
 
   test("with a Follow-up that has come due is Follow-up Due, even when its last message is old", () => {
     expect(application({ followUp: { at: "2026-11-23T00:00:00.000Z" } })).toBe("followUpDue");
     expect(application({ followUp: { at: now.toISOString() } })).toBe("followUpDue");
-    expect(application({ followUp: { at: "2026-11-01T00:00:00.000Z" }, interactions: [sent("2026-11-01T09:00:00.000Z")] })).toBe("followUpDue");
+    expect(application({ followUp: { at: "2026-11-01T00:00:00.000Z" }, last: sent("2026-11-01T09:00:00.000Z") })).toBe("followUpDue");
   });
 
   test("with a Follow-up still ahead is Waiting on Them, never Quiet and never Not Started", () => {
     const ahead = { at: "2026-11-26T00:00:00.000Z" };
     expect(application({ followUp: ahead })).toBe("waitingOnThem");
-    expect(application({ followUp: ahead, interactions: [replied("2026-11-21T09:00:00.000Z")] })).toBe("waitingOnThem");
-    expect(application({ followUp: ahead, interactions: [sent("2026-11-01T09:00:00.000Z")] })).toBe("waitingOnThem");
+    expect(application({ followUp: ahead, last: replied("2026-11-21T09:00:00.000Z") })).toBe("waitingOnThem");
+    expect(application({ followUp: ahead, last: sent("2026-11-01T09:00:00.000Z") })).toBe("waitingOnThem");
     expect(application({ followUp: { at: "2026-11-23T12:00:00.001Z" } })).toBe("waitingOnThem");
   });
 
@@ -59,73 +55,69 @@ describe("an Application", () => {
   });
 
   test("whose last Interaction is incoming is Waiting on Me, however old", () => {
-    expect(application({ interactions: [replied("2026-11-01T09:00:00.000Z")] })).toBe("waitingOnMe");
-    expect(application({ interactions: [sent("2026-10-20T09:00:00.000Z"), replied("2026-11-22T09:00:00.000Z")] })).toBe("waitingOnMe");
-  });
+    expect(application({ last: replied("2026-11-01T09:00:00.000Z") })).toBe("waitingOnMe");
+      });
 
   test("whose last Interaction is outgoing is Waiting on Them, then Quiet once more than the set days pass", () => {
-    expect(application({ interactions: [sent("2026-11-16T13:00:00.000Z")] })).toBe("waitingOnThem");
-    expect(application({ interactions: [sent("2026-11-16T12:00:00.000Z")] })).toBe("waitingOnThem");
-    expect(application({ interactions: [sent("2026-11-16T11:59:59.999Z")] })).toBe("quiet");
-    expect(application({ interactions: [sent("2026-11-15T11:00:00.000Z")] })).toBe("quiet");
+    expect(application({ last: sent("2026-11-16T13:00:00.000Z") })).toBe("waitingOnThem");
+    expect(application({ last: sent("2026-11-16T12:00:00.000Z") })).toBe("waitingOnThem");
+    expect(application({ last: sent("2026-11-16T11:59:59.999Z") })).toBe("quiet");
+    expect(application({ last: sent("2026-11-15T11:00:00.000Z") })).toBe("quiet");
   });
 
   test("goes Quiet on the days set", () => {
-    const eightDaysAgo = [sent("2026-11-15T12:00:00.000Z")];
-    expect(application({ interactions: eightDaysAgo })).toBe("quiet");
-    expect(application({ interactions: eightDaysAgo, quietDays: 10 })).toBe("waitingOnThem");
-    expect(application({ interactions: [sent("2026-11-21T12:00:00.000Z")], quietDays: 1 })).toBe("quiet");
+    const eightDaysAgo = sent("2026-11-15T12:00:00.000Z");
+    expect(application({ last: eightDaysAgo })).toBe("quiet");
+    expect(application({ last: eightDaysAgo, quietDays: 10 })).toBe("waitingOnThem");
+    expect(application({ last: sent("2026-11-21T12:00:00.000Z"), quietDays: 1 })).toBe("quiet");
   });
 
   test("past the open Stages with nothing logged reads applying as an outgoing touch", () => {
-    expect(application({ stageHistory: appliedOn("2026-11-20T09:00:00.000Z") })).toBe("waitingOnThem");
-    expect(application({ stageHistory: appliedOn("2026-11-10T09:00:00.000Z") })).toBe("quiet");
+    expect(application({ stage: appliedOn("2026-11-20T09:00:00.000Z") })).toBe("waitingOnThem");
+    expect(application({ stage: appliedOn("2026-11-10T09:00:00.000Z") })).toBe("quiet");
   });
 
   test("reads its latest Stage change, not the day it applied", () => {
     const moved = history(entry(applied, "2026-11-10T09:00:00.000Z"), entry(interviewing, "2026-11-20T09:00:00.000Z"));
-    expect(application({ stageHistory: moved })).toBe("waitingOnThem");
-    expect(application({ stageHistory: moved, now: new Date("2026-11-28T09:00:00.001Z") })).toBe("quiet");
+    expect(application({ stage: moved })).toBe("waitingOnThem");
+    expect(application({ stage: moved, now: new Date("2026-11-28T09:00:00.001Z") })).toBe("quiet");
   });
 
   test("weighs its latest Stage change against its last Interaction, the later one deciding", () => {
     const movedOn = (at: string) => history(entry(applied, "2026-11-10T09:00:00.000Z"), entry(interviewing, at));
-    expect(application({ stageHistory: movedOn("2026-11-20T09:00:00.000Z"), interactions: [replied("2026-11-21T09:00:00.000Z")] })).toBe("waitingOnMe");
-    expect(application({ stageHistory: movedOn("2026-11-22T09:00:00.000Z"), interactions: [replied("2026-11-21T09:00:00.000Z")] })).toBe("waitingOnThem");
-    expect(application({ stageHistory: movedOn("2026-11-21T09:00:00.000Z"), interactions: [replied("2026-11-21T09:00:00.000Z")] })).toBe("waitingOnMe");
-    expect(application({ stageHistory: movedOn("2026-11-20T09:00:00.000Z"), interactions: [sent("2026-11-01T09:00:00.000Z")] })).toBe("waitingOnThem");
+    expect(application({ stage: movedOn("2026-11-20T09:00:00.000Z"), last: replied("2026-11-21T09:00:00.000Z") })).toBe("waitingOnMe");
+    expect(application({ stage: movedOn("2026-11-22T09:00:00.000Z"), last: replied("2026-11-21T09:00:00.000Z") })).toBe("waitingOnThem");
+    expect(application({ stage: movedOn("2026-11-21T09:00:00.000Z"), last: replied("2026-11-21T09:00:00.000Z") })).toBe("waitingOnMe");
+    expect(application({ stage: movedOn("2026-11-20T09:00:00.000Z"), last: sent("2026-11-01T09:00:00.000Z") })).toBe("waitingOnThem");
   });
 
   test("moved back to an open Stage stops counting Stage changes", () => {
     const back = history(entry(wishlist, "2026-10-01T09:00:00.000Z"), entry(applied, "2026-11-20T09:00:00.000Z"), entry(wishlist, "2026-11-22T09:00:00.000Z"));
-    expect(application({ stageHistory: back })).toBe("notStarted");
-    expect(application({ stageHistory: back, interactions: [sent("2026-11-01T09:00:00.000Z")] })).toBe("quiet");
+    expect(application({ stage: back })).toBe("notStarted");
+    expect(application({ stage: back, last: sent("2026-11-01T09:00:00.000Z") })).toBe("quiet");
   });
 
-  test("reads its Stage from the newest history entry, in any order", () => {
-    const shuffled = history(entry(rejected, "2026-11-20T09:00:00.000Z"), entry(wishlist, "2026-11-01T09:00:00.000Z"), entry(applied, "2026-11-05T09:00:00.000Z"));
-    expect(application({ stageHistory: shuffled })).toBe("closed");
+  test("reads Closed from its own Stage, and when it moved from the newest history entry, in any order", () => {
+    const entries = [entry(interviewing, "2026-11-20T09:00:00.000Z"), entry(wishlist, "2026-11-01T09:00:00.000Z"), entry(applied, "2026-11-05T09:00:00.000Z")];
+    expect(application({ stage: { stageId: interviewing, entries, stages } })).toBe("waitingOnThem");
+    expect(application({ stage: { stageId: rejected, entries, stages } })).toBe("closed");
   });
 
   test("reads the Stage category, never the Stage's name", () => {
     const renamed = [{ id: rejected, extras: { category: "active" } }, ...stages.filter((one) => one.id !== rejected)];
-    expect(application({ stageHistory: { entries: [entry(rejected, "2026-11-20T09:00:00.000Z")], stages: renamed } })).toBe("waitingOnThem");
+    expect(application({ stage: { stageId: rejected, entries: [entry(rejected, "2026-11-20T09:00:00.000Z")], stages: renamed } })).toBe("waitingOnThem");
   });
 
-  test("leaves out a planned Interaction until its time passes", () => {
-    const call = [sent("2026-11-25T15:00:00.000Z")];
-    expect(application({ interactions: call })).toBe("notStarted");
-    expect(application({ interactions: call, now: new Date("2026-11-25T15:00:00.000Z") })).toBe("waitingOnThem");
-    expect(application({ interactions: [replied("2026-11-20T09:00:00.000Z"), ...call] })).toBe("waitingOnMe");
+  test("with a planned Interaction never reads Quiet, and reads Waiting on Them where it would", () => {
+    expect(application({ last: sent("2026-11-01T09:00:00.000Z"), planned: true })).toBe("waitingOnThem");
+    expect(application({ stage: appliedOn("2026-11-10T09:00:00.000Z"), planned: true })).toBe("waitingOnThem");
   });
 
-  test("breaks a tie between Interactions at the same moment by the newest id, in any order", () => {
-    const at = "2026-11-22T09:00:00.000Z";
-    const older = "0192f0a0-0000-7000-8000-000000000301";
-    const newer = "0192f0a0-0000-7000-8000-000000000302";
-    expect(application({ interactions: [sent(at, older), replied(at, newer)] })).toBe("waitingOnMe");
-    expect(application({ interactions: [replied(at, newer), sent(at, older)] })).toBe("waitingOnMe");
-    expect(application({ interactions: [replied(at, older), sent(at, newer)] })).toBe("waitingOnThem");
+  test("with a planned Interaction keeps Not Started, Waiting on Me, a Follow-Up and Closed as they are", () => {
+    expect(application({ planned: true })).toBe("notStarted");
+    expect(application({ last: replied("2026-11-01T09:00:00.000Z"), planned: true })).toBe("waitingOnMe");
+    expect(application({ followUp: { at: "2026-11-20T00:00:00.000Z" }, planned: true })).toBe("followUpDue");
+    expect(application({ stage: history(entry(rejected, "2026-11-10T09:00:00.000Z")), planned: true })).toBe("closed");
   });
 });
 
@@ -134,9 +126,13 @@ describe("a Contact", () => {
     expect(contact({})).toBeNull();
   });
 
-  test("with only planned Interactions has no state until one takes place", () => {
-    expect(contact({ interactions: [sent("2026-11-25T15:00:00.000Z")] })).toBeNull();
-    expect(contact({ interactions: [sent("2026-11-25T15:00:00.000Z")], now: new Date("2026-11-25T16:00:00.000Z") })).toBe("waitingOnThem");
+  test("with only planned Interactions is Waiting on Them", () => {
+    expect(contact({ planned: true })).toBe("waitingOnThem");
+  });
+
+  test("with a planned Interaction never reads Quiet, and keeps Waiting on Me", () => {
+    expect(contact({ last: sent("2026-11-01T09:00:00.000Z"), planned: true })).toBe("waitingOnThem");
+    expect(contact({ last: replied("2026-11-01T09:00:00.000Z"), planned: true })).toBe("waitingOnMe");
   });
 
   test("with a Follow-up and nothing logged follows the Follow-up", () => {
@@ -145,9 +141,17 @@ describe("a Contact", () => {
   });
 
   test("reads every Interaction given, with no Stage and never Closed or Not Started", () => {
-    expect(contact({ interactions: [replied("2026-11-21T09:00:00.000Z")] })).toBe("waitingOnMe");
-    expect(contact({ interactions: [sent("2026-11-20T09:00:00.000Z")] })).toBe("waitingOnThem");
-    expect(contact({ interactions: [sent("2026-11-01T09:00:00.000Z")] })).toBe("quiet");
+    expect(contact({ last: replied("2026-11-21T09:00:00.000Z") })).toBe("waitingOnMe");
+    expect(contact({ last: sent("2026-11-20T09:00:00.000Z") })).toBe("waitingOnThem");
+    expect(contact({ last: sent("2026-11-01T09:00:00.000Z") })).toBe("quiet");
+  });
+});
+
+describe("an Interaction has happened", () => {
+  test("once its time has passed, or when it is at most a minute ahead, for a clock that runs fast", () => {
+    expect(hasHappened("2026-11-23T11:00:00.000Z", now)).toBe(true);
+    expect(hasHappened("2026-11-23T12:01:00.000Z", now)).toBe(true);
+    expect(hasHappened("2026-11-23T12:01:00.001Z", now)).toBe(false);
   });
 });
 
@@ -155,7 +159,8 @@ describe("a log clears a Follow-Up", () => {
   test("when it is not planned and nothing else in the thread is logged after it", () => {
     expect(clearsFollowUp("2026-11-23T12:00:00.000Z", now, null)).toBe(true);
     expect(clearsFollowUp("2026-11-20T09:00:00.000Z", now, "2026-11-20T09:00:00.000Z")).toBe(true);
-    expect(clearsFollowUp("2026-11-23T12:00:00.001Z", now, null)).toBe(false);
+    expect(clearsFollowUp("2026-11-23T12:00:30.000Z", now, null)).toBe(true);
+    expect(clearsFollowUp("2026-11-23T12:01:00.001Z", now, null)).toBe(false);
     expect(clearsFollowUp("2026-11-18T09:00:00.000Z", now, "2026-11-20T09:00:00.000Z")).toBe(false);
   });
 });

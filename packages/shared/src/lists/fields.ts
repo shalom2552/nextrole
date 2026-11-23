@@ -47,7 +47,9 @@ const instantOf = (value: unknown) => (typeof value === "string" && Date.parse(v
 
 const lastActivity = (record: EntityRecord) => Math.max(instantOf(record.updatedAt), instantOf(record.values[lastContactField.key]));
 
-const latestInstant = 2 ** 43;
+const pastEveryInstant = 2 ** 43;
+
+const byRankThenNewest = (rank: number, at: number) => rank * pastEveryInstant - at;
 
 const waitingRank = (value: unknown) => {
   const index = waitingStates.values.findIndex((entry) => entry.value === value);
@@ -60,7 +62,7 @@ const relevance = (waiting: string): ListField => ({
   field: null,
   title: false,
   text: null,
-  sortKey: (record) => waitingRank(record.values[waiting]) * latestInstant - lastActivity(record),
+  sortKey: (record) => byRankThenNewest(waitingRank(record.values[waiting]), lastActivity(record)),
   filter: null,
   filterValue: () => null,
   options: null,

@@ -66,7 +66,7 @@ export const settingDefinitions = defineSettings({
     kind: "integer",
     label: copy.app.settings.quietDays.label,
     description: copy.app.settings.quietDays.description,
-    unit: copy.app.settings.days,
+    unit: copy.common.days,
     min: 1,
     max: 60,
     default: 7,

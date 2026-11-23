@@ -1,4 +1,4 @@
-import { type EntityRecord, followUpAt, followUpField } from "@nextrole/shared";
+import { clockSkewMs, type EntityRecord, followUpAt, followUpField } from "@nextrole/shared";
 import { useEffect, useMemo, useRef } from "react";
 
 const longestTimer = 2_147_483_647;
@@ -21,7 +21,11 @@ export function useRefetchWhenDue(records: readonly EntityRecord[] | undefined, 
   const next = useMemo(() => (records ? nextDue(records) : null), [records]);
   useEffect(() => {
     if (next === null) return;
-    const timer = setTimeout(() => latest.current(), Math.min(next - Date.now() + settle, longestTimer));
-    return () => clearTimeout(timer);
+    const wait = next - Date.now();
+    const waits = wait + settle > longestTimer ? [longestTimer] : [wait + settle, Math.min(wait + clockSkewMs, longestTimer)];
+    const timers = waits.map((ms) => setTimeout(() => latest.current(), ms));
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+    };
   }, [next]);
 }

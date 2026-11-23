@@ -1,8 +1,8 @@
 import type { FollowUp } from "./fields/follow-up.js";
-import type { InteractionDirection, StageCategory, WaitingState } from "./fixed-lists.js";
-import { isOpenStage } from "./option-lists/registry.js";
+import type { InteractionDirection, WaitingState } from "./fixed-lists.js";
+import { isClosedStage, isOpenStage } from "./option-lists/registry.js";
 import type { EntitySlug } from "./registry.js";
-import { currentEntry, type StageHistoryEntry, type StageOption } from "./stage-history.js";
+import { clockSkewMs, currentEntry, type StageHistoryEntry, type StageOption } from "./stage-history.js";
 
 export interface ThreadInteraction {
   id: string;
@@ -10,42 +10,45 @@ export interface ThreadInteraction {
   direction: InteractionDirection;
 }
 
-export interface WaitingFacts {
-  now: Date;
-  quietDays: number;
-  interactions: readonly ThreadInteraction[];
-  followUp: { at: string } | null;
-  stageHistory?: { entries: readonly StageHistoryEntry[]; stages: readonly StageOption[] };
+export interface ThreadFacts {
+  last: ThreadInteraction | null;
+  planned: boolean;
 }
 
-interface Touch {
-  at: number;
-  direction: InteractionDirection;
+export interface StageFacts {
+  stageId: unknown;
+  entries: readonly StageHistoryEntry[];
+  stages: readonly StageOption[];
+}
+
+export interface WaitingFacts extends ThreadFacts {
+  now: Date;
+  quietDays: number;
+  followUp: { at: string } | null;
+  stage?: StageFacts;
 }
 
 const dayMs = 86_400_000;
 
-const closedCategories: ReadonlySet<unknown> = new Set<StageCategory>(["won", "lost"]);
+export const happenedBy = (now: Date) => new Date(now.getTime() + clockSkewMs);
 
-const newestFirst = (a: ThreadInteraction, b: ThreadInteraction) =>
-  Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+export const hasHappened = (at: string, now: Date) => Date.parse(at) <= happenedBy(now).getTime();
 
-function lastInteraction(interactions: readonly ThreadInteraction[], now: Date): Touch | null {
-  const last = interactions.filter((interaction) => Date.parse(interaction.occurredAt) <= now.getTime()).toSorted(newestFirst)[0];
-  return last ? { at: Date.parse(last.occurredAt), direction: last.direction } : null;
+function lastTouch({ last, stage }: Pick<WaitingFacts, "last" | "stage">, option: StageOption | undefined) {
+  const logged = last && { at: Date.parse(last.occurredAt), direction: last.direction };
+  const movedAt = stage && !(option && isOpenStage(option)) ? currentEntry(stage.entries)?.enteredAt : undefined;
+  const moved = movedAt === undefined ? null : Date.parse(movedAt);
+  return moved !== null && (logged === null || moved > logged.at) ? { at: moved, direction: "outgoing" } : logged;
 }
 
-export function waitingState({ now, quietDays, interactions, followUp, stageHistory }: WaitingFacts): WaitingState | null {
-  const current = stageHistory && currentEntry(stageHistory.entries);
-  const stage = current && stageHistory.stages.find((option) => option.id === current.stageId);
-  if (stage && closedCategories.has(stage.extras.category)) return "closed";
+export function waitingState({ now, quietDays, last, planned, followUp, stage }: WaitingFacts): WaitingState | null {
+  const option = stage?.stages.find((candidate) => candidate.id === stage.stageId);
+  if (option && isClosedStage(option)) return "closed";
   if (followUp) return Date.parse(followUp.at) <= now.getTime() ? "followUpDue" : "waitingOnThem";
-  const logged = lastInteraction(interactions, now);
-  const moved = current && !(stage && isOpenStage(stage)) ? Date.parse(current.enteredAt) : null;
-  const last = moved !== null && (logged === null || moved > logged.at) ? { at: moved, direction: "outgoing" } : logged;
-  if (!last) return stageHistory ? "notStarted" : null;
-  if (last.direction === "incoming") return "waitingOnMe";
-  return now.getTime() - last.at > quietDays * dayMs ? "quiet" : "waitingOnThem";
+  const touch = lastTouch({ last, stage }, option);
+  if (!touch) return stage ? "notStarted" : planned ? "waitingOnThem" : null;
+  if (touch.direction === "incoming") return "waitingOnMe";
+  return !planned && now.getTime() - touch.at > quietDays * dayMs ? "quiet" : "waitingOnThem";
 }
 
 export interface ClearedFollowUp {
@@ -55,6 +58,5 @@ export interface ClearedFollowUp {
 }
 
 export function clearsFollowUp(occurredAt: string, now: Date, latest: string | null): boolean {
-  const at = Date.parse(occurredAt);
-  return at <= now.getTime() && (latest === null || at >= Date.parse(latest));
+  return hasHappened(occurredAt, now) && (latest === null || Date.parse(occurredAt) >= Date.parse(latest));
 }

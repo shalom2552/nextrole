@@ -213,13 +213,13 @@ export function createEntityStore(
     const at = now();
     const ids = records.map((record) => record.id);
     const loaded = new Map<SharedRead<unknown>, Promise<unknown>>();
-    let read: Promise<Settings> | undefined;
+    let settingsRead: Promise<Settings> | undefined;
     const context: ComputedRead = {
       records,
       now: at,
       settings: () => {
-        read ??= settings(db);
-        return read;
+        settingsRead ??= settings(db);
+        return settingsRead;
       },
       shared<T>(load: SharedRead<T>) {
         const found = loaded.get(load) ?? load(db, ids, at);
@@ -227,8 +227,8 @@ export function createEntityStore(
         return found as Promise<T>;
       },
     };
-    for (const { field, read: readField } of readers) {
-      const found = await readField(context);
+    for (const { field, read } of readers) {
+      const found = await read(context);
       for (const record of records) record.values[field.key] = kindPart(field).read(field, { [field.key]: found.get(record.id) });
     }
   }

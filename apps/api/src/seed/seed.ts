@@ -426,7 +426,7 @@ async function main() {
     ["call", 2, 1, 0],
     ["meeting", 5, 0],
     ["message", 9, 6],
-    ["meeting", 16, 16, 8],
+    ["meeting", 16, 8, 8],
   ];
   for (const [kind, days, contact, application] of planned) {
     const medium = kind === "meeting" ? pick(mediums, mediumNames.inPerson) : kind === "call" ? pick(mediums, mediumNames.phone) : undefined;
@@ -444,12 +444,12 @@ async function main() {
   const contactNamed = (name: string) => contactIds[contacts.findIndex(([contact]) => contact === name)] as string;
   const applicationNamed = (organization: string, role: string) =>
     applicationIds[applications.findIndex(([org, appRole]) => organizations[org]?.[0] === organization && appRole === role)] as string;
-  const threads: [state: WaitingState, direction: InteractionDirection, kind: string, daysAgo: number, contact: string, application?: [organization: string, role: string]][] = [
-    ["waitingOnMe", "incoming", "message", 1, "Jonas Keller", ["Nimbus Cloud Works", "Data Engineering"]],
-    ["quiet", "outgoing", "message", 10, "Priya Nair"],
-    ["waitingOnThem", "outgoing", "call", 2, "Rachel Gold"],
+  const threads: [direction: InteractionDirection, kind: string, daysAgo: number, contact: string, application?: [organization: string, role: string]][] = [
+    ["incoming", "message", 1, "Jonas Keller", ["Nimbus Cloud Works", "Data Engineering"]],
+    ["outgoing", "message", 10, "Priya Nair"],
+    ["outgoing", "call", 2, "Rachel Gold"],
   ];
-  for (const [, direction, kind, daysAgo, contact, application] of threads) {
+  for (const [direction, kind, daysAgo, contact, application] of threads) {
     await call("POST", "/api/entities/interactions", {
       kind,
       direction,
@@ -461,13 +461,13 @@ async function main() {
   }
 
   const dayStart = (days: number) => `${daysFromNow(days)}T00:00:00.000Z`;
-  const followUps: [state: WaitingState, type: "applications" | "contacts", id: string, followUp: FollowUp][] = [
-    ["followUpDue", "applications", applicationNamed("Northpeak Software", "Platform Engineering"), { at: dayStart(0), timed: false, note: null }],
-    ["followUpDue", "applications", applicationNamed("Cobalt Robotics", "Embedded Development"), { at: dayStart(-3), timed: false, note: null }],
-    ["waitingOnThem", "applications", applicationNamed("Meridian Health Tech", "Platform Engineering"), { at: stamp(4, 10), timed: true, note: "Ask how the team match went." }],
-    ["followUpDue", "contacts", contactNamed("Maya Collins"), { at: stamp(-1, 15), timed: true, note: "Send her the updated resume." }],
+  const followUps: [type: "applications" | "contacts", id: string, followUp: FollowUp][] = [
+    ["applications", applicationNamed("Northpeak Software", "Platform Engineering"), { at: dayStart(0), timed: false, note: null }],
+    ["applications", applicationNamed("Cobalt Robotics", "Embedded Development"), { at: dayStart(-3), timed: false, note: null }],
+    ["applications", applicationNamed("Meridian Health Tech", "Platform Engineering"), { at: stamp(4, 10), timed: true, note: "Ask how the team match went." }],
+    ["contacts", contactNamed("Maya Collins"), { at: stamp(-1, 15), timed: true, note: "Send her the updated resume." }],
   ];
-  for (const [, type, id, followUp] of followUps) await call("PATCH", `/api/entities/${type}/${id}`, { followUp });
+  for (const [type, id, followUp] of followUps) await call("PATCH", `/api/entities/${type}/${id}`, { followUp });
 
   const needsMe = { field: waitingField.key, type: "fixed", values: ["followUpDue", "waitingOnMe"] satisfies WaitingState[] };
 

@@ -45,7 +45,10 @@ import {
   type ClearedFollowUp,
   clearsFollowUp,
   followUpAt,
+  followUpField,
+  hasHappened,
   settingDefinitions,
+  type ThreadFacts,
   type ThreadInteraction,
   waitingField,
   waitingState,
@@ -63,11 +66,12 @@ interface FakeEntitiesApi {
   writes: { method: string; url: string; body: unknown }[];
   stageHistory: Record<string, StageHistoryEntry[]>;
   lists: Record<string, Option[]>;
+  settings: Record<string, unknown>;
 }
 
 type Records = Record<string, EntityRecord[]>;
 
-type RecordsAndLists = Pick<FakeEntitiesApi, "records" | "lists" | "stageHistory">;
+type RecordsAndLists = Pick<FakeEntitiesApi, "records" | "lists" | "stageHistory" | "settings">;
 
 function subtitleIn({ lists }: RecordsAndLists, type: EntityType, record: EntityRecord | undefined): string | null {
   const subtitle = record && recordIdentity(type, record).subtitle;
@@ -101,36 +105,39 @@ function relatedIn(world: RecordsAndLists, values: EntityValues): Record<string,
   return related;
 }
 
-function threadOf(world: RecordsAndLists, slug: string, id: string, leaveOut?: string): ThreadInteraction[] {
-  return (world.records.interactions ?? []).flatMap(({ id: interactionId, values }) => {
+function threadOf(world: RecordsAndLists, slug: string, id: string, leaveOut?: string): ThreadFacts {
+  const now = new Date();
+  const thread = (world.records.interactions ?? []).flatMap(({ id: interactionId, values }): ThreadInteraction[] => {
     const linked = interactionId !== leaveOut && Array.isArray(values[slug]) && (values[slug] as unknown[]).includes(id);
     return linked ? [{ id: interactionId, occurredAt: String(values.occurredAt), direction: values.direction === "incoming" ? "incoming" : "outgoing" }] : [];
   });
+  const newestFirst = (a: ThreadInteraction, b: ThreadInteraction) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || (a.id < b.id ? 1 : -1);
+  const happened = thread.filter((interaction) => hasHappened(interaction.occurredAt, now));
+  return { last: happened.toSorted(newestFirst)[0] ?? null, planned: happened.length < thread.length };
 }
 
-function lastContactIn(world: RecordsAndLists, slug: string, id: string, leaveOut?: string): string | null {
-  const now = Date.now();
-  const times = threadOf(world, slug, id, leaveOut).flatMap(({ occurredAt }) => (Date.parse(occurredAt) <= now ? [occurredAt] : []));
-  return times.sort().at(-1) ?? null;
-}
+const lastContactIn = (world: RecordsAndLists, slug: string, id: string, leaveOut?: string) => threadOf(world, slug, id, leaveOut).last?.occurredAt ?? null;
 
 const readers: Record<string, (world: RecordsAndLists, slug: string, record: EntityRecord) => string | null> = {
   lastContact: (world, slug, record) => lastContactIn(world, slug, record.id),
   [applicationAppliedField.key]: (world, _slug, record) => appliedAt(historyOf(world, record), world.lists[applicationStageField.list] ?? []),
   [waitingField.key]: (world, slug, record) => {
-    const at = followUpAt(record.values.followUp);
+    const at = followUpAt(record.values[followUpField.key]);
+    const quietDays = world.settings.quietDays;
     return waitingState({
       now: new Date(),
-      quietDays: settingDefinitions.quietDays.default,
-      interactions: threadOf(world, slug, record.id),
+      quietDays: typeof quietDays === "number" ? quietDays : settingDefinitions.quietDays.default,
+      ...threadOf(world, slug, record.id),
       followUp: at ? { at } : null,
-      ...(slug === applicationType.slug && { stageHistory: { entries: historyOf(world, record), stages: world.lists[applicationStageField.list] ?? [] } }),
+      ...(slug === applicationType.slug && {
+        stage: { stageId: record.values[applicationStageField.key], entries: historyOf(world, record), stages: world.lists[applicationStageField.list] ?? [] },
+      }),
     });
   },
 };
 
 const followUpThreads = interactionType.fields.filter(
-  (field) => field.kind === "relation" && field.several && entityTypeOf(field.target)?.fields.some((target) => target.kind === "followUp"),
+  (field) => field.kind === "relation" && field.several && entityTypeOf(field.target)?.fields.some((target) => target.key === followUpField.key),
 );
 
 function clearFollowUps(world: RecordsAndLists, interaction: EntityRecord): ClearedFollowUp[] {
@@ -141,13 +148,14 @@ function clearFollowUps(world: RecordsAndLists, interaction: EntityRecord): Clea
     const cleared = (world.records[slug] ?? []).filter(
       (record) =>
         ids.includes(record.id) &&
-        followUpAt(record.values.followUp) !== null &&
+        followUpAt(record.values[followUpField.key]) !== null &&
         clearsFollowUp(String(interaction.values.occurredAt), now, lastContactIn(world, slug, record.id, interaction.id)),
     );
-    world.records[slug] = (world.records[slug] ?? []).map((record) => (cleared.includes(record) ? { ...record, values: { ...record.values, followUp: null } } : record));
+    const updatedAt = new Date().toISOString();
+    world.records[slug] = (world.records[slug] ?? []).map((record) => (cleared.includes(record) ? { ...record, updatedAt, values: { ...record.values, [followUpField.key]: null } } : record));
     return cleared
       .toSorted((a, b) => (a.id < b.id ? -1 : 1))
-      .map((record) => ({ type: slug as ClearedFollowUp["type"], id: record.id, followUp: record.values.followUp as ClearedFollowUp["followUp"] }));
+      .map((record) => ({ type: slug as ClearedFollowUp["type"], id: record.id, followUp: record.values[followUpField.key] as ClearedFollowUp["followUp"] }));
   });
 }
 
@@ -223,6 +231,7 @@ interface FakeEntitiesOptions {
   roles?: LinkRole[];
   stageHistory?: Record<string, StageHistoryEntry[]>;
   lists?: Record<string, Option[]>;
+  settings?: Record<string, unknown>;
 }
 
 export function fakeEntitiesApi({
@@ -234,8 +243,9 @@ export function fakeEntitiesApi({
   roles = [],
   stageHistory = {},
   lists = {},
+  settings = {},
 }: FakeEntitiesOptions): FakeEntitiesApi {
-  const api: FakeEntitiesApi = { fetch: vi.fn(), records, links, roles, writes: [], stageHistory, lists };
+  const api: FakeEntitiesApi = { fetch: vi.fn(), records, links, roles, writes: [], stageHistory, lists, settings };
   const { writes } = api;
   const stores = new Map<string, LinkStore>([...registeredLinks, link].map((each) => [each.slug, each.slug === link.slug ? api : { links: [], roles: [] }]));
   let nextId = 500;

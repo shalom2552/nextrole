@@ -130,17 +130,38 @@ test("a won or lost Application is Closed whatever its Follow-Up and Interaction
   expect(await waiting("applications", accepted)).toBe("closed");
 });
 
-test("a planned Interaction does not count until the clock passes it", async () => {
+test("a planned Interaction holds the thread at Waiting on Them, never Quiet, and counts as itself once the clock passes it", async () => {
   const lena = await contact("Lena Hartmann");
+  const quiet = await contact("Amit Levi");
   const backend = await application();
-  await log("incoming", iso(25, 9), { contacts: [lena], applications: [backend] });
+  await log("outgoing", iso(1), { contacts: [quiet] });
+  await log("incoming", iso(25, 9), { contacts: [lena, quiet], applications: [backend] });
 
-  expect(await waiting("contacts", lena)).toBeNull();
+  expect(await waiting("contacts", lena)).toBe("waitingOnThem");
+  expect(await waiting("contacts", quiet)).toBe("waitingOnThem");
   expect(await waiting("applications", backend)).toBe("notStarted");
 
   clock = on(25, 10);
   expect(await waiting("contacts", lena)).toBe("waitingOnMe");
   expect(await waiting("applications", backend)).toBe("waitingOnMe");
+});
+
+test("an Interaction up to a minute ahead of the clock counts as taken place, one further ahead as planned", async () => {
+  const lena = await contact("Lena Hartmann");
+  const amit = await contact("Amit Levi");
+  await log("incoming", new Date(start.getTime() + 30_000).toISOString(), { contacts: [lena] });
+  await log("incoming", new Date(start.getTime() + 61_000).toISOString(), { contacts: [amit] });
+
+  expect(await waiting("contacts", lena)).toBe("waitingOnMe");
+  expect(await waiting("contacts", amit)).toBe("waitingOnThem");
+});
+
+test("two Interactions at the same moment: the one with the greater id decides", async () => {
+  const lena = await contact("Lena Hartmann");
+  const first = await log("outgoing", iso(20), { contacts: [lena] });
+  const second = await log("incoming", iso(20), { contacts: [lena] });
+
+  expect(await waiting("contacts", lena)).toBe(first.id > second.id ? "waitingOnThem" : "waitingOnMe");
 });
 
 test("an Interaction with a Contact and an Application moves both, and one only with the Contact moves only the Contact", async () => {
@@ -166,6 +187,15 @@ test("applying and a later Stage change count as outgoing with nothing logged, a
 
   await log("incoming", iso(21), { applications: [backend] });
   expect(await waiting("applications", backend)).toBe("waitingOnMe");
+});
+
+test("an Application moved back to an open Stage is Not Started again, its Stage changes no longer counting", async () => {
+  const backend = await application();
+  await moveTo(backend, "Applied", on(20));
+  expect(await waiting("applications", backend)).toBe("waitingOnThem");
+
+  await moveTo(backend, "Wishlist", on(22));
+  expect(await waiting("applications", backend)).toBe("notStarted");
 });
 
 test("a write answers fresh Waiting, a bulk one for every record", async () => {

@@ -4,7 +4,7 @@ import type { FieldOfKind } from "../entity-types.js";
 import { tooLong } from "../parse.js";
 import { fieldTextLimits, parseFieldValue } from "./values.js";
 
-const label = copy.terms.followUp.title;
+const label = copy.terms.followUp.title.one;
 const field: FieldOfKind<"followUp"> = { key: "followUp", label, kind: "followUp" };
 const parse = (input: unknown) => parseFieldValue(field, input);
 const noteLabel = copy.fields.followUp.noteLabel(label);

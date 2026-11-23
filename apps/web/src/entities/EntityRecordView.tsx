@@ -8,6 +8,7 @@ import { type Action, MoreMenu } from "../components/Actions";
 import { Page } from "../components/Page";
 import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../components/RecordLayout";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
+import { useToday } from "../hooks/use-today";
 import { EntityInlineField, type SaveField } from "./EntityInlineField";
 import { webKindPart } from "./fields/kinds";
 import { listPart } from "./fields/list-parts";
@@ -208,6 +209,7 @@ function ComputedName({ name, placeholder }: { name: unknown; placeholder?: stri
 
 function ComputedValue({ field, value, values, related, placeholder }: { field: FieldDefinition; value: unknown; values: EntityValues; related?: EntityRecord["related"]; placeholder?: string }) {
   const Cell = listPart(field)?.Cell;
+  const today = useToday();
   if (!Cell || isEmptyValue(value)) {
     return (
       <span data-slot="computed-value" className="min-w-0 truncate text-body text-faint">
@@ -217,7 +219,7 @@ function ComputedValue({ field, value, values, related, placeholder }: { field: 
   }
   return (
     <span data-slot="computed-value" className="min-w-0 truncate text-body">
-      <Cell field={field} value={value} plain related={related} values={values} />
+      <Cell field={field} value={value} plain related={related} values={values} today={today} />
     </span>
   );
 }

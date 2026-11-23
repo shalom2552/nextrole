@@ -9,7 +9,7 @@ const hiding = { both: "search and filters", filters: "filters", search: "search
 const clearSearch = "Clear Search";
 const hidden = (n: number) => `${count(n, column.sentence)} hidden`;
 const clearHiding = { both: "Clear Search and Filters", filters: "Clear Filters", search: clearSearch } as const;
-const days = { one: "day", many: "days" } as const;
+const { days } = common;
 const agoUnit = (n: number) => `${plural(n, days)} ago`;
 const fromNowUnit = (n: number) => `${plural(n, days)} from now`;
 
@@ -150,7 +150,7 @@ export const lists = {
     cardFields: `Card ${field.title.many}`,
     cardFieldsReset: `Reset Card ${field.title.many}`,
     cardFieldsChanged: (n: number) => `${count(n, field.sentence)} on cards`,
-    cardJoin: " · ",
+    cardJoin: common.separator,
     cardDate: (label: string, date: string) => `${label} ${date}`,
     columnActions: (column: string) => `${common.moreActions} for ${column}`,
     rename: "Rename",

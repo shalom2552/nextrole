@@ -85,6 +85,11 @@ export function fixedListOf(slug: FixedListSlug): FixedList {
   return found;
 }
 
+export function fixedValuesOf(field: { fixedList: FixedListSlug; holds?: readonly string[] }): readonly FixedValue[] {
+  const { values } = fixedListOf(field.fixedList);
+  return field.holds ? values.filter((entry) => field.holds?.includes(entry.value)) : values;
+}
+
 export function fixedValueOf<V extends string>(list: FixedList<V>, value: unknown): FixedValue<V> | undefined {
   return list.values.find((entry) => entry.value === value);
 }
@@ -93,4 +98,4 @@ export type StageCategory = (typeof stageCategories.values)[number]["value"];
 export type InteractionKind = (typeof interactionKinds.values)[number]["value"];
 export type InteractionDirection = (typeof interactionDirections.values)[number]["value"];
 export type WaitingState = (typeof waitingStates.values)[number]["value"];
-export type SalaryPeriod =(typeof salaryPeriods.values)[number]["value"];
+export type SalaryPeriod = (typeof salaryPeriods.values)[number]["value"];

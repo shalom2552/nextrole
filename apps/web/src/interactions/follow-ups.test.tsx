@@ -73,7 +73,9 @@ async function openCard(path = `/contacts/${lena.id}`) {
   return screen.findByRole("region", { name: title });
 }
 
-const toastOf = (text: string) => screen.findByText(text).then((found) => found.closest("li") as HTMLElement);
+const toastSays = (text: string) => screen.findByText(text);
+const toastButton = (name: string) => screen.getByRole("button", { name });
+const noToastButton = (name: string) => screen.queryByRole("button", { name });
 const stored = (slug: "contacts" | "applications") => api.records[slug]?.[0]?.values.followUp;
 const lineDay = (card: HTMLElement) => within(card).getByLabelText(label) as HTMLInputElement;
 
@@ -83,9 +85,9 @@ test("a log with no Follow-Up to clear toasts what it logged with Undo alone", a
 
   fireEvent.click(await within(card).findByRole("button", { name: quick.sentMessage }));
 
-  const toast = await toastOf(quick.logged(quick.name("message", "outgoing", ["Lena Hartmann"])));
-  expect(within(toast).getByRole("button", { name: copy.app.undo.button })).toBeDefined();
-  expect(within(toast).queryByRole("button", { name: words.keep })).toBeNull();
+  await toastSays(quick.logged(quick.name("message", "outgoing", ["Lena Hartmann"])));
+  expect(toastButton(copy.app.undo.button)).toBeDefined();
+  expect(noToastButton(words.keep)).toBeNull();
 });
 
 test("a log that clears the Follow-Up says so, and Keep puts it back as it was", async () => {
@@ -95,13 +97,12 @@ test("a log that clears the Follow-Up says so, and Keep puts it back as it was",
 
   fireEvent.click(within(card).getByRole("button", { name: quick.theyReplied }));
 
-  const toast = await toastOf(words.cleared(1));
+  await toastSays(words.cleared(1));
   expect(stored("contacts")).toBeNull();
   await waitFor(() => expect(lineDay(card).value).toBe(""));
-  const keep = within(toast).getByRole("button", { name: words.keep });
-  expect(within(toast).getByRole("button", { name: copy.app.undo.button })).toBeDefined();
+  expect(toastButton(copy.app.undo.button)).toBeDefined();
 
-  fireEvent.click(keep);
+  fireEvent.click(toastButton(words.keep));
 
   await screen.findByText(words.kept(1));
   expect(api.writes.at(-1)).toEqual({ method: "PATCH", url: `/api/entities/contacts/${lena.id}`, body: { followUp: due } });
@@ -110,14 +111,35 @@ test("a log that clears the Follow-Up says so, and Keep puts it back as it was",
   expect(api.records.interactions).toHaveLength(2);
 });
 
+test("Keep leaves alone a Follow-Up set again since the log", async () => {
+  setup({ contact: due });
+  const card = await openCard();
+  await waitFor(() => expect(lineDay(card).value).toBe(dayText(due.at)));
+  fireEvent.click(within(card).getByRole("button", { name: quick.theyReplied }));
+  await toastSays(words.cleared(1));
+  await waitFor(() => expect(lineDay(card).value).toBe(""));
+
+  const moved = new Date(new Date(Date.now() + 5 * day).setHours(0, 0, 0, 0)).toISOString();
+  act(() => lineDay(card).focus());
+  fireEvent.change(lineDay(card), { target: { value: dayText(moved) } });
+  act(() => within(card).getByRole("button", { name: quick.met }).focus());
+  await waitFor(() => expect(stored("contacts")).toEqual({ at: moved, timed: false, note: null }));
+
+  fireEvent.click(toastButton(words.keep));
+
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(stored("contacts")).toEqual({ at: moved, timed: false, note: null });
+  expect(api.writes.filter(({ method }) => method === "PATCH").map(({ body }) => body)).toEqual([{ followUp: { at: moved, timed: false, note: null } }]);
+});
+
 test("Undo on a log that cleared the Follow-Up takes back the log and shows the Follow-Up again", async () => {
   setup({ contact: due });
   const card = await openCard();
   await waitFor(() => expect(lineDay(card).value).toBe(dayText(due.at)));
 
   fireEvent.click(within(card).getByRole("button", { name: quick.hadCall }));
-  const toast = await toastOf(words.cleared(1));
-  fireEvent.click(within(toast).getByRole("button", { name: copy.app.undo.button }));
+  await toastSays(words.cleared(1));
+  fireEvent.click(toastButton(copy.app.undo.button));
 
   await waitFor(() => expect(undone).toEqual([`/api/changes/${logs[0]?.change}/undo`]));
   await waitFor(() => expect(lineDay(card).value).toBe(dayText(due.at)));
@@ -133,10 +155,10 @@ test("an Interaction saved from the full form with a Contact and an Application 
 
   fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
 
-  const toast = await toastOf(words.cleared(2));
+  await toastSays(words.cleared(2));
   expect(stored("contacts")).toBeNull();
   expect(stored("applications")).toBeNull();
-  fireEvent.click(within(toast).getByRole("button", { name: words.keep }));
+  fireEvent.click(toastButton(words.keep));
 
   await screen.findByText(words.kept(2));
   expect(stored("contacts")).toEqual(due);
@@ -161,8 +183,8 @@ test("a planned Interaction clears nothing and toasts as any new record does", a
 
   fireEvent.click(save);
 
-  const toast = await toastOf(copy.changes.added(copy.terms.interaction, quick.name("message", "outgoing", ["Lena Hartmann"])));
-  expect(within(toast).queryByRole("button", { name: words.keep })).toBeNull();
+  await toastSays(copy.changes.added(copy.terms.interaction, quick.name("message", "outgoing", ["Lena Hartmann"])));
+  expect(noToastButton(words.keep)).toBeNull();
   expect(stored("contacts")).toEqual(due);
 });
 
@@ -202,9 +224,9 @@ test("on a phone the icon-only log buttons keep their names, and the toast's Kee
     expect(within(card).getByRole("button", { name: quick.sentMessage }).textContent).toBe("");
 
     fireEvent.click(within(card).getByRole("button", { name: quick.sentMessage }));
-    const toast = await toastOf(words.cleared(1));
-    expect(within(toast).getByRole("button", { name: words.keep })).toBeDefined();
-    expect(within(toast).getByRole("button", { name: copy.app.undo.button })).toBeDefined();
+    await toastSays(words.cleared(1));
+    expect(toastButton(words.keep)).toBeDefined();
+    expect(toastButton(copy.app.undo.button)).toBeDefined();
   } finally {
     window.innerWidth = desktopWidth;
   }
