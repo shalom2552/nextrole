@@ -45,6 +45,20 @@ test("the Contacts list opens on Relevance: a reply owed first, then the quiet o
   fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.lists.display.title}`) }));
   const panel = within(await screen.findByRole("dialog", { name: copy.lists.display.title }));
   expect(panel.getByRole("button", { name: copy.lists.display.sortedBy(copy.lists.state.relevance) })).toBeDefined();
+  const directions = copy.common.components.sortDirection;
+  expect(panel.queryByRole("button", { name: directions.ascending })).toBeNull();
+  expect(panel.queryByRole("button", { name: directions.descending })).toBeNull();
+});
+
+test("an empty Follow-Up cell is left blank, as an empty Waiting cell is, not drawn as a dash", async () => {
+  setupContacts();
+  await openAddress("/contacts");
+  await loadedRows();
+
+  const row = screen.getAllByRole("row").find((one) => within(one).queryAllByRole("cell")[0]?.textContent === "Aaron Abel") as HTMLElement;
+  const cellOf = (title: string) => within(row).getAllByRole("cell")[screen.getAllByRole("columnheader").findIndex((header) => header.textContent === title)];
+  expect(cellOf(copy.terms.waiting.title)?.querySelector("[data-blank]")).not.toBeNull();
+  expect(cellOf(copy.terms.followUp.title.one)?.querySelector("[data-blank]")).not.toBeNull();
 });
 
 test("a sort the user picked wins over Relevance", async () => {

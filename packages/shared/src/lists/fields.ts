@@ -23,6 +23,7 @@ export interface ListField {
   column: boolean;
   opensOn?: SortDirection;
   boardDefault?: true;
+  oneWay?: true;
 }
 
 export const updatedKey = "updatedAt";
@@ -68,6 +69,7 @@ const relevance = (waiting: string): ListField => ({
   options: null,
   grouping: null,
   column: false,
+  oneWay: true,
 });
 
 export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {

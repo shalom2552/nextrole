@@ -178,7 +178,7 @@ test("Quiet After sits with the Pipeline settings and saves whole days, refusing
   box.focus();
   fireEvent.change(box, { target: { value: "0" } });
   fireEvent.keyDown(box, { key: "Enter" });
-  expect(await screen.findByText(copy.app.settings.wholeNumber(definition.min ?? 0, definition.max ?? 0))).toBeDefined();
+  expect(await screen.findByText(copy.app.settings.wholeNumber(definition.label, definition.min ?? 0, definition.max ?? 0))).toBeDefined();
   expect(api.requests).not.toContain("PATCH /api/settings");
 
   fireEvent.change(box, { target: { value: "10" } });

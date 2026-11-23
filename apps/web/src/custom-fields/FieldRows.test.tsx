@@ -8,6 +8,7 @@ import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-ap
 import { UndoProvider } from "../undo/undo";
 import { fakeCustomFieldsApi, testCustomField } from "./fake-api";
 import { FieldRows, type OpenedField } from "./FieldRows";
+import { builtInKindText } from "./kind-labels";
 
 let api: ReturnType<typeof fakeCustomFieldsApi>;
 const onOpen = vi.fn<(field: OpenedField) => void>();
@@ -75,6 +76,14 @@ test("built-in rows name their kind, a list with its list", async () => {
   const kind = screen.getAllByRole("listitem")[1] as HTMLElement;
   expect(within(kind).getByText(copy.fields.kindWith(copy.fields.types.list, copy.terms.organizationKind.title.many))).toBeDefined();
   expect(within(screen.getAllByRole("listitem")[3] as HTMLElement).getByText(copy.fields.types.richText)).toBeDefined();
+});
+
+test("an automatic field's kind reads with one colon at most, a list one naming its list", () => {
+  const computed = entityTypes.flatMap((type) => type.fields.filter((field) => field.computed));
+  expect(computed.length).toBeGreaterThan(1);
+  for (const field of computed) expect(builtInKindText(field).split(":").length).toBeLessThanOrEqual(2);
+  const waiting = computed.find((field) => field.kind === "fixedOption");
+  expect(builtInKindText(waiting as (typeof computed)[number])).toContain(copy.optionLists.fixed.waitingStates.title);
 });
 
 test("clicking a row opens its field", async () => {

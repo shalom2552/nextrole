@@ -113,3 +113,10 @@ test("Quiet After takes whole days from 1 to 60, starting at 7, with no way to t
     expect(parseSettingsPatch(settingDefinitions, { quietDays: value })).toMatchObject({ ok: false, errors: { quietDays: expect.any(String) } });
   }
 });
+
+test("a number setting's error starts with the setting's label", () => {
+  for (const key of ["stageGraceMinutes", "quietDays"] as const) {
+    const result = parseSettingsPatch(settingDefinitions, { [key]: 999 });
+    expect(result.ok ? null : result.errors?.[key]?.startsWith(`${settingDefinitions[key].label} `)).toBe(true);
+  }
+});

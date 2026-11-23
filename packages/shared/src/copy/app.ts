@@ -53,7 +53,7 @@ export const app = {
     pipeline: pipeline.title,
     mustBeObject: "Settings must be a set of named values.",
     unknown: (key: string) => `Unknown setting ${quote(key)}.`,
-    wholeNumber: (min: number, max: number) => `Enter a whole number from ${min} to ${max}.`,
+    wholeNumber: (label: string, min: number, max: number) => `${label} must be a whole number from ${min} to ${max}.`,
     mustBeOnOrOff: (label: string) => `${label} must be on or off.`,
     mustBeOneOfChoices: (label: string) => `${label} must be one of its choices.`,
     mustBeOneOfColors: (label: string) => `${label} must be one of its ${color.sentence.many}.`,

@@ -76,6 +76,7 @@ type PanelProps = ListControls & { touch: boolean; fixed: boolean; switchable: b
 function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelProps) {
   const { state, fields } = controls;
   const sort = sortLabel(state, fields);
+  const oneWay = fields.find((field) => field.key === state.sort.field)?.oneWay === true;
   const group = groupLabel(state, fields);
   const label = "text-field-label text-faint";
   const onBoard = state.viewType === "kanban" ? board : undefined;
@@ -98,8 +99,14 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
               <span aria-hidden className={label}>
                 {copy.lists.display.sort}
               </span>
-              <PickerTrigger {...box("sort")} aria-label={sort === undefined ? copy.lists.display.sort : copy.lists.display.sortedBy(sort)} text={sort} placeholder="" />
-              <SortDirection {...controls} />
+              <PickerTrigger
+                {...box("sort")}
+                aria-label={sort === undefined ? copy.lists.display.sort : copy.lists.display.sortedBy(sort)}
+                text={sort}
+                placeholder=""
+                className={oneWay ? "col-span-2" : undefined}
+              />
+              {!oneWay && <SortDirection {...controls} />}
               {!fixed && (
                 <>
                   <span aria-hidden className={label}>

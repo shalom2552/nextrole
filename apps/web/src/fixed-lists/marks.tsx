@@ -1,4 +1,4 @@
-import { copy, type EntityValues, type FixedListSlug, followUpAt, followUpField, localInstant, type WaitingState, waitingStates } from "@nextrole/shared";
+import { copy, type EntityValues, type FieldDefinition, type FixedListSlug, followUpAt, followUpField, localInstant, type WaitingState, waitingStates } from "@nextrole/shared";
 import { cn } from "@/lib/utils";
 import { calendarDaysSince, formatDays } from "../entities/fields/day";
 import { DotName } from "../option-lists/OptionBadge";
@@ -36,6 +36,14 @@ function followUpOverdue(value: string, values: EntityValues, today: string): Ag
 export const fixedListMarks: Partial<Record<FixedListSlug, FixedListMarks>> = {
   [waitingStates.slug]: { tones: waitingTones, minWidth: 220, age: followUpOverdue },
 };
+
+const quietTones: ReadonlySet<Tone> = new Set<Tone>(["idle", "done"]);
+
+export function leftOffCards(field: FieldDefinition, value: unknown): boolean {
+  if (field.kind !== "fixedOption" || typeof value !== "string") return false;
+  const tone = fixedListMarks[field.fixedList]?.tones[value];
+  return tone !== undefined && quietTones.has(tone);
+}
 
 const dotTones: Record<Tone, string> = {
   attention: "bg-primary",

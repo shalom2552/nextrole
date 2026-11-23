@@ -16,7 +16,7 @@ export const entityLooks: EntityParts<EntityLook> = {
   applications: {
     icon: BriefcaseBusiness,
     avatar: "icon",
-    stackedFacts: ["stage"],
+    stackedFacts: ["stage", "waiting"],
     columnWidths: { organization: 180, role: 200 },
     noValue: { role: copy.records.page.noRole },
     cardAge: "lastContact",

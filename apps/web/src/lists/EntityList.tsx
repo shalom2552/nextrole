@@ -23,6 +23,7 @@ import { EmptyState } from "../components/EmptyState";
 import { type OptionSource, OptionSources } from "../entities/fields/cells";
 import { blankWhenEmpty, listedFields } from "../entities/fields/list-parts";
 import { entityLooks } from "../entities/look";
+import { leftOffCards } from "../fixed-lists/marks";
 import { useBelow } from "../hooks/use-below";
 import { useToday } from "../hooks/use-today";
 import { newLabel, newPath, recordPath } from "../entities/paths";
@@ -62,7 +63,7 @@ function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], s
     cell: (record, plain) =>
       field.key === type.titleField ? (
         recordIdentity(type, record).title
-      ) : (
+      ) : plain && leftOffCards(field, record.values[field.key]) ? null : (
         <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} values={record.values} today={today} />
       ),
   }));

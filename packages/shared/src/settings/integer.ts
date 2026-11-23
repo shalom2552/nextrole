@@ -11,5 +11,5 @@ export interface IntegerSetting extends SettingBase {
 
 export function integerError(definition: IntegerSetting, value: unknown): string | null {
   const valid = typeof value === "number" && Number.isInteger(value) && value >= definition.min && value <= definition.max;
-  return valid ? null : copy.app.settings.wholeNumber(definition.min, definition.max);
+  return valid ? null : copy.app.settings.wholeNumber(definition.label, definition.min, definition.max);
 }

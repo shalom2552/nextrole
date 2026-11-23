@@ -31,7 +31,6 @@ export const fields = {
     salary: "Salary",
     followUp: "Date and Note",
     richText: "Rich Text",
-    computed: "Automatic",
   },
   settings,
   settingDescriptions: {
@@ -41,6 +40,7 @@ export const fields = {
     max: "The highest number allowed. Leave empty for no limit.",
   },
   kindWith: (kind: string, detail: string) => `${kind}: ${detail}`,
+  automaticKind: (kind: string) => `${kind} (Automatic)`,
   yes: "Yes",
 
   errors: {

@@ -10,7 +10,7 @@ export function customKindText(field: CustomFieldListing, listTitle: (ref: strin
 }
 
 export function builtInKindText(field: FieldDefinition): string {
-  return field.computed ? copy.fields.kindWith(kindText(field), copy.fields.types.computed) : kindText(field);
+  return field.computed ? copy.fields.automaticKind(kindText(field)) : kindText(field);
 }
 
 function kindText(field: FieldDefinition): string {

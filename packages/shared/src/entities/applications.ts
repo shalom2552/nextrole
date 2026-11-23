@@ -39,7 +39,7 @@ export const applicationType = defineEntityType({
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["organization", "role", "notes"],
-  recordPage: { facts: ["stage", "waiting", "role"], notes: "notes" },
+  recordPage: { facts: ["stage", "role", "waiting"], notes: "notes" },
   capabilities: { taggable: true, linkable: true, inNav: true },
   duplicate: { reset: ["stage", "followUp"] },
   subtitleField: "role",

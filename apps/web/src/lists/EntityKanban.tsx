@@ -17,6 +17,7 @@ import { calendarDaysSince, formatDays } from "../entities/fields/day";
 import { listedFields } from "../entities/fields/list-parts";
 import { useToday } from "../hooks/use-today";
 import { entityLooks } from "../entities/look";
+import { leftOffCards } from "../fixed-lists/marks";
 import { MenuKanban } from "./BoardColumnMenu";
 import type { CardMoves } from "./use-card-moves";
 
@@ -58,7 +59,9 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
         </div>
         {lines.map(({ field: line, list: { Cell } }) => (
           <div key={line.key} data-none={emptyText?.[line.key]} className="min-h-lh truncate text-caption text-muted-foreground">
-            <Cell field={line} value={record.values[line.key]} plain related={record.related} values={record.values} today={today} />
+            {!leftOffCards(line, record.values[line.key]) && (
+              <Cell field={line} value={record.values[line.key]} plain related={record.related} values={record.values} today={today} />
+            )}
           </div>
         ))}
         {extra.length > 0 && (

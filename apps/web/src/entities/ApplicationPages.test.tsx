@@ -82,7 +82,8 @@ test("an Application's page waits for the Roles list, so its tab never names the
   expect(titles.filter((title) => /^Acme -/.test(title))).toEqual([]);
 });
 
-test("Stage is the header's first fact, ahead of Role, and Stage is not in Details", async () => {
+test("Stage is the header's first fact, then Role, then Waiting, and Stage is not in Details", async () => {
+  setupApplications([backend], { records: { interactions: [] } });
   await openAddress(`/applications/${backend.id}`);
   await screen.findByRole("heading", { level: 1, name: "Acme" });
 
@@ -90,6 +91,13 @@ test("Stage is the header's first fact, ahead of Role, and Stage is not in Detai
   await waitFor(() => expect(stagePicker.textContent).toBe("Applied"));
   const role = screen.getByRole("combobox", { name: copy.terms.role.title.one });
   expect(stagePicker.compareDocumentPosition(role) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const facts = document.querySelector("[data-slot=record-facts]") as HTMLElement;
+  const waiting = await waitFor(() => {
+    const mark = facts.querySelector("[data-slot=value-mark]");
+    if (!mark) throw new Error("No Waiting mark yet.");
+    return mark;
+  });
+  expect(role.compareDocumentPosition(waiting) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(screen.getByRole("region", { name: copy.records.page.detailsTitle })).queryByText(copy.terms.stage.title.one)).toBeNull();
 });
 
@@ -249,15 +257,32 @@ test("the Stage menu groups Stages under their categories in order, the current 
   expect(screen.queryByRole("option", { name: copy.common.none })).toBeNull();
 });
 
+const phoneRowSides = async (name: string) => {
+  const row = (await screen.findByRole("link", { name })).closest("li") as HTMLElement;
+  return [...row.children].filter((part) => !part.matches("[data-select]")) as HTMLElement[];
+};
+
 test("on a phone a row shows the role under the Organization and the Stage on the right", async () => {
   window.innerWidth = 360;
   await openAddress("/applications");
 
-  const name = await screen.findByRole("link", { name: "Acme" });
-  const row = name.closest("li") as HTMLElement;
-  const [left, right] = [...row.children].filter((part) => !part.matches("[data-select]")) as HTMLElement[];
+  const [left, right] = await phoneRowSides("Acme");
   expect(left?.textContent).toBe("AcmeBackend Engineer");
-  await waitFor(() => expect(right?.textContent).toBe("Applied"));
+  await waitFor(() => expect(right?.firstElementChild?.textContent).toBe("Applied"));
+});
+
+test("on a phone a row shows an active Waiting state under its Stage, and nothing for Not Started or Closed", async () => {
+  window.innerWidth = 360;
+  const ahead = { at: new Date(Date.now() + 3 * 86_400_000).toISOString(), timed: false, note: null };
+  const closed = testRecord(7, { ...emptyEntityValues(applicationType), organization: bootcamp.id, role: dataRole.id, stage: rejected.id });
+  setupApplications([{ ...backend, values: { ...backend.values, followUp: ahead } }, elsewhere, closed], { records: { interactions: [] } });
+  await openAddress("/applications");
+
+  const states = copy.optionLists.fixed.waitingStates;
+  await waitFor(async () => expect((await phoneRowSides("Acme"))[1]?.textContent).toBe(`Applied${states.waitingOnThem}`));
+  const others = screen.getAllByRole("link", { name: "Bootcamp" }).map((link) => (link.closest("li") as HTMLElement).textContent);
+  expect(others).toHaveLength(2);
+  expect(others.filter((text) => text?.includes(states.notStarted) || text?.includes(states.closed))).toEqual([]);
 });
 
 test("the list opens on Relevance: an Application waiting on someone before one not started, then the most recently active first", async () => {

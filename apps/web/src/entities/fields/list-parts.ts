@@ -25,7 +25,7 @@ const listParts: { [K in DeclaredFieldKind]: ListPart<K> | null } = {
   fixedOption: { Cell: FixedOptionCell, minWidth: (field) => fixedListMarks[field.fixedList]?.minWidth ?? 110 },
 };
 
-export const blankWhenEmpty = (field: FieldDefinition) => field.kind === "fixedOption" && fixedListMarks[field.fixedList] !== undefined;
+export const blankWhenEmpty = (field: FieldDefinition) => field.kind === "followUp" || (field.kind === "fixedOption" && fixedListMarks[field.fixedList] !== undefined);
 
 export function listPart(field: FieldDefinition): ListPart<DeclaredFieldKind> | null {
   return listParts[field.kind] as ListPart<DeclaredFieldKind> | null;
