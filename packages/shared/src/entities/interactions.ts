@@ -1,7 +1,7 @@
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { type DerivedFrom, defineEntityType, type FieldOfKind } from "../entity-types.js";
-import { fixedValueOf, type InteractionDirection, type InteractionKind, interactionKinds } from "../fixed-lists.js";
+import { fixedValueOf, hasDirection, type InteractionDirection, type InteractionKind, interactionKinds } from "../fixed-lists.js";
 
 function namesAt(record: DerivedFrom, key: string, name: (found: { title: string; oneLine: string }) => string, leaveOut: string | undefined): string[] {
   const value = record.values[key];
@@ -63,7 +63,7 @@ export const interactionType = defineEntityType({
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["contacts", "applications", "organizations", "notes"],
-  recordPage: { facts: ["occurredAt"], switches: ["kind", "direction"], notes: "notes" },
+  recordPage: { facts: ["occurredAt"], switches: ["kind", "direction"], shownWhen: { direction: (values) => hasDirection(values.kind) }, notes: "notes" },
   capabilities: { taggable: true, linkable: false, inNav: true },
   list: { sort: { field: "occurredAt", direction: "desc" }, cardFields: ["medium"] },
   atLeastOne: { keys: ["contacts", "applications", "organizations"], message: records.interactions.linkRequired },

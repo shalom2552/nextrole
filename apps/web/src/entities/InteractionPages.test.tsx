@@ -125,7 +125,7 @@ function expectSwitchesOutsideHeaderAndDetails() {
   for (const label of [copy.records.interactions.kind, copy.records.interactions.direction]) {
     const group = screen.getByRole("radiogroup", { name: label });
     expect(group.closest("[data-slot=record-switches]")).not.toBeNull();
-    expect(header.contains(group) || details().contains(group)).toBe(false);
+    expect(header.querySelector("[data-slot=record-facts]")?.contains(group) || details().contains(group)).toBe(false);
   }
   expect(within(details()).getByText(copy.terms.medium.title.one)).toBeDefined();
 }
@@ -148,9 +148,70 @@ test("the New page places Type, Direction and Medium as the record page does", a
   expectSwitchesOutsideHeaderAndDetails();
 });
 
-test("removing an Interaction's last link shows why at that field, puts the link back, keeps focus on Add, and the reason clears once another link is added", async () => {
+test("each switch shows its name beside it", async () => {
   await openAddress(`/interactions/${call.id}`);
   await screen.findByRole("heading", { level: 1, name: made("call", "outgoing", ["Lena Hartmann"]) });
+
+  const switches = document.querySelector("[data-slot=record-switches]") as HTMLElement;
+  for (const label of [copy.records.interactions.kind, copy.records.interactions.direction]) {
+    const shown = within(switches).getByText(label);
+    expect(shown.closest(".sr-only")).toBeNull();
+    expect(shown.getAttribute("for")).toBe(screen.getByRole("radiogroup", { name: label }).id);
+  }
+});
+
+test("a Meeting has no Direction switch, on its record or on New, and the stored Direction stays as it was", async () => {
+  setupInteractions([call, meeting]);
+  await openAddress(`/interactions/${meeting.id}`);
+  await screen.findByRole("heading", { level: 1, name: made("meeting", "outgoing", ["Acme"]) });
+  expect(screen.queryByRole("radiogroup", { name: copy.records.interactions.direction })).toBeNull();
+
+  cleanup();
+  await openAddress(`/interactions/${call.id}`);
+  await screen.findByRole("heading", { level: 1, name: made("call", "outgoing", ["Lena Hartmann"]) });
+  expect(screen.getByRole("radiogroup", { name: copy.records.interactions.direction })).toBeDefined();
+  fireEvent.click(screen.getByRole("radio", { name: kindName("meeting") }));
+  await waitFor(() => expect(screen.queryByRole("radiogroup", { name: copy.records.interactions.direction })).toBeNull());
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/interactions/${call.id}`, body: { kind: "meeting" } }]));
+  expect(api.records.interactions?.find((record) => record.id === call.id)?.values.direction).toBe("outgoing");
+
+  cleanup();
+  await openNew(`?contacts=${lena.id}`);
+  fireEvent.click(screen.getByRole("radio", { name: copy.optionLists.fixed.interactionDirections.incoming }));
+  fireEvent.click(screen.getByRole("radio", { name: kindName("meeting") }));
+  expect(screen.queryByRole("radiogroup", { name: copy.records.interactions.direction })).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: kindName("call") }));
+  await screen.findByRole("radiogroup", { name: copy.records.interactions.direction });
+  expect(checked(copy.records.interactions.direction)).toBe(copy.optionLists.fixed.interactionDirections.incoming);
+});
+
+test("on New the switches come before Cancel and Save", async () => {
+  await openNew();
+  const direction = screen.getByRole("radiogroup", { name: copy.records.interactions.direction });
+  for (const name of [copy.common.cancel, copy.common.save]) {
+    expect(direction.compareDocumentPosition(screen.getByRole("button", { name })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+});
+
+test("the only link left has no remove button, and one of two has", async () => {
+  setupInteractions([interaction(14, { occurredAt: "2026-11-10T10:00:00.000Z", contacts: [lena.id], organizations: [acme.id] })]);
+  await openAddress(`/interactions/${testId(14)}`);
+  await screen.findByRole("heading", { level: 1, name: made("message", "outgoing", ["Lena Hartmann"]) });
+  const organizations = within(details()).getByRole("group", { name: copy.terms.organization.title.many });
+
+  fireEvent.click(await within(organizations).findByRole("button", { name: copy.records.relation.remove("Acme") }));
+
+  await waitFor(() => expect(api.records.interactions?.[0]?.values.organizations).toEqual([]));
+  await waitFor(() => expect(within(contactsGroup()).queryByRole("button", { name: copy.records.relation.remove("Lena Hartmann") })).toBeNull());
+  expect(within(contactsGroup()).getByRole("link", { name: "Lena Hartmann" })).toBeDefined();
+});
+
+test("a removal the server refuses, since another link went elsewhere, shows why at that field, puts the link back and keeps focus on Add", async () => {
+  setupInteractions([interaction(15, { occurredAt: "2026-11-10T10:00:00.000Z", contacts: [lena.id], organizations: [acme.id] })]);
+  await openAddress(`/interactions/${testId(15)}`);
+  await screen.findByRole("heading", { level: 1, name: made("message", "outgoing", ["Lena Hartmann"]) });
+  const stored = api.records.interactions?.[0];
+  if (stored) stored.values.organizations = [];
 
   const remove = await within(contactsGroup()).findByRole("button", { name: copy.records.relation.remove("Lena Hartmann") });
   remove.focus();
@@ -161,12 +222,6 @@ test("removing an Interaction's last link shows why at that field, puts the link
   expect(await within(contactsGroup()).findByRole("link", { name: "Lena Hartmann" })).toBeDefined();
   expect(document.activeElement).toBe(within(contactsGroup()).getByRole("button", { name: addTo(copy.terms.contact) }));
   expect(api.records.interactions?.[0]?.values.contacts).toEqual([lena.id]);
-
-  const organizations = within(details()).getByRole("group", { name: copy.terms.organization.title.many });
-  fireEvent.click(within(organizations).getByRole("button", { name: addTo(copy.terms.organization) }));
-  fireEvent.click(await screen.findByRole("option", { name: /Acme/ }));
-  await waitFor(() => expect(api.records.interactions?.[0]?.values.organizations).toEqual([acme.id]));
-  await waitFor(() => expect(screen.queryByText(linkRequired)).toBeNull());
 
   const writes = api.writes.length;
   cleanup();

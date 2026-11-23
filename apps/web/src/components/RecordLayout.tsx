@@ -19,6 +19,21 @@ interface RecordLayoutProps {
 }
 
 export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, switches, notes, children }: RecordLayoutProps) {
+  const actions = (action || menu) && (
+    <ActionRow className="col-start-3 row-start-1 h-(--record-cell) min-h-0 items-start @max-xl/record-main:contents">
+      {action && (
+        <div
+          className={cn(
+            "flex gap-buttons pt-(--record-control-top) @max-xl/record-main:col-span-full @max-xl/record-main:mt-header-action @max-xl/record-main:pt-0",
+            switches ? "@max-xl/record-main:row-start-4" : "@max-xl/record-main:row-start-3",
+          )}
+        >
+          {action}
+        </div>
+      )}
+      {menu && <div className="col-start-3 row-start-1 flex h-(--record-cell) pt-(--record-control-top)">{menu}</div>}
+    </ActionRow>
+  );
   return (
     <div className="flex min-w-0 flex-col gap-cards">
       <div data-slot="record-header" className="grid min-w-0 grid-cols-[var(--spacing-tile)_minmax(0,1fr)_auto] items-start gap-x-tile-gap gap-y-label">
@@ -34,27 +49,22 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
         <div data-slot="record-name" className="col-start-2 row-start-1 min-w-0 pt-(--record-name-top)">
           {name}
         </div>
-        {(action || menu) && (
-          <ActionRow className="col-start-3 row-start-1 h-(--record-cell) min-h-0 items-start @max-xl/record-main:contents">
-            {action && (
-              <div className="flex gap-buttons pt-(--record-control-top) @max-xl/record-main:col-span-full @max-xl/record-main:row-start-3 @max-xl/record-main:mt-header-action @max-xl/record-main:pt-0">
-                {action}
-              </div>
-            )}
-            {menu && <div className="col-start-3 row-start-1 flex h-(--record-cell) pt-(--record-control-top)">{menu}</div>}
-          </ActionRow>
-        )}
+        {!switches && actions}
         {facts && (
           <div data-slot="record-facts" className="col-start-2 col-end-4 row-start-2 flex flex-wrap items-start gap-x-fact-gap gap-y-fact-row-gap max-md:items-center">
             {facts}
           </div>
         )}
+        {switches && (
+          <div
+            data-slot="record-switches"
+            className="col-span-full row-start-3 mt-(--record-switches-top) flex min-w-0 flex-col gap-fields md:flex-row md:flex-wrap md:gap-x-fact-gap md:gap-y-buttons"
+          >
+            {switches}
+          </div>
+        )}
+        {switches && actions}
       </div>
-      {switches && (
-        <div data-slot="record-switches" className="flex min-w-0 flex-col gap-buttons md:flex-row md:flex-wrap md:items-start md:gap-x-fact-gap">
-          {switches}
-        </div>
-      )}
       {notes}
       {children}
     </div>
@@ -72,6 +82,17 @@ export function RecordFact({ label, htmlFor, typed = false, children }: RecordFa
   return (
     <div data-slot="record-fact" data-typed={typed || undefined} className="flex min-w-0 max-w-full items-start *:last:min-w-0 *:last:flex-1">
       <label htmlFor={htmlFor} className="sr-only">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+export function RecordSwitch({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
+  return (
+    <div data-slot="record-switch" className="flex min-w-0 flex-col gap-label md:flex-row md:items-center md:gap-icon-label">
+      <label htmlFor={htmlFor} className="text-field-label text-muted-foreground">
         {label}
       </label>
       {children}

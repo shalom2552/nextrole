@@ -72,6 +72,7 @@ export interface EntityCapabilities {
 export interface RecordPagePlacement<Key extends string = string> {
   facts: readonly Key[];
   switches?: readonly Key[];
+  shownWhen?: Partial<Record<Key, (values: Readonly<Record<string, unknown>>) => boolean>>;
   notes?: Key;
 }
 

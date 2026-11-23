@@ -872,6 +872,12 @@
         height: var(--spacing-icon);
         color: var(--muted-foreground);
     }
+    [data-slot="record-facts"] [data-slot="date-input"] {
+        --date-icon: 0px;
+    }
+    [data-slot="record-facts"] [data-slot="date-icon"] {
+        display: none;
+    }
 }
 [data-slot="date-input"][data-worded] > input {
     color: transparent;
@@ -1199,6 +1205,7 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     --record-name-top: max(0px, (var(--spacing-control) - var(--spacing-record-name)) / 2);
     --record-control-top: max(0px, (var(--spacing-record-name) - var(--spacing-control)) / 2);
     --record-cell: calc(var(--record-name-top) + var(--spacing-record-name));
+    --record-switches-top: calc(var(--spacing-cards) - var(--spacing-label));
 }
 [data-slot="record-name"] [data-slot="relation-input"] {
     --record-name-open: var(--spacing-control-sm);

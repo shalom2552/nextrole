@@ -34,10 +34,11 @@ interface EntityInlineFieldProps {
   value: unknown;
   placeholder?: string;
   error?: string;
+  required?: boolean;
   onSave: SaveField;
 }
 
-export function EntityInlineField({ type, id, recordId, current = false, related, field, value, placeholder, error, onSave }: EntityInlineFieldProps) {
+export function EntityInlineField({ type, id, recordId, current = false, related, field, value, placeholder, error, required, onSave }: EntityInlineFieldProps) {
   const { Control, saveOn } = webKindPart(field);
   const shape = [field.kind, field.list, field.target, field.several && "several"].filter(Boolean).join(":");
   return (
@@ -62,7 +63,7 @@ export function EntityInlineField({ type, id, recordId, current = false, related
           invalid={control.invalid}
           describedBy={control.describedBy}
           placeholder={placeholder}
-          required={isRequiredField(type, field)}
+          required={required ?? isRequiredField(type, field)}
           inPlace
           recordId={recordId}
           related={related}

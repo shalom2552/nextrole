@@ -97,5 +97,7 @@ export function fixedValueOf<V extends string>(list: FixedList<V>, value: unknow
 export type StageCategory = (typeof stageCategories.values)[number]["value"];
 export type InteractionKind = (typeof interactionKinds.values)[number]["value"];
 export type InteractionDirection = (typeof interactionDirections.values)[number]["value"];
+
+export const hasDirection = (kind: unknown): boolean => kind !== "meeting";
 export type WaitingState = (typeof waitingStates.values)[number]["value"];
 export type SalaryPeriod = (typeof salaryPeriods.values)[number]["value"];

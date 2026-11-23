@@ -1,12 +1,12 @@
-import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, isEmptyValue, isStoredField } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, isEmptyValue, isStoredField, linkRuleErrors } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
-import { Fragment, type ReactNode, useId } from "react";
+import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { richTextSize } from "../components/rich-text/RichTextFrame";
 import { type Action, MoreMenu } from "../components/Actions";
 import { Page } from "../components/Page";
-import { RecordFact, RecordLayout, RecordProperties, RecordProperty } from "../components/RecordLayout";
+import { RecordFact, RecordLayout, RecordProperties, RecordProperty, RecordSwitch } from "../components/RecordLayout";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { useToday } from "../hooks/use-today";
 import { EntityInlineField, type SaveField } from "./EntityInlineField";
@@ -87,7 +87,14 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
         }
         action={action && <Skeleton className="h-control w-loading-value" />}
         menu={menu && <Skeleton className="size-control" />}
-        switches={switches.length > 0 && switches.map((field) => <Skeleton key={field.key} className="h-control w-full md:w-loading-value" />)}
+        switches={
+          switches.length > 0 &&
+          switches.map((field) => (
+            <RecordSwitch key={field.key} label={field.label}>
+              <Skeleton className="h-control w-full md:w-loading-value" />
+            </RecordSwitch>
+          ))
+        }
         notes={notes && <Skeleton className={cn("box-content h-rich-text w-full rounded-card border border-transparent", richTextSize)} />}
       />
       {cards && <Skeleton className="h-loading-card w-full rounded-card" />}
@@ -118,10 +125,12 @@ export function EntityRecordView({
 }: EntityRecordViewProps) {
   const ownPrefix = useId();
   const idPrefix = givenPrefix ?? ownPrefix;
-  const { name, facts, switches, notes, card: all } = recordPageFields(type);
+  const { name, facts, switches: allSwitches, notes, card: all } = recordPageFields(type);
+  const switches = allSwitches.filter((field) => type.recordPage.shownWhen?.[field.key]?.(values) ?? true);
   const draft = draftDirty !== undefined;
   const card = draft ? all.filter(isStoredField) : all;
 
+  const holdsLastLink = (field: FieldDefinition) => !draft && linkRuleErrors(type, { ...values, [field.key]: [] }, { [field.key]: [] })[field.key] !== undefined;
   const controlOf = (field: FieldDefinition) => (field.computed ? controls[field.key] : undefined);
   const labelFor = (field: FieldDefinition) => {
     const given = controlOf(field);
@@ -146,6 +155,7 @@ export function EntityRecordView({
         value={values[field.key]}
         placeholder={placeholder}
         error={errors[field.key]}
+        required={holdsLastLink(field) || undefined}
         onSave={onSave}
       />
     ));
@@ -191,7 +201,14 @@ export function EntityRecordView({
         facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
         action={headerAction}
         menu={menu && <MoreMenu actions={menu} />}
-        switches={switches.length > 0 && switches.map((field) => <Fragment key={field.key}>{inline(field)}</Fragment>)}
+        switches={
+          switches.length > 0 &&
+          switches.map((field) => (
+            <RecordSwitch key={field.key} label={field.label} htmlFor={fieldControlId(idPrefix, field)}>
+              {inline(field)}
+            </RecordSwitch>
+          ))
+        }
         notes={notes && inline(notes, notes.placeholder ?? notes.label)}
       />
       {children}

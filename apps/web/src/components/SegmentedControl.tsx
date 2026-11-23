@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { RadioGroup } from "radix-ui";
-import { type ComponentProps, useLayoutEffect, useRef } from "react";
+import { type ComponentProps, type KeyboardEvent, useLayoutEffect, useRef } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +21,8 @@ export const segmentedChoice =
   "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground max-md:min-w-button-hit";
 export const segmentedCurrent = "bg-segment-thumb text-foreground";
 export const segmentedFill = "flex w-full shrink-0 *:flex-auto";
+
+const arrowSteps: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 
 export function SegmentedControl<V extends string>({ id, label, options, value, onChange, disabled, invalid, describedBy, className, onPointerDown, onKeyDown }: SegmentedControlProps<V>) {
   const root = useRef<HTMLDivElement>(null);
@@ -45,6 +47,20 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
     moving.style.right = "";
   }, [chosen]);
 
+  function chooseByArrow(event: KeyboardEvent<HTMLDivElement>) {
+    const step = arrowSteps[event.key];
+    const radios = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
+    const at = radios.indexOf(event.target as HTMLElement);
+    if (step === undefined || at < 0 || disabled) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onKeyDown?.(event);
+    const next = (at + step + radios.length) % radios.length;
+    radios[next]?.focus();
+    const option = options[next];
+    if (option && option.value !== value) onChange(option.value);
+  }
+
   return (
     <RadioGroup.Root
       ref={root}
@@ -57,6 +73,7 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
       aria-describedby={describedBy}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
+      onKeyDownCapture={chooseByArrow}
       orientation="horizontal"
       data-slot="segmented-control"
       className={cn(segmentedTrack, "relative isolate align-top", className)}

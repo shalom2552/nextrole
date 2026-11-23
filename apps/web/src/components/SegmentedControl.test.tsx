@@ -48,6 +48,51 @@ test("arrow keys move to the next choice and choose it", async () => {
   expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Off" }));
 });
 
+test("an arrow key chooses at once, even when the key is let go before anything else runs", () => {
+  const onChange = renderControl();
+
+  const on = screen.getByRole("radio", { name: "On" });
+  on.focus();
+  fireEvent.keyDown(on, { key: "ArrowRight" });
+  fireEvent.keyUp(on, { key: "ArrowRight" });
+
+  expect(onChange).toHaveBeenCalledTimes(1);
+  expect(onChange).toHaveBeenCalledWith("off");
+  expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Off" }));
+});
+
+test("arrow keys wrap round the ends, up and left go back, down and right go on", () => {
+  const onChange = vi.fn();
+  const { rerender } = render(<SegmentedControl label="Reduce motion" options={options} value="off" onChange={onChange} />);
+
+  const press = (name: string, key: string) => {
+    const radio = screen.getByRole("radio", { name });
+    radio.focus();
+    fireEvent.keyDown(radio, { key });
+    fireEvent.keyUp(radio, { key });
+  };
+  press("Off", "ArrowRight");
+  expect(onChange).toHaveBeenLastCalledWith("system");
+
+  rerender(<SegmentedControl label="Reduce motion" options={options} value="system" onChange={onChange} />);
+  press("System", "ArrowLeft");
+  expect(onChange).toHaveBeenLastCalledWith("off");
+  press("System", "ArrowUp");
+  expect(onChange).toHaveBeenLastCalledWith("off");
+  press("System", "ArrowDown");
+  expect(onChange).toHaveBeenLastCalledWith("on");
+  expect(onChange).toHaveBeenCalledTimes(4);
+});
+
+test("an arrow key in a disabled control chooses nothing", () => {
+  const onChange = vi.fn();
+  render(<SegmentedControl label="Reduce motion" options={options} value="on" disabled onChange={onChange} />);
+
+  fireEvent.keyDown(screen.getByRole("radio", { name: "On" }), { key: "ArrowRight" });
+
+  expect(onChange).not.toHaveBeenCalled();
+});
+
 test("the thumb sits in the chosen choice, hidden from screen readers, placed by CSS with nothing measured, and follows a new value", () => {
   const { rerender } = render(<SegmentedControl label="Reduce motion" options={options} value="on" onChange={vi.fn()} />);
 
