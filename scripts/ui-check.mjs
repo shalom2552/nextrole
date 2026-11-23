@@ -48,6 +48,9 @@ async function targets(browser) {
     list.push({ path: `/${type}/new` });
   }
   list.push({ path: "/pipeline" });
+  for (const [path, menu] of [["/pipeline", "Display"], ["/applications", "Display"], ["/applications?type=kanban", "Display"], ["/contacts", "Display"], ["/organizations", "Display"], ["/applications", "Filter"]]) {
+    list.push({ path, label: `${path} (${menu} menu)`, menu });
+  }
   for (const path of await railLinks(browser, "/settings", "/settings/")) list.push({ path });
   for (const path of await railLinks(browser, "/fields", "/fields/")) list.push({ path });
   const listId = await firstId("/api/option-lists");
@@ -286,6 +289,62 @@ function measure() {
   return issues;
 }
 
+function measureMenu() {
+  const panel = [...document.querySelectorAll("[role=dialog][data-state=open]")].at(-1);
+  if (!panel) return null;
+  const box = panel.getBoundingClientRect();
+  const shown = (e) => e.checkVisibility() && e.getBoundingClientRect().height > 0;
+  const scrollers = [...panel.querySelectorAll("*")].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && shown(e));
+  const leaves = [...panel.querySelectorAll("*")].filter((e) => e.children.length === 0 && shown(e));
+  const bottoms = leaves.map((e) => {
+    const scroller = scrollers.find((s) => s.contains(e));
+    return Math.min(e.getBoundingClientRect().bottom, scroller ? scroller.getBoundingClientRect().bottom : Infinity);
+  });
+  const s = getComputedStyle(panel);
+  return {
+    title: panel.querySelector("h2")?.textContent || panel.getAttribute("aria-label"),
+    sheet: panel.dataset.slot === "drawer-content" || panel.hasAttribute("data-vaul-drawer-direction"),
+    top: box.top,
+    bottom: box.bottom,
+    room: innerHeight,
+    empty: box.bottom - Number.parseFloat(s.paddingBottom) - Number.parseFloat(s.borderBottomWidth) - Math.max(...bottoms),
+    scrollers: scrollers.length,
+    unfaded: scrollers.filter((e) => e.scrollHeight - e.clientHeight - e.scrollTop > 1 && !(e.dataset.more ?? "").includes("end")).length,
+  };
+}
+
+async function walkMenu(page, menu) {
+  const issues = [];
+  const add = (rule, what) => issues.push({ rule, what });
+  let firstTop;
+  const check = async (where) => {
+    await settle(page);
+    const m = await page.evaluate(measureMenu);
+    if (!m) return add("menu-page", `${where}: no open menu`);
+    const name = `${menu} ${where}`;
+    if (m.scrollers > 1) add("menu-page", `${name} has ${m.scrollers} scroll areas, not one`);
+    if (m.unfaded) add("menu-page", `${name} cuts content with no fade at the end`);
+    if (m.top < -0.5 || m.bottom > m.room + 0.5) add("menu-page", `${name} runs out of the window (${Math.round(m.top)} to ${Math.round(m.bottom)} of ${m.room})`);
+    if (!m.sheet && m.empty > 12) add("menu-page", `${name} has ${Math.round(m.empty)}px empty under its content`);
+    firstTop ??= m.top;
+    if (m.sheet && Math.abs(m.top - firstTop) > 0.5) add("menu-page", `${name} moves the sheet's top by ${Math.round(m.top - firstTop)}px`);
+  };
+  await page.getByRole("button", { name: new RegExp(`^${menu}`) }).filter({ visible: true }).first().click();
+  await page.locator("[role=dialog]").first().waitFor();
+  await check("main page");
+  const rows = await page.locator("[role=dialog] [data-sub-view-row]:visible, [role=dialog] [cmdk-item]:visible").count();
+  for (let at = 0; at < Math.min(rows, 3); at++) {
+    const row = page.locator("[role=dialog] [data-sub-view-row]:visible, [role=dialog] [cmdk-item]:visible").nth(at);
+    const what = ((await row.getAttribute("data-sub-view-row")) ?? (await row.textContent()) ?? "").trim().slice(0, 20);
+    await row.click();
+    await check(`page "${what}"`);
+    await page.keyboard.press("Escape");
+    await check(`back from "${what}"`);
+  }
+  await page.keyboard.press("Escape");
+  return issues;
+}
+
 async function settle(page) {
   await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
   await page
@@ -326,7 +385,8 @@ for (const width of widths) {
           await page.locator("[role=dialog]").first().waitFor();
           await settle(page);
         }
-        for (const issue of await page.evaluate(measure)) found.push({ label, width, ...issue });
+        const issues = target.menu ? await walkMenu(page, target.menu) : await page.evaluate(measure);
+        for (const issue of issues) found.push({ label, width, ...issue });
         break;
       } catch (error) {
         if (attempt === 2) failed.push(`${label} @${width}: ${error.message.split("\n")[0]}`);

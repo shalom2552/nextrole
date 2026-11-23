@@ -146,7 +146,7 @@ function FieldOptions({ field, records, touch, back, onPick }: Omit<FieldListPro
   const definition = useListDefinition(field.list);
   return (
     <>
-      <SubViewHeader title={field.label} onBack={back} sheet={touch} />
+      <SubViewHeader title={field.label} onBack={back} />
       <OptionPickerMenu
         definition={definition}
         label={field.label}

@@ -90,3 +90,7 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-23] work | follow-up round fixes: quick log line, date boxes, phone row day
 - `gotchas-css` Browsers: every date box drops its native look; Clear's room is kept at rest. `ui-catalog`: `DateBox`.
 - `glossary` Log button: the direction line, a Meeting always yours. Index Open: real-phone check of the date boxes.
+
+## [2026-11-23] work | menu shell: one scroller per page, real phone sheet header
+- `ui-catalog`: one scroll area per menu page; `MenuScroller`, `SheetBody`, `CheckSections`, `SubViewHeader`. `gotchas-css`: `UncappedLists`; a picker sheet keeps its height from the first sub-page.
+- `tech-debt`: the Columns `fieldset` shortcut paid off.

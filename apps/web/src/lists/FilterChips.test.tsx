@@ -153,12 +153,15 @@ test("unchecking a chip's last option keeps its editor open until it closes, the
   await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^Remote: /));
 });
 
-test("on a phone a chip's editor is a sheet that raises no keyboard", async () => {
+test("on a phone a chip's editor is a sheet titled by its field, Remove at its head, that raises no keyboard", async () => {
   window.innerWidth = 400;
   renderChips([headcount]);
   fireEvent.click(await screen.findByRole("button", { name: /^Headcount:/ }));
 
-  const sheet = await screen.findByRole("dialog", { name: copy.lists.filter.title });
+  const sheet = await screen.findByRole("dialog", { name: "Headcount" });
+  const head = within(sheet).getByRole("heading", { name: "Headcount" }).parentElement as HTMLElement;
+  expect(within(head).getByRole("button", { name: copy.lists.filter.remove })).toBeDefined();
+  expect(within(sheet).getAllByText("Headcount")).toHaveLength(1);
   for (const box of within(sheet).getAllByRole("textbox")) expect(box).not.toBe(document.activeElement);
 });
 

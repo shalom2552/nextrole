@@ -67,7 +67,7 @@ export function FilterEditor({ field, controls, touch, onBack, onRemoved }: Filt
   );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <SubViewHeader title={field.label} onBack={onBack} action={remove} sheet={touch} />
+      <SubViewHeader title={field.label} onBack={onBack} action={remove} />
       {field.filter && <TypeEditor type={field.filter} filter={filter} field={field} context={context} touch={touch} onChange={onChange} />}
     </div>
   );

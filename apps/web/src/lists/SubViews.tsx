@@ -1,36 +1,43 @@
 import { copy } from "@nextrole/shared";
 import { ArrowLeftIcon } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
 import { useBackCloses } from "../components/history-layers";
 import { MenuRule, UncappedLists } from "../components/picker/PickerMenu";
-import { pickerStart } from "../components/picker/PickerSurface";
+import { pickerStart, useSheetPages } from "../components/picker/PickerSurface";
 
 interface SubViewHeaderProps {
   title: string;
-  onBack?: () => void;
+  onBack?: (() => void) | undefined;
   action?: ReactNode;
-  sheet?: boolean;
 }
 
-export function SubViewHeader({ title, onBack, action, sheet = false }: SubViewHeaderProps) {
+export function SubViewHeader({ title, onBack, action }: SubViewHeaderProps) {
+  const sheet = useSheetPages();
+  const show = sheet?.show;
+  const back = useRef(onBack);
+  back.current = onBack;
+  const backs = onBack !== undefined;
+  useLayoutEffect(() => {
+    if (!show) return;
+    show({ title, back: backs ? () => back.current?.() : undefined });
+    return () => show(null);
+  }, [show, title, backs]);
+
+  if (sheet) return sheet.end && action ? createPortal(action, sheet.end) : null;
   return (
     <>
-      <div
-        data-sub-view-header={sheet ? "sheet" : ""}
-        className={cn("flex shrink-0 items-center gap-buttons", sheet && "-mx-display-x -mt-menu-pad mb-menu-pad h-dialog-head border-b px-display-x")}
-      >
+      <div className="flex shrink-0 items-center gap-buttons">
         {onBack && <IconButton data-sub-view-back="" label={copy.common.back} icon={ArrowLeftIcon} size="icon" onClick={onBack} />}
-        <span className={cn("min-w-0 flex-1 truncate", !onBack && "px-picker-item-x", sheet ? "text-dialog-title" : "text-row-title")}>{title}</span>
+        <span className={cn("min-w-0 flex-1 truncate text-row-title", !onBack && "px-picker-item-x")}>{title}</span>
         {action}
       </div>
-      {!sheet && <MenuRule />}
+      <MenuRule />
     </>
   );
 }
-
-const pageScrollers = (page: HTMLElement | null) => [...(page?.querySelectorAll<HTMLElement>("[data-menu-scroll]") ?? [])];
 
 const viewStart = `${pickerStart}, [data-slot="line-input"]`;
 
@@ -49,7 +56,7 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
   const listRoot = useRef<HTMLDivElement>(null);
   const viewRoot = useRef<HTMLDivElement>(null);
   const left = useRef<Id | null>(null);
-  const scrolled = useRef<number[]>([]);
+  const sheet = useSheetPages();
   const view = open === null ? null : children(open, back);
   const shown = view !== null && view !== undefined && view !== false;
 
@@ -62,13 +69,7 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
     }
     const from = left.current;
     left.current = null;
-    if (from === null) return;
-    const scrollers = pageScrollers(listRoot.current);
-    scrolled.current.forEach((top, at) => {
-      const scroller = scrollers[at];
-      if (scroller) scroller.scrollTop = top;
-    });
-    listRoot.current?.querySelector<HTMLElement>(returnTo ?? `[data-sub-view-row="${CSS.escape(from)}"]`)?.focus();
+    if (from !== null) listRoot.current?.querySelector<HTMLElement>(returnTo ?? `[data-sub-view-row="${CSS.escape(from)}"]`)?.focus();
   }, [open, touch, returnTo]);
 
   useEffect(() => {
@@ -95,7 +96,7 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
   useBackCloses(touch && shown ? 1 : 0, () => backRef.current());
 
   function openView(id: Id) {
-    scrolled.current = pageScrollers(listRoot.current).map((scroller) => scroller.scrollTop);
+    sheet?.hold();
     setOpen(id);
   }
 

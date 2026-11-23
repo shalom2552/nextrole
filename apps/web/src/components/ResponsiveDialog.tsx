@@ -89,6 +89,9 @@ interface ResponsiveDialogProps {
   routed?: boolean;
   autoFocus?: boolean;
   titleIcon?: ReactNode;
+  onBack?: (() => void) | undefined;
+  headEnd?: ReactNode;
+  height?: number | undefined;
   children: ReactNode;
 }
 
@@ -101,7 +104,21 @@ type Leaving = "back" | "out";
 
 const rootId = 0;
 
-export function ResponsiveDialog({ open, onOpenChange, title, description, heading, side = false, routed = false, autoFocus = true, titleIcon, children }: ResponsiveDialogProps) {
+export function ResponsiveDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  heading,
+  side = false,
+  routed = false,
+  autoFocus = true,
+  titleIcon,
+  onBack,
+  headEnd,
+  height,
+  children,
+}: ResponsiveDialogProps) {
   const mobile = useBelow("md");
   const narrow = useBelow("xl");
   const slot = useSidePanelSlot();
@@ -226,9 +243,10 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
     if (!open && dock && (active === document.body || contentNode.current?.contains(active))) restoreFocus();
   }, [open, dock, restoreFocus]);
 
+  const back = pushed.length > 0 ? () => request("back") : onBack;
   const header = (
     <div className="flex min-w-0 flex-1 items-center gap-buttons">
-      {pushed.length > 0 && (
+      {back && (
         <TooltipProvider>
           <IconButton
             ref={focusOnMount}
@@ -238,7 +256,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
             size="icon"
             data-edge="start"
             onFocus={(event) => event.preventDefault()}
-            onClick={() => request("back")}
+            onClick={back}
           />
         </TooltipProvider>
       )}
@@ -247,6 +265,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
       </ViewTitle>
       {top.heading}
       {pushed.length === 0 && titleIcon}
+      {headEnd}
     </div>
   );
 
@@ -318,7 +337,7 @@ export function ResponsiveDialog({ open, onOpenChange, title, description, headi
         )
       ) : mobile ? (
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
-          <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={focus.onCloseAutoFocus}>
+          <DrawerContent ref={contentRef} aria-describedby={describedBy} style={height === undefined ? undefined : { height }} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={focus.onCloseAutoFocus}>
             <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-left" : "h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-left"}>
               {described(header)}
             </DrawerHeader>

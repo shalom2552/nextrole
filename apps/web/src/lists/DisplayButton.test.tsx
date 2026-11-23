@@ -69,6 +69,26 @@ test("on a phone Display is an icon button whose sheet leaves the keyboard down,
   expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }));
 });
 
+test("on a phone a picker's title and Back are the sheet's own head, and the sheet keeps the height it opened at", async () => {
+  renderDisplay({ width: 400, initial: { viewType: "kanban", group: "kind" }, board: kinds });
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
+  const sheet = await screen.findByRole("dialog", { name: displayTitle });
+  const opened = vi.spyOn(sheet, "offsetHeight", "get").mockReturnValue(700);
+
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }));
+  expect(screen.getByRole("dialog", { name: copy.lists.display.sort })).toBe(sheet);
+  const head = within(sheet).getByRole("heading", { name: copy.lists.display.sort }).parentElement as HTMLElement;
+  expect(within(head).getByRole("button", { name: copy.common.back })).toBe(document.activeElement);
+  expect(within(sheet).getAllByRole("heading")).toHaveLength(1);
+  expect(sheet.style.height).toBe("700px");
+
+  opened.mockReturnValue(300);
+  fireEvent.click(within(head).getByRole("button", { name: copy.common.back }));
+  expect(screen.getByRole("dialog", { name: displayTitle })).toBe(sheet);
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.lists.display.groupedBy(label.kind) }));
+  expect(sheet.style.height).toBe("700px");
+});
+
 test.each([
   ["on a desktop", desktopWidth],
   ["on a phone", 400],
@@ -382,21 +402,4 @@ test("Stages and Card Fields share one scroller with no rule in it: the Card Fie
   expect(scroller.contains(within(panel).getByRole("group", { name: copy.lists.board.cardFields }))).toBe(true);
   expect(scroller.querySelector("[data-slot=menu-rule]")).toBeNull();
   expect(scroller.querySelectorAll("[data-slot=check-section-head]")).toHaveLength(2);
-});
-
-test.each([
-  ["on a desktop", desktopWidth],
-  ["on a phone", 400],
-])("%s the board's lists keep their scroll when a picker opens and Back comes back to them", async (_case, width) => {
-  renderDisplay({ width, initial: { viewType: "kanban", group: "kind" }, board: kinds });
-  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
-  const scroller = within(panel).getByRole("group", { name: kindsTitle }).closest("[data-menu-scroll]") as HTMLElement;
-  Object.defineProperty(scroller, "scrollTop", { value: 120, writable: true });
-
-  fireEvent.click(within(panel).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }));
-  scroller.scrollTop = 0;
-  fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
-
-  expect(scroller.scrollTop).toBe(120);
 });

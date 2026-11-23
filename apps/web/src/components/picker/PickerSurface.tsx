@@ -1,5 +1,5 @@
 import { Popover as PopoverPrimitive, Slot } from "radix-ui";
-import { type CSSProperties, type KeyboardEvent, type ReactElement, type ReactNode, useRef } from "react";
+import { type CSSProperties, createContext, type KeyboardEvent, type ReactElement, type ReactNode, type Ref, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { useBelow } from "../../hooks/use-below";
@@ -25,6 +25,29 @@ interface PickerSurfaceProps {
   children: (inSheet: boolean) => ReactNode;
 }
 
+interface SheetPage {
+  title: string;
+  back: (() => void) | undefined;
+}
+
+interface SheetPages {
+  show: (page: SheetPage | null) => void;
+  hold: () => void;
+  end: HTMLElement | null;
+}
+
+const SheetPagesContext = createContext<SheetPages | null>(null);
+
+export const useSheetPages = () => useContext(SheetPagesContext);
+
+export function SheetBody({ slot, ref, children }: { slot: string; ref?: Ref<HTMLDivElement>; children: ReactNode }) {
+  return (
+    <div ref={ref} data-slot={slot} className={cn("flex min-h-0 flex-1 flex-col px-display-x pt-menu-pad pb-dialog-y [--picker-x:var(--spacing-display-x)]", sheetRules)}>
+      <UncappedLists value>{children}</UncappedLists>
+    </div>
+  );
+}
+
 export function PickerSurface({ open, onOpenChange, title, trigger, slot, align = "start", className, children }: PickerSurfaceProps) {
   const { sheet, touch } = usePickerSheet();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -33,14 +56,9 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
 
   if (sheet) {
     return (
-      <>
-        <Slot.Root onClick={() => onOpenChange(true)}>{trigger}</Slot.Root>
-        <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={title} autoFocus={false}>
-          <div data-slot={slot} className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-display-x pt-menu-pad pb-dialog-y [--picker-x:var(--spacing-display-x)]", sheetRules)}>
-            <UncappedLists value>{children(true)}</UncappedLists>
-          </div>
-        </ResponsiveDialog>
-      </>
+      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} trigger={trigger} slot={slot}>
+        {children(true)}
+      </PickerSheet>
     );
   }
 
@@ -81,6 +99,43 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
         {children(false)}
       </PopoverContent>
     </Popover>
+  );
+}
+
+type PickerSheetProps = Pick<PickerSurfaceProps, "open" | "onOpenChange" | "title" | "trigger" | "slot"> & { children: ReactNode };
+
+function PickerSheet({ open, onOpenChange, title, trigger, slot, children }: PickerSheetProps) {
+  const [page, show] = useState<SheetPage | null>(null);
+  const [end, setEnd] = useState<HTMLElement | null>(null);
+  const [held, setHeld] = useState<number>();
+  const body = useRef<HTMLDivElement>(null);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setHeld(undefined);
+  }
+  const hold = useCallback(() => setHeld((current) => current ?? body.current?.closest<HTMLElement>("[role=dialog]")?.offsetHeight), []);
+  const pages = useMemo(() => ({ show, hold, end }), [hold, end]);
+
+  return (
+    <>
+      <Slot.Root onClick={() => onOpenChange(true)}>{trigger}</Slot.Root>
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={page?.title ?? title}
+        onBack={page?.back}
+        headEnd={<div ref={setEnd} className="-me-button-x ml-auto flex shrink-0 items-center" />}
+        height={held}
+        autoFocus={false}
+      >
+        <SheetPagesContext.Provider value={pages}>
+          <SheetBody ref={body} slot={slot}>
+            {children}
+          </SheetBody>
+        </SheetPagesContext.Provider>
+      </ResponsiveDialog>
+    </>
   );
 }
 

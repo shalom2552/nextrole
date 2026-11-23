@@ -142,7 +142,7 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
         const { title, Picker } = pickers[id];
         return (
           <>
-            <SubViewHeader title={title} onBack={back} sheet={touch} />
+            <SubViewHeader title={title} onBack={back} />
             <Picker {...controls} touch={touch} close={back} />
           </>
         );

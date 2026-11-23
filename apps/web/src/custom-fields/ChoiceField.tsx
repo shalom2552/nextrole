@@ -5,7 +5,6 @@ import { useState } from "react";
 import { CommandItem } from "@/components/ui/command";
 import { InlineField } from "../components/InlineField";
 import { useDialogStack, useDialogView } from "../components/ResponsiveDialog";
-import { cn } from "@/lib/utils";
 import {
   matchesName,
   PickerCommand,
@@ -17,11 +16,9 @@ import {
   PickerLoading,
   PickerRetry,
   pickerItem,
-  sheetRules,
-  UncappedLists,
 } from "../components/picker/PickerMenu";
 import { PickerSearch } from "../components/picker/PickerSearch";
-import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
+import { PickerSurface, SheetBody, usePickerSheet } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { type LoadingQuery, loadFailure } from "../api/query-client";
 
@@ -128,11 +125,9 @@ interface ChoiceViewProps<V extends string> {
 function ChoiceView<V extends string>(props: ChoiceViewProps<V>) {
   const view = useDialogView();
   return (
-    <div data-slot="option-picker" className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-display-x pt-menu-pad pb-dialog-y [--picker-x:var(--spacing-display-x)]", sheetRules)}>
-      <UncappedLists value>
-        <ChoiceMenu {...props} touch close={view.close} />
-      </UncappedLists>
-    </div>
+    <SheetBody slot="option-picker">
+      <ChoiceMenu {...props} touch close={view.close} />
+    </SheetBody>
   );
 }
 
