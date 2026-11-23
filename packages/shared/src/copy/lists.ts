@@ -151,6 +151,7 @@ export const lists = {
     cardFieldsReset: `Reset Card ${field.title.many}`,
     cardFieldsChanged: (n: number) => `${count(n, field.sentence)} on cards`,
     cardJoin: " · ",
+    cardDate: (label: string, date: string) => `${label} ${date}`,
     columnActions: (column: string) => `${common.moreActions} for ${column}`,
     rename: "Rename",
     moveLeft: "Move Left",

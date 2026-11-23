@@ -11,6 +11,7 @@ import {
 import { Fragment, type ReactNode, useCallback, useMemo } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import type { KanbanColumn } from "../components/Kanban";
+import { dateText } from "../entities/fields/cells";
 import { calendarDaysSince, formatDays } from "../entities/fields/day";
 import { listedFields } from "../entities/fields/list-parts";
 import { useMinuteClock } from "../hooks/use-minute-clock";
@@ -68,11 +69,10 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
                   {index > 0 && copy.lists.board.cardJoin}
                   {one.kind === "checkbox" ? (
                     one.label
+                  ) : one.kind === "date" ? (
+                    copy.lists.board.cardDate(one.label, dateText(one, record.values[one.key]) ?? "")
                   ) : (
-                    <>
-                      {one.kind === "date" && `${one.label} `}
-                      <Cell field={one} value={record.values[one.key]} plain related={record.related} />
-                    </>
+                    <Cell field={one} value={record.values[one.key]} plain related={record.related} />
                   )}
                 </Fragment>
               ))}

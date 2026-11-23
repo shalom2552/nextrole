@@ -1,7 +1,7 @@
 import {
   applicationStageField,
   appliedAt,
-  isOpenStage,
+  applicationAppliedField,
   changeLabel,
   copy,
   contactOrganizationsLink,
@@ -103,14 +103,9 @@ function lastContactIn(world: RecordsAndLists, slug: string, id: string): string
   return times.sort().at(-1) ?? null;
 }
 
-function appliedIn(world: RecordsAndLists, application: EntityRecord): string | null {
-  const stages = world.lists[applicationStageField.list] ?? [];
-  return appliedAt(historyOf(world, application), (stageId) => stages.some((stage) => stage.id === stageId && isOpenStage(stage)));
-}
-
 const readers: Record<string, (world: RecordsAndLists, slug: string, record: EntityRecord) => string | null> = {
   lastContact: (world, slug, record) => lastContactIn(world, slug, record.id),
-  applied: (world, _slug, record) => appliedIn(world, record),
+  [applicationAppliedField.key]: (world, _slug, record) => appliedAt(historyOf(world, record), world.lists[applicationStageField.list] ?? []),
 };
 
 function withRelated(record: EntityRecord, world: RecordsAndLists, type?: EntityType): EntityRecord {

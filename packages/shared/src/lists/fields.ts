@@ -2,7 +2,7 @@ import type { EntityRecord } from "../fields/entity-values.js";
 import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.js";
 import type { Option } from "../option-lists/definition.js";
 import type { FilterType } from "./filters.js";
-import { type ListContext, type ListGrouping, listKindOf, type SortKey } from "./kinds.js";
+import { byMonth, type ListContext, type ListGrouping, listKindOf, type SortKey } from "./kinds.js";
 import type { ListSort, SortDirection } from "./state.js";
 import { lists } from "../copy/lists.js";
 
@@ -35,7 +35,7 @@ const updated: ListField = {
   filter: "date",
   filterValue: (record) => record.updatedAt,
   options: null,
-  grouping: null,
+  grouping: byMonth(lists.state.noValue(lists.state.updated), (record) => record.updatedAt),
   column: false,
 };
 
@@ -69,6 +69,9 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
     ...(field.key === board && { boardDefault: true as const }),
   }));
 }
+
+export const groupHidesColumn = (fields: readonly ListField[], group: string | null): string | null =>
+  group !== null && !fields.find((field) => field.key === group)?.grouping?.byTime ? group : null;
 
 export function boardFields(fields: readonly ListField[]): readonly ListField[] {
   return fields.filter((field) => field.grouping?.dropValue);

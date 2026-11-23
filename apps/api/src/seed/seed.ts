@@ -1,4 +1,4 @@
-import { copy, type CustomFieldDefinition, dayOf, resolveFilterDay, type SalaryPeriod } from "@nextrole/shared";
+import { applicationAppliedField, copy, type CustomFieldDefinition, dayOf, resolveFilterDay, type SalaryPeriod } from "@nextrole/shared";
 
 const names = copy.starter.fields;
 
@@ -103,40 +103,41 @@ const links: [number, number, string][] = [
 const [onsite, hybrid, remote] = copy.starter.lists.workModes.options;
 const [referral, linkedIn, academy, agency, direct, meetup] = copy.starter.lists.sourceChannels.options;
 
+type HistoryPath = [stage: string, daysAgo: number][];
+
 const applications: [
   organization: number,
   role: string | null,
   stage: string,
+  applied: number | HistoryPath | null,
   location: string | null,
   workMode: string | null,
   salary: [amount: number, period: SalaryPeriod] | null,
   source?: string,
   referrer?: number,
 ][] = [
-  [0, "Software Development", "Interviewing", "New York", hybrid, [165000, "year"], referral, 1],
-  [1, "Software Development", "Offer", "Toronto", remote, [210000, "year"], linkedIn],
-  [1, "Platform Engineering", "Applied", "Toronto", onsite, null, direct],
-  [2, "Data Engineering", "Interviewing", "Amsterdam", hybrid, [6800, "month"], agency],
-  [4, "Platform Engineering", "Rejected", "Berlin", onsite, [7200, "month"], linkedIn],
-  [5, "Software Development", "Wishlist", "Remote", remote, null, referral, 4],
-  [6, "Embedded Development", "Applied", "New York", onsite, [150000, "year"], academy],
-  [7, "Software Development", "Accepted", "Remote", remote, [175000, "year"], meetup],
-  [11, "AI Integration", "Interviewing", "New York", hybrid, [14000, "month"], referral, 2],
-  [11, null, "Wishlist", null, null, null],
-  [12, "Software Development", "Rejected", "Toronto", hybrid, null, linkedIn],
-  [13, "Platform Engineering", "Rejected", "Berlin", remote, [95000, "year"], direct],
-  [0, "AI Integration", "Rejected", "New York", onsite, [190000, "year"], referral],
-  [2, "AI Integration", "Wishlist", "Amsterdam", null, null, agency],
-  [4, "AI Integration", "Applied", "Berlin", remote, [5900, "month"], linkedIn],
-  [6, "Software Development", "Rejected", null, onsite, null],
-  [7, "Platform Engineering", "Applied", "Remote", remote, [160000, "year"], referral, 9],
-  [12, "AI Integration", "Offer", "Toronto", hybrid, [11500, "month"], direct],
-  [13, "Data Engineering", "Interviewing", "Berlin", hybrid, [120000, "year"], referral],
-  [5, "Developer Tooling and Internal Platform Engineering for Large Distributed Teams", "Applied", "London", remote, [8000, "month"]],
+  [0, "Software Development", "Interviewing", 21, "New York", hybrid, [165000, "year"], referral, 1],
+  [1, "Software Development", "Offer", 38, "Toronto", remote, [210000, "year"], linkedIn],
+  [1, "Platform Engineering", "Applied", 3, "Toronto", onsite, null, direct],
+  [2, "Data Engineering", "Interviewing", 16, "Amsterdam", hybrid, [6800, "month"], agency],
+  [4, "Platform Engineering", "Rejected", 30, "Berlin", onsite, [7200, "month"], linkedIn],
+  [5, "Software Development", "Wishlist", null, "Remote", remote, null, referral, 4],
+  [6, "Embedded Development", "Applied", 5, "New York", onsite, [150000, "year"], academy],
+  [7, "Software Development", "Accepted", 40, "Remote", remote, [175000, "year"], meetup],
+  [11, "AI Integration", "Interviewing", 18, "New York", hybrid, [14000, "month"], referral, 2],
+  [11, null, "Wishlist", null, null, null, null],
+  [12, "Software Development", "Rejected", 26, "Toronto", hybrid, null, linkedIn],
+  [13, "Platform Engineering", "Rejected", 33, "Berlin", remote, [95000, "year"], direct],
+  [0, "AI Integration", "Rejected", 9, "New York", onsite, [190000, "year"], referral],
+  [2, "AI Integration", "Wishlist", null, "Amsterdam", null, null, agency],
+  [4, "AI Integration", "Applied", 1, "Berlin", remote, [5900, "month"], linkedIn],
+  [6, "Software Development", "Rejected", 22, null, onsite, null],
+  [7, "Platform Engineering", "Applied", 12, "Remote", remote, [160000, "year"], referral, 9],
+  [12, "AI Integration", "Offer", 35, "Toronto", hybrid, [11500, "month"], direct],
+  [13, "Data Engineering", "Interviewing", 14, "Berlin", hybrid, [120000, "year"], referral],
+  [5, "Developer Tooling and Internal Platform Engineering for Large Distributed Teams", "Applied", [["Wishlist", 35], ["Applied", 28], ["Wishlist", 20], ["Applied", 2]], "London", remote, [8000, "month"]],
 ];
 
-const appliedDaysAgo = [21, 38, 3, 16, 30, null, 5, 40, 18, null, 26, 33, 9, null, 1, 22, 12, 35, 14, 2];
-const backAndForth = 19;
 const afterApplied: Record<string, (index: number) => string[]> = {
   Interviewing: () => ["Interviewing"],
   Offer: () => ["Interviewing", "Offer"],
@@ -298,10 +299,9 @@ async function main() {
     level: appStarter.list(names.level),
     questions: await field("applications", { label: "Questions to Ask", kind: "longText" }),
   };
-  const historyPath = (index: number, stage: string): [stage: string, daysAgo: number][] => {
-    if (stage === "Wishlist") return [["Wishlist", 6 + index]];
-    if (index === backAndForth) return [["Wishlist", 35], ["Applied", 28], ["Wishlist", 20], ["Applied", appliedDaysAgo[index] as number]];
-    const applied = appliedDaysAgo[index] as number;
+  const historyPath = (index: number, stage: string, applied: number | HistoryPath | null): HistoryPath => {
+    if (applied === null) return [[stage, 6 + index]];
+    if (Array.isArray(applied)) return applied;
     const after = afterApplied[stage]?.(index) ?? [];
     const gap = applied / (after.length + 1);
     return [["Wishlist", applied + 4], ["Applied", applied], ...after.map((step, k): [string, number] => [step, applied - gap * (k + 1)])];
@@ -311,13 +311,12 @@ async function main() {
     at.setUTCHours(9 + (index % 8), (index * 7) % 60, 0, 0);
     return new Date(Math.min(at.getTime(), Date.now() - 3_600_000)).toISOString();
   };
-  const dateStageHistory = async (id: string, index: number, stage: string) => {
+  const dateStageHistory = async (id: string, index: number, path: HistoryPath) => {
     const url = `/api/entities/applications/${id}/stage-history`;
-    const path = historyPath(index, stage);
     const [first] = await call<{ id: string }[]>("GET", url);
-    const newest = path.at(-1) as [string, number];
-    await call("PATCH", `${url}/${first?.id}`, { enteredAt: historyAt(index, newest[1]) });
-    for (const [name, daysAgo] of path.slice(0, -1)) await call("POST", url, { stageId: pick(stages, name), enteredAt: historyAt(index, daysAgo) });
+    const [newest, ...older] = path.toReversed();
+    await call("PATCH", `${url}/${first?.id}`, { enteredAt: historyAt(index, newest?.[1] ?? 0) });
+    for (const [name, daysAgo] of older) await call("POST", url, { stageId: pick(stages, name), enteredAt: historyAt(index, daysAgo) });
   };
   const workModes = await optionIds(appFields.workMode.list, []);
   const channels = await optionIds(appFields.source.list, []);
@@ -325,7 +324,7 @@ async function main() {
   const employmentTypes = await optionIds(appFields.employmentType.list, []);
   const levels = await listOptions(appFields.level.list);
   const applicationIds: string[] = [];
-  for (const [index, [organization, role, stage, location, workMode, salary, source, referrer]] of applications.entries()) {
+  for (const [index, [organization, role, stage, applied, location, workMode, salary, source, referrer]] of applications.entries()) {
     const slug = organizations[organization]?.[3] as string;
     const values: Json = {
       organization: orgIds[organization],
@@ -345,7 +344,7 @@ async function main() {
     };
     const id = (await written<Record_>("POST", "/api/entities/applications", values)).id;
     applicationIds.push(id);
-    await dateStageHistory(id, index, stage);
+    await dateStageHistory(id, index, historyPath(index, stage, applied));
   }
 
   const hiringRoles = await optionIds("hiring-roles", []);
@@ -448,7 +447,7 @@ async function main() {
     ["applications", "Board by Priority", { viewType: "kanban", group: appFields.priority.id }],
     ["applications", "Overdue", { filters: [{ field: appFields.deadline.id, type: "date", op: "before", date: { days: 0 } }], sort: { field: appFields.deadline.id, direction: "asc" } }],
     ["applications", "Deadline in 2 Weeks", { filters: [{ field: appFields.deadline.id, type: "date", op: "between", from: { days: 0 }, to: { days: 14 } }], sort: { field: appFields.deadline.id, direction: "asc" } }],
-    ["applications", "Applied in the Past 7 Days", { filters: [{ field: "applied", type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: "applied", direction: "desc" } }],
+    ["applications", "Applied in the Past 7 Days", { filters: [{ field: applicationAppliedField.key, type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: applicationAppliedField.key, direction: "desc" } }],
     ["applications", "Over 150K a Year", { filters: [{ field: appFields.salary.id, type: "number", op: "gt", value: 150000 }], sort: { field: appFields.salary.id, direction: "desc" } }],
     ["interactions", "Upcoming", { filters: [{ field: "occurredAt", type: "date", op: "after", date: { days: 0 } }], sort: { field: "occurredAt", direction: "asc" } }],
   ];

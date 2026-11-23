@@ -1,4 +1,5 @@
 import {
+  applicationAppliedField,
   applicationType,
   contactApplicationsLink,
   contactType,
@@ -12,7 +13,7 @@ import {
 } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { ApplicationsSection, ApplicationStage, NewApplicationButton } from "../applications/ApplicationsSection";
-import { AppliedField } from "../applications/AppliedField";
+import { appliedControl } from "../applications/AppliedField";
 import { StageHistorySection } from "../applications/StageHistorySection";
 import { InteractionsSection } from "../interactions/InteractionsSection";
 import { LinksSection } from "../links/LinksSection";
@@ -63,7 +64,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
       </>
     ),
     related: (record) => <LinksSection link={contactApplicationsLink} of={{ application: record.id }} noun={copy.terms.person} />,
-    controls: (record) => ({ applied: (id) => <AppliedField id={id} record={record} /> }),
+    controls: (record) => ({ [applicationAppliedField.key]: appliedControl(record) }),
   },
   interactions: { icon: entityLooks.interactions.icon },
 };

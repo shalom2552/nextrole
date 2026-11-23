@@ -15,7 +15,9 @@ import { initials, showsInitials } from "./look";
 import { listParent } from "./paths";
 import { recordPageFields } from "./record-page";
 
-export type ComputedControls = Readonly<Partial<Record<string, (id: string) => ReactNode>>>;
+export type ComputedControl = { control: (id: string) => ReactNode } | { shown: ReactNode };
+
+export type ComputedControls = Readonly<Partial<Record<string, ComputedControl>>>;
 
 interface EntityRecordViewProps {
   type: EntityType;
@@ -119,9 +121,16 @@ export function EntityRecordView({
   const card = draft ? all.filter(isStoredField) : all;
 
   const controlOf = (field: FieldDefinition) => (field.computed ? controls[field.key] : undefined);
-  const labelFor = (field: FieldDefinition) => (field.computed && !controlOf(field) ? undefined : fieldControlId(idPrefix, field));
+  const labelFor = (field: FieldDefinition) => {
+    const given = controlOf(field);
+    return field.computed && !(given && "control" in given) ? undefined : fieldControlId(idPrefix, field);
+  };
+  const shownOf = (field: FieldDefinition) => {
+    const given = controlOf(field);
+    return given && ("control" in given ? given.control(fieldControlId(idPrefix, field)) : given.shown);
+  };
   const inline = (field: FieldDefinition, placeholder?: string) =>
-    controlOf(field)?.(fieldControlId(idPrefix, field)) ??
+    shownOf(field) ??
     (field.computed ? (
       <ComputedValue field={field} value={values[field.key]} related={relatedRecords} placeholder={placeholder} />
     ) : (

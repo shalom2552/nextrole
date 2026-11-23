@@ -343,9 +343,18 @@ test("adding an entry ignores the grace window", async () => {
 
 test("a date in the future is refused at its field", async () => {
   const created = await application();
-  const response = await request("POST", `/api/entities/applications/${created.id}/stage-history`, { stageId: stage("Applied"), enteredAt: iso(1000) });
+  const response = await request("POST", `/api/entities/applications/${created.id}/stage-history`, { stageId: stage("Applied"), enteredAt: iso(minutes(2)) });
   expect(response.statusCode).toBe(400);
   expect(Object.keys(response.json().errors)).toEqual(["enteredAt"]);
+});
+
+test("a date a few seconds ahead, from a device whose clock runs fast, is kept as now", async () => {
+  const created = await application("Applied");
+  const [first] = await entriesOf(created.id);
+  const edited = await request("PATCH", `/api/entities/applications/${created.id}/stage-history/${first?.id}`, { enteredAt: iso(5000) });
+  expect(edited.statusCode, edited.body).toBe(200);
+  expect(edited.json().data.record.values.applied).toBe(iso(0));
+  expect(await history(created.id)).toEqual([{ stage: "Applied", at: iso(0) }]);
 });
 
 test("editing an entry so another becomes newest, or changing the newest's Stage, moves the Application with it", async () => {
@@ -477,4 +486,21 @@ test("undo and redo of a move take Applied back and forth", async () => {
   expect(await appliedNow(created.id)).toBeNull();
   expect((await redo()).statusCode).toBe(200);
   expect(await appliedNow(created.id)).toBe(iso(minutes(60)));
+});
+
+test("a list reads each Application's own Applied from its own history", async () => {
+  await graceMinutes(0);
+  const never = await application();
+  const straight = await application("Applied");
+  const back = await application();
+  await moveTo(back.id, "Applied", minutes(10));
+  await moveTo(back.id, "Wishlist", minutes(20));
+  await moveTo(back.id, "Interviewing", minutes(30));
+  const onward = await application();
+  await moveTo(onward.id, "Applied", minutes(40));
+  await moveTo(onward.id, "Offer", minutes(50));
+
+  const listed: EntityRecord[] = (await request("GET", "/api/entities/applications")).json();
+  const appliedOf = (id: string) => listed.find((record) => record.id === id)?.values.applied;
+  expect([never, straight, back, onward].map((record) => appliedOf(record.id))).toEqual([null, iso(0), iso(minutes(30)), iso(minutes(40))]);
 });

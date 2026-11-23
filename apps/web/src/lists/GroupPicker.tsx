@@ -14,6 +14,11 @@ export function groupChanged(state: ListState, fields: readonly ListField[]): st
   return label === undefined ? null : copy.lists.display.groupChanged(label);
 }
 
+function groupedBy(key: string | null, fields: readonly ListField[], sort: ListState["sort"]): Partial<ListState> {
+  const sortsBy = key !== null && key !== sort.field && fields.find((field) => field.key === key)?.grouping?.byTime;
+  return { group: key, hiddenColumns: [], ...(sortsBy && { sort: { field: key, direction: "desc" } }) };
+}
+
 export function GroupPicker({ fields, state: { group, viewType }, onChange, touch, close }: PanelPickerProps) {
   const fieldChoices = (viewType === "kanban" ? boardFields(fields) : fields.filter((field) => field.grouping !== null)).map((field) => ({
     value: field.key,
@@ -27,7 +32,7 @@ export function GroupPicker({ fields, state: { group, viewType }, onChange, touc
       choices={choices}
       checked={group ?? noneValue}
       onSelect={(value) => {
-        onChange({ group: value === noneValue ? null : value, hiddenColumns: [] });
+        onChange((current) => groupedBy(value === noneValue ? null : value, fields, current.sort));
         close();
       }}
       touch={touch}

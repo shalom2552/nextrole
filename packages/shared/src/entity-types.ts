@@ -24,6 +24,7 @@ interface FieldBase<Key extends string> {
   key: Key;
   label: string;
   placeholder?: string;
+  noValue?: string;
   required?: true;
   computed?: true;
 }
@@ -93,7 +94,7 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   capabilities: EntityCapabilities;
   duplicate?: { reset: readonly NoInfer<Key>[] };
   subtitleField?: NoInfer<Key>;
-  list?: { sort?: { field: string; direction: "asc" | "desc" }; kanban?: NoInfer<Key>; cardFields?: readonly NoInfer<Key>[] };
+  list?: { sort?: { field: string; direction: "asc" | "desc" }; kanban?: NoInfer<Key>; cardFields?: readonly string[] };
   atLeastOne?: AtLeastOne<NoInfer<Key>>;
   derived?: Readonly<Partial<Record<NoInfer<Key>, Derive>>>;
 }

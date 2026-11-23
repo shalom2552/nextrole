@@ -91,9 +91,9 @@ export const records = {
 
   applied: {
     none: `Not ${terms.applied.title} Yet`,
-    openHint: `Set once it leaves an open ${stage.sentence.one}.`,
-    afterError: (label: string, stageName: string, at: string) => `${label} must be after ${quote(stageName)} on ${at}.`,
-    beforeError: (label: string, stageName: string, at: string) => `${label} must be before ${quote(stageName)} on ${at}.`,
+    openHint: `Fills in at a later ${stage.sentence.one}.`,
+    afterError: (label: string, stageName: string) => `${label} must be after ${quote(stageName)}.`,
+    beforeError: (label: string, stageName: string) => `${label} must be before ${quote(stageName)}.`,
   },
 
   stageHistory: {

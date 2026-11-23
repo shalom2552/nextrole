@@ -1,5 +1,5 @@
 import type { EntityType } from "../entity-types.js";
-import { starterCardFields, starterFields } from "../fields/starter-fields.js";
+import { starterFields } from "../fields/starter-fields.js";
 import type { EntitySlug } from "../registry.js";
 import { columnFields } from "./columns.js";
 import { isSameKeys, toggleKey } from "./keys.js";
@@ -22,13 +22,11 @@ export function cardSetup(type: EntityType, fields: readonly ListField[], group:
   const choices = columnFields(fields).filter((field) => field.key !== group && field.key !== age);
   const offered = new Set(choices.filter((field) => !field.title).map((field) => field.key));
   const own = ownLines(type, group).filter((key) => offered.has(key));
-  const slug = type.slug as EntitySlug;
-  const onCards = starterCardFields[slug] ?? [];
-  const starters = new Set((starterFields[slug] ?? []).filter((field) => onCards.includes(field.key)).map((field) => field.label.toLowerCase()));
-  const marked = choices.filter((field) => field.field?.custom && starters.has(field.label.toLowerCase())).map((field) => field.key);
-  const builtIn = (type.list?.cardFields ?? []).filter((key) => offered.has(key));
-  const byDefault = new Set([...own, ...builtIn, ...marked]);
-  return { choices, own, defaults: choices.filter((field) => byDefault.has(field.key)).map((field) => field.key) };
+  const wanted = type.list?.cardFields ?? [];
+  const starters = new Set((starterFields[type.slug as EntitySlug] ?? []).filter((field) => wanted.includes(field.key)).map((field) => field.label.toLowerCase()));
+  const byDefault = (field: ListField) =>
+    own.includes(field.key) || (field.field?.custom ? starters.has(field.label.toLowerCase()) : offered.has(field.key) && wanted.includes(field.key));
+  return { choices, own, defaults: choices.filter(byDefault).map((field) => field.key) };
 }
 
 export function shownCardFields(cardFields: readonly string[] | null, setup: CardSetup): readonly string[] {

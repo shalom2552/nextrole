@@ -110,7 +110,7 @@ export function resolveListState(state: ListState, fields: readonly ListField[],
   const fieldOrder = columnFields(fields).map((field) => field.key);
   const columns = state.columns && inOrder(state.columns, fieldOrder);
   const grouping = group === null || (state.group !== null && group !== state.group) ? null : fieldOf(group)?.grouping;
-  const groupOrder = grouping ? [...grouping.groups(context, []).map((one) => one.key), noneGroupKey] : [];
+  const groupOrder = grouping ? [...grouping.groups(context, [], null).map((one) => one.key), noneGroupKey] : [];
   const hiddenColumns = inOrder(state.hiddenColumns, groupOrder);
   const cardFields = state.cardFields && inOrder(state.cardFields, fieldOrder);
   if (
@@ -136,6 +136,6 @@ export function applyListState(
   const { search, filters, sort, group } = resolveListState(state, fields, context);
   const shown = sorted(filtered(searched(records, search, fields, context), filters, fields, context, today), sort, fields, context);
   const grouping = group === null ? null : (fields.find((field) => field.key === group)?.grouping ?? null);
-  const groups = groupRecords(shown, grouping, context);
+  const groups = groupRecords(shown, grouping, context, sort.field === group ? sort.direction : null);
   return { total: records.length, records: grouping ? [...new Set(groups.flatMap((one) => one.rows))] : shown, groups };
 }

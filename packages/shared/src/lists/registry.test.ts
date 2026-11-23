@@ -143,7 +143,7 @@ describe.each(entityTypes)("$slug", (entityType) => {
   });
 
   test("applyListState groups by every groupable field, every record in a group, counted once, the empty record in the last group", () => {
-    const groupable = fields.filter((field) => field.grouping);
+    const groupable = fields.filter((field) => field.grouping && field.field);
     for (const field of groupable) expect(["checkbox", "singleOption", "multiOption", "fixedOption", "date"], field.key).toContain(field.field?.kind);
     for (const field of groupable) {
       const { groups, records: shown } = applyListState(records, { ...defaultListState(type), group: field.key }, fields, context, today);

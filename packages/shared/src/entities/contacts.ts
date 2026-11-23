@@ -17,4 +17,5 @@ export const contactType = defineEntityType({
   searchable: ["name", "email", "phone", "notes"],
   recordPage: { facts: ["kind"], notes: "notes" },
   capabilities: { taggable: true, linkable: true, inNav: true },
+  list: { cardFields: ["role"] },
 });

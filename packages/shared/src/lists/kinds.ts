@@ -6,6 +6,7 @@ import { fixedListOf, fixedValueOf } from "../fixed-lists.js";
 import type { Option } from "../option-lists/definition.js";
 import type { OptionListRef } from "../option-lists/registry.js";
 import { type FilterType, localDay } from "./filters.js";
+import type { SortDirection } from "./state.js";
 import { lists } from "../copy/lists.js";
 
 export interface ListContext {
@@ -13,11 +14,11 @@ export interface ListContext {
 }
 
 export interface ListGrouping {
-  groups: (context: ListContext, records: readonly EntityRecord[]) => { key: string; label: string; color?: GroupColor }[];
+  groups: (context: ListContext, records: readonly EntityRecord[], sorted: SortDirection | null) => { key: string; label: string; color?: GroupColor }[];
   keysOf: (record: EntityRecord) => readonly string[];
   noneLabel: string;
   dropValue: ((key: string | null) => unknown) | null;
-  keepsColumn?: true;
+  byTime?: true;
 }
 
 export interface GroupColor {
@@ -49,6 +50,8 @@ const ids = (value: unknown): string[] => (isEmptyValue(value) ? [] : Array.isAr
 
 const optionOf = (context: ListContext, list: OptionListRef, id: unknown) => context.options(list).find((option) => option.id === id);
 
+const noValueOf = (field: FieldDefinition) => field.noValue ?? lists.state.noValue(field.label);
+
 const optionsOf = (field: FieldOfKind<"singleOption" | "multiOption">, context: ListContext) =>
   context.options(field.list).toSorted((a, b) => a.position - b.position);
 
@@ -56,7 +59,7 @@ const byOption = (field: FieldOfKind<"singleOption" | "multiOption">): ListGroup
   dropValue: field.kind === "singleOption" ? (key) => key : null,
   groups: (context) => optionsOf(field, context).map((option) => ({ key: option.id, label: option.name, color: { list: field.list, color: option.color } })),
   keysOf: (record) => ids(record.values[field.key]),
-  noneLabel: lists.state.noValue(field.label),
+  noneLabel: noValueOf(field),
 });
 
 const checkedKey = "checked";
@@ -76,7 +79,7 @@ const byFixedValue = (field: FieldOfKind<"fixedOption">): ListGrouping => ({
     const value = record.values[field.key];
     return fixedValueOf(fixedListOf(field.fixedList), value) ? [value as string] : [];
   },
-  noneLabel: lists.state.noValue(field.label),
+  noneLabel: noValueOf(field),
   dropValue: null,
 });
 
@@ -87,18 +90,18 @@ const monthLabel = (month: string) => {
   return new Date(year, index - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
 };
 
-const byMonth = (field: FieldOfKind<"date">): ListGrouping => ({
-  groups: (_context, records) =>
-    [...new Set(records.flatMap((record) => monthOf(record.values[field.key]) ?? []))]
-      .toSorted((a, b) => (a < b ? 1 : -1))
+export const byMonth = (noneLabel: string, read: (record: EntityRecord) => unknown): ListGrouping => ({
+  groups: (_context, records, sorted) =>
+    [...new Set(records.flatMap((record) => monthOf(read(record)) ?? []))]
+      .toSorted((a, b) => (a < b === (sorted === "asc") ? -1 : 1))
       .map((key) => ({ key, label: monthLabel(key) })),
   keysOf: (record) => {
-    const month = monthOf(record.values[field.key]);
+    const month = monthOf(read(record));
     return month ? [month] : [];
   },
-  noneLabel: lists.state.noValue(field.label),
+  noneLabel,
   dropValue: null,
-  keepsColumn: true,
+  byTime: true,
 });
 
 const optionNames = (value: unknown, list: OptionListRef, context: ListContext) =>
@@ -145,7 +148,7 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
       return Number.isNaN(time) ? null : time;
     },
     filter: "date",
-    grouping: byMonth,
+    grouping: (field) => byMonth(noValueOf(field), (record) => record.values[field.key]),
     column: true,
   },
   checkbox: { text: null, sortKey: null, filter: "checkbox", grouping: byChecked, column: true },

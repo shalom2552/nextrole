@@ -115,7 +115,7 @@ test("a checkbox groups into checked, then unchecked including boxes never set",
 });
 
 test("single and multi selects, checkboxes and dates group; other kinds do not", () => {
-  expect(fields.filter((field) => field.grouping).map((field) => field.key)).toEqual(["kind", "location", "founded", "remote", "sectors"]);
+  expect(fields.filter((field) => field.grouping).map((field) => field.key)).toEqual(["kind", "location", "founded", "remote", "sectors", "updatedAt"]);
 });
 
 test("a card dropped in a column takes that column's value; a multi select has none", () => {
@@ -222,12 +222,31 @@ describe("a date", () => {
     ]);
   });
 
-  test("keeps the months newest first whatever the sort, and rows in each follow the sort", () => {
+  test("runs the months the way the list is sorted by that date, and newest first under any other sort", () => {
     const rows = [record("Acme", { founded: "2026-01-20" }), record("Hooli", { founded: "2026-01-02" }), record("Globex", { founded: "2025-12-31" })];
+    const none = { key: null, label: copy.lists.state.noValue("founded"), names: [] };
     expect(byMonth(rows, { group: "founded", sort: { field: "founded", direction: "asc" } })).toEqual([
-      { key: "2026-01", label: "January 2026", names: ["Hooli", "Acme"] },
       { key: "2025-12", label: "December 2025", names: ["Globex"] },
-      { key: null, label: copy.lists.state.noValue("founded"), names: [] },
+      { key: "2026-01", label: "January 2026", names: ["Hooli", "Acme"] },
+      none,
+    ]);
+    expect(byMonth(rows, { group: "founded", sort: { field: "founded", direction: "desc" } }).map((group) => group.key)).toEqual(["2026-01", "2025-12", null]);
+    expect(byMonth(rows, { group: "founded", sort: { field: "name", direction: "asc" } })).toEqual([
+      { key: "2026-01", label: "January 2026", names: ["Acme", "Hooli"] },
+      { key: "2025-12", label: "December 2025", names: ["Globex"] },
+      none,
+    ]);
+  });
+
+  test("groups by when a record was last updated, by month", () => {
+    vi.stubEnv("TZ", "UTC");
+    const touched = (name: string, updatedAt: string): EntityRecord => ({ ...record(name), updatedAt });
+    const rows = [touched("Acme", "2026-10-30T09:00:00.000Z"), touched("Globex", "2026-11-02T09:00:00.000Z")];
+    expect(fields.find((field) => field.key === "updatedAt")?.grouping).not.toBeNull();
+    expect(byMonth(rows, { group: "updatedAt" }, fields).map(({ key, names }) => ({ key, names }))).toEqual([
+      { key: "2026-11", names: ["Globex"] },
+      { key: "2026-10", names: ["Acme"] },
+      { key: null, names: [] },
     ]);
   });
 
@@ -250,7 +269,7 @@ describe("a date", () => {
     expect(byMonth(rows, { group: "met" })).toEqual([...months, { key: null, label: copy.lists.state.noValue("met"), names: ["Never"] }]);
   });
 
-  test("groups the computed Applied and Last Contact by month, worded as the other No groups", () => {
+  test("groups the computed Applied and Last Contact by month; Applied's no-date group reads as on the record", () => {
     vi.stubEnv("TZ", "UTC");
     const applications = listFieldsOf(resolveEntityType(applicationType, []));
     const rows = [
@@ -260,7 +279,7 @@ describe("a date", () => {
     const base = defaultListState(applicationType);
     expect(byMonth(rows, { group: "applied" }, applications, base)).toEqual([
       { key: "2026-11", label: "November 2026", names: ["Designer"] },
-      { key: null, label: copy.lists.state.noValue(copy.terms.applied.title), names: ["Engineer"] },
+      { key: null, label: copy.records.applied.none, names: ["Engineer"] },
     ]);
     expect(byMonth(rows, { group: "lastContact" }, applications, base).map((group) => group.label)).toEqual([
       "October 2026",

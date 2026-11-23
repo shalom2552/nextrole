@@ -207,7 +207,7 @@ export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy,
   );
 }
 
-export function DateControl({ id, name, field, value, invalid, describedBy, required, inPlace, onChange, onCommit }: FieldControlProps<"date">) {
+export function DateControl({ id, name, field, value, invalid, describedBy, required, inPlace, max, onChange, onCommit }: FieldControlProps<"date"> & { max?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [focused, setFocused] = useState(false);
   const shown = field.time ? localDateTime(value) : asText(value);
@@ -234,6 +234,7 @@ export function DateControl({ id, name, field, value, invalid, describedBy, requ
           type="date"
           {...focus}
           className="w-input-date"
+          max={max}
           value={shown}
           data-empty={shown === "" || undefined}
           aria-invalid={invalid || undefined}

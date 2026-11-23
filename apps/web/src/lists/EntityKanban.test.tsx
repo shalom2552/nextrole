@@ -162,8 +162,8 @@ test("a card with no second line keeps its place for one, so every card is one h
   await openBoard();
 
   const bare = within(column("Applied")).getByRole("link", { name: /^Bootcamp/ });
-  expect(bare.children).toHaveLength(3);
-  expect(bare.children[1]?.getAttribute("data-none")).toBe(copy.records.page.noRole);
+  const kept = [...bare.querySelectorAll("[data-none]")];
+  expect(kept.map((line) => [line.getAttribute("data-none"), line.textContent])).toEqual([[copy.records.page.noRole, ""]]);
 });
 
 test("a keyboard move shows the card in its new column before the answer comes, and sends one write of the new Stage", async () => {

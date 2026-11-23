@@ -2,6 +2,7 @@ import {
   applyListState,
   cardSetup,
   copy,
+  groupHidesColumn,
   shownCardFields,
   visibleFields,
   recordIdentity,
@@ -107,6 +108,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
     [listContext, definitionOf, colorOf],
   );
   const fields = data?.fields;
+  const hiddenColumn = useMemo(() => groupHidesColumn(fields ?? noFields, state.group), [fields, state.group]);
   const boardField = kanban && deferredState ? fields?.find((field) => field.key === deferredState.group) : undefined;
   const board = useMemo(
     () =>
@@ -250,7 +252,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
             errorTitle={errorTitle}
             sort={state.sort}
             onSort={sortBy}
-            groupedBy={fields?.find((field) => field.key === state.group)?.grouping?.keepsColumn ? null : state.group}
+            groupedBy={hiddenColumn}
             empty={empty}
             bar={data && <BulkBar type={data.type} records={picked} total={shown?.length ?? 0} selection={selection} actions={bulkActionsOf(data.type)} />}
           />

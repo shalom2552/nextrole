@@ -1,4 +1,5 @@
 import {
+  applicationAppliedField as field,
   appliedEntry,
   applicationStageField as stageField,
   applicationType,
@@ -6,35 +7,38 @@ import {
   dayOf,
   type EntityRecord,
   type FieldOfKind,
-  isOpenStage,
   movedToDay,
   type Option,
-  outOfOrder,
+  parseStageHistoryEntry,
+  placedAt,
   type StageHistoryEntry,
 } from "@nextrole/shared";
 import { InlineField } from "../components/InlineField";
+import { Loaded } from "../components/LoadError";
 import { inputName } from "../components/native-input";
+import type { ComputedControl } from "../entities/EntityRecordView";
 import { DateControl } from "../entities/fields/controls";
-import { formatInstant, formatInstantDay } from "../entities/fields/day";
+import { formatInstantDay } from "../entities/fields/day";
+import { useToday } from "../hooks/use-today";
 import { useListDefinition, useOptionList } from "../option-lists/api";
 import { useEditStageHistoryEntry, useStageHistory } from "./stage-history-api";
 
-const label = copy.terms.applied.title;
-const dayField: FieldOfKind<"date"> = { key: "applied", label, kind: "date" };
+const label = field.label;
+const dayField: FieldOfKind<"date"> = { ...field, time: false };
 
-export function AppliedField({ id, record }: { id: string; record: EntityRecord }) {
-  const at = record.values.applied;
-  if (typeof at !== "string") {
-    return (
+export function appliedControl(record: EntityRecord): ComputedControl {
+  const at = record.values[field.key];
+  if (typeof at === "string") return { control: (id) => <AppliedDay id={id} record={record} at={at} /> };
+  return {
+    shown: (
       <>
         <span data-slot="computed-value" className="min-w-0 text-body text-faint">
-          {copy.records.applied.none}
+          {field.noValue}
         </span>
-        <span className="text-caption text-muted-foreground">{copy.records.applied.openHint}</span>
+        <span className="text-caption text-faint">{copy.records.applied.openHint}</span>
       </>
-    );
-  }
-  return <AppliedDay id={id} record={record} at={at} />;
+    ),
+  };
 }
 
 interface Move {
@@ -45,17 +49,23 @@ interface Move {
 function AppliedDay({ id, record, at }: { id: string; record: EntityRecord; at: string }) {
   const history = useStageHistory(record.id);
   const stages = useOptionList(useListDefinition(stageField.list));
-  const entries = history.data;
-  const options = stages.data;
-  const entry = entries && options && appliedEntry(entries, (stageId) => options.some((option) => option.id === stageId && isOpenStage(option)));
-  if (!entries || !options || !entry) {
-    return (
-      <span data-slot="computed-value" className="min-w-0 truncate text-body">
-        {formatInstantDay(at)}
-      </span>
-    );
-  }
-  return <AppliedPicker id={id} record={record} at={at} entries={entries} options={options} entry={entry} />;
+  const day = (
+    <span data-slot="computed-value" className="min-w-0 truncate text-body">
+      {formatInstantDay(at)}
+    </span>
+  );
+  return (
+    <Loaded query={history} title={copy.common.loadError(copy.terms.stageHistory.title)} inline loading={day}>
+      {(entries) => (
+        <Loaded query={stages} title={copy.common.loadError(stageField.label)} inline loading={day}>
+          {(options) => {
+            const entry = appliedEntry(entries, options);
+            return entry ? <AppliedPicker id={id} record={record} at={at} entries={entries} options={options} entry={entry} /> : day;
+          }}
+        </Loaded>
+      )}
+    </Loaded>
+  );
 }
 
 interface AppliedPickerProps {
@@ -69,16 +79,17 @@ interface AppliedPickerProps {
 
 function AppliedPicker({ id, record, at, entries, options, entry }: AppliedPickerProps) {
   const edit = useEditStageHistoryEntry(record.id);
+  const today = useToday();
 
   function moveTo(day: string | null): Move | string {
     if (day === null) return copy.common.requiredError(label);
-    if (day > dayOf(new Date())) return copy.records.stageHistory.futureError(label);
-    const enteredAt = movedToDay(entry.enteredAt, day, new Date());
-    const wrong = outOfOrder(entries, entry.id, enteredAt);
-    if (!wrong) return { entry, enteredAt };
-    const name = nameOf(options, wrong.neighbor.stageId);
-    const when = dayOf(new Date(wrong.neighbor.enteredAt)) === day ? formatInstant(wrong.neighbor.enteredAt) : formatInstantDay(wrong.neighbor.enteredAt);
-    return wrong.must === "after" ? copy.records.applied.afterError(label, name, when) : copy.records.applied.beforeError(label, name, when);
+    const now = new Date();
+    const moved = movedToDay(entry.enteredAt, day, now);
+    if (!parseStageHistoryEntry({ enteredAt: moved }, "update", now).ok) return copy.records.stageHistory.futureError(label);
+    const placed = placedAt(entries, entry.id, moved);
+    if (typeof placed === "string") return { entry, enteredAt: placed };
+    const name = options.find((option) => option.id === placed.neighbor.stageId)?.name ?? stageField.label;
+    return placed.must === "after" ? copy.records.applied.afterError(label, name) : copy.records.applied.beforeError(label, name);
   }
 
   async function save(day: string | null) {
@@ -101,13 +112,14 @@ function AppliedPicker({ id, record, at, entries, options, entry }: AppliedPicke
       {(control) => (
         <DateControl
           id={control.id}
-          name={inputName(applicationType.slug, dayField.key)}
+          name={inputName(applicationType.slug, field.key)}
           field={dayField}
           value={control.value}
           invalid={control.invalid}
           describedBy={control.describedBy}
           required
           inPlace
+          max={today}
           onChange={(next) => control.onChange(typeof next === "string" ? next : null)}
           onCommit={(next) => control.commit(typeof next === "string" ? next : null)}
         />
@@ -115,5 +127,3 @@ function AppliedPicker({ id, record, at, entries, options, entry }: AppliedPicke
     </InlineField>
   );
 }
-
-const nameOf = (options: readonly Option[], stageId: string) => options.find((option) => option.id === stageId)?.name ?? stageField.label;

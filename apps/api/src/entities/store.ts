@@ -218,14 +218,14 @@ export function createEntityStore(
     }
   }
 
-  async function toRecords(db: JournalReader, rows: Row[], fields?: readonly ResolvedField[]): Promise<EntityRecord[]> {
+  async function toRecords(db: JournalReader, rows: Row[], fields?: readonly ResolvedField[], computed = true): Promise<EntityRecord[]> {
     const custom = fields ?? customOf(await resolve(db));
     const links = await readLinks(
       db,
       rows.map((row) => row.id as string),
     );
     const records = rows.map((row) => toRecord(row, links.get(row.id as string) ?? {}, custom));
-    await readComputed(db, records);
+    if (computed) await readComputed(db, records);
     await readCustomOptions(db, records, custom);
     await attachRelated(db, records, custom);
     return records.map(withDerived);
@@ -410,9 +410,9 @@ export function createEntityStore(
     return (await toRecords(db, rows, resolved && customOf(resolved)))[0];
   }
 
-  async function mustGetMany(db: JournalReader, ids: readonly string[], fields?: readonly ResolvedField[]): Promise<EntityRecord[]> {
+  async function writtenRecords(db: JournalReader, ids: readonly string[], fields?: readonly ResolvedField[]): Promise<EntityRecord[]> {
     const rows = (await inBatches(ids, 1, (batch) => db.select().from(table).where(inArray(table.id, batch)))) as Row[];
-    const byId = new Map((await toRecords(db, rows, fields)).map((record) => [record.id, record]));
+    const byId = new Map((await toRecords(db, rows, fields, false)).map((record) => [record.id, record]));
     return ids.map((id) => {
       const record = byId.get(id);
       if (!record) throw new Error(`${type.slug} ${id} vanished during a write`);
@@ -439,13 +439,11 @@ export function createEntityStore(
         .set({ updatedAt: sql`now()` } as never)
         .where(inIdOrder(table, inArray(table.id, batch)));
     });
-    const records = await mustGetMany(tx, held, custom?.fields);
+    const records = await writtenRecords(tx, held, custom?.fields);
     refuseUnlinked(records, values);
     await writeMentions(tx, records, values);
-    if (afterWrite) {
-      await afterWrite(tx, records, values, "update");
-      await readComputed(tx, records);
-    }
+    await afterWrite?.(tx, records, values, "update");
+    await readComputed(tx, records);
     return records;
   }
 
@@ -493,12 +491,10 @@ export function createEntityStore(
         .returning()) as Row[];
       const id = (row as Row).id as string;
       await writeLinks(tx, [id], values);
-      const records = await mustGetMany(tx, [id], custom?.fields);
+      const records = await writtenRecords(tx, [id], custom?.fields);
       await writeMentions(tx, records, values);
-      if (afterWrite) {
-        await afterWrite(tx, records, values, "create");
-        await readComputed(tx, records);
-      }
+      await afterWrite?.(tx, records, values, "create");
+      await readComputed(tx, records);
       return records[0] as EntityRecord;
     },
 

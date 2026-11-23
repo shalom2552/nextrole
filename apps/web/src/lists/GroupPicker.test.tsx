@@ -97,3 +97,25 @@ test("in a table the board's default group still raises the cue", async () => {
   renderDisplay({ listFields: applicationFields, initial: { group: "stage" } });
   expect(await screen.findByRole("button", { name: `${copy.lists.display.title}, ${copy.lists.display.groupChanged(stage)}` })).toBeDefined();
 });
+
+test("grouping by a date sorts the list by it, newest first, unless the list is already sorted by it", async () => {
+  const applied = copy.terms.applied.title;
+  const pickGroup = async (name: string) => {
+    const panel = await openPanel();
+    fireEvent.click(panel.getByRole("button", { name: copy.lists.display.noGrouping }));
+    fireEvent.click(panel.getByRole("option", { name }));
+  };
+  const { state } = renderDisplay({ listFields: applicationFields, initial: { sort: { field: "role", direction: "asc" } } });
+  await pickGroup(applied);
+  expect(state()).toMatchObject({ group: "applied", sort: { field: "applied", direction: "desc" } });
+  cleanup();
+
+  const again = renderDisplay({ listFields: applicationFields, initial: { sort: { field: "applied", direction: "asc" } } });
+  await pickGroup(applied);
+  expect(again.state()).toMatchObject({ group: "applied", sort: { field: "applied", direction: "asc" } });
+  cleanup();
+
+  const other = renderDisplay({ listFields: applicationFields, initial: { sort: { field: "applied", direction: "asc" } } });
+  await pickGroup(role);
+  expect(other.state()).toMatchObject({ group: "role", sort: { field: "applied", direction: "asc" } });
+});

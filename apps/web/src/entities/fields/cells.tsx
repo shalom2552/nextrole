@@ -39,10 +39,14 @@ export function SalaryCell({ field, value }: FieldCellProps<"salary">) {
   return <span title={shown}>{shown}</span>;
 }
 
-export function DateCell({ field, value }: FieldCellProps<"date">) {
+export function dateText(field: FieldOfKind<"date">, value: unknown): string | null {
   if (typeof value !== "string") return null;
   if (field.time) return field.dayOnly ? formatInstantDay(value) : formatInstant(value);
   return formatDay(value);
+}
+
+export function DateCell({ field, value }: FieldCellProps<"date">) {
+  return dateText(field, value);
 }
 
 export function FixedOptionCell({ field, value }: FieldCellProps<"fixedOption">) {
