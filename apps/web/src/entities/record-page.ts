@@ -3,6 +3,7 @@ import type { EntityType, FieldDefinition } from "@nextrole/shared";
 interface RecordPageFields {
   name: FieldDefinition;
   facts: FieldDefinition[];
+  switches: FieldDefinition[];
   notes: FieldDefinition | null;
   card: FieldDefinition[];
 }
@@ -13,11 +14,12 @@ export function recordPageFields(type: EntityType): RecordPageFields {
     if (!field) throw new Error(`${type.slug} has no field ${key}.`);
     return field;
   };
-  const { facts, notes } = type.recordPage;
-  const placed = new Set<string>([type.titleField, ...facts, ...(notes ? [notes] : [])]);
+  const { facts, switches = [], notes } = type.recordPage;
+  const placed = new Set<string>([type.titleField, ...facts, ...switches, ...(notes ? [notes] : [])]);
   return {
     name: byKey(type.titleField),
     facts: facts.map(byKey),
+    switches: switches.map(byKey),
     notes: notes ? byKey(notes) : null,
     card: type.fields.filter((field) => !placed.has(field.key)),
   };

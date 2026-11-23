@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import { applicationType } from "../entities/applications.js";
 import { contactType } from "../entities/contacts.js";
+import { interactionType } from "../entities/interactions.js";
 import { type CustomFieldDefinition, resolveEntityType } from "../fields/custom-fields.js";
 import { cardSetup, isDefaultCardFields, shownCardFields, toggleCardField } from "./cards.js";
 import { listFieldsOf } from "./fields.js";
@@ -32,6 +33,13 @@ test("a Contacts card shows the starter Role field, found by name, by default, a
   const role: CustomFieldDefinition = { entityType: "contacts", showInTable: true, position: 0, id: "role-id", label: names.role, kind: "list", list: "roles", several: false };
   const contacts = resolveEntityType(contactType, [role]);
   expect(shownCardFields(null, cardSetup(contacts, listFieldsOf(contacts), "kind"))).toEqual(["waiting", "role-id"]);
+});
+
+test("an Interactions card shows its date, Type, Direction and Medium by default, each on its own line but Medium", () => {
+  const interactions = resolveEntityType(interactionType, []);
+  const setup = cardSetup(interactions, listFieldsOf(interactions), null);
+  expect(shownCardFields(null, setup)).toEqual(["occurredAt", "kind", "direction", "medium"]);
+  expect(setup.own).toEqual(["occurredAt", "kind", "direction"]);
 });
 
 test("without the starter field a Contacts card shows its own lines alone, none by Kind", () => {

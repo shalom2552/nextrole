@@ -12,7 +12,7 @@ export interface CardSetup {
 }
 
 function ownLines(type: EntityType, group: string | null): string[] {
-  const keys = new Set([type.subtitleField ?? type.recordPage.facts[0], ...type.recordPage.facts]);
+  const keys = new Set([type.subtitleField ?? type.recordPage.facts[0], ...type.recordPage.facts, ...(type.recordPage.switches ?? [])]);
   keys.delete(group ?? undefined);
   keys.delete(type.titleField);
   return [...keys].flatMap((key) => key ?? []);

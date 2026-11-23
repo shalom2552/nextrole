@@ -71,6 +71,7 @@ export interface EntityCapabilities {
 
 export interface RecordPagePlacement<Key extends string = string> {
   facts: readonly Key[];
+  switches?: readonly Key[];
   notes?: Key;
 }
 

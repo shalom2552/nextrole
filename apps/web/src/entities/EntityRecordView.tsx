@@ -1,6 +1,6 @@
 import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, isEmptyValue, isStoredField } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { Fragment, type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { richTextSize } from "../components/rich-text/RichTextFrame";
@@ -47,7 +47,7 @@ export const fieldControlId = (idPrefix: string, field: FieldDefinition) => `${i
 const unknownRows = ["a", "b", "c", "d", "e"];
 
 export function EntityRecordSkeleton({ type, icon, menu = false, action = false, cards = false }: { type: EntityType; icon: LucideIcon; menu?: boolean; action?: boolean; cards?: boolean }) {
-  const { facts, notes, card } = recordPageFields(type);
+  const { facts, switches, notes, card } = recordPageFields(type);
   return (
     <Page
       title={type.labels.title.one}
@@ -87,6 +87,7 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
         }
         action={action && <Skeleton className="h-control w-loading-value" />}
         menu={menu && <Skeleton className="size-control" />}
+        switches={switches.length > 0 && switches.map((field) => <Skeleton key={field.key} className="h-control w-full md:w-loading-value" />)}
         notes={notes && <Skeleton className={cn("box-content h-rich-text w-full rounded-card border border-transparent", richTextSize)} />}
       />
       {cards && <Skeleton className="h-loading-card w-full rounded-card" />}
@@ -117,7 +118,7 @@ export function EntityRecordView({
 }: EntityRecordViewProps) {
   const ownPrefix = useId();
   const idPrefix = givenPrefix ?? ownPrefix;
-  const { name, facts, notes, card: all } = recordPageFields(type);
+  const { name, facts, switches, notes, card: all } = recordPageFields(type);
   const draft = draftDirty !== undefined;
   const card = draft ? all.filter(isStoredField) : all;
 
@@ -190,6 +191,7 @@ export function EntityRecordView({
         facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
         action={headerAction}
         menu={menu && <MoreMenu actions={menu} />}
+        switches={switches.length > 0 && switches.map((field) => <Fragment key={field.key}>{inline(field)}</Fragment>)}
         notes={notes && inline(notes, notes.placeholder ?? notes.label)}
       />
       {children}

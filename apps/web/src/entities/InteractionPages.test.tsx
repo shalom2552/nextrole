@@ -117,6 +117,37 @@ test("the record page shows its made name as text, and changing the Type saves i
   expect(await screen.findByRole("heading", { level: 1, name: made("meeting", "outgoing", ["Lena Hartmann"]) })).toBeDefined();
 });
 
+function expectSwitchesOutsideHeaderAndDetails() {
+  const header = document.querySelector("[data-slot=record-header]") as HTMLElement;
+  const facts = header.querySelectorAll("[data-slot=record-fact]");
+  expect(facts).toHaveLength(1);
+  expect(facts[0]?.querySelector("[data-slot=date-input]")).not.toBeNull();
+  for (const label of [copy.records.interactions.kind, copy.records.interactions.direction]) {
+    const group = screen.getByRole("radiogroup", { name: label });
+    expect(group.closest("[data-slot=record-switches]")).not.toBeNull();
+    expect(header.contains(group) || details().contains(group)).toBe(false);
+  }
+  expect(within(details()).getByText(copy.terms.medium.title.one)).toBeDefined();
+}
+
+test("the record page's header shows only the date, Type and Direction sit between it and the notes, and Medium is in Details", async () => {
+  setupInteractions([reply]);
+  await openAddress(`/interactions/${reply.id}`);
+  await screen.findByRole("heading", { level: 1, name: made("message", "incoming", ["Amit Levi"]) });
+
+  expectSwitchesOutsideHeaderAndDetails();
+  expect(await within(details()).findByText(linkedin.name)).toBeDefined();
+
+  fireEvent.click(screen.getByRole("radio", { name: copy.optionLists.fixed.interactionDirections.outgoing }));
+  await waitFor(() => expect(api.writes.at(-1)?.body).toEqual({ direction: "outgoing" }));
+  expect(await screen.findByRole("heading", { level: 1, name: made("message", "outgoing", ["Amit Levi"]) })).toBeDefined();
+});
+
+test("the New page places Type, Direction and Medium as the record page does", async () => {
+  await openNew();
+  expectSwitchesOutsideHeaderAndDetails();
+});
+
 test("removing an Interaction's last link shows why at that field, puts the link back, keeps focus on Add, and the reason clears once another link is added", async () => {
   await openAddress(`/interactions/${call.id}`);
   await screen.findByRole("heading", { level: 1, name: made("call", "outgoing", ["Lena Hartmann"]) });

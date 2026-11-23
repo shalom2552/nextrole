@@ -16,9 +16,10 @@ test("an Organization's page: the name, its facts and the notes box; its built-i
 
 test.each(entityTypes.map((type) => [type.slug, type] as const))("%s places each field once, in a place that fits its kind", (_slug, type) => {
   const placed = recordPageFields(type);
-  const all = [placed.name, ...placed.facts, ...(placed.notes ? [placed.notes] : []), ...placed.card];
+  const all = [placed.name, ...placed.facts, ...placed.switches, ...(placed.notes ? [placed.notes] : []), ...placed.card];
 
   expect(keys(all).sort()).toEqual(keys(type.fields).sort());
   expect(placed.notes === null || placed.notes.kind === "richText").toBe(true);
   expect(placed.facts.filter((field) => webKindPart(field).wide)).toEqual([]);
+  expect(placed.switches.every((field) => field.kind === "fixedOption")).toBe(true);
 });

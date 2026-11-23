@@ -13,11 +13,12 @@ interface RecordLayoutProps {
   facts?: ReactNode;
   action?: ReactNode;
   menu?: ReactNode;
+  switches?: ReactNode;
   notes?: ReactNode;
   children?: ReactNode;
 }
 
-export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, notes, children }: RecordLayoutProps) {
+export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, switches, notes, children }: RecordLayoutProps) {
   return (
     <div className="flex min-w-0 flex-col gap-cards">
       <div data-slot="record-header" className="grid min-w-0 grid-cols-[var(--spacing-tile)_minmax(0,1fr)_auto] items-start gap-x-tile-gap gap-y-label">
@@ -49,6 +50,11 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
           </div>
         )}
       </div>
+      {switches && (
+        <div data-slot="record-switches" className="flex min-w-0 flex-col gap-buttons md:flex-row md:flex-wrap md:items-start md:gap-x-fact-gap">
+          {switches}
+        </div>
+      )}
       {notes}
       {children}
     </div>

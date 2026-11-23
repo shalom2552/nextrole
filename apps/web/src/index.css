@@ -883,9 +883,13 @@
 [data-slot="record-facts"] [data-slot="date-words"] {
     padding-inline-start: 0;
 }
-@variant md {
-    [data-slot="record-facts"] [data-slot="segmented-control"] {
-        margin-block: calc((var(--spacing-choice) - var(--spacing-control)) / 2);
+@variant max-md {
+    [data-slot="record-switches"] [data-slot="segmented-control"] {
+        display: flex;
+        width: 100%;
+    }
+    [data-slot="record-switches"] [data-slot="segmented-choice"] {
+        flex: 1 1 0;
     }
 }
 
