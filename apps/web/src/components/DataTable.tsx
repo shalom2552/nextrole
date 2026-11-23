@@ -5,7 +5,6 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useVirtualizer, useWindowVirtualizer, type VirtualItem, type Virtualizer } from "@tanstack/react-virtual";
 import { ArrowDownIcon, ArrowUpIcon, type LucideIcon } from "lucide-react";
 import {
-  type FocusEvent,
   Fragment,
   type HTMLAttributes,
   memo,
@@ -29,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { ColorDot } from "../option-lists/OptionBadge";
 import type { LoadingQuery } from "../api/query-client";
-import { useListWindow } from "./list-window";
+import { useFocusKeptWindow } from "./list-window";
 import { Loaded } from "./LoadError";
 import { scrollEdges } from "./scroll-edges";
 
@@ -105,8 +104,6 @@ const features = tableFeatures({});
 type ItemKind = "band" | "row";
 type ListItem<Row> = { kind: "band"; group: number } | { kind: "row"; group: number; row: Row; position: number };
 
-const overscan = 10;
-
 const learnedSizes = new Map<string, number>();
 const firstGuess: Record<ItemKind, number> = { band: 34, row: 40 };
 
@@ -125,21 +122,13 @@ function useTableWindow<Row, Scroller extends Element | Window>(groups: readonly
     });
     return { items, firsts, keys };
   }, [groups, rowId]);
-  const [focused, setFocused] = useState<string | null>(null);
   const kindAt = (index: number) => items[index]?.kind ?? "row";
-  const options = useListWindow<Scroller>({
+  const { options, onFocus } = useFocusKeptWindow<Scroller>({
     keys,
-    kept: [focused],
-    overscan,
     sizes: learnedSizes,
     sizeKey: (index) => `${shape}:${kindAt(index)}`,
     firstGuess: (index) => firstGuess[kindAt(index)],
-    refit: true,
   });
-  const onFocus = (event: FocusEvent<HTMLElement>) => {
-    const index = (event.target as Element).closest("[data-index]")?.getAttribute("data-index");
-    if (index) setFocused(keys[Number(index)] ?? null);
-  };
   return { items, firsts, options, onFocus };
 }
 

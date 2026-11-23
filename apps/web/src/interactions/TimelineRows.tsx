@@ -2,7 +2,7 @@ import type { EntityRecord } from "@nextrole/shared";
 import { useVirtualizer, useWindowVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 import { type FocusEvent, type ReactNode, type RefObject, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GroupName } from "../components/DataTable";
-import { useListWindow } from "../components/list-window";
+import { useFocusKeptWindow } from "../components/list-window";
 
 export type TimelineItem = { kind: "band"; key: string; label: string; count: number } | { kind: "row"; record: EntityRecord };
 
@@ -30,7 +30,6 @@ type Scroller = Element | Window;
 
 const learnedSizes = new Map<string, number>();
 const firstGuess = { band: 34, row: 52 };
-const overscan = 10;
 
 function scrollerOf(element: Element): Scroller {
   for (let at = element.parentElement; at && at !== document.body; at = at.parentElement) {
@@ -59,26 +58,12 @@ interface WindowedProps extends TimelineRowsProps {
 
 function useWindowOptions<S extends Scroller>(items: readonly TimelineItem[], rowShape: (record: EntityRecord) => string) {
   const keys = useMemo(() => items.map((item) => (item.kind === "band" ? `band:${item.key}` : item.record.id)), [items]);
-  const [focused, setFocused] = useState<string | null>(null);
   const sizeKey = (index: number) => {
     const item = items[index];
     if (item?.kind !== "row") return "band";
     return `row:${rowShape(item.record)}`;
   };
-  const options = useListWindow<S>({
-    keys,
-    kept: [focused],
-    overscan,
-    sizes: learnedSizes,
-    sizeKey,
-    firstGuess: (index) => firstGuess[items[index]?.kind ?? "row"],
-    refit: true,
-  });
-  const onFocus = (event: FocusEvent<HTMLElement>) => {
-    const index = (event.target as Element).closest("[data-index]")?.getAttribute("data-index");
-    if (index) setFocused(keys[Number(index)] ?? null);
-  };
-  return { options, onFocus };
+  return useFocusKeptWindow<S>({ keys, sizes: learnedSizes, sizeKey, firstGuess: (index) => firstGuess[items[index]?.kind ?? "row"] });
 }
 
 function useOffset(list: RefObject<HTMLUListElement | null>, scroller: Scroller) {

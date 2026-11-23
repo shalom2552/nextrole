@@ -1,5 +1,5 @@
 import { defaultRangeExtractor, measureElement, type Range, type Virtualizer } from "@tanstack/react-virtual";
-import { useCallback, useMemo } from "react";
+import { type FocusEvent, useCallback, useMemo, useState } from "react";
 
 export interface ListWindowOptions {
   keys: readonly string[];
@@ -45,4 +45,21 @@ export function useListWindow<Scroller extends Element | Window>({ keys, kept, o
     rangeExtractor,
     initialRect: { width: 0, height: typeof window === "undefined" ? 0 : window.innerHeight },
   };
+}
+
+interface FocusKeptWindowOptions {
+  keys: readonly string[];
+  sizes: Map<string, number>;
+  sizeKey: (index: number) => string;
+  firstGuess: (index: number) => number;
+}
+
+export function useFocusKeptWindow<Scroller extends Element | Window>({ keys, sizes, sizeKey, firstGuess }: FocusKeptWindowOptions) {
+  const [focused, setFocused] = useState<string | null>(null);
+  const options = useListWindow<Scroller>({ keys, kept: [focused], overscan: 10, sizes, sizeKey, firstGuess, refit: true });
+  const onFocus = (event: FocusEvent<HTMLElement>) => {
+    const index = (event.target as Element).closest("[data-index]")?.getAttribute("data-index");
+    if (index) setFocused(keys[Number(index)] ?? null);
+  };
+  return { options, onFocus };
 }
