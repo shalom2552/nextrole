@@ -299,7 +299,7 @@ test("a Contact's page lists their Applications by Organization, with the role t
 
   const applications = await screen.findByRole("region", { name: copy.terms.application.title.many });
   const row = await within(applications).findByRole("link", { name: /Acme/ });
-  expect(row.textContent).toMatch(/^Acme.*Backend Engineer.*Recruiter.*Applied$/);
+  await waitFor(() => expect(row.textContent).toMatch(/^Acme.*Backend Engineer.*Recruiter.*Applied$/));
   expect(row.getAttribute("href")).toBe(`/applications/${backend.id}`);
   expect(screen.getByRole("region", { name: copy.terms.organization.title.many })).toBeDefined();
 });

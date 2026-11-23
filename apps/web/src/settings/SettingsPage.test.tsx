@@ -63,6 +63,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
+  localStorage.clear();
 });
 
 async function openSettings() {

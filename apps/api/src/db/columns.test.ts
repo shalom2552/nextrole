@@ -43,7 +43,8 @@ test("an update moves updated_at and keeps created_at", async () => {
   const created = await insertThing("Before");
 
   const [updated] = await db.update(things).set({ name: "After" }).where(eq(things.id, created.id)).returning();
+  const { rows } = await client.query<{ moved: boolean }>("SELECT updated_at > created_at AS moved FROM things WHERE id = $1", [created.id]);
 
   expect(updated?.createdAt).toEqual(created.createdAt);
-  expect(updated?.updatedAt.getTime()).toBeGreaterThan(created.updatedAt.getTime());
+  expect(rows[0]?.moved).toBe(true);
 });
