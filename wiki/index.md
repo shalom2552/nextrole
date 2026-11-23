@@ -36,7 +36,7 @@ Read the pages whose "Read when" matches your task, and only those. Lines orient
 
 ## Open
 
-- Not checked: light theme (#71) `--faint` contrast in light, and in dark on hover overlays; the list toolkit (#13 to #15) on iOS Safari, a real phone keyboard or a real screen reader.
+- Not checked: light theme (#71) `--faint` contrast in light, and in dark on hover overlays; the list toolkit (#13 to #15) on iOS Safari, a real phone keyboard or a real screen reader; the board's column Rename box on iOS (#94).
 - Android Chrome, not reproduced in emulation, parked by the user (2026-11-14): pull-to-refresh is lost after a dialog or menu closes; in the picker sheet with the keyboard up, the first swipe does not scroll.
 - Offline on a phone, a record last viewed a while ago does not open: TanStack's default `gcTime` dropped it (`apps/web/src/api/query-client.ts`).
 - A page's crash Retry only resets the error boundary (`PageError`); when cached data caused the crash it crashes again.
