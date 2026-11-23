@@ -7,7 +7,7 @@ const { field, column, view, record, option } = terms;
 type Hiding = "search" | "filters" | "both";
 const hiding = { both: "search and filters", filters: "filters", search: "search" } as const;
 const clearSearch = "Clear Search";
-const hiddenSpoken = (n: number) => `${count(n, column.sentence)} hidden`;
+const hidden = (n: number) => `${count(n, column.sentence)} hidden`;
 const clearHiding = { both: "Clear Search and Filters", filters: "Clear Filters", search: clearSearch } as const;
 
 export const lists = {
@@ -120,9 +120,8 @@ export const lists = {
   },
 
   board: {
-    hidden: hiddenSpoken,
-    hiddenSpoken,
-    afterCount: (n: number) => `, ${hiddenSpoken(n)}`,
+    hidden,
+    afterCount: (n: number) => `, ${hidden(n)}`,
     allHidden: (title: string) => `All ${title} Hidden`,
     allHiddenBody: "The cards are in hidden columns.",
     showAll: "Show All",

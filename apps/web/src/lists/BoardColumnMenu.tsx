@@ -153,7 +153,7 @@ function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanb
   const choose = (row: OptionRow, extraKey: string, extra: SelectSetting, value: string) => {
     const chosen = extra.options.find((one) => one.value === value)?.label ?? value;
     draft.update(row.id, { extras: { ...row.extras, [extraKey]: value } }).then(
-      (refused) => (refused ? showMessageToast(refused) : showToast(copy.lists.board.choiceChanged(extra.label, row.name, chosen))),
+      (refused) => (refused ? showMessageToast(`${copy.lists.board.choiceError(row.name)} ${refused}`) : showToast(copy.lists.board.choiceChanged(extra.label, row.name, chosen))),
       (failure: unknown) => showErrorToast(failure, copy.lists.board.choiceError(row.name)),
     );
   };

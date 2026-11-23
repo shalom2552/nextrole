@@ -525,7 +525,7 @@ test("a name another Stage has shows its error at the field and keeps the text; 
   await waitFor(() => expect(document.activeElement).toBe(columnMenuButton("Saved")));
 });
 
-test("Category changes the Stage's category; one that would leave no open Stage is refused with a toast", async () => {
+test("Category changes the Stage's category; one that would leave no open Stage is refused with a toast that says what failed, then why", async () => {
   const lost = { category: "lost" };
   setup(undefined, undefined, undefined, { stages: stages.map((one) => (one.id === applied.id || one.id === saved.id ? one : { ...one, extras: lost })) });
   await openBoard();
@@ -534,7 +534,7 @@ test("Category changes the Stage's category; one that would leave no open Stage 
   await waitFor(() => expect(optionApi.saves.at(-1)?.body.options.find((option) => option.id === saved.id)?.extras).toEqual({ category: "won" }));
 
   fireEvent.click(within(await openColumnMenu("Applied")).getByRole("menuitemradio", { name: copy.optionLists.fixed.stageCategories.lost }));
-  expect(await screen.findByText(copy.optionLists.stages.rule)).toBeTruthy();
+  expect(await screen.findByText(`${copy.lists.board.choiceError("Applied")} ${copy.optionLists.stages.rule}`)).toBeTruthy();
   expect(optionApi.saves).toHaveLength(1);
 });
 

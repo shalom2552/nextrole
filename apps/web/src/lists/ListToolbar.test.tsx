@@ -315,7 +315,7 @@ test.each([
   const shown = hiddenCount() as HTMLElement;
   expect(shown.textContent).toBe(copy.lists.board.hidden(2));
   expect(rowsOf([shown])).toEqual([row]);
-  expect(liveRegion()).toBe(`${count(12, copy.terms.organization.sentence)}, ${copy.lists.board.hiddenSpoken(2)}`);
+  expect(liveRegion()).toBe(`${count(12, copy.terms.organization.sentence)}, ${copy.lists.board.hidden(2)}`);
   if (width === desktopWidth && !fixed) expect(parts.count().compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   if (width === desktopWidth && fixed) expect(shown.compareDocumentPosition(parts.create()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
