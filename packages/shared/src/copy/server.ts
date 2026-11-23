@@ -61,8 +61,11 @@ export const server = {
     paletteEmptyError: `Add ${article(color.sentence.one)} ${color.sentence.one} under ${palette.sentence} in ${terms.fieldsAndLists.title} first.`,
     colorGoneError: `A chosen ${color.sentence.one} isn’t in ${palette.sentence}. ${reloadAndRetry}`,
     notClearableError: (option: Noun, name: string) => `${capitalized(option.sentence.one)} ${quote(name)} can’t be cleared from ${record.sentence.many}. Choose what replaces it.`,
-    inUseError: (option: Noun, name: string, users: { records: number; links: number }) =>
-      `${capitalized(option.sentence.one)} ${quote(name)} is used by ${common.optionUsers(users)}. Choose what replaces it.`,
+    inUseError: (option: Noun, name: string, users: { records: number; links: number; history?: number }) => {
+      const used = users.records + users.links > 0 || !users.history ? [`used by ${common.optionUsers(users)}`] : [];
+      const named = users.history ? [`named in the ${terms.stageHistory.sentence} of ${count(users.history, record.sentence)}`] : [];
+      return `${capitalized(option.sentence.one)} ${quote(name)} is ${joined([...used, ...named], "and")}. Choose what replaces it.`;
+    },
     optionsDeletedError: (option: Noun) => `Some ${option.sentence.many} were deleted. ${reloadAndRetry}`,
     optionsAddedError: (option: Noun) => `Some ${option.sentence.many} were added. ${reloadAndRetry}`,
     listInUseError: (title: string, users: readonly string[]) => `${quote(title)} is used by ${joined(users, "and")}.`,

@@ -184,7 +184,7 @@ export function createOptionListStore(
       const users = await usersOf(tx, row.id);
       const replacement = replacements[row.id];
       if (isInUse(users) && !replacement) {
-        throw new Refusal(409, copy.server.optionLists.inUseError(definition.labels, row.name, { records: users.records + users.history, links: users.links }));
+        throw new Refusal(409, copy.server.optionLists.inUseError(definition.labels, row.name, users));
       }
       if (replacement) {
         await references.move(tx, table, row.id, replacement);

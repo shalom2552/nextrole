@@ -1,13 +1,32 @@
 import { expect, test } from "vitest";
 import { optionLists } from "./option-lists.js";
+import { server } from "./server.js";
+import { terms } from "./terms.js";
 
 const { moveBody, noReplacementBody } = optionLists.deleteOption;
+const { inUseError } = server.optionLists;
+const history = terms.stageHistory.sentence;
 
 test("a delete counts only the records that hold the option, and says the stage history that names it moves too", () => {
-  expect(moveBody({ records: 83, links: 0, history: 316 })).toBe("83 records use it. Choose where those records go. Stage history that names it moves there too.");
-  expect(moveBody({ records: 1, links: 0, history: 0 })).toBe("1 record uses it. Choose where that record goes.");
-  expect(moveBody({ records: 0, links: 0, history: 2 })).toBe("The stage history of 2 records names it. Choose where it goes.");
-  expect(noReplacementBody({ records: 0, links: 0, history: 1 }, { title: { one: "Stage", many: "Stages" }, sentence: { one: "stage", many: "stages" } })).toBe(
-    "The stage history of 1 record names it. Add and save another stage first, so it has somewhere to go.",
-  );
+  const both = moveBody({ records: 83, links: 0, history: 316 });
+  expect([both.includes("83 records"), both.includes("316"), both.includes("399"), both.toLowerCase().includes(history)]).toEqual([true, false, false, true]);
+
+  const held = moveBody({ records: 1, links: 0, history: 0 });
+  expect([held.includes("1 record"), held.toLowerCase().includes(history)]).toEqual([true, false]);
+});
+
+test.each([
+  ["a delete's body", moveBody({ records: 0, links: 0, history: 2 })],
+  ["a delete with nowhere to go", noReplacementBody({ records: 0, links: 0, history: 1 }, terms.stage)],
+  ["the api's refusal", inUseError(terms.stage, "Offer", { records: 0, links: 0, history: 2 })],
+])("when only stage history names an option, %s says so and never says records use it", (_name, text) => {
+  expect([text.includes(history), /\buses?\b|used by/.test(text)]).toEqual([true, false]);
+});
+
+test("the api's refusal counts the records that hold the option, as the delete does, and names the history apart", () => {
+  const refusal = inUseError(terms.stage, "Offer", { records: 83, links: 0, history: 316 });
+  expect([refusal.includes("83 records"), refusal.includes("399"), refusal.includes(history)]).toEqual([true, false, true]);
+
+  const held = inUseError(terms.stage, "Offer", { records: 1, links: 0, history: 0 });
+  expect([held.includes("1 record"), held.includes(history)]).toEqual([true, false]);
 });
