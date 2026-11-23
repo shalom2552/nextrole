@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { type CustomFieldDefinition, starterFields } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, starterFields } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -54,4 +54,27 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(values.some((value) => value.contacts.length + value.applications.length + value.organizations.length > 1)).toBe(true);
   expect(values.some((value) => value.applications.length > 0)).toBe(true);
   expect(values.some((value) => value.organizations.length > 0)).toBe(true);
+
+  type Followed = { values: { waiting: string | null; followUp: { at: string; timed: boolean; note: string | null } | null } };
+  const records = {
+    applications: (await testApp.app.inject({ url: "/api/entities/applications" })).json<Followed[]>(),
+    contacts: (await testApp.app.inject({ url: "/api/entities/contacts" })).json<Followed[]>(),
+  };
+  const states = (type: keyof typeof records) => new Set(records[type].map((record) => record.values.waiting));
+  expect(states("applications")).toEqual(new Set(["followUpDue", "waitingOnMe", "quiet", "waitingOnThem", "notStarted", "closed"]));
+  expect(states("contacts")).toEqual(new Set(["followUpDue", "waitingOnMe", "quiet", "waitingOnThem", null]));
+
+  const followUps = [...records.applications, ...records.contacts].flatMap((record) => record.values.followUp ?? []);
+  const today = new Date().toISOString().slice(0, 10);
+  expect(followUps.some((followUp) => followUp.at.slice(0, 10) === today)).toBe(true);
+  expect(followUps.some((followUp) => followUp.at.slice(0, 10) < today)).toBe(true);
+  expect(followUps.some((followUp) => followUp.at.slice(0, 10) > today)).toBe(true);
+  expect(followUps.some((followUp) => followUp.timed && followUp.note !== null)).toBe(true);
+
+  for (const [type, name] of [["applications", copy.terms.waitingOnMe.title], ["applications", copy.terms.quiet.title], ["contacts", copy.terms.waitingOnMe.title]] as const) {
+    const saved = (await testApp.app.inject({ url: `/api/views?entityType=${type}` })).json<{ name: string; state: { filters?: { field: string; values?: string[] }[] } }[]>();
+    const filter = saved.find((view) => view.name === name)?.state.filters?.find((entry) => entry.field === "waiting");
+    expect(filter?.values, `${type} ${name}`).toBeDefined();
+    expect(records[type].some((record) => filter?.values?.includes(record.values.waiting ?? "")), `${type} ${name}`).toBe(true);
+  }
 });

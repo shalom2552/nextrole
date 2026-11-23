@@ -1,4 +1,15 @@
-import { applicationAppliedField, copy, type CustomFieldDefinition, dayOf, resolveFilterDay, type SalaryPeriod } from "@nextrole/shared";
+import {
+  applicationAppliedField,
+  copy,
+  type CustomFieldDefinition,
+  dayOf,
+  type FollowUp,
+  type InteractionDirection,
+  resolveFilterDay,
+  type SalaryPeriod,
+  type WaitingState,
+  waitingField,
+} from "@nextrole/shared";
 
 const names = copy.starter.fields;
 
@@ -430,6 +441,36 @@ async function main() {
     interactionCount++;
   }
 
+  const contactNamed = (name: string) => contactIds[contacts.findIndex(([contact]) => contact === name)] as string;
+  const applicationNamed = (organization: string, role: string) =>
+    applicationIds[applications.findIndex(([org, appRole]) => organizations[org]?.[0] === organization && appRole === role)] as string;
+  const threads: [state: WaitingState, direction: InteractionDirection, kind: string, daysAgo: number, contact: string, application?: [organization: string, role: string]][] = [
+    ["waitingOnMe", "incoming", "message", 1, "Jonas Keller", ["Nimbus Cloud Works", "Data Engineering"]],
+    ["quiet", "outgoing", "message", 10, "Priya Nair"],
+    ["waitingOnThem", "outgoing", "call", 2, "Rachel Gold"],
+  ];
+  for (const [, direction, kind, daysAgo, contact, application] of threads) {
+    await call("POST", "/api/entities/interactions", {
+      kind,
+      direction,
+      occurredAt: stamp(-daysAgo, 11),
+      contacts: [contactNamed(contact)],
+      ...(application && { applications: [applicationNamed(...application)] }),
+    });
+    interactionCount++;
+  }
+
+  const dayStart = (days: number) => `${daysFromNow(days)}T00:00:00.000Z`;
+  const followUps: [state: WaitingState, type: "applications" | "contacts", id: string, followUp: FollowUp][] = [
+    ["followUpDue", "applications", applicationNamed("Northpeak Software", "Platform Engineering"), { at: dayStart(0), timed: false, note: null }],
+    ["followUpDue", "applications", applicationNamed("Cobalt Robotics", "Embedded Development"), { at: dayStart(-3), timed: false, note: null }],
+    ["waitingOnThem", "applications", applicationNamed("Meridian Health Tech", "Platform Engineering"), { at: stamp(4, 10), timed: true, note: "Ask how the team match went." }],
+    ["followUpDue", "contacts", contactNamed("Maya Collins"), { at: stamp(-1, 15), timed: true, note: "Send her the updated resume." }],
+  ];
+  for (const [, type, id, followUp] of followUps) await call("PATCH", `/api/entities/${type}/${id}`, { followUp });
+
+  const needsMe = { field: waitingField.key, type: "fixed", values: ["followUpDue", "waitingOnMe"] satisfies WaitingState[] };
+
   const views: [entityType: string, name: string, state: Json][] = [
     ["organizations", "Top Interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [pick(priorities, priorityNames[0])] }] }],
     ["organizations", "By Industry", { group: orgFields.industry.id, columns: [orgFields.industry.id, orgFields.size.id, orgFields.interest.id, "location"] }],
@@ -442,7 +483,10 @@ async function main() {
     ["contacts", "By How You Met", { group: contactFields.howWeMet.id, columns: [contactFields.howWeMet.id, contactFields.role.id] }],
     ["contacts", "Coffee Chats in November", { filters: [{ field: contactFields.coffeeChat.id, type: "date", op: "between", from: "2026-11-01", to: "2026-11-30" }] }],
     ["contacts", "Recently Contacted", { filters: [{ field: "lastContact", type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: "lastContact", direction: "desc" } }],
+    ["contacts", copy.terms.waitingOnMe.title, { filters: [needsMe] }],
     ["contacts", "Close Network", { filters: [{ field: contactFields.rating.id, type: "number", op: "between", from: 4, to: 5 }], search: "" }],
+    ["applications", copy.terms.waitingOnMe.title, { filters: [needsMe] }],
+    ["applications", copy.terms.quiet.title, { filters: [{ field: waitingField.key, type: "fixed", values: ["quiet"] satisfies WaitingState[] }] }],
     ["applications", "By Priority", { group: appFields.priority.id }],
     ["applications", "Board by Priority", { viewType: "kanban", group: appFields.priority.id }],
     ["applications", "Overdue", { filters: [{ field: appFields.deadline.id, type: "date", op: "before", date: { days: 0 } }], sort: { field: appFields.deadline.id, direction: "asc" } }],
