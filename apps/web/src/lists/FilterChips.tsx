@@ -72,7 +72,7 @@ export function FilterChips(controls: ListControls) {
       data-slot="filter-chips"
       data-more={more}
       onScroll={measure}
-      className="flex min-w-0 items-center gap-chips max-md:gap-buttons empty:hidden max-md:min-h-button-hit max-md:scroll-fade max-md:overflow-x-auto md:flex-wrap"
+      className="flex min-w-0 items-center gap-chips max-md:gap-buttons empty:hidden max-md:min-h-button-hit max-md:scroll-fade max-md:overflow-x-auto max-md:overscroll-x-contain md:flex-wrap"
     >
       {chips.map((chip, at) => {
         const condition = chip.filter && filterCondition(chip.filter, chip.field, context);

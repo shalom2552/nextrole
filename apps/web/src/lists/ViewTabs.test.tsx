@@ -385,6 +385,7 @@ function layOut() {
     scrolled.set(this, value);
   });
   vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(150);
+  vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(400);
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
   vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
     return [...document.querySelectorAll("[data-view-tab]")].indexOf(this) * 100;

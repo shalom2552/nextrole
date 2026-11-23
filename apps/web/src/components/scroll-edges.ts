@@ -20,17 +20,17 @@ export function useScrollEdges(row: RefObject<HTMLElement | null>) {
 
 const lineStep = 16;
 
-export function useSidewaysWheel(row: RefObject<HTMLElement | null>, over?: RefObject<HTMLElement | null>) {
+export function useSidewaysWheel(row: RefObject<HTMLElement | null>, over?: RefObject<HTMLElement | null>, except?: string) {
   useEffect(() => {
     const box = row.current;
     const target = over?.current ?? box;
     if (!box || !target) return;
     function wheel(event: WheelEvent) {
-      if (!box || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      if (!box || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY) || box.scrollWidth <= box.clientWidth) return;
+      if (except && event.target instanceof Element && event.target.closest(except)) return;
       const step = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? lineStep : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? box.clientWidth : 1;
-      const before = box.scrollLeft;
+      event.preventDefault();
       box.scrollLeft += event.deltaY * step;
-      if (box.scrollLeft !== before) event.preventDefault();
     }
     target.addEventListener("wheel", wheel, { passive: false });
     return () => target.removeEventListener("wheel", wheel);

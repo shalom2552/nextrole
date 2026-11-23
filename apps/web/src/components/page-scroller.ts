@@ -9,7 +9,9 @@ const recordPanelAttribute = "data-record-panel-scroller";
 export const recordPanelScrollerProps = { [recordPanelAttribute]: "" };
 export const mainColumnSelector = `[${recordMainAttribute}], [${configAttribute}]`;
 const listTable = '[data-slot="table-frame"] > [data-slot="table-container"]';
-export const kanbanColumnScrollerProps = { "data-kanban-column-scroller": "" };
+const kanbanColumnAttribute = "data-kanban-column-scroller";
+export const kanbanColumnScrollerProps = { [kanbanColumnAttribute]: "" };
+export const kanbanColumnSelector = `[${kanbanColumnAttribute}]`;
 const kanbanBoard = '[data-slot="kanban"]';
 export const pageScrollerSelectors = [marked, `[${configAttribute}]`, `[${recordMainAttribute}]`, `[${recordPanelAttribute}]`, listTable, kanbanBoard];
 

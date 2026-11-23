@@ -120,7 +120,7 @@ export function BulkBar({ type, records, total, selection, actions }: BulkBarPro
             ref={row}
             data-more={more}
             onScroll={measure}
-            className="scroll-fade -mx-bulk-bar-reach -my-bulk-bar-y min-w-0 overflow-x-auto overflow-y-hidden px-bulk-bar-reach py-bulk-bar-y [scrollbar-width:none] empty:hidden"
+            className="scroll-fade -mx-bulk-bar-reach -my-bulk-bar-y min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain px-bulk-bar-reach py-bulk-bar-y [scrollbar-width:none] empty:hidden"
           >
             {actions.map(({ key, Control }) => (
               <Control key={key} type={type} records={records} done={clear} />

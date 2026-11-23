@@ -520,3 +520,14 @@ test("a head drag shows no empty column hidden by Hide Empty", async () => {
   expect(columnLabels()).toEqual(["Todo", "Doing"]);
   fireEvent.mouseUp(document, { clientX: 120, clientY: 20 });
 });
+
+test("on a board wider than the screen a wheel over a column's head scrolls the board sideways, and over its cards is left to the column", async () => {
+  renderBoard();
+  const scroller = (await screen.findAllByRole("list"))[0]?.closest("[data-slot=kanban]") as HTMLElement;
+  Object.defineProperties(scroller, { clientWidth: { value: 600 }, scrollWidth: { value: 1200 } });
+
+  expect(fireEvent.wheel(screen.getByText("Paint the fence"), { deltaY: 80 })).toBe(true);
+  expect(scroller.scrollLeft).toBe(0);
+  expect(fireEvent.wheel(columnHead("Doing"), { deltaY: 80 })).toBe(false);
+  expect(scroller.scrollLeft).toBe(80);
+});

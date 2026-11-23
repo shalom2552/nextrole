@@ -34,8 +34,8 @@ import { GroupName, groupName, type TableGroup } from "./DataTable";
 import { IconButton } from "./IconButton";
 import { useListWindow } from "./list-window";
 import { Loaded } from "./LoadError";
-import { kanbanColumnScrollerProps } from "./page-scroller";
-import { useScrollEdges } from "./scroll-edges";
+import { kanbanColumnScrollerProps, kanbanColumnSelector } from "./page-scroller";
+import { useScrollEdges, useSidewaysWheel } from "./scroll-edges";
 import { type DragWords, useDragAnnouncements } from "./SortableRows";
 
 export interface KanbanAdd {
@@ -260,6 +260,7 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMov
   const board = useRef<HTMLDivElement>(null);
   const spacer = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(board);
+  useSidewaysWheel(board, undefined, kanbanColumnSelector);
   const fit = useFitHeight(board, useBelow("md"));
   const [dragged, setDragged] = useState<Dragged<Row> | null>(null);
   const [headDragged, setHeadDragged] = useState<HeadDragged | null>(null);
@@ -426,7 +427,7 @@ function Column<Row>({ column, index, canMove, rowId, rowLink, rowName, card, ke
       data-column-id={id}
       data-over={target || undefined}
       data-insert={insert}
-      className={cn(columnFrame, "relative snap-start transition-colors data-over:bg-primary-tint", head.isDragging && "opacity-idle")}
+      className={cn(columnFrame, "relative snap-center transition-colors data-over:bg-primary-tint", head.isDragging && "opacity-idle")}
     >
       <div className="flex min-h-kanban-head shrink-0 items-center gap-group-gap px-kanban-head-x">
         {column.editor ?? (
