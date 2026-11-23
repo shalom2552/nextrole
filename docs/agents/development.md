@@ -390,6 +390,7 @@ scripts/perf/perf.sh stop
 - A kanban test needs layout jsdom lacks: `stubColumnHeight` (a column's scroller reports a height, or the virtualizer draws no cards) and `placeBoard` (rects for columns, cards and dnd-kit's overlay) from `apps/web/src/components/kanban-fixtures.ts`, which also has `drag` for a keyboard move.
 - jsdom has no `matchMedia`, `scrollTo`, `scrollIntoView`, pointer capture or `ResizeObserver`; `apps/web/src/test-setup.ts` stubs them for the sidebar, router, Radix Select and cmdk. Its `matchMedia` answers width queries (`(width < 48rem)`) from `window.innerWidth`, so a test sets the width by assigning it before rendering.
 - cmdk: `forceMount` on a `CommandGroup` also force-shows every item in it, so search stops filtering them. Force-mount single items, or a group of its own.
+- jsdom keeps a closing vaul sheet mounted, so its close focus never runs: dispatch `animationend` (`finishClosing`, `ViewTabs.test.tsx`).
 - dnd-kit cannot be driven in jsdom (every rect is zero); drag is checked in a browser script. Wait about 200 ms between key presses there, or the keyboard drag never drops.
 - The image's default iptables backend fails on nftables hosts ("can't initialize iptables table `filter'" in `tailscale status`). `TS_DEBUG_FIREWALL_MODE=auto` makes Tailscale detect the host's backend; this is the fix, not a workaround.
 - The service worker answers navigations with `index.html`. `navigateFallbackDenylist` keeps `/api/` out of it; a new non-SPA path prefix needs adding there too.

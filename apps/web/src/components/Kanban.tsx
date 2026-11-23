@@ -237,8 +237,9 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, cardS
     focusedRef.current = id;
     setFocused(id);
   }, []);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new card shape starts the learned sizes over.
-  const sizes = useMemo(() => new Map<string, number>(), [cardShape]);
+  const [learned, setLearned] = useState(() => ({ shape: cardShape, sizes: new Map<string, number>() }));
+  if (learned.shape !== cardShape) setLearned({ shape: cardShape, sizes: new Map() });
+  const { sizes } = learned;
   const stops = useRef<readonly Stop[]>([]);
   useLayoutEffect(() => {
     stops.current = columns.map((column) => ({ id: columnId(column.key), accepts: column.droppable }));
@@ -268,19 +269,19 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, cardS
     if (hasEmpty) hold(ownColumn(active));
     setDragged({ id: active.id, row });
   };
-  const settle = (active: Active) => {
-    if (revealed) hold(ownColumn(active));
+  const settle = (column: UniqueIdentifier | undefined) => {
+    if (revealed) hold(column);
     setDragged(null);
   };
   const ended = ({ active, over }: DragEndEvent) => {
-    settle(active);
     const from = active.data.current;
     const into = over?.data.current;
-    if (!from || !over || !into?.accepts || over.id === from.column) return;
+    if (!from || !over || !into?.accepts || over.id === from.column) return settle(ownColumn(active));
+    settle(over.id);
     onMove(from.row as Row, into.key as string | null);
   };
   const cancelled = ({ active, activatorEvent }: DragCancelEvent) => {
-    settle(active);
+    settle(ownColumn(active));
     const card = activatorEvent?.target;
     if (card instanceof Element) (card.closest("[data-slot=kanban-column]") ?? card).scrollIntoView({ block: "nearest", inline: "nearest" });
   };

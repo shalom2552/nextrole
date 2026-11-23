@@ -433,3 +433,48 @@ test("a new card shape drops the learned card sizes, so cards not drawn yet take
     height.mockRestore();
   }
 });
+
+const hideEmpty = (columns: KanbanColumn<Task>[]) => columns.map((column): KanbanColumn<Task> => (column.rows.length === 0 ? { ...column, hidden: "empty" } : column));
+
+function EmptyHidingBoard() {
+  const [columns, setColumns] = useState<KanbanColumn<Task>[]>([
+    { key: "todo", label: "Todo", rows: [tasks[0] as Task, tasks[1] as Task], droppable: true },
+    { key: "a", label: "Empty A", rows: [], droppable: true },
+    { key: "b", label: "Empty B", rows: [], droppable: true },
+    { key: "offer", label: "Offer", rows: [tasks[2] as Task], droppable: true },
+  ]);
+  const move = (row: Task, to: string | null) =>
+    setColumns((before) => before.map((column) => ({ ...column, rows: column.key === to ? [...column.rows, row] : column.rows.filter((other) => other !== row) })));
+  return <Kanban columns={loaded(hideEmpty(columns))} rowId={taskId} rowLink={taskLink} rowName={taskName} card={taskName} onMove={move} errorTitle="Couldn't load tasks" />;
+}
+
+test("a column's last card dropped into a shown empty column keeps the column it landed in still as the empty columns hide again", async () => {
+  render(<RouterProvider router={createRouter({ routeTree: createRootRoute({ component: EmptyHidingBoard }), history: createMemoryHistory({ initialEntries: ["/"] }) })} />);
+  const card = await screen.findByRole("link", { name: "Mow the lawn" });
+  const frame = document.querySelector<HTMLElement>("[data-slot=kanban]") as HTMLElement;
+  let scrolled = 0;
+  Object.defineProperty(frame, "scrollLeft", { configurable: true, get: () => scrolled, set: (value: number) => (scrolled = value) });
+  const left = (node: Element) => [...document.querySelectorAll("[data-slot=kanban-column]")].indexOf(node) * 300 - scrolled;
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const column = this.closest("[data-slot=kanban-column]");
+    const x = column ? left(column) : 0;
+    if (this.matches("[data-slot=kanban-column]")) return { x, y: 0, left: x, top: 0, right: x + 288, bottom: columnHeight, width: 288, height: columnHeight, toJSON: () => ({}) };
+    if (this.matches("[data-slot=kanban-card]")) return { x: x + 6, y: 40, left: x + 6, top: 40, right: x + 282, bottom: 110, width: 276, height: 70, toJSON: () => ({}) };
+    return { x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON: () => ({}) };
+  });
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  const column = (name: string) => screen.getByRole("list", { name: new RegExp(`^${name} `) }).closest("[data-slot=kanban-column]") as Element;
+
+  fireEvent.mouseDown(card, { button: 0, clientX: 350, clientY: 70 });
+  fireEvent.mouseMove(document, { clientX: 360, clientY: 70 });
+  await settle();
+  expect(columnLabels()).toEqual(["Todo", "Empty A", "Empty B", "Offer"]);
+  fireEvent.mouseMove(document, { clientX: 150, clientY: 200 });
+  await settle();
+  const before = left(column("Empty B"));
+  fireEvent.mouseUp(document, { clientX: 150, clientY: 200 });
+  await settle();
+
+  expect(columnLabels()).toEqual(["Todo", "Empty B"]);
+  expect(left(column("Empty B"))).toBe(before);
+});
