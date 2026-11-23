@@ -1,9 +1,9 @@
-import { copy, type EntityRecord, type EntityType, type EntityValues, interactionType, type Written } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type EntityValues, interactionType } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { entitiesKey } from "../api/keys";
-import { cacheRecord } from "../entities/api";
+import { type Created, cacheRecord, useKeepFollowUps } from "../entities/api";
 import { useUndoableMutation } from "../undo/undo";
 
 const timelineKey = (of: EntityType, id: string) => [...entitiesKey, of.slug, id, "interactions"];
@@ -21,7 +21,7 @@ export function useTimeline(of: EntityType, id: string) {
 
 export function useLogInteraction(of: EntityType, id: string) {
   return useUndoableMutation({
-    mutationFn: (values: EntityValues) => apiRequest<Written<EntityRecord>>(`/api/entities/${interactionType.slug}`, { method: "POST", body: values }),
+    mutationFn: (values: EntityValues) => apiRequest<Created>(`/api/entities/${interactionType.slug}`, { method: "POST", body: values }),
     undoable: true,
     toastLabel: (_, record) => copy.records.interactions.logged(String(record.values.title ?? "")),
     errorToast: copy.records.interactions.logError,
@@ -30,5 +30,6 @@ export function useLogInteraction(of: EntityType, id: string) {
       putRow(queryClient, timelineKey(of, id), record, newestFirst);
     },
     refetch: [entitiesKey],
+    offer: useKeepFollowUps(),
   });
 }

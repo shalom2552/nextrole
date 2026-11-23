@@ -2,6 +2,7 @@ import {
   copy,
   type EntityRecord,
   type EntityType,
+  type FieldDefinition,
   interactionName,
   interactionType,
   type Option,
@@ -9,16 +10,17 @@ import {
 } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
-import { type ComponentProps, memo, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { bothLoaded } from "../api/query-client";
 import { ActionRow } from "../components/Actions";
 import { IconButton } from "../components/IconButton";
 import { Loaded } from "../components/LoadError";
-import { RecordSectionEmpty } from "../components/RecordLayout";
+import { RecordProperty, RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
 import { recordKey } from "../entities/api";
+import { EntityInlineField, useSaveEntityField } from "../entities/EntityInlineField";
 import { formatInstant } from "../entities/fields/day";
 import { newLabel, newPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
@@ -58,8 +60,10 @@ const mediumList = mediumListOf();
 
 const pad = "px-card py-card";
 
-export function InteractionsSection({ of, id }: { of: EntityType; id: string }) {
+export function InteractionsSection({ of, record }: { of: EntityType; record: EntityRecord }) {
+  const { id } = record;
   const linkKey = linkKeyTo(of);
+  const followUp = of.fields.find((field) => field.kind === "followUp");
   const timeline = useTimeline(of, id);
   const mediumOptions = useOptionList(useListDefinition(mediumList));
   const loaded = bothLoaded(timeline, mediumOptions);
@@ -72,6 +76,7 @@ export function InteractionsSection({ of, id }: { of: EntityType; id: string }) 
       flush
     >
       <LogButtons of={of} id={id} linkKey={linkKey} />
+      {followUp && <FollowUpLine of={of} record={record} field={followUp} />}
       <Loaded
         query={loaded}
         title={copy.common.loadError(interactionType.labels.title.many)}
@@ -177,6 +182,18 @@ const TimelineRow = memo(function TimelineRow({ record, pageId, options, phone, 
     />
   );
 }, samePlace);
+
+function FollowUpLine({ of, record, field }: { of: EntityType; record: EntityRecord; field: FieldDefinition }) {
+  const id = useId();
+  const save = useSaveEntityField(of, record.id);
+  return (
+    <div data-slot="record-properties" className="border-b px-card py-card-hint">
+      <RecordProperty label={field.label} htmlFor={id}>
+        <EntityInlineField type={of} id={id} field={field} value={record.values[field.key]} onSave={save} />
+      </RecordProperty>
+    </div>
+  );
+}
 
 function LogButtons({ of, id, linkKey }: { of: EntityType; id: string; linkKey: string }) {
   const log = useLogInteraction(of, id);

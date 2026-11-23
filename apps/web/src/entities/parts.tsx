@@ -40,14 +40,14 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     cards: (record) => (
       <>
         <ApplicationsSection id={record.id} />
-        <InteractionsSection of={organizationType} id={record.id} />
+        <InteractionsSection of={organizationType} record={record} />
       </>
     ),
     related: (record) => <LinksSection link={contactOrganizationsLink} of={{ organization: record.id }} noun={copy.terms.person} />,
   },
   contacts: {
     icon: entityLooks.contacts.icon,
-    cards: (record) => <InteractionsSection of={contactType} id={record.id} />,
+    cards: (record) => <InteractionsSection of={contactType} record={record} />,
     related: (record) => (
       <>
         <LinksSection link={contactOrganizationsLink} of={{ contact: record.id }} />
@@ -59,7 +59,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     icon: entityLooks.applications.icon,
     cards: (record) => (
       <>
-        <InteractionsSection of={applicationType} id={record.id} />
+        <InteractionsSection of={applicationType} record={record} />
         <StageHistorySection applicationId={record.id} />
       </>
     ),

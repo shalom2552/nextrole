@@ -1,0 +1,211 @@
+import { type ClearedFollowUp, contactType, copy, emptyEntityValues, followUpField, interactionType, organizationType } from "@nextrole/shared";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { api, applicationLists, backend, openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
+import { testRecord } from "../entities/fake-api";
+import { fakeViewsApi } from "../views/fake-api";
+
+const day = 86_400_000;
+const at = (offset: number) => new Date(Date.now() + offset).toISOString();
+const dayText = (iso: string) => {
+  const date = new Date(iso);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+
+const due = { at: new Date(new Date(Date.now() - 2 * day).setHours(0, 0, 0, 0)).toISOString(), timed: false, note: "Ask about the take-home" };
+const later = { at: new Date(new Date(Date.now() + 3 * day).setHours(0, 0, 0, 0)).toISOString(), timed: false, note: null };
+
+const lena = testRecord(1, { ...emptyEntityValues(contactType), name: "Lena Hartmann" });
+const acme = testRecord(2, { ...emptyEntityValues(organizationType), name: "Acme" });
+const application = { ...backend, values: { ...backend.values, organization: acme.id } };
+const older = testRecord(10, { ...emptyEntityValues(interactionType), kind: "call", direction: "outgoing", occurredAt: at(-5 * day), contacts: [lena.id] });
+
+const quick = copy.records.interactions;
+const words = copy.records.followUps;
+const title = copy.terms.interaction.title.many;
+const label = followUpField.label;
+
+let undone: string[] = [];
+let logs: { change: string; cleared: ClearedFollowUp[] }[] = [];
+
+function setup({ contact = null, onApplication = null }: { contact?: unknown; onApplication?: unknown } = {}) {
+  const lists = applicationLists();
+  undone = [];
+  logs = [];
+  serve({
+    records: {
+      contacts: [{ ...structuredClone(lena), values: { ...lena.values, followUp: contact } }],
+      organizations: [structuredClone(acme)],
+      applications: [{ ...structuredClone(application), values: { ...application.values, followUp: onApplication } }],
+      interactions: [structuredClone(older)],
+    },
+    fallback: async (url, init) => {
+      if (url.startsWith("/api/changes/")) {
+        undone.push(url);
+        const log = logs.find(({ change }) => url === `/api/changes/${change}/undo`);
+        if (log) {
+          api.records.interactions = (api.records.interactions ?? []).slice(0, -1);
+          for (const { type, id, followUp } of log.cleared) {
+            api.records[type] = (api.records[type] ?? []).map((record) => (record.id === id ? { ...record, values: { ...record.values, followUp } } : record));
+          }
+        }
+        return Response.json({ undone: { id: "x", label: "x" } });
+      }
+      return fakeViewsApi([], lists.fetch).fetch(url, init);
+    },
+    lists: lists.lists,
+  });
+  const served = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const response = await served(url, init);
+    if (url === "/api/entities/interactions" && init?.method === "POST" && response.ok) {
+      const body = await response.clone().json();
+      logs.push({ change: body.change.id, cleared: body.clearedFollowUps });
+    }
+    return response;
+  });
+}
+
+afterEach(resetPage);
+
+async function openCard(path = `/contacts/${lena.id}`) {
+  await openAddress(path);
+  return screen.findByRole("region", { name: title });
+}
+
+const toastOf = (text: string) => screen.findByText(text).then((found) => found.closest("li") as HTMLElement);
+const stored = (slug: "contacts" | "applications") => api.records[slug]?.[0]?.values.followUp;
+const lineDay = (card: HTMLElement) => within(card).getByLabelText(label) as HTMLInputElement;
+
+test("a log with no Follow-Up to clear toasts what it logged with Undo alone", async () => {
+  setup();
+  const card = await openCard();
+
+  fireEvent.click(await within(card).findByRole("button", { name: quick.sentMessage }));
+
+  const toast = await toastOf(quick.logged(quick.name("message", "outgoing", ["Lena Hartmann"])));
+  expect(within(toast).getByRole("button", { name: copy.app.undo.button })).toBeDefined();
+  expect(within(toast).queryByRole("button", { name: words.keep })).toBeNull();
+});
+
+test("a log that clears the Follow-Up says so, and Keep puts it back as it was", async () => {
+  setup({ contact: due });
+  const card = await openCard();
+  await waitFor(() => expect(lineDay(card).value).toBe(dayText(due.at)));
+
+  fireEvent.click(within(card).getByRole("button", { name: quick.theyReplied }));
+
+  const toast = await toastOf(words.cleared(1));
+  expect(stored("contacts")).toBeNull();
+  await waitFor(() => expect(lineDay(card).value).toBe(""));
+  const keep = within(toast).getByRole("button", { name: words.keep });
+  expect(within(toast).getByRole("button", { name: copy.app.undo.button })).toBeDefined();
+
+  fireEvent.click(keep);
+
+  await screen.findByText(words.kept(1));
+  expect(api.writes.at(-1)).toEqual({ method: "PATCH", url: `/api/entities/contacts/${lena.id}`, body: { followUp: due } });
+  expect(stored("contacts")).toEqual(due);
+  await waitFor(() => expect(lineDay(card).value).toBe(dayText(due.at)));
+  expect(api.records.interactions).toHaveLength(2);
+});
+
+test("Undo on a log that cleared the Follow-Up takes back the log and shows the Follow-Up again", async () => {
+  setup({ contact: due });
+  const card = await openCard();
+  await waitFor(() => expect(lineDay(card).value).toBe(dayText(due.at)));
+
+  fireEvent.click(within(card).getByRole("button", { name: quick.hadCall }));
+  const toast = await toastOf(words.cleared(1));
+  fireEvent.click(within(toast).getByRole("button", { name: copy.app.undo.button }));
+
+  await waitFor(() => expect(undone).toEqual([`/api/changes/${logs[0]?.change}/undo`]));
+  await waitFor(() => expect(lineDay(card).value).toBe(dayText(due.at)));
+  expect(api.records.interactions).toHaveLength(1);
+  expect(api.writes.filter(({ method }) => method === "PATCH")).toEqual([]);
+});
+
+test("an Interaction saved from the full form with a Contact and an Application clears both, and Keep puts back both", async () => {
+  setup({ contact: due, onApplication: later });
+  await openAddress(`/interactions/new?contacts=${lena.id}&applications=${application.id}`);
+  await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.interaction) });
+  await within(screen.getByRole("group", { name: copy.terms.contact.title.many })).findByRole("link", { name: "Lena Hartmann" });
+
+  fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
+
+  const toast = await toastOf(words.cleared(2));
+  expect(stored("contacts")).toBeNull();
+  expect(stored("applications")).toBeNull();
+  fireEvent.click(within(toast).getByRole("button", { name: words.keep }));
+
+  await screen.findByText(words.kept(2));
+  expect(stored("contacts")).toEqual(due);
+  expect(stored("applications")).toEqual(later);
+  expect(api.writes.filter(({ method }) => method === "PATCH").map(({ url }) => url)).toEqual([
+    `/api/entities/contacts/${lena.id}`,
+    `/api/entities/applications/${application.id}`,
+  ]);
+});
+
+test("a planned Interaction clears nothing and toasts as any new record does", async () => {
+  setup({ contact: due });
+  await openAddress(`/interactions/new?contacts=${lena.id}`);
+  await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.interaction) });
+  await within(screen.getByRole("group", { name: copy.terms.contact.title.many })).findByRole("link", { name: "Lena Hartmann" });
+  const when = screen.getByLabelText(quick.occurredAt) as HTMLInputElement;
+  const ahead = new Date(Date.now() + 4 * day);
+  act(() => when.focus());
+  fireEvent.change(when, { target: { value: `${dayText(ahead.toISOString())}T10:00` } });
+  const save = screen.getByRole("button", { name: copy.common.save });
+  act(() => save.focus());
+
+  fireEvent.click(save);
+
+  const toast = await toastOf(copy.changes.added(copy.terms.interaction, quick.name("message", "outgoing", ["Lena Hartmann"])));
+  expect(within(toast).queryByRole("button", { name: words.keep })).toBeNull();
+  expect(stored("contacts")).toEqual(due);
+});
+
+test("the card's Follow-Up line shows the record's Follow-Up, saves a new day, and clears it", async () => {
+  setup({ onApplication: later });
+  const card = await openCard(`/applications/${application.id}`);
+  await waitFor(() => expect(lineDay(card).value).toBe(dayText(later.at)));
+
+  const moved = new Date(Date.parse(later.at) + 2 * day).toISOString();
+  act(() => lineDay(card).focus());
+  fireEvent.change(lineDay(card), { target: { value: dayText(moved) } });
+  act(() => within(card).getByRole("button", { name: quick.met }).focus());
+  await waitFor(() => expect(stored("applications")).toEqual({ at: moved, timed: false, note: null }));
+
+  fireEvent.click(within(card).getByRole("button", { name: copy.records.fields.clear(label) }));
+  await waitFor(() => expect(stored("applications")).toBeNull());
+  expect(lineDay(card).value).toBe("");
+});
+
+test("an Organization's card has no Follow-Up line", async () => {
+  setup();
+  const card = await openCard(`/organizations/${acme.id}`);
+  await within(card).findByRole("button", { name: quick.met });
+
+  expect(within(card).queryByLabelText(label)).toBeNull();
+});
+
+test("on a phone the icon-only log buttons keep their names, and the toast's Keep and Undo are named", async () => {
+  const desktopWidth = window.innerWidth;
+  window.innerWidth = 360;
+  try {
+    setup({ contact: due });
+    const card = await openCard();
+    for (const name of [quick.sentMessage, quick.theyReplied, quick.hadCall, quick.met]) {
+      expect(await within(card).findByRole("button", { name })).toBeDefined();
+    }
+    expect(within(card).getByRole("button", { name: quick.sentMessage }).textContent).toBe("");
+
+    fireEvent.click(within(card).getByRole("button", { name: quick.sentMessage }));
+    const toast = await toastOf(words.cleared(1));
+    expect(within(toast).getByRole("button", { name: words.keep })).toBeDefined();
+    expect(within(toast).getByRole("button", { name: copy.app.undo.button })).toBeDefined();
+  } finally {
+    window.innerWidth = desktopWidth;
+  }
+});

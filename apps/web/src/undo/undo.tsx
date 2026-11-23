@@ -115,9 +115,7 @@ function useUndo() {
     onSuccess: async (moved, { refocus }) => {
       showToast("undone" in moved ? moveLabel.undone(moved.undone.label) : moveLabel.redone(moved.redone.label));
       await refetchAfterMove(queryClient);
-      const active = document.activeElement;
-      const lost = active === null || active === document.body || active.closest("[data-sonner-toaster]") !== null;
-      if (lost && refocus instanceof HTMLElement && refocus.isConnected) refocus.focus();
+      refocusIfLost(refocus);
     },
     onError: (error, target) => {
       if (!(error instanceof ApiError && error.status >= 400 && error.status < 500)) {
@@ -126,6 +124,34 @@ function useUndo() {
       showMessageToast(error.message);
     },
   });
+}
+
+function refocusIfLost(refocus: Element | null | undefined) {
+  const active = document.activeElement;
+  const lost = active === null || active === document.body || active.closest("[data-sonner-toaster]") !== null;
+  if (lost && refocus instanceof HTMLElement && refocus.isConnected) refocus.focus();
+}
+
+function ToastButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="ms-buttons shrink-0"
+      onClick={() => {
+        toast.dismiss();
+        onPress();
+      }}
+    >
+      {label}
+    </Button>
+  );
+}
+
+export interface ToastOffer {
+  label: string;
+  action: string;
+  onAction: () => Promise<unknown>;
 }
 
 type Refetch = readonly QueryKey[] | "all";
@@ -138,6 +164,7 @@ interface UndoableMutationOptions<Data, Variables> {
   undoable?: boolean | ((variables: Variables) => boolean);
   toastLabel?: (variables: Variables, data: Data) => string | null | undefined;
   errorToast?: string | ((variables: Variables) => string);
+  offer?: (answer: Written<Data>) => ToastOffer | undefined;
 }
 
 export function useUndoableMutation<Data, Variables>({
@@ -148,38 +175,30 @@ export function useUndoableMutation<Data, Variables>({
   undoable = false,
   toastLabel,
   errorToast,
+  offer: offers,
 }: UndoableMutationOptions<Data, Variables>) {
   const undo = useUndo();
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn,
-    onSuccess: async ({ data, change }, variables) => {
+    onSuccess: async (answer, variables) => {
+      const { data, change } = answer;
       const overMove = (moving.get(queryClient) ?? 0) > 0;
       const keys = typeof refetch === "function" ? refetch(variables) : refetch;
       await (keys === "all" ? queryClient.cancelQueries() : Promise.all(keys.map((queryKey) => queryClient.cancelQueries({ queryKey }))));
       cache(queryClient, data, variables);
-      const named = toastLabel?.(variables, data);
+      const offer = offers?.(answer);
+      const named = offer ? offer.label : toastLabel?.(variables, data);
       const pressed = document.activeElement;
       if (change && named !== null) {
-        const offersUndo = typeof undoable === "function" ? undoable(variables) : undoable;
+        const offersUndo = offer !== undefined || (typeof undoable === "function" ? undoable(variables) : undoable);
         showToast(
           named ?? change.label,
           offersUndo
             ? {
                 lost: true,
-                action: (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="ms-buttons shrink-0"
-                    onClick={() => {
-                      toast.dismiss();
-                      undo.mutate({ kind: "change", id: change.id, refocus: pressed });
-                    }}
-                  >
-                    {copy.app.undo.button}
-                  </Button>
-                ),
+                cancel: offer && <ToastButton label={offer.action} onPress={() => void offer.onAction().then(() => refocusIfLost(pressed))} />,
+                action: <ToastButton label={copy.app.undo.button} onPress={() => undo.mutate({ kind: "change", id: change.id, refocus: pressed })} />,
                 duration: undoToastDuration,
               }
             : undefined,

@@ -1,10 +1,13 @@
 import { common } from "./common.js";
-import { article, count, list, quote } from "./format.js";
+import { article, capitalized, count, list, quote } from "./format.js";
 import type { InteractionDirection, InteractionKind } from "../fixed-lists.js";
 import { optionLists } from "./option-lists.js";
 import { type Noun, terms } from "./terms.js";
 
 const { application, stage, record, link, role, mention, field, contact, organization } = terms;
+
+const followUpCount = (n: number) =>
+  n === 1 ? capitalized(terms.followUp.sentence) : count(n, { one: terms.followUp.sentence, many: `${terms.followUp.sentence}s` });
 
 export const records = {
   fields: {
@@ -93,6 +96,12 @@ export const records = {
 
   waiting: {
     none: "Not in Touch Yet",
+  },
+  followUps: {
+    cleared: (n: number) => `${followUpCount(n)} cleared`,
+    kept: (n: number) => `${followUpCount(n)} kept`,
+    keep: "Keep",
+    keepError: `Couldn’t keep the ${terms.followUp.sentence}.`,
   },
   applied: {
     none: `Not ${terms.applied.title} Yet`,

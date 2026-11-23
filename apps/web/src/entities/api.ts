@@ -1,5 +1,6 @@
 import {
   type BulkSet,
+  type ClearedFollowUp,
   copy,
   type EntityRecord,
   type EntityReferences,
@@ -7,16 +8,18 @@ import {
   type EntityValues,
   entityTitle,
   entityTypeOf,
+  followUpField,
   type Written,
 } from "@nextrole/shared";
 import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { useReadSinceMount } from "../api/query-client";
 import { dropDraftCopies } from "../components/draft-copy";
 import { focusMainColumnIfLost } from "../components/page-scroller";
 import { customFieldsKey, entitiesKey } from "../api/keys";
-import { useUndoableMutation } from "../undo/undo";
+import { showToast, type ToastOffer, useUndoableMutation } from "../undo/undo";
 
 function typePath(type: EntityType): string {
   return `/api/entities/${type.slug}`;
@@ -74,11 +77,49 @@ export function cacheRecord(queryClient: QueryClient, type: EntityType, record: 
   putRow(queryClient, listKey(type), onto(row), (a, b) => byTitle(entityTitle(type, a), entityTitle(type, b)) || (a.id < b.id ? -1 : 1));
 }
 
+export type Created = Written<EntityRecord> & { clearedFollowUps?: readonly ClearedFollowUp[] };
+
+function typeOfSlug(slug: string): EntityType {
+  const type = entityTypeOf(slug);
+  if (!type) throw new Error(`no entity type ${slug}`);
+  return type;
+}
+
+export function useKeepFollowUps() {
+  const { mutateAsync: keep } = useUndoableMutation({
+    mutationFn: ({ type, id, followUp }: ClearedFollowUp) =>
+      apiRequest<Written<EntityRecord>>(recordApiPath(typeOfSlug(type), id), { method: "PATCH", body: { [followUpField.key]: followUp } }),
+    toastLabel: () => null,
+    errorToast: copy.records.followUps.keepError,
+    cache: (queryClient, record, { type, followUp }) => cacheRecord(queryClient, typeOfSlug(type), record, { [followUpField.key]: followUp }),
+    refetch: [entitiesKey],
+  });
+  return useCallback(
+    ({ clearedFollowUps: cleared = [] }: Created): ToastOffer | undefined =>
+      cleared.length === 0
+        ? undefined
+        : {
+            label: copy.records.followUps.cleared(cleared.length),
+            action: copy.records.followUps.keep,
+            onAction: async () => {
+              try {
+                for (const each of cleared) await keep(each);
+              } catch {
+                return;
+              }
+              showToast(copy.records.followUps.kept(cleared.length));
+            },
+          },
+    [keep],
+  );
+}
+
 export function useCreateEntity(type: EntityType) {
   return useUndoableMutation({
-    mutationFn: (values: EntityValues) => apiRequest<Written<EntityRecord>>(typePath(type), { method: "POST", body: values }),
+    mutationFn: (values: EntityValues) => apiRequest<Created>(typePath(type), { method: "POST", body: values }),
     cache: (queryClient, record) => cacheRecord(queryClient, type, record),
     refetch: entityWrites,
+    offer: useKeepFollowUps(),
   });
 }
 
