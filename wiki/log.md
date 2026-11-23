@@ -57,3 +57,6 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-23] work | #92 to #94 user feedback fixes
 - `ui` Lists: the hidden count says "N columns hidden" (user delegated). `ui-catalog`: `CheckSection` takes a title action and fixed rows.
 - `gotchas-css`: a wrapped `max-content` toast stays as wide as its max width; `fitToLines` narrows it.
+
+## [2026-11-23] work | #92 to #94 review fixes
+- `gotchas-css`: mandatory snapping re-snaps after a layout change; the phone board stops snapping while a card is dragged.

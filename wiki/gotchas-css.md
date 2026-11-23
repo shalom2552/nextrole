@@ -43,4 +43,5 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and the reason beh
 - Chromium's datetime-local AM/PM field and picker icon sit in a UA shadow root: measure them with CDP `DOM.getDocument({ pierce: true })`.
 - A date input that starts empty fires no change for a partly typed day, so the filter's date box is read again on blur; jsdom cannot show it (`DateFilter.tsx`).
 - Reading layout makes the browser apply the segmented thumb's start position before its transition turns back on. The `getBoundingClientRect()` call looks like a no-op; without it the thumb jumps (`SegmentedControl.tsx`).
+- With mandatory snapping, Chrome re-snaps to the same column after a layout change, so a column revealed beside a picked-up card at the board's end pulled that card's column to the center. The phone board stops snapping while a card is dragged, and keyboard moves center their column instead (`Board`, `Kanban.tsx`).
 - In forced colors the fill is dropped and only borders draw: the thumb's transparent border is what marks the chosen choice in high contrast.
