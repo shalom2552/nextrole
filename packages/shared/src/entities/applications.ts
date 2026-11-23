@@ -1,6 +1,7 @@
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType, type FieldOfKind } from "../entity-types.js";
+import { followUpField } from "../fields/follow-up.js";
 import { lastContactField } from "./interactions.js";
 
 export const applicationStageField = {
@@ -33,12 +34,13 @@ export const applicationType = defineEntityType({
     applicationStageField,
     applicationAppliedField,
     lastContactField,
+    followUpField,
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["organization", "role", "notes"],
   recordPage: { facts: ["stage", "role"], notes: "notes" },
   capabilities: { taggable: true, linkable: true, inNav: true },
-  duplicate: { reset: ["stage"] },
+  duplicate: { reset: ["stage", "followUp"] },
   subtitleField: "role",
   list: { sort: { field: "updatedAt", direction: "desc" }, kanban: "stage", cardFields: ["applied", "source", "referrer"] },
 });

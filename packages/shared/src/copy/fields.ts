@@ -29,6 +29,7 @@ export const fields = {
     list: terms.select.title,
     relation: "Relation",
     salary: "Salary",
+    followUp: "Date and Note",
     richText: "Rich Text",
     computed: "Automatic",
   },
@@ -86,6 +87,15 @@ export const fields = {
   salary: {
     amountAndPeriod: (label: string) => `${label} must be an amount and a period.`,
     period: (label: string, words: string) => `${label} must be ${words}.`,
+  },
+
+  followUp: {
+    shape: (label: string) => `${label} must be a date, with an optional time and note.`,
+    timedOnOff: (label: string) => `${label} must say whether it has a time.`,
+    noteNeedsDate: (label: string) => `${label} needs a date for its note.`,
+    timeNeedsDate: (label: string) => `${label} needs a date for its time.`,
+    noteLabel: (label: string) => `${label} Note`,
+    timeLabel: (label: string) => `${label} Time`,
   },
 
   choose: { placeholder: "Choose" },

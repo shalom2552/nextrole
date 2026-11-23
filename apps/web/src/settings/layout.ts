@@ -22,7 +22,7 @@ export const settingsLayout: readonly [SettingsSectionLayout, ...SettingsSection
     icon: SettingsIcon,
     groups: [
       { title: copy.app.settings.appearance, keys: ["accentColor", "reduceMotion"] },
-      { title: copy.app.settings.pipeline, keys: ["stageGraceMinutes"] },
+      { title: copy.app.settings.pipeline, keys: ["stageGraceMinutes", "quietDays"] },
     ],
   },
 ];

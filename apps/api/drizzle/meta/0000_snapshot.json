@@ -1,5 +1,5 @@
 {
-  "id": "ba4aae34-1cda-4c88-a004-6924de2790a0",
+  "id": "6965f7aa-ecc2-4a2e-a5ff-191046393346",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -170,6 +170,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "follow_up_at": {
+          "name": "follow_up_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "follow_up_timed": {
+          "name": "follow_up_timed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "follow_up_note": {
+          "name": "follow_up_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "notes": {
           "name": "notes",
           "type": "jsonb",
@@ -274,7 +292,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "applications_follow_up_date": {
+          "name": "applications_follow_up_date",
+          "value": "CASE WHEN \"applications\".\"follow_up_at\" IS NULL THEN \"applications\".\"follow_up_timed\" IS NULL AND \"applications\".\"follow_up_note\" IS NULL ELSE \"applications\".\"follow_up_timed\" IS NOT NULL END"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.change_rows": {
@@ -897,6 +920,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "follow_up_at": {
+          "name": "follow_up_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "follow_up_timed": {
+          "name": "follow_up_timed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "follow_up_note": {
+          "name": "follow_up_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "notes": {
           "name": "notes",
           "type": "jsonb",
@@ -945,7 +986,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "contacts_follow_up_date": {
+          "name": "contacts_follow_up_date",
+          "value": "CASE WHEN \"contacts\".\"follow_up_at\" IS NULL THEN \"contacts\".\"follow_up_timed\" IS NULL AND \"contacts\".\"follow_up_note\" IS NULL ELSE \"contacts\".\"follow_up_timed\" IS NOT NULL END"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.custom_field_definitions": {
@@ -2548,6 +2594,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": 5
+        },
+        "quiet_days": {
+          "name": "quiet_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 7
         }
       },
       "indexes": {

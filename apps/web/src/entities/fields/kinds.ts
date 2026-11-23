@@ -6,6 +6,7 @@ import {
   EmailControl,
   type FieldControl,
   FixedOptionControl,
+  FollowUpControl,
   LongTextControl,
   MultiOptionControl,
   NumberControl,
@@ -43,6 +44,7 @@ const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   multiOption: { Control: MultiOptionControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
   relation: { Control: RelationControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
   salary: { Control: SalaryControl, saveOn: "commit", placeholder: copy.records.fields.amountPlaceholder, wide: false, equals: sameJson },
+  followUp: { Control: FollowUpControl, saveOn: "commit", wide: false, equals: sameJson },
   fixedOption: { Control: FixedOptionControl, saveOn: "change", wide: false, equals: Object.is },
 };
 

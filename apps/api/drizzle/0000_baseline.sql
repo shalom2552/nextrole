@@ -15,8 +15,12 @@ CREATE TABLE "applications" (
 	"organization_id" uuid NOT NULL,
 	"role_id" uuid,
 	"stage_id" uuid NOT NULL,
+	"follow_up_at" timestamp with time zone,
+	"follow_up_timed" boolean,
+	"follow_up_note" text,
 	"notes" jsonb,
-	"notes_text" text
+	"notes_text" text,
+	CONSTRAINT "applications_follow_up_date" CHECK (CASE WHEN "applications"."follow_up_at" IS NULL THEN "applications"."follow_up_timed" IS NULL AND "applications"."follow_up_note" IS NULL ELSE "applications"."follow_up_timed" IS NOT NULL END)
 );
 --> statement-breakpoint
 CREATE TABLE "change_rows" (
@@ -75,8 +79,12 @@ CREATE TABLE "contacts" (
 	"kind_id" uuid,
 	"email" text,
 	"phone" text,
+	"follow_up_at" timestamp with time zone,
+	"follow_up_timed" boolean,
+	"follow_up_note" text,
 	"notes" jsonb,
-	"notes_text" text
+	"notes_text" text,
+	CONSTRAINT "contacts_follow_up_date" CHECK (CASE WHEN "contacts"."follow_up_at" IS NULL THEN "contacts"."follow_up_timed" IS NULL AND "contacts"."follow_up_note" IS NULL ELSE "contacts"."follow_up_timed" IS NOT NULL END)
 );
 --> statement-breakpoint
 CREATE TABLE "custom_field_definitions" (
@@ -238,7 +246,8 @@ CREATE TABLE "settings" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"accent_color" text DEFAULT 'white' NOT NULL,
 	"reduce_motion" text DEFAULT 'system' NOT NULL,
-	"stage_grace_minutes" integer DEFAULT 5 NOT NULL
+	"stage_grace_minutes" integer DEFAULT 5 NOT NULL,
+	"quiet_days" integer DEFAULT 7 NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "stages" (

@@ -1,4 +1,4 @@
-import { copy, type DeclaredFieldKind, type FieldOfKind, fixedListOf, fixedValueOf, type Option, type OptionListDefinition, type OptionListRef, parseSalary, type RelatedRecord, salaryText } from "@nextrole/shared";
+import { copy, type DeclaredFieldKind, type FieldOfKind, fixedListOf, fixedValueOf, followUpAt, isRecord, type Option, type OptionListDefinition, type OptionListRef, parseSalary, type RelatedRecord, salaryText } from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -47,6 +47,18 @@ export function dateText(field: FieldOfKind<"date">, value: unknown): string | n
 
 export function DateCell({ field, value }: FieldCellProps<"date">) {
   return dateText(field, value);
+}
+
+export function followUpText(value: unknown): string | null {
+  const at = followUpAt(value);
+  if (at === null || !isRecord(value)) return null;
+  const when = value.timed === true ? formatInstant(at) : formatInstantDay(at);
+  return typeof value.note === "string" && value.note !== "" ? copy.records.fields.withNote(when, value.note) : when;
+}
+
+export function FollowUpCell({ value }: FieldCellProps<"followUp">) {
+  const shown = followUpText(value);
+  return shown && <span title={shown}>{shown}</span>;
 }
 
 export function FixedOptionCell({ field, value }: FieldCellProps<"fixedOption">) {

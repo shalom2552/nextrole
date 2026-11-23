@@ -62,6 +62,15 @@ export const settingDefinitions = defineSettings({
     max: 60,
     default: 5,
   },
+  quietDays: {
+    kind: "integer",
+    label: copy.app.settings.quietDays.label,
+    description: copy.app.settings.quietDays.description,
+    unit: copy.app.settings.days,
+    min: 1,
+    max: 60,
+    default: 7,
+  },
 });
 
 export type Settings = SettingsOf<typeof settingDefinitions>;

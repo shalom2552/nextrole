@@ -18,6 +18,8 @@ export const records = {
     amountPlaceholder: "Amount",
     clear: (label: string) => `Clear ${label}`,
     salaryPeriod: (label: string) => `${label} Period`,
+    withNote: (when: string, note: string) => `${when} · ${note}`,
+    timePlaceholder: "Add a time",
     openLink: (label: string) => `Open ${label}`,
     emailLink: (address: string) => `Send Email to ${address}`,
     callLink: (number: string) => `Call ${number}`,

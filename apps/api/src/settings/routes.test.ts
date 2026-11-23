@@ -44,3 +44,15 @@ test("a patch to the value already set writes no change", async () => {
   expect(response.statusCode).toBe(200);
   expect(response.json().change).toBeNull();
 });
+
+test("Quiet After saves whole days from 1 to 60 and refuses the rest at its key", async () => {
+  const patch = (quietDays: unknown) => testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { quietDays } });
+
+  expect((await patch(60)).json().data.quietDays).toBe(60);
+  for (const value of [0, 61, 2.5]) {
+    const refused = await patch(value);
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json().message).toEqual(expect.any(String));
+  }
+  expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json().quietDays).toBe(60);
+});

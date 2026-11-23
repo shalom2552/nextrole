@@ -151,7 +151,9 @@ function refusedOrSent(type: EntityType, body: unknown, mode: "create" | "update
   const sent = isRecord(body) ? body : {};
   const builtIn = Object.fromEntries(Object.entries(sent).filter(([key]) => type.fields.some((field) => field.key === key)));
   const result = parseEntityValues(type, builtIn, mode);
-  return result.ok ? sent : Response.json({ message: result.message, errors: result.errors }, { status: 400 });
+  if (!result.ok) return Response.json({ message: result.message, errors: result.errors }, { status: 400 });
+  const followUps = type.fields.filter((field) => field.kind === "followUp" && Object.hasOwn(builtIn, field.key));
+  return { ...sent, ...Object.fromEntries(followUps.map((field) => [field.key, result.value[field.key]])) };
 }
 
 async function startingValues(type: EntityType, lists: Fetch): Promise<EntityRecord["values"]> {

@@ -103,3 +103,13 @@ test("merging quick Stage changes takes whole minutes from 0 to 60", () => {
     expect(parseSettingsPatch(settingDefinitions, { stageGraceMinutes: value })).toMatchObject({ ok: false, errors: { stageGraceMinutes: expect.any(String) } });
   }
 });
+
+test("Quiet After takes whole days from 1 to 60, starting at 7, with no way to turn it off", () => {
+  expect(settingDefinitions.quietDays.default).toBe(7);
+  for (const value of [1, 7, 60]) {
+    expect(parseSettingsPatch(settingDefinitions, { quietDays: value })).toEqual({ ok: true, value: { quietDays: value } });
+  }
+  for (const value of [0, 61, 1.5, null]) {
+    expect(parseSettingsPatch(settingDefinitions, { quietDays: value })).toMatchObject({ ok: false, errors: { quietDays: expect.any(String) } });
+  }
+});

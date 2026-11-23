@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { applicationType } from "../entities/applications.js";
+import { contactType } from "../entities/contacts.js";
 import { organizationType } from "../entities/organizations.js";
 import { defineEntityType } from "../entity-types.js";
 import { type CustomFieldDefinition, resolveEntityType } from "../fields/custom-fields.js";
@@ -290,4 +291,23 @@ test("Applications sort by Applied with empties last, and filter it to the past 
   expect(shown({ sort: { field: "applied", direction: "desc" } })).toEqual(["Today", "Recent", "Old", "Never"]);
   expect(shown({ sort: { field: "applied", direction: "asc" } })).toEqual(["Old", "Recent", "Today", "Never"]);
   expect(shown({ filters: [{ field: "applied", type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: "applied", direction: "desc" } })).toEqual(["Today", "Recent"]);
+});
+
+test("Contacts sort and filter by the Follow-Up's date, empties last, and group by its month", () => {
+  const contactFields = listFieldsOf(resolveEntityType(contactType, []));
+  const contact = (name: string, at: string | null) => record(name, { followUp: at && { at, timed: false, note: "Ask" } });
+  const records = [contact("Later", "2024-03-04T12:00:00.000Z"), contact("None", null), contact("Due", "2024-01-30T12:00:00.000Z"), contact("Soon", "2024-02-03T12:00:00.000Z")];
+  const shown = (patch: Partial<ListState>) => applyListState(records, { ...defaultListState(contactType), ...patch }, contactFields, context, today);
+  const shownNames = (patch: Partial<ListState>) => shown(patch).records.map((found) => found.values.name);
+
+  expect(shownNames({ sort: { field: "followUp", direction: "asc" } })).toEqual(["Due", "Soon", "Later", "None"]);
+  expect(shownNames({ sort: { field: "followUp", direction: "desc" } })).toEqual(["Later", "Soon", "Due", "None"]);
+  expect(shownNames({ filters: [{ field: "followUp", type: "date", op: "between", from: { days: 0 }, to: { days: 7 } }] })).toEqual(["Soon"]);
+  expect(shownNames({ filters: [{ field: "followUp", type: "date", op: "before", date: { days: 0 } }] })).toEqual(["Due"]);
+  expect(shown({ group: "followUp" }).groups.map((group) => [group.key, group.rows.map((row) => row.values.name)])).toEqual([
+    ["2024-03", ["Later"]],
+    ["2024-02", ["Soon"]],
+    ["2024-01", ["Due"]],
+    [null, ["None"]],
+  ]);
 });

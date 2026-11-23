@@ -1,8 +1,11 @@
 import {
   copy,
+  dayOf,
   type DeclaredFieldKind,
   type FieldOfKind,
+  type FollowUp,
   fixedListOf,
+  followUpAt,
   isRecord,
   isSalaryPeriod,
   parseFieldValue,
@@ -25,10 +28,10 @@ import { IconButton } from "../../components/IconButton";
 import { LineInput } from "../../components/LineInput";
 import { SegmentedControl } from "../../components/SegmentedControl";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
-import { nativeInput } from "../../components/native-input";
+import { inputName, nativeInput } from "../../components/native-input";
 import { useListDefinition } from "../../option-lists/api";
 import { OptionPicker } from "../../option-lists/OptionPicker";
-import { formatDay, formatInstant } from "./day";
+import { formatDay, formatInstant, formatTime } from "./day";
 import { bareUrl, contactHref, linkText } from "./href";
 
 interface FieldControlProps<K extends DeclaredFieldKind> {
@@ -246,6 +249,97 @@ export function DateControl({ id, name, field, value, invalid, describedBy, requ
         <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.common.clear} icon={XIcon} data-hit-area="none" className="absolute right-0" onClick={clear} />
       )}
     </div>
+  );
+}
+
+function readFollowUp(value: unknown): FollowUp | null {
+  const at = followUpAt(value);
+  if (at === null || !isRecord(value)) return null;
+  return { at, timed: value.timed === true, note: typeof value.note === "string" ? value.note : null };
+}
+
+const clockOf = (at: string) => localDateTime(at).slice(11);
+
+function placed(day: string, time: string | null): string {
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  const [hours, minutes] = (time ?? "00:00").split(":").map(Number) as [number, number];
+  const at = new Date(0);
+  at.setFullYear(year, month - 1, date);
+  at.setHours(hours, minutes, 0, 0);
+  return at.toISOString();
+}
+
+export function FollowUpControl({ id, name, field, value, invalid, describedBy, inPlace, onChange, onCommit }: FieldControlProps<"followUp">) {
+  const followUp = readFollowUp(value);
+  const timeInput = useRef<HTMLInputElement>(null);
+  const [timeFocused, setTimeFocused] = useState(false);
+  const day = followUp && dayOf(new Date(followUp.at));
+  const time = followUp?.timed ? clockOf(followUp.at) : null;
+  const timeLabel = copy.fields.followUp.timeLabel(field.label);
+  const onDay = (next: unknown): FollowUp | null =>
+    typeof next === "string" ? { at: placed(next, time), timed: time !== null, note: followUp?.note ?? null } : null;
+  const onTime = (next: string | null): FollowUp | null => (followUp && day ? { ...followUp, at: placed(day, next), timed: next !== null } : null);
+  const timeWords = timeFocused ? null : time === null ? copy.records.fields.timePlaceholder : inPlace && followUp ? formatTime(followUp.at) : null;
+
+  function clearTime() {
+    void (onCommit ?? onChange)(onTime(null));
+    timeInput.current?.focus();
+  }
+
+  return (
+    <>
+      <DateControl
+        id={id}
+        name={name}
+        field={{ key: field.key, label: field.label, kind: "date" }}
+        value={day}
+        invalid={invalid}
+        describedBy={describedBy}
+        inPlace={inPlace}
+        onChange={(next) => onChange(onDay(next))}
+        onCommit={onCommit && ((next) => onCommit(onDay(next)))}
+      />
+      {followUp && day && (
+        <>
+          <div data-slot="date-input" data-worded={timeWords !== null || undefined} className="relative flex min-w-0 items-center">
+            {timeWords !== null && (
+              <span
+                data-slot="date-words"
+                data-date-words=""
+                aria-hidden
+                className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", time === null && "text-faint")}
+              >
+                {timeWords}
+              </span>
+            )}
+            <Input
+              ref={timeInput}
+              name={inputName(name, "time")}
+              type="time"
+              className="w-input-date"
+              value={time ?? ""}
+              aria-label={timeLabel}
+              aria-describedby={describedBy}
+              onFocus={() => setTimeFocused(true)}
+              onBlur={() => setTimeFocused(false)}
+              onChange={(event) => onChange(onTime(fromText(event.target.value)))}
+            />
+            {time !== null && (
+              <IconButton label={copy.records.fields.clear(timeLabel)} tooltip={copy.common.clear} icon={XIcon} data-hit-area="none" className="absolute right-0" onClick={clearTime} />
+            )}
+          </div>
+          <LineInput
+            name={inputName(name, "note")}
+            {...nativeInput.text}
+            value={followUp.note ?? ""}
+            placeholder={copy.records.fields.notePlaceholder}
+            aria-label={copy.fields.followUp.noteLabel(field.label)}
+            aria-describedby={describedBy}
+            onChange={(event) => onChange({ ...followUp, note: fromText(event.target.value) })}
+          />
+        </>
+      )}
+    </>
   );
 }
 

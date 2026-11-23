@@ -102,3 +102,14 @@ test("an Application's Applied is read from its history: when it first left an o
   const bulk = await send(api, "PATCH", "/api/entities/applications", { ids: [halcyon.id], values: { stage: applied } });
   expect(bulk.body.data[0].values.applied).toEqual(expect.any(String));
 });
+
+test("a Follow-Up is answered as the api stores it, and one with a note but no date is refused at its field", async () => {
+  const api = world();
+
+  const set = await send(api, "PATCH", `/api/entities/contacts/${lena.id}`, { followUp: { at: "2026-11-26T15:30:00+01:00", timed: true, note: " Ask " } });
+  const refused = await send(api, "PATCH", `/api/entities/contacts/${lena.id}`, { followUp: { at: null, timed: false, note: "Ask" } });
+
+  expect(set.body.data.values.followUp).toEqual({ at: "2026-11-26T14:30:00.000Z", timed: true, note: "Ask" });
+  expect([refused.status, Object.keys(refused.body.errors)]).toEqual([400, ["followUp"]]);
+  expect((await send(api, "GET", `/api/entities/contacts/${lena.id}`)).body.values.followUp).toEqual(set.body.data.values.followUp);
+});

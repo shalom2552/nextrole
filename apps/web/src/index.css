@@ -800,10 +800,10 @@
     }
 }
 
-.dark :is(input[type="date"], input[type="datetime-local"]) {
+.dark :is(input[type="date"], input[type="datetime-local"], input[type="time"]) {
     color-scheme: dark;
 }
-:root:not(.dark) :is(input[type="date"], input[type="datetime-local"]) {
+:root:not(.dark) :is(input[type="date"], input[type="datetime-local"], input[type="time"]) {
     color-scheme: light;
 }
 
@@ -1425,7 +1425,7 @@ tbody [data-slot="table-cell"] > div:empty::before {
 }
 
 @media (pointer: coarse) {
-    body:has(:is(input:not([type="checkbox"], [type="radio"], [type="date"], [type="datetime-local"]), textarea, [contenteditable="true"]):focus)
+    body:has(:is(input:not([type="checkbox"], [type="radio"], [type="date"], [type="datetime-local"], [type="time"]), textarea, [contenteditable="true"]):focus)
         [data-tab-bar] {
         display: none;
     }

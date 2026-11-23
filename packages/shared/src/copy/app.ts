@@ -1,5 +1,5 @@
 import { common } from "./common.js";
-import { quote } from "./format.js";
+import { capitalized, quote } from "./format.js";
 import { terms } from "./terms.js";
 
 const { color, pipeline, stage } = terms;
@@ -58,6 +58,7 @@ export const app = {
     mustBeOneOfChoices: (label: string) => `${label} must be one of its choices.`,
     mustBeOneOfColors: (label: string) => `${label} must be one of its ${color.sentence.many}.`,
     minutes: { one: "minute", many: "minutes" },
+    days: { one: "day", many: "days" },
     accentColor: {
       label: `Accent ${color.title.one}`,
       white: "White",
@@ -80,6 +81,10 @@ export const app = {
     stageGraceMinutes: {
       label: `Merge ${stage.title.one} Changes`,
       description: "Changes within this time merge into one history entry. 0 turns it off.",
+    },
+    quietDays: {
+      label: `${terms.quiet.title} After`,
+      description: `${capitalized(terms.waitingOnThem.sentence)} turns to ${terms.quiet.sentence} after this many days with nothing new.`,
     },
   },
 } as const;

@@ -24,6 +24,8 @@ function kindText(field: FieldDefinition): string {
       return copy.fields.types.richText;
     case "salary":
       return copy.fields.types.salary;
+    case "followUp":
+      return copy.fields.types.followUp;
     case "fixedOption":
       return copy.fields.kindWith(copy.fields.types.list, fixedListOf(field.fixedList).title);
     default:

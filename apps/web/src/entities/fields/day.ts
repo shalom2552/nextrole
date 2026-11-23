@@ -8,6 +8,10 @@ export function formatInstantDay(at: string): string {
   return new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
+export function formatTime(at: string): string {
+  return new Date(at).toLocaleTimeString(undefined, { timeStyle: "short" });
+}
+
 export function formatInstant(at: string): string {
   return new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }

@@ -1,5 +1,5 @@
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "@nextrole/shared";
-import { CheckboxCell, ContactCell, DateCell, type FieldCell, FixedOptionCell, NumberCell, OptionCell, RelationCell, SalaryCell, TextCell, UrlCell } from "./cells";
+import { CheckboxCell, ContactCell, DateCell, type FieldCell, FixedOptionCell, FollowUpCell, NumberCell, OptionCell, RelationCell, SalaryCell, TextCell, UrlCell } from "./cells";
 
 interface ListPart<K extends DeclaredFieldKind> {
   Cell: FieldCell<K>;
@@ -20,6 +20,7 @@ const listParts: { [K in DeclaredFieldKind]: ListPart<K> | null } = {
   multiOption: { Cell: OptionCell, minWidth: 140 },
   relation: { Cell: RelationCell, minWidth: 140 },
   salary: { Cell: SalaryCell, minWidth: 140 },
+  followUp: { Cell: FollowUpCell, minWidth: 210 },
   fixedOption: { Cell: FixedOptionCell, minWidth: 110 },
 };
 

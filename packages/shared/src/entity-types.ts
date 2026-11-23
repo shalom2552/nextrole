@@ -16,6 +16,7 @@ export type FieldKind =
   | "multiOption"
   | "relation"
   | "salary"
+  | "followUp"
   | "fixedOption";
 
 export type DateRole = "start" | "end" | "due";

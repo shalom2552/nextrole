@@ -1,4 +1,14 @@
-import { type DeclaredFieldKind, type FieldDefinition, type FieldOfKind, fixedListOf, isStoredField, type RichText, type Salary, salaryPeriods } from "@nextrole/shared";
+import {
+  type DeclaredFieldKind,
+  type FieldDefinition,
+  type FieldOfKind,
+  type FollowUp,
+  fixedListOf,
+  isStoredField,
+  type RichText,
+  type Salary,
+  salaryPeriods,
+} from "@nextrole/shared";
 import { ilike, type SQL, sql } from "drizzle-orm";
 import {
   boolean,
@@ -42,6 +52,8 @@ const keyed = (field: FieldDefinition, column: PgColumnBuilderBase & { notNull: 
 });
 
 const salaryKeys = (field: FieldDefinition) => ({ amount: `${field.key}Amount`, period: `${field.key}Period` });
+
+const followUpKeys = (field: FieldDefinition) => ({ at: `${field.key}At`, timed: `${field.key}Timed`, note: `${field.key}Note` });
 
 function column(tables: EntityTables, key: string): PgColumn {
   const found = tables.table[key];
@@ -154,6 +166,31 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
           salaryPeriods.values.map((entry) => entry.value),
         ),
         check(`${tableName}_${snakeCase(field.key)}_pair`, sql`(${amount} IS NULL) = (${period} IS NULL)`),
+      ];
+    },
+  },
+  followUp: {
+    columns: (field) => ({
+      [followUpKeys(field).at]: timestamp(`${snakeCase(field.key)}_at`, { withTimezone: true, mode: "date" }),
+      [followUpKeys(field).timed]: boolean(`${snakeCase(field.key)}_timed`),
+      [followUpKeys(field).note]: text(`${snakeCase(field.key)}_note`),
+    }),
+    write: (field, value) => {
+      const followUp = value as FollowUp | null;
+      const keys = followUpKeys(field);
+      return { [keys.at]: followUp ? new Date(followUp.at) : null, [keys.timed]: followUp?.timed ?? null, [keys.note]: followUp?.note ?? null };
+    },
+    read: (field, row) => {
+      const keys = followUpKeys(field);
+      const at = row[keys.at];
+      return at instanceof Date ? { at: at.toISOString(), timed: row[keys.timed], note: row[keys.note] ?? null } : null;
+    },
+    match: null,
+    checks: (field, tableName, columns) => {
+      const keys = followUpKeys(field);
+      const [at, timed, note] = [columns[keys.at], columns[keys.timed], columns[keys.note]] as PgColumn[];
+      return [
+        check(`${tableName}_${snakeCase(field.key)}_date`, sql`CASE WHEN ${at} IS NULL THEN ${timed} IS NULL AND ${note} IS NULL ELSE ${timed} IS NOT NULL END`),
       ];
     },
   },

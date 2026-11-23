@@ -2,8 +2,9 @@ import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-
 import { copy } from "../copy/index.js";
 import { fixedListOf, fixedValueOf } from "../fixed-lists.js";
 import { isUuid } from "../ids.js";
-import { cleanText, fail, ok, type ParseResult, tooLong } from "../parse.js";
+import { cleanText, fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import { parseRichText } from "../rich-text/rich-text.js";
+import type { FollowUp } from "./follow-up.js";
 import { parseSalary } from "./salary.js";
 
 export const emptyValues: readonly unknown[] = [null, "", false, []];
@@ -68,6 +69,23 @@ function instant(value: string): string | null {
   return dateTimePattern.test(value) && !Number.isNaN(time) ? new Date(time).toISOString() : null;
 }
 
+const followUpKeys = new Set(["at", "timed", "note"]);
+
+function parseFollowUp(label: string, input: unknown): ParseResult<FollowUp | null> {
+  if (input === undefined || input === null) return ok(null);
+  if (!isRecord(input) || Object.keys(input).some((key) => !followUpKeys.has(key))) return fail(copy.fields.followUp.shape(label));
+  const timed = input.timed ?? false;
+  if (typeof timed !== "boolean") return fail(copy.fields.followUp.timedOnOff(label));
+  const note = parseString(copy.fields.followUp.noteLabel(label), input.note, fieldTextLimits.text);
+  if (!note.ok) return note;
+  if (input.at === undefined || input.at === null) {
+    if (note.value !== null) return fail(copy.fields.followUp.noteNeedsDate(label));
+    return timed ? fail(copy.fields.followUp.timeNeedsDate(label)) : ok(null);
+  }
+  const at = typeof input.at === "string" ? instant(input.at) : null;
+  return at === null ? fail(copy.fields.value.dateTime(label)) : ok({ at, timed, note: note.value });
+}
+
 type Parser<K extends DeclaredFieldKind> = (field: FieldOfKind<K>, input: unknown) => ParseResult<unknown>;
 
 const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
@@ -129,6 +147,7 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
     return ok(input);
   },
   salary: (field, input) => parseSalary(field.label, input),
+  followUp: (field, input) => parseFollowUp(field.label, input),
   fixedOption: (field, input) => {
     if (isBlank(input)) return ok(null);
     const list = fixedListOf(field.fixedList);

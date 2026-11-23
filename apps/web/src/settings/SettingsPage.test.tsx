@@ -11,7 +11,7 @@ interface Change {
 }
 
 function fakeApi() {
-  const state = { accentColor: "white", stageGraceMinutes: 5 };
+  const state = { accentColor: "white", stageGraceMinutes: 5, quietDays: 7 };
   const journal: Change[] = [];
   const undone: (Change & { after: string })[] = [];
   const requests: string[] = [];
@@ -164,5 +164,24 @@ test("merging quick Stage changes saves in minutes, with its help once", async (
   fireEvent.change(box, { target: { value: "0" } });
   fireEvent.keyDown(box, { key: "Enter" });
 
+  await waitFor(() => expect(api.requests).toContain("PATCH /api/settings"));
+});
+
+test("Quiet After sits with the Pipeline settings and saves whole days, refusing a value out of bounds at the field", async () => {
+  await openSettings();
+
+  const definition = settingDefinitions.quietDays;
+  const box = (await screen.findByRole("textbox", { name: definition.label })) as HTMLTextAreaElement;
+  await waitFor(() => expect(box.value).toBe("7"));
+  expect(within(screen.getByRole("region", { name: copy.app.settings.general })).getByRole("textbox", { name: definition.label })).toBe(box);
+  expect(within(box.closest("[data-slot=field]") as HTMLElement).getByText(definition.unit?.many as string)).toBeDefined();
+  box.focus();
+  fireEvent.change(box, { target: { value: "0" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(await screen.findByText(copy.app.settings.wholeNumber(definition.min ?? 0, definition.max ?? 0))).toBeDefined();
+  expect(api.requests).not.toContain("PATCH /api/settings");
+
+  fireEvent.change(box, { target: { value: "10" } });
+  fireEvent.keyDown(box, { key: "Enter" });
   await waitFor(() => expect(api.requests).toContain("PATCH /api/settings"));
 });

@@ -1,5 +1,6 @@
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
 import type { EntityRecord } from "../fields/entity-values.js";
+import { followUpAt } from "../fields/follow-up.js";
 import { yearlySalary } from "../fields/salary.js";
 import { isEmptyValue } from "../fields/values.js";
 import { fixedListOf, fixedValueOf } from "../fixed-lists.js";
@@ -43,6 +44,11 @@ interface ListKind<K extends DeclaredFieldKind> {
 }
 
 const asText = (value: unknown) => (typeof value === "string" ? value : "");
+
+const instantKey = (value: unknown) => {
+  const time = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(time) ? null : time;
+};
 
 const textKey = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 
@@ -143,10 +149,7 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
   },
   date: {
     text: null,
-    sortKey: (value) => {
-      const time = typeof value === "string" ? Date.parse(value) : Number.NaN;
-      return Number.isNaN(time) ? null : time;
-    },
+    sortKey: instantKey,
     filter: "date",
     grouping: (field) => byMonth(noValueOf(field), (record) => record.values[field.key]),
     column: true,
@@ -180,6 +183,14 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
     column: true,
   },
   salary: { text: null, sortKey: yearlySalary, filter: "number", filterValue: yearlySalary, filterHint: lists.filter.salaryHint, grouping: null, column: true },
+  followUp: {
+    text: null,
+    sortKey: (value) => instantKey(followUpAt(value)),
+    filter: "date",
+    filterValue: followUpAt,
+    grouping: (field) => byMonth(noValueOf(field), (record) => followUpAt(record.values[field.key])),
+    column: true,
+  },
   fixedOption: {
     text: (value, field) => fixedValueOf(fixedListOf(field.fixedList), value)?.label ?? "",
     sortKey: (value, field) => {
