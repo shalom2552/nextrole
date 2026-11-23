@@ -111,8 +111,12 @@ export function namedByText(type: EntityType): boolean {
   return titleFieldOf(type)?.kind === "text";
 }
 
+export function isStoredField(field: FieldDefinition): boolean {
+  return field.computed !== true;
+}
+
 export function isRequiredField(type: EntityType, field: FieldDefinition): boolean {
-  return field.computed !== true && (field.required === true || field.key === type.titleField);
+  return isStoredField(field) && (field.required === true || field.key === type.titleField);
 }
 
 export type EntitySlugOf<Types extends readonly EntityType[]> = Types[number]["slug"];

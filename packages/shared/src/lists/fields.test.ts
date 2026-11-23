@@ -4,7 +4,7 @@ import { contactType } from "../entities/contacts.js";
 import { organizationType } from "../entities/organizations.js";
 import { type CustomFieldDefinition, type CustomFieldSettings, resolveEntityType } from "../fields/custom-fields.js";
 import { applicationType } from "../entities/applications.js";
-import { resolveListState } from "./apply.js";
+import { applyListState, resolveListState } from "./apply.js";
 import { boardFields, boardGroup, canBeBoard, listFieldsOf, openingSort } from "./fields.js";
 import { defaultListState } from "./state.js";
 
@@ -60,6 +60,17 @@ test("Last Contact of Contacts and Applications is a column the list sorts and f
     expect(key("2026-11-17T10:00:00.000Z")).toBeGreaterThan(key("2026-11-16T10:00:00.000Z") as number);
     expect(key(null)).toBeNull();
   }
+});
+
+test("Contacts sort by Last Contact, either way, those never contacted last", () => {
+  const fields = listFieldsOf(resolveEntityType(contactType, []));
+  const contact = (name: string, lastContact: string | null) => ({ id: name, createdAt: "", updatedAt: "", values: { name, lastContact } });
+  const records = [contact("Ada", "2026-11-10T09:00:00.000Z"), contact("Ben", null), contact("Cy", "2026-11-17T09:00:00.000Z"), contact("Dee", "2026-11-01T09:00:00.000Z")];
+  const sorted = (direction: "asc" | "desc") =>
+    applyListState(records, { ...defaultListState(contactType), sort: { field: "lastContact", direction } }, fields, { options: () => [] }).records.map((record) => record.id);
+
+  expect(sorted("desc")).toEqual(["Cy", "Ada", "Dee", "Ben"]);
+  expect(sorted("asc")).toEqual(["Dee", "Ada", "Cy", "Ben"]);
 });
 
 test("every list can sort by when a record was last updated; it is no column, filter or group", () => {

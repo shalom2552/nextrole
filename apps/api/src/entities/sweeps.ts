@@ -31,29 +31,29 @@ export function linksTo(sweeps: readonly Sweep[], slug: string): PgTable[] {
   return sweeps.flatMap(({ links }) => links.filter(({ target }) => target === slug).map(({ link }) => link));
 }
 
-const named = (table: PgTable) => sql.identifier(getTableConfig(table).name);
+const tableName = (table: PgTable) => sql.identifier(getTableConfig(table).name);
 
 export function sweepConditions({ registration, links }: Sweep, going: GoingTargets) {
-  const record = sql`${named(registration.table)}.id`;
+  const record = sql`${tableName(registration.table)}.id`;
   const linked = (link: RelationLinkTable, where: SQL | null) => {
-    const name = named(link);
+    const name = tableName(link);
     return sql`EXISTS (SELECT 1 FROM ${name} WHERE ${name}.record_id = ${record}${where ? sql` AND ${where}` : sql``})`;
   };
-  const anyOf = (parts: SQL[]) => (parts.length > 0 ? sql`(${sql.join(parts, sql` OR `)})` : sql`false`);
-  const targetIn = (link: RelationLinkTable, targets: SQL) => sql`${named(link)}.target_id IN ${targets}`;
+  const anyCondition = (parts: SQL[]) => (parts.length > 0 ? sql`(${sql.join(parts, sql` OR `)})` : sql`false`);
+  const targetIn = (link: RelationLinkTable, targets: SQL) => sql`${tableName(link)}.target_id IN ${targets}`;
   return {
-    going: anyOf(
+    linkedToGoing: anyCondition(
       links.flatMap(({ link, target }) => {
         const targets = going(target);
         return targets ? [linked(link, targetIn(link, targets))] : [];
       }),
     ),
-    staying: anyOf(
+    linkedElsewhere: anyCondition(
       links.map(({ link, target }) => {
         const targets = going(target);
         return linked(link, targets && sql`NOT ${targetIn(link, targets)}`);
       }),
     ),
-    unlinked: sql`NOT ${anyOf(links.map(({ link }) => linked(link, null)))}`,
+    linkedNowhere: sql`NOT ${anyCondition(links.map(({ link }) => linked(link, null)))}`,
   };
 }

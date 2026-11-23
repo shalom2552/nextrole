@@ -8,8 +8,9 @@ import {
   type FieldDefinition,
   type FieldErrors,
   hasStartingValue,
-  isEmptyValue,
+  isStoredField,
   initialListOf,
+  linkRuleErrors,
   initialOption,
   parseEntityValues,
   type ResolvedEntityType,
@@ -86,7 +87,7 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
   async function save() {
     const parsed = parseEntityValues(type, draft.shown, "create");
     if (!parsed.ok) return refuse(parsed.errors);
-    const payload = Object.fromEntries(type.fields.filter((field) => !field.computed).map((field) => [field.key, draft.shown[field.key]]));
+    const payload = Object.fromEntries(type.fields.filter(isStoredField).map((field) => [field.key, draft.shown[field.key]]));
     let id: string;
     try {
       id = (await create.mutateAsync(payload)).data.id;
@@ -213,10 +214,10 @@ function useEntityDraft(type: EntityType, values: EntityValues) {
     errors,
     edit(key: string, value: unknown, error: string | null) {
       setEdits((current) => ({ ...current, [key]: value }));
-      const rule = type.atLeastOne;
-      const met = rule?.keys.includes(key) && !isEmptyValue(value) ? rule : undefined;
+      const linkKeys: readonly string[] = type.atLeastOne?.keys ?? [];
+      const ruled = linkKeys.includes(key) ? linkRuleErrors(type, { ...shown, [key]: value }) : undefined;
       setErrors(({ [key]: _, ...rest }) => {
-        const kept = met ? Object.fromEntries(Object.entries(rest).filter(([other, text]) => !(met.keys.includes(other) && text === met.message))) : rest;
+        const kept = ruled ? Object.fromEntries(Object.entries(rest).filter(([other]) => !linkKeys.includes(other) || Object.hasOwn(ruled, other))) : rest;
         return error ? { ...kept, [key]: error } : kept;
       });
     },

@@ -19,7 +19,7 @@ import { createReferences } from "./db/references.js";
 import { entityRegistrations } from "./entities/parts.js";
 import { entityRoutes } from "./entities/routes.js";
 import { createRelations } from "./entities/relations.js";
-import { dependentsOf, type EntityRegistration, registrationOf } from "./entities/registration.js";
+import { dependentsOf, type EntityRegistration, recordLockOrder, registrationOf } from "./entities/registration.js";
 import { createEntityStore } from "./entities/store.js";
 import { linksTo, sweepsOf } from "./entities/sweeps.js";
 import { createFieldStores } from "./field-stores.js";
@@ -74,7 +74,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
     userLists: userListTable,
     palette,
     options: [...parts.optionLists.map(({ table }) => table).filter((table) => table !== palette), userListOptions],
-    records: parts.entities.map(({ table }) => table),
+    records: recordLockOrder(parts.entities).map(({ table }) => table),
   });
   const journal = createJournal(database.db, { tables: parts.tables, named: relations.named, lockRank, violations: viewViolations });
   const { references, customFields, userLists } = createFieldStores(parts);
@@ -86,11 +86,11 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   const entityParts = parts.entities.map((registration) => {
     const dependents = dependentsOf(parts.entities, registration.type.slug);
     const sweeps = sweepsOf(parts.entities, registration.type.slug, dependents);
-    const counted = new Set<PgTable>([...registration.ownTables, ...linksTo(sweeps, registration.type.slug)]);
+    const notCounted = new Set<PgTable>([...registration.ownTables, ...linksTo(sweeps, registration.type.slug)]);
     const store = createEntityStore(registration, {
       lists: apiOptionListParts,
       references: createReferences(
-        parts.tables.filter((table) => !counted.has(table)),
+        parts.tables.filter((table) => !notCounted.has(table)),
         dependents.map(({ column }) => column),
       ),
       relations,

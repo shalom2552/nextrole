@@ -1,6 +1,6 @@
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
 import { copy } from "../copy/index.js";
-import { fixedListOf } from "../fixed-lists.js";
+import { fixedListOf, fixedValueOf } from "../fixed-lists.js";
 import { isUuid } from "../ids.js";
 import { cleanText, fail, ok, type ParseResult, tooLong } from "../parse.js";
 import { parseRichText } from "../rich-text/rich-text.js";
@@ -131,9 +131,9 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
   salary: (field, input) => parseSalary(field.label, input),
   fixedOption: (field, input) => {
     if (isBlank(input)) return ok(null);
-    const { values } = fixedListOf(field.fixedList);
-    const known = values.find((entry) => entry.value === input);
-    return known ? ok(known.value) : fail(copy.fields.value.fixedChoice(field.label, values.map((entry) => entry.label)));
+    const list = fixedListOf(field.fixedList);
+    const known = fixedValueOf(list, input);
+    return known ? ok(known.value) : fail(copy.fields.value.fixedChoice(field.label, list.values.map((entry) => entry.label)));
   },
 };
 

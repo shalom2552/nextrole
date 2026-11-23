@@ -28,7 +28,7 @@ test("a fixed option sorts by its list's order, empties last", () => {
   expect(names({ sort: { field: "kind", direction: "asc" } })).toEqual(["Ping", "Chat", "Ring", "Lunch", "Odd"]);
 });
 
-test("a fixed option groups by its list's values in order, each a board column that takes its value", () => {
+test("a fixed option groups by its list's values in order, and is no board field", () => {
   const groups = applyListState(records, state({ group: "kind" }), fields, context).groups.map((group) => ({
     key: group.key,
     label: group.label,
@@ -42,8 +42,8 @@ test("a fixed option groups by its list's values in order, each a board column t
     })),
     { key: null, label: copy.lists.state.noValue(kind?.label ?? ""), names: ["Odd"] },
   ]);
-  expect(boardFields(fields).map((field) => field.key)).toEqual(expect.arrayContaining(["kind", "direction"]));
-  expect(kind?.grouping?.dropValue?.("call")).toBe("call");
+  expect(boardFields(fields).map((field) => field.key)).not.toContain("kind");
+  expect(boardFields(fields).map((field) => field.key)).not.toContain("direction");
 });
 
 test("a fixed option filters by its values", () => {

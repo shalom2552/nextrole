@@ -71,6 +71,10 @@ export function fixedListOf(slug: FixedListSlug): FixedList {
   return found;
 }
 
+export function fixedValueOf<V extends string>(list: FixedList<V>, value: unknown): FixedValue<V> | undefined {
+  return list.values.find((entry) => entry.value === value);
+}
+
 export type StageCategory = (typeof stageCategories.values)[number]["value"];
 export type InteractionKind = (typeof interactionKinds.values)[number]["value"];
 export type InteractionDirection = (typeof interactionDirections.values)[number]["value"];

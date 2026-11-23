@@ -7,13 +7,18 @@ import { holds, stripped } from "../custom-fields/values-sql.js";
 import { inIdOrder } from "../db/lock-order.js";
 import { anyOf, staying } from "../db/references.js";
 import type { JournalReader, JournalTx, NamedRows } from "../journal/journal.js";
-import { type EntityRegistration, recordsTable, registrationOf, relatedRecords } from "./registration.js";
+import { type EntityRegistration, recordLockOrder, recordsTable, registrationOf, relatedRecords } from "./registration.js";
 
 type RelationField = CustomFieldDefinition & { kind: "relation" };
 
+export interface HeldTargets {
+  target: EntitySlug;
+  ids: readonly string[];
+}
+
 export interface Relations {
   related: (db: JournalReader, target: EntitySlug, ids: readonly string[]) => Promise<Map<string, RelatedRecord>>;
-  hold: (tx: JournalTx, target: EntitySlug, ids: readonly string[]) => Promise<boolean>;
+  hold: (tx: JournalTx, targets: readonly HeldTargets[]) => Promise<boolean>;
   pointingAt: (tx: JournalTx, target: EntitySlug) => Promise<RelationField[]>;
   count: (db: JournalReader, target: EntitySlug, ids: readonly string[], going?: readonly PgColumn[]) => Promise<number>;
   holding: (db: JournalReader, target: string, id: string) => Promise<{ type: EntitySlug; id: string; field: string }[]>;
@@ -25,6 +30,7 @@ const definitionsTable = getTableConfig(customFieldDefinitions).name;
 
 export function createRelations(entities: readonly EntityRegistration[]): Relations {
   const registration = (slug: string) => registrationOf(entities, slug);
+  const lockOrder = recordLockOrder(entities);
 
   async function holders(db: JournalReader, target: string, ids: readonly string[], select: SQL, going: readonly PgColumn[] = []) {
     const fields = (await readDefinitions(db)).filter((field): field is RelationField => field.kind === "relation" && field.target === target);
@@ -45,15 +51,14 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
       return new Map((await relatedRecords(registration(target), db, ids)).map((record) => [record.id, record]));
     },
 
-    async hold(tx, target, ids) {
-      const { table } = registration(target);
-      const found = await tx
-        .select({ id: table.id })
-        .from(table)
-        .where(inArray(table.id, [...ids]))
-        .orderBy(asc(table.id))
-        .for("key share");
-      return found.length === new Set(ids).size;
+    async hold(tx, targets) {
+      for (const { type, table } of lockOrder) {
+        const ids = [...new Set(targets.filter(({ target }) => target === type.slug).flatMap((held) => held.ids))];
+        if (ids.length === 0) continue;
+        const found = await tx.select({ id: table.id }).from(table).where(inArray(table.id, ids)).orderBy(asc(table.id)).for("key share");
+        if (found.length !== ids.length) return false;
+      }
+      return true;
     },
 
     async pointingAt(tx, target) {

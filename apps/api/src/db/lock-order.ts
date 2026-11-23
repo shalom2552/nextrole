@@ -16,12 +16,13 @@ export interface LockTiers {
 export function lockOrder({ definitions, userLists, palette, options, records }: LockTiers): LockRank {
   const names = (tables: readonly PgTable[]) => new Set(tables.map((table) => getTableConfig(table).name));
   const tiers = [names([definitions]), names([userLists]), names([palette]), names(options)];
-  const recordNames = names(records);
+  const recordNames = records.map((table) => getTableConfig(table).name);
   return (tableName, held) => {
     const tier = tiers.findIndex((tables) => tables.has(tableName));
     if (tier !== -1) return tier;
-    if (recordNames.has(tableName)) return tiers.length + (held ? 0 : 1);
-    return tiers.length + 2;
+    const record = recordNames.indexOf(tableName);
+    if (record !== -1) return tiers.length + (held ? 0 : recordNames.length) + record;
+    return tiers.length + 2 * recordNames.length;
   };
 }
 

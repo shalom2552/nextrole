@@ -1,12 +1,14 @@
 import { type EntityType, isRequiredField, type RelatedRecord, relatedRecord } from "@nextrole/shared";
 import { asc, inArray, sql } from "drizzle-orm";
 import { getTableConfig, type PgColumn } from "drizzle-orm/pg-core";
+import { compareKeys } from "../db/lock-order.js";
 import type { JournalReader } from "../journal/journal.js";
 import { apiOptionListParts } from "../option-lists/parts.js";
 import { createSubtitles } from "./subtitles.js";
+import { sweepsOf } from "./sweeps.js";
 import type { EntityTables } from "./table.js";
 
-export type ComputedReader = (db: JournalReader, ids: readonly string[]) => Promise<ReadonlyMap<string, unknown>>;
+export type ComputedReader = (db: JournalReader, ids: readonly string[], now: Date) => Promise<ReadonlyMap<string, unknown>>;
 
 export interface EntityRegistration extends EntityTables {
   type: EntityType;
@@ -56,4 +58,25 @@ export function dependentsOf(entities: readonly EntityRegistration[], slug: stri
       .filter((field) => field.kind === "relation" && field.target === slug && isRequiredField(registration.type, field))
       .map((field) => ({ registration, column: registration.table[field.key] as PgColumn })),
   );
+}
+
+export function recordLockOrder(entities: readonly EntityRegistration[]): EntityRegistration[] {
+  const lockedAfter = new Map(
+    entities.map((entity) => {
+      const slug = entity.type.slug;
+      const dependents = dependentsOf(entities, slug);
+      const later = [...dependents, ...sweepsOf(entities, slug, dependents)].map(({ registration }) => registration.type.slug);
+      return [slug, new Set(later.filter((other) => other !== slug))];
+    }),
+  );
+  const tableName = (entity: EntityRegistration) => getTableConfig(entity.table).name;
+  const ordered: EntityRegistration[] = [];
+  let left = entities.toSorted((a, b) => compareKeys(tableName(a), tableName(b)));
+  while (left.length > 0) {
+    const next = left.find((entity) => !left.some((other) => lockedAfter.get(other.type.slug)?.has(entity.type.slug)));
+    if (!next) throw new Error("record types whose deletes lock each other's rows in a cycle");
+    ordered.push(next);
+    left = left.filter((entity) => entity !== next);
+  }
+  return ordered;
 }

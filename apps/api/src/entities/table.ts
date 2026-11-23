@@ -1,4 +1,4 @@
-import { type EntityType, type FieldDefinition, type FieldOfKind, isRequiredField, type OptionListParts, titleFieldOf } from "@nextrole/shared";
+import { type EntityType, type FieldDefinition, type FieldOfKind, isRequiredField, isStoredField, type OptionListParts, titleFieldOf } from "@nextrole/shared";
 import { type SQL, sql } from "drizzle-orm";
 import { getTableConfig, jsonb, type PgColumn, type PgTable, pgTable, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, foreignKeyIndexes, snakeCase } from "../db/columns.js";
@@ -23,7 +23,7 @@ const foreignKeyKinds: ReadonlySet<FieldDefinition["kind"]> = new Set(["singleOp
 
 function entityTable(type: EntityType, lists: OptionLists, records: EntityTablesOf): EntityTable {
   const name = entityTableName(type);
-  const stored = type.fields.filter((field) => field.computed !== true);
+  const stored = type.fields.filter(isStoredField);
   const columns = stored.map((field) => kindPart(field).columns(field, { required: isRequiredField(type, field), lists, records }));
   const foreignKeys = stored.filter((field) => foreignKeyKinds.has(field.kind) && hasColumn(field)).map((field) => field.key);
   return pgTable(name, Object.assign(baseColumns(), { custom: jsonb("custom").notNull().default({}) }, ...columns), (table) => {

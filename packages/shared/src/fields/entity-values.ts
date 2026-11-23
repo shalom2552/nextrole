@@ -1,5 +1,5 @@
 import { copy } from "../copy/index.js";
-import { type EntityType, type FieldDefinition, isRequiredField, titleFieldOf } from "../entity-types.js";
+import { type EntityType, type FieldDefinition, isRequiredField, isStoredField, titleFieldOf } from "../entity-types.js";
 import type { OptionListDefinition } from "../option-lists/definition.js";
 import { isBuiltInList, optionListDefinition } from "../option-lists/registry.js";
 import { type FieldsResult, failFields, isRecord } from "../parse.js";
@@ -83,7 +83,7 @@ export function initialListOf(field: FieldDefinition): OptionListDefinition | un
 
 export function duplicateValues(type: EntityType, values: EntityValues): EntityValues {
   const reset: readonly string[] = type.duplicate?.reset ?? [];
-  const computed = type.fields.filter((field) => field.computed).map((field) => field.key);
+  const computed = type.fields.filter((field) => !isStoredField(field)).map((field) => field.key);
   return Object.fromEntries(Object.entries(values).filter(([key]) => !reset.includes(key) && !computed.includes(key)));
 }
 
@@ -95,21 +95,26 @@ export function leavesNoneOf(type: EntityType, values: EntityValues): boolean {
   return type.atLeastOne?.keys.every((key) => isEmptyValue(values[key])) === true;
 }
 
+export function linkRuleErrors(type: EntityType, values: EntityValues, sent?: EntityValues): Record<string, string> {
+  const rule = type.atLeastOne;
+  if (!rule || !leavesNoneOf(type, values)) return {};
+  const at = sent ? rule.keys.filter((key) => Object.hasOwn(sent, key) && isEmptyValue(sent[key])) : rule.keys.slice(0, 1);
+  return Object.fromEntries(at.map((key) => [key, rule.message]));
+}
+
 export type EntityWriteMode = "create" | "update";
 
 export function parseEntityValues(type: EntityType, input: unknown, mode: EntityWriteMode): FieldsResult<EntityValues> {
   if (!isRecord(input)) return { ok: false, message: copy.fields.errors.recordMustBeObject, errors: {} };
 
-  const computed = type.fields.filter((field) => field.computed);
+  const computed = type.fields.filter((field) => !isStoredField(field));
   const errors: Record<string, string> = {};
   for (const field of computed) if (!isEmptyValue(input[field.key])) errors[field.key] = copy.fields.value.computed(field.label);
-  const written = type.fields.filter((field) => !field.computed);
+  const written = type.fields.filter(isStoredField);
   const writable = Object.fromEntries(Object.entries(input).filter(([key]) => !computed.some((field) => field.key === key)));
   const parsed = parseFields(written, writable, mode, (field) => isRequiredField(type, field) && !(mode === "create" && startsFilled(field)));
   Object.assign(errors, parsed.errors);
-  const rule = type.atLeastOne;
-  const [first] = rule?.keys ?? [];
-  if (mode === "create" && rule && first !== undefined && !errors[first] && leavesNoneOf(type, parsed.value)) errors[first] = rule.message;
+  if (mode === "create") for (const [key, message] of Object.entries(linkRuleErrors(type, parsed.value))) errors[key] ??= message;
   return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value: parsed.value };
 }
 

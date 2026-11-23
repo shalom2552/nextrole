@@ -19,6 +19,7 @@ import {
   isEmptyValue,
   isUuid,
   leavesNoneOf,
+  linkRuleErrors,
   mentionTargets,
   parseFieldValue,
   recordIdentity,
@@ -41,7 +42,7 @@ import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js"
 import { mentions } from "../mentions/table.js";
 import { builtInOptions, holdOptions, type ListsContext, optionSource, startingOption } from "../option-lists/parts.js";
 import { hasColumn, kindPart, type Row } from "./kinds.js";
-import type { Relations } from "./relations.js";
+import type { HeldTargets, Relations } from "./relations.js";
 import type { Dependent, EntityRegistration } from "./registration.js";
 import { createSubtitles } from "./subtitles.js";
 import { type GoingTargets, type Sweep, sweepConditions } from "./sweeps.js";
@@ -90,15 +91,10 @@ export interface EntityStore {
   oneLine: (db: JournalReader, record: Pick<EntityRecord, "values" | "related">) => Promise<string>;
 }
 
-interface RelationTargets {
-  target: EntitySlug;
-  ids: string[];
-}
-
 interface CustomValues {
   set: Row;
   cleared: string[];
-  targets: RelationTargets[];
+  targets: HeldTargets[];
   fields: readonly ResolvedField[];
 }
 
@@ -118,6 +114,7 @@ interface SideTable {
   link: PgTable & { id: PgColumn; recordId: PgColumn };
   other: PgColumn;
   otherKey: "optionId" | "targetId";
+  options?: ReturnType<typeof builtInOptions>;
 }
 
 export function createEntityStore(
@@ -153,7 +150,7 @@ export function createEntityStore(
   const sideTables: SideTable[] = [
     ...linkFields.map((field) => {
       const link = linkTable(field);
-      return { field, link, other: link.optionId, otherKey: "optionId" as const };
+      return { field, link, other: link.optionId, otherKey: "optionId" as const, options: builtInOptions(lists, field.list) };
     }),
     ...severalRelations.map((field) => {
       const link = registration.relationLink(field.key);
@@ -164,23 +161,15 @@ export function createEntityStore(
   async function readLinks(db: JournalReader, ids: readonly string[]): Promise<Map<string, Row>> {
     const byRecord = new Map<string, Row>(ids.map((id) => [id, {}]));
     if (ids.length === 0) return byRecord;
-    for (const field of linkFields) {
-      const link = linkTable(field);
-      const options = builtInOptions(lists, field.list);
-      const rows = await db
-        .select({ recordId: link.recordId, optionId: link.optionId })
-        .from(link)
-        .innerJoin(options, eq(link.optionId, options.id))
-        .where(inArray(link.recordId, [...ids]))
-        .orderBy(asc(options.position), asc(options.name));
+    for (const { field, link, other, options } of sideTables) {
+      const rows = await inBatches(ids, 1, (batch) => {
+        const query = db.select({ recordId: link.recordId, otherId: other }).from(link);
+        const linked = inArray(link.recordId, batch);
+        if (!options) return query.where(linked);
+        return query.innerJoin(options, eq(other, options.id)).where(linked).orderBy(asc(options.position), asc(options.name));
+      });
       for (const id of ids) (byRecord.get(id) as Row)[field.key] = [];
-      for (const row of rows) ((byRecord.get(row.recordId) as Row)[field.key] as string[]).push(row.optionId);
-    }
-    for (const field of severalRelations) {
-      const link = registration.relationLink(field.key);
-      const rows = await inBatches(ids, 1, (batch) => db.select({ recordId: link.recordId, targetId: link.targetId }).from(link).where(inArray(link.recordId, batch)));
-      for (const id of ids) (byRecord.get(id) as Row)[field.key] = [];
-      for (const row of rows) ((byRecord.get(row.recordId) as Row)[field.key] as string[]).push(row.targetId);
+      for (const row of rows) ((byRecord.get(row.recordId as string) as Row)[field.key] as string[]).push(row.otherId as string);
     }
     return byRecord;
   }
@@ -218,10 +207,12 @@ export function createEntityStore(
   }
 
   async function readComputed(db: JournalReader, records: EntityRecord[]) {
+    const at = now();
     for (const { field, read } of readers) {
       const found = await read(
         db,
         records.map((record) => record.id),
+        at,
       );
       for (const record of records) record.values[field.key] = kindPart(field).read(field, { [field.key]: found.get(record.id) });
     }
@@ -295,7 +286,7 @@ export function createEntityStore(
     const fields = customOf(await resolve(tx, true));
     const set: Row = {};
     const cleared: string[] = [];
-    const targets: RelationTargets[] = [];
+    const targets: HeldTargets[] = [];
     for (const key of named) {
       const field = fields.find((candidate) => candidate.key === key);
       if (!field) {
@@ -323,11 +314,7 @@ export function createEntityStore(
       const ids = Array.isArray(value) ? (value as string[]) : typeof value === "string" ? [value] : [];
       return ids.length > 0 ? [{ target: field.target as EntitySlug, ids }] : [];
     });
-    const byTarget = new Map<EntitySlug, string[]>();
-    for (const { target, ids } of [...builtIn, ...(custom?.targets ?? [])]) byTarget.set(target, [...(byTarget.get(target) ?? []), ...ids]);
-    for (const [target, ids] of [...byTarget].toSorted(([a], [b]) => compareKeys(a, b))) {
-      if (!(await relations.hold(tx, target, ids))) throw new RelationGone();
-    }
+    if (!(await relations.hold(tx, [...builtIn, ...(custom?.targets ?? [])]))) throw new RelationGone();
     return custom;
   }
 
@@ -461,9 +448,8 @@ export function createEntityStore(
 
   function refuseUnlinked(records: readonly EntityRecord[], values: EntityValues) {
     const rule = type.atLeastOne;
-    if (!rule || !records.some((record) => leavesNoneOf(type, record.values))) return;
-    const emptied = rule.keys.filter((key) => Object.hasOwn(values, key) && isEmptyValue(values[key]));
-    throw new Refusal(400, rule.message, Object.fromEntries(emptied.map((key) => [key, rule.message])));
+    const unlinked = records.find((record) => leavesNoneOf(type, record.values));
+    if (rule && unlinked) throw new Refusal(400, rule.message, linkRuleErrors(type, unlinked.values, values));
   }
 
   return {
@@ -523,9 +509,7 @@ export function createEntityStore(
       const pointing = await relations.pointingAt(tx, type.slug as EntitySlug);
       const dependentPointing = [];
       for (const dependent of dependents) dependentPointing.push(await relations.pointingAt(tx, dependent.registration.type.slug as EntitySlug));
-      const sweptPointing = [];
-      for (const sweep of sweeps) sweptPointing.push(await relations.pointingAt(tx, sweep.registration.type.slug as EntitySlug));
-      if ([pointing, ...dependentPointing, ...sweptPointing].some((fields) => fields.length > 0)) {
+      if ([pointing, ...dependentPointing].some((fields) => fields.length > 0)) {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('relation_strip'))`);
       }
       const held = (await tx.select({ id: table.id }).from(table).where(inArray(table.id, [...ids])).orderBy(asc(table.id)).for("update")).map(
@@ -545,23 +529,22 @@ export function createEntityStore(
         const found = goingIds.get(target);
         return found && found.length > 0 ? anyOf(found) : null;
       };
-      const linked: { table: EntityRegistration["table"]; unlinked: SQL; ids: string[] }[] = [];
+      const linked: { table: EntityRegistration["table"]; linkedNowhere: SQL; ids: string[] }[] = [];
       for (const sweep of sweeps) {
         const { table: records } = sweep.registration;
-        const { going: linkedToGoing, unlinked } = sweepConditions(sweep, goingTargets);
+        const { linkedToGoing, linkedNowhere } = sweepConditions(sweep, goingTargets);
         const rows = await tx.select({ id: records.id }).from(records).where(linkedToGoing).orderBy(asc(records.id)).for("update");
-        linked.push({ table: records, unlinked, ids: rows.map((row) => row.id as string) });
+        linked.push({ table: records, linkedNowhere, ids: rows.map((row) => row.id as string) });
       }
       await tx.delete(table).where(inArray(table.id, held));
       const swept: string[][] = [];
-      for (const { table: records, unlinked, ids: candidates } of linked) {
-        const rows = candidates.length === 0 ? [] : await tx.delete(records).where(and(inArray(records.id, candidates), unlinked)).returning({ id: records.id });
+      for (const { table: records, linkedNowhere, ids: candidates } of linked) {
+        const rows = await inBatches(candidates, 1, (batch) => tx.delete(records).where(and(inArray(records.id, batch), linkedNowhere)).returning({ id: records.id }));
         swept.push(rows.map((row) => row.id as string));
       }
       await tx.delete(mentions).where(inIdOrder(mentions, inArray(mentions.fromId, [...held, ...going.flat(), ...swept.flat()]), "update"));
       await relations.strip(tx, pointing, held);
       for (const [index, fields] of dependentPointing.entries()) await relations.strip(tx, fields, going[index] ?? []);
-      for (const [index, fields] of sweptPointing.entries()) await relations.strip(tx, fields, swept[index] ?? []);
       return held;
     },
 
@@ -586,15 +569,15 @@ export function createEntityStore(
       let kept = 0;
       for (const sweep of sweeps) {
         const all = sweepConditions(sweep, goingTargets);
-        const direct = sweepConditions(sweep, (target) => (target === type.slug ? own : null)).going;
+        const direct = sweepConditions(sweep, (target) => (target === type.slug ? own : null)).linkedToGoing;
         const swept = sweep.registration.table;
         const [row] = await db
           .select({
-            deleted: sql<number>`count(*) FILTER (WHERE NOT ${all.staying})::int`,
-            kept: sql<number>`count(*) FILTER (WHERE ${direct} AND ${all.staying})::int`,
+            deleted: sql<number>`count(*) FILTER (WHERE NOT ${all.linkedElsewhere})::int`,
+            kept: sql<number>`count(*) FILTER (WHERE ${direct} AND ${all.linkedElsewhere})::int`,
           })
           .from(swept)
-          .where(all.going);
+          .where(all.linkedToGoing);
         if (row && row.deleted > 0) deleted.push({ type: sweep.registration.type.slug as EntitySlug, count: row.deleted });
         kept += row?.kept ?? 0;
       }

@@ -1,4 +1,4 @@
-import { type DeclaredFieldKind, type FieldDefinition, type FieldOfKind, fixedListOf, type RichText, type Salary, salaryPeriods } from "@nextrole/shared";
+import { type DeclaredFieldKind, type FieldDefinition, type FieldOfKind, fixedListOf, isStoredField, type RichText, type Salary, salaryPeriods } from "@nextrole/shared";
 import { ilike, type SQL, sql } from "drizzle-orm";
 import {
   boolean,
@@ -37,6 +37,10 @@ interface KindPart<K extends DeclaredFieldKind> {
   checks?: (field: FieldOfKind<K>, tableName: string, columns: Record<string, PgColumn>) => ReturnType<typeof check>[];
 }
 
+const keyed = (field: FieldDefinition, column: PgColumnBuilderBase & { notNull: () => PgColumnBuilderBase }, required: boolean) => ({
+  [field.key]: required ? column.notNull() : column,
+});
+
 const salaryKeys = (field: FieldDefinition) => ({ amount: `${field.key}Amount`, period: `${field.key}Period` });
 
 function column(tables: EntityTables, key: string): PgColumn {
@@ -48,7 +52,7 @@ function column(tables: EntityTables, key: string): PgColumn {
 const plainText: KindPart<"text" | "longText" | "url" | "email" | "phone"> = {
   columns: (field, { required }) => {
     const column = text(snakeCase(field.key));
-    return { [field.key]: required ? column.notNull() : column };
+    return keyed(field, column, required);
   },
   write: (field, value) => ({ [field.key]: value }),
   read: (field, row) => row[field.key] ?? null,
@@ -75,7 +79,7 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
   number: {
     columns: (field, { required }) => {
       const column = doublePrecision(snakeCase(field.key));
-      return { [field.key]: required ? column.notNull() : column };
+      return keyed(field, column, required);
     },
     ...asIs,
     match: null,
@@ -83,7 +87,7 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
   date: {
     columns: (field, { required }) => {
       const column = field.time ? timestamp(snakeCase(field.key), { withTimezone: true, mode: "date" }) : date(snakeCase(field.key), { mode: "string" });
-      return { [field.key]: required ? column.notNull() : column };
+      return keyed(field, column, required);
     },
     write: (field, value) => ({ [field.key]: field.time && typeof value === "string" ? new Date(value) : value }),
     read: (field, row) => {
@@ -96,7 +100,7 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
   singleOption: {
     columns: (field, { lists, required }) => {
       const column = uuid(`${snakeCase(field.key)}_id`).references(() => builtInOptions(lists, field.list).id);
-      return { [field.key]: required ? column.notNull() : column };
+      return keyed(field, column, required);
     },
     ...asIs,
     match: (field, { tables, lists }, pattern) => {
@@ -120,7 +124,7 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
       const column = uuid(`${snakeCase(field.key)}_id`).references(() => records(field.target).table.id, {
         onDelete: required ? "cascade" : "set null",
       });
-      return { [field.key]: required ? column.notNull() : column };
+      return keyed(field, column, required);
     },
     write: asIs.write,
     read: (field, row) => row[field.key] ?? (field.several ? [] : null),
@@ -156,7 +160,7 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
   fixedOption: {
     columns: (field, { required }) => {
       const column = text(snakeCase(field.key));
-      return { [field.key]: required ? column.notNull() : column };
+      return keyed(field, column, required);
     },
     ...asIs,
     match: null,
@@ -171,7 +175,7 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
 };
 
 export function hasColumn(field: FieldDefinition): boolean {
-  return field.computed !== true && field.kind !== "multiOption" && !(field.kind === "relation" && field.several);
+  return isStoredField(field) && field.kind !== "multiOption" && !(field.kind === "relation" && field.several);
 }
 
 export function kindPart(field: FieldDefinition): KindPart<DeclaredFieldKind> {

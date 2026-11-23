@@ -1,4 +1,4 @@
-import { copy, type DeclaredFieldKind, type FieldOfKind, fixedListOf, type Option, type OptionListDefinition, type OptionListRef, parseSalary, type RelatedRecord, salaryText } from "@nextrole/shared";
+import { copy, type DeclaredFieldKind, type FieldOfKind, fixedListOf, fixedValueOf, type Option, type OptionListDefinition, type OptionListRef, parseSalary, type RelatedRecord, salaryText } from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,7 +46,7 @@ export function DateCell({ field, value }: FieldCellProps<"date">) {
 }
 
 export function FixedOptionCell({ field, value }: FieldCellProps<"fixedOption">) {
-  return fixedListOf(field.fixedList).values.find((entry) => entry.value === value)?.label ?? null;
+  return fixedValueOf(fixedListOf(field.fixedList), value)?.label ?? null;
 }
 
 export function CheckboxCell({ field, value }: FieldCellProps<"checkbox">) {

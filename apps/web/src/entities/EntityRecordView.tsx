@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, isEmptyValue } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, isEmptyValue, isStoredField } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -112,7 +112,7 @@ export function EntityRecordView({
   const idPrefix = givenPrefix ?? ownPrefix;
   const { name, facts, notes, card: all } = recordPageFields(type);
   const draft = draftDirty !== undefined;
-  const card = draft ? all.filter((field) => !field.computed) : all;
+  const card = draft ? all.filter(isStoredField) : all;
 
   const inline = (field: FieldDefinition, placeholder?: string) =>
     field.computed ? (
