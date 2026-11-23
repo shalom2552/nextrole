@@ -259,7 +259,7 @@ test("the Stage menu groups Stages under their categories in order, the current 
 
 const phoneRowSides = async (name: string) => {
   const row = (await screen.findByRole("link", { name })).closest("li") as HTMLElement;
-  return [...row.children].filter((part) => !part.matches("[data-select]")) as HTMLElement[];
+  return [...row.children].filter((part) => !part.matches("[data-select]") && !part.querySelector("[data-select]")) as HTMLElement[];
 };
 
 test("on a phone a row shows the role under the Organization and the Stage on the right", async () => {

@@ -683,7 +683,11 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
       {...openRow(row)}
       onClickCapture={picking ? pickOnTap : undefined}
     >
-      {picking && <RowBox picking={picking} row={row} id={id} checked={selected} className="self-center" />}
+      {picking && (
+        <div className="flex h-stacked-line shrink-0 items-center">
+          <RowBox picking={picking} row={row} id={id} checked={selected} />
+        </div>
+      )}
       <div data-slot="stacked-name" className="flex min-w-0 flex-auto flex-col">
         <Link to={rowLink(row)} className={cn("text-row-title", stackedLine)}>
           {primary?.cell(row)}

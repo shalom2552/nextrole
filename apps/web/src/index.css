@@ -1242,6 +1242,7 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 }
 [data-slot="record-name"] [data-slot="option-picker-trigger"] > span > span:last-child {
     white-space: normal;
+    text-wrap: pretty;
     overflow: visible;
     overflow-wrap: break-word;
 }
@@ -1388,7 +1389,10 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 [data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="contact-input"], [data-slot="date-input"]) {
     width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline) + (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
 }
-[data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="date-input"][data-clearable] {
+[data-slot="record-properties"] [data-slot="date-input"] {
+    --date-clear: calc(var(--spacing-control-sm) + var(--date-clear-inset));
+}
+[data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="date-input"] {
     width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline) + (var(--spacing-control-sm) - var(--spacing-icon)) / 2 + var(--date-clear-inset));
 }
 [data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="relation-input"] {
