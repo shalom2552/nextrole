@@ -19,7 +19,7 @@ type Moved = { undone: ChangeSummary } | { redone: ChangeSummary };
 const undoToastDuration = 6500;
 const toastDuration = 2800;
 
-function showToast(label: string, { lost = false, ...data }: ExternalToast & { lost?: boolean } = {}) {
+export function showToast(label: string, { lost = false, ...data }: ExternalToast & { lost?: boolean } = {}) {
   toast.dismiss();
   placeOnMainPanel();
   const title = <ToastLabel label={label} />;

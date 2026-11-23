@@ -8,7 +8,7 @@ import { IconButton } from "../components/IconButton";
 import { MenuRule, pickerRow } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
-import { type BoardDisplay, toggleHidden } from "./board-columns";
+import { type BoardDisplay, showAllColumns, toggleHidden } from "./board-columns";
 import { CheckSection, ColumnsSection, columnsChanged } from "./ColumnsSection";
 import { GroupPicker, groupChanged, groupLabel } from "./GroupPicker";
 import type { ListControls, PanelPickerProps } from "./list-controls";
@@ -149,7 +149,7 @@ function BoardSection({ state, onChange, board, touch }: Pick<ListControls, "sta
   const hidden = new Set(state.hiddenColumns);
   const rows = board.columns.map((column) => {
     const key = groupKeyOf(column.key);
-    return { key, label: column.label, color: column.color, checked: !hidden.has(key) };
+    return { key, label: column.label, color: column.color, checked: !hidden.has(key), note: column.hidden === "empty" ? copy.lists.board.emptyNote : undefined };
   });
   const emptyId = useId();
   const shown = new Set(shownCardFields(state.cardFields, board.cards));
@@ -159,7 +159,7 @@ function BoardSection({ state, onChange, board, touch }: Pick<ListControls, "sta
         title={board.title}
         rows={rows}
         onToggle={(key) => onChange((current) => ({ hiddenColumns: toggleHidden(current.hiddenColumns, board, key) }))}
-        reset={board.picked > 0 ? { label: copy.lists.board.showAll, icon: EyeIcon, onSelect: () => onChange({ hiddenColumns: [] }) } : undefined}
+        reset={board.hidden > 0 ? { label: copy.lists.board.showAll, icon: EyeIcon, onSelect: () => onChange(showAllColumns) } : undefined}
         touch={touch}
       />
       <MenuRule />

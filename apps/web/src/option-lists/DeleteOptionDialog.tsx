@@ -64,7 +64,13 @@ export function DeleteOptionDialog({ definition, name, users, clearable, candida
   );
 }
 
-export function DraftDeleteDialog({ draft, onCancel }: { draft: OptionListDraft; onCancel?: () => void }) {
+interface DraftDeleteDialogProps {
+  draft: OptionListDraft;
+  onCancel?: () => void;
+  onConfirm?: (choice: DeleteChoice) => void;
+}
+
+export function DraftDeleteDialog({ draft, onCancel, onConfirm }: DraftDeleteDialogProps) {
   if (!draft.deleting) return null;
   return (
     <DeleteOptionDialog
@@ -77,7 +83,10 @@ export function DraftDeleteDialog({ draft, onCancel }: { draft: OptionListDraft;
         onCancel?.();
         draft.cancelDelete();
       }}
-      onConfirm={draft.confirmDelete}
+      onConfirm={(choice) => {
+        onConfirm?.(choice);
+        draft.confirmDelete(choice);
+      }}
     />
   );
 }

@@ -10,7 +10,7 @@ import { type RecordHit, useRecordSearch } from "../../search/api";
 import { HitRow, hitValue } from "../../search/HitRow";
 import { loadFailure } from "../../api/query-client";
 import { PickerError, pickerItem } from "../picker/PickerMenu";
-import { pageGutter } from "../picker/PickerSurface";
+import { pageGutter } from "../page-gutter";
 
 
 interface MentionListHandle {

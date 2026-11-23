@@ -123,10 +123,11 @@ export const lists = {
     hidden: (n: number) => `${n} hidden`,
     hiddenSpoken,
     afterCount: (n: number) => `, ${hiddenSpoken(n)}`,
-    allHidden: `All ${column.title.many} Hidden`,
+    allHidden: (title: string) => `All ${title} Hidden`,
     allHiddenBody: "The cards are in hidden columns.",
     showAll: "Show All",
     hideEmpty: "Hide Empty",
+    emptyNote: "Empty",
     hideEmptyChanged: "empty columns hidden",
     cardFields: `Card ${field.title.many}`,
     cardFieldsReset: `Reset Card ${field.title.many}`,
@@ -138,6 +139,7 @@ export const lists = {
     moveRight: "Move Right",
     hide: "Hide",
     editList: (title: string) => `Edit ${title}`,
+    choiceChanged: (what: string, name: string, to: string) => `${what} of ${quote(name)} changed to ${to}`,
   },
 
   kanban: {

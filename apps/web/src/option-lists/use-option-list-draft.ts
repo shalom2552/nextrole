@@ -3,7 +3,7 @@ import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { fetchOptionUsages, optionListKey, useAddOption, useOptionList, useSaveOptionList } from "./api";
+import { fetchOptionUsages, optionListKey, type OptionListRead, useAddOption, useOptionList, useSaveOptionList } from "./api";
 import { isColored, useOptionHex } from "./colors";
 import type { DeleteChoice, ReplacementCandidate } from "./DeleteOptionDialog";
 import { errorMessage } from "../api/client";
@@ -24,18 +24,18 @@ function toSave(options: readonly Option[], deleted: string[] = [], replacements
   return cleared.length > 0 ? { options: kept, deleted, replacements, cleared } : { options: kept, deleted, replacements };
 }
 
+export type RemoveOutcome = "deleted" | "asked" | "failed";
 
-interface DraftOptions {
+interface DraftOptions extends OptionListRead {
   onError?: (message: string) => void;
-  refetchOnMount?: boolean;
 }
 
-export function useOptionListDraft(definition: OptionListDefinition, { onError, refetchOnMount = true }: DraftOptions = {}) {
-  const list = useOptionList(definition, refetchOnMount);
+export function useOptionListDraft(definition: OptionListDefinition, { onError, ...read }: DraftOptions = {}) {
+  const list = useOptionList(definition, read);
   const saveList = useSaveOptionList(definition);
   const addOption = useAddOption(definition);
   const queryClient = useQueryClient();
-  const hexOf = useOptionHex(definition, refetchOnMount);
+  const hexOf = useOptionHex(definition, read);
   const colored = isColored(definition);
   const [pending, setPending] = useState<Pending[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +74,11 @@ export function useOptionListDraft(definition: OptionListDefinition, { onError, 
     options.map((option) => (option.id === id ? { ...option, ...edit } : option));
 
   function refusal(id: string, edit: OptionEdit): string | null {
+    if (edit.name !== undefined) {
+      const others = saved.filter((row) => row.id !== id).map((row) => row.name);
+      const named = parseOptionName(definition, { name: edit.name }, others);
+      if (!named.ok) return named.message;
+    }
     const checked = parseOptionListSave(definition, toSave(editing(id, edit)(saved)));
     return checked.ok ? null : checked.message;
   }
@@ -106,14 +111,19 @@ export function useOptionListDraft(definition: OptionListDefinition, { onError, 
     void report(enqueue(without, (options) => saveList.mutateAsync(toSave(without(options), [id], replacements, cleared))));
   }
 
-  async function remove(option: Option) {
+  async function remove(option: Option): Promise<RemoveOutcome> {
     setError(null);
     try {
       const { clearable, ...users } = await fetchOptionUsages(definition, option.id);
-      if (users.records + users.links === 0) drop(option.id);
-      else setDeleting({ option, users, clearable });
+      if (users.records + users.links > 0) {
+        setDeleting({ option, users, clearable });
+        return "asked";
+      }
+      drop(option.id);
+      return "deleted";
     } catch (failure) {
       fail(errorMessage(failure));
+      return "failed";
     }
   }
 

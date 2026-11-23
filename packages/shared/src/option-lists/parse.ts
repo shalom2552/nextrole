@@ -81,7 +81,7 @@ function parseSave(definition: OptionListDefinition, input: unknown): OptionList
       ids.add(option.id);
     }
     const key = option.name.toLowerCase();
-    if (names.has(key)) throw new Invalid(errors.duplicateName(definition.labels, key));
+    if (names.has(key)) throw new Invalid(errors.duplicateName(definition.labels, option.name));
     names.add(key);
   }
   if (deleted.some((id) => ids.has(id))) throw new Invalid(errors.keptAndDeleted);

@@ -17,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { useBackCloses } from "./history-layers";
+import { pageGutter } from "./page-gutter";
 
 interface ActionBase {
   label: string;
@@ -100,6 +101,7 @@ export function MoreMenu({ actions, label = copy.common.moreActions, look = "out
       </TooltipProvider>
       <DropdownMenuContent
         align="end"
+        collisionPadding={pageGutter()}
         onCloseAutoFocus={(event) => {
           const run = after.current;
           if (!run) return;

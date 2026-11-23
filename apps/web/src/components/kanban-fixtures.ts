@@ -51,3 +51,16 @@ export async function dragByKeys(card: HTMLElement, keys: readonly string[]): Pr
 export async function drag(name: string, keys: readonly string[]): Promise<string[]> {
   return dragByKeys(await screen.findByRole("link", { name }), keys);
 }
+
+export const columnHead = (label: string) => screen.getByRole("heading", { name: new RegExp(`^${label} \\d+$`) });
+
+export async function mouseDrag(from: HTMLElement, startX: number, toX: number) {
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  fireEvent.mouseDown(from, { button: 0, clientX: startX, clientY: 20 });
+  fireEvent.mouseMove(document, { clientX: startX + 10, clientY: 20 });
+  await settle();
+  fireEvent.mouseMove(document, { clientX: toX, clientY: 200 });
+  await settle();
+  fireEvent.mouseUp(document, { clientX: toX, clientY: 200 });
+  await settle();
+}

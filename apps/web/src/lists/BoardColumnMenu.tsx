@@ -1,5 +1,5 @@
-import { copy, type EntityRecord, groupKeyOf, type OptionListDefinition, type SelectSetting } from "@nextrole/shared";
-import { ArrowLeftIcon, ArrowRightIcon, EyeOffIcon, PencilIcon, SlidersHorizontalIcon, Trash2Icon } from "lucide-react";
+import { copy, type EntityRecord, groupKeyOf, type Option, type OptionListDefinition, type SelectSetting } from "@nextrole/shared";
+import { ArrowLeftIcon, ArrowRightIcon, EyeOffIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { type FocusEvent, type KeyboardEvent, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { errorMessage } from "../api/client";
 import { type Action, type MenuEntry, MoreMenu } from "../components/Actions";
@@ -8,47 +8,61 @@ import { Kanban, type KanbanColumn, type KanbanProps } from "../components/Kanba
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { DraftDeleteDialog } from "../option-lists/DeleteOptionDialog";
+import { editListAction } from "../option-lists/edit-list-action";
 import { ColorDot } from "../option-lists/OptionBadge";
-import { fieldsSectionPath, listPagePath } from "../option-lists/paths";
-import { type OptionListDraft, useOptionListDraft } from "../option-lists/use-option-list-draft";
-import { showMessageToast } from "../undo/undo";
-
-export function editListAction(definition: OptionListDefinition): Action {
-  return definition.ownSection
-    ? { label: copy.lists.board.editList(definition.title), icon: SlidersHorizontalIcon, to: fieldsSectionPath(definition.slug) }
-    : { label: copy.optionLists.picker.editList, icon: SlidersHorizontalIcon, to: listPagePath(definition.slug) };
-}
+import { type OptionListDraft, type OptionRow, useOptionListDraft } from "../option-lists/use-option-list-draft";
+import { showMessageToast, showToast } from "../undo/undo";
 
 type Column = KanbanColumn<EntityRecord>;
 
 export type MenuKanbanProps = KanbanProps<EntityRecord> & {
   list: OptionListDefinition | undefined;
-  onHide: (key: string) => void;
+  onToggleHidden: (key: string) => void;
 };
 
 interface FocusWish {
   key: string;
-  gone?: number;
+  removedAt?: number;
 }
 
 const menuButton = (key: string) => document.querySelector<HTMLElement>(`[data-slot=kanban] [data-column-menu="${CSS.escape(key)}"]`);
 
-function useColumnFocus(shown: readonly string[]) {
+const lines = (joined: string) => (joined ? joined.split("\n") : []);
+
+const focusLost = () => document.activeElement === null || document.activeElement === document.body;
+
+function focusMenu(key: string | undefined) {
+  const button = key === undefined ? null : menuButton(key);
+  if (!button) return;
+  button.focus({ preventScroll: true });
+  button.closest("[data-slot=kanban-column]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+function useColumnFocus(shown: readonly string[], all: readonly string[]) {
   const [wish, setWish] = useState<FocusWish | null>(null);
   const joined = shown.join("\n");
+  const allJoined = all.join("\n");
+  const allHidden = useRef(false);
+  useLayoutEffect(() => {
+    const keys = lines(joined);
+    if (allHidden.current && keys.length > 0 && focusLost()) focusMenu(keys[0]);
+    allHidden.current = keys.length === 0 && allJoined !== "";
+  }, [joined, allJoined]);
   useLayoutEffect(() => {
     if (!wish) return;
-    const keys = joined ? joined.split("\n") : [];
-    if (wish.gone !== undefined && keys.includes(wish.key)) return;
+    const keys = lines(joined);
+    const waits = wish.removedAt === undefined ? !keys.includes(wish.key) && lines(allJoined).includes(wish.key) : keys.includes(wish.key);
+    if (waits) return;
     setWish(null);
-    const target = wish.gone === undefined ? wish.key : keys[Math.min(wish.gone, keys.length - 1)];
-    const button = target === undefined ? null : menuButton(target);
-    if (!button) return;
-    button.focus({ preventScroll: true });
-    button.closest("[data-slot=kanban-column]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [wish, joined]);
-  return setWish;
+    focusMenu(wish.removedAt === undefined ? wish.key : keys[Math.min(wish.removedAt, keys.length - 1)]);
+  }, [wish, joined, allJoined]);
+  return {
+    focusOn: (key: string) => setWish({ key }),
+    focusNext: (key: string) => setWish({ key, removedAt: shown.indexOf(key) }),
+  };
 }
+
+type ColumnFocus = ReturnType<typeof useColumnFocus>;
 
 const renameBox = () => document.querySelector<HTMLTextAreaElement>("[data-column-rename] textarea");
 
@@ -59,6 +73,8 @@ function focusRename() {
 }
 
 const shownKeys = (columns: readonly Column[] | undefined) => (columns ?? []).filter((column) => !column.hidden).map((column) => groupKeyOf(column.key));
+
+const allKeys = (columns: readonly Column[] | undefined) => (columns ?? []).map((column) => groupKeyOf(column.key));
 
 function ColumnMenu({ column, actions }: { column: Column; actions: readonly MenuEntry[] }) {
   return (
@@ -75,40 +91,52 @@ export function MenuKanban({ list, ...props }: MenuKanbanProps) {
   return list ? <OptionKanban list={list} {...props} /> : <HideKanban {...props} />;
 }
 
-function hideAction(key: string, shown: readonly string[], onHide: (key: string) => void, focus: (wish: FocusWish) => void): Action {
+function hideAction(key: string, onToggleHidden: (key: string) => void, { focusNext }: ColumnFocus): Action {
   return {
     label: copy.lists.board.hide,
     icon: EyeOffIcon,
-    onClick: () => onHide(key),
-    afterClose: () => focus({ key, gone: shown.indexOf(key) }),
+    onClick: () => onToggleHidden(key),
+    afterClose: () => focusNext(key),
   };
 }
 
-function HideKanban({ columns, onHide, ...props }: Omit<MenuKanbanProps, "list">) {
-  const shown = shownKeys(columns.data);
-  const focus = useColumnFocus(shown);
-  const data = columns.data?.map((column) => ({ ...column, menu: <ColumnMenu column={column} actions={[hideAction(groupKeyOf(column.key), shown, onHide, focus)]} /> }));
+function HideKanban({ columns, onToggleHidden, ...props }: Omit<MenuKanbanProps, "list">) {
+  const focus = useColumnFocus(shownKeys(columns.data), allKeys(columns.data));
+  const data = columns.data?.map((column) => ({ ...column, menu: <ColumnMenu column={column} actions={[hideAction(groupKeyOf(column.key), onToggleHidden, focus)]} /> }));
   return <Kanban columns={{ ...columns, data }} {...props} />;
 }
 
-function OptionKanban({ list, columns, onHide, ...props }: Omit<MenuKanbanProps, "list"> & { list: OptionListDefinition }) {
+function boardOrder(rows: readonly OptionRow[], cached: readonly Option[]): string[] {
+  const order = rows.map((row) => row.id);
+  cached.forEach((option, index) => {
+    if (order.includes(option.id)) return;
+    const before = cached.slice(0, index).findLast((one) => order.includes(one.id));
+    order.splice(before ? order.indexOf(before.id) + 1 : 0, 0, option.id);
+  });
+  return order;
+}
+
+function OptionKanban({ list, columns, onToggleHidden, ...props }: Omit<MenuKanbanProps, "list"> & { list: OptionListDefinition }) {
   const draft = useOptionListDraft(list, { onError: showMessageToast, refetchOnMount: false });
   const [renaming, setRenaming] = useState<string | null>(null);
   const { rows } = draft;
+  const cached = draft.list.data;
   const ordered = useMemo(() => {
     if (!columns.data || rows.length === 0) return columns.data;
-    const rank = new Map(rows.map((row, index) => [row.id, index]));
-    const rankOf = (column: Column) => (column.key === null ? rows.length : (rank.get(column.key) ?? -1));
+    const order = boardOrder(rows, cached ?? []);
+    const rank = new Map(order.map((id, index) => [id, index]));
+    const names = new Map(rows.map((row) => [row.id, row.name]));
+    const rankOf = (column: Column) => (column.key === null ? order.length : (rank.get(column.key) ?? -1));
     return columns.data
       .filter((column) => rankOf(column) >= 0)
       .toSorted((a, b) => rankOf(a) - rankOf(b))
       .map((column) => {
-        const row = column.key === null ? undefined : rows[rankOf(column)];
-        return row && row.name !== column.label ? { ...column, label: row.name } : column;
+        const name = column.key === null ? undefined : names.get(column.key);
+        return name !== undefined && name !== column.label ? { ...column, label: name } : column;
       });
-  }, [columns.data, rows]);
+  }, [columns.data, rows, cached]);
   const shown = shownKeys(ordered);
-  const focus = useColumnFocus(shown);
+  const focus = useColumnFocus(shown, allKeys(ordered));
   const options = new Set(rows.map((row) => row.id));
   const neighbor = (key: string, step: 1 | -1) => {
     const at = shown.indexOf(key);
@@ -118,30 +146,43 @@ function OptionKanban({ list, columns, onHide, ...props }: Omit<MenuKanbanProps,
   const move = (key: string, over: string | undefined) => {
     if (over !== undefined) draft.moveTo(key, over).catch((failure: unknown) => showMessageToast(errorMessage(failure)));
   };
-  const keepFocus = (key: string) => () => focus({ key });
+  const keepFocus = (key: string) => () => focus.focusOn(key);
   const moveColumn = (key: string | null, over: string | null) => {
     if (key !== null && over !== null) move(key, over);
   };
+  const choose = (row: OptionRow, extraKey: string, extra: SelectSetting, value: string) => {
+    const chosen = extra.options.find((one) => one.value === value)?.label ?? value;
+    draft.update(row.id, { extras: { ...row.extras, [extraKey]: value } }).then(
+      (refused) => (refused ? showMessageToast(refused) : showToast(copy.lists.board.choiceChanged(extra.label, row.name, chosen))),
+      (failure: unknown) => showMessageToast(errorMessage(failure)),
+    );
+  };
+  const confirmDelete = (key: string, replacement: string | undefined) => {
+    if (replacement === undefined) return focus.focusNext(key);
+    if (ordered?.find((column) => column.key === replacement)?.hidden === "picked") onToggleHidden(replacement);
+    focus.focusOn(replacement);
+  };
   const actionsOf = (column: Column): MenuEntry[] => {
     const key = groupKeyOf(column.key);
-    const hide = hideAction(key, shown, onHide, focus);
+    const hide = hideAction(key, onToggleHidden, focus);
     const row = column.key === null ? undefined : rows.find((one) => one.id === column.key && !one.adding);
     if (!row) return [hide];
     const left = neighbor(key, -1);
     const right = neighbor(key, 1);
-    const choices = Object.entries(list.extras).flatMap(([extraKey, extra]): MenuEntry[] =>
-      extra.kind === "select"
-        ? [
-            {
-              label: extra.label,
-              choices: (extra as SelectSetting).options,
-              value: String(row.extras[extraKey] ?? (extra as SelectSetting).default),
-              separated: true,
-              onChoose: (value) => draft.edit(row.id, { extras: { ...row.extras, [extraKey]: value } }),
-            },
-          ]
-        : [],
-    );
+    const choices = Object.entries(list.extras).flatMap(([extraKey, extra]): MenuEntry[] => {
+      if (extra.kind !== "select") return [];
+      const select = extra as SelectSetting;
+      return [
+        {
+          label: select.label,
+          choices: select.options,
+          value: String(row.extras[extraKey] ?? select.default),
+          separated: true,
+          onChoose: (value) => choose(row, extraKey, select, value),
+        },
+      ];
+    });
+    let removal: ReturnType<OptionListDraft["remove"]> | undefined;
     return [
       { label: copy.lists.board.rename, icon: PencilIcon, onClick: () => setRenaming(row.id), afterClose: focusRename },
       ...choices,
@@ -154,8 +195,14 @@ function OptionKanban({ list, columns, onHide, ...props }: Omit<MenuKanbanProps,
         icon: Trash2Icon,
         variant: "destructive",
         separated: true,
-        onClick: () => void draft.remove(row),
-        afterClose: () => focus({ key, gone: shown.indexOf(key) }),
+        onClick: () => {
+          removal = draft.remove(row);
+        },
+        afterClose: () =>
+          void removal?.then((outcome) => {
+            if (outcome === "deleted") focus.focusNext(key);
+            if (outcome === "failed") focus.focusOn(key);
+          }),
       },
     ];
   };
@@ -174,16 +221,21 @@ function OptionKanban({ list, columns, onHide, ...props }: Omit<MenuKanbanProps,
             close={() => {
               setRenaming(null);
               const active = document.activeElement;
-              if (active === null || active === document.body || active.closest("[data-column-rename]")) focus({ key: column.key as string });
+              if (active === null || active === document.body || active.closest("[data-column-rename]")) focus.focusOn(column.key as string);
             }}
           />
         ),
       }),
   }));
+  const deleting = draft.deleting?.option.id;
   return (
     <>
       <Kanban columns={{ ...columns, data }} onMoveColumn={moveColumn} {...props} />
-      <DraftDeleteDialog draft={draft} onCancel={() => draft.deleting && focus({ key: draft.deleting.option.id })} />
+      <DraftDeleteDialog
+        draft={draft}
+        onCancel={() => deleting !== undefined && focus.focusOn(deleting)}
+        onConfirm={(choice) => deleting !== undefined && confirmDelete(deleting, choice.replacement)}
+      />
     </>
   );
 }
@@ -211,7 +263,7 @@ function ColumnRename({ draft, id, name, color, close }: ColumnRenameProps) {
   }
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: it only hears Escape and focus leaving the name box inside.
-    <div data-column-rename="" className="min-w-0 flex-1 py-kanban-rename-y" onKeyDown={onKeyDown} onBlur={onBlur}>
+    <div data-column-rename="" className="min-w-0 flex-1" onKeyDown={onKeyDown} onBlur={onBlur}>
       <InlineField
         value={name}
         check={(next) => draft.refusal(id, { name: next })}
@@ -222,7 +274,7 @@ function ColumnRename({ draft, id, name, color, close }: ColumnRenameProps) {
         }}
       >
         {(field) => (
-          <div className="flex items-center gap-group-gap">
+          <div className="flex min-h-kanban-head items-center gap-group-gap">
             {color !== undefined && <ColorDot hex={color} className="size-group-dot" />}
             <LineInput
               ref={select}

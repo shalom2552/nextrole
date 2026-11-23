@@ -46,7 +46,11 @@ export function optionListKey(definition: OptionListDefinition) {
   return [...optionListsKey, definition.slug];
 }
 
-export function useOptionList(definition: OptionListDefinition, refetchOnMount = true) {
+export interface OptionListRead {
+  refetchOnMount?: boolean;
+}
+
+export function useOptionList(definition: OptionListDefinition, { refetchOnMount = true }: OptionListRead = {}) {
   return useQuery({
     queryKey: optionListKey(definition),
     queryFn: () => apiRequest<Option[]>(listPath(definition)),
@@ -63,8 +67,8 @@ export function useOptionLists(definitions: readonly OptionListDefinition[]) {
   });
 }
 
-export function usePalette(refetchOnMount = true) {
-  return useOptionList(paletteList, refetchOnMount);
+export function usePalette(read: OptionListRead = {}) {
+  return useOptionList(paletteList, read);
 }
 
 export function useAddOption(definition: OptionListDefinition) {

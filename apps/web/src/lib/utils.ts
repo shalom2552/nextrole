@@ -126,7 +126,6 @@ export const spacingTokens = [
   "kanban-card-y",
   "kanban-card-gap",
   "kanban-insert",
-  "kanban-rename-y",
   "stacked-y",
   "stacked-gap",
   "stacked-fact",

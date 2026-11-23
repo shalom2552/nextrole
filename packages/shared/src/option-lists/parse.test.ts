@@ -87,7 +87,7 @@ test("names must be present, short and unique ignoring case", () => {
 
   expect(save(["  "])).toEqual({ ok: false, message: copy.optionLists.errors.nameRequired(palette.labels) });
   expect(save(["x".repeat(81)])).toEqual({ ok: false, message: copy.server.tooLongError(copy.optionLists.errors.namesLabel(palette.labels), 80) });
-  expect(save(["Red", "red "])).toEqual({ ok: false, message: copy.optionLists.errors.duplicateName(palette.labels, "red") });
+  expect(save(["Red", "RED "])).toEqual({ ok: false, message: copy.optionLists.errors.duplicateName(palette.labels, "RED") });
 });
 
 test("extras must be exactly the list's extras, each valid", () => {

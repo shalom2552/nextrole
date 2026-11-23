@@ -365,7 +365,7 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMov
       <DragOverlay dropAnimation={null}>
         {dragged && <div className={cn(cardFrame, "border-rule-strong")}>{card(dragged.row)}</div>}
         {headDragged && (
-          <div className="flex h-kanban-head items-center gap-group-gap rounded-card border border-rule-strong bg-panel-tint px-kanban-head-x shadow-kanban-card">
+          <div className="flex h-kanban-head w-kanban-column items-center gap-group-gap rounded-card border border-rule-strong bg-panel-tint px-kanban-head-x shadow-kanban-card">
             <GroupName id={headOverlayId} label={headDragged.label} count={headDragged.count} color={headDragged.color} />
           </div>
         )}
@@ -440,10 +440,14 @@ function Column<Row>({ column, index, canMove, rowId, rowLink, rowName, card, ke
             <GroupName id={nameId} label={column.label} count={rows.length} color={column.color} />
           </h2>
         )}
-        {column.add && (
-          <IconButton label={column.add.label} tooltip={column.add.tooltip} icon={PlusIcon} to={column.add.to} search={column.add.search} data-edge={column.menu ? undefined : "end"} />
+        {(column.add || column.menu) && (
+          <div className="flex h-kanban-head shrink-0 items-center gap-group-gap self-start">
+            {column.add && (
+              <IconButton label={column.add.label} tooltip={column.add.tooltip} icon={PlusIcon} to={column.add.to} search={column.add.search} data-edge={column.menu ? undefined : "end"} />
+            )}
+            {column.menu}
+          </div>
         )}
-        {column.menu}
       </div>
       <div ref={scroller} {...kanbanColumnScrollerProps} className="min-h-0 flex-1 overflow-y-auto px-kanban-list-x pb-kanban-list-bottom [overflow-anchor:none]">
         <ul aria-labelledby={groupName(nameId)} className="relative" style={{ height: virtualizer.getTotalSize() }}>

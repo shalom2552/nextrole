@@ -14,7 +14,7 @@ import {
   type ResolvedEntityType,
 } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
-import { EyeIcon, PlusIcon, SearchXIcon } from "lucide-react";
+import { EyeOffIcon, PlusIcon, SearchXIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { type DataTableColumn, DataTable, type TableGroup } from "../components/DataTable";
@@ -36,8 +36,8 @@ import { useListData } from "./use-list-data";
 import { useListState } from "./use-list-state";
 import { useViews } from "./use-views";
 import { useViewTabs } from "./ViewTabs";
-import { boardColumns, toggleHidden } from "./board-columns";
-import { editListAction } from "./BoardColumnMenu";
+import { boardColumns, showAllColumns, toggleHidden } from "./board-columns";
+import { editListAction } from "../option-lists/edit-list-action";
 import { EntityKanban } from "./EntityKanban";
 import { useCardMoves } from "./use-card-moves";
 
@@ -128,7 +128,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const cardKeys = cards && deferredState ? shownCardFields(deferredState.cardFields, cards).join("\n") : "";
   const shownCards = useMemo(() => (cardKeys ? cardKeys.split("\n") : []), [cardKeys]);
   const boardDisplay = useMemo(
-    () => (board && cards && boardTitle !== undefined ? { title: boardTitle, columns: board.columns, order: board.order, picked: board.picked, cards } : undefined),
+    () => (board && cards && boardTitle !== undefined ? { title: boardTitle, columns: board.columns, order: board.order, hidden: board.hidden, picked: board.picked, cards } : undefined),
     [board, cards, boardTitle],
   );
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
@@ -155,7 +155,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
     if (!phone) searchBox.current?.focus();
   }
 
-  const hideColumn = useCallback(
+  const toggleColumn = useCallback(
     (key: string) => {
       if (boardDisplay) change((current) => ({ hiddenColumns: toggleHidden(current.hiddenColumns, boardDisplay, key) }));
     },
@@ -163,7 +163,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   );
 
   function showAll() {
-    change({ hiddenColumns: [] });
+    change(showAllColumns);
     if (!phone) searchBox.current?.focus();
   }
 
@@ -210,7 +210,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
     );
 
   const allHidden = (
-    <EmptyState icon={EyeIcon} title={copy.lists.board.allHidden} description={copy.lists.board.allHiddenBody}>
+    <EmptyState icon={EyeOffIcon} title={copy.lists.board.allHidden(boardTitle ?? "")} description={copy.lists.board.allHiddenBody}>
       <Button variant="outline" onClick={showAll}>
         {copy.lists.board.showAll}
       </Button>
@@ -235,7 +235,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
             cards={shownCards}
             own={cards?.own ?? noKeys}
             list={boardDefinition}
-            onHide={hideColumn}
+            onToggleHidden={toggleColumn}
           />
         ) : (
           <DataTable

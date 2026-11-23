@@ -305,6 +305,7 @@ const liveRegion = () => document.querySelector("[data-slot=list-toolbar] [aria-
 test.each([
   ["a desktop list, after the count and before the view type", desktopWidth, false, 1],
   ["a desktop fixed view, before New", desktopWidth, true, 0],
+  ["a tablet fixed view, on the chips row so the search box keeps its width", 800, true, 1],
   ["a phone list, in the Reset and Save row after the chips", 400, false, 3],
   ["a phone fixed view, in the Reset and Save row after the chips", 400, true, 2],
 ])("on %s the toolbar says how many columns are hidden, and the live region says it too", async (_case, width, fixed, row) => {

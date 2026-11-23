@@ -18,6 +18,7 @@ export interface CheckRow {
   checked: boolean;
   fixed?: boolean;
   color?: string | undefined;
+  note?: string | undefined;
 }
 
 interface CheckSectionProps {
@@ -45,13 +46,27 @@ export function CheckSection({ title, rows, onToggle, reset, touch, scrolls = fa
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds, so the rows ran past the popover. */}
       <div role="group" aria-labelledby={heading} data-scroll={scrolls || undefined} className={cn("flex min-w-0 flex-col", scrolls && "min-h-0 overflow-x-hidden overflow-y-auto")}>
-        {rows.map((row) => (
-          <label key={row.key} htmlFor={`${heading}-${row.key}`} className={cn(pickerRow(touch), "shrink-0 cursor-pointer has-disabled:cursor-default")}>
-            <Checkbox id={`${heading}-${row.key}`} checked={row.checked} disabled={row.fixed} onCheckedChange={() => onToggle(row.key)} />
-            {row.color !== undefined && <ColorDot hex={row.color} />}
-            <span className="min-w-0 truncate">{row.label}</span>
-          </label>
-        ))}
+        {rows.map((row) => {
+          const id = `${heading}-${row.key}`;
+          return (
+            <label key={row.key} htmlFor={id} className={cn(pickerRow(touch), "shrink-0 cursor-pointer has-disabled:cursor-default")}>
+              <Checkbox
+                id={id}
+                checked={row.checked}
+                disabled={row.fixed}
+                aria-describedby={row.note === undefined ? undefined : `${id}-note`}
+                onCheckedChange={() => onToggle(row.key)}
+              />
+              {row.color !== undefined && <ColorDot hex={row.color} />}
+              <span className="min-w-0 truncate">{row.label}</span>
+              {row.note !== undefined && (
+                <span id={`${id}-note`} aria-hidden className="ml-auto shrink-0 text-faint">
+                  {row.note}
+                </span>
+              )}
+            </label>
+          );
+        })}
       </div>
       {reset && <PickerFooterAction label={reset.label} icon={reset.icon ?? RotateCcwIcon} touch={touch} onSelect={resetAll} />}
     </div>

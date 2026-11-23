@@ -31,14 +31,14 @@ export interface EntityKanbanProps {
   cards: readonly string[];
   own: readonly string[];
   list: OptionListDefinition | undefined;
-  onHide: (key: string) => void;
+  onToggleHidden: (key: string) => void;
 }
 
 const rowId = (record: EntityRecord) => record.id;
 
 const fieldsOf = (type: ResolvedEntityType, keys: readonly string[]) => listedFields(keys.flatMap((key) => type.fields.find((field) => field.key === key) ?? []));
 
-export function EntityKanban({ type, field, columns, rowLink, name, move, errorTitle, empty, allHidden, cards, own, list, onHide }: EntityKanbanProps) {
+export function EntityKanban({ type, field, columns, rowLink, name, move, errorTitle, empty, allHidden, cards, own, list, onToggleHidden }: EntityKanbanProps) {
   const ownKeys = own.filter((key) => cards.includes(key)).join("\n");
   const extraKeys = cards.filter((key) => !own.includes(key)).join("\n");
   const lines = useMemo(() => (type && ownKeys ? fieldsOf(type, ownKeys.split("\n")) : []), [type, ownKeys]);
@@ -87,7 +87,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
   return (
     <MenuKanban
       list={list}
-      onHide={onHide}
+      onToggleHidden={onToggleHidden}
       columns={columns}
       rowId={rowId}
       rowLink={rowLink}

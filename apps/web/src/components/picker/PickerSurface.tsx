@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { useBelow } from "../../hooks/use-below";
 import { useBackCloses } from "../history-layers";
+import { pageGutter } from "../page-gutter";
 import { ResponsiveDialog, useDialogStack } from "../ResponsiveDialog";
 import { sheetLists, sheetRules } from "./PickerMenu";
 
@@ -114,7 +115,3 @@ function belowRoom(trigger: HTMLElement | null): CSSProperties | undefined {
   return room >= least ? { maxHeight: `min(var(--radix-popover-content-available-height), ${room}px)` } : undefined;
 }
 
-export function pageGutter(): number {
-  const root = getComputedStyle(document.documentElement);
-  return (parseFloat(root.getPropertyValue("--spacing-edge")) || 0) * (parseFloat(root.fontSize) || 0);
-}

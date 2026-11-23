@@ -2,6 +2,7 @@ import { cardSetup, copy, groupKeyOf, type ListState, organizationType, resolveE
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { follows, tabStops } from "../components/picker/PickerSurface";
+import type { KanbanHidden } from "../components/Kanban";
 import type { BoardDisplay } from "./board-columns";
 import { builtInFields, nextControl, renderDisplay } from "./filter-fixtures";
 
@@ -146,14 +147,19 @@ const kindsTitle = "Kinds of Organization";
 const kindColumns = [{ key: "k1", label: "Agency", color: "#ff0000" }, { key: "k2", label: "Employer", color: "#00ff00" }, { key: null, label: "No Kind" }];
 
 const boardOf =
-  (columns: typeof kindColumns) =>
-  ({ hiddenColumns }: ListState): BoardDisplay => ({
-    title: kindsTitle,
-    columns,
-    order: kindColumns.map((column) => groupKeyOf(column.key)),
-    picked: columns.filter((column) => hiddenColumns.includes(groupKeyOf(column.key))).length,
-    cards: cardSetup(resolveEntityType(organizationType, []), builtInFields, "kind"),
-  });
+  (columns: typeof kindColumns, empty: readonly (string | null)[] = []) =>
+  ({ hiddenColumns, hideEmpty }: ListState): BoardDisplay => {
+    const markOf = (key: string | null): KanbanHidden | undefined => (hiddenColumns.includes(groupKeyOf(key)) ? "picked" : hideEmpty && empty.includes(key) ? "empty" : undefined);
+    const marked = columns.map((column) => ({ ...column, hidden: markOf(column.key) }));
+    return {
+      title: kindsTitle,
+      columns: marked,
+      order: kindColumns.map((column) => groupKeyOf(column.key)),
+      hidden: marked.filter((column) => column.hidden).length,
+      picked: marked.filter((column) => column.hidden === "picked").length,
+      cards: cardSetup(resolveEntityType(organizationType, []), builtInFields, "kind"),
+    };
+  };
 
 const kinds = boardOf(kindColumns);
 const boardRows = (panel: HTMLElement) =>
@@ -204,6 +210,23 @@ test("Show All brings every hidden column back and keeps focus in the panel", as
   await waitFor(() => expect(state().hiddenColumns).toEqual([]));
   expect(document.activeElement).toBe(within(panel).getByRole("checkbox", { name: "Agency" }));
   expect(within(panel).queryByRole("button", { name: copy.lists.board.showAll })).toBeNull();
+});
+
+test("with Hide Empty on, an empty column's row is still checked and says Empty, and Show All shows it too by turning Hide Empty off", async () => {
+  const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind", hideEmpty: true }, board: boardOf(kindColumns, ["k2"]) });
+  fireEvent.click(await screen.findByRole("button", { name: `${displayTitle}, ${copy.lists.board.hideEmptyChanged}` }));
+  const panel = await screen.findByRole("dialog", { name: displayTitle });
+  const note = (name: string) => {
+    const described = within(panel).getByRole("checkbox", { name }).getAttribute("aria-describedby");
+    return described === null ? null : document.getElementById(described)?.textContent;
+  };
+
+  expect(within(panel).getByRole("checkbox", { name: "Employer" }).getAttribute("aria-checked")).toBe("true");
+  expect(note("Employer")).toBe(copy.lists.board.emptyNote);
+  expect(note("Agency")).toBeNull();
+  fireEvent.click(within(panel).getByRole("button", { name: copy.lists.board.showAll }));
+
+  await waitFor(() => expect(state()).toMatchObject({ hiddenColumns: [], hideEmpty: false }));
 });
 
 test("the Hide Empty switch turns hiding empty columns on and off, and the Display button says so", async () => {

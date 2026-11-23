@@ -29,11 +29,13 @@ export interface Board {
   picked: number;
 }
 
-export interface BoardDisplay extends Pick<Board, "order" | "picked"> {
+export interface BoardDisplay extends Pick<Board, "order" | "hidden" | "picked"> {
   title: string;
-  columns: readonly Pick<KanbanColumn<EntityRecord>, "key" | "label" | "color">[];
+  columns: readonly Pick<KanbanColumn<EntityRecord>, "key" | "label" | "color" | "hidden">[];
   cards: CardSetup;
 }
+
+export const showAllColumns: Pick<ListState, "hiddenColumns" | "hideEmpty"> = { hiddenColumns: [], hideEmpty: false };
 
 export const toggleHidden = (hidden: readonly string[], board: BoardDisplay, key: string) => toggleKey(hidden, board.order, key);
 
