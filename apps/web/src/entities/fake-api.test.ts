@@ -113,3 +113,36 @@ test("a Follow-Up is answered as the api stores it, and one with a note but no d
   expect([refused.status, Object.keys(refused.body.errors)]).toEqual([400, ["followUp"]]);
   expect((await send(api, "GET", `/api/entities/contacts/${lena.id}`)).body.values.followUp).toEqual(set.body.data.values.followUp);
 });
+
+test("Waiting is worked out by the shared rule, and a log clears the Follow-Ups of its records as the api does", async () => {
+  const wishlist = testId(90);
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const due = { at: daysAgo(1), timed: false, note: "Ask" };
+  const api = fakeEntitiesApi({
+    records: structuredClone({
+      contacts: [{ ...lena, values: { ...lena.values, followUp: due } }, amit],
+      organizations: [acme],
+      applications: [{ ...halcyon, values: { ...halcyon.values, stage: wishlist } }],
+      interactions: [interaction(13, { direction: "incoming", contacts: [amit.id], occurredAt: daysAgo(30) })],
+    }),
+    fallback: async () => Response.json({}, { status: 404 }),
+    lists: { stages: [{ id: wishlist, name: "Wishlist", position: 0, color: "gray", extras: { category: "open" } }] },
+  });
+  const waiting = async (slug: string, id: string) => (await send(api, "GET", `/api/entities/${slug}/${id}`)).body.values.waiting;
+  expect([await waiting("contacts", lena.id), await waiting("contacts", amit.id), await waiting("applications", halcyon.id)]).toEqual([
+    "followUpDue",
+    "waitingOnMe",
+    "notStarted",
+  ]);
+
+  const planned = await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id], occurredAt: daysAgo(-2) });
+  expect(planned.body.clearedFollowUps).toEqual([]);
+
+  const logged = await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id, amit.id], applications: [halcyon.id] });
+  expect(logged.body.clearedFollowUps).toEqual([{ type: "contacts", id: lena.id, followUp: due }]);
+  expect([await waiting("contacts", lena.id), await waiting("contacts", amit.id), await waiting("applications", halcyon.id)]).toEqual([
+    "waitingOnThem",
+    "waitingOnThem",
+    "waitingOnThem",
+  ]);
+});

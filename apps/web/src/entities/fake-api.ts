@@ -42,6 +42,13 @@ import {
   isRequiredField,
   parseStageHistoryEntry,
   type StageHistoryEntry,
+  type ClearedFollowUp,
+  clearsFollowUp,
+  followUpAt,
+  settingDefinitions,
+  type ThreadInteraction,
+  waitingField,
+  waitingState,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
@@ -94,19 +101,55 @@ function relatedIn(world: RecordsAndLists, values: EntityValues): Record<string,
   return related;
 }
 
-function lastContactIn(world: RecordsAndLists, slug: string, id: string): string | null {
-  const now = Date.now();
-  const times = (world.records.interactions ?? []).flatMap(({ values }) => {
-    const linked = Array.isArray(values[slug]) && (values[slug] as unknown[]).includes(id);
-    return linked && typeof values.occurredAt === "string" && Date.parse(values.occurredAt) <= now ? [values.occurredAt] : [];
+function threadOf(world: RecordsAndLists, slug: string, id: string, leaveOut?: string): ThreadInteraction[] {
+  return (world.records.interactions ?? []).flatMap(({ id: interactionId, values }) => {
+    const linked = interactionId !== leaveOut && Array.isArray(values[slug]) && (values[slug] as unknown[]).includes(id);
+    return linked ? [{ id: interactionId, occurredAt: String(values.occurredAt), direction: values.direction === "incoming" ? "incoming" : "outgoing" }] : [];
   });
+}
+
+function lastContactIn(world: RecordsAndLists, slug: string, id: string, leaveOut?: string): string | null {
+  const now = Date.now();
+  const times = threadOf(world, slug, id, leaveOut).flatMap(({ occurredAt }) => (Date.parse(occurredAt) <= now ? [occurredAt] : []));
   return times.sort().at(-1) ?? null;
 }
 
 const readers: Record<string, (world: RecordsAndLists, slug: string, record: EntityRecord) => string | null> = {
   lastContact: (world, slug, record) => lastContactIn(world, slug, record.id),
   [applicationAppliedField.key]: (world, _slug, record) => appliedAt(historyOf(world, record), world.lists[applicationStageField.list] ?? []),
+  [waitingField.key]: (world, slug, record) => {
+    const at = followUpAt(record.values.followUp);
+    return waitingState({
+      now: new Date(),
+      quietDays: settingDefinitions.quietDays.default,
+      interactions: threadOf(world, slug, record.id),
+      followUp: at ? { at } : null,
+      ...(slug === applicationType.slug && { stageHistory: { entries: historyOf(world, record), stages: world.lists[applicationStageField.list] ?? [] } }),
+    });
+  },
 };
+
+const followUpThreads = interactionType.fields.filter(
+  (field) => field.kind === "relation" && field.several && entityTypeOf(field.target)?.fields.some((target) => target.kind === "followUp"),
+);
+
+function clearFollowUps(world: RecordsAndLists, interaction: EntityRecord): ClearedFollowUp[] {
+  const now = new Date();
+  return followUpThreads.flatMap((field) => {
+    const slug = field.kind === "relation" ? field.target : "";
+    const ids = interaction.values[field.key] as string[];
+    const cleared = (world.records[slug] ?? []).filter(
+      (record) =>
+        ids.includes(record.id) &&
+        followUpAt(record.values.followUp) !== null &&
+        clearsFollowUp(String(interaction.values.occurredAt), now, lastContactIn(world, slug, record.id, interaction.id)),
+    );
+    world.records[slug] = (world.records[slug] ?? []).map((record) => (cleared.includes(record) ? { ...record, values: { ...record.values, followUp: null } } : record));
+    return cleared
+      .toSorted((a, b) => (a.id < b.id ? -1 : 1))
+      .map((record) => ({ type: slug as ClearedFollowUp["type"], id: record.id, followUp: record.values.followUp as ClearedFollowUp["followUp"] }));
+  });
+}
 
 function withRelated(record: EntityRecord, world: RecordsAndLists, type?: EntityType): EntityRecord {
   const related = relatedIn(world, record.values);
@@ -236,7 +279,8 @@ export function fakeEntitiesApi({
       if (refused) return refused;
       const record = testRecord(nextId++, values);
       records[slug] = [...list, record];
-      return Response.json({ data: withRelated(record, api, type), change: change("added", record) });
+      const logged = type === interactionType && { clearedFollowUps: clearFollowUps(api, record) };
+      return Response.json({ data: withRelated(record, api, type), change: change("added", record), ...logged });
     }
     const record = list.find((candidate) => candidate.id === id);
     if (!record) return Response.json({ message: copy.server.records.noRecordError(type.labels) }, { status: 404 });

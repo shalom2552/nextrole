@@ -1,4 +1,4 @@
-import { applicationType } from "@nextrole/shared";
+import { applicationType, interactionType } from "@nextrole/shared";
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { PgTable } from "drizzle-orm/pg-core";
 import type { Database } from "./db/database.js";
@@ -23,6 +23,7 @@ import { dependentsOf, type EntityRegistration, recordLockOrder, registrationOf 
 import { createEntityStore } from "./entities/store.js";
 import { linksTo, sweepsOf } from "./entities/sweeps.js";
 import { createFieldStores } from "./field-stores.js";
+import { clearFollowUpsOnLog } from "./interactions/follow-ups.js";
 import { timelineRoutes } from "./interactions/routes.js";
 import { createSubtitles } from "./entities/subtitles.js";
 import { type LinkRegistration, linkRegistrations } from "./links/parts.js";
@@ -97,6 +98,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
       dependents,
       sweeps,
       now,
+      settings: settings.read,
       ...(registration.type.slug === applicationType.slug && { afterWrite: stageHistory.afterWrite }),
     });
     return { registration, store };
@@ -107,7 +109,8 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(customFieldRoutes(database.db, customFields, userLists, journal));
   app.register(viewRoutes(database.db, createViewStore(), journal));
   app.register(optionListRoutes(database.db, optionLists, userLists, journal));
-  app.register(entityRoutes(database.db, entities, journal));
+  const clearFollowUps = clearFollowUpsOnLog(parts.entities, registrationOf(parts.entities, interactionType.slug), now);
+  app.register(entityRoutes(database.db, entities, journal, { [interactionType.slug]: clearFollowUps }));
   app.register(stageHistoryRoutes(database.db, stageHistory, registrationOf(entities, applicationType.slug), journal));
   app.register(timelineRoutes(database.db, parts.entities, entities));
   for (const store of links) app.register(linkRoutes(database.db, store, journal));

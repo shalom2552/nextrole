@@ -1,7 +1,8 @@
 import { applicationType, contactType, type EntityParts, type EntitySlug, entityTypes, interactionType, organizationType } from "@nextrole/shared";
-import { lastContact } from "../interactions/last-contact.js";
+import { lastContact, latestInteractions } from "../interactions/last-contact.js";
+import { waiting } from "../interactions/waiting.js";
 import { apiOptionListParts } from "../option-lists/parts.js";
-import { applied } from "../stage-history/applied.js";
+import { applied, stageHistories } from "../stage-history/applied.js";
 import { stageHistoryTable } from "../stage-history/table.js";
 import type { EntityRegistration } from "./registration.js";
 import { type EntityTables, entityTables } from "./table.js";
@@ -16,13 +17,20 @@ const interactions = () => apiEntityParts.interactions;
 
 export const applicationStageHistory = stageHistoryTable(applications.table);
 
+const contactThread = latestInteractions(interactions, "contacts");
+const applicationThread = latestInteractions(interactions, "applications");
+const histories = stageHistories(applicationStageHistory);
+
 export const apiEntityParts: EntityParts<ApiEntityPart> = {
   organizations: entityTables(organizationType, apiOptionListParts, tablesOf),
-  contacts: { ...entityTables(contactType, apiOptionListParts, tablesOf), computed: { lastContact: lastContact(interactions, "contacts") } },
+  contacts: {
+    ...entityTables(contactType, apiOptionListParts, tablesOf),
+    computed: { lastContact: lastContact(contactThread), waiting: waiting(contactThread) },
+  },
   applications: {
     ...applications,
     ownTables: [...applications.ownTables, applicationStageHistory],
-    computed: { lastContact: lastContact(interactions, "applications"), applied: applied(applicationStageHistory) },
+    computed: { lastContact: lastContact(applicationThread), applied: applied(histories), waiting: waiting(applicationThread, histories) },
   },
   interactions: entityTables(interactionType, apiOptionListParts, tablesOf),
 };

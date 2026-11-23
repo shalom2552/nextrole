@@ -256,7 +256,7 @@ test("a duplicate copies the fields and custom values into a new Application in 
   const { data, change } = response.json();
   expect(change.label).toBe(copy.changes.duplicated(copy.terms.application, "Acme · Engineer"));
   expect(data.id).not.toBe(record.id);
-  expect(data.values).toEqual({ ...record.values, stage: stage("Wishlist"), applied: null });
+  expect(data.values).toEqual({ ...record.values, stage: stage("Wishlist"), applied: null, waiting: "notStarted" });
   expect((await get(record.id)).json()).toEqual(record);
 
   expect((await undo(change.id)).statusCode).toBe(200);

@@ -1,4 +1,4 @@
-import { type EntityType, isRequiredField, type RelatedRecord, relatedRecord } from "@nextrole/shared";
+import { type EntityRecord, type EntityType, isRequiredField, type RelatedRecord, relatedRecord, type Settings } from "@nextrole/shared";
 import { asc, inArray, sql } from "drizzle-orm";
 import { getTableConfig, type PgColumn } from "drizzle-orm/pg-core";
 import { compareKeys } from "../db/lock-order.js";
@@ -8,7 +8,16 @@ import { createSubtitles } from "./subtitles.js";
 import { sweepsOf } from "./sweeps.js";
 import type { EntityTables } from "./table.js";
 
-export type ComputedReader = (db: JournalReader, ids: readonly string[], now: Date) => Promise<ReadonlyMap<string, unknown>>;
+export type SharedRead<T> = (db: JournalReader, ids: readonly string[], now: Date) => Promise<T>;
+
+export interface ComputedRead {
+  records: readonly EntityRecord[];
+  now: Date;
+  settings: () => Promise<Settings>;
+  shared: <T>(read: SharedRead<T>) => Promise<T>;
+}
+
+export type ComputedReader = (read: ComputedRead) => Promise<ReadonlyMap<string, unknown>>;
 
 export interface EntityRegistration extends EntityTables {
   type: EntityType;

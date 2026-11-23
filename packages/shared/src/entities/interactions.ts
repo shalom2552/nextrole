@@ -20,6 +20,14 @@ export const lastContactField = {
   computed: true,
 } as const satisfies FieldOfKind<"date">;
 
+export const waitingField = {
+  key: "waiting",
+  label: terms.waiting.title,
+  kind: "fixedOption",
+  fixedList: "waiting-states",
+  computed: true,
+} as const satisfies FieldOfKind<"fixedOption">;
+
 export function interactionName(record: DerivedFrom, leaveOut?: string): string {
   const kind = fixedValueOf(interactionKinds, record.values.kind)?.value;
   if (!kind) return terms.interaction.title.one;

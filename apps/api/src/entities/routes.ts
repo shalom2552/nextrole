@@ -34,7 +34,9 @@ function namesGoneField(type: ResolvedEntityType, body: unknown): boolean {
   return Object.keys(body).some((key) => isUuid(key) && !type.fields.some((field) => field.key === key));
 }
 
-export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Journal) {
+export type AfterCreate = (tx: JournalTx, record: EntityRecord) => Promise<object>;
+
+export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Journal, afterCreate: Readonly<Record<string, AfterCreate>> = {}) {
   const bySlug = new Map(stores.map((store) => [store.type.slug, store]));
 
   function find(slug: string, reply: FastifyReply): EntityStore | undefined {
@@ -94,10 +96,15 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
   }
 
   async function create(store: EntityStore, values: EntityValues, how: "added" | "duplicated" = "added") {
-    return journal.record(
-      (tx, record: EntityRecord) => label(how, store, record, tx),
-      (tx) => store.create(tx, values),
+    const after = afterCreate[store.type.slug];
+    const { data, change } = await journal.record(
+      (tx, { record }: { record: EntityRecord; extra: object | undefined }) => label(how, store, record, tx),
+      async (tx) => {
+        const record = await store.create(tx, values);
+        return { record, extra: await after?.(tx, record) };
+      },
     );
+    return { data: data.record, change, ...data.extra };
   }
 
   return async (app: FastifyInstance) => {

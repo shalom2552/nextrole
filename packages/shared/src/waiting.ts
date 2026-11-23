@@ -1,5 +1,7 @@
+import type { FollowUp } from "./fields/follow-up.js";
 import type { InteractionDirection, StageCategory, WaitingState } from "./fixed-lists.js";
 import { isOpenStage } from "./option-lists/registry.js";
+import type { EntitySlug } from "./registry.js";
 import { currentEntry, type StageHistoryEntry, type StageOption } from "./stage-history.js";
 
 export interface ThreadInteraction {
@@ -44,4 +46,15 @@ export function waitingState({ now, quietDays, interactions, followUp, stageHist
   if (!last) return stageHistory ? "notStarted" : null;
   if (last.direction === "incoming") return "waitingOnMe";
   return now.getTime() - last.at > quietDays * dayMs ? "quiet" : "waitingOnThem";
+}
+
+export interface ClearedFollowUp {
+  type: EntitySlug;
+  id: string;
+  followUp: FollowUp;
+}
+
+export function clearsFollowUp(occurredAt: string, now: Date, latest: string | null): boolean {
+  const at = Date.parse(occurredAt);
+  return at <= now.getTime() && (latest === null || at >= Date.parse(latest));
 }

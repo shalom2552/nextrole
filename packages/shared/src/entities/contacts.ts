@@ -2,7 +2,7 @@ import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType } from "../entity-types.js";
 import { followUpField } from "../fields/follow-up.js";
-import { lastContactField } from "./interactions.js";
+import { lastContactField, waitingField } from "./interactions.js";
 
 export const contactType = defineEntityType({
   slug: "contacts",
@@ -13,6 +13,7 @@ export const contactType = defineEntityType({
     { key: "kind", label: terms.kind.title.one, kind: "singleOption", list: "contact-kinds" },
     { key: "email", label: records.fields.email, kind: "email" },
     { key: "phone", label: records.fields.phone, kind: "phone" },
+    waitingField,
     lastContactField,
     followUpField,
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },

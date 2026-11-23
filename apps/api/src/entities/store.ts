@@ -10,6 +10,7 @@ import type {
   ResolvedEntityType,
   RelatedRecord,
   ResolvedField,
+  Settings,
 } from "@nextrole/shared";
 import {
   copy,
@@ -43,7 +44,7 @@ import { mentions } from "../mentions/table.js";
 import { builtInOptions, holdOptions, type ListsContext, optionSource, startingOption } from "../option-lists/parts.js";
 import { hasColumn, kindPart, type Row } from "./kinds.js";
 import type { HeldTargets, Relations } from "./relations.js";
-import type { Dependent, EntityRegistration } from "./registration.js";
+import type { ComputedRead, Dependent, EntityRegistration, SharedRead } from "./registration.js";
 import { createSubtitles } from "./subtitles.js";
 import { type GoingTargets, type Sweep, sweepConditions } from "./sweeps.js";
 import type { OptionLinkTable } from "./table.js";
@@ -106,6 +107,7 @@ interface StoreContext extends ListsContext {
   dependents: readonly Dependent[];
   sweeps: readonly Sweep[];
   now: () => Date;
+  settings: (db: JournalReader) => Promise<Settings>;
   afterWrite?: AfterWrite;
 }
 
@@ -119,7 +121,7 @@ interface SideTable {
 
 export function createEntityStore(
   registration: EntityRegistration,
-  { lists, references, relations, dependents, sweeps, now, afterWrite }: StoreContext,
+  { lists, references, relations, dependents, sweeps, now, settings, afterWrite }: StoreContext,
 ): EntityStore {
   const { type, table, optionLinks } = registration;
   const columnFields = type.fields.filter(hasColumn);
@@ -207,13 +209,26 @@ export function createEntityStore(
   }
 
   async function readComputed(db: JournalReader, records: EntityRecord[]) {
+    if (records.length === 0) return;
     const at = now();
-    for (const { field, read } of readers) {
-      const found = await read(
-        db,
-        records.map((record) => record.id),
-        at,
-      );
+    const ids = records.map((record) => record.id);
+    const loaded = new Map<SharedRead<unknown>, Promise<unknown>>();
+    let read: Promise<Settings> | undefined;
+    const context: ComputedRead = {
+      records,
+      now: at,
+      settings: () => {
+        read ??= settings(db);
+        return read;
+      },
+      shared<T>(load: SharedRead<T>) {
+        const found = loaded.get(load) ?? load(db, ids, at);
+        loaded.set(load, found);
+        return found as Promise<T>;
+      },
+    };
+    for (const { field, read: readField } of readers) {
+      const found = await readField(context);
       for (const record of records) record.values[field.key] = kindPart(field).read(field, { [field.key]: found.get(record.id) });
     }
   }

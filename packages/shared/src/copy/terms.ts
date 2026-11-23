@@ -42,6 +42,7 @@ export const terms = {
   medium: { title: { one: "Medium", many: "Mediums" }, sentence: { one: "medium", many: "mediums" } },
   lastContact: { title: "Last Contact", sentence: "last contact" },
   applied: { title: "Applied", sentence: "applied" },
+  waiting: { title: "Waiting", sentence: "waiting" },
   followUp: { title: "Follow-Up", sentence: "follow-up" },
   waitingOnMe: { title: "Waiting on Me", sentence: "waiting on me" },
   waitingOnThem: { title: "Waiting on Them", sentence: "waiting on them" },

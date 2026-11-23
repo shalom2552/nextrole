@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { StageHistoryEntry } from "./stage-history.js";
-import { type ThreadInteraction, type WaitingFacts, waitingState } from "./waiting.js";
+import { clearsFollowUp, type ThreadInteraction, type WaitingFacts, waitingState } from "./waiting.js";
 
 const now = new Date("2026-11-23T12:00:00.000Z");
 const quietDays = 7;
@@ -148,5 +148,14 @@ describe("a Contact", () => {
     expect(contact({ interactions: [replied("2026-11-21T09:00:00.000Z")] })).toBe("waitingOnMe");
     expect(contact({ interactions: [sent("2026-11-20T09:00:00.000Z")] })).toBe("waitingOnThem");
     expect(contact({ interactions: [sent("2026-11-01T09:00:00.000Z")] })).toBe("quiet");
+  });
+});
+
+describe("a log clears a Follow-Up", () => {
+  test("when it is not planned and nothing else in the thread is logged after it", () => {
+    expect(clearsFollowUp("2026-11-23T12:00:00.000Z", now, null)).toBe(true);
+    expect(clearsFollowUp("2026-11-20T09:00:00.000Z", now, "2026-11-20T09:00:00.000Z")).toBe(true);
+    expect(clearsFollowUp("2026-11-23T12:00:00.001Z", now, null)).toBe(false);
+    expect(clearsFollowUp("2026-11-18T09:00:00.000Z", now, "2026-11-20T09:00:00.000Z")).toBe(false);
   });
 });

@@ -51,7 +51,7 @@ test("only searchable fields get text", () => {
 test("the title field is marked and rich text has no column", () => {
   const fields = listFieldsOf(resolveEntityType(contactType, []));
   expect(fields.filter((field) => field.title).map((field) => field.key)).toEqual(["name"]);
-  expect(fields.filter((field) => !field.column).map((field) => field.key)).toEqual(["notes", "updatedAt"]);
+  expect(fields.filter((field) => !field.column).map((field) => field.key)).toEqual(["notes", "updatedAt", "relevance"]);
 });
 
 test("Last Contact of Contacts and Applications is a column the list sorts and filters by date", () => {
