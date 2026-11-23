@@ -17,12 +17,12 @@ Terms are the user's unless a line names code. Terms for features not built yet 
 **Stage history**: the dated Stages an Application has been in; an **entry** is one Stage and when it was entered (decisions D74). **Merge Stage Changes** is the setting that makes a quick second change correct the entry. _Avoid_: Activity, Timeline, Status history.
 **Applied**: when an Application was applied, read from its Stage history (decisions D77); empty while it sits in an open Stage. Not the Stage of that name. _Avoid_: Date Applied, Applied On.
 
-**Waiting on me / Waiting on them**: who must act next on an open or active Application, or on a Contact's personal thread; from the latest Interaction's direction, overridden by a Follow-up. _Avoid_: Ball in court.
-**Follow-up**: a date, with an optional time and note, on an Application or Contact. Before it the thread is Waiting on them, from it Waiting on me. _Avoid_: Reminder, Snooze, Task.
-**Quiet**: Waiting on them because an outgoing Interaction is older than a set number of days, with no pending Follow-up. _Avoid_: Ghosted (a `lost` Stage).
+**Waiting**: who acts next on an Application or Contact (`waiting`), from the latest Interaction's direction, the Follow-Up and an Application's latest Stage change; a Contact's reads every Interaction with it (decisions D81). States: Follow-Up Due, **Waiting on Me**, Quiet, **Waiting on Them**, and on Applications only **Not Started** (nothing logged, in an open Stage) and **Closed** (a `won` or `lost` Stage, not Archived). A Contact with no Interactions has none ("Not in Touch Yet"). _Avoid_: Ball in court.
+**Follow-Up**: a date, with an optional time and note, on an Application or Contact. Before it the record is Waiting on Them, from it **Follow-Up Due** ("Follow-Up 3d Overdue" after that day). Logging about the record clears it. _Avoid_: Follow-up, Reminder, Snooze, Task.
+**Quiet**: Waiting on Them past Quiet After days since the last outgoing touch, with no Follow-Up and no planned Interaction. _Avoid_: Ghosted (a `lost` Stage).
+**Relevance**: the default sort of Applications and Contacts: Waiting state, then latest activity; no direction. _Avoid_: Priority.
 
 **Role**: a kind of work, an option of the one Roles list: what job an Application is for, and what a Contact does at an Organization. _Avoid_: Job title, Position.
-
 **Hiring role**: a Contact's part in one Application's hiring (recruiter, interviewer, ...), set on the link between them. _Avoid_: Role.
 
 **Interaction**: one dated touch with Contacts and/or about Applications or Organizations, with a kind (message, call, meeting), a medium from an Option list and a direction. Drives Waiting, Quiet and response stats. _Avoid_: Touch, Activity, Message, Reply.
@@ -77,4 +77,4 @@ Terms are the user's unless a line names code. Terms for features not built yet 
 
 **Archived**: a record hidden by default, never deleted, restorable (decisions D52). _Avoid_: Deleted, Closed.
 
-**Notification**: an in-app inbox item saying something needs the user (Follow-up due, Quiet, reply owed), derived from the data. _Avoid_: Alert.
+**Notification**: an in-app inbox item saying something needs the user (Follow-Up Due, Quiet, reply owed), derived from the data. _Avoid_: Alert.

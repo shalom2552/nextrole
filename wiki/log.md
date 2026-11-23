@@ -73,3 +73,8 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-23] work | #96 Applied date
 - `decisions` D77: Applied joins the computed fields, read from Stage history; its picker edits the entry (user). `glossary`: Applied.
 - Index Open: applied date item closed; Applied added to the date shortcuts line. `tech-debt`: card defaults now `list.cardFields`.
+
+## [2026-11-23] work | #22 Waiting on Me, Waiting on Them, Quiet
+- `decisions` D81: a Contact's Waiting reads every Interaction with it, superseding D16's Contact part; activity, optional features, planned and clear-on-log lines. `glossary`: Waiting, Follow-Up, Quiet, Relevance.
+- `ui-catalog`: toast `offer`, `FixedValueMark`, blank cells, `useRefetchWhenDue`. `gotchas`: day-only Follow-Up zone. `tech-debt`: kanban card age paid.
+- Index Open: #22 left for the user; two items merged to stay at 10.

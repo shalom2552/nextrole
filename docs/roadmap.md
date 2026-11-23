@@ -53,7 +53,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #96 Applied date on Applications
 - [x] #21 Interactions
 - [x] #74 Message templates (not planned)
-- [ ] #22 Waiting on me, Waiting on them, Quiet
+- [x] #22 Waiting on me, Waiting on them, Quiet
 - [ ] #75 Notifications inbox and reminder settings
 - [ ] #68 Dashboard layout and Widget base
 - [ ] #23 Dashboard v1

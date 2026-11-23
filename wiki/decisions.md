@@ -60,7 +60,7 @@ Date: 2026-11-11 · Status: accepted
 - Rejected: soft delete (every query and unique index would filter it); delaying deletes in the browser (closing the tab loses or skips the change).
 
 ## D16 Waiting state is derived per subject: an Application, or a Contact's personal thread
-Date: 2026-11-11 · Status: accepted
+Date: 2026-11-11 · Status: accepted; its Contact part superseded by D81
 - A Follow-up overrides the latest Interaction. Logging an Interaction offers clear (default), keep or move for the subject's Follow-up. (user)
 - Rejected: a Thread entity grouped by hand (an extra chore); a per-Interaction "awaiting reply" flag (cannot express Waiting on me). (user)
 
@@ -185,3 +185,11 @@ Date: 2026-11-23 · Status: accepted
 - Today is the browser's local calendar day, the zone instants are already read in, so a device in another zone sees its own today; fine for one user. An open list refilters when the day changes.
 - The editor gives each box Date, Ago or From Now, with shortcuts Today, Past 7 Days, Past 30 Days and Next 7 Days that write the same shapes as the boxes. Days only: no weeks, months, "this week" or "this month". (user, 2026-11-23) On is a condition and the default for a new date filter.
 - After review: a range from N days ago to today prints "past N days" and today to N days ahead "next N days", replacing the "7 days ago to today" of the mock-up the user picked, so chips fit at 360; a second tap on a pressed shortcut clears the filter; Updated filters like every other date field, as nothing had kept it out.
+
+## D81 A Contact's Waiting state reads every Interaction with the Contact, including ones about an Application
+Date: 2026-11-23 · Status: accepted
+- Why: the design shows it that way. (user, 2026-11-23)
+- Applying and the latest Stage change count as activity, so a user who logs nothing still gets sensible states. (user, 2026-11-23) While a thread has a planned Interaction it never reads Quiet.
+- Every feature is optional and an unused one stays silent: a user who skips one still has a useful app. It widens D76. (user, 2026-11-23)
+- Logging clears the Follow-Ups of the records in its threads, and the toast offers Keep. (user, 2026-11-23)
+- Supersedes: D16, its Contact part (a Contact's personal thread only)

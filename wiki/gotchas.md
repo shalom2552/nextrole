@@ -51,6 +51,7 @@ Traps in the api, the database, shared code and tooling, and the reason behind c
 - The tolerant reader (`readListSetting`) drops one refused filter or column alone, so a filter the reader refuses silently vanishes. Editors write only what `readsAsFilter` accepts.
 - A relative filter day resolves by calendar math in UTC on today's day string, so no zone or DST change moves it, with `setUTCFullYear`: `Date.UTC` reads years 0 to 99 as 1900 to 1999 (`resolveFilterDay`, `packages/shared/src/lists/filters.ts`).
 - `new Date("YYYY-MM-DD")` is UTC midnight, the day before west of UTC, so a day string such as `useToday`'s is never read back that way; a local day comes from `dayOf`.
+- A day-only Follow-Up is the local midnight of the zone it was set in, stored as an instant, so the server's due test (`at <= now`) is right only in that zone; `timed: false` carries no zone. The seed writes UTC midnight, so west of UTC its due-today Follow-Up reads a day overdue (`placed`, `controls.tsx`; `dayStart`, `seed.ts`).
 - Nothing writes the resolved list state back to the URL or a stored view: Undo of a field delete needs the unresolved state still naming the field (decisions D35).
 - The search text cache is keyed by context and field list as well as by record: option names live outside the record, so keyed by record alone search keeps matching an option's old name (`haystacks`).
 - Rich-text search text comes from walking the stored JSON: a ProseMirror node per record is too slow per keystroke (`docText`).
