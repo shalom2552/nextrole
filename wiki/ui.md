@@ -39,7 +39,7 @@ What every screen follows where the code cannot say why. Builders run the self-c
 - Where a name does wrap: a record's name in a phone dialog title or picker row, and a label or picked value in Details, since a cut name cannot be read on touch.
 - A "+N" in a row is not a control: the row is a link, and a control inside it would be a control inside a control.
 - Options show as plain text; color only where the list's logic needs it (Stages, Tags), as a dot before the name, not a tinted pill. (user, 2026-11-17)
-- Rows reorder by drag, with no up and down buttons: Kanban and the Dashboard need drag anyway. (user)
+- Rows reorder by drag, with no up and down buttons: Kanban and the Dashboard need drag anyway. (user) Exception: a board column's menu has Move Left and Move Right, the phone and keyboard path until touch drag (#84). (user, 2026-11-22)
 
 ## Look
 
@@ -54,7 +54,7 @@ What every screen follows where the code cannot say why. Builders run the self-c
 
 - Toolbar as the design: tabs and New; search, Filter, Display and the count; chips on their own row. Folding chips into the search row was tried and rejected. (user, 2026-11-16) The count: decisions D79.
 - A board with hidden columns says "N hidden" in the count's place, so cards never disappear without notice (user, 2026-11-22); with every column hidden it says so with Show All, not "no matches".
-- On desktop the Table and Kanban switch ends the search row, after the count (user, 2026-11-22: there over the tabs row, a wrapped count is fine); on a phone it is the Display sheet's first row, in words, so saved views keep the tabs row. A fixed view (Pipeline) has no tabs row and no switch: New ends the search row, so the search box keeps its width at 768. Its search is passing, never a change, so typing never moves the board; Reset and Save end the chips row on desktop (a row of their own with no chips). On a phone, on every list, they take a row of their own only while there are changes (`ListToolbar`).
+- On desktop the Table and Kanban switch ends the search row, after the count (user, 2026-11-22: there over the tabs row, a wrapped count is fine); on a phone it is the Display sheet's first row, in words, so saved views keep the tabs row. A fixed view (Pipeline) has no tabs row and no switch: New, then the page menu (Edit Stages), end the search row, so the search box keeps its width at 768; no Add Stage on the board, since Edit Stages is one tap away (user, 2026-11-22). Its search is passing, never a change, so typing never moves the board; Reset and Save end the chips row on desktop (a row of their own with no chips). On a phone, on every list, they take a row of their own only while there are changes (`ListToolbar`).
 - The Name column stays in place when the table scrolls sideways. (user, 2026-11-16)
 - A list never filters by something its editor is not showing: a box that reads empty or wrong means no filter.
 - Any field that picks from a list can group. (user) Kanban offers only single-option and checkbox fields: a card in two columns cannot be dragged.

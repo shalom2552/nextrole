@@ -18,7 +18,7 @@ Which shared piece to reach for, so screens reuse instead of re-implement and a 
 | --- | --- |
 | A full page, its sections, its bar | `Page`, `PageSection`; a new area that scrolls gets its own attribute in `page-scroller.ts` |
 | App frame and nav | `AppShell`, `PhoneNav`, drawn from one `Nav`; `PlaceholderPage` for a page not built yet |
-| Buttons side by side, with an overflow menu | `Actions`, `ActionRow`, `MoreMenu` |
+| Buttons side by side, with an overflow menu; a menu with a choice group or a step after it closes | `Actions`, `ActionRow`, `MoreMenu` |
 | An icon-only button; a row's delete; an add beside chips; a faint state icon | `IconButton`, `RowDeleteButton`, `AddButton`, `IconMark` |
 | A value edited in place | `InlineField` |
 | A one-line text, url, email, phone or integer box | `LineInput` (why not `<input>`: tech-debt) |
@@ -44,6 +44,7 @@ Which shared piece to reach for, so screens reuse instead of re-implement and a 
 | A value that follows the clock by the minute | `useMinuteClock` |
 | Days since a date on a kanban card | `cardAge` in `entityLooks`; `calendarDaysSince`, `formatDays` in `day.ts` |
 | Records as draggable cards in columns | `Kanban`; it only draws, `EntityKanban` feeds it the columns `boardColumns` builds (hidden ones marked) and `useCardMoves` writes a move |
+| A board column's menu (rename, category, move, hide, delete, edit the list) and header drag | `MenuKanban` (`BoardColumnMenu.tsx`), between `EntityKanban` and `Kanban`; `editListAction` for an Edit List item |
 | Checkbox rows under a title in a panel (Columns, a board's columns, Card Fields), with an optional reset | `CheckSection` |
 | Choosing a list's view type (Table, Kanban) | `ViewTypeSwitch`, in `ListToolbar` |
 | An entity type's list, New and record pages | the generic pages in `entities/` and `EntityList`, never per type (decisions D32) |
@@ -56,7 +57,7 @@ Which shared piece to reach for, so screens reuse instead of re-implement and a 
 | A new filter type | a `ListFilter` variant, a `filterKinds` entry (shared) and a `filterUis` entry |
 | Saved views; a widget reading one | `useViewTabs`, `ViewMenu`, `useViews`; `useSavedViews` with `resolveListState`, no URL hook |
 | A new bulk action | a `BulkAction` in `lists/bulk/registry.ts`; `BulkBar` names none |
-| Editing an Option list or Colors; the Built-In section | `OptionListEditor`, `ListSheet`, `NewListDialog`; `FixedListsSection` |
+| Editing an Option list or Colors; deleting an option in use; the Built-In section | `OptionListEditor`, `ListSheet`, `NewListDialog`; `useOptionListDraft` with `DraftDeleteDialog`; `FixedListsSection` |
 | A record type's fields and a field's settings | `FieldRows` and the field sheets in `custom-fields/` |
 
 ## Planned

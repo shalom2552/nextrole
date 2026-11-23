@@ -46,3 +46,7 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-23] work | #93 review fixes
 - `gotchas-web`: the reveal trap has its own bullet and now says a drop holds the landing column; the vaul `animationend` test trap moved to docs/agents/development.md "Traps" to stay at cap.
 - `ui` Lists: "N hidden" and the all-hidden state split from the toolbar line; the `useRecordIdentity` line dropped, since development.md and biome already hold it.
+
+## [2026-11-23] work | ticket #94: board menus and Stage order from the board
+- `ui`: Move Left and Move Right as the approved exception to drag-only reorder; the page menu ends a fixed view's search row, no Add Stage on the board. (user)
+- `ui-catalog`: `MenuKanban` row, `MoreMenu` and `DraftDeleteDialog` named. `gotchas-web`: focus from a menu item goes in `afterClose`; a late hook refetches unless `refetchOnMount` is off, both merged into existing bullets to stay at cap.

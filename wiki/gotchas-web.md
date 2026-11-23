@@ -7,7 +7,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and the reason 
 ## Radix, cmdk, drag, sheets, editor
 
 - A dialog opened from state, with no `Trigger`, sends focus to `body` on close. Use `useReturnFocus`, which reads the opener from the press itself: what had focus is no guide (Safari focuses no button on click, Radix none on a pointer-opened menu).
-- A menu's return of focus closes anything opened before it. Open the next thing from the menu's `onCloseAutoFocus`, after `preventDefault` (`OptionListRows.tsx`).
+- A menu's return of focus closes anything opened before it, and focus moved from an item's `onSelect` loses to the open menu's focus trap. Place focus from the menu's `onCloseAutoFocus`, after `preventDefault`: `MoreMenu` `afterClose` (column menus, `BoardColumnMenu.tsx`), or by hand (`OptionListRows.tsx`).
 - A closing menu or dialog hands focus to its trigger even when the trigger is gone. The bulk bar waits a tick before focusing Select All as it unmounts; its test covers only Clear (`BulkBar.tsx`).
 - Build pickers on `PickerSurface`: it fixes Tab leaving a portaled popover for the page's last link, the hidden radio input that takes first focus, and a cmdk list with no search that hears no arrows. It also keeps a popover below its trigger while there is room: Radix flips it above and covers what it picks for; no test pins that.
 - A tip on a pushed view's Back takes the Escape that should go back a view, so that tip opens on hover only (`ResponsiveDialog.tsx`).
@@ -43,7 +43,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and the reason 
 
 - `mutate(variables, { onError })` callbacks run only while the caller is mounted, so a write from a dialog that then closes fails silently. Put the reaction on the hook (`errorToast` on `useUndoableMutation`) or await `mutateAsync`.
 - `invalidateQueries` swallows a refetch's failure, so a write resolves while the cache holds old data. Put the write's answer in the cache first (`cache` on `useUndoableMutation`).
-- Under `networkMode: "always"`, `refetchOnReconnect` defaults to false and `onlineManager` starts online, so an app opened offline never refetched. Both are set in `createQueryClient`.
+- Under `networkMode: "always"`, `refetchOnReconnect` defaults to false and `onlineManager` starts online, so an app opened offline never refetched. Both are set in `createQueryClient`. Queries are stale at once, so a hook that mounts after the page's first read fetches again: the board's column menus read their list with `refetchOnMount` off, or the Pipeline made two more requests (`OptionKanban`).
 - `isFetchedAfterMount` and `dataUpdatedAt` count a `setQueryData` as an update: to know the server was read, use `useReadSinceMount`.
 - `useQueries` returns a new array every render, so `useMemo` cannot key on it (`use-list-data.ts`).
 - Search pages by offset, so a record added or deleted between two loads repeats a hit. `useRecordSearch` keeps one hit per id; no test covers it.
