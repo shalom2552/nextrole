@@ -92,6 +92,8 @@ export function PickerList({ label, touch, children }: PickerListProps) {
 
 export const sheetLists = "**:data-[slot=command-list]:max-h-none";
 
+export const bleed = "[--bleed:var(--picker-x,var(--spacing-menu-pad))] -mx-(--bleed) px-(--bleed)";
+
 export const sheetRules = "**:data-[slot=menu-rule]:-mx-display-x";
 
 const note = "px-picker-item-x py-picker-x text-left text-menu-note text-faint";

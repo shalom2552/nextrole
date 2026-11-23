@@ -1,9 +1,10 @@
 import { columnFields, isDefaultColumns, type ListField, type ListState, toggleColumn, visibleFields, copy } from "@nextrole/shared";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type LucideIcon, RotateCcwIcon } from "lucide-react";
+import { useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
-import { pickerRow } from "../components/picker/PickerMenu";
+import { bleed, pickerRow } from "../components/picker/PickerMenu";
 import { ColorDot } from "../option-lists/OptionBadge";
 import type { ListControls } from "./list-controls";
 
@@ -25,14 +26,13 @@ interface CheckSectionProps {
   title: string;
   rows: readonly CheckRow[];
   onToggle: (key: string) => void;
-  action?: { label: string; text?: string; onSelect: () => void } | undefined;
-  lead?: ReactNode;
+  action?: { label: string; text?: string; icon: LucideIcon; onSelect: () => void } | undefined;
   touch: boolean;
   scrolls?: boolean;
   sticky?: boolean;
 }
 
-export function CheckSection({ title, rows, onToggle, action, lead, touch, scrolls = false, sticky = false }: CheckSectionProps) {
+export function CheckSection({ title, rows, onToggle, action, touch, scrolls = false, sticky = false }: CheckSectionProps) {
   const root = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const group = useRef<HTMLDivElement>(null);
@@ -88,26 +88,26 @@ export function CheckSection({ title, rows, onToggle, action, lead, touch, scrol
       <div
         ref={head}
         data-slot="check-section-head"
-        className={cn("flex shrink-0 flex-col", sticky && "sticky top-0 z-10 bg-popover data-stuck:shadow-[0_var(--spacing-hairline)_0_var(--border)]")}
+        className={cn("flex shrink-0 flex-col", sticky && cn(bleed, "sticky top-0 z-10 bg-popover data-stuck:shadow-[0_var(--spacing-hairline)_0_var(--border)]"))}
       >
-        <div className="flex min-h-control-sm items-center justify-between gap-picker-x px-picker-item-x">
-          <span id={heading} className="min-w-0 truncate text-field-label text-faint">
-            {title}
-          </span>
-          {action && (
-            <Button
-              variant="ghost"
-              size="sm"
-              data-edge="end"
-              aria-label={action.text === undefined ? undefined : action.label}
-              className="text-field-label text-muted-foreground"
-              onClick={act}
-            >
-              {action.text ?? action.label}
-            </Button>
-          )}
+        <div className={cn("flex items-center justify-between gap-picker-x px-picker-item-x", touch ? "min-h-button-hit" : "min-h-control-sm")}>
+        <span id={heading} className="min-w-0 truncate text-field-label text-faint">
+          {title}
+        </span>
+        {action && (
+          <Button
+            variant="ghost"
+            size="sm"
+            data-edge="end"
+            aria-label={action.text === undefined ? undefined : action.label}
+            className="text-primary-ink! max-md:text-field-label"
+            onClick={act}
+          >
+            <action.icon data-icon="inline-start" />
+            {action.text ?? action.label}
+          </Button>
+        )}
         </div>
-        {lead}
       </div>
       {scrolls ? (
         <div data-scroll className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto">
@@ -130,7 +130,7 @@ export function ColumnsSection({ fields, state: { columns }, onChange, touch }: 
       title={copy.lists.columns.title}
       rows={rows}
       onToggle={(key) => onChange((state) => ({ columns: toggleColumn(state.columns, fields, key) }))}
-      action={isDefaultColumns(columns, fields) ? undefined : { label: copy.lists.columns.reset, text: copy.common.reset, onSelect: () => onChange({ columns: null }) }}
+      action={isDefaultColumns(columns, fields) ? undefined : { label: copy.lists.columns.reset, text: copy.common.reset, icon: RotateCcwIcon, onSelect: () => onChange({ columns: null }) }}
       touch={touch}
       scrolls
     />

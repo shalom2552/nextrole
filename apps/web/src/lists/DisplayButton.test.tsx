@@ -229,11 +229,12 @@ test("with Hide Empty on, an empty column's row is still checked and says Empty,
   await waitFor(() => expect(state()).toMatchObject({ hiddenColumns: [], hideEmpty: false }));
 });
 
-test("the Hide Empty switch turns hiding empty columns on and off, and the Display button says so", async () => {
+test("the Hide Empty switch sits with Sort and Group, above the board's columns, turns hiding empty columns on and off, and the Display button says so", async () => {
   const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind" }, board: kinds });
   fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
   const panel = await screen.findByRole("dialog", { name: displayTitle });
   const toggle = within(panel).getByRole("switch", { name: copy.lists.board.hideEmpty });
+  expect(panelControls(panel).slice(0, 4)).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.groupedBy(label.kind), copy.lists.board.hideEmpty]);
 
   fireEvent.click(toggle);
   expect(state().hideEmpty).toBe(true);
@@ -253,7 +254,7 @@ test("on a fixed board the panel has Sort and the board's columns, with no Group
 
 const before = (first: Element, second: Element) => (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
-test("on a phone a board's Display sheet keeps the view switch and Sort in place; each section's heading, with Show All and Hide Empty under Stages, stays put over its list", async () => {
+test("on a phone a board's Display sheet keeps the view switch, Sort and Hide Empty in place; each section's heading, with its Show All, stays put over its list", async () => {
   renderDisplay({ width: 400, switchable: true, initial: { viewType: "kanban", group: "kind", hiddenColumns: ["k1"] }, board: kinds });
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
 
@@ -265,13 +266,16 @@ test("on a phone a board's Display sheet keeps the view switch and Sort in place
   const columns = within(sheet).getByRole("group", { name: kindsTitle });
   const cards = within(sheet).getByRole("group", { name: copy.lists.board.cardFields });
   expect([scroller.contains(columns), scroller.contains(cards)]).toEqual([true, true]);
-  expect(scroller.contains(within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }))).toBe(false);
-  expect(scroller.contains(within(sheet).getByRole("radiogroup", { name: copy.lists.viewType.label }))).toBe(false);
+  const fixed = [
+    within(sheet).getByRole("radiogroup", { name: copy.lists.viewType.label }),
+    within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }),
+    within(sheet).getByRole("switch", { name: copy.lists.board.hideEmpty }),
+  ];
+  expect(fixed.map((control) => scroller.contains(control))).toEqual([false, false, false]);
 
   const head = within(sheet).getByText(kindsTitle).closest("[data-slot=check-section-head]") as HTMLElement;
   const showAll = within(sheet).getByRole("button", { name: copy.lists.board.showAll });
-  const hideEmpty = within(sheet).getByRole("switch", { name: copy.lists.board.hideEmpty });
-  expect([head.contains(showAll), head.contains(hideEmpty), head.contains(columns)]).toEqual([true, true, false]);
+  expect([head.contains(showAll), head.contains(columns)]).toEqual([true, false]);
   expect(before(head, columns)).toBe(true);
 });
 

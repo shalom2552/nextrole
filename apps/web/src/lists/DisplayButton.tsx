@@ -1,11 +1,11 @@
 import { copy, groupKeyOf, isDefaultCardFields, type ListState, shownCardFields, toggleCardField } from "@nextrole/shared";
-import { SlidersHorizontalIcon } from "lucide-react";
+import { EyeIcon, RotateCcwIcon, SlidersHorizontalIcon } from "lucide-react";
 import { type ComponentType, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
-import { MenuRule, pickerRow } from "../components/picker/PickerMenu";
+import { bleed, MenuRule } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { type BoardDisplay, showAllColumns, toggleHidden } from "./board-columns";
@@ -78,6 +78,8 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
   const sort = sortLabel(state, fields);
   const group = groupLabel(state, fields);
   const label = "text-field-label text-faint";
+  const onBoard = state.viewType === "kanban" ? board : undefined;
+  const emptyId = useId();
 
   return (
     <SubViews<DisplayPicker>
@@ -111,6 +113,12 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
                     className="col-span-2"
                   />
                 </>
+              )}
+              {onBoard && (
+                <label htmlFor={emptyId} data-setting-control className="col-span-3 flex min-h-control cursor-pointer items-center justify-between gap-picker-x">
+                  <span className={cn(label, "min-w-0 truncate")}>{copy.lists.board.hideEmpty}</span>
+                  <Switch id={emptyId} checked={state.hideEmpty} onCheckedChange={(hideEmpty) => controls.onChange({ hideEmpty })} />
+                </label>
               )}
             </div>
             {state.viewType !== "kanban" ? (
@@ -157,21 +165,14 @@ function BoardSection({ state, onChange, board, touch }: Pick<ListControls, "sta
     const key = groupKeyOf(column.key);
     return { key, label: column.label, color: column.color, checked: !hidden.has(key), note: column.hidden === "empty" ? copy.lists.board.emptyNote : undefined };
   });
-  const emptyId = useId();
   const shown = new Set(shownCardFields(state.cardFields, board.cards));
   return (
-    <div data-scroll onScroll={(event) => hideStackedRule(event.currentTarget)} className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto">
+    <div data-scroll onScroll={(event) => hideStackedRule(event.currentTarget)} className={cn(bleed, "flex min-h-columns min-w-0 flex-col overflow-x-hidden overflow-y-auto")}>
       <CheckSection
         title={board.title}
         rows={rows}
         onToggle={(key) => onChange((current) => ({ hiddenColumns: toggleHidden(current.hiddenColumns, board, key) }))}
-        action={board.hidden > 0 ? { label: copy.lists.board.showAll, onSelect: () => onChange(showAllColumns) } : undefined}
-        lead={
-          <label htmlFor={emptyId} className={cn(pickerRow(touch), "shrink-0 cursor-pointer justify-between")}>
-            <span className="min-w-0 truncate">{copy.lists.board.hideEmpty}</span>
-            <Switch id={emptyId} checked={state.hideEmpty} onCheckedChange={(hideEmpty) => onChange({ hideEmpty })} />
-          </label>
-        }
+        action={board.hidden > 0 ? { label: copy.lists.board.showAll, icon: EyeIcon, onSelect: () => onChange(showAllColumns) } : undefined}
         touch={touch}
         sticky
       />
@@ -183,7 +184,7 @@ function BoardSection({ state, onChange, board, touch }: Pick<ListControls, "sta
         action={
           isDefaultCardFields(state.cardFields, board.cards)
             ? undefined
-            : { label: copy.lists.board.cardFieldsReset, text: copy.common.reset, onSelect: () => onChange({ cardFields: null }) }
+            : { label: copy.lists.board.cardFieldsReset, text: copy.common.reset, icon: RotateCcwIcon, onSelect: () => onChange({ cardFields: null }) }
         }
         touch={touch}
         sticky

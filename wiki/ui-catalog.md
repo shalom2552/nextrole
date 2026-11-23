@@ -45,7 +45,7 @@ Which shared piece to reach for, so screens reuse instead of re-implement and a 
 | Days since a date on a kanban card | `cardAge` in `entityLooks`; `calendarDaysSince`, `formatDays` in `day.ts` |
 | Records as draggable cards in columns | `Kanban`; it only draws, `EntityKanban` feeds it the columns `boardColumns` builds (hidden ones marked) and `useCardMoves` writes a move |
 | A board column's menu (rename, category, move, hide, delete, edit the list) and header drag | `MenuKanban` (`BoardColumnMenu.tsx`), between `EntityKanban` and `Kanban`; `editListAction` for an Edit List item |
-| Checkbox rows under a title in a panel (Columns, a board's columns, Card Fields), with an action on the title and fixed rows under it | `CheckSection` |
+| Checkbox rows under a title in a panel (Columns, a board's columns, Card Fields), with its bulk action (Show All, Reset) at the title's end in the accent; a scroller or sticky head that reaches a panel's edges | `CheckSection`; `bleed` (`PickerMenu.tsx`) |
 | Choosing a list's view type (Table, Kanban) | `ViewTypeSwitch`, in `ListToolbar` |
 | An entity type's list, New and record pages | the generic pages in `entities/` and `EntityList`, never per type (decisions D32) |
 | Deleting a record, alone or in bulk | `useDeleteConfirm`, `lossText` |
