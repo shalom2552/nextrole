@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import type { Ref } from "react";
 import { Button } from "@/components/ui/button";
-import { type Action, ActionRow, Actions } from "../components/Actions";
+import { type Action, ActionRow, Actions, type MenuEntry, MoreMenu } from "../components/Actions";
 import { useBelow } from "../hooks/use-below";
 import type { BoardDisplay } from "./board-columns";
 import { DisplayButton } from "./DisplayButton";
@@ -24,9 +24,10 @@ export interface ListToolbarProps extends ListControls {
   fixed?: boolean;
   hidden?: number;
   board?: BoardDisplay | undefined;
+  menu?: readonly MenuEntry[] | undefined;
 }
 
-export function ListToolbar({ matched, labels, loading, searchRef, views, create, fixed = false, hidden = 0, board, ...controls }: ListToolbarProps) {
+export function ListToolbar({ matched, labels, loading, searchRef, views, create, fixed = false, hidden = 0, board, menu, ...controls }: ListToolbarProps) {
   const phone = useBelow("md");
   const { state, onChange } = controls;
   const search = <SearchField ref={searchRef} value={state.search} onChange={(search) => onChange({ search })} />;
@@ -53,6 +54,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
     </span>
   );
   const newButton = create && <Actions actions={[{ ...create, icon: PlusIcon, primary: true }]} />;
+  const pageMenu = menu && menu.length > 0 && <MoreMenu actions={menu} />;
 
   if (phone) {
     return (
@@ -69,6 +71,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
               </Link>
             </Button>
           )}
+          {pageMenu}
         </ActionRow>
         {chips}
         {(views?.actions || hiddenText) && (
@@ -88,7 +91,10 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
         <ActionRow>
           {views?.tabs}
           {views?.actions}
-          <div className="ml-auto shrink-0">{newButton}</div>
+          <div className="ml-auto flex shrink-0 items-center gap-buttons">
+            {newButton}
+            {pageMenu}
+          </div>
         </ActionRow>
       )}
       <ActionRow>
@@ -101,6 +107,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
           <div className="ml-auto flex shrink-0 items-center gap-buttons">
             {hiddenText}
             {newButton}
+            {pageMenu}
           </div>
         )}
       </ActionRow>

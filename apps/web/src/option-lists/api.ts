@@ -18,12 +18,12 @@ import {
   userListDefinition,
   type Written,
 } from "@nextrole/shared";
-import { type QueryClient, useQueries, useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { byTitle, dropRow, putRow } from "../api/cache";
+import { byTitle, dropRow, putRow, swapOptionValues } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { loadFailure } from "../api/query-client";
-import { userListsKey } from "../api/keys";
+import { entitiesKey, userListsKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
 
 const optionListsKey = ["option-lists"];
@@ -46,10 +46,11 @@ export function optionListKey(definition: OptionListDefinition) {
   return [...optionListsKey, definition.slug];
 }
 
-export function useOptionList(definition: OptionListDefinition) {
+export function useOptionList(definition: OptionListDefinition, refetchOnMount = true) {
   return useQuery({
     queryKey: optionListKey(definition),
     queryFn: () => apiRequest<Option[]>(listPath(definition)),
+    refetchOnMount,
   });
 }
 
@@ -62,8 +63,8 @@ export function useOptionLists(definitions: readonly OptionListDefinition[]) {
   });
 }
 
-export function usePalette() {
-  return useOptionList(paletteList);
+export function usePalette(refetchOnMount = true) {
+  return useOptionList(paletteList, refetchOnMount);
 }
 
 export function useAddOption(definition: OptionListDefinition) {
@@ -74,13 +75,29 @@ export function useAddOption(definition: OptionListDefinition) {
   });
 }
 
+const sameOption = (a: Option, b: OptionListSave["options"][number]) =>
+  a.name === b.name && a.color === b.color && JSON.stringify(a.extras) === JSON.stringify(b.extras);
+
+function onlyReorders(before: readonly Option[] | undefined, save: OptionListSave): boolean {
+  if (!before || save.deleted.length > 0 || (save.cleared?.length ?? 0) > 0 || before.length !== save.options.length) return false;
+  const byId = new Map(before.map((option) => [option.id, option]));
+  return save.options.every((option) => {
+    const was = option.id === undefined ? undefined : byId.get(option.id);
+    return was !== undefined && sameOption(was, option);
+  });
+}
+
 export function useSaveOptionList(definition: OptionListDefinition) {
+  const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: (save: OptionListSave) => apiRequest<Written<Option[]>>(listPath(definition), { method: "PUT", body: save }),
     undoable: (save) => save.deleted.length > 0,
     toastLabel: (save) => (save.deleted.length > 0 ? undefined : null),
-    cache: (queryClient, options) => queryClient.setQueryData(optionListKey(definition), options),
-    refetch: "all",
+    cache: (client, options, save) => {
+      client.setQueryData(optionListKey(definition), options);
+      swapOptionValues(client, entitiesKey, save.replacements, save.cleared ?? []);
+    },
+    refetch: (save) => (onlyReorders(queryClient.getQueryData<Option[]>(optionListKey(definition)), save) ? [optionListKey(definition)] : "all"),
   });
 }
 

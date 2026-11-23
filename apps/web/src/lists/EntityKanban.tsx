@@ -1,11 +1,21 @@
-import { copy, type EntityRecord, type EntitySlug, entityTitle, isEmptyValue, type ListField, type ResolvedEntityType } from "@nextrole/shared";
+import {
+  copy,
+  type EntityRecord,
+  type EntitySlug,
+  entityTitle,
+  isEmptyValue,
+  type ListField,
+  type OptionListDefinition,
+  type ResolvedEntityType,
+} from "@nextrole/shared";
 import { Fragment, type ReactNode, useCallback, useMemo } from "react";
 import type { LoadingQuery } from "../api/query-client";
-import { Kanban, type KanbanColumn } from "../components/Kanban";
+import type { KanbanColumn } from "../components/Kanban";
 import { calendarDaysSince, formatDays } from "../entities/fields/day";
 import { listedFields } from "../entities/fields/list-parts";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { entityLooks } from "../entities/look";
+import { MenuKanban } from "./BoardColumnMenu";
 import type { CardMoves } from "./use-card-moves";
 
 export interface EntityKanbanProps {
@@ -20,13 +30,15 @@ export interface EntityKanbanProps {
   allHidden: ReactNode;
   cards: readonly string[];
   own: readonly string[];
+  list: OptionListDefinition | undefined;
+  onHide: (key: string) => void;
 }
 
 const rowId = (record: EntityRecord) => record.id;
 
 const fieldsOf = (type: ResolvedEntityType, keys: readonly string[]) => listedFields(keys.flatMap((key) => type.fields.find((field) => field.key === key) ?? []));
 
-export function EntityKanban({ type, field, columns, rowLink, name, move, errorTitle, empty, allHidden, cards, own }: EntityKanbanProps) {
+export function EntityKanban({ type, field, columns, rowLink, name, move, errorTitle, empty, allHidden, cards, own, list, onHide }: EntityKanbanProps) {
   const ownKeys = own.filter((key) => cards.includes(key)).join("\n");
   const extraKeys = cards.filter((key) => !own.includes(key)).join("\n");
   const lines = useMemo(() => (type && ownKeys ? fieldsOf(type, ownKeys.split("\n")) : []), [type, ownKeys]);
@@ -73,7 +85,9 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
   );
 
   return (
-    <Kanban
+    <MenuKanban
+      list={list}
+      onHide={onHide}
       columns={columns}
       rowId={rowId}
       rowLink={rowLink}

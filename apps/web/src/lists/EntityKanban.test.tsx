@@ -16,7 +16,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { toast } from "sonner";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createQueryClient } from "../api/query-client";
-import { dragByKeys, stubColumnHeight } from "../components/kanban-fixtures";
+import { dragByKeys, placeBoard, stubColumnHeight } from "../components/kanban-fixtures";
 import { fakeCustomFieldsApi, testCustomField } from "../custom-fields/fake-api";
 import { fakeEntitiesApi, testRecord } from "../entities/fake-api";
 import { entityPageRoutes, webEntityParts } from "../entities/parts";
@@ -50,6 +50,7 @@ if (!pipeline) throw new Error("No Pipeline view.");
 const pipelineView = testView(9, { name: pipeline.name, entityType: "applications", key: pipeline.key, state: pipeline.state });
 
 let api: ReturnType<typeof fakeEntitiesApi>;
+let optionApi: ReturnType<typeof fakeOptionListsApi>;
 let restoreHeight: () => void = () => {};
 
 function setup(
@@ -57,8 +58,10 @@ function setup(
   definitions: Parameters<typeof fakeCustomFieldsApi>[0] = [],
   views: SavedView[] = [pipelineView],
   more: Record<string, Option[]> = {},
+  usages: Record<string, number> = {},
 ) {
-  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), roles: structuredClone(roles), ...more });
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), roles: structuredClone(roles), ...more }, usages);
+  optionApi = lists;
   api = fakeEntitiesApi({
     records: { organizations: structuredClone([acme, bootcamp]), applications: structuredClone(applications) },
     fallback: fakeViewsApi(structuredClone(views), lists.fetch).fetch,
@@ -383,4 +386,190 @@ test("a Pipeline card shows its Source and Referred By joined on one line by def
   const panel = await screen.findByRole("dialog", { name: copy.lists.display.title });
   fireEvent.click(within(within(panel).getByRole("group", { name: copy.lists.board.cardFields })).getByRole("checkbox", { name: copy.starter.fields.source }));
   await waitFor(() => expect(lines()).toEqual(["Bootcamp", ""]));
+});
+
+test("a list page's board has no page menu", async () => {
+  await openBoard();
+
+  expect(screen.queryByRole("button", { name: copy.common.moreActions })).toBeNull();
+});
+
+const columnMenuButton = (name: string) => screen.getByRole("button", { name: copy.lists.board.columnActions(name) });
+
+async function openColumnMenu(name: string) {
+  fireEvent.pointerDown(columnMenuButton(name), { button: 0, ctrlKey: false });
+  return screen.findByRole("menu");
+}
+
+async function chooseInColumn(name: string, item: string) {
+  fireEvent.click(within(await openColumnMenu(name)).getByRole("menuitem", { name: item }));
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+}
+
+const savedOrder = () => optionApi.saves.at(-1)?.body.options.map((option) => option.name);
+
+test("a Stage column's menu has Rename, Category, the moves, Hide, Edit Stages and Delete; the first column cannot move left", async () => {
+  await openBoard();
+
+  const menu = await openColumnMenu("Applied");
+  expect(within(menu).getAllByRole("menuitem").map((item) => [item.textContent, item.getAttribute("aria-disabled") === "true"])).toEqual([
+    [copy.lists.board.rename, false],
+    [copy.lists.board.moveLeft, true],
+    [copy.lists.board.moveRight, false],
+    [copy.lists.board.hide, false],
+    [copy.lists.board.editList(copy.optionLists.stages.title), false],
+    [copy.common.delete, false],
+  ]);
+  const category = within(menu).getByRole("group", { name: copy.optionLists.stages.categoryLabel });
+  expect(within(category).getByRole("menuitemradio", { checked: true }).textContent).toBe(copy.optionLists.fixed.stageCategories.open);
+  expect(within(menu).getByRole("menuitem", { name: copy.lists.board.editList(copy.optionLists.stages.title) }).getAttribute("href")).toBe("/fields/stages");
+});
+
+test("Move Right shows the new order at once, saves the Stages in that order as one write, and keeps focus on the column's menu", async () => {
+  await openBoard();
+
+  await chooseInColumn("Applied", copy.lists.board.moveRight);
+
+  expect(columnNames()).toEqual(["Wishlist", "Applied", "Saved", "Accepted", "Rejected"]);
+  await waitFor(() => expect(optionApi.saves).toHaveLength(1));
+  expect(savedOrder()).toEqual(["Wishlist", "Applied", "Saved", "Accepted", "Rejected"]);
+  await waitFor(() => expect(document.activeElement).toBe(columnMenuButton("Applied")));
+});
+
+test("with a hidden Stage between, Move Left passes the column shown next to it", async () => {
+  await openBoard(`&hide=${json([wishlist.id])}`);
+  expect(columnNames()).toEqual(["Applied", "Saved", "Accepted", "Rejected"]);
+
+  await chooseInColumn("Saved", copy.lists.board.moveLeft);
+
+  expect(columnNames()).toEqual(["Saved", "Applied", "Accepted", "Rejected"]);
+  await waitFor(() => expect(savedOrder()).toEqual(["Saved", "Applied", "Wishlist", "Accepted", "Rejected"]));
+});
+
+test("Hide takes the column off the board and the toolbar counts it", async () => {
+  await openBoard();
+
+  await chooseInColumn("Saved", copy.lists.board.hide);
+
+  await waitFor(() => expect(columnNames()).toEqual(["Applied", "Wishlist", "Accepted", "Rejected"]));
+  expect(document.querySelector("[data-slot=hidden-count]")?.textContent).toBe(copy.lists.board.hidden(1));
+});
+
+test("Delete of an unused Stage goes at once with Undo on its toast; of one in use it asks for a replacement first", async () => {
+  setup(undefined, undefined, undefined, undefined, { [applied.id]: 1 });
+  await openBoard();
+
+  await chooseInColumn("Saved", copy.common.delete);
+  await waitFor(() => expect(columnNames()).toEqual(["Applied", "Wishlist", "Accepted", "Rejected"]));
+  expect(await screen.findByRole("button", { name: copy.app.undo.button })).toBeDefined();
+  await waitFor(() => expect(optionApi.saves.at(-1)?.body.deleted).toEqual([saved.id]));
+
+  await chooseInColumn("Applied", copy.common.delete);
+  const dialog = await screen.findByRole("alertdialog");
+  expect(within(dialog).getByRole("combobox", { name: copy.optionLists.deleteOption.replacementLabel })).toBeDefined();
+  expect(board().querySelector(`[data-column-menu="${applied.id}"]`)).not.toBeNull();
+});
+
+test("a checkbox column and the column for no value have Hide alone", async () => {
+  const remote = testCustomField(70, { entityType: "applications", label: "Remote", kind: "checkbox" });
+  setup([backend, data], [remote]);
+  await openBoard(`&group=${remote.id}`);
+
+  const menu = await openColumnMenu(copy.lists.filter.checked);
+  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([copy.lists.board.hide]);
+});
+
+const renameBox = () => screen.getByRole("textbox", { name: copy.optionLists.name });
+
+test("Rename edits the column's name in place: Enter saves it in one write with no toast, and focus goes back to the column's menu", async () => {
+  await openBoard();
+
+  await chooseInColumn("Saved", copy.lists.board.rename);
+  const box = renameBox();
+  expect(document.activeElement).toBe(box);
+  fireEvent.change(box, { target: { value: "Shortlist" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+
+  await waitFor(() => expect(columnNames()).toContain("Shortlist"));
+  expect(optionApi.saves.map((save) => save.body.options.find((option) => option.id === saved.id)?.name)).toEqual(["Shortlist"]);
+  await waitFor(() => expect(document.activeElement).toBe(columnMenuButton("Shortlist")));
+  expect(screen.queryByRole("button", { name: copy.app.undo.button })).toBeNull();
+});
+
+test("a name another Stage has shows its error at the field and keeps the text; Escape puts the name back", async () => {
+  await openBoard();
+
+  await chooseInColumn("Saved", copy.lists.board.rename);
+  fireEvent.change(renameBox(), { target: { value: "applied" } });
+  fireEvent.keyDown(renameBox(), { key: "Enter" });
+
+  expect(await screen.findByText(copy.optionLists.errors.duplicateName(copy.terms.stage, "applied"))).toBeDefined();
+  expect((renameBox() as HTMLTextAreaElement).value).toBe("applied");
+  fireEvent.keyDown(renameBox(), { key: "Escape" });
+
+  await waitFor(() => expect(screen.queryByRole("textbox", { name: copy.optionLists.name })).toBeNull());
+  expect(columnNames()).toContain("Saved");
+  expect(optionApi.saves).toEqual([]);
+  await waitFor(() => expect(document.activeElement).toBe(columnMenuButton("Saved")));
+});
+
+test("Category changes the Stage's category; one that would leave no open Stage is refused with a toast", async () => {
+  const lost = { category: "lost" };
+  setup(undefined, undefined, undefined, { stages: stages.map((one) => (one.id === applied.id || one.id === saved.id ? one : { ...one, extras: lost })) });
+  const error = vi.spyOn(toast, "error");
+  await openBoard();
+
+  fireEvent.click(within(await openColumnMenu("Saved")).getByRole("menuitemradio", { name: copy.optionLists.fixed.stageCategories.won }));
+  await waitFor(() => expect(optionApi.saves.at(-1)?.body.options.find((option) => option.id === saved.id)?.extras).toEqual({ category: "won" }));
+
+  fireEvent.click(within(await openColumnMenu("Applied")).getByRole("menuitemradio", { name: copy.optionLists.fixed.stageCategories.lost }));
+  await waitFor(() => expect(error).toHaveBeenCalledWith(copy.optionLists.stages.rule));
+  expect(optionApi.saves).toHaveLength(1);
+});
+
+test("after Hide, focus goes to the menu of the column that took its place", async () => {
+  await openBoard();
+
+  await chooseInColumn("Saved", copy.lists.board.hide);
+
+  await waitFor(() => expect(document.activeElement).toBe(columnMenuButton("Accepted")));
+});
+
+test("a Stage column's head dragged onto another column saves the Stages in the board's new order", async () => {
+  await openBoard();
+  placeBoard();
+  const head = board().querySelector<HTMLElement>(`[data-column-id="column:${applied.id}"] [data-slot=kanban-head]`) as HTMLElement;
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+  fireEvent.mouseDown(head, { button: 0, clientX: 100, clientY: 20 });
+  fireEvent.mouseMove(document, { clientX: 110, clientY: 20 });
+  await settle();
+  fireEvent.mouseMove(document, { clientX: 750, clientY: 200 });
+  await settle();
+  fireEvent.mouseUp(document, { clientX: 750, clientY: 200 });
+  await settle();
+
+  expect(columnNames()).toEqual(["Wishlist", "Saved", "Applied", "Accepted", "Rejected"]);
+  await waitFor(() => expect(savedOrder()).toEqual(["Wishlist", "Saved", "Applied", "Accepted", "Rejected"]));
+});
+
+test("a Stage deleted with a replacement moves its cards into the replacement's column at once, before the records are read again", async () => {
+  setup(undefined, undefined, undefined, undefined, { [applied.id]: 1 });
+  const served = globalThis.fetch;
+  let deleted = false;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PUT") deleted = true;
+    if (deleted && url.startsWith("/api/entities/applications") && (init?.method ?? "GET") === "GET") return Response.json({ message: "The server is busy." }, { status: 503 });
+    return served(url, init);
+  });
+  await openBoard();
+
+  await chooseInColumn("Applied", copy.common.delete);
+  const dialog = await screen.findByRole("alertdialog");
+  fireEvent.click(within(dialog).getByRole("combobox", { name: copy.optionLists.deleteOption.replacementLabel }));
+  fireEvent.click(await screen.findByRole("option", { name: "Saved" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.common.delete }));
+
+  await waitFor(() => expect(cardsIn("Saved")).toEqual(["AcmeBackend Engineer"]));
+  expect(columnNames()).toEqual(["Wishlist", "Saved", "Accepted", "Rejected"]);
 });

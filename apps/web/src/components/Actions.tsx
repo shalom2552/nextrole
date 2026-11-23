@@ -1,9 +1,18 @@
 import { copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
-import { type ComponentProps, type ReactNode, useState } from "react";
+import { type ComponentProps, Fragment, type ReactNode, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
@@ -16,9 +25,23 @@ interface ActionBase {
   primary?: boolean;
   inMenu?: boolean;
   disabled?: boolean;
+  separated?: boolean;
+  afterClose?: () => void;
 }
 
 export type Action = ActionBase & ({ onClick: () => void; to?: never } | { to: string; onClick?: never });
+
+export interface MenuChoice {
+  label: string;
+  choices: readonly { value: string; label: string }[];
+  value: string;
+  onChoose: (value: string) => void;
+  separated?: boolean;
+}
+
+export type MenuEntry = Action | MenuChoice;
+
+const isChoice = (entry: MenuEntry): entry is MenuChoice => "choices" in entry;
 
 const visibleLimit = { narrow: 2, wide: 3 };
 
@@ -43,16 +66,31 @@ export function Actions({ actions, className }: { actions: readonly Action[]; cl
   );
 }
 
-export function MoreMenu({ actions }: { actions: readonly Action[] }) {
+interface MoreMenuProps {
+  actions: readonly MenuEntry[];
+  label?: string;
+  look?: "outline" | "ghost";
+  trigger?: Record<`data-${string}`, string>;
+}
+
+export function MoreMenu({ actions, label = copy.common.moreActions, look = "outline", trigger }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
+  const after = useRef<(() => void) | null>(null);
   useBackCloses(open ? 1 : 0, () => setOpen(false));
+  const ghost = look === "ghost";
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label={copy.common.moreActions}>
+              <Button
+                variant={look}
+                size={ghost ? "icon-sm" : "icon"}
+                aria-label={label}
+                className={cn(ghost && "shrink-0 text-muted-foreground")}
+                {...trigger}
+              >
                 <EllipsisIcon />
               </Button>
             </DropdownMenuTrigger>
@@ -60,12 +98,49 @@ export function MoreMenu({ actions }: { actions: readonly Action[] }) {
           <TooltipContent>{copy.common.moreActions}</TooltipContent>
         </Tooltip>
       </TooltipProvider>
-      <DropdownMenuContent align="end">
-        {actions.map((action) => (
-          <MenuItem key={action.label} action={action} />
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(event) => {
+          const run = after.current;
+          if (!run) return;
+          after.current = null;
+          event.preventDefault();
+          run();
+        }}
+      >
+        {actions.map((entry, index) => (
+          <Fragment key={entry.label}>
+            {entry.separated && index > 0 && <DropdownMenuSeparator />}
+            {isChoice(entry) ? (
+              <MenuChoiceGroup choice={entry} />
+            ) : (
+              <MenuItem
+                action={entry}
+                onSelected={() => {
+                  after.current = entry.afterClose ?? null;
+                }}
+              />
+            )}
+          </Fragment>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function MenuChoiceGroup({ choice }: { choice: MenuChoice }) {
+  const id = useId();
+  return (
+    <>
+      <DropdownMenuLabel id={id}>{choice.label}</DropdownMenuLabel>
+      <DropdownMenuRadioGroup aria-labelledby={id} value={choice.value} onValueChange={choice.onChoose}>
+        {choice.choices.map((one) => (
+          <DropdownMenuRadioItem key={one.value} value={one.value}>
+            {one.label}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </>
   );
 }
 
@@ -100,8 +175,8 @@ function ActionButton({ action, labeled }: { action: Action; labeled: boolean })
   );
 }
 
-function MenuItem({ action }: { action: Action }) {
-  const { label, icon: Icon, variant, disabled } = action;
+function MenuItem({ action, onSelected }: { action: Action; onSelected: () => void }) {
+  const { label, icon: Icon, variant, disabled, onClick } = action;
   const content = (
     <>
       <Icon />
@@ -112,7 +187,10 @@ function MenuItem({ action }: { action: Action }) {
     <DropdownMenuItem
       variant={variant === "destructive" ? "destructive" : "default"}
       disabled={disabled}
-      onSelect={action.onClick}
+      onSelect={() => {
+        onSelected();
+        onClick?.();
+      }}
       asChild={action.to !== undefined}
     >
       {linked(action, content)}

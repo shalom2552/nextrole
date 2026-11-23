@@ -59,6 +59,11 @@ export function showErrorToast(error: unknown, failed: string) {
   toast.error(failureMessage(error, failed));
 }
 
+export function showMessageToast(message: string) {
+  placeOnMainPanel();
+  toast.error(message);
+}
+
 export function placeOnMainPanel() {
   const main = document.querySelector("[data-slot=sidebar-inset]")?.getBoundingClientRect();
   if (!main) return;
@@ -109,8 +114,7 @@ function useUndo() {
       if (!(error instanceof ApiError && error.status >= 400 && error.status < 500)) {
         return showErrorToast(error, target.kind === "redo" ? copy.app.undo.redoError : copy.app.undo.error);
       }
-      placeOnMainPanel();
-      toast.error(error.message);
+      showMessageToast(error.message);
     },
   });
 }

@@ -19,3 +19,44 @@ export function dropRow<T extends Row>(queryClient: QueryClient, queryKey: Query
 }
 
 export const byTitle = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
+
+type Valued = { values: Record<string, unknown> };
+
+const isValued = (data: unknown): data is Valued => typeof data === "object" && data !== null && "values" in data && typeof data.values === "object";
+
+function swapValue(value: unknown, swap: (id: string) => string | null | undefined): unknown {
+  if (typeof value === "string") {
+    const next = swap(value);
+    return next === undefined ? value : next;
+  }
+  if (!Array.isArray(value) || !value.some((one) => typeof one === "string" && swap(one) !== undefined)) return value;
+  const next = value.flatMap((one) => {
+    const swapped = typeof one === "string" ? swap(one) : undefined;
+    return swapped === undefined ? [one] : swapped === null ? [] : [swapped];
+  });
+  return [...new Set(next)];
+}
+
+function swapRecord<T extends Valued>(record: T, swap: (id: string) => string | null | undefined): T {
+  let changed = false;
+  const values = Object.fromEntries(
+    Object.entries(record.values).map(([key, value]) => {
+      const next = swapValue(value, swap);
+      if (next !== value) changed = true;
+      return [key, next];
+    }),
+  );
+  return changed ? { ...record, values } : record;
+}
+
+export function swapOptionValues(queryClient: QueryClient, queryKey: QueryKey, replacements: Record<string, string>, cleared: readonly string[]) {
+  if (Object.keys(replacements).length === 0 && cleared.length === 0) return;
+  const swap = (id: string) => replacements[id] ?? (cleared.includes(id) ? null : undefined);
+  queryClient.setQueriesData<unknown>({ queryKey }, (data: unknown) => {
+    if (Array.isArray(data)) {
+      const next = data.map((row) => (isValued(row) ? swapRecord(row, swap) : row));
+      return next.some((row, index) => row !== data[index]) ? next : data;
+    }
+    return isValued(data) ? swapRecord(data, swap) : data;
+  });
+}

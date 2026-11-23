@@ -132,6 +132,12 @@ export const lists = {
     cardFieldsReset: `Reset Card ${field.title.many}`,
     cardFieldsChanged: (n: number) => `${count(n, field.sentence)} on cards`,
     cardJoin: " · ",
+    columnActions: (column: string) => `${common.moreActions} for ${column}`,
+    rename: "Rename",
+    moveLeft: "Move Left",
+    moveRight: "Move Right",
+    hide: "Hide",
+    editList: (title: string) => `Edit ${title}`,
   },
 
   kanban: {

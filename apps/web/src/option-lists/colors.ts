@@ -12,8 +12,8 @@ function hexOf(definition: OptionListDefinition, color: string, palette: readonl
   return palette?.find((entry) => entry.id === color)?.color;
 }
 
-export function useOptionHex(definition: OptionListDefinition): (color: string) => string | undefined {
-  const palette = usePalette();
+export function useOptionHex(definition: OptionListDefinition, refetchOnMount = true): (color: string) => string | undefined {
+  const palette = usePalette(refetchOnMount);
   return (color) => hexOf(definition, color, palette.data);
 }
 

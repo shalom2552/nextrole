@@ -15,7 +15,7 @@ import { ruledRow as row, SortableRows, useSortableRow } from "../components/Sor
 import { inputName, nativeInput } from "../components/native-input";
 import { controlByKind, saveOnByKind } from "../settings/controls/controls";
 import type { ControlProps } from "../settings/controls/types";
-import { DeleteOptionDialog } from "./DeleteOptionDialog";
+import { DraftDeleteDialog } from "./DeleteOptionDialog";
 import { ColorInput } from "./ColorInput";
 import { PalettePicker } from "./PalettePicker";
 import type { OptionListDraft, OptionRow as OptionRowData } from "./use-option-list-draft";
@@ -109,20 +109,12 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
           {draft.error && (
             <ErrorText className="px-card pb-option-add-y">{draft.error}</ErrorText>
           )}
-          {draft.deleting && (
-            <DeleteOptionDialog
-              definition={definition}
-              name={draft.deleting.option.name}
-              users={draft.deleting.users}
-              clearable={draft.deleting.clearable}
-              candidates={draft.candidates}
-              onCancel={() => {
-                deleting.current = null;
-                draft.cancelDelete();
-              }}
-              onConfirm={draft.confirmDelete}
-            />
-          )}
+          <DraftDeleteDialog
+            draft={draft}
+            onCancel={() => {
+              deleting.current = null;
+            }}
+          />
         </div>
       )}
     </Loaded>

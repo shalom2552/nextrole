@@ -47,7 +47,15 @@ export interface KanbanAdd {
 
 export type KanbanHidden = "picked" | "empty";
 
-export type KanbanColumn<Row> = Omit<TableGroup<Row>, "label"> & { label: string; droppable: boolean; add?: KanbanAdd; hidden?: KanbanHidden };
+export type KanbanColumn<Row> = Omit<TableGroup<Row>, "label"> & {
+  label: string;
+  droppable: boolean;
+  add?: KanbanAdd;
+  hidden?: KanbanHidden;
+  menu?: ReactNode;
+  editor?: ReactNode;
+  movable?: boolean;
+};
 
 export interface KanbanProps<Row> {
   columns: LoadingQuery<readonly KanbanColumn<Row>[]>;
@@ -56,6 +64,7 @@ export interface KanbanProps<Row> {
   rowName: (row: Row) => string;
   card: (row: Row) => ReactNode;
   onMove: (row: Row, to: string | null) => void;
+  onMoveColumn?: (key: string | null, over: string | null) => void;
   errorTitle: string;
   empty?: ReactNode;
   allHidden?: ReactNode;
@@ -75,9 +84,12 @@ const mouse = { activationConstraint: { distance: 5 } };
 
 const keyboardCodes: KeyboardCodes = { start: [KeyboardCode.Space], end: [KeyboardCode.Space, KeyboardCode.Enter], cancel: [KeyboardCode.Esc] };
 
+const isHead = (active: Active) => active.data.current?.kind === "column";
+
 const collision: CollisionDetection = (args) => {
   const origin = args.active.data.current?.column;
-  const droppableContainers = args.droppableContainers.filter((container) => container.data.current?.accepts || container.id === origin);
+  const head = isHead(args.active);
+  const droppableContainers = args.droppableContainers.filter((container) => (head ? container.data.current?.movable : container.data.current?.accepts) || container.id === origin);
   return (args.pointerCoordinates ? pointerWithin : closestCenter)({ ...args, droppableContainers });
 };
 
@@ -86,12 +98,29 @@ const fromLabel = (active: Active) => String(active.data.current?.columnLabel ??
 const intoLabel = (over: Over) => String(over.data.current?.label ?? "");
 const ownColumn = (active: Active): UniqueIdentifier | undefined => active.data.current?.column;
 
-const words: DragWords = {
+const cardWords: DragWords = {
   onDragStart: ({ active }) => copy.lists.kanban.pickedUp(cardName(active), fromLabel(active)),
   onDragOver: (active, over) => copy.lists.kanban.over(cardName(active), intoLabel(over)),
   onDragEnd: ({ active, over }) => (over ? copy.lists.kanban.dropped(cardName(active), intoLabel(over)) : copy.lists.kanban.cancelled(cardName(active), fromLabel(active))),
   onDragCancel: ({ active }) => copy.lists.kanban.cancelled(cardName(active), fromLabel(active)),
 };
+
+function columnWords(stops: RefObject<readonly Stop[]>): DragWords {
+  const sortable = copy.common.components.sortable;
+  const place = (id: UniqueIdentifier | undefined) => sortable.position(stops.current.findIndex((stop) => stop.id === id) + 1, stops.current.length);
+  const name = (active: Active) => fromLabel(active);
+  return {
+    onDragStart: ({ active }) => (isHead(active) ? sortable.pickedUp(name(active), place(ownColumn(active))) : cardWords.onDragStart({ active })),
+    onDragOver: (active, over) => (isHead(active) ? sortable.moved(name(active), place(over.id)) : cardWords.onDragOver(active, over)),
+    onDragEnd: (event) =>
+      isHead(event.active)
+        ? event.over
+          ? sortable.droppedAt(name(event.active), place(event.over.id))
+          : sortable.cancelled(name(event.active), place(ownColumn(event.active)))
+        : cardWords.onDragEnd(event),
+    onDragCancel: (event) => (isHead(event.active) ? sortable.cancelled(name(event.active), place(ownColumn(event.active))) : cardWords.onDragCancel(event)),
+  };
+}
 
 class ColumnKeyboardSensor extends KeyboardSensor {
   constructor(props: KeyboardSensorProps) {
@@ -221,12 +250,19 @@ function useStillColumn(board: RefObject<HTMLElement | null>, spacer: RefObject<
   return hold;
 }
 
-function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, cardShape = "" }: BoardProps<Row>) {
+interface HeadDragged {
+  label: string;
+  count: number;
+  color: string | undefined;
+}
+
+function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMoveColumn, cardShape = "" }: BoardProps<Row>) {
   const board = useRef<HTMLDivElement>(null);
   const spacer = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(board);
   const fit = useFitHeight(board, useBelow("md"));
   const [dragged, setDragged] = useState<Dragged<Row> | null>(null);
+  const [headDragged, setHeadDragged] = useState<HeadDragged | null>(null);
   const hasEmpty = all.some((column) => column.hidden === "empty");
   const revealed = dragged !== null && hasEmpty;
   const columns = useMemo(() => all.filter((column) => !column.hidden || (revealed && column.hidden === "empty")), [all, revealed]);
@@ -261,9 +297,14 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, cardS
   }, []);
   const keyboard = useMemo(() => ({ coordinateGetter, keyboardCodes }), [coordinateGetter]);
   const sensors = useSensors(useSensor(MouseSensor, mouse), useSensor(ColumnKeyboardSensor, keyboard));
+  const words = useMemo(() => columnWords(stops), []);
   const announcements = useDragAnnouncements(words, ownColumn);
   const accessibility = useMemo(() => ({ announcements, screenReaderInstructions: { draggable: copy.lists.kanban.instructions } }), [announcements]);
   const started = ({ active }: DragStartEvent) => {
+    if (isHead(active)) {
+      const from = active.data.current;
+      return setHeadDragged({ label: String(from?.columnLabel ?? ""), count: Number(from?.count ?? 0), color: from?.color });
+    }
     const row = active.data.current?.row as Row | undefined;
     if (row === undefined) return;
     if (hasEmpty) hold(ownColumn(active));
@@ -276,11 +317,17 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, cardS
   const ended = ({ active, over }: DragEndEvent) => {
     const from = active.data.current;
     const into = over?.data.current;
+    if (isHead(active)) {
+      setHeadDragged(null);
+      if (from && over && into?.movable && over.id !== from.column) onMoveColumn?.(from.key as string | null, into.key as string | null);
+      return;
+    }
     if (!from || !over || !into?.accepts || over.id === from.column) return settle(ownColumn(active));
     settle(over.id);
     onMove(from.row as Row, into.key as string | null);
   };
   const cancelled = ({ active, activatorEvent }: DragCancelEvent) => {
+    if (isHead(active)) return setHeadDragged(null);
     settle(ownColumn(active));
     const card = activatorEvent?.target;
     if (card instanceof Element) (card.closest("[data-slot=kanban-column]") ?? card).scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -297,10 +344,12 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, cardS
         style={fit}
         className={cn(boardFrame, "scroll-fade scroll-px-edge overflow-x-auto overflow-y-hidden [overflow-anchor:none] max-md:snap-x max-md:snap-mandatory md:min-h-0 md:flex-1")}
       >
-        {columns.map((column) => (
+        {columns.map((column, index) => (
           <Column
             key={column.key ?? ""}
             column={column}
+            index={index}
+            canMove={onMoveColumn !== undefined}
             rowId={rowId}
             rowLink={rowLink}
             rowName={rowName}
@@ -313,10 +362,19 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, cardS
         ))}
         <div ref={spacer} aria-hidden className="-ml-kanban-gap shrink-0" />
       </div>
-      <DragOverlay dropAnimation={null}>{dragged && <div className={cn(cardFrame, "border-rule-strong")}>{card(dragged.row)}</div>}</DragOverlay>
+      <DragOverlay dropAnimation={null}>
+        {dragged && <div className={cn(cardFrame, "border-rule-strong")}>{card(dragged.row)}</div>}
+        {headDragged && (
+          <div className="flex h-kanban-head items-center gap-group-gap rounded-card border border-rule-strong bg-panel-tint px-kanban-head-x shadow-kanban-card">
+            <GroupName id={headOverlayId} label={headDragged.label} count={headDragged.count} color={headDragged.color} />
+          </div>
+        )}
+      </DragOverlay>
     </DndContext>
   );
 }
+
+const headOverlayId = "kanban-head-overlay";
 
 const overscan = 6;
 
@@ -326,16 +384,24 @@ const cardSize = (index: number) => (index === 0 ? "first" : "card");
 
 interface ColumnProps<Row> extends Pick<BoardProps<Row>, "rowId" | "rowLink" | "rowName" | "card"> {
   column: KanbanColumn<Row>;
+  index: number;
+  canMove: boolean;
   kept: readonly (string | null)[];
   keep: (id: string) => void;
   focusedRef: RefObject<string | null>;
   sizes: Map<string, number>;
 }
 
-function Column<Row>({ column, rowId, rowLink, rowName, card, kept, keep, focusedRef, sizes }: ColumnProps<Row>) {
+function Column<Row>({ column, index, canMove, rowId, rowLink, rowName, card, kept, keep, focusedRef, sizes }: ColumnProps<Row>) {
   const { rows } = column;
   const id = columnId(column.key);
-  const { setNodeRef, isOver, active } = useDroppable({ id, data: { key: column.key, label: column.label, accepts: column.droppable } });
+  const movable = canMove && column.movable === true;
+  const { setNodeRef, isOver, active } = useDroppable({ id, data: { key: column.key, label: column.label, accepts: column.droppable, movable } });
+  const head = useDraggable({
+    id: `head:${String(id)}`,
+    disabled: !movable || column.editor !== undefined,
+    data: { kind: "column", key: column.key, column: id, columnLabel: column.label, count: rows.length, color: column.color, index },
+  });
   const nameId = useId();
   const scroller = useRef<HTMLDivElement>(null);
   const keys = useMemo(() => rows.map(rowId), [rows, rowId]);
@@ -348,15 +414,36 @@ function Column<Row>({ column, rowId, rowLink, rowName, card, kept, keep, focuse
     virtualizer.measure();
     for (const item of scroller.current?.querySelectorAll("li[data-index]") ?? []) virtualizer.measureElement(item);
   }, [sizes, virtualizer]);
-  const target = isOver && active?.data.current?.column !== id;
+  const headOver = active !== null && isHead(active);
+  const target = isOver && !headOver && active?.data.current?.column !== id;
+  const from = active?.data.current?.index;
+  const insert = isOver && headOver && movable && active?.data.current?.column !== id && typeof from === "number" ? (from < index ? "after" : "before") : undefined;
 
   return (
-    <div ref={setNodeRef} data-slot="kanban-column" data-column-id={id} data-over={target || undefined} className={cn(columnFrame, "snap-start transition-colors data-over:bg-primary-tint")}>
-      <div className="flex h-kanban-head shrink-0 items-center gap-group-gap px-kanban-head-x">
-        <h2 aria-labelledby={groupName(nameId)} className="flex min-w-0 flex-1 items-center gap-group-gap">
-          <GroupName id={nameId} label={column.label} count={rows.length} color={column.color} />
-        </h2>
-        {column.add && <IconButton label={column.add.label} tooltip={column.add.tooltip} icon={PlusIcon} to={column.add.to} search={column.add.search} data-edge="end" />}
+    <div
+      ref={setNodeRef}
+      data-slot="kanban-column"
+      data-column-id={id}
+      data-over={target || undefined}
+      data-insert={insert}
+      className={cn(columnFrame, "relative snap-start transition-colors data-over:bg-primary-tint", head.isDragging && "opacity-idle")}
+    >
+      <div className="flex min-h-kanban-head shrink-0 items-center gap-group-gap px-kanban-head-x">
+        {column.editor ?? (
+          <h2
+            ref={head.setNodeRef}
+            data-slot="kanban-head"
+            aria-labelledby={groupName(nameId)}
+            onMouseDown={(event) => head.listeners?.onMouseDown?.(event)}
+            className={cn("flex min-w-0 flex-1 items-center gap-group-gap", movable && "cursor-grab")}
+          >
+            <GroupName id={nameId} label={column.label} count={rows.length} color={column.color} />
+          </h2>
+        )}
+        {column.add && (
+          <IconButton label={column.add.label} tooltip={column.add.tooltip} icon={PlusIcon} to={column.add.to} search={column.add.search} data-edge={column.menu ? undefined : "end"} />
+        )}
+        {column.menu}
       </div>
       <div ref={scroller} {...kanbanColumnScrollerProps} className="min-h-0 flex-1 overflow-y-auto px-kanban-list-x pb-kanban-list-bottom [overflow-anchor:none]">
         <ul aria-labelledby={groupName(nameId)} className="relative" style={{ height: virtualizer.getTotalSize() }}>

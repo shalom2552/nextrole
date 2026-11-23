@@ -96,7 +96,7 @@ export function fakeOptionListsApi(
     const slug = definition.slug;
     const current = lists[slug] ?? [];
 
-    if (method === "GET") return Response.json(current);
+    if (method === "GET") return Response.json(current.toSorted((a, b) => a.position - b.position));
     if (method === "POST") {
       const { name } = JSON.parse(String(init?.body));
       if (current.some((option) => option.name.toLowerCase() === String(name).toLowerCase())) {

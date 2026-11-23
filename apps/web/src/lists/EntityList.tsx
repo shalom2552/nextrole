@@ -36,7 +36,8 @@ import { useListData } from "./use-list-data";
 import { useListState } from "./use-list-state";
 import { useViews } from "./use-views";
 import { useViewTabs } from "./ViewTabs";
-import { boardColumns } from "./board-columns";
+import { boardColumns, toggleHidden } from "./board-columns";
+import { editListAction } from "./BoardColumnMenu";
 import { EntityKanban } from "./EntityKanban";
 import { useCardMoves } from "./use-card-moves";
 
@@ -117,7 +118,11 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   );
   const labels = builtIn.labels;
   const boardList = boardField?.field?.kind === "singleOption" ? boardField.field.list : undefined;
-  const boardTitle = boardList ? definitionOf(boardList).title : boardField?.label;
+  const boardDefinition = useMemo(() => (boardList ? definitionOf(boardList) : undefined), [boardList, definitionOf]);
+  const boardTitle = boardDefinition ? boardDefinition.title : boardField?.label;
+  const pageField = list.fixed && kanban ? (fields ?? query.shape?.fields)?.find((field) => field.key === state.group)?.field : undefined;
+  const pageList = pageField?.kind === "singleOption" ? pageField.list : undefined;
+  const pageMenu = useMemo(() => (pageList ? [editListAction(definitionOf(pageList))] : undefined), [pageList, definitionOf]);
   const cardAge = entityLooks[builtIn.slug as EntitySlug]?.cardAge;
   const cards = useMemo(() => (data && boardField ? cardSetup(data.type, data.fields, boardField.key, cardAge) : undefined), [data, boardField, cardAge]);
   const cardKeys = cards && deferredState ? shownCardFields(deferredState.cardFields, cards).join("\n") : "";
@@ -150,6 +155,13 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
     if (!phone) searchBox.current?.focus();
   }
 
+  const hideColumn = useCallback(
+    (key: string) => {
+      if (boardDisplay) change((current) => ({ hiddenColumns: toggleHidden(current.hiddenColumns, boardDisplay, key) }));
+    },
+    [boardDisplay, change],
+  );
+
   function showAll() {
     change({ hiddenColumns: [] });
     if (!phone) searchBox.current?.focus();
@@ -175,6 +187,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
       fixed={list.fixed}
       hidden={waiting ? 0 : (board?.hidden ?? 0)}
       board={boardDisplay}
+      menu={pageMenu}
       create={result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
     />
   );
@@ -221,6 +234,8 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
             allHidden={allHidden}
             cards={shownCards}
             own={cards?.own ?? noKeys}
+            list={boardDefinition}
+            onHide={hideColumn}
           />
         ) : (
           <DataTable

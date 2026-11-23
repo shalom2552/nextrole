@@ -103,3 +103,16 @@ test("a card shows the days since its Application's last Interaction, counting n
   expect(acmeCard.textContent).toContain(copy.records.interactions.sinceLastContact(new Intl.NumberFormat(undefined, { style: "unit", unit: "day", unitDisplay: "long" }).format(1)));
   expect((await screen.findByRole("link", { name: /^Globex/ })).textContent).not.toContain(since.trim());
 });
+
+test("the search row ends with New, then the page menu, which opens Fields & Lists at Stages", async () => {
+  open();
+
+  await screen.findByRole("link", { name: /^Acme/ });
+  const row = screen.getByRole("textbox", { name: copy.lists.search.label }).closest("[data-action-row]") as HTMLElement;
+  const controls = [...row.querySelectorAll("button, a")].map((each) => each.getAttribute("aria-label") ?? each.textContent);
+  expect(controls.slice(-2)).toEqual([copy.records.page.new(copy.terms.application), copy.common.moreActions]);
+
+  fireEvent.pointerDown(within(row).getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  const item = within(await screen.findByRole("menu")).getByRole("menuitem", { name: copy.lists.board.editList(copy.optionLists.stages.title) });
+  expect(item.getAttribute("href")).toBe("/fields/stages");
+});

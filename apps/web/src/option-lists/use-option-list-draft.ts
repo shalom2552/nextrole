@@ -25,12 +25,17 @@ function toSave(options: readonly Option[], deleted: string[] = [], replacements
 }
 
 
-export function useOptionListDraft(definition: OptionListDefinition) {
-  const list = useOptionList(definition);
+interface DraftOptions {
+  onError?: (message: string) => void;
+  refetchOnMount?: boolean;
+}
+
+export function useOptionListDraft(definition: OptionListDefinition, { onError, refetchOnMount = true }: DraftOptions = {}) {
+  const list = useOptionList(definition, refetchOnMount);
   const saveList = useSaveOptionList(definition);
   const addOption = useAddOption(definition);
   const queryClient = useQueryClient();
-  const hexOf = useOptionHex(definition);
+  const hexOf = useOptionHex(definition, refetchOnMount);
   const colored = isColored(definition);
   const [pending, setPending] = useState<Pending[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -57,10 +62,12 @@ export function useOptionListDraft(definition: OptionListDefinition) {
     return done;
   }
 
+  const fail = (message: string) => (onError ? onError(message) : setError(message));
+
   const report = (done: Promise<unknown>) =>
     done.then(
-      (message) => typeof message === "string" && setError(message),
-      (failure: unknown) => setError(errorMessage(failure)),
+      (message) => typeof message === "string" && fail(message),
+      (failure: unknown) => fail(errorMessage(failure)),
     );
 
   const editing = (id: string, edit: OptionEdit) => <O extends Option>(options: O[]) =>
@@ -78,14 +85,18 @@ export function useOptionListDraft(definition: OptionListDefinition) {
     return enqueue(apply, (options) => saveList.mutateAsync(toSave(apply(options)))).then(() => null);
   }
 
-  function move({ active, over }: DragEndEvent) {
-    if (!over || active.id === over.id) return;
-    const from = rows.findIndex((row) => row.id === active.id);
-    const to = rows.findIndex((row) => row.id === over.id);
+  function moveTo(id: string, overId: string): Promise<void> {
+    const from = rows.findIndex((row) => row.id === id);
+    const to = rows.findIndex((row) => row.id === overId);
+    if (from < 0 || to < 0 || from === to) return Promise.resolve();
     const order = arrayMove(rows, from, to).map((row) => row.id);
-    const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+    const rank = (one: string) => (order.includes(one) ? order.indexOf(one) : order.length);
     const sort = <O extends Option>(options: O[]) => options.toSorted((a, b) => rank(a.id) - rank(b.id));
-    void report(enqueue(sort, (options) => saveList.mutateAsync(toSave(sort(options)))));
+    return enqueue(sort, (options) => saveList.mutateAsync(toSave(sort(options))));
+  }
+
+  function move({ active, over }: DragEndEvent) {
+    if (over) void report(moveTo(String(active.id), String(over.id)));
   }
 
   function drop(id: string, choice?: DeleteChoice) {
@@ -102,7 +113,7 @@ export function useOptionListDraft(definition: OptionListDefinition) {
       if (users.records + users.links === 0) drop(option.id);
       else setDeleting({ option, users, clearable });
     } catch (failure) {
-      setError(errorMessage(failure));
+      fail(errorMessage(failure));
     }
   }
 
@@ -138,8 +149,10 @@ export function useOptionListDraft(definition: OptionListDefinition) {
     colored,
     refusal,
     update,
+    edit: (id: string, edit: OptionEdit) => void report(update(id, edit)),
     setColor: (id: string, color: string) => void report(update(id, { color })),
     move,
+    moveTo,
     remove,
     add,
     cancelDelete: () => setDeleting(null),

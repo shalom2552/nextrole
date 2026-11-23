@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ColorOption } from "./OptionBadge";
+import type { OptionListDraft } from "./use-option-list-draft";
 
 export interface ReplacementCandidate {
   id: string;
@@ -60,5 +61,23 @@ export function DeleteOptionDialog({ definition, name, users, clearable, candida
         </Select>
       )}
     </ConfirmDialog>
+  );
+}
+
+export function DraftDeleteDialog({ draft, onCancel }: { draft: OptionListDraft; onCancel?: () => void }) {
+  if (!draft.deleting) return null;
+  return (
+    <DeleteOptionDialog
+      definition={draft.definition}
+      name={draft.deleting.option.name}
+      users={draft.deleting.users}
+      clearable={draft.deleting.clearable}
+      candidates={draft.candidates}
+      onCancel={() => {
+        onCancel?.();
+        draft.cancelDelete();
+      }}
+      onConfirm={draft.confirmDelete}
+    />
   );
 }

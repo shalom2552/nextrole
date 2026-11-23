@@ -478,3 +478,62 @@ test("a column's last card dropped into a shown empty column keeps the column it
   expect(columnLabels()).toEqual(["Todo", "Empty B"]);
   expect(left(column("Empty B"))).toBe(before);
 });
+
+const movable = (columns: KanbanColumn<Task>[], except: (string | null)[] = []) => columns.map((column) => ({ ...column, movable: !except.includes(column.key) }));
+
+const head = (label: string) => {
+  const found = [...document.querySelectorAll<HTMLElement>("[data-slot=kanban-head]")].find((one) => one.textContent?.startsWith(label));
+  if (!found) throw new Error(`no head ${label}`);
+  return found;
+};
+
+async function mouseDrag(from: HTMLElement, startX: number, toX: number) {
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  fireEvent.mouseDown(from, { button: 0, clientX: startX, clientY: 20 });
+  fireEvent.mouseMove(document, { clientX: startX + 10, clientY: 20 });
+  await settle();
+  fireEvent.mouseMove(document, { clientX: toX, clientY: 200 });
+  await settle();
+  fireEvent.mouseUp(document, { clientX: toX, clientY: 200 });
+  await settle();
+}
+
+test("a column head dragged onto another column moves the column there once, and moves no card", async () => {
+  const onMoveColumn = vi.fn();
+  const { onMove } = renderBoard({ columns: loaded(movable(board)), onMoveColumn });
+  await screen.findAllByRole("list");
+  placeBoard();
+
+  await mouseDrag(head("Todo"), 100, 750);
+
+  expect(onMoveColumn.mock.calls).toEqual([["todo", "done"]]);
+  expect(onMove).not.toHaveBeenCalled();
+});
+
+test("a card drag never moves a column, and a column that cannot move is no target for a head", async () => {
+  const onMoveColumn = vi.fn();
+  const { onMove } = renderBoard({ columns: loaded(movable(board, [null, "doing"])), onMoveColumn });
+  const card = await screen.findByRole("link", { name: "Paint the fence" });
+  placeBoard();
+
+  await mouseDrag(card, 100, 750);
+  expect(onMove.mock.calls).toEqual([[tasks[0], "done"]]);
+  await mouseDrag(head("Todo"), 100, 450);
+  await mouseDrag(head("Todo"), 100, 1050);
+
+  expect(onMoveColumn).not.toHaveBeenCalled();
+});
+
+test("a head drag shows no empty column hidden by Hide Empty", async () => {
+  const onMoveColumn = vi.fn();
+  renderBoard({ columns: loaded(movable(hideEmpty(board))), onMoveColumn });
+  await screen.findAllByRole("list");
+  placeBoard();
+
+  fireEvent.mouseDown(head("Todo"), { button: 0, clientX: 100, clientY: 20 });
+  fireEvent.mouseMove(document, { clientX: 120, clientY: 20 });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+  expect(columnLabels()).toEqual(["Todo", "Doing"]);
+  fireEvent.mouseUp(document, { clientX: 120, clientY: 20 });
+});

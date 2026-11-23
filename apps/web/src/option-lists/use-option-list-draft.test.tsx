@@ -1,5 +1,5 @@
 import { copy, optionLists, paletteList } from "@nextrole/shared";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -77,4 +77,68 @@ test("a save whose refetch fails shows what it saved, and the next save builds o
   });
   expect(result.current.rows.map((row) => row.name)).toEqual(["Ash", "Rose", "Blue"]);
   expect(api.lists.palette?.map((option) => option.name)).toEqual(["Ash", "Rose", "Blue"]);
+});
+
+test("moveTo shows the new order at once and saves it as one PUT, before or after the option moved over", async () => {
+  let answer: () => void = () => {};
+  let held = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PUT" && !held) {
+        held = true;
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+      }
+      return api.fetch(url, init);
+    }),
+  );
+  const { result } = renderHook(() => useOptionListDraft(paletteList), { wrapper });
+  await waitFor(() => expect(result.current.rows).toHaveLength(3));
+
+  let moved: Promise<void> = Promise.resolve();
+  act(() => {
+    moved = result.current.moveTo(idOf(0), idOf(1));
+  });
+  expect(result.current.rows.map((row) => row.name)).toEqual(["Red", "Gray", "Blue"]);
+  await waitFor(() => expect(held).toBe(true));
+  expect(api.saves).toHaveLength(0);
+  await act(async () => {
+    answer();
+    await moved;
+  });
+  expect(api.saves.map((save) => save.body.options.map((option) => option.name))).toEqual([["Red", "Gray", "Blue"]]);
+
+  await act(() => result.current.moveTo(idOf(2), idOf(1)));
+  expect(api.saves.map((save) => save.body.options.map((option) => option.name))).toEqual([
+    ["Red", "Gray", "Blue"],
+    ["Blue", "Red", "Gray"],
+  ]);
+  expect(result.current.rows.map((row) => row.name)).toEqual(["Blue", "Red", "Gray"]);
+});
+
+test("a save that only reorders refetches the list alone; a rename refetches everything", async () => {
+  vi.stubGlobal("fetch", vi.fn(api.fetch));
+  const reads = vi.fn(async () => []);
+  const { result } = renderHook(
+    () => {
+      useQuery({ queryKey: ["entities", "applications"], queryFn: reads });
+      return useOptionListDraft(paletteList);
+    },
+    { wrapper },
+  );
+  await waitFor(() => expect(result.current.rows).toHaveLength(3));
+  await waitFor(() => expect(reads).toHaveBeenCalledOnce());
+
+  await act(() => result.current.moveTo(idOf(0), idOf(2)));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(reads).toHaveBeenCalledOnce();
+
+  await act(async () => {
+    await result.current.update(idOf(0), { name: "Ash" });
+  });
+  await waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
 });
