@@ -250,7 +250,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
             errorTitle={errorTitle}
             sort={state.sort}
             onSort={sortBy}
-            groupedBy={state.group}
+            groupedBy={fields?.find((field) => field.key === state.group)?.grouping?.keepsColumn ? null : state.group}
             empty={empty}
             bar={data && <BulkBar type={data.type} records={picked} total={shown?.length ?? 0} selection={selection} actions={bulkActionsOf(data.type)} />}
           />

@@ -14,7 +14,7 @@ export const groupKeyOf = (key: string | null) => key ?? noneGroupKey;
 
 export function groupRecords(records: readonly EntityRecord[], grouping: ListGrouping | null, context: ListContext): ListGroup[] {
   if (!grouping) return [{ key: null, label: null, rows: records }];
-  const groups = grouping.groups(context).map((group) => ({ ...group, rows: [] as EntityRecord[] }));
+  const groups = grouping.groups(context, records).map((group) => ({ ...group, rows: [] as EntityRecord[] }));
   const rowsOf = new Map(groups.map((group) => [group.key, group.rows]));
   const none: EntityRecord[] = [];
   for (const record of records) {

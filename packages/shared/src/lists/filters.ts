@@ -81,7 +81,7 @@ export function resolveFilterDay(day: FilterDay, today: string): string {
   return isoDay(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
 }
 
-function localDay(value: unknown): string | null {
+export function localDay(value: unknown): string | null {
   if (typeof value !== "string") return null;
   if (datePattern.test(value)) return value;
   const time = Date.parse(value);

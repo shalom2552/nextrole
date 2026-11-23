@@ -68,9 +68,19 @@ test("in a kanban the Group list offers only the fields a board can group by, wi
   expect(board.length).toBeLessThan(applicationFields.filter((field) => field.grouping !== null).length);
   expect(options.map((option) => option.textContent)).toEqual(board);
   expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(board.map((label) => String(label === stage)));
+  for (const date of [copy.terms.applied.title, copy.terms.lastContact.title]) expect(board).not.toContain(date);
 
   fireEvent.click(panel.getByRole("option", { name: role }));
   expect(state()).toMatchObject({ viewType: "kanban", group: "role", hiddenColumns: [] });
+});
+
+test("in a table the Group list offers every date, built-in and computed", async () => {
+  renderDisplay({ listFields: applicationFields });
+  const panel = await openPanel();
+  fireEvent.click(panel.getByRole("button", { name: copy.lists.display.noGrouping }));
+
+  const options = within(panel.getByRole("listbox", { name: copy.lists.display.groupBy })).getAllByRole("option").map((option) => option.textContent);
+  for (const date of [copy.terms.applied.title, copy.terms.lastContact.title]) expect(options).toContain(date);
 });
 
 test("in a kanban the board's default group raises no cue, and another group does", async () => {

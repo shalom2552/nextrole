@@ -110,7 +110,7 @@ export function resolveListState(state: ListState, fields: readonly ListField[],
   const fieldOrder = columnFields(fields).map((field) => field.key);
   const columns = state.columns && inOrder(state.columns, fieldOrder);
   const grouping = group === null || (state.group !== null && group !== state.group) ? null : fieldOf(group)?.grouping;
-  const groupOrder = grouping ? [...grouping.groups(context).map((one) => one.key), noneGroupKey] : [];
+  const groupOrder = grouping ? [...grouping.groups(context, []).map((one) => one.key), noneGroupKey] : [];
   const hiddenColumns = inOrder(state.hiddenColumns, groupOrder);
   const cardFields = state.cardFields && inOrder(state.cardFields, fieldOrder);
   if (

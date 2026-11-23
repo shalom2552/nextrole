@@ -1,13 +1,16 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { copy } from "../copy/index.js";
+import { applicationType } from "../entities/applications.js";
+import { contactType } from "../entities/contacts.js";
 import { organizationType } from "../entities/organizations.js";
 import { type CustomFieldDefinition, type CustomFieldSettings, resolveEntityType } from "../fields/custom-fields.js";
 import type { EntityRecord } from "../fields/entity-values.js";
 import type { Option } from "../option-lists/definition.js";
 import { applyListState, resolveListState } from "./apply.js";
-import { listFieldsOf } from "./fields.js";
+import { boardFields, listFieldsOf } from "./fields.js";
 import type { ListContext } from "./kinds.js";
 import { defaultListState, type ListState } from "./state.js";
+import { readStoredState } from "./views.js";
 
 const today = "2024-02-01";
 
@@ -111,8 +114,8 @@ test("a checkbox groups into checked, then unchecked including boxes never set",
   ]);
 });
 
-test("single and multi selects and checkboxes group; other kinds do not", () => {
-  expect(fields.filter((field) => field.grouping).map((field) => field.key)).toEqual(["kind", "location", "remote", "sectors"]);
+test("single and multi selects, checkboxes and dates group; other kinds do not", () => {
+  expect(fields.filter((field) => field.grouping).map((field) => field.key)).toEqual(["kind", "location", "founded", "remote", "sectors"]);
 });
 
 test("a card dropped in a column takes that column's value; a multi select has none", () => {
@@ -187,4 +190,97 @@ test("option fields list their options in list order; other fields have none", (
   expect(byKey.sectors?.options?.(context).map((found) => found.name)).toEqual(["Healthcare"]);
   expect(byKey.score?.options).toBeNull();
   expect(byKey.contact?.options).toBeNull();
+});
+
+describe("a date", () => {
+  const dated = fieldsWith([custom("founded", { kind: "date", time: false }), custom("met", { kind: "date", time: true })]);
+  const byMonth = (rows: readonly EntityRecord[], patch: Partial<ListState>, list = dated, base = state({})) =>
+    applyListState(rows, { ...base, ...patch }, list, context, today).groups.map((group) => ({
+      key: group.key,
+      label: group.label,
+      names: group.rows.map((row) => row.values.role ?? row.values.name),
+    }));
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  test("groups a day-only date by month, newest month first across a year end, with no date last", () => {
+    const rows = [
+      record("Acme", { founded: "2025-12-31" }),
+      record("Globex", { founded: "2026-01-01" }),
+      record("Hooli", { founded: "2025-12-05" }),
+      record("Initech"),
+      record("Umbrella", { founded: "2026-11-23" }),
+      record("Wayne", { founded: null }),
+    ];
+    expect(byMonth(rows, { group: "founded" })).toEqual([
+      { key: "2026-11", label: "November 2026", names: ["Umbrella"] },
+      { key: "2026-01", label: "January 2026", names: ["Globex"] },
+      { key: "2025-12", label: "December 2025", names: ["Acme", "Hooli"] },
+      { key: null, label: copy.lists.state.noValue("founded"), names: ["Initech", "Wayne"] },
+    ]);
+  });
+
+  test("keeps the months newest first whatever the sort, and rows in each follow the sort", () => {
+    const rows = [record("Acme", { founded: "2026-01-20" }), record("Hooli", { founded: "2026-01-02" }), record("Globex", { founded: "2025-12-31" })];
+    expect(byMonth(rows, { group: "founded", sort: { field: "founded", direction: "asc" } })).toEqual([
+      { key: "2026-01", label: "January 2026", names: ["Hooli", "Acme"] },
+      { key: "2025-12", label: "December 2025", names: ["Globex"] },
+      { key: null, label: copy.lists.state.noValue("founded"), names: [] },
+    ]);
+  });
+
+  test.each([
+    ["America/New_York", [
+      { key: "2026-01", label: "January 2026", names: ["Late"] },
+      { key: "2025-12", label: "December 2025", names: ["Early", "Edge"] },
+    ]],
+    ["Asia/Tokyo", [
+      { key: "2026-01", label: "January 2026", names: ["Early", "Edge", "Late"] },
+    ]],
+  ])("groups a date and time by its month in the local zone (%s)", (zone, months) => {
+    vi.stubEnv("TZ", zone);
+    const rows = [
+      record("Early", { met: "2025-12-31T20:00:00.000Z" }),
+      record("Edge", { met: "2026-01-01T03:00:00.000Z" }),
+      record("Late", { met: "2026-01-01T12:00:00.000Z" }),
+      record("Never", { met: "not a date" }),
+    ];
+    expect(byMonth(rows, { group: "met" })).toEqual([...months, { key: null, label: copy.lists.state.noValue("met"), names: ["Never"] }]);
+  });
+
+  test("groups the computed Applied and Last Contact by month, worded as the other No groups", () => {
+    vi.stubEnv("TZ", "UTC");
+    const applications = listFieldsOf(resolveEntityType(applicationType, []));
+    const rows = [
+      record("x", { role: "Designer", applied: "2026-11-02T09:00:00.000Z", lastContact: "2026-10-30T09:00:00.000Z" }),
+      record("x", { role: "Engineer", applied: null, lastContact: null }),
+    ];
+    const base = defaultListState(applicationType);
+    expect(byMonth(rows, { group: "applied" }, applications, base)).toEqual([
+      { key: "2026-11", label: "November 2026", names: ["Designer"] },
+      { key: null, label: copy.lists.state.noValue(copy.terms.applied.title), names: ["Engineer"] },
+    ]);
+    expect(byMonth(rows, { group: "lastContact" }, applications, base).map((group) => group.label)).toEqual([
+      "October 2026",
+      copy.lists.state.noValue(copy.terms.lastContact.title),
+    ]);
+    const contacts = listFieldsOf(resolveEntityType(contactType, []));
+    expect(contacts.find((field) => field.key === "lastContact")?.grouping).not.toBeNull();
+  });
+
+  test("a group by a date survives a saved view's round trip", () => {
+    const stored = JSON.parse(JSON.stringify({ ...state({}), group: "founded" }));
+    const read = readStoredState(stored, organizationType);
+    expect(resolveListState(read, dated, context).group).toBe("founded");
+    expect(byMonth([record("Acme", { founded: "2026-03-01" })], read).map((group) => group.label)).toEqual(["March 2026", copy.lists.state.noValue("founded")]);
+  });
+
+  test("is never a board's column field, so a kanban grouped by one falls back", () => {
+    expect(boardFields(dated).map((field) => field.key)).not.toContain("founded");
+    expect(boardFields(listFieldsOf(resolveEntityType(applicationType, []))).map((field) => field.key)).not.toContain("applied");
+    const kanban = { ...defaultListState(applicationType), viewType: "kanban" as const, group: "applied" };
+    expect(resolveListState(kanban, listFieldsOf(resolveEntityType(applicationType, [])), context).group).toBe("stage");
+  });
 });

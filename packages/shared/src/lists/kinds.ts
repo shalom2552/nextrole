@@ -5,7 +5,7 @@ import { isEmptyValue } from "../fields/values.js";
 import { fixedListOf, fixedValueOf } from "../fixed-lists.js";
 import type { Option } from "../option-lists/definition.js";
 import type { OptionListRef } from "../option-lists/registry.js";
-import type { FilterType } from "./filters.js";
+import { type FilterType, localDay } from "./filters.js";
 import { lists } from "../copy/lists.js";
 
 export interface ListContext {
@@ -13,10 +13,11 @@ export interface ListContext {
 }
 
 export interface ListGrouping {
-  groups: (context: ListContext) => { key: string; label: string; color?: GroupColor }[];
+  groups: (context: ListContext, records: readonly EntityRecord[]) => { key: string; label: string; color?: GroupColor }[];
   keysOf: (record: EntityRecord) => readonly string[];
   noneLabel: string;
   dropValue: ((key: string | null) => unknown) | null;
+  keepsColumn?: true;
 }
 
 export interface GroupColor {
@@ -79,6 +80,27 @@ const byFixedValue = (field: FieldOfKind<"fixedOption">): ListGrouping => ({
   dropValue: null,
 });
 
+const monthOf = (value: unknown) => localDay(value)?.slice(0, 7) ?? null;
+
+const monthLabel = (month: string) => {
+  const [year, index] = month.split("-").map(Number) as [number, number];
+  return new Date(year, index - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+};
+
+const byMonth = (field: FieldOfKind<"date">): ListGrouping => ({
+  groups: (_context, records) =>
+    [...new Set(records.flatMap((record) => monthOf(record.values[field.key]) ?? []))]
+      .toSorted((a, b) => (a < b ? 1 : -1))
+      .map((key) => ({ key, label: monthLabel(key) })),
+  keysOf: (record) => {
+    const month = monthOf(record.values[field.key]);
+    return month ? [month] : [];
+  },
+  noneLabel: lists.state.noValue(field.label),
+  dropValue: null,
+  keepsColumn: true,
+});
+
 const optionNames = (value: unknown, list: OptionListRef, context: ListContext) =>
   ids(value)
     .map((id) => optionOf(context, list, id)?.name ?? "")
@@ -123,7 +145,7 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
       return Number.isNaN(time) ? null : time;
     },
     filter: "date",
-    grouping: null,
+    grouping: byMonth,
     column: true,
   },
   checkbox: { text: null, sortKey: null, filter: "checkbox", grouping: byChecked, column: true },
