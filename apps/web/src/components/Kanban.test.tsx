@@ -352,3 +352,42 @@ test("cards of different heights each keep their own height", async () => {
     if (offsetHeight) Object.defineProperty(HTMLElement.prototype, "offsetHeight", offsetHeight);
   }
 });
+
+const columnLabels = () =>
+  [...document.querySelectorAll("[data-slot=kanban-column] ul")].map((list) => document.getElementById(list.getAttribute("aria-labelledby")?.split(" ")[0] ?? "")?.textContent);
+
+test("a column hidden as picked never draws, a drag included; one hidden as empty draws only while a card is dragged, and takes the drop", async () => {
+  const marked = board.map((column): KanbanColumn<Task> => (column.key === "done" ? { ...column, hidden: "empty" } : column.key === null ? { ...column, hidden: "picked" } : column));
+  const { onMove } = renderBoard({ columns: loaded(marked) });
+  await screen.findAllByRole("list");
+  expect(columnLabels()).toEqual(["Todo", "Doing"]);
+
+  const card = await screen.findByRole("link", { name: "Paint the fence" });
+  const placed = placeBoard();
+  card.focus();
+  const press = async (code: string) => {
+    fireEvent.keyDown(document.activeElement ?? card, { code });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  };
+  await press("Space");
+  expect(columnLabels()).toEqual(["Todo", "Doing", "Done"]);
+  await press("ArrowRight");
+  await press("ArrowRight");
+  await press("ArrowRight");
+  await press("Space");
+  placed.mockRestore();
+
+  expect(onMove.mock.calls).toEqual([[tasks[0], "done"]]);
+  expect(columnLabels()).toEqual(["Todo", "Doing"]);
+});
+
+test("with every column hidden the board shows what it is given for that, not the empty message", async () => {
+  const hidden = board.map((column): KanbanColumn<Task> => ({ ...column, hidden: column.rows.length > 0 ? "picked" : "empty" }));
+  const empty = <EmptyState icon={InboxIcon} title="Nothing matches" description="Clear the filters to see tasks." />;
+  const allHidden = <EmptyState icon={InboxIcon} title="Every column is hidden" description="Show them again." />;
+  renderBoard({ columns: loaded(hidden), empty, allHidden });
+
+  expect(await screen.findByText("Every column is hidden")).toBeDefined();
+  expect(screen.queryByText("Nothing matches")).toBeNull();
+  expect(screen.queryByRole("list")).toBeNull();
+});

@@ -140,15 +140,82 @@ test("on a desktop Tab walks the Display popover from the top and on out of it, 
   await waitFor(() => expect(document.activeElement).toBe(button));
 });
 
-test("in a kanban the panel has no columns, and hidden columns raise no cue", async () => {
-  renderDisplay({ initial: { viewType: "kanban", group: "kind", columns: ["kind"] } });
+const kinds = { title: "Kinds of Organization", columns: [{ key: "k1", label: "Agency", color: "#ff0000" }, { key: "k2", label: "Employer", color: "#00ff00" }, { key: null, label: "No Kind" }] };
+const boardRows = (panel: HTMLElement) =>
+  within(within(panel).getByRole("group", { name: kinds.title }))
+    .getAllByRole("checkbox")
+    .map((box) => [box.closest("label")?.textContent, box.getAttribute("aria-checked"), !!box.closest("label")?.querySelector("[data-slot=color-dot]")]);
+
+test("in a kanban the panel lists the board's columns in order in place of the column checklist; unchecking hides one and checking shows it", async () => {
+  const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind", columns: ["kind"] }, board: kinds });
   const button = await screen.findByRole("button", { name: displayTitle });
   expect(button.querySelector("[data-slot=display-cue]")).toBeNull();
   fireEvent.click(button);
 
   const panel = await screen.findByRole("dialog", { name: displayTitle });
-  expect(panelControls(panel)).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.groupedBy(label.kind)]);
   expect(within(panel).queryByRole("group", { name: copy.lists.columns.title })).toBeNull();
+  expect(boardRows(panel)).toEqual([
+    ["Agency", "true", true],
+    ["Employer", "true", true],
+    ["No Kind", "true", false],
+  ]);
+
+  fireEvent.click(within(panel).getByRole("checkbox", { name: "No Kind" }));
+  fireEvent.click(within(panel).getByRole("checkbox", { name: "Agency" }));
+  expect(state().hiddenColumns).toEqual(["k1", "~none"]);
+  expect(boardRows(panel).map(([, checked]) => checked)).toEqual(["false", "true", "false"]);
+  expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.board.hiddenChanged(2)}` }).querySelector("[data-slot=display-cue]")).not.toBeNull();
+
+  fireEvent.click(within(panel).getByRole("checkbox", { name: "Agency" }));
+  expect(state().hiddenColumns).toEqual(["~none"]);
+});
+
+test("Show All brings every hidden column back and keeps focus in the panel", async () => {
+  const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind", hiddenColumns: ["k1", "k2"] }, board: kinds });
+  fireEvent.click(await screen.findByRole("button", { name: `${displayTitle}, ${copy.lists.board.hiddenChanged(2)}` }));
+  const panel = await screen.findByRole("dialog", { name: displayTitle });
+
+  fireEvent.click(within(panel).getByRole("button", { name: copy.lists.board.showAll }));
+  await waitFor(() => expect(state().hiddenColumns).toEqual([]));
+  expect(document.activeElement).toBe(within(panel).getByRole("checkbox", { name: "Agency" }));
+  expect(within(panel).queryByRole("button", { name: copy.lists.board.showAll })).toBeNull();
+});
+
+test("the Hide Empty switch turns hiding empty columns on and off, and the Display button says so", async () => {
+  const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind" }, board: kinds });
+  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
+  const panel = await screen.findByRole("dialog", { name: displayTitle });
+  const toggle = within(panel).getByRole("switch", { name: copy.lists.board.hideEmpty });
+
+  fireEvent.click(toggle);
+  expect(state().hideEmpty).toBe(true);
+  expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.board.hideEmptyChanged}` })).toBeDefined();
+  fireEvent.click(toggle);
+  expect(state().hideEmpty).toBe(false);
+});
+
+test("on a fixed board the panel has Sort and the board's columns, with no Group box", async () => {
+  renderDisplay({ initial: { viewType: "kanban", group: "kind" }, board: kinds, fixed: true });
+  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
+  const panel = await screen.findByRole("dialog", { name: displayTitle });
+
+  expect(within(panel).queryByText(copy.lists.display.group)).toBeNull();
+  expect(within(panel).getByRole("group", { name: kinds.title })).toBeDefined();
+});
+
+test("on a phone a board's Display sheet keeps the view switch and Sort in place while its sections scroll in one box", async () => {
+  renderDisplay({ width: 400, switchable: true, initial: { viewType: "kanban", group: "kind" }, board: kinds });
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
+
+  const sheet = await screen.findByRole("dialog", { name: displayTitle });
+  const body = sheet.querySelector("[data-slot=toolbar-menu]") as HTMLElement;
+  const scrollers = [...body.querySelectorAll<HTMLElement>(".overflow-y-auto")];
+  expect(scrollers).toHaveLength(1);
+  const [scroller] = scrollers as [HTMLElement];
+  expect(scroller.contains(within(sheet).getByRole("group", { name: kinds.title }))).toBe(true);
+  expect(scroller.contains(within(sheet).getByRole("switch", { name: copy.lists.board.hideEmpty }))).toBe(true);
+  expect(scroller.contains(within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }))).toBe(false);
+  expect(scroller.contains(within(sheet).getByRole("radiogroup", { name: copy.lists.viewType.label }))).toBe(false);
 });
 
 test("on a fixed view the panel has no Group box, and its group raises no cue", async () => {

@@ -45,7 +45,9 @@ export interface KanbanAdd {
   search: Record<string, unknown>;
 }
 
-export type KanbanColumn<Row> = Omit<TableGroup<Row>, "label"> & { label: string; droppable: boolean; add?: KanbanAdd };
+export type KanbanHidden = "picked" | "empty";
+
+export type KanbanColumn<Row> = Omit<TableGroup<Row>, "label"> & { label: string; droppable: boolean; add?: KanbanAdd; hidden?: KanbanHidden };
 
 export interface KanbanProps<Row> {
   columns: LoadingQuery<readonly KanbanColumn<Row>[]>;
@@ -56,9 +58,10 @@ export interface KanbanProps<Row> {
   onMove: (row: Row, to: string | null) => void;
   errorTitle: string;
   empty?: ReactNode;
+  allHidden?: ReactNode;
 }
 
-type BoardProps<Row> = Omit<KanbanProps<Row>, "columns" | "errorTitle" | "empty"> & { columns: readonly KanbanColumn<Row>[] };
+type BoardProps<Row> = Omit<KanbanProps<Row>, "columns" | "errorTitle" | "empty" | "allHidden"> & { columns: readonly KanbanColumn<Row>[] };
 
 interface Stop {
   id: UniqueIdentifier;
@@ -109,11 +112,19 @@ const columnFrame = "flex w-kanban-column shrink-0 flex-col rounded-card border 
 
 const boardFrame = "flex gap-kanban-gap px-edge pt-kanban-top pb-kanban-bottom";
 
-export function Kanban<Row>({ columns, errorTitle, empty, ...board }: KanbanProps<Row>) {
+export function Kanban<Row>({ columns, errorTitle, empty, allHidden, ...board }: KanbanProps<Row>) {
   return (
     <div className="flex flex-col md:min-h-0 md:flex-1">
       <Loaded query={columns} title={errorTitle} loading={<BoardLoading />}>
-        {(data) => (empty && data.every((column) => column.rows.length === 0) ? empty : <Board columns={data} {...board} />)}
+        {(data) =>
+          empty && data.every((column) => column.rows.length === 0) ? (
+            empty
+          ) : allHidden && data.every((column) => column.hidden) ? (
+            allHidden
+          ) : (
+            <Board columns={data} {...board} />
+          )
+        }
       </Loaded>
     </div>
   );
@@ -173,11 +184,52 @@ interface Dragged<Row> {
   row: Row;
 }
 
-function Board<Row>({ columns, rowId, rowLink, rowName, card, onMove }: BoardProps<Row>) {
+interface Anchor {
+  column: UniqueIdentifier;
+  left: number;
+}
+
+const columnNode = (board: HTMLElement | null, id: UniqueIdentifier) => board?.querySelector<HTMLElement>(`[data-column-id="${CSS.escape(String(id))}"]`);
+
+function useStillColumn(board: RefObject<HTMLElement | null>, spacer: RefObject<HTMLElement | null>, revealed: boolean) {
+  const anchor = useRef<Anchor | null>(null);
+  const hold = useCallback(
+    (column: UniqueIdentifier | undefined) => {
+      const left = column === undefined ? undefined : columnNode(board.current, column)?.getBoundingClientRect().left;
+      anchor.current = column === undefined || left === undefined ? null : { column, left };
+    },
+    [board],
+  );
+  useLayoutEffect(() => {
+    const held = anchor.current;
+    anchor.current = null;
+    const box = board.current;
+    const end = spacer.current;
+    if (end && !revealed) end.style.width = "";
+    if (!held || !box || !end) return;
+    const node = columnNode(box, held.column);
+    if (!node) return;
+    const target = box.scrollLeft + node.getBoundingClientRect().left - held.left;
+    for (let pass = 0; revealed && pass < 2; pass++) {
+      const short = target - (box.scrollWidth - box.clientWidth);
+      if (short <= 0) break;
+      end.style.width = `${(Number.parseFloat(end.style.width) || 0) + short}px`;
+    }
+    box.scrollLeft = target;
+  }, [revealed, board, spacer]);
+  return hold;
+}
+
+function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove }: BoardProps<Row>) {
   const board = useRef<HTMLDivElement>(null);
+  const spacer = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(board);
   const fit = useFitHeight(board, useBelow("md"));
   const [dragged, setDragged] = useState<Dragged<Row> | null>(null);
+  const hasEmpty = all.some((column) => column.hidden === "empty");
+  const revealed = dragged !== null && hasEmpty;
+  const columns = useMemo(() => all.filter((column) => !column.hidden || (revealed && column.hidden === "empty")), [all, revealed]);
+  const hold = useStillColumn(board, spacer, revealed);
   const [focused, setFocused] = useState<string | null>(null);
   const focusedRef = useRef<string | null>(null);
   const keep = useCallback((id: string) => {
@@ -210,17 +262,23 @@ function Board<Row>({ columns, rowId, rowLink, rowName, card, onMove }: BoardPro
   const accessibility = useMemo(() => ({ announcements, screenReaderInstructions: { draggable: copy.lists.kanban.instructions } }), [announcements]);
   const started = ({ active }: DragStartEvent) => {
     const row = active.data.current?.row as Row | undefined;
-    if (row !== undefined) setDragged({ id: active.id, row });
+    if (row === undefined) return;
+    if (hasEmpty) hold(ownColumn(active));
+    setDragged({ id: active.id, row });
+  };
+  const settle = (active: Active) => {
+    if (revealed) hold(ownColumn(active));
+    setDragged(null);
   };
   const ended = ({ active, over }: DragEndEvent) => {
-    setDragged(null);
+    settle(active);
     const from = active.data.current;
     const into = over?.data.current;
     if (!from || !over || !into?.accepts || over.id === from.column) return;
     onMove(from.row as Row, into.key as string | null);
   };
-  const cancelled = ({ activatorEvent }: DragCancelEvent) => {
-    setDragged(null);
+  const cancelled = ({ active, activatorEvent }: DragCancelEvent) => {
+    settle(active);
     const card = activatorEvent?.target;
     if (card instanceof Element) (card.closest("[data-slot=kanban-column]") ?? card).scrollIntoView({ block: "nearest", inline: "nearest" });
   };
@@ -250,6 +308,7 @@ function Board<Row>({ columns, rowId, rowLink, rowName, card, onMove }: BoardPro
             sizes={sizes}
           />
         ))}
+        <div ref={spacer} aria-hidden className="-ml-kanban-gap shrink-0" />
       </div>
       <DragOverlay dropAnimation={null}>{dragged && <div className={cn(cardFrame, "border-rule-strong")}>{card(dragged.row)}</div>}</DragOverlay>
     </DndContext>
@@ -282,7 +341,7 @@ function Column<Row>({ column, rowId, rowLink, rowName, card, kept, keep, focuse
   const target = isOver && active?.data.current?.column !== id;
 
   return (
-    <div ref={setNodeRef} data-slot="kanban-column" data-over={target || undefined} className={cn(columnFrame, "snap-start transition-colors data-over:bg-primary-tint")}>
+    <div ref={setNodeRef} data-slot="kanban-column" data-column-id={id} data-over={target || undefined} className={cn(columnFrame, "snap-start transition-colors data-over:bg-primary-tint")}>
       <div className="flex h-kanban-head shrink-0 items-center gap-group-gap px-kanban-head-x">
         <h2 aria-labelledby={groupName(nameId)} className="flex min-w-0 flex-1 items-center gap-group-gap">
           <GroupName id={nameId} label={column.label} count={rows.length} color={column.color} />

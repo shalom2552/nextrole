@@ -13,6 +13,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { render } from "@testing-library/react";
 import { type ReactElement, useState } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import type { BoardDisplay } from "./board-columns";
 import { DisplayButton } from "./DisplayButton";
 import type { ListControls } from "./list-controls";
 import type { ListChange } from "./use-list-state";
@@ -91,13 +92,22 @@ interface DisplayOptions {
   disabled?: boolean;
   fixed?: boolean;
   switchable?: boolean;
+  board?: BoardDisplay;
 }
 
-export function renderDisplay({ width = window.innerWidth, initial = {}, listFields = builtInFields, disabled = false, fixed = false, switchable = false }: DisplayOptions = {}) {
+export function renderDisplay({
+  width = window.innerWidth,
+  initial = {},
+  listFields = builtInFields,
+  disabled = false,
+  fixed = false,
+  switchable = false,
+  board,
+}: DisplayOptions = {}) {
   window.innerWidth = width;
   const view = (controls: ListControls) => (
     <>
-      <DisplayButton {...controls} touch={width < 768} disabled={disabled} fixed={fixed} switchable={switchable} />
+      <DisplayButton {...controls} touch={width < 768} disabled={disabled} fixed={fixed} switchable={switchable} board={board} />
       <button type="button">{nextControl}</button>
     </>
   );

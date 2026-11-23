@@ -118,6 +118,20 @@ export const lists = {
     kanban: `Kanban ${view.title.one}`,
   },
 
+  board: {
+    hidden: (n: number) => `${n} hidden`,
+    hiddenSpoken: (n: number) => `${count(n, column.sentence)} hidden`,
+    allHidden: `All ${column.title.many} Hidden`,
+    allHiddenBody: "The cards are in hidden columns.",
+    showAll: "Show All",
+    hideEmpty: "Hide Empty",
+    hiddenChanged: (n: number) => `${count(n, column.sentence)} hidden`,
+    hideEmptyChanged: "empty columns hidden",
+    cardFields: `Card ${field.title.many}`,
+    cardFieldsReset: `Reset Card ${field.title.many}`,
+    cardFieldsChanged: (n: number) => `${count(n, field.sentence)} on cards`,
+  },
+
   kanban: {
     instructions: "To pick up a card, press Space. Press Left or Right to move it to another column, then Space to drop it, or Escape to cancel.",
     pickedUp: (name: string, column: string) => `Picked up ${name} from ${column}.`,

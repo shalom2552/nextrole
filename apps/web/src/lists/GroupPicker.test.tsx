@@ -58,8 +58,8 @@ const applicationFields = [...builtIn, { ...several, key: "tags", label: "Tags",
 const stage = copy.terms.stage.title.one;
 const role = copy.terms.role.title.one;
 
-test("in a kanban the Group list offers only the fields a board can group by, with no No Grouping", async () => {
-  const { state } = renderDisplay({ listFields: applicationFields, initial: { viewType: "kanban", group: "stage" } });
+test("in a kanban the Group list offers only the fields a board can group by, with no No Grouping, and a choice shows every column", async () => {
+  const { state } = renderDisplay({ listFields: applicationFields, initial: { viewType: "kanban", group: "stage", hiddenColumns: ["~none"] } });
   const panel = await openPanel();
   fireEvent.click(panel.getByRole("button", { name: copy.lists.display.groupedBy(stage) }));
 
@@ -70,7 +70,7 @@ test("in a kanban the Group list offers only the fields a board can group by, wi
   expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(board.map((label) => String(label === stage)));
 
   fireEvent.click(panel.getByRole("option", { name: role }));
-  expect(state()).toMatchObject({ viewType: "kanban", group: "role" });
+  expect(state()).toMatchObject({ viewType: "kanban", group: "role", hiddenColumns: [] });
 });
 
 test("in a kanban the board's default group raises no cue, and another group does", async () => {

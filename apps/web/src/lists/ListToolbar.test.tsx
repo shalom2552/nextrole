@@ -249,7 +249,7 @@ test("on a phone the Display sheet holds the Sort and Group boxes and the column
   fireEvent.click(within(sheet).getByRole("button", { name: copy.lists.display.noGrouping }));
   fireEvent.click(within(within(sheet).getByRole("listbox", { name: copy.lists.display.groupBy })).getByRole("option", { name: label.kind }));
 
-  expect(onChange).toHaveBeenLastCalledWith({ group: "kind" });
+  expect(onChange).toHaveBeenLastCalledWith({ group: "kind", hiddenColumns: [] });
   expect(screen.getByRole("dialog", { name: displayTitle })).toBe(sheet);
   expect(within(sheet).getByRole("button", { name: copy.lists.display.groupedBy(label.kind) }).textContent).toBe(label.kind);
 });
@@ -297,4 +297,36 @@ test("on a phone New is a labeled button named for the record type; with no crea
   renderToolbar({ width: 400, create: undefined });
   await screen.findByRole("button", { name: displayTitle });
   expect(screen.queryByRole("link", { name: newOrganization })).toBeNull();
+});
+
+const hiddenCount = () => document.querySelector<HTMLElement>("[data-slot=hidden-count]");
+const liveRegion = () => document.querySelector("[data-slot=list-toolbar] [aria-live=polite]")?.textContent;
+
+test.each([
+  ["a desktop list, after the count and before the view type", desktopWidth, false, 1],
+  ["a desktop fixed view, before New", desktopWidth, true, 0],
+  ["a phone list, in the Reset and Save row after the chips", 400, false, 3],
+  ["a phone fixed view, in the Reset and Save row after the chips", 400, true, 2],
+])("on %s the toolbar says how many columns are hidden, and the live region says it too", async (_case, width, fixed, row) => {
+  renderToolbar({ width, fixed, hidden: 2, views: fixed ? { tabs: null, actions: null } : { tabs: views.tabs, actions: null } });
+  await screen.findByRole("button", { name: displayTitle });
+
+  const shown = hiddenCount() as HTMLElement;
+  expect(shown.textContent).toBe(copy.lists.board.hidden(2));
+  expect(rowsOf([shown])).toEqual([row]);
+  expect(liveRegion()).toBe(`${count(12, copy.terms.organization.sentence)}, ${copy.lists.board.hiddenSpoken(2)}`);
+  if (width === desktopWidth && !fixed) expect(parts.count().compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  if (width === desktopWidth && fixed) expect(shown.compareDocumentPosition(parts.create()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test.each([
+  ["on a desktop", desktopWidth],
+  ["on a phone", 400],
+])("%s with nothing hidden the toolbar says nothing of hidden columns and adds no row", async (_case, width) => {
+  renderToolbar({ width, fixed: true, hidden: 0, views: { tabs: null, actions: null } });
+  await screen.findByRole("button", { name: displayTitle });
+
+  expect(hiddenCount()).toBeNull();
+  expect(liveRegion()).toBe(count(12, copy.terms.organization.sentence));
+  expect(shownRows()).toHaveLength(1);
 });

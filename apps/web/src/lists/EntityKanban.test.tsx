@@ -213,6 +213,24 @@ test("a filter on the grouped field hides the columns it leaves out", async () =
   expect(columnNames()).toEqual(["Applied", "Saved"]);
 });
 
+test("unchecked and empty columns leave the board, and the toolbar counts them once each", async () => {
+  await openBoard(`&hide=${json([applied.id, saved.id])}&empty=true`);
+
+  expect(columnNames()).toEqual(["Wishlist"]);
+  expect(document.querySelector("[data-slot=hidden-count]")?.textContent).toBe(copy.lists.board.hidden(4));
+});
+
+test("with every column holding cards hidden the board says so, not that nothing matches, and Show All brings them back", async () => {
+  openAt(`/applications?type=kanban&hide=${json([applied.id, wishlist.id])}&empty=true`);
+
+  const showAll = await screen.findByRole("button", { name: copy.lists.board.showAll });
+  expect(screen.queryByText(copy.lists.empty.noMatches)).toBeNull();
+  fireEvent.click(showAll);
+
+  await waitFor(() => expect(cardsIn("Applied")).toEqual(["AcmeBackend Engineer"]));
+  expect(columnNames()).toEqual(["Applied", "Wishlist"]);
+});
+
 test("when search hides every card the board gives way to the no-matches message with Clear", async () => {
   openAt("/applications?type=kanban&q=nothing-like-this");
 

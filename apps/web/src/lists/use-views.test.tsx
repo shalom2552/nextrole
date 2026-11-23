@@ -217,7 +217,7 @@ test("save on a fixed view writes its filters and sort into the built-in view's 
 
 test.each([
   ["hidden columns", { hiddenColumns: [offer] }, { hide: [offer] }],
-  ["Hide Empty", { hideEmpty: true }, { empty: true }],
+  ["hide empty", { hideEmpty: true }, { empty: true }],
   ["card fields", { cardFields: ["role"] }, { card: ["role"] }],
 ] as const)("on a fixed view a change to %s goes to the URL, is an unsaved change, saves into its row, and Reset clears it", async (_name, patch, params) => {
   loaded.current = applicationData;

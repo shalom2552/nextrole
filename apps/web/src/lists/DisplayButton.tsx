@@ -1,12 +1,15 @@
-import { copy, type ListState } from "@nextrole/shared";
-import { SlidersHorizontalIcon } from "lucide-react";
-import { type ComponentType, useState } from "react";
+import { copy, groupKeyOf, type ListState } from "@nextrole/shared";
+import { EyeIcon, SlidersHorizontalIcon } from "lucide-react";
+import { type ComponentType, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
-import { MenuRule } from "../components/picker/PickerMenu";
+import { MenuRule, pickerRow } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
-import { ColumnsSection, columnsChanged } from "./ColumnsSection";
+import { type BoardDisplay, toggleHidden } from "./board-columns";
+import { CheckSection, ColumnsSection, columnsChanged } from "./ColumnsSection";
 import { GroupPicker, groupChanged, groupLabel } from "./GroupPicker";
 import type { ListControls, PanelPickerProps } from "./list-controls";
 import { SortDirection, SortPicker, sortChanged, sortLabel } from "./SortPicker";
@@ -18,17 +21,22 @@ interface DisplayProps extends ListControls {
   disabled: boolean;
   fixed?: boolean;
   switchable?: boolean;
+  board?: BoardDisplay | undefined;
 }
 
 const kanbanChanged = ({ viewType }: ListState) => (viewType === "kanban" ? copy.lists.display.kanbanChanged : null);
 
-export function DisplayButton({ touch, disabled, fixed = false, switchable = false, ...controls }: DisplayProps) {
+const hiddenChanged = ({ hiddenColumns }: ListState) => (hiddenColumns.length > 0 ? copy.lists.board.hiddenChanged(hiddenColumns.length) : null);
+
+const hideEmptyChanged = ({ hideEmpty }: ListState) => (hideEmpty ? copy.lists.board.hideEmptyChanged : null);
+
+export function DisplayButton({ touch, disabled, fixed = false, switchable = false, board, ...controls }: DisplayProps) {
   const [open, setOpen] = useState(false);
   const changes = [
     ...(switchable ? [kanbanChanged] : []),
     sortChanged,
     ...(fixed ? [] : [groupChanged]),
-    ...(controls.state.viewType === "kanban" ? [] : [columnsChanged]),
+    ...(controls.state.viewType === "kanban" ? [hiddenChanged, hideEmptyChanged] : [columnsChanged]),
   ];
   const changed = disabled ? [] : changes.flatMap((change) => change(controls.state, controls.fields) ?? []);
   const name = copy.lists.display.name(changed);
@@ -46,7 +54,7 @@ export function DisplayButton({ touch, disabled, fixed = false, switchable = fal
 
   return (
     <PickerSurface open={open && !disabled} onOpenChange={setOpen} title={copy.lists.display.title} slot="toolbar-menu" className="w-filter-menu" trigger={trigger}>
-      {(inSheet) => <DisplayPanel {...controls} fixed={fixed} switchable={switchable} touch={inSheet} />}
+      {(inSheet) => <DisplayPanel {...controls} fixed={fixed} switchable={switchable} board={board} touch={inSheet} />}
     </PickerSurface>
   );
 }
@@ -58,7 +66,9 @@ const pickers: Record<DisplayPicker, { title: string; Picker: ComponentType<Pane
   group: { title: copy.lists.display.group, Picker: GroupPicker },
 };
 
-function DisplayPanel({ touch, fixed, switchable, ...controls }: ListControls & { touch: boolean; fixed: boolean; switchable: boolean }) {
+type PanelProps = ListControls & { touch: boolean; fixed: boolean; switchable: boolean; board: BoardDisplay | undefined };
+
+function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelProps) {
   const { state, fields } = controls;
   const sort = sortLabel(state, fields);
   const group = groupLabel(state, fields);
@@ -98,11 +108,20 @@ function DisplayPanel({ touch, fixed, switchable, ...controls }: ListControls & 
                 </>
               )}
             </div>
-            {state.viewType !== "kanban" && (
+            {state.viewType !== "kanban" ? (
               <>
                 <MenuRule />
                 <ColumnsSection {...controls} touch={touch} />
               </>
+            ) : (
+              board && (
+                <>
+                  <MenuRule />
+                  <div data-slot="board-display" className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto">
+                    <BoardSection {...controls} board={board} touch={touch} />
+                  </div>
+                </>
+              )
             )}
           </>
         );
@@ -118,5 +137,30 @@ function DisplayPanel({ touch, fixed, switchable, ...controls }: ListControls & 
         );
       }}
     </SubViews>
+  );
+}
+
+function BoardSection({ state, onChange, board, touch }: Pick<ListControls, "state" | "onChange"> & { board: BoardDisplay; touch: boolean }) {
+  const hidden = new Set(state.hiddenColumns);
+  const rows = board.columns.map((column) => {
+    const key = groupKeyOf(column.key);
+    return { key, label: column.label, color: column.color, checked: !hidden.has(key) };
+  });
+  const emptyId = useId();
+  return (
+    <>
+      <CheckSection
+        title={board.title}
+        rows={rows}
+        onToggle={(key) => onChange((current) => ({ hiddenColumns: toggleHidden(current.hiddenColumns, board, key) }))}
+        reset={hidden.size > 0 ? { label: copy.lists.board.showAll, icon: EyeIcon, onSelect: () => onChange({ hiddenColumns: [] }) } : undefined}
+        touch={touch}
+      />
+      <MenuRule />
+      <label htmlFor={emptyId} className={cn(pickerRow(touch), "shrink-0 cursor-pointer justify-between")}>
+        <span className="min-w-0 truncate">{copy.lists.board.hideEmpty}</span>
+        <Switch id={emptyId} checked={state.hideEmpty} onCheckedChange={(hideEmpty) => onChange({ hideEmpty })} />
+      </label>
+    </>
   );
 }

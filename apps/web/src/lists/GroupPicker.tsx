@@ -27,7 +27,7 @@ export function GroupPicker({ fields, state: { group, viewType }, onChange, touc
       choices={choices}
       checked={group ?? noneValue}
       onSelect={(value) => {
-        onChange({ group: value === noneValue ? null : value });
+        onChange({ group: value === noneValue ? null : value, hiddenColumns: [] });
         close();
       }}
       touch={touch}

@@ -5,6 +5,7 @@ import type { Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { type Action, ActionRow, Actions } from "../components/Actions";
 import { useBelow } from "../hooks/use-below";
+import type { BoardDisplay } from "./board-columns";
 import { DisplayButton } from "./DisplayButton";
 import { FilterChips } from "./FilterChips";
 import { FilterButton } from "./FilterButton";
@@ -21,9 +22,11 @@ export interface ListToolbarProps extends ListControls {
   views?: ViewTabsParts;
   create?: Pick<Extract<Action, { to: string }>, "label" | "to">;
   fixed?: boolean;
+  hidden?: number;
+  board?: BoardDisplay | undefined;
 }
 
-export function ListToolbar({ matched, labels, loading, searchRef, views, create, fixed = false, ...controls }: ListToolbarProps) {
+export function ListToolbar({ matched, labels, loading, searchRef, views, create, fixed = false, hidden = 0, board, ...controls }: ListToolbarProps) {
   const phone = useBelow("md");
   const { state, onChange } = controls;
   const search = <SearchField ref={searchRef} value={state.search} onChange={(search) => onChange({ search })} />;
@@ -31,7 +34,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
   const menus = (
     <>
       <FilterButton {...button} />
-      <DisplayButton {...button} fixed={fixed} switchable={phone && !fixed && canBeBoard(controls.fields)} />
+      <DisplayButton {...button} fixed={fixed} switchable={phone && !fixed && canBeBoard(controls.fields)} board={board} />
     </>
   );
   const viewType = !fixed && (loading || canBeBoard(controls.fields)) && <ViewTypeSwitch {...controls} disabled={loading} />;
@@ -41,6 +44,12 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
   const countRegion = (
     <span aria-live="polite" className={countShown ? "ml-auto whitespace-nowrap text-count text-faint" : "sr-only"}>
       {matchedText}
+      {hidden > 0 && <span className="sr-only">, {copy.lists.board.hiddenSpoken(hidden)}</span>}
+    </span>
+  );
+  const hiddenText = hidden > 0 && (
+    <span aria-hidden data-slot="hidden-count" className="shrink-0 whitespace-nowrap text-count text-faint">
+      {copy.lists.board.hidden(hidden)}
     </span>
   );
   const newButton = create && <Actions actions={[{ ...create, icon: PlusIcon, primary: true }]} />;
@@ -62,9 +71,10 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
           )}
         </ActionRow>
         {chips}
-        {views?.actions && (
+        {(views?.actions || hiddenText) && (
           <div data-action-row="" className="flex min-h-control-sm items-center gap-buttons">
-            {views.actions}
+            {views?.actions}
+            {hiddenText && <div className="ml-auto">{hiddenText}</div>}
           </div>
         )}
         {countRegion}
@@ -85,8 +95,14 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
         <div className="w-list-search min-w-0">{search}</div>
         {menus}
         {countRegion}
+        {!fixed && hiddenText}
         {viewType}
-        {fixed && <div className="ml-auto shrink-0">{newButton}</div>}
+        {fixed && (
+          <div className="ml-auto flex shrink-0 items-center gap-buttons">
+            {hiddenText}
+            {newButton}
+          </div>
+        )}
       </ActionRow>
       {fixed ? (
         <div className="flex items-center gap-buttons has-[>:empty:only-child]:hidden">

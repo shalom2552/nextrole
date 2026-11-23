@@ -12,7 +12,7 @@ import {
   type ResolvedEntityType,
 } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
-import { PlusIcon, SearchXIcon } from "lucide-react";
+import { EyeIcon, PlusIcon, SearchXIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { type DataTableColumn, DataTable, type TableGroup } from "../components/DataTable";
@@ -34,6 +34,7 @@ import { useListData } from "./use-list-data";
 import { useListState } from "./use-list-state";
 import { useViews } from "./use-views";
 import { useViewTabs } from "./ViewTabs";
+import { boardColumns } from "./board-columns";
 import { EntityKanban } from "./EntityKanban";
 import { useCardMoves } from "./use-card-moves";
 
@@ -99,6 +100,11 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
     [listContext, definitionOf, colorOf],
   );
   const fields = data?.fields;
+  const boardField = kanban && deferredState ? fields?.find((field) => field.key === deferredState.group) : undefined;
+  const board = useMemo(
+    () => (groups && data && boardField && deferredState ? boardColumns(groups, { type: data.type, field: boardField, state: deferredState, context: data.context }) : undefined),
+    [groups, data, boardField, deferredState],
+  );
   const { type, fields: columnFields } = data ?? (waiting ? {} : (query.shape ?? {}));
   const shownKeys = columnFields ? visibleFields(state.columns, columnFields).map((field) => field.key).join("\n") : "";
   const columns = useMemo(
@@ -106,6 +112,9 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
     [type, columnFields, shownKeys],
   );
   const labels = builtIn.labels;
+  const boardList = boardField?.field?.kind === "singleOption" ? boardField.field.list : undefined;
+  const boardTitle = boardList ? definitionOf(boardList).title : boardField?.label;
+  const boardDisplay = useMemo(() => (board && boardTitle !== undefined ? { title: boardTitle, columns: board.columns } : undefined), [board, boardTitle]);
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
   const phone = useBelow("md");
   const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
@@ -148,6 +157,8 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
       searchRef={searchBox}
       views={viewTabs}
       fixed={list.fixed}
+      hidden={waiting ? 0 : (board?.hidden ?? 0)}
+      board={boardDisplay}
       create={result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
     />
   );
@@ -169,22 +180,29 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
       </EmptyState>
     );
 
+  const allHidden = (
+    <EmptyState icon={EyeIcon} title={copy.lists.board.allHidden} description={copy.lists.board.allHiddenBody}>
+      <Button variant="outline" onClick={() => change({ hiddenColumns: [] })}>
+        {copy.lists.board.showAll}
+      </Button>
+    </EmptyState>
+  );
+
   return (
     <OptionSources value={optionSource ?? null}>
       <div className="flex flex-col md:min-h-0 md:flex-1">
         <div className="border-b px-edge">{toolbar}</div>
         {kanban ? (
           <EntityKanban
-            type={type}
-            fields={fields}
-            context={listContext}
-            state={deferredState}
-            groups={groupsQuery}
+            type={data?.type}
+            field={boardField}
+            columns={{ ...query, data: waiting ? undefined : board?.columns }}
             rowLink={rowLink}
             name={name}
             move={moves.move}
             errorTitle={errorTitle}
             empty={empty}
+            allHidden={allHidden}
           />
         ) : (
           <DataTable
