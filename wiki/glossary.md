@@ -17,9 +17,7 @@ Terms are the user's unless a line names code. Terms for features not built yet 
 **Stage history**: the dated Stages an Application has been in; an **entry** is one Stage and when it was entered (decisions D74). **Merge Stage Changes** is the setting that makes a quick second change correct the entry. _Avoid_: Activity, Timeline, Status history.
 
 **Waiting on me / Waiting on them**: who must act next on an open or active Application, or on a Contact's personal thread; from the latest Interaction's direction, overridden by a Follow-up. _Avoid_: Ball in court.
-
 **Follow-up**: a date, with an optional time and note, on an Application or Contact. Before it the thread is Waiting on them, from it Waiting on me. _Avoid_: Reminder, Snooze, Task.
-
 **Quiet**: Waiting on them because an outgoing Interaction is older than a set number of days, with no pending Follow-up. _Avoid_: Ghosted (a `lost` Stage).
 
 **Role**: a kind of work, an option of the one Roles list: what job an Application is for, and what a Contact does at an Organization. _Avoid_: Job title, Position.
@@ -27,6 +25,10 @@ Terms are the user's unless a line names code. Terms for features not built yet 
 **Hiring role**: a Contact's part in one Application's hiring (recruiter, interviewer, ...), set on the link between them. _Avoid_: Role.
 
 **Interaction**: one dated touch with Contacts and/or about Applications or Organizations, with a kind (message, call, meeting), a medium from an Option list and a direction. Drives Waiting, Quiet and response stats. _Avoid_: Touch, Activity, Message, Reply.
+**Medium**: how an Interaction went (email, LinkedIn, in person, ...), an option of the Mediums list (`mediums`). _Avoid_: Channel (a Source's).
+**Planned Interaction**: an Interaction dated in the future (`isPlanned`). A record's Interactions card (the timeline in #21) lists it under Upcoming, soonest first, above the past ones. _Avoid_: Scheduled, Reminder.
+**Last Contact**: when the latest Interaction linked to that Contact or Application itself took place, planned ones left out (`lastContact`). _Avoid_: Last activity, Last touch.
+**Log button**: one of the one-tap buttons on a record's Interactions card (sent a message, they replied, had a call, met) that logs an Interaction now, linked to that record (`LogButtons`). _Avoid_: Quick add.
 
 **Interview step**: one step of an Application's hiring process, added as it becomes known. _Avoid_: Round, Stage.
 
@@ -35,15 +37,12 @@ Terms are the user's unless a line names code. Terms for features not built yet 
 **Calendar**: the one editable time view (Day, Week, Month) of every dated item; also a view type on any list with a date. _Avoid_: Schedule.
 
 **Routine**: the per-weekday template of Blocks; a single day can be edited without changing it. _Avoid_: Schedule.
-
 **Block**: a timed slot with a focus ("Outreach 09:00-10:00"), optionally a Target, notes and links to any entity. _Avoid_: Time block, Slot.
-
 **Target**: a count a Block aims for, counted from real activity where the Block maps to one, by hand otherwise. _Avoid_: Goal, Quota.
 
 **Task**: a to-do, one-off or recurring, on a day or inside a Block; may link to any entity. _Avoid_: Todo, Action item.
 
 **Document**: a file in the one Docs library, with a kind and versions; a link to it pins one version. _Avoid_: Attachment, File.
-
 **CV**: a Document of kind CV; an Application links to the exact version sent. _Avoid_: Resume.
 
 **Project**: one of the user's own projects, kept as a reference to link and pitch. Not managed: no status or to-dos. _Avoid_: Portfolio item.

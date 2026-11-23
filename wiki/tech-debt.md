@@ -26,7 +26,7 @@ _Kind: current. Cap: 60 lines._
 
 - **Number filter Equals is exact, table cells round**: "equals 1.235" misses a stored 1.23456. Needs the user to say which wins (`matchesFilter`). (2026-11-16)
 
-- **Error toasts stack and Undo drops focus**: `showErrorToast` does not dismiss the toast before it; after Undo in a toast, focus lands on `body` (`apps/web/src/undo/undo.tsx`). (2026-11-16)
+- **Error toasts stack**: `showErrorToast` does not dismiss the toast before it (`apps/web/src/undo/undo.tsx`). (2026-11-16)
 
 - **Picker popovers pass an outside click through**: every picker is a non-modal popover, so clicking a list row with a menu open also opens the record. Real fix: a modal-like outside press for all of them at once. (2026-11-16)
 
@@ -45,3 +45,7 @@ _Kind: current. Cap: 60 lines._
 - **Speed rules have no test**: engineering "Speed" asks for a fixed statement count and a GET count after a write; only the harness reports them. (2026-11-20)
 
 - **`ColumnKeyboardSensor` leans on dnd-kit internals**: it empties `context.current.scrollableAncestors`, which is how the sensor happens to read its scroll ancestors, so a dnd-kit upgrade can break board keyboard moves silently. Real fix needs a public option in dnd-kit to turn off the sensor's ancestor scroll, or our own keyboard sensor; `Kanban.tsx`. (2026-11-22)
+
+- **Scripts hard-code the record type list**: `TYPES` in `scripts/ui-check.mjs` and the type lists in `scripts/perf/api.mjs` and `web.mjs` run in the browser container without the shared package, so a new type is added there by hand. Real fix: read the types from the api or a generated file. (2026-11-23)
+
+- **The New page drafts "now" from the browser's clock**: a browser clock ahead of the server's can save a "now" Interaction as planned. Real fix: send no `occurredAt` while the drafted value is untouched, so the api stamps it (`useDraftStart`, `EntityNewPage.tsx`). (2026-11-23)

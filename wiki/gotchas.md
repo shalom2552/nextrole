@@ -34,11 +34,13 @@ Traps in the api, the database, shared code and tooling, and the reason behind c
 - An undo can put back a custom option id the list no longer has (values are JSONB, decisions D14). Reads drop such ids (`readCustomOptions`) and fill counts skip them (`isFilled`).
 - Postgres checks a unique index row by row inside one UPDATE, so an undo that trades names between rows fails when batched. Undo writes such a table one row at a time, in journal order (`writeRows`, `apps/api/src/journal/journal.ts`).
 - The journal trigger looks each written row up among the change's rows, so a statement costs batch size times change size. Undo shrinks its batch as the change grows; a fixed batch times out (`rowsPerWrite`).
+- A built-in several relation's ids come back sorted by the target's name, a custom one's in stored order (`attachRelated`, `apps/api/src/entities/store.ts`): a link table has no order column, while a custom JSONB array keeps the order the user picked. So chips reorder after a save.
 - An option move knows only plain unique column sets: a partial or expression unique index on a table that references options is invisible to it, and a move that collides there fails (`uniqueKeys`, `apps/api/src/db/references.ts`).
 
 ## Locks
 
 - A write that takes a lock out of the documented order deadlocks with one that follows it, and the user gets "busy" (503). Follow "Lock order" in docs/agents/development.md and prove a new path with a `whileHeld` race (`apps/api/src/test-app.ts`).
+- A write holds all its relation targets, built-in and custom, in one `relations.hold` call, so they come in `recordLockOrder`. Held per field or by slug, an Interaction linking an Application and its Organization deadlocked with that Organization's delete (503).
 - Stage history manual writes hold every Stage, not only the one named: which entry ends newest is known only after the write (`holdStages`).
 - Rows sorted in JS for locking must match Postgres's `ORDER BY` on uuids, plain code-unit order: `localeCompare` deadlocks writes and no test catches it (`compareKeys`, `apps/api/src/db/lock-order.ts`). Bulk ids are lowercased for the same reason (`parseBulkIds`).
 - `bulkLimit` is sized so one bulk request ends before the web's request times out. Raised, big bulk actions fail in the browser though the server finishes them.

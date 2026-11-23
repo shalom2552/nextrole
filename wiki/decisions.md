@@ -148,3 +148,23 @@ Date: 2026-11-22 · Status: accepted
 - Pipeline is a saved view row with a `key`, always a kanban by Stage, not deletable or renamable; its search, filters and sort can be saved. Kanban is a view type on every list, grouped by a single-option or checkbox field the user picks, so a card sits in one column. (user)
 - It is not among the Applications tabs, so the tabs need no built-in case and the nav item cannot lead nowhere; its name stays free for a user view. Rejected: a deletable starter view, because once deleted `/pipeline` is an unsaved board and it returns only with an install record; a page defined in code with nothing saved, because it keeps no filters or sort and is not a saved view.
 - Rejected: a move menu on cards for phones, because a control inside a link card is clumsy; the Stage changes on the record, touch drag is #84. (user)
+
+## D76 An Interaction is a record type whose links to Contacts, Applications and Organizations are built in, at least one required; deleting its last linked record deletes it
+Date: 2026-11-22 · Status: accepted
+- Why a record type: its list, New and record pages, saved views and custom fields come from the generic pages (D32), and it sits in the Entities nav. (user, 2026-11-22)
+- Its links are part of the record, in a join table per relation (D12), so one save can require one of them. Rejected: three link types like People on an Application, because those are separate writes and cannot require a link in the same save. (user, 2026-11-22)
+- Deleting the last record an Interaction is linked to deletes it too, and one Undo brings both back. Rejected: refusing the delete until it is relinked. (user, 2026-11-22) Rejected: keeping it with no link, because it would break the at-least-one rule.
+- An Organization's Interactions include those of its Applications. (user, 2026-11-22)
+- Logging must not be a chore and is optional: nothing may break or nag when few Interactions are logged. (user, 2026-11-22)
+
+## D77 Some built-in fields are computed and read-only: an Interaction's name, a Contact's and an Application's Last Contact
+Date: 2026-11-22 · Status: accepted
+- An Interaction's name is made from it ("Call with Lena Hartmann"). Rejected: its date, which is already a column and a fact; a summary typed each time, because typing slows logging. (user, 2026-11-22)
+- Any date is allowed. One in the future is a planned Interaction: it is listed under Upcoming and does not count in Last Contact. (user, 2026-11-22)
+- Applications have a Last Contact too. (user, 2026-11-22)
+- Last Contact is a field, not a line on the timeline, so lists sort and filter by it with nothing new, and #22 can add Waiting the same way.
+
+## D78 Values the app's logic reads are picked by a fixed-list field kind, not an Option list
+Date: 2026-11-22 · Status: accepted
+- An Interaction's Type (message, call, meeting) and Direction are fixed lists. Rejected: Option lists, because the user could rename what Waiting reads. (user, 2026-11-22)
+- Built-in only, not a custom field kind. The Medium, which no logic reads, is an Option list the user edits.

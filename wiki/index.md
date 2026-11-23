@@ -36,13 +36,13 @@ Read the pages whose "Read when" matches your task, and only those. Lines orient
 
 ## Open
 
-- Light theme (#71) not checked: `--faint` contrast in light, and in dark on hover overlays.
-- The list toolkit (#13 to #15) was not checked on iOS Safari, a real phone keyboard or a real screen reader.
+- Not checked: light theme (#71) `--faint` contrast in light, and in dark on hover overlays; the list toolkit (#13 to #15) on iOS Safari, a real phone keyboard or a real screen reader.
 - Android Chrome, not reproduced in emulation, parked by the user (2026-11-14): pull-to-refresh is lost after a dialog or menu closes; in the picker sheet with the keyboard up, the first swipe does not scroll.
 - Offline on a phone, a record last viewed a while ago does not open: TanStack's default `gcTime` dropped it (`apps/web/src/api/query-client.ts`).
 - A page's crash Retry only resets the error boundary (`PageError`); when cached data caused the crash it crashes again.
 - Creating a record from a picker saves it at once, so cancelling the New page leaves it behind.
-- Relation fields cannot be filtered or grouped.
-- A record header and phone list rows cannot show a custom field (a Contact's Role under the name); the design does.
+- Relation fields cannot be filtered or grouped. A record header and phone list rows cannot show a custom field (a Contact's Role under the name); the design does.
 - The Roles list mixes Contact roles (Recruiter, Founder) with kinds of job: one list or two?
 - No touch drag on the kanban until #84: on a phone Stage changes on the record. (user, 2026-11-22)
+- Interactions are not linkable: not in record search, not mentionable, no relation can target them. If #24 changes that, a delete that sweeps Interactions must also strip relation values naming them.
+- #21 left for the user: phone card rows show no notes; the log toast drops the quotes the Toast pattern puts round a name; Contacts kanban cards could show days since Last Contact as Applications do.

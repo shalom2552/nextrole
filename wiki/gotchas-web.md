@@ -4,7 +4,7 @@ _Kind: current. Cap: 60 lines._
 
 Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and the reason behind web code that looks needless. Test setup traps: docs/agents/development.md "Traps".
 
-## Radix
+## Radix, cmdk, drag, sheets, editor
 
 - A dialog opened from state, with no `Trigger`, sends focus to `body` on close. Use `useReturnFocus`, which reads the opener from the press itself: what had focus is no guide (Safari focuses no button on click, Radix none on a pointer-opened menu).
 - A menu's return of focus closes anything opened before it. Open the next thing from the menu's `onCloseAutoFocus`, after `preventDefault` (`OptionListRows.tsx`).
@@ -15,9 +15,6 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and the reason 
 - Radix closes on Escape from a `document` capture listener, so only a `window` capture listener can go back a view first (`SubViews`).
 - Radix Tabs switches on mousedown, which fights pressing the current tab to open its menu: the view tabs are a hand-built tablist.
 - In browser checks, RadioGroup checks an item on an arrow key only if the key is still down after a timeout: `keyboard.down`, a short wait, `keyboard.up` (as of 2026-11-16).
-
-## cmdk, drag, sheets, editor
-
 - cmdk's default filter also matches each row's value, here a record id. Rows match on their name only (`matchesName`).
 - Search hits arrive after the text changes, so cmdk's highlight can sit on a row that is gone and Enter does nothing. `RelationPicker` controls the highlight; its Enter test does not search first.
 - `SubViews` keeps hidden cmdk lists mounted: a browser script uses `[cmdk-item]:visible`.
@@ -36,8 +33,13 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and the reason 
 - A control that builds its change from the current list state passes `onChange` a function, or two quick changes lose the first (`list-controls.ts`).
 - `onChange` on a color input fires on every move in the browser's picker; only the native `change` event is the final choice (`ColorInput.tsx`).
 - `onWheel` is passive, so `preventDefault` there cannot stop the page scrolling: `useSidewaysWheel` adds its listener by hand.
+- Log buttons (`LogButtons`) use `aria-disabled` and a ref guard, not `disabled`: a disabled button drops focus to `body`, and React state comes too late for two taps in one frame. Playwright's `click()` waits out `aria-disabled`, so a live double-tap check uses `page.touchscreen.tap` or `mouse` calls.
+- A link field that saves on change puts the saved value back when the api refuses it (`revertRefused` on `InlineField`), since a change draft is never saved later; the record page shows the rule's error only while emptying that field would still break it (`useLinkRuleRefusals`).
+- Toast Undo refocuses the control that had focus when the toast showed, if focus was lost. After a click on Undo, focus sits on the toast's button until Sonner removes it, so lost includes focus inside `[data-sonner-toaster]` (`undo.tsx`).
+- The New page's `focusControl` focuses with `preventScroll` and centers the field: on a phone the portaled form bar covers the bottom of the screen.
+- The Interactions card counts a row as planned only when its `occurredAt` is ahead of the browser's clock and more than 60 s after its own `createdAt` (both server stamps), so a log the server stamped as it was made never shows under Upcoming when the browser clock runs behind (`isPlanned`, `InteractionsSection.tsx`).
 
-## TanStack Query
+## TanStack Query, Router, Table, Virtual
 
 - `mutate(variables, { onError })` callbacks run only while the caller is mounted, so a write from a dialog that then closes fails silently. Put the reaction on the hook (`errorToast` on `useUndoableMutation`) or await `mutateAsync`.
 - `invalidateQueries` swallows a refetch's failure, so a write resolves while the cache holds old data. Put the write's answer in the cache first (`cache` on `useUndoableMutation`).
@@ -46,9 +48,6 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and the reason 
 - `useQueries` returns a new array every render, so `useMemo` cannot key on it (`use-list-data.ts`).
 - Search pages by offset, so a record added or deleted between two loads repeats a hit. `useRecordSearch` keeps one hit per id; no test covers it.
 - In tests, observers hear of a fetch on a zero timeout and `mutationFn` runs some microtasks after `mutate`: wait for what the screen shows, and `await act(async () => {})` before swapping a `fetch` stub.
-
-## TanStack Router, Table, Virtual
-
 - The default search parser reads every param as JSON: a hand-typed `?q=42` arrives as a number. Way around: `searchParam` (`use-list-state.ts`).
 - History changes made in one tick become a single `pushState`: a replace then a push drops the replace. Await each navigation (`Layers`, `history-layers.ts`).
 - A navigate drops the history entry's state unless it passes `state: true`, and scrolls to the top unless `resetScroll: false`. On a phone that state marks an open sheet (`replace`, `use-list-state.ts`).
@@ -58,3 +57,4 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and the reason 
 - Measured row sizes are kept for the module, not per mount, so a list reopened with Back has its full height at once and its scroll comes back (`learnedSizes`).
 - A windowed list whose scroll box has no bounded height when it first measures draws every row: the phone board drew all 3,000 cards at first paint. A column's layout effect runs before the board's, so on a phone `useFitHeight` (`Kanban.tsx`) bounds the board from the first render, before it knows its top. The first card, with no gap above it, learns its own size (`cardSize`): sharing one, every card not yet drawn was a gap short and a column scrolled far down landed 42px off.
 - Chrome's scroll anchoring follows a row as the spacer above it grows, so a windowed list scrolled without end: `overflow-anchor: none` on both scroll containers; jsdom cannot show it.
+- `TimelineRows` finds its scroller at run time, the nearest ancestor that scrolls, else the window: on a phone the window, from `md` the record's main column or the sidebar inset, and it changes on resize.

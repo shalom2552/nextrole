@@ -29,3 +29,8 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 
 ## [2026-11-22] rule | view type switch back in the search row
 - `ui` Lists: on desktop the Table and Kanban switch ends the search row, after the count. (user)
+
+## [2026-11-23] work | ticket #21: Interactions
+- Added decisions D76 to D78 (Interaction links and the delete sweep, computed fields, the fixed-list field kind), glossary Medium, Planned Interaction, Last Contact, Log button, and four ui-catalog rows. Build notes are in docs/agents/development.md.
+- `gotchas`: one `relations.hold` per write, link id order. `gotchas-web`: six lines from the review fixes; its sections merged two by two to stay at cap. `glossary`: related terms grouped with no blank line between, to stay at cap.
+- `tech-debt`: two shortcuts added, the Undo focus part paid. Open: two pairs merged, Interactions linkability and the #21 calls for the user added.
