@@ -2,12 +2,12 @@ import {
   type CardSetup,
   copy,
   type EntityRecord,
+  filterMatcher,
   groupKeyOf,
   isRequiredField,
   type ListContext,
   type ListField,
   type ListState,
-  matchesFilter,
   type ResolvedEntityType,
   toggleKey,
 } from "@nextrole/shared";
@@ -20,6 +20,7 @@ export interface BoardSetup {
   field: ListField;
   state: ListState;
   context: ListContext;
+  today: string;
 }
 
 export interface Board {
@@ -39,20 +40,21 @@ export const showAllColumns: Pick<ListState, "hiddenColumns" | "hideEmpty"> = { 
 
 export const toggleHidden = (hidden: readonly string[], board: BoardDisplay, key: string) => toggleKey(hidden, board.order, key);
 
-function columnMatcher(field: ListField, state: ListState, context: ListContext) {
-  const filters = state.filters.filter((filter) => filter.field === field.key);
+function columnMatcher({ field, state, context, today }: BoardSetup) {
+  const matchers = state.filters.filter((filter) => filter.field === field.key).map((filter) => filterMatcher(filter, today));
   const dropValue = field.grouping?.dropValue;
-  if (filters.length === 0 || !dropValue) return () => true;
+  if (matchers.length === 0 || !dropValue) return () => true;
   return (key: string | null) => {
     const probe: EntityRecord = { id: "", createdAt: "", updatedAt: "", values: { [field.key]: dropValue(key) } };
     const value = field.filterValue(probe, context);
-    return filters.every((filter) => matchesFilter(filter, value));
+    return matchers.every((matches) => matches(value));
   };
 }
 
-export function boardColumns(groups: readonly TableGroup<EntityRecord>[], { type, field, state, context }: BoardSetup): Board {
+export function boardColumns(groups: readonly TableGroup<EntityRecord>[], setup: BoardSetup): Board {
+  const { type, field, state } = setup;
   const required = !!field.field && isRequiredField(type, field.field);
-  const matches = columnMatcher(field, state, context);
+  const matches = columnMatcher(setup);
   const dropValue = field.grouping?.dropValue;
   const picked = new Set(state.hiddenColumns);
   let hidden = 0;

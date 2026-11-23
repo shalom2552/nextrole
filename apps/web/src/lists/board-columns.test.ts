@@ -40,11 +40,13 @@ const kindGroups: TableGroup<EntityRecord>[] = [
   { key: null, label: "No Kind", rows: [] },
 ];
 
+const today = "2024-02-01";
+
 const pipeline = (patch: Partial<ListState>) => ({ ...defaultListState(applicationType), viewType: "kanban" as const, group: "stage", ...patch });
 const byKind = (patch: Partial<ListState>) => ({ ...defaultListState(organizationType), viewType: "kanban" as const, group: "kind", ...patch });
 
-const onStages = (patch: Partial<ListState>) => boardColumns(stageGroups, { type: applications, field: stage, state: pipeline(patch), context });
-const onKinds = (patch: Partial<ListState>, groups = kindGroups) => boardColumns(groups, { type: organizations, field: kind, state: byKind(patch), context });
+const onStages = (patch: Partial<ListState>) => boardColumns(stageGroups, { type: applications, field: stage, state: pipeline(patch), context, today });
+const onKinds = (patch: Partial<ListState>, groups = kindGroups) => boardColumns(groups, { type: organizations, field: kind, state: byKind(patch), context, today });
 const marks = (board: ReturnType<typeof boardColumns>) => board.columns.map((column) => [column.label, column.hidden ?? null]);
 
 test("with nothing hidden every column shows and none is counted", () => {
@@ -105,7 +107,7 @@ test("only unchecked columns the board shows count as picked, and every column k
 
 test("a required field's no-value column with cards is listed and can be hidden", () => {
   const groups = stageGroups.map((group) => (group.key === null ? { ...group, rows: [card(9)] } : group));
-  const board = boardColumns(groups, { type: applications, field: stage, state: pipeline({ hiddenColumns: ["~none"] }), context });
+  const board = boardColumns(groups, { type: applications, field: stage, state: pipeline({ hiddenColumns: ["~none"] }), context, today });
   expect(marks(board).at(-1)).toEqual(["No Stage", "picked"]);
   expect(board.columns.at(-1)?.droppable).toBe(false);
   expect(board.hidden).toBe(1);

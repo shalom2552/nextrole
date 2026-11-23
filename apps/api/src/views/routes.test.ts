@@ -38,6 +38,7 @@ const filtered = {
     { field: "kind", type: "options", ids: [uuid(1)] },
     { field: uuid(2), type: "number", op: "between", from: null, to: 5 },
     { field: uuid(3), type: "date", op: "between", from: "2024-01-01", to: null },
+    { field: uuid(4), type: "date", op: "between", from: { days: -3 }, to: { days: 0 } },
   ],
   group: "location",
   columns: ["kind"],
@@ -106,7 +107,7 @@ test("a bad type, name or state answers 400", async () => {
   expect((await inject("DELETE", "/api/views/nope")).statusCode).toBe(404);
 });
 
-test("a state with filters, one-ended ranges and fields that do not exist round-trips unchanged", async () => {
+test("a state with filters, one-ended ranges, days from today and fields that do not exist round-trips unchanged", async () => {
   const view = (await create("Mine", organizationType.slug, filtered)).json().data;
   expect(view.state).toEqual(filtered);
   expect((await list())[0].state).toEqual(filtered);
@@ -210,13 +211,18 @@ test("a stored view from an older list state still reads, losing only what it ca
   const stored = {
     ...filtered,
     archived: "hide",
-    filters: [filtered.filters[0], { field: "founded", type: "date", op: "around", date: "2024-01-01" }],
+    filters: [
+      filtered.filters[0],
+      { field: "founded", type: "date", op: "around", date: "2024-01-01" },
+      { field: uuid(5), type: "date", op: "on", date: { days: 7, unit: "week" } },
+      filtered.filters[3],
+    ],
     viewType: "gallery",
   };
   await withoutJournal(testApp.database.db, (tx) => tx.insert(savedViews).values({ entityType: "organizations", name: "Old", state: stored }));
 
   const [view] = await list();
-  expect(view.state).toEqual({ ...filtered, filters: [filtered.filters[0]], viewType: "table" });
+  expect(view.state).toEqual({ ...filtered, filters: [filtered.filters[0], filtered.filters[3]], viewType: "table" });
   const [row] = await testApp.database.db.select().from(savedViews).where(eq(savedViews.name, "Old"));
   expect(row?.state).toEqual(stored);
 });

@@ -9,6 +9,8 @@ import { listFieldsOf } from "./fields.js";
 import type { ListContext } from "./kinds.js";
 import { defaultListState, type ListState } from "./state.js";
 
+const today = "2024-02-01";
+
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [employer, agency, staffing, health, gone] = [1, 2, 3, 11, 99].map(uuid) as [string, string, string, string, string];
 
@@ -45,7 +47,7 @@ function record(name: string, values: Record<string, unknown> = {}): EntityRecor
 
 const state = (patch: Partial<ListState>): ListState => ({ ...defaultListState(organizationType), ...patch });
 const grouped = (records: readonly EntityRecord[], patch: Partial<ListState>) =>
-  applyListState(records, state(patch), fields, context).groups.map((group) => ({
+  applyListState(records, state(patch), fields, context, today).groups.map((group) => ({
     key: group.key,
     label: group.label,
     names: group.rows.map((row) => row.values.name),
@@ -69,7 +71,7 @@ test("groups follow list order, every option is kept even when empty, and No com
 });
 
 test("an option's group carries the option's color and its list; the No group and checkbox groups carry none", () => {
-  const colors = (patch: Partial<ListState>) => applyListState(records, state(patch), fields, context).groups.map((group) => group.color);
+  const colors = (patch: Partial<ListState>) => applyListState(records, state(patch), fields, context, today).groups.map((group) => group.color);
   expect(colors({ group: "kind" })).toEqual([
     { list: "organization-kinds", color: "gray" },
     { list: "organization-kinds", color: "gray" },
@@ -96,7 +98,7 @@ test("rows inside each group follow the sort, and the group order ignores it", (
 });
 
 test("groups hold only matched records, keep their empty groups, and records run group by group", () => {
-  const result = applyListState(records, state({ group: "kind", search: "l" }), fields, context);
+  const result = applyListState(records, state({ group: "kind", search: "l" }), fields, context, today);
   expect(result.groups.map((group) => group.rows.length)).toEqual([0, 1, 0, 2]);
   expect(result.records.map((found) => found.values.name)).toEqual(["Globex", "Hooli", "Umbrella"]);
   expect(result.total).toBe(5);
@@ -153,7 +155,7 @@ describe("a multi select", () => {
 
   test("rows in each band follow the sort; the matched records count each record once, in the order first shown", () => {
     withSectors(() => {
-      const result = applyListState(sectored, state({ group: "sectors", sort: { field: "name", direction: "desc" } }), fields, context);
+      const result = applyListState(sectored, state({ group: "sectors", sort: { field: "name", direction: "desc" } }), fields, context, today);
       expect(result.groups.map((group) => group.rows.map((row) => row.values.name))).toEqual([["Acme"], ["Initech", "Globex"], ["Initech"], ["Umbrella", "Hooli"]]);
       expect(result.records.map((found) => found.values.name)).toEqual(["Acme", "Initech", "Globex", "Umbrella", "Hooli"]);
       expect(result.total).toBe(5);
@@ -162,7 +164,7 @@ describe("a multi select", () => {
 
   test("groups after search and filters", () => {
     withSectors(() => {
-      const result = applyListState(sectored, state({ group: "sectors", search: "init" }), fields, context);
+      const result = applyListState(sectored, state({ group: "sectors", search: "init" }), fields, context, today);
       expect(result.groups.map((group) => group.rows.length)).toEqual([0, 1, 1, 0]);
       expect(result.records).toHaveLength(1);
     });

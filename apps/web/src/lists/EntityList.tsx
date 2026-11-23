@@ -23,6 +23,7 @@ import { type OptionSource, OptionSources } from "../entities/fields/cells";
 import { listedFields } from "../entities/fields/list-parts";
 import { entityLooks } from "../entities/look";
 import { useBelow } from "../hooks/use-below";
+import { useToday } from "../hooks/use-today";
 import { newLabel, newPath, recordPath } from "../entities/paths";
 import { useRecordIdentity } from "../entities/use-record-identity";
 import { useListDefinitionOf } from "../option-lists/api";
@@ -83,9 +84,10 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const deferredState = useDeferredValue(waiting ? null : state);
   const moves = useCardMoves(builtIn, data?.records);
   const records = moves.records;
+  const today = useToday();
   const result = useMemo(
-    () => (data && records && deferredState ? applyListState(records, deferredState, data.fields, data.context) : undefined),
-    [data, records, deferredState],
+    () => (data && records && deferredState ? applyListState(records, deferredState, data.fields, data.context, today) : undefined),
+    [data, records, deferredState, today],
   );
   const colorOf = useOptionColors();
   const groups = useMemo(
@@ -107,8 +109,9 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const fields = data?.fields;
   const boardField = kanban && deferredState ? fields?.find((field) => field.key === deferredState.group) : undefined;
   const board = useMemo(
-    () => (groups && data && boardField && deferredState ? boardColumns(groups, { type: data.type, field: boardField, state: deferredState, context: data.context }) : undefined),
-    [groups, data, boardField, deferredState],
+    () =>
+      groups && data && boardField && deferredState ? boardColumns(groups, { type: data.type, field: boardField, state: deferredState, context: data.context, today }) : undefined,
+    [groups, data, boardField, deferredState, today],
   );
   const { type, fields: columnFields } = data ?? (waiting ? {} : (query.shape ?? {}));
   const shownKeys = columnFields ? visibleFields(state.columns, columnFields).map((field) => field.key).join("\n") : "";

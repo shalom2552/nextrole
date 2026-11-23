@@ -5,7 +5,7 @@ import type { EntityRecord } from "../fields/entity-values.js";
 import type { Option } from "../option-lists/definition.js";
 import { applyListState, resolveListState } from "./apply.js";
 import { listFieldsOf } from "./fields.js";
-import type { ListFilter } from "./filters.js";
+import { dayOf, type ListFilter, resolveFilterDay } from "./filters.js";
 import type { ListContext } from "./kinds.js";
 import { defaultListState, type ListState } from "./state.js";
 
@@ -45,8 +45,10 @@ function record(name: string, values: Record<string, unknown> = {}): EntityRecor
 }
 
 const state = (filters: ListFilter[], patch: Partial<ListState> = {}): ListState => ({ ...defaultListState(organizationType), filters, ...patch });
-const matched = (records: readonly EntityRecord[], ...filters: ListFilter[]) =>
-  applyListState(records, state(filters), fields, context).records.map((found) => found.values.name);
+const today = "2024-02-01";
+const matchedOn = (day: string, records: readonly EntityRecord[], ...filters: ListFilter[]) =>
+  applyListState(records, state(filters), fields, context, day).records.map((found) => found.values.name);
+const matched = (records: readonly EntityRecord[], ...filters: ListFilter[]) => matchedOn(today, records, ...filters);
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -150,6 +152,87 @@ test("a date without a time is the same day in every zone", () => {
   expect(matched(days, { field: "founded", type: "date", op: "between", from: "2024-02-01", to: "2024-02-01" })).toEqual(["Feb 1"]);
 });
 
+test("a filter day is a day as it is, or days from today counted on the calendar", () => {
+  expect(resolveFilterDay("2024-02-29", "2030-06-15")).toBe("2024-02-29");
+  expect(resolveFilterDay({ days: 0 }, "2024-02-29")).toBe("2024-02-29");
+  expect(resolveFilterDay({ days: 1 }, "2024-01-31")).toBe("2024-02-01");
+  expect(resolveFilterDay({ days: -1 }, "2024-03-01")).toBe("2024-02-29");
+  expect(resolveFilterDay({ days: -1 }, "2023-03-01")).toBe("2023-02-28");
+  expect(resolveFilterDay({ days: 1 }, "2024-02-28")).toBe("2024-02-29");
+  expect(resolveFilterDay({ days: 1 }, "2023-12-31")).toBe("2024-01-01");
+  expect(resolveFilterDay({ days: -1 }, "2024-01-01")).toBe("2023-12-31");
+  expect(resolveFilterDay({ days: 366 }, "2024-01-01")).toBe("2025-01-01");
+  expect(resolveFilterDay({ days: -9999 }, "2024-02-01")).toBe("1996-09-16");
+});
+
+test.each(["America/New_York", "Pacific/Kiritimati", "Europe/London"])("days from today count whole days across a clock change in %s", (zone) => {
+  vi.stubEnv("TZ", zone);
+  expect(resolveFilterDay({ days: 1 }, "2024-03-09")).toBe("2024-03-10");
+  expect(resolveFilterDay({ days: 1 }, "2024-03-10")).toBe("2024-03-11");
+  expect(resolveFilterDay({ days: -1 }, "2024-03-31")).toBe("2024-03-30");
+  expect(resolveFilterDay({ days: 7 }, "2024-10-27")).toBe("2024-11-03");
+});
+
+test("today is the calendar day where the list is read, up to its last millisecond", () => {
+  vi.stubEnv("TZ", "America/New_York");
+  expect(dayOf(new Date("2024-03-10T04:59:59.999Z"))).toBe("2024-03-09");
+  expect(dayOf(new Date("2024-03-10T05:00:00.000Z"))).toBe("2024-03-10");
+  vi.stubEnv("TZ", "Asia/Tokyo");
+  expect(dayOf(new Date("2024-03-09T14:59:59.999Z"))).toBe("2024-03-09");
+  expect(dayOf(new Date("2024-03-09T15:00:00.000Z"))).toBe("2024-03-10");
+  expect(dayOf(new Date("0999-12-31T12:00:00.000Z"))).toBe("0999-12-31");
+});
+
+const around = [
+  record("Week ago", { founded: "2024-01-25" }),
+  record("Yesterday", { founded: "2024-01-31" }),
+  record("Today", { founded: "2024-02-01" }),
+  record("Tomorrow", { founded: "2024-02-02" }),
+  record("Fortnight", { founded: "2024-02-15" }),
+  record("None"),
+];
+
+test("on matches the one day, fixed or relative", () => {
+  expect(matched(around, { field: "founded", type: "date", op: "on", date: "2024-01-31" })).toEqual(["Yesterday"]);
+  expect(matched(around, { field: "founded", type: "date", op: "on", date: { days: 0 } })).toEqual(["Today"]);
+  expect(matched(around, { field: "founded", type: "date", op: "on", date: { days: 1 } })).toEqual(["Tomorrow"]);
+});
+
+test("before and after days from today leave out that day", () => {
+  expect(matched(around, { field: "founded", type: "date", op: "before", date: { days: 0 } })).toEqual(["Week ago", "Yesterday"]);
+  expect(matched(around, { field: "founded", type: "date", op: "before", date: { days: -7 } })).toEqual([]);
+  expect(matched(around, { field: "founded", type: "date", op: "after", date: { days: 0 } })).toEqual(["Fortnight", "Tomorrow"]);
+});
+
+test("a between of days from today includes both ends, in either order, and mixes with a fixed day", () => {
+  const pastWeek = (from: number, to: number) => matched(around, { field: "founded", type: "date", op: "between", from: { days: from }, to: { days: to } });
+  expect(pastWeek(-7, 0)).toEqual(["Today", "Week ago", "Yesterday"]);
+  expect(pastWeek(0, -7)).toEqual(["Today", "Week ago", "Yesterday"]);
+  expect(pastWeek(0, 14)).toEqual(["Fortnight", "Today", "Tomorrow"]);
+  expect(matched(around, { field: "founded", type: "date", op: "between", from: "2024-02-02", to: { days: -1 } })).toEqual(["Today", "Tomorrow", "Yesterday"]);
+  expect(matched(around, { field: "founded", type: "date", op: "between", from: { days: 1 }, to: null })).toEqual(["Fortnight", "Tomorrow"]);
+  expect(matched(around, { field: "founded", type: "date", op: "between", from: null, to: { days: -1 } })).toEqual(["Week ago", "Yesterday"]);
+});
+
+test("days from today on a date and time compare the day it falls on where the list is read", () => {
+  const records = [record("Late call", { met: "2024-03-10T03:30:00.000Z" })];
+  const onToday = (day: string) => matchedOn(day, records, { field: "met", type: "date", op: "on", date: { days: 0 } });
+  vi.stubEnv("TZ", "America/New_York");
+  expect(onToday("2024-03-09")).toEqual(["Late call"]);
+  expect(onToday("2024-03-10")).toEqual([]);
+  vi.stubEnv("TZ", "Asia/Tokyo");
+  expect(onToday("2024-03-09")).toEqual([]);
+  expect(onToday("2024-03-10")).toEqual(["Late call"]);
+});
+
+test("the same relative filter matches other rows on another day, and a fixed one the same rows", () => {
+  const pastWeek: ListFilter = { field: "founded", type: "date", op: "between", from: { days: -7 }, to: { days: 0 } };
+  expect(matchedOn("2024-02-01", around, pastWeek)).toEqual(["Today", "Week ago", "Yesterday"]);
+  expect(matchedOn("2024-02-15", around, pastWeek)).toEqual(["Fortnight"]);
+  const fixed: ListFilter = { field: "founded", type: "date", op: "between", from: "2024-01-25", to: "2024-02-01" };
+  expect(matchedOn("2024-02-01", around, fixed)).toEqual(matchedOn("2031-07-04", around, fixed));
+});
+
 test("a single select matches any of the chosen options", () => {
   const records = [record("Acme", { kind: employer }), record("Globex", { kind: agency }), record("Initech", { kind: staffing }), record("None")];
   expect(matched(records, { field: "kind", type: "options", ids: [employer, staffing] })).toEqual(["Acme", "Initech"]);
@@ -181,6 +264,8 @@ test.each<[string, ListFilter, unknown[]]>([
   ["at most", { field: "score", type: "number", op: "between", from: null, to: 100 }, [null, "", false]],
   ["before", { field: "founded", type: "date", op: "before", date: "9999-12-31" }, [null, "", "not a date"]],
   ["after", { field: "founded", type: "date", op: "after", date: "0001-01-01" }, [null, ""]],
+  ["on", { field: "founded", type: "date", op: "on", date: { days: 0 } }, [null, "", "not a date"]],
+  ["days between", { field: "founded", type: "date", op: "between", from: { days: -9999 }, to: { days: 9999 } }, [null, "", "not a date"]],
   ["date between", { field: "founded", type: "date", op: "between", from: "0001-01-01", to: "9999-12-31" }, [null, ""]],
   ["on or after", { field: "founded", type: "date", op: "between", from: "0001-01-01", to: null }, [null, "", "not a date"]],
   ["on or before", { field: "founded", type: "date", op: "between", from: null, to: "9999-12-31" }, [null, ""]],
@@ -202,7 +287,7 @@ test("filters on different fields must all match, and work with search", () => {
     { field: "kind", type: "options", ids: [employer] },
   ];
   expect(matched(records, ...filters)).toEqual(["Acme Labs", "Globex"]);
-  const result = applyListState(records, state(filters, { search: "acme" }), fields, context);
+  const result = applyListState(records, state(filters, { search: "acme" }), fields, context, today);
   expect(result.records.map((found) => found.values.name)).toEqual(["Acme Labs"]);
   expect(result.total).toBe(4);
 });

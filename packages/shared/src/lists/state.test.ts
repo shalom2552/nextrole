@@ -87,6 +87,13 @@ const everyFilter = [
   { field: "k", type: "number", op: "between", from: null, to: -2 },
   { field: "l", type: "date", op: "between", from: "2024-02-29", to: null },
   { field: "m", type: "date", op: "between", from: null, to: "2024-01-31" },
+  { field: "n", type: "date", op: "on", date: "2024-02-29" },
+  { field: "o", type: "date", op: "on", date: { days: 0 } },
+  { field: "p", type: "date", op: "before", date: { days: -7 } },
+  { field: "q", type: "date", op: "after", date: { days: 9999 } },
+  { field: "r", type: "date", op: "between", from: { days: -9999 }, to: { days: 0 } },
+  { field: "s", type: "date", op: "between", from: "2024-01-01", to: { days: 14 } },
+  { field: "t", type: "date", op: "between", from: null, to: { days: -1 } },
   { field: "h", type: "options", ids: [uuid(1), uuid(2)] },
   { field: "i", type: "checkbox", checked: false },
 ];
@@ -108,6 +115,17 @@ test.each([
   ["a date between missing a key", { field: "a", type: "date", op: "between", to: "2024-02-01" }],
   ["a date between with neither end", { field: "a", type: "date", op: "between", from: null, to: null }],
   ["a date between with one end no calendar day", { field: "a", type: "date", op: "between", from: null, to: "2023-02-29" }],
+  ["days that are not whole", { field: "a", type: "date", op: "before", date: { days: 1.5 } }],
+  ["days over the limit", { field: "a", type: "date", op: "after", date: { days: 10000 } }],
+  ["days under the limit", { field: "a", type: "date", op: "after", date: { days: -10000 } }],
+  ["days given as text", { field: "a", type: "date", op: "on", date: { days: "7" } }],
+  ["days that are not finite", { field: "a", type: "date", op: "on", date: { days: Number.NaN } }],
+  ["days with a unit", { field: "a", type: "date", op: "before", date: { days: 7, unit: "week" } }],
+  ["an empty day", { field: "a", type: "date", op: "on", date: {} }],
+  ["days as a list", { field: "a", type: "date", op: "on", date: [7] }],
+  ["a between with a bad relative end", { field: "a", type: "date", op: "between", from: { days: 1 }, to: { days: 0.5 } }],
+  ["an on with a range", { field: "a", type: "date", op: "on", from: "2024-01-01", to: null }],
+  ["a number operator on a date", { field: "a", type: "date", op: "eq", date: "2024-01-01" }],
   ["no options", { field: "a", type: "options", ids: [] }],
   ["an option id that is not a uuid", { field: "a", type: "options", ids: ["k-agency"] }],
   ["the same option twice", { field: "a", type: "options", ids: [uuid(1), uuid(1)] }],
@@ -117,6 +135,11 @@ test.each([
   ["no field", { type: "checkbox", checked: true }],
 ])("a filter with %s is refused", (_name, filter) => {
   expect(listStateReaders.filters([filter]).ok).toBe(false);
+});
+
+test("minus zero days read as zero days", () => {
+  const read = listStateReaders.filters([{ field: "a", type: "date", op: "on", date: { days: -0 } }]);
+  expect(read.ok && read.value[0]).toEqual({ field: "a", type: "date", op: "on", date: { days: 0 } });
 });
 
 test("filters must be a list with one filter per field", () => {

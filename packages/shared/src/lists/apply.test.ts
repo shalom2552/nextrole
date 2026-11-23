@@ -10,6 +10,8 @@ import { listFieldsOf } from "./fields.js";
 import type { ListContext } from "./kinds.js";
 import { defaultListState, type ListState, type SortDirection } from "./state.js";
 
+const today = "2024-02-01";
+
 const base = { entityType: "organizations", position: 0, showInTable: false } as const;
 const definitions: CustomFieldDefinition[] = [
   { ...base, id: "score", label: "Score", kind: "number", min: null, max: null },
@@ -37,7 +39,7 @@ function record(name: string, values: Record<string, unknown> = {}): EntityRecor
 
 const state = (patch: Partial<ListState>): ListState => ({ ...defaultListState(type), ...patch });
 const names = (records: readonly EntityRecord[], patch: Partial<ListState>) =>
-  applyListState(records, state(patch), fields, context).records.map((found) => found.values.name);
+  applyListState(records, state(patch), fields, context, today).records.map((found) => found.values.name);
 
 const paragraph = (...content: unknown[]) => ({ type: "paragraph", content });
 const doc = (...content: unknown[]) => ({ type: "doc", content });
@@ -85,16 +87,16 @@ test("search skips fields that are not searchable", () => {
 
 test("an ungrouped list is one group of the shown records, with no key or label", () => {
   const records = [record("B"), record("A"), record("Bee")];
-  const result = applyListState(records, state({ search: "b" }), fields, context);
+  const result = applyListState(records, state({ search: "b" }), fields, context, today);
   expect(result.groups).toEqual([{ key: null, label: null, rows: result.records }]);
   expect(result.records.map((found) => found.values.name)).toEqual(["B", "Bee"]);
 });
 
 test("a blank search keeps every record and total counts all of them", () => {
   const records = [record("B"), record("A")];
-  const result = applyListState(records, state({ search: "  " }), fields, context);
+  const result = applyListState(records, state({ search: "  " }), fields, context, today);
   expect(result.records.map((found) => found.values.name)).toEqual(["A", "B"]);
-  expect(applyListState(records, state({ search: "zzz" }), fields, context)).toEqual({ total: 2, records: [], groups: [{ key: null, label: null, rows: [] }] });
+  expect(applyListState(records, state({ search: "zzz" }), fields, context, today)).toEqual({ total: 2, records: [], groups: [{ key: null, label: null, rows: [] }] });
 });
 
 function sortsWithEmptiesLast(field: string, values: [low: unknown, high: unknown]) {
@@ -219,7 +221,7 @@ describe("a kanban", () => {
 
   test("groups the records by the resolved field", () => {
     const records = [record("Acme", { kind: "k-agency" }), record("Globex")];
-    expect(applyListState(records, kanban({ group: null }), fields, context).groups.map((group) => group.key)).toEqual(["k-employer", "k-agency", null]);
+    expect(applyListState(records, kanban({ group: null }), fields, context, today).groups.map((group) => group.key)).toEqual(["k-employer", "k-agency", null]);
   });
 });
 
@@ -244,7 +246,7 @@ const jobs = resolveEntityType(
 );
 const jobFields = listFieldsOf(jobs);
 const jobNames = (records: readonly EntityRecord[], patch: Partial<ListState>) =>
-  applyListState(records, { ...defaultListState(jobs), ...patch }, jobFields, context).records.map((found) => found.values.name);
+  applyListState(records, { ...defaultListState(jobs), ...patch }, jobFields, context, today).records.map((found) => found.values.name);
 
 test("a salary sorts by its yearly value, empties last both ways", () => {
   const records = [

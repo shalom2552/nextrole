@@ -101,6 +101,17 @@ test("one unreadable filter costs only itself", () => {
   expect(readStoredState({ ...fullState, filters }, organizationType).filters).toEqual(fullState.filters);
 });
 
+test("a filter of days from today saves and reads back as itself", () => {
+  const relative = { ...fullState, filters: [...fullState.filters, { field: "founded", type: "date", op: "between", from: { days: -3 }, to: { days: 0 } }] };
+  expect(parseViewPatch({ state: relative }, organizationType)).toEqual({ ok: true, value: { state: relative } });
+  expect(readStoredState(relative, organizationType)).toEqual(relative);
+});
+
+test("a stored filter with unreadable days costs only itself", () => {
+  const filters = [fullState.filters[0], { field: "founded", type: "date", op: "before", date: { days: 7, unit: "week" } }, fullState.filters[1]];
+  expect(readStoredState({ ...fullState, filters }, organizationType).filters).toEqual(fullState.filters);
+});
+
 test("a second filter on the same field is dropped, the first kept", () => {
   const filters = [fullState.filters[0], { field: "kind", type: "options", ids: [uuid(2)] }];
   expect(readStoredState({ ...fullState, filters }, organizationType).filters).toEqual([fullState.filters[0]]);

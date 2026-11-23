@@ -41,7 +41,13 @@ test("each kind of field opens its own editor", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
   fireEvent.click(await screen.findByRole("option", { name: "Founded" }));
-  expect(within(condition()).getAllByRole("radio")).toHaveLength(3);
+  expect(within(condition()).getAllByRole("radio").map((radio) => radio.textContent)).toEqual([
+    copy.lists.filter.ops.on,
+    copy.lists.filter.ops.before,
+    copy.lists.filter.ops.after,
+    copy.lists.filter.ops.between,
+  ]);
+  expect(within(condition()).getByRole("radio", { name: copy.lists.filter.ops.on }).getAttribute("aria-checked")).toBe("true");
   expect(document.activeElement?.getAttribute("type")).toBe("date");
 
   fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
@@ -130,6 +136,20 @@ test("a date applies as a day, and a range with one day is on or after it", asyn
   expect(list.filters()).toEqual([{ field: ids.founded, type: "date", op: "between", from: "2020-03-01", to: null }]);
   type(screen.getByLabelText(copy.lists.filter.to), "2021-01-01");
   expect(list.filters()).toEqual([{ field: ids.founded, type: "date", op: "between", from: "2020-03-01", to: "2021-01-01" }]);
+});
+
+test("a new date filter starts on On, which keeps the one day", async () => {
+  const list = renderMenu();
+  await openField("Founded");
+  type(document.activeElement as HTMLElement, "2020-03-01");
+  expect(list.filters()).toEqual([{ field: ids.founded, type: "date", op: "on", date: "2020-03-01" }]);
+});
+
+test("the menu row of a filter of days from today says them in words", async () => {
+  renderMenu([{ field: ids.founded, type: "date", op: "before", date: { days: -14 } }]);
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.lists.filter.title}`) }));
+  const row = await screen.findByRole("option", { name: /^Founded/ });
+  expect(row.textContent).toBe(`Founded${copy.lists.filter.before(copy.lists.filter.daysAgo(14))}`);
 });
 
 test("a date the list's reader would refuse takes the filter off and is called wrong at the box", async () => {

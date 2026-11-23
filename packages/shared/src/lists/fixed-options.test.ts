@@ -10,6 +10,8 @@ import { type ListFilter, readFilter } from "./filters.js";
 import { type ListContext, listKindOf } from "./kinds.js";
 import { defaultListState, type ListState } from "./state.js";
 
+const today = "2024-02-01";
+
 const fields = listFieldsOf(resolveEntityType(interactionType, []));
 const context: ListContext = { options: () => [] };
 
@@ -21,7 +23,7 @@ function record(name: string, kind: string | null): EntityRecord {
 
 const records = [record("Lunch", "meeting"), record("Ping", "message"), record("Ring", "call"), record("Odd", null), record("Chat", "message")];
 const state = (patch: Partial<ListState>): ListState => ({ ...defaultListState(interactionType), ...patch });
-const names = (patch: Partial<ListState>) => applyListState(records, state(patch), fields, context).records.map((found) => found.values.notes);
+const names = (patch: Partial<ListState>) => applyListState(records, state(patch), fields, context, today).records.map((found) => found.values.notes);
 const kind = fields.find((field) => field.key === "kind");
 
 test("a fixed option sorts by its list's order, empties last", () => {
@@ -29,7 +31,7 @@ test("a fixed option sorts by its list's order, empties last", () => {
 });
 
 test("a fixed option groups by its list's values in order, and is no board field", () => {
-  const groups = applyListState(records, state({ group: "kind" }), fields, context).groups.map((group) => ({
+  const groups = applyListState(records, state({ group: "kind" }), fields, context, today).groups.map((group) => ({
     key: group.key,
     label: group.label,
     names: group.rows.map((row) => row.values.notes),

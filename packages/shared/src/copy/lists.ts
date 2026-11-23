@@ -9,6 +9,7 @@ const hiding = { both: "search and filters", filters: "filters", search: "search
 const clearSearch = "Clear Search";
 const hidden = (n: number) => `${count(n, column.sentence)} hidden`;
 const clearHiding = { both: "Clear Search and Filters", filters: "Clear Filters", search: clearSearch } as const;
+const days = { one: "day", many: "days" } as const;
 
 export const lists = {
   searchFields: `Search ${field.title.many}`,
@@ -73,7 +74,12 @@ export const lists = {
     from: "From",
     to: "To",
     number: "Number",
-    ops: { before: "Before", after: "After", between: "Between", lt: "Under", gt: "Over", eq: "Equals" },
+    ops: { on: "On", before: "Before", after: "After", between: "Between", lt: "Under", gt: "Over", eq: "Equals" },
+    today: "today",
+    yesterday: "yesterday",
+    tomorrow: "tomorrow",
+    daysAgo: (n: number) => `${count(n, days)} ago`,
+    daysFromNow: (n: number) => `${count(n, days)} from now`,
     before: (day: string) => `before ${day}`,
     after: (day: string) => `after ${day}`,
     onOrBefore: (day: string) => `on or before ${day}`,

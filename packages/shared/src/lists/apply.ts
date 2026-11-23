@@ -1,7 +1,7 @@
 import type { EntityRecord } from "../fields/entity-values.js";
 import { columnFields } from "./columns.js";
 import { boardGroup, canBeBoard, type ListField, openingSort } from "./fields.js";
-import { type ListFilter, matchesFilter } from "./filters.js";
+import { filterMatcher, type ListFilter } from "./filters.js";
 import { groupRecords, type ListGroup, noneGroupKey } from "./groups.js";
 import { inOrder } from "./keys.js";
 import type { ListContext, SortKey } from "./kinds.js";
@@ -83,10 +83,10 @@ function sorted(records: readonly EntityRecord[], sort: ListSort, fields: readon
   return keyed.map(({ record }) => record);
 }
 
-function filtered(records: readonly EntityRecord[], filters: readonly ListFilter[], fields: readonly ListField[], context: ListContext) {
+function filtered(records: readonly EntityRecord[], filters: readonly ListFilter[], fields: readonly ListField[], context: ListContext, today: string) {
   if (filters.length === 0) return records;
-  const readers = filters.map((filter) => fields.find((field) => field.key === filter.field)?.filterValue);
-  return records.filter((record) => filters.every((filter, index) => matchesFilter(filter, readers[index]?.(record, context))));
+  const tests = filters.map((filter) => ({ matches: filterMatcher(filter, today), read: fields.find((field) => field.key === filter.field)?.filterValue }));
+  return records.filter((record) => tests.every(({ matches, read }) => matches(read?.(record, context))));
 }
 
 function cleanFilter(filter: ListFilter, field: ListField | undefined, context: ListContext): ListFilter | null {
@@ -131,9 +131,10 @@ export function applyListState(
   state: ListState,
   fields: readonly ListField[],
   context: ListContext,
+  today: string,
 ): ListResult {
   const { search, filters, sort, group } = resolveListState(state, fields, context);
-  const shown = sorted(filtered(searched(records, search, fields, context), filters, fields, context), sort, fields, context);
+  const shown = sorted(filtered(searched(records, search, fields, context), filters, fields, context, today), sort, fields, context);
   const grouping = group === null ? null : (fields.find((field) => field.key === group)?.grouping ?? null);
   const groups = groupRecords(shown, grouping, context);
   return { total: records.length, records: grouping ? [...new Set(groups.flatMap((one) => one.rows))] : shown, groups };

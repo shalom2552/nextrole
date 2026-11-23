@@ -53,6 +53,27 @@ test.each<[string, ListFilter, string]>([
   expect(await chipText(filter)).toBe(text);
 });
 
+const founded = { field: ids.founded, type: "date" } as const;
+const { filter: words } = copy.lists;
+
+test.each<[string, ListFilter, string]>([
+  ["on today", { ...founded, op: "on", date: { days: 0 } }, words.today],
+  ["on a day", { ...founded, op: "on", date: "2024-02-01" }, "Feb 1, 2024"],
+  ["before yesterday", { ...founded, op: "before", date: { days: -1 } }, words.before(words.yesterday)],
+  ["after tomorrow", { ...founded, op: "after", date: { days: 1 } }, words.after(words.tomorrow)],
+  ["before days ago", { ...founded, op: "before", date: { days: -14 } }, words.before(words.daysAgo(14))],
+  ["after days from now", { ...founded, op: "after", date: { days: 30 } }, words.after(words.daysFromNow(30))],
+  ["a relative range", { ...founded, op: "between", from: { days: -7 }, to: { days: 0 } }, words.range(words.daysAgo(7), words.today)],
+  ["a relative range given in reverse", { ...founded, op: "between", from: { days: 14 }, to: { days: -2 } }, words.range(words.daysAgo(2), words.daysFromNow(14))],
+  ["a relative range of one day", { ...founded, op: "between", from: { days: 0 }, to: { days: 0 } }, words.today],
+  ["a range of one day", { ...founded, op: "between", from: "2024-02-01", to: "2024-02-01" }, "Feb 1, 2024"],
+  ["a range mixing a day and days from today", { ...founded, op: "between", from: { days: 7 }, to: "2024-01-01" }, words.range(words.daysFromNow(7), "Jan 1, 2024")],
+  ["on or after today", { ...founded, op: "between", from: { days: 0 }, to: null }, words.onOrAfter(words.today)],
+  ["on or before days ago", { ...founded, op: "between", from: null, to: { days: -3 } }, words.onOrBefore(words.daysAgo(3))],
+])("a date filter reads %s", async (_name, filter, condition) => {
+  expect(await chipText(filter)).toBe(`Founded: ${condition}`);
+});
+
 test("a small decimal shows every digit typed, where a table cell would round it to 0", async () => {
   expect(await chipText({ field: ids.headcount, type: "number", op: "lt", value: 0.0001 })).toMatch(/0\.0001$/);
   cleanup();

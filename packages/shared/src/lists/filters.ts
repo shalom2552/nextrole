@@ -8,17 +8,21 @@ export const numberFilterOps = ["lt", "gt", "eq", "between"] as const;
 
 export type NumberFilterOp = (typeof numberFilterOps)[number];
 
-export const dateFilterOps = ["before", "after", "between"] as const;
+export const dateFilterOps = ["on", "before", "after", "between"] as const;
 
 export type DateFilterOp = (typeof dateFilterOps)[number];
+
+export const relativeDaysMax = 9999;
+
+export type FilterDay = string | { days: number };
 
 export type FilterRange<T> = { from: T; to: T | null } | { from: null; to: T };
 
 export type ListFilter =
   | { field: string; type: "number"; op: Exclude<NumberFilterOp, "between">; value: number }
   | ({ field: string; type: "number"; op: "between" } & FilterRange<number>)
-  | { field: string; type: "date"; op: Exclude<DateFilterOp, "between">; date: string }
-  | ({ field: string; type: "date"; op: "between" } & FilterRange<string>)
+  | { field: string; type: "date"; op: Exclude<DateFilterOp, "between">; date: FilterDay }
+  | ({ field: string; type: "date"; op: "between" } & FilterRange<FilterDay>)
   | { field: string; type: "options"; ids: readonly string[] }
   | { field: string; type: "fixed"; values: readonly string[] }
   | { field: string; type: "checkbox"; checked: boolean };
@@ -29,27 +33,34 @@ export type FilterOf<T extends FilterType> = Extract<ListFilter, { type: T }>;
 
 interface FilterKind<T extends FilterType> {
   read: (input: Record<string, unknown>, field: string) => FilterOf<T> | null;
-  matches: (filter: FilterOf<T>, value: unknown) => boolean;
+  matcher: (filter: FilterOf<T>, today: string) => (value: unknown) => boolean;
 }
 
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
 const dayField: FieldDefinition = { key: "date", label: "Date", kind: "date" };
 
-const isDay = (value: unknown): value is string => {
-  const read = typeof value === "string" ? parseFieldValue(dayField, value) : null;
-  return read?.ok === true && read.value === value;
-};
+const readNumber = (value: unknown) => (isNumber(value) ? value : undefined);
 
-function readRange<T>(input: Record<string, unknown>, isEnd: (value: unknown) => value is T): FilterRange<T> | null {
-  const { from, to } = input;
-  const end = (value: unknown) => value === null || isEnd(value);
-  if (!end(from) || !end(to)) return null;
-  if (from !== null) return { from: from as T, to: to as T | null };
-  return to === null ? null : { from: null, to: to as T };
+function readFilterDay(value: unknown): FilterDay | undefined {
+  if (typeof value === "string") {
+    const read = parseFieldValue(dayField, value);
+    return read.ok && read.value === value ? value : undefined;
+  }
+  if (!isRecord(value) || !holdsOnly(value, ["days"])) return undefined;
+  const { days } = value;
+  return typeof days === "number" && Number.isInteger(days) && Math.abs(days) <= relativeDaysMax ? { days: days || 0 } : undefined;
 }
 
-function within<T extends number | string>(value: T, { from, to }: FilterRange<T>): boolean {
+function readRange<T>(input: Record<string, unknown>, read: (value: unknown) => T | undefined): FilterRange<T> | null {
+  const from = input.from === null ? null : read(input.from);
+  const to = input.to === null ? null : read(input.to);
+  if (from === undefined || to === undefined) return null;
+  if (from !== null) return { from, to };
+  return to === null ? null : { from, to };
+}
+
+function within<T extends number | string>(value: T, from: T | null, to: T | null): boolean {
   if (from === null) return to !== null && value <= to;
   if (to === null) return from <= value;
   const [low, high] = from <= to ? [from, to] : [to, from];
@@ -58,13 +69,40 @@ function within<T extends number | string>(value: T, { from, to }: FilterRange<T
 
 const pad = (part: number, width = 2) => String(part).padStart(width, "0");
 
+const isoDay = (year: number, month: number, day: number) => `${pad(year, 4)}-${pad(month + 1)}-${pad(day)}`;
+
+export const dayOf = (date: Date) => isoDay(date.getFullYear(), date.getMonth(), date.getDate());
+
+export function resolveFilterDay(day: FilterDay, today: string): string {
+  if (typeof day === "string") return day;
+  const [year, month, date] = today.split("-").map(Number) as [number, number, number];
+  const at = new Date(Date.UTC(year, month - 1, date + day.days));
+  return isoDay(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
+}
+
 function localDay(value: unknown): string | null {
   if (typeof value !== "string") return null;
   if (datePattern.test(value)) return value;
   const time = Date.parse(value);
-  if (Number.isNaN(time)) return null;
-  const date = new Date(time);
-  return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return Number.isNaN(time) ? null : dayOf(new Date(time));
+}
+
+function dayTest(filter: FilterOf<"date">, today: string): (day: string) => boolean {
+  const resolve = (slot: FilterDay | null) => (slot === null ? null : resolveFilterDay(slot, today));
+  if (filter.op === "between") {
+    const from = resolve(filter.from);
+    const to = resolve(filter.to);
+    return (day) => within(day, from, to);
+  }
+  const date = resolveFilterDay(filter.date, today);
+  switch (filter.op) {
+    case "on":
+      return (day) => day === date;
+    case "before":
+      return (day) => day < date;
+    case "after":
+      return (day) => day > date;
+  }
 }
 
 const filterKinds: { [T in FilterType]: FilterKind<T> } = {
@@ -73,10 +111,10 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
       const { op } = input;
       if (!isOneOf(numberFilterOps, op)) return null;
       if (op !== "between") return holdsOnly(input, ["field", "type", "op", "value"]) && isNumber(input.value) ? { field, type: "number", op, value: input.value } : null;
-      const range = holdsOnly(input, ["field", "type", "op", "from", "to"]) ? readRange(input, isNumber) : null;
+      const range = holdsOnly(input, ["field", "type", "op", "from", "to"]) ? readRange(input, readNumber) : null;
       return range && { field, type: "number", op, ...range };
     },
-    matches: (filter, value) => {
+    matcher: (filter) => (value) => {
       if (!isNumber(value)) return false;
       switch (filter.op) {
         case "lt":
@@ -86,7 +124,7 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
         case "eq":
           return value === filter.value;
         case "between":
-          return within(value, filter);
+          return within(value, filter.from, filter.to);
       }
     },
   },
@@ -94,21 +132,19 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
     read: (input, field) => {
       const { op } = input;
       if (!isOneOf(dateFilterOps, op)) return null;
-      if (op !== "between") return holdsOnly(input, ["field", "type", "op", "date"]) && isDay(input.date) ? { field, type: "date", op, date: input.date } : null;
-      const range = holdsOnly(input, ["field", "type", "op", "from", "to"]) ? readRange(input, isDay) : null;
+      if (op !== "between") {
+        const date = holdsOnly(input, ["field", "type", "op", "date"]) ? readFilterDay(input.date) : undefined;
+        return date === undefined ? null : { field, type: "date", op, date };
+      }
+      const range = holdsOnly(input, ["field", "type", "op", "from", "to"]) ? readRange(input, readFilterDay) : null;
       return range && { field, type: "date", op, ...range };
     },
-    matches: (filter, value) => {
-      const day = localDay(value);
-      if (day === null) return false;
-      switch (filter.op) {
-        case "before":
-          return day < filter.date;
-        case "after":
-          return day > filter.date;
-        case "between":
-          return within(day, filter);
-      }
+    matcher: (filter, today) => {
+      const test = dayTest(filter, today);
+      return (value) => {
+        const day = localDay(value);
+        return day !== null && test(day);
+      };
     },
   },
   options: {
@@ -117,7 +153,7 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
       const valid = Array.isArray(ids) && ids.length > 0 && ids.every(isUuid) && new Set(ids).size === ids.length;
       return holdsOnly(input, ["field", "type", "ids"]) && valid ? { field, type: "options", ids } : null;
     },
-    matches: (filter, value) => {
+    matcher: (filter) => (value) => {
       const held: unknown[] = Array.isArray(value) ? value : [value];
       return held.some((id) => typeof id === "string" && filter.ids.includes(id));
     },
@@ -128,12 +164,12 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
       const valid = Array.isArray(values) && values.length > 0 && values.every(isKey) && new Set(values).size === values.length;
       return holdsOnly(input, ["field", "type", "values"]) && valid ? { field, type: "fixed", values } : null;
     },
-    matches: (filter, value) => typeof value === "string" && filter.values.includes(value),
+    matcher: (filter) => (value) => typeof value === "string" && filter.values.includes(value),
   },
   checkbox: {
     read: (input, field) =>
       holdsOnly(input, ["field", "type", "checked"]) && typeof input.checked === "boolean" ? { field, type: "checkbox", checked: input.checked } : null,
-    matches: (filter, value) => (value === true) === filter.checked,
+    matcher: (filter) => (value) => (value === true) === filter.checked,
   },
 };
 
@@ -144,6 +180,6 @@ export function readFilter(input: unknown): ListFilter | null {
   return kindOf(input.type as FilterType).read(input, input.field);
 }
 
-export function matchesFilter(filter: ListFilter, value: unknown): boolean {
-  return kindOf(filter.type).matches(filter, value);
+export function filterMatcher(filter: ListFilter, today: string): (value: unknown) => boolean {
+  return kindOf(filter.type).matcher(filter, today);
 }

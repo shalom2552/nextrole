@@ -8,6 +8,8 @@ import { applyListState, resolveListState } from "./apply.js";
 import { boardFields, boardGroup, canBeBoard, listFieldsOf, openingSort } from "./fields.js";
 import { defaultListState } from "./state.js";
 
+const today = "2024-02-01";
+
 const custom = (id: string, settings: CustomFieldSettings): CustomFieldDefinition => ({
   id,
   entityType: "organizations",
@@ -67,7 +69,7 @@ test("Contacts sort by Last Contact, either way, those never contacted last", ()
   const contact = (name: string, lastContact: string | null) => ({ id: name, createdAt: "", updatedAt: "", values: { name, lastContact } });
   const records = [contact("Ada", "2026-11-10T09:00:00.000Z"), contact("Ben", null), contact("Cy", "2026-11-17T09:00:00.000Z"), contact("Dee", "2026-11-01T09:00:00.000Z")];
   const sorted = (direction: "asc" | "desc") =>
-    applyListState(records, { ...defaultListState(contactType), sort: { field: "lastContact", direction } }, fields, { options: () => [] }).records.map((record) => record.id);
+    applyListState(records, { ...defaultListState(contactType), sort: { field: "lastContact", direction } }, fields, { options: () => [] }, today).records.map((record) => record.id);
 
   expect(sorted("desc")).toEqual(["Cy", "Ada", "Dee", "Ben"]);
   expect(sorted("asc")).toEqual(["Dee", "Ada", "Cy", "Ben"]);

@@ -9,6 +9,8 @@ import type { FilterType, ListFilter } from "./filters.js";
 import type { ListContext } from "./kinds.js";
 import { defaultListState, parseListState } from "./state.js";
 
+const today = "2024-02-01";
+
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const list = uuid(900);
 const context: ListContext = {
@@ -115,10 +117,10 @@ describe.each(entityTypes)("$slug", (entityType) => {
 
   test("applyListState searches and sorts by every sortable field", () => {
     const state = defaultListState(type);
-    expect(applyListState(records, { ...state, search: "a" }, fields, context).total).toBe(3);
+    expect(applyListState(records, { ...state, search: "a" }, fields, context, today).total).toBe(3);
     for (const field of fields.filter((candidate) => candidate.sortKey && candidate.field)) {
       for (const direction of ["asc", "desc"] as const) {
-        const result = applyListState(records, { ...state, sort: { field: field.key, direction } }, fields, context);
+        const result = applyListState(records, { ...state, sort: { field: field.key, direction } }, fields, context, today);
         expect(result.records, field.key).toHaveLength(3);
         expect(result.records.at(-1)?.id, `${field.key} ${direction}: empty last`).toBe(uuid(702));
       }
@@ -130,7 +132,7 @@ describe.each(entityTypes)("$slug", (entityType) => {
   test("applyListState filters by every filterable field, and never matches the empty record", () => {
     for (const field of filterable) {
       const filters = [sampleFilter[field.filter](field.key)];
-      const result = applyListState(records, { ...defaultListState(type), filters }, fields, context);
+      const result = applyListState(records, { ...defaultListState(type), filters }, fields, context, today);
       expect(result.records.map((found) => found.id), field.key).toContain(uuid(700));
       expect(result.records.map((found) => found.id), field.key).not.toContain(uuid(702));
     }
@@ -144,7 +146,7 @@ describe.each(entityTypes)("$slug", (entityType) => {
     const groupable = fields.filter((field) => field.grouping);
     for (const field of groupable) expect(["checkbox", "singleOption", "multiOption", "fixedOption"], field.key).toContain(field.field?.kind);
     for (const field of groupable) {
-      const { groups, records: shown } = applyListState(records, { ...defaultListState(type), group: field.key }, fields, context);
+      const { groups, records: shown } = applyListState(records, { ...defaultListState(type), group: field.key }, fields, context, today);
       expect(new Set(groups.flatMap((group) => group.rows.map((row) => row.id))), field.key).toEqual(new Set(records.map((record) => record.id)));
       expect(shown, field.key).toHaveLength(3);
       expect(groups.at(-1)?.key, field.key).toBeNull();

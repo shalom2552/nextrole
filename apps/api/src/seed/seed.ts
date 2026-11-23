@@ -1,8 +1,12 @@
-import { copy, type CustomFieldDefinition, type SalaryPeriod } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, dayOf, type SalaryPeriod } from "@nextrole/shared";
 
 const names = copy.starter.fields;
 
 const base = process.env.SEED_API_URL ?? "http://api:3000";
+
+const dayMs = 86_400_000;
+
+const daysFromNow = (days: number) => dayOf(new Date(Date.now() + days * dayMs));
 
 type Json = Record<string, unknown>;
 
@@ -304,7 +308,7 @@ async function main() {
       ...(referrer !== undefined && { [appFields.referrer.id]: contactIds[referrer] }),
       ...(index % 3 !== 2 && { [appFields.posting.id]: `https://careers.${slug}.example.com/jobs/${1000 + index}` }),
       ...(index % 5 !== 4 && { [appFields.priority.id]: pick(priorities, priorityNames[index % 3] as string) }),
-      ...(index % 2 === 0 && { [appFields.deadline.id]: `2026-12-${String(1 + index).padStart(2, "0")}` }),
+      ...(index % 2 === 0 && { [appFields.deadline.id]: daysFromNow(index - 4) }),
       ...(index % 3 !== 1 && { [appFields.employmentType.id]: pick(employmentTypes, index % 6 === 0 ? employmentNames[2] : employmentNames[0]) }),
       ...(index % 4 !== 3 && { [appFields.level.id]: levels[index % levels.length] }),
       ...(index % 4 === 0 && { [appFields.questions.id]: "How is on-call shared? How big is the team, and how do they review code?" }),
@@ -340,7 +344,6 @@ async function main() {
   const mediums = await optionIds("mediums", []);
   const mediumNames = copy.starter.options.mediums;
   const interactionKinds = ["message", "call", "meeting"] as const;
-  const dayMs = 86_400_000;
   const stamp = (days: number, hour: number) => {
     const at = new Date(Date.now() + days * dayMs);
     at.setUTCHours(hour, (hour * 7) % 60, 0, 0);
@@ -407,11 +410,14 @@ async function main() {
     ["contacts", "Board by Kind", { viewType: "kanban", group: "kind" }],
     ["contacts", "By How You Met", { group: contactFields.howWeMet.id, columns: [contactFields.howWeMet.id, contactFields.role.id] }],
     ["contacts", "Coffee Chats in November", { filters: [{ field: contactFields.coffeeChat.id, type: "date", op: "between", from: "2026-11-01", to: "2026-11-30" }] }],
+    ["contacts", "Recently Contacted", { filters: [{ field: "lastContact", type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: "lastContact", direction: "desc" } }],
     ["contacts", "Close Network", { filters: [{ field: contactFields.rating.id, type: "number", op: "between", from: 4, to: 5 }], search: "" }],
     ["applications", "By Priority", { group: appFields.priority.id }],
     ["applications", "Board by Priority", { viewType: "kanban", group: appFields.priority.id }],
     ["applications", "Deadlines This Year", { filters: [{ field: appFields.deadline.id, type: "date", op: "before", date: "2027-01-01" }], sort: { field: appFields.deadline.id, direction: "asc" } }],
+    ["applications", "Deadline in 2 Weeks", { filters: [{ field: appFields.deadline.id, type: "date", op: "between", from: { days: 0 }, to: { days: 14 } }], sort: { field: appFields.deadline.id, direction: "asc" } }],
     ["applications", "Over 150K a Year", { filters: [{ field: appFields.salary.id, type: "number", op: "gt", value: 150000 }], sort: { field: appFields.salary.id, direction: "desc" } }],
+    ["interactions", "Upcoming", { filters: [{ field: "occurredAt", type: "date", op: "after", date: { days: 0 } }], sort: { field: "occurredAt", direction: "asc" } }],
   ];
   for (const [entityType, name, state] of views) await written("POST", "/api/views", { entityType, name, state });
 

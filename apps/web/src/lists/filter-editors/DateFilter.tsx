@@ -1,4 +1,4 @@
-import { type DateFilterOp, dateFilterOps, type FilterOf, copy } from "@nextrole/shared";
+import { type DateFilterOp, dateFilterOps, type FilterDay, type FilterOf, copy } from "@nextrole/shared";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { inputName } from "../../components/native-input";
@@ -6,16 +6,20 @@ import { Comparison, type ComparisonInputProps } from "./Comparison";
 import { formatDay } from "../../entities/fields/day";
 import { applyDraft, type ComparisonDraft, draftErrors, type FilterEditorProps, type FilterUi, notReadMessage, readDraft, readsAsFilter } from "./filter-change";
 
-const opLabels: Record<DateFilterOp, string> = { before: copy.lists.filter.ops.before, after: copy.lists.filter.ops.after, between: copy.lists.filter.ops.between };
+const words = copy.lists.filter;
+
+const opLabels: Record<DateFilterOp, string> = { on: words.ops.on, before: words.ops.before, after: words.ops.after, between: words.ops.between };
 
 const ops = dateFilterOps.map((value) => ({ value, label: opLabels[value] }));
 
 const upper: readonly DateFilterOp[] = ["before"];
 
+const boxOf = (day: FilterDay | null) => (typeof day === "string" ? day : "");
+
 function draftOf(filter: FilterOf<"date"> | undefined): ComparisonDraft<DateFilterOp> {
-  if (!filter) return { op: "before", first: "", second: "" };
-  if (filter.op === "between") return { op: "between", first: filter.from ?? "", second: filter.to ?? "" };
-  return { op: filter.op, first: filter.date, second: "" };
+  if (!filter) return { op: "on", first: "", second: "" };
+  if (filter.op === "between") return { op: "between", first: boxOf(filter.from), second: boxOf(filter.to) };
+  return { op: filter.op, first: boxOf(filter.date), second: "" };
 }
 
 const partDay = "?";
@@ -77,12 +81,34 @@ function DateFilter({ field, filter, touch, onChange }: FilterEditorProps<"date"
   );
 }
 
+function dayWords(day: FilterDay): string {
+  if (typeof day === "string") return formatDay(day);
+  if (day.days === 0) return words.today;
+  if (day.days === -1) return words.yesterday;
+  if (day.days === 1) return words.tomorrow;
+  return day.days < 0 ? words.daysAgo(-day.days) : words.daysFromNow(day.days);
+}
+
+function inOrder(from: FilterDay, to: FilterDay): [FilterDay, FilterDay] {
+  if (typeof from === "string" && typeof to === "string") return from <= to ? [from, to] : [to, from];
+  if (typeof from !== "string" && typeof to !== "string") return from.days <= to.days ? [from, to] : [to, from];
+  return [from, to];
+}
+
 function condition(filter: FilterOf<"date">): string {
-  if (filter.op !== "between") return filter.op === "before" ? copy.lists.filter.before(formatDay(filter.date)) : copy.lists.filter.after(formatDay(filter.date));
-  if (filter.from === null) return copy.lists.filter.onOrBefore(formatDay(filter.to));
-  if (filter.to === null) return copy.lists.filter.onOrAfter(formatDay(filter.from));
-  const [low, high] = filter.from <= filter.to ? [filter.from, filter.to] : [filter.to, filter.from];
-  return copy.lists.filter.range(formatDay(low), formatDay(high));
+  switch (filter.op) {
+    case "on":
+      return dayWords(filter.date);
+    case "before":
+      return words.before(dayWords(filter.date));
+    case "after":
+      return words.after(dayWords(filter.date));
+  }
+  if (filter.from === null) return words.onOrBefore(dayWords(filter.to));
+  if (filter.to === null) return words.onOrAfter(dayWords(filter.from));
+  const [low, high] = inOrder(filter.from, filter.to);
+  const [first, last] = [dayWords(low), dayWords(high)];
+  return first === last ? first : words.range(first, last);
 }
 
 export const dateFilter: FilterUi<"date"> = { condition, Editor: DateFilter };
