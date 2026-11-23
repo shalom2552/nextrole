@@ -117,7 +117,10 @@ function FieldList({ fields, records, touch, onPick }: FieldListProps) {
     <SubViews
       touch={touch}
       returnTo={touch ? "[cmdk-list]" : pickerStart}
-      onBack={setActive}
+      onBack={(key) => {
+        setActive(key);
+        setSearch("");
+      }}
       list={(open) => (
         <PickerCommand filter={matchesName} value={active} onValueChange={setActive}>
           {fields.length > searchPast && (

@@ -494,3 +494,32 @@ test("past seven fields the list gets a search, focused on a desktop and left al
   const search = await screen.findByPlaceholderText(copy.common.search);
   expect(search).not.toBe(document.activeElement);
 });
+
+test("Back from a field picked from a search clears the search, so every field shows again", async () => {
+  renderMenu([], manyFields);
+  fireEvent.click(await screen.findByRole("button", { name: copy.lists.filter.title }));
+  fireEvent.change(await screen.findByPlaceholderText(copy.common.search), { target: { value: "head" } });
+  fireEvent.click(await screen.findByRole("option", { name: /^Headcount/ }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
+
+  expect(screen.getByPlaceholderText(copy.common.search)).toHaveProperty("value", "");
+  const list = screen.getByRole("listbox", { name: copy.lists.filter.filterBy });
+  expect(within(list).getAllByRole("option")).toHaveLength(manyFields.filter((field) => field.filter !== null).length);
+});
+
+test("on a touch screen as wide as a desktop the menu leaves the keyboard down: no search or box takes focus as it or a field opens", async () => {
+  const media = window.matchMedia;
+  window.matchMedia = (query) => (query === "(any-hover: hover)" ? { ...media(query), matches: false } : media(query));
+  try {
+    renderMenu([], manyFields);
+    fireEvent.click(await screen.findByRole("button", { name: copy.lists.filter.title }));
+    const search = await screen.findByPlaceholderText(copy.common.search);
+    await waitFor(() => expect(screen.getByRole("dialog", { name: copy.lists.filter.title }).contains(document.activeElement)).toBe(true));
+    expect(search).not.toBe(document.activeElement);
+
+    fireEvent.click(screen.getByRole("option", { name: /^Headcount/ }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: copy.common.back }));
+  } finally {
+    window.matchMedia = media;
+  }
+});

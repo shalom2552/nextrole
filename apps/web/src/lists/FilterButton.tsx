@@ -93,7 +93,10 @@ function FilterBody({ touch, ...controls }: ListControls & { touch: boolean }) {
     <SubViews
       touch={touch}
       returnTo={touch ? "[cmdk-list]" : pickerStart}
-      onBack={setActive}
+      onBack={(key) => {
+        setActive(key);
+        setSearch("");
+      }}
       list={(open) => (
         <PickerCommand filter={matchesName} value={active} onValueChange={setActive}>
           {filterable.length > searchPast && (

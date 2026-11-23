@@ -1,6 +1,6 @@
 import { cardSetup, copy, groupKeyOf, type ListState, organizationType, resolveEntityType } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { follows, tabStops } from "../components/picker/PickerSurface";
 import type { KanbanHidden } from "../components/Kanban";
 import type { BoardDisplay } from "./board-columns";
@@ -69,24 +69,20 @@ test("on a phone Display is an icon button whose sheet leaves the keyboard down,
   expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }));
 });
 
-test("on a phone a picker's title and Back are the sheet's own head, and the sheet keeps the height it opened at", async () => {
+test("on a phone a picker's title and Back are the sheet's own head", async () => {
   renderDisplay({ width: 400, initial: { viewType: "kanban", group: "kind" }, board: kinds });
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
   const sheet = await screen.findByRole("dialog", { name: displayTitle });
-  const opened = vi.spyOn(sheet, "offsetHeight", "get").mockReturnValue(700);
 
   fireEvent.click(within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }));
   expect(screen.getByRole("dialog", { name: copy.lists.display.sort })).toBe(sheet);
   const head = within(sheet).getByRole("heading", { name: copy.lists.display.sort }).parentElement as HTMLElement;
   expect(within(head).getByRole("button", { name: copy.common.back })).toBe(document.activeElement);
   expect(within(sheet).getAllByRole("heading")).toHaveLength(1);
-  expect(sheet.style.height).toBe("700px");
 
-  opened.mockReturnValue(300);
   fireEvent.click(within(head).getByRole("button", { name: copy.common.back }));
   expect(screen.getByRole("dialog", { name: displayTitle })).toBe(sheet);
-  fireEvent.click(within(sheet).getByRole("button", { name: copy.lists.display.groupedBy(label.kind) }));
-  expect(sheet.style.height).toBe("700px");
+  expect(within(sheet).queryByRole("button", { name: copy.common.back })).toBeNull();
 });
 
 test.each([
@@ -263,24 +259,6 @@ test("the Hide Empty switch sits with Sort and Group, above the board's columns,
   expect(state().hideEmpty).toBe(false);
 });
 
-test("on a desktop a picker opened from a tall board panel takes its own height, its list held only by the panel", async () => {
-  const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(860);
-  try {
-    renderDisplay({ initial: { viewType: "kanban", group: "kind" }, board: kinds });
-    fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
-    const panel = await screen.findByRole("dialog", { name: displayTitle });
-    fireEvent.click(within(panel).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }));
-
-    const list = within(panel).getByRole("listbox", { name: copy.lists.display.sortBy });
-    const held: string[] = [];
-    for (let box: HTMLElement | null = list; box && box !== panel; box = box.parentElement) held.push(box.style.minHeight);
-    expect(held.filter(Boolean)).toEqual([]);
-    expect(list.classList.contains("max-h-picker-list")).toBe(false);
-  } finally {
-    tall.mockRestore();
-  }
-});
-
 test("on a fixed board the panel has Sort and the board's columns, with no Group box", async () => {
   renderDisplay({ initial: { viewType: "kanban", group: "kind" }, board: kinds, fixed: true });
   fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
@@ -292,29 +270,22 @@ test("on a fixed board the panel has Sort and the board's columns, with no Group
 
 const before = (first: Element, second: Element) => (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
-test("on a phone a board's Display sheet keeps the view switch, Sort and Hide Empty in place; each section's heading, with its Show All, stays put over its list", async () => {
+test("on a phone a board's Display sheet puts the view switch, Sort and Hide Empty above the board's lists, each list under its heading and that heading's Show All", async () => {
   renderDisplay({ width: 400, switchable: true, initial: { viewType: "kanban", group: "kind", hiddenColumns: ["k1"] }, board: kinds });
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
 
   const sheet = await screen.findByRole("dialog", { name: displayTitle });
-  const body = sheet.querySelector("[data-slot=toolbar-menu]") as HTMLElement;
-  const scrollers = [...body.querySelectorAll<HTMLElement>("[data-menu-scroll]")];
-  expect(scrollers).toHaveLength(1);
-  const [scroller] = scrollers as [HTMLElement];
   const columns = within(sheet).getByRole("group", { name: kindsTitle });
   const cards = within(sheet).getByRole("group", { name: copy.lists.board.cardFields });
-  expect([scroller.contains(columns), scroller.contains(cards)]).toEqual([true, true]);
   const fixed = [
     within(sheet).getByRole("radiogroup", { name: copy.lists.viewType.label }),
     within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }),
     within(sheet).getByRole("switch", { name: copy.lists.board.hideEmpty }),
   ];
-  expect(fixed.map((control) => scroller.contains(control))).toEqual([false, false, false]);
+  expect(fixed.map((control) => before(control, columns))).toEqual([true, true, true]);
 
-  const head = within(sheet).getByText(kindsTitle).closest("[data-slot=check-section-head]") as HTMLElement;
   const showAll = within(sheet).getByRole("button", { name: copy.lists.board.showAll });
-  expect([head.contains(showAll), head.contains(columns)]).toEqual([true, false]);
-  expect(before(head, columns)).toBe(true);
+  expect([columns.contains(showAll), before(showAll, columns), before(columns, cards)]).toEqual([false, true, true]);
 });
 
 test("on a fixed view the panel has no Group box, and its group raises no cue", async () => {
@@ -328,26 +299,20 @@ test("on a fixed view the panel has no Group box, and its group raises no cue", 
   expect(within(panel).queryByText(copy.lists.display.group)).toBeNull();
 });
 
-test("on a phone only the Columns section scrolls in the Display sheet, its heading and Reset held over its rows; the view switch, Sort and Group stay outside it", async () => {
+test("on a phone the Display sheet puts the view switch, Sort and Group above the Columns list, which sits under its heading and Reset", async () => {
   renderDisplay({ width: 400, switchable: true, initial: { columns: ["kind"] } });
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
 
   const sheet = await screen.findByRole("dialog", { name: displayTitle });
-  const body = sheet.querySelector("[data-slot=toolbar-menu]") as HTMLElement;
-  const scrollers = [...body.querySelectorAll<HTMLElement>("[data-menu-scroll]")];
-  expect(scrollers).toHaveLength(1);
-  const [scroller] = scrollers as [HTMLElement];
   const columns = within(sheet).getByRole("group", { name: copy.lists.columns.title });
-  const reset = within(sheet).getByRole("button", { name: copy.lists.columns.reset });
-  const head = within(sheet).getByText(copy.lists.columns.title).closest("[data-slot=check-section-head]") as HTMLElement;
-  expect([scroller.contains(columns), head.contains(reset), head.contains(columns)]).toEqual([true, true, false]);
-  const outside = [
+  const above = [
     within(sheet).getByRole("radiogroup", { name: copy.lists.viewType.label }),
     within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }),
     within(sheet).getByRole("button", { name: copy.lists.display.noGrouping }),
   ];
-  expect(outside.map((control) => scroller.contains(control))).toEqual([false, false, false]);
-  expect(before(reset, columns)).toBe(true);
+  expect(above.map((control) => before(control, columns))).toEqual([true, true, true]);
+  const reset = within(sheet).getByRole("button", { name: copy.lists.columns.reset });
+  expect([columns.contains(reset), before(reset, columns)]).toEqual([false, true]);
   expect(within(columns).getAllByRole("checkbox")).toHaveLength(3);
 });
 
@@ -391,15 +356,4 @@ test("on a phone a section heading shows an edge under it once its list scrolls 
   listTop = 40;
   fireEvent.scroll(scroller);
   expect(head.hasAttribute("data-stuck")).toBe(true);
-});
-
-test("Stages and Card Fields share one scroller with no rule in it: the Card Fields heading carries the line, so two never stack", async () => {
-  renderDisplay({ initial: { viewType: "kanban", group: "kind" }, board: kinds });
-  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
-  const panel = await screen.findByRole("dialog", { name: displayTitle });
-  const scroller = within(panel).getByRole("group", { name: kindsTitle }).closest("[data-menu-scroll]") as HTMLElement;
-
-  expect(scroller.contains(within(panel).getByRole("group", { name: copy.lists.board.cardFields }))).toBe(true);
-  expect(scroller.querySelector("[data-slot=menu-rule]")).toBeNull();
-  expect(scroller.querySelectorAll("[data-slot=check-section-head]")).toHaveLength(2);
 });

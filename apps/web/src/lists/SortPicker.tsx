@@ -1,4 +1,4 @@
-import { type ListField, type ListSort, type ListState, openingSort, copy } from "@nextrole/shared";
+import { type ListField, type ListSort, type ListState, openingSort, relevanceKey, copy } from "@nextrole/shared";
 import { sortDirectionFaces } from "../components/DataTable";
 import { IconButton } from "../components/IconButton";
 import { CheckList } from "./CheckList";
@@ -39,7 +39,8 @@ function nextSort(sort: ListSort, field: string, fields: readonly ListField[]): 
 }
 
 export function SortPicker({ fields, state: { sort }, onChange, touch, close }: PanelPickerProps) {
-  const choices = fields.filter((field) => field.sortKey !== null).map((field) => ({ value: field.key, label: field.label }));
+  const sortable = fields.filter((field) => field.sortKey !== null);
+  const choices = [...sortable.filter((field) => field.key === relevanceKey), ...sortable.filter((field) => field.key !== relevanceKey)].map((field) => ({ value: field.key, label: field.label }));
   return (
     <CheckList
       label={copy.lists.display.sortBy}

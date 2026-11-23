@@ -94,3 +94,7 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 ## [2026-11-23] work | menu shell: one scroller per page, real phone sheet header
 - `ui-catalog`: one scroll area per menu page; `MenuScroller`, `SheetBody`, `CheckSections`, `SubViewHeader`. `gotchas-css`: `UncappedLists`; a picker sheet keeps its height from the first sub-page.
 - `tech-debt`: the Columns `fieldset` shortcut paid off.
+
+## [2026-11-24] work | menu shell fixes: phone sheet heights, outside press
+- `gotchas-css`: a phone picker sheet sizes per page, animated, and never shrinks while a page shows (replaces the held height). `gotchas-web`: a popover swallows the click that closes it.
+- `tech-debt`: outside click through a picker popover paid off.

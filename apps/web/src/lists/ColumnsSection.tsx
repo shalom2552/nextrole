@@ -137,7 +137,7 @@ export function CheckSections({ touch, children }: { touch: boolean; children: R
     <MenuScroller
       className={cn(
         bleed,
-        "scroll-pt-(--fade-inset) [--fade-inset:calc(var(--check-head)+var(--spacing-hairline))]",
+        "scroll-pt-(--fade-inset) [--fade-inset:calc(var(--check-head)+var(--spacing-hairline))] data-[more~=start]:[--fade-start:0px]",
         touch ? "[--check-head:var(--spacing-button-hit)]" : "[--check-head:var(--spacing-control-sm)]",
       )}
     >

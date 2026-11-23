@@ -5,6 +5,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useI
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { ActionRow } from "./Actions";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
@@ -91,7 +92,6 @@ interface ResponsiveDialogProps {
   titleIcon?: ReactNode;
   onBack?: (() => void) | undefined;
   headEnd?: ReactNode;
-  height?: number | undefined;
   children: ReactNode;
 }
 
@@ -116,7 +116,6 @@ export function ResponsiveDialog({
   titleIcon,
   onBack,
   headEnd,
-  height,
   children,
 }: ResponsiveDialogProps) {
   const mobile = useBelow("md");
@@ -260,7 +259,7 @@ export function ResponsiveDialog({
           />
         </TooltipProvider>
       )}
-      <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : "min-w-0 wrap-break-word text-dialog-title"}>
+      <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : cn("min-w-0 text-dialog-title", onBack || headEnd ? "truncate" : "wrap-break-word")}>
         {top.title}
       </ViewTitle>
       {top.heading}
@@ -297,7 +296,6 @@ export function ResponsiveDialog({
   function dismiss(next: boolean) {
     if (!next) request(pushed.length > 0 ? "back" : "out");
   }
-
 
   return (
     <>
@@ -337,7 +335,7 @@ export function ResponsiveDialog({
         )
       ) : mobile ? (
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
-          <DrawerContent ref={contentRef} aria-describedby={describedBy} style={height === undefined ? undefined : { height }} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={focus.onCloseAutoFocus}>
+          <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={focus.onCloseAutoFocus}>
             <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-left" : "h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-left"}>
               {described(header)}
             </DrawerHeader>
@@ -378,7 +376,7 @@ function leaveEscapeToField(event: KeyboardEvent) {
   if (event.target instanceof Element && event.target.closest("[data-editing]")) event.preventDefault();
 }
 
-function keepForToast(event: Event) {
+export function keepForToast(event: Event) {
   const target = (event as CustomEvent<{ originalEvent?: Event }>).detail?.originalEvent?.target ?? event.target;
   if (target instanceof Element && target.closest("[data-sonner-toast]")) event.preventDefault();
 }

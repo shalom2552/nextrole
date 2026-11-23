@@ -1,4 +1,4 @@
-import { copy, type CustomFieldDefinition, defaultListState, listFieldsOf, organizationType, resolveEntityType } from "@nextrole/shared";
+import { contactType, copy, type CustomFieldDefinition, defaultListState, listFieldsOf, organizationType, relevanceKey, resolveEntityType } from "@nextrole/shared";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { builtInFields as fields, renderDisplay } from "./filter-fixtures";
@@ -21,6 +21,18 @@ test("the Sort box opens a list of only the fields that sort, then Updated, the 
   const options = within(panel.getByRole("listbox", { name: copy.lists.display.sortBy })).getAllByRole("option");
   expect(options.map((option) => option.textContent)).toEqual([label.name, label.kind, label.location, label.updated]);
   expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(["true", "false", "false", "false"]);
+});
+
+test("Relevance leads the Sort list, so it opens at its top, and the other fields follow in their order", async () => {
+  const contacts = listFieldsOf(resolveEntityType(contactType, []));
+  renderDisplay({ listFields: contacts, initial: { sort: { field: relevanceKey, direction: "asc" } } });
+  const panel = await openPanel();
+  fireEvent.click(panel.getByRole("button", { name: copy.lists.display.sortedBy(copy.lists.state.relevance) }));
+
+  const options = within(panel.getByRole("listbox", { name: copy.lists.display.sortBy })).getAllByRole("option");
+  const rest = contacts.filter((field) => field.sortKey !== null && field.key !== relevanceKey).map((field) => field.label);
+  expect(options.map((option) => option.textContent)).toEqual([copy.lists.state.relevance, ...rest]);
+  expect(options[0]?.getAttribute("aria-checked")).toBe("true");
 });
 
 test("a field choice keeps the direction, goes back to the panel, and shows in the Sort box", async () => {

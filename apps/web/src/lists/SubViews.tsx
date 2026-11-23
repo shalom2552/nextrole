@@ -1,6 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { ArrowLeftIcon } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { canHover } from "@/lib/can-hover";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
@@ -63,7 +64,7 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
   useLayoutEffect(() => {
     if (open !== null) {
       const root = viewRoot.current;
-      const start = touch ? null : root?.querySelector<HTMLElement>(viewStart);
+      const start = touch || !canHover() ? null : root?.querySelector<HTMLElement>(viewStart);
       (start ?? root?.querySelector<HTMLElement>("[data-sub-view-back]"))?.focus();
       return;
     }
@@ -85,19 +86,23 @@ export function SubViews<Id extends string>({ touch, list, children, returnTo, o
     return () => window.removeEventListener("keydown", goBackOnEscape, true);
   }, [open]);
 
+  const turn = (change: () => void) => (sheet ? sheet.turn(change) : change());
+
   function back() {
     if (open === null) return;
-    left.current = open;
-    onBack?.(open);
-    setOpen(null);
+    const from = open;
+    left.current = from;
+    turn(() => {
+      onBack?.(from);
+      setOpen(null);
+    });
   }
   const backRef = useRef(back);
   backRef.current = back;
   useBackCloses(touch && shown ? 1 : 0, () => backRef.current());
 
   function openView(id: Id) {
-    sheet?.hold();
-    setOpen(id);
+    turn(() => setOpen(id));
   }
 
   return (

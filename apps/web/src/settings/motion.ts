@@ -12,6 +12,8 @@ export function motionReduced(choice: string, systemReduces: boolean) {
   return systemReduces;
 }
 
+export const motionIsReduced = () => document.documentElement.dataset.motion === "reduce";
+
 function setMotion(choice: string, systemReduces: boolean) {
   const root = document.documentElement;
   if (motionReduced(choice, systemReduces)) root.dataset.motion = "reduce";

@@ -28,10 +28,7 @@ _Kind: current. Cap: 60 lines._
 
 - **Error toasts stack**: `showErrorToast` does not dismiss the toast before it (`apps/web/src/undo/undo.tsx`). (2026-11-16)
 
-- **Picker popovers pass an outside click through**: every picker is a non-modal popover, so clicking a list row with a menu open also opens the record. Real fix: a modal-like outside press for all of them at once. (2026-11-16)
-
 - **`saveAsNew` does not retry a taken "View N"**: another tab taking the name in the same moment shows the name error (`useViews`). (2026-11-16)
-
 
 - **View menu rows use `disabled` while a write is out**: focus drops inside the menu; `PickerAction` should take `aria-disabled` as the Save button does. (2026-11-16)
 
