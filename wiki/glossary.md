@@ -15,6 +15,7 @@ Terms are the user's unless a line names code. Terms for features not built yet 
 **Stage category**: the fixed meaning behind a Stage: `open` (not applied yet), `active` (applied through offer), `won`, `lost`. Stats and waiting logic read it, never the Stage name.
 
 **Stage history**: the dated Stages an Application has been in; an **entry** is one Stage and when it was entered (decisions D74). **Merge Stage Changes** is the setting that makes a quick second change correct the entry. _Avoid_: Activity, Timeline, Status history.
+**Applied**: when an Application was applied, read from its Stage history (decisions D77); empty while it sits in an open Stage. Not the Stage of that name. _Avoid_: Date Applied, Applied On.
 
 **Waiting on me / Waiting on them**: who must act next on an open or active Application, or on a Contact's personal thread; from the latest Interaction's direction, overridden by a Follow-up. _Avoid_: Ball in court.
 **Follow-up**: a date, with an optional time and note, on an Application or Contact. Before it the thread is Waiting on them, from it Waiting on me. _Avoid_: Reminder, Snooze, Task.

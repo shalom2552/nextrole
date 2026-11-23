@@ -40,9 +40,9 @@ Read the pages whose "Read when" matches your task, and only those. Lines orient
 - Android Chrome, not reproduced in emulation, parked by the user (2026-11-14): pull-to-refresh is lost after a dialog or menu closes; in the picker sheet with the keyboard up, the first swipe does not scroll.
 - Offline on a phone, a record last viewed a while ago does not open: TanStack's default `gcTime` dropped it (`apps/web/src/api/query-client.ts`). A page's crash Retry only resets the error boundary (`PageError`); when cached data caused the crash it crashes again.
 - Creating a record from a picker saves it at once, so cancelling the New page leaves it behind.
-- Relation fields cannot be filtered or grouped, and Applications have no applied date to filter by ("applied in the past 7 days"). A record header and phone list rows cannot show a custom field (a Contact's Role under the name); the design does.
+- Relation fields cannot be filtered or grouped. A record header and phone list rows cannot show a custom field (a Contact's Role under the name); the design does.
 - The Roles list mixes Contact roles (Recruiter, Founder) with kinds of job: one list or two?
 - No touch drag on the kanban until #84: on a phone Stage changes on the record. (user, 2026-11-22)
 - Interactions are not linkable: not in record search, not mentionable, no relation can target them. If #24 changes that, a delete that sweeps Interactions must also strip relation values naming them.
 - #21 left for the user: phone card rows show no notes; the log toast drops the quotes the Toast pattern puts round a name; Contacts kanban cards could show days since Last Contact as Applications do.
-- #95 left for the user: the date shortcuts are the same four on every date field (Next 7 Days on Last Contact never matches) and none is "more than 14 days ago"; weeks, months, "this week" and "this month" wait for a week-start setting (#77).
+- #95 left for the user: the date shortcuts are the same four on every date field (Next 7 Days on Last Contact and Applied never matches) and none is "more than 14 days ago"; weeks, months, "this week" and "this month" wait for a week-start setting (#77).

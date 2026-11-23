@@ -158,12 +158,13 @@ Date: 2026-11-22 · Status: accepted
 - An Organization's Interactions include those of its Applications. (user, 2026-11-22)
 - Logging must not be a chore and is optional: nothing may break or nag when few Interactions are logged. (user, 2026-11-22)
 
-## D77 Some built-in fields are computed and read-only: an Interaction's name, a Contact's and an Application's Last Contact
-Date: 2026-11-22 · Status: accepted
+## D77 Some built-in fields are computed and read-only: an Interaction's name, a Contact's and an Application's Last Contact, an Application's Applied
+Date: 2026-11-22, Applied 2026-11-23 · Status: accepted
 - An Interaction's name is made from it ("Call with Lena Hartmann"). Rejected: its date, which is already a column and a fact; a summary typed each time, because typing slows logging. (user, 2026-11-22)
 - Any date is allowed. One in the future is a planned Interaction: it is listed under Upcoming and does not count in Last Contact. (user, 2026-11-22)
 - Applications have a Last Contact too. (user, 2026-11-22)
 - Last Contact is a field, not a line on the timeline, so lists sort and filter by it with nothing new, and #22 can add Waiting the same way.
+- Applied is read from Stage history, never stored: the first entry in a Stage that is not open after the latest open one, so going back to open and forward again takes the later date. Its picker on the record edits that Stage history entry, so there is one truth. Rejected: a stored date beside the history, because the two could disagree. (user, 2026-11-23)
 
 ## D78 Values the app's logic reads are picked by a fixed-list field kind, not an Option list
 Date: 2026-11-22 · Status: accepted

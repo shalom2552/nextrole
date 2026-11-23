@@ -50,7 +50,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #93 Show and hide kanban columns, and choose card fields
 - [x] #94 Pipeline menus and stage order from the board
 - [x] #95 Date filters relative to today
-- [ ] #96 Applied date on Applications
+- [x] #96 Applied date on Applications
 - [x] #21 Interactions
 - [x] #74 Message templates (not planned)
 - [ ] #22 Waiting on me, Waiting on them, Quiet
