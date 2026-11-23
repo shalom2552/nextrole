@@ -33,6 +33,12 @@ export function leftAt(router: AnyRouter, pathname: string): LeftAt {
   return { search: undefined, previous: false };
 }
 
+export function cameFrom(router: AnyRouter, pathnames: readonly string[]): string | undefined {
+  const { location } = router.history;
+  const visit = trails.get(router)?.get(location.state.__TSR_index - layersAt(location).length - 1);
+  return visit && pathnames.includes(visit.pathname) ? visit.pathname : undefined;
+}
+
 export function useLeftAt(pathname: string): LeftAt {
   const router = useRouter();
   useLocation({ select: (location) => location.state.__TSR_index });

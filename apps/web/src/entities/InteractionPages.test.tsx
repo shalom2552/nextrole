@@ -1,9 +1,9 @@
 import { contactType, copy, emptyEntityValues, type EntityRecord, interactionType, type Option, optionLists, organizationType } from "@nextrole/shared";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
-import { api, backend, json, loadedRows, openAddress, resetPage, serve, setupApplications, titles } from "./entity-pages-fixtures";
+import { api, backend, json, loadedRows, openAddress, openMoreMenu, resetPage, serve, setupApplications, titles } from "./entity-pages-fixtures";
 import { formatInstant } from "./fields/day";
 import { testRecord } from "./fake-api";
 
@@ -24,6 +24,7 @@ const newInteractionLabel = copy.records.page.new(copy.terms.interaction);
 const linkRequired = copy.records.interactions.linkRequired;
 const kindName = (kind: "message" | "call" | "meeting") => copy.optionLists.fixed.interactionKinds[kind];
 const made = copy.records.interactions.name;
+const addTo = copy.records.relation.add;
 
 function setupInteractions(interactions: EntityRecord[] = [call]) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), mediums: [structuredClone(linkedin)] });
@@ -92,9 +93,17 @@ test("Save with no Contact, Application or Organization shows why at Contacts an
   expect(api.writes).toEqual([]);
 
   const organizations = within(details()).getByRole("group", { name: copy.terms.organization.title.many });
-  fireEvent.click(within(organizations).getByRole("button", { name: copy.common.add }));
+  fireEvent.click(within(organizations).getByRole("button", { name: addTo(copy.terms.organization) }));
   fireEvent.click(await screen.findByRole("option", { name: /Acme/ }));
   await waitFor(() => expect(screen.queryByText(linkRequired)).toBeNull());
+});
+
+test("each link field's Add is named for what it adds", async () => {
+  await openNew();
+  for (const noun of [copy.terms.contact, copy.terms.application, copy.terms.organization]) {
+    const group = within(details()).getByRole("group", { name: noun.title.many });
+    expect(within(group).getByRole("button", { name: addTo(noun) })).toBeDefined();
+  }
 });
 
 test("the record page shows its made name as text, and changing the Type saves in place and renames it", async () => {
@@ -108,15 +117,56 @@ test("the record page shows its made name as text, and changing the Type saves i
   expect(await screen.findByRole("heading", { level: 1, name: made("meeting", "outgoing", ["Lena Hartmann"]) })).toBeDefined();
 });
 
-test("removing an Interaction's last link shows the api's reason at that field and keeps the link stored", async () => {
+test("removing an Interaction's last link shows why at that field, puts the link back, keeps focus on Add, and the reason clears once another link is added", async () => {
   await openAddress(`/interactions/${call.id}`);
   await screen.findByRole("heading", { level: 1, name: made("call", "outgoing", ["Lena Hartmann"]) });
 
-  fireEvent.click(await within(contactsGroup()).findByRole("button", { name: copy.records.relation.remove("Lena Hartmann") }));
+  const remove = await within(contactsGroup()).findByRole("button", { name: copy.records.relation.remove("Lena Hartmann") });
+  remove.focus();
+  fireEvent.click(remove);
 
   const error = await screen.findByText(linkRequired);
   expect(contactsGroup().getAttribute("aria-describedby")).toBe(error.id);
+  expect(await within(contactsGroup()).findByRole("link", { name: "Lena Hartmann" })).toBeDefined();
+  expect(document.activeElement).toBe(within(contactsGroup()).getByRole("button", { name: addTo(copy.terms.contact) }));
   expect(api.records.interactions?.[0]?.values.contacts).toEqual([lena.id]);
+
+  const organizations = within(details()).getByRole("group", { name: copy.terms.organization.title.many });
+  fireEvent.click(within(organizations).getByRole("button", { name: addTo(copy.terms.organization) }));
+  fireEvent.click(await screen.findByRole("option", { name: /Acme/ }));
+  await waitFor(() => expect(api.records.interactions?.[0]?.values.organizations).toEqual([acme.id]));
+  await waitFor(() => expect(screen.queryByText(linkRequired)).toBeNull());
+
+  const writes = api.writes.length;
+  cleanup();
+  await act(async () => {});
+  expect(api.writes).toHaveLength(writes);
+  expect(api.records.interactions?.[0]?.values.contacts).toEqual([lena.id]);
+});
+
+test("removing one of several links saves at once and keeps focus on that field's Add", async () => {
+  setupInteractions([interaction(13, { occurredAt: "2026-11-10T10:00:00.000Z", contacts: [amit.id, lena.id] })]);
+  await openAddress(`/interactions/${testId(13)}`);
+  await screen.findByRole("heading", { level: 1, name: made("message", "outgoing", ["Amit Levi", "Lena Hartmann"]) });
+  const remove = await within(contactsGroup()).findByRole("button", { name: copy.records.relation.remove("Amit Levi") });
+  remove.focus();
+  fireEvent.click(remove);
+
+  await waitFor(() => expect(api.records.interactions?.[0]?.values.contacts).toEqual([lena.id]));
+  expect(document.activeElement).toBe(within(contactsGroup()).getByRole("button", { name: addTo(copy.terms.contact) }));
+});
+
+test("deleting an Interaction opened from a Contact's card goes back to that Contact, with focus on its page", async () => {
+  await openAddress(`/contacts/${lena.id}`);
+  const card = await screen.findByRole("region", { name: copy.terms.interaction.title.many });
+  fireEvent.click(await within(card).findByRole("link", { name: new RegExp(`^${made("call", "outgoing", [])}`) }));
+  await screen.findByRole("heading", { level: 1, name: made("call", "outgoing", ["Lena Hartmann"]) });
+
+  fireEvent.click(within(await openMoreMenu()).getByRole("menuitem", { name: copy.records.delete.action(copy.terms.interaction) }));
+
+  await screen.findByRole("heading", { level: 1, name: "Lena Hartmann" });
+  expect(window.location.pathname).toBe(`/contacts/${lena.id}`);
+  await waitFor(() => expect(document.activeElement?.closest("main")).not.toBeNull());
 });
 
 test("a Contact's page shows Last Contact as plain text, and the New Contact page leaves it out", async () => {
@@ -146,11 +196,19 @@ test("an Application's page shows Last Contact read-only too", async () => {
   expect(row.querySelector("input, button, textarea")).toBeNull();
 });
 
-test("the Contacts list has a Last Contact column", async () => {
+test("the Contacts list has a Last Contact column, and its header sorts by it either way with the never contacted last", async () => {
+  const noa = contact(4, "Noa Cohen");
+  setupInteractions([call, reply]);
+  api.records.contacts?.push(structuredClone(noa));
   await openAddress("/contacts");
   const rows = await loadedRows();
-  expect(within(rows[0] as HTMLElement).getByRole("columnheader", { name: copy.terms.lastContact.title })).toBeDefined();
+  const header = within(rows[0] as HTMLElement).getByRole("columnheader", { name: copy.terms.lastContact.title });
   await waitFor(() => expect(screen.getByText(formatInstant(call.values.occurredAt as string))).toBeDefined());
+
+  fireEvent.click(within(header).getByRole("button", { name: copy.terms.lastContact.title }));
+  await waitFor(() => expect(titles()).toEqual(["Lena Hartmann", "Amit Levi", "Noa Cohen"]));
+  fireEvent.click(within(screen.getByRole("columnheader", { name: copy.terms.lastContact.title })).getByRole("button", { name: copy.terms.lastContact.title }));
+  await waitFor(() => expect(titles()).toEqual(["Amit Levi", "Lena Hartmann", "Noa Cohen"]));
 });
 
 test("the Interactions list is newest first", async () => {

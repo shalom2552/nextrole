@@ -47,6 +47,7 @@ export function EntityInlineField({ type, id, recordId, current = false, related
       check={(next) => checkEntityField(type, field, next)}
       error={error}
       copy={recordId ? { key: `${recordCopyPrefix(type, recordId)}${field.key}/${shape}`, current } : undefined}
+      revertRefused={type.atLeastOne?.keys.some((key) => key === field.key)}
       onSave={(next) => onSave(field, next)}
     >
       {(control) => (

@@ -95,7 +95,10 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
             tone="default"
             className="size-chip text-option-ink"
             data-hit-area="none"
-            onClick={() => onChange(ids.filter((other) => other !== recordId))}
+            onClick={(event) => {
+              event.currentTarget.closest("fieldset")?.querySelector<HTMLElement>("[data-add-chip]")?.focus();
+              onChange(ids.filter((other) => other !== recordId));
+            }}
           />
         </span>
       ))}
@@ -105,7 +108,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
         exclude={[...ids, ...self]}
         onPick={pick}
         onCreate={onCreate}
-        trigger={<AddButton aria-invalid={invalid || undefined} />}
+        trigger={<AddButton aria-label={copy.records.relation.add(target.labels)} aria-invalid={invalid || undefined} />}
       />
     </fieldset>
   );

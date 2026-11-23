@@ -1,16 +1,19 @@
-import { copy, type EntityRecord, type EntityType } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, entityTypeOf } from "@nextrole/shared";
 import { useRouter } from "@tanstack/react-router";
 import { Trash2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Action } from "../components/Actions";
-import { returnTo } from "../components/history-trail";
+import { backOr, cameFrom, returnTo } from "../components/history-trail";
 import { fetchEntityReferences, useDeleteEntity } from "./api";
-import { listPath } from "./paths";
+import { listPath, recordPath } from "./paths";
 import { useDeleteConfirm } from "./use-delete-confirm";
 
 export function useDeleteEntityAction(type: EntityType, record: EntityRecord, oneLine: string): { action: Action; confirm: ReactNode } {
   const router = useRouter();
-  const remove = useDeleteEntity(type, oneLine, () => returnTo(router, listPath(type), { replace: true, ignoreBlocker: true }));
+  const remove = useDeleteEntity(type, oneLine, () => {
+    const from = cameFrom(router, linkedPaths(type, record));
+    return from ? backOr(router, true, { to: from, ignoreBlocker: true }) : returnTo(router, listPath(type), { replace: true, ignoreBlocker: true });
+  });
   const { start, checking, dialog } = useDeleteConfirm({
     references: () => fetchEntityReferences(type, record.id),
     alwaysAsk: false,
@@ -31,4 +34,13 @@ export function useDeleteEntityAction(type: EntityType, record: EntityRecord, on
   };
 
   return { action, confirm: dialog };
+}
+
+function linkedPaths(type: EntityType, record: EntityRecord): string[] {
+  return type.fields.flatMap((field) => {
+    const target = field.kind === "relation" ? entityTypeOf(field.target) : undefined;
+    const value = record.values[field.key];
+    const ids = Array.isArray(value) ? value : [value];
+    return target ? ids.flatMap((id) => (typeof id === "string" ? [recordPath(target, id)] : [])) : [];
+  });
 }

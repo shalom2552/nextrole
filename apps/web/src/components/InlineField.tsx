@@ -32,6 +32,7 @@ interface InlineFieldProps<T> {
   id?: string;
   boxed?: boolean;
   copy?: { key: string; current: boolean };
+  revertRefused?: boolean;
   className?: string;
   children: (control: InlineFieldControl<T>) => ReactNode;
 }
@@ -51,6 +52,7 @@ export function InlineField<T>({
   id,
   boxed: boxedHere,
   copy,
+  revertRefused = false,
   className,
   children,
 }: InlineFieldProps<T>) {
@@ -115,11 +117,13 @@ export function InlineField<T>({
     saving.current = { value: next };
     let failure: string | null;
     let transient = false;
+    let refused = false;
     try {
       failure = await onSave(next);
     } catch (thrown) {
       failure = errorMessage(thrown);
       transient = isTransient(thrown);
+      refused = !transient;
     }
     saving.current = null;
     unanswered.current = transient;
@@ -134,6 +138,7 @@ export function InlineField<T>({
       return true;
     }
     setError(failure);
+    if (refused && revertRefused) setDraft(null);
     if (!failure && latest.current) {
       if (equals(latest.current.value, next)) setDraft(null);
       else setDraft({ value: latest.current.value, base: next });

@@ -129,8 +129,9 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
 }
 
 function focusControl(element: HTMLElement | null) {
-  if (element instanceof HTMLFieldSetElement) [...element.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)")].at(-1)?.focus();
-  else element?.focus();
+  const control = element instanceof HTMLFieldSetElement ? [...element.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)")].at(-1) : element;
+  control?.focus({ preventScroll: true });
+  (element?.closest("[data-slot=record-property]") ?? element)?.scrollIntoView({ block: "center" });
 }
 
 function FormBar({ children }: { children: ReactNode }) {

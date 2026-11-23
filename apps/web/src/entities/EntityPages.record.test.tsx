@@ -393,7 +393,7 @@ test("a several relation lists chips that link to the record, removes one and ad
   fireEvent.click(within(group).getByRole("button", { name: copy.records.relation.remove("Bootcamp") }));
   await waitFor(() => expect(api.writes.at(-1)?.body).toEqual({ [peers.id]: [] }));
 
-  fireEvent.click(within(await screen.findByRole("group", { name: "Peers" })).getByRole("button", { name: copy.common.add }));
+  fireEvent.click(within(await screen.findByRole("group", { name: "Peers" })).getByRole("button", { name: copy.records.relation.add(copy.terms.organization) }));
   fireEvent.click(await screen.findByRole("option", { name: /Bootcamp/ }));
   await waitFor(() => expect(api.writes.map((write) => write.body)).toEqual([{ [peers.id]: [] }, { [peers.id]: [bootcamp.id] }]));
   expect(within(screen.getByRole("group", { name: "Peers" })).getByRole("link", { name: "Bootcamp" })).toBeDefined();
@@ -408,7 +408,7 @@ test("a relation to the record's own type does not offer the record itself", asy
   expect(screen.queryByRole("option", { name: /Acme/ })).toBeNull();
   fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
 
-  fireEvent.click(within(await screen.findByRole("group", { name: "Peers" })).getByRole("button", { name: copy.common.add }));
+  fireEvent.click(within(await screen.findByRole("group", { name: "Peers" })).getByRole("button", { name: copy.records.relation.add(copy.terms.organization) }));
   await screen.findByRole("option", { name: /Bootcamp/ });
   expect(screen.queryByRole("option", { name: /Acme/ })).toBeNull();
 });

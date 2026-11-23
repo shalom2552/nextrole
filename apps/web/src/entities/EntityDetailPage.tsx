@@ -1,8 +1,9 @@
-import { copy, type EntityRecord, type EntityType, type RecordIdentity } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type FieldErrors, linkRuleErrors, type RecordIdentity } from "@nextrole/shared";
 import { Link, useParams } from "@tanstack/react-router";
 import { FileQuestionIcon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { ApiError } from "../api/client";
 import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
 import { bothLoaded, isGone, loadFailure } from "../api/query-client";
@@ -10,7 +11,7 @@ import { MentionedInSection } from "../mentions/MentionedInSection";
 import { fieldsPagePath } from "../option-lists/paths";
 import { useResolvedType } from "../custom-fields/api";
 import { useEntity, useEntityReadSincePageOpened } from "./api";
-import { useSaveEntityField } from "./EntityInlineField";
+import { type SaveField, useSaveEntityField } from "./EntityInlineField";
 import { EntityRecordSkeleton, EntityRecordView } from "./EntityRecordView";
 import { listParent } from "./paths";
 import { useDeleteEntityAction } from "./use-delete-entity-action";
@@ -82,7 +83,7 @@ interface RecordPageProps {
 function RecordPage({ type, icon, record, identity: { title, oneLine }, current, action, cards, related }: RecordPageProps) {
   const remove = useDeleteEntityAction(type, record, oneLine);
   const duplicate = useDuplicateEntityAction(type, record, oneLine);
-  const save = useSaveEntityField(type, record.id);
+  const { save, errors } = useLinkRuleRefusals(type, record, useSaveEntityField(type, record.id));
 
   return (
     <EntityRecordView
@@ -95,6 +96,7 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
       fieldsPath={fieldsPagePath(type.slug)}
       headerAction={action?.(record)}
       onSave={save}
+      errors={errors}
       recordId={record.id}
       current={current}
       relatedRecords={record.related}
@@ -109,4 +111,26 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
       {remove.confirm}
     </EntityRecordView>
   );
+}
+
+function useLinkRuleRefusals(type: EntityType, record: EntityRecord, saveField: SaveField): { save: SaveField; errors: FieldErrors } {
+  const [refused, setRefused] = useState<readonly string[]>([]);
+  const ruleKeys: readonly string[] = type.atLeastOne?.keys ?? [];
+  const stillApplies = (key: string) => linkRuleErrors(type, { ...record.values, [key]: [] }, { [key]: [] })[key];
+  const applying = refused.filter(stillApplies);
+  if (applying.length !== refused.length) setRefused(applying);
+
+  const save: SaveField = async (field, value) => {
+    if (!ruleKeys.includes(field.key)) return saveField(field, value);
+    try {
+      const refusal = await saveField(field, value);
+      if (refusal === null) setRefused((keys) => keys.filter((key) => key !== field.key));
+      return refusal;
+    } catch (error) {
+      if (error instanceof ApiError && error.errors?.[field.key]) setRefused((keys) => (keys.includes(field.key) ? keys : [...keys, field.key]));
+      throw error;
+    }
+  };
+  const errors = Object.fromEntries(applying.flatMap((key) => [[key, stillApplies(key) as string]]));
+  return { save, errors };
 }
