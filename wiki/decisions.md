@@ -172,6 +172,7 @@ Date: 2026-11-22 · Status: accepted
 
 ## D79 The record count shows only on desktop list pages, not on a phone or the Pipeline
 Date: 2026-11-22 · Status: accepted
+- Why: a count wastes a row on a phone. (user, 2026-11-22)
 - A choice that "might change". (user, 2026-11-22)
 - On a phone it took a full row just for the number. That row stays only for Reset and Save, shown while a view has changes. Desktop list pages keep the count where it was. (user, 2026-11-22)
 - Screen readers still hear the number after a search or filter change, through visually hidden text. (user, 2026-11-22)

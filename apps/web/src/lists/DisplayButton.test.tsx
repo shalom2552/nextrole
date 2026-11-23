@@ -213,7 +213,7 @@ test("on a phone a board's Display sheet keeps the view switch and Sort in place
 
   const sheet = await screen.findByRole("dialog", { name: displayTitle });
   const body = sheet.querySelector("[data-slot=toolbar-menu]") as HTMLElement;
-  const scrollers = [...body.querySelectorAll<HTMLElement>(".overflow-y-auto")];
+  const scrollers = [...body.querySelectorAll<HTMLElement>("[data-scroll]")];
   expect(scrollers).toHaveLength(1);
   const [scroller] = scrollers as [HTMLElement];
   expect(scroller.contains(within(sheet).getByRole("group", { name: kinds.title }))).toBe(true);
@@ -239,7 +239,7 @@ test("on a phone only the Columns list scrolls in the Display sheet: the view sw
 
   const sheet = await screen.findByRole("dialog", { name: displayTitle });
   const body = sheet.querySelector("[data-slot=toolbar-menu]") as HTMLElement;
-  const scrollers = [...body.querySelectorAll<HTMLElement>(".overflow-y-auto")];
+  const scrollers = [...body.querySelectorAll<HTMLElement>("[data-scroll]")];
   const columns = within(sheet).getByRole("group", { name: copy.lists.columns.title });
   expect(scrollers).toEqual([columns]);
   const outside = [

@@ -42,7 +42,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
   const chips = <FilterChips {...controls} />;
   const countShown = !phone && !fixed;
   const countRegion = (
-    <span aria-live="polite" className={countShown ? "ml-auto whitespace-nowrap text-count text-faint" : "sr-only"}>
+    <span aria-live="polite" data-shown={countShown} className={countShown ? "ml-auto whitespace-nowrap text-count text-faint" : "sr-only"}>
       {matchedText}
       {hidden > 0 && <span className="sr-only">, {copy.lists.board.hiddenSpoken(hidden)}</span>}
     </span>

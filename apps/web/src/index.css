@@ -297,6 +297,7 @@
     --radius-menu: 0.625rem;
     --spacing-picker-item: 1.875rem;
     --spacing-picker-item-phone: 2.75rem;
+    --spacing-columns: calc(var(--spacing-picker-item-phone) * 4);
     --spacing-picker-item-x: 0.5rem;
     --spacing-picker-item-y: 0.25rem;
     --radius-item: 0.375rem;

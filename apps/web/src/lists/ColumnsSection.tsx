@@ -39,12 +39,12 @@ export function CheckSection({ title, rows, onToggle, reset, touch, scrolls = fa
   }
 
   return (
-    <div ref={root} className={cn("flex flex-col", scrolls ? "min-h-0 flex-1" : "shrink-0")}>
+    <div ref={root} className={cn("flex flex-col", scrolls ? "min-h-columns flex-1" : "shrink-0")}>
       <div id={heading} className="shrink-0 px-picker-item-x py-picker-item-y text-field-label text-faint">
         {title}
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds, so the rows ran past the popover. */}
-      <div role="group" aria-labelledby={heading} className={cn("flex min-w-0 flex-col", scrolls && "min-h-0 overflow-x-hidden overflow-y-auto")}>
+      <div role="group" aria-labelledby={heading} data-scroll={scrolls || undefined} className={cn("flex min-w-0 flex-col", scrolls && "min-h-0 overflow-x-hidden overflow-y-auto")}>
         {rows.map((row) => (
           <label key={row.key} htmlFor={`${heading}-${row.key}`} className={cn(pickerRow(touch), "shrink-0 cursor-pointer has-disabled:cursor-default")}>
             <Checkbox id={`${heading}-${row.key}`} checked={row.checked} disabled={row.fixed} onCheckedChange={() => onToggle(row.key)} />

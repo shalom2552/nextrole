@@ -105,7 +105,7 @@ test("on a phone the rows are the tabs alone; search, Filter, Display and New; t
   expect(screen.queryByRole("radiogroup", { name: viewType.label })).toBeNull();
 });
 
-const shownRows = () => [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])].filter((row) => !row.matches(".sr-only") && (row.textContent !== "" || row.querySelector("button, a, textarea")));
+const shownRows = () => [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])].filter((row) => !row.matches("[aria-live]") && (row.textContent !== "" || row.querySelector("button, a, textarea")));
 
 test("on a phone an unchanged view adds no row after the chips", async () => {
   renderToolbar({ width: 400, views: { tabs: null, actions: null } });
@@ -225,18 +225,18 @@ test.each([
 });
 
 test.each([
-  ["a desktop list the count shows and", desktopWidth, false, true],
-  ["a phone list the count is hidden but", 400, false, false],
-  ["a desktop fixed view the count is hidden but", desktopWidth, true, false],
-  ["a phone fixed view the count is hidden but", 400, true, false],
-])("on %s is read out politely", async (_case, width, fixed, shown) => {
+  ["desktop list", desktopWidth, false, true],
+  ["phone list", 400, false, false],
+  ["desktop fixed view", desktopWidth, true, false],
+  ["phone fixed view", 400, true, false],
+])("%s: the count is in the one polite region", async (_case, width, fixed, shown) => {
   renderToolbar({ width, fixed });
   await screen.findByRole("button", { name: displayTitle });
 
   const regions = document.querySelectorAll("[data-slot=list-toolbar] [aria-live=polite]");
   expect(regions).toHaveLength(1);
   expect(regions[0]?.textContent).toBe(count(12, copy.terms.organization.sentence));
-  expect(regions[0]?.closest(".sr-only") === null).toBe(shown);
+  expect(regions[0]?.getAttribute("data-shown")).toBe(String(shown));
 });
 
 test("on a phone the Display sheet holds the Sort and Group boxes and the columns, and a group choice goes back to it", async () => {
