@@ -1,0 +1,77 @@
+import { applicationType, contactType, emptyEntityValues, type EntityRecord, interactionType, organizationType } from "@nextrole/shared";
+import { expect, test } from "vitest";
+import { fakeEntitiesApi, testRecord } from "./fake-api";
+
+const lena = testRecord(1, { ...emptyEntityValues(contactType), name: "Lena Hartmann" });
+const amit = testRecord(2, { ...emptyEntityValues(contactType), name: "Amit Levi" });
+const acme = testRecord(3, { ...emptyEntityValues(organizationType), name: "Acme" });
+const halcyon = testRecord(4, { ...emptyEntityValues(applicationType), organization: acme.id });
+const interaction = (n: number, values: EntityRecord["values"]) =>
+  testRecord(n, { ...emptyEntityValues(interactionType), occurredAt: "2026-11-09T14:40:00.000Z", kind: "message", direction: "outgoing", ...values });
+const alone = interaction(10, { contacts: [lena.id] });
+const shared = interaction(11, { kind: "call", contacts: [lena.id, amit.id] });
+const viaApplication = interaction(12, { applications: [halcyon.id] });
+
+function world() {
+  return fakeEntitiesApi({
+    records: structuredClone({ contacts: [lena, amit], organizations: [acme], applications: [halcyon], interactions: [alone, shared, viaApplication] }),
+    fallback: async () => Response.json({}, { status: 404 }),
+  });
+}
+
+async function send(api: ReturnType<typeof world>, method: string, url: string, body?: object) {
+  const response = await api.fetch(url, { method, ...(body && { body: JSON.stringify(body) }) });
+  return { status: response.status, body: await response.json() };
+}
+
+const idsOf = (records: readonly EntityRecord[] | undefined) => (records ?? []).map((record) => record.id);
+
+test("a computed value or a Type outside its list is refused at its field, as the api's parser refuses it", async () => {
+  const api = world();
+
+  const named = await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id], title: "Coffee" });
+  const letter = await send(api, "PATCH", `/api/entities/interactions/${alone.id}`, { kind: "letter" });
+  const sideways = await send(api, "PATCH", "/api/entities/interactions", { ids: [alone.id], values: { direction: "sideways" } });
+  const contacted = await send(api, "PATCH", `/api/entities/contacts/${lena.id}`, { lastContact: "2026-11-01T10:00:00.000Z" });
+
+  expect([named, letter, sideways, contacted].map(({ status, body }) => [status, Object.keys(body.errors ?? {})])).toEqual([
+    [400, ["title"]],
+    [400, ["kind"]],
+    [400, ["direction"]],
+    [400, ["lastContact"]],
+  ]);
+  expect(api.records.interactions).toEqual([alone, shared, viaApplication]);
+});
+
+test("a bulk edit that leaves an Interaction no link is refused at the emptied fields and writes nothing", async () => {
+  const api = world();
+
+  const response = await send(api, "PATCH", "/api/entities/interactions", { ids: [alone.id, shared.id], values: { contacts: [] } });
+
+  expect([response.status, Object.keys(response.body.errors)]).toEqual([400, ["contacts"]]);
+  expect(api.records.interactions).toEqual([alone, shared, viaApplication]);
+});
+
+test("deleting a Contact deletes the Interactions only it was linked to and drops it from the rest", async () => {
+  const api = world();
+
+  expect((await send(api, "DELETE", `/api/entities/contacts/${lena.id}`)).status).toBe(200);
+
+  expect(idsOf(api.records.interactions)).toEqual([shared.id, viaApplication.id]);
+  expect(api.records.interactions?.[0]?.values.contacts).toEqual([amit.id]);
+});
+
+test("a bulk delete of an Organization takes its Applications and the Interactions linked only to them", async () => {
+  const api = world();
+
+  expect((await send(api, "POST", "/api/entities/organizations/delete", { ids: [acme.id] })).status).toBe(200);
+
+  expect(idsOf(api.records.applications)).toEqual([]);
+  expect(idsOf(api.records.interactions)).toEqual([alone.id, shared.id]);
+});
+
+test("a type no Interaction links to has no timeline route", async () => {
+  const api = world();
+
+  expect((await send(api, "GET", `/api/entities/interactions/${alone.id}/interactions`)).body).toEqual({});
+});

@@ -20,7 +20,10 @@ import {
   duplicateValues,
   hasStartingValue,
   isEmptyValue,
+  isRecord,
   leavesNoneOf,
+  linkRuleErrors,
+  parseEntityValues,
   startingValue,
   emptyEntityValues,
   entityTitle,
@@ -129,11 +132,17 @@ function settled(world: RecordsAndLists, type: EntityType, values: EntityValues,
   return result;
 }
 
-function unlinked(type: EntityType, values: EntityValues, sent: EntityValues, mode: "create" | "update"): Response | null {
+function unlinked(type: EntityType, values: EntityValues, sent?: EntityValues): Response | null {
   const rule = type.atLeastOne;
   if (!rule || !leavesNoneOf(type, values)) return null;
-  const keys = mode === "create" ? rule.keys.slice(0, 1) : rule.keys.filter((key) => Object.hasOwn(sent, key) && isEmptyValue(sent[key]));
-  return Response.json({ message: rule.message, errors: Object.fromEntries(keys.map((key) => [key, rule.message])) }, { status: 400 });
+  return Response.json({ message: rule.message, errors: linkRuleErrors(type, values, sent) }, { status: 400 });
+}
+
+function refusedOrSent(type: EntityType, body: unknown, mode: "create" | "update"): EntityValues | Response {
+  const sent = isRecord(body) ? body : {};
+  const builtIn = Object.fromEntries(Object.entries(sent).filter(([key]) => type.fields.some((field) => field.key === key)));
+  const result = parseEntityValues(type, builtIn, mode);
+  return result.ok ? sent : Response.json({ message: result.message, errors: result.errors }, { status: 400 });
 }
 
 async function startingValues(type: EntityType, lists: Fetch): Promise<EntityRecord["values"]> {
@@ -189,7 +198,7 @@ export function fakeEntitiesApi({
     const history = url.match(/^\/api\/entities\/applications\/([^/]+)\/stage-history(?:\/([^/]+))?$/);
     if (history) return stageHistoryRoute(api, history[1] as string, history[2], init, () => nextId++, nextChangeId);
     const timeline = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/]+)\/([^/]+)\/interactions$/);
-    if (timeline) return timelineRoute(api, timeline[1] as string, timeline[2] as string);
+    if (timeline && timelineLinks.some((field) => linksTo(field, timeline[1] as string))) return timelineRoute(api, timeline[1] as string, timeline[2] as string);
     const bulk = init?.method === "POST" && url.match(/^\/api\/entities\/([^/]+)\/(delete|references)$/);
     if (bulk) return bulkRoute(api, bulk[1] as string, bulk[2] as "delete" | "references", JSON.parse(String(init?.body)), references, nextChangeId);
     const match = url.match(/^\/api\/entities\/([^/]+)(?:\/([^/]+))?(\/references|\/duplicate)?$/);
@@ -209,8 +218,10 @@ export function fakeEntitiesApi({
     if (!id) {
       if (method === "GET") return Response.json(list.map((item) => withRelated(item, api, type)));
       if (method === "PATCH") return bulkSet(api, type, body, () => nextId++, nextChangeId);
-      const values = settled(api, type, { ...emptyEntityValues(type), ...body }, new Date());
-      const refused = unlinked(type, values, body, "create");
+      const sent = refusedOrSent(type, body, "create");
+      if (sent instanceof Response) return sent;
+      const values = settled(api, type, { ...emptyEntityValues(type), ...sent }, new Date());
+      const refused = unlinked(type, values);
       if (refused) return refused;
       const record = testRecord(nextId++, values);
       records[slug] = [...list, record];
@@ -227,14 +238,16 @@ export function fakeEntitiesApi({
     if (subPath === "/references") return Response.json({ removedFrom: 0, deleted: [], ...references[id] } satisfies EntityReferences);
     if (method === "GET") return Response.json(withRelated(record, api, type));
     if (method === "PATCH") {
-      const updated = { ...record, values: settled(api, type, { ...record.values, ...body }) };
-      const refused = unlinked(type, updated.values, body, "update");
+      const sent = refusedOrSent(type, body, "update");
+      if (sent instanceof Response) return sent;
+      const updated = { ...record, values: settled(api, type, { ...record.values, ...sent }) };
+      const refused = unlinked(type, updated.values, sent);
       if (refused) return refused;
       noteStage(api, type, record, body, () => nextId++);
       records[slug] = list.map((candidate) => (candidate.id === id ? updated : candidate));
       return Response.json({ data: withRelated(updated, api, type), change: change("edited", updated) });
     }
-    records[slug] = list.filter((candidate) => candidate.id !== id);
+    removeRecords(api, type, [id]);
     return Response.json({ data: record, change: change("deleted", record) });
   });
 
@@ -244,16 +257,43 @@ export function fakeEntitiesApi({
 
 const linksTo = (field: EntityType["fields"][number], slug: string) => field.kind === "relation" && field.target === slug;
 
+const timelineLinks = interactionType.fields.filter((field) => field.kind === "relation" && field.several);
+
+function dependentsOf(slug: string) {
+  return entityTypes.flatMap((dependent) => dependent.fields.filter((field) => linksTo(field, slug) && isRequiredField(dependent, field)).map((field) => ({ dependent, field })));
+}
+
+function removeRecords(world: RecordsAndLists, type: EntityType, ids: readonly string[]): EntityRecord[] {
+  const going = new Map<string, Set<string>>([[type.slug, new Set(ids)]]);
+  for (const { dependent, field } of dependentsOf(type.slug)) {
+    const owned = (world.records[dependent.slug] ?? []).filter((record) => ids.includes(record.values[field.key] as string)).map((record) => record.id);
+    going.set(dependent.slug, new Set([...(going.get(dependent.slug) ?? []), ...owned]));
+  }
+  const gone = (world.records[type.slug] ?? []).filter((record) => ids.includes(record.id));
+  for (const [slug, removed] of going) world.records[slug] = (world.records[slug] ?? []).filter((record) => !removed.has(record.id));
+  const types: readonly EntityType[] = entityTypes;
+  for (const swept of types) {
+    const links = swept.fields.flatMap((field) => {
+      const removed = field.kind === "relation" && swept.atLeastOne?.keys.includes(field.key) ? going.get(field.target) : undefined;
+      return removed ? [{ key: field.key, removed }] : [];
+    });
+    if (links.length === 0) continue;
+    world.records[swept.slug] = (world.records[swept.slug] ?? []).flatMap((record) => {
+      const values = { ...record.values };
+      for (const { key, removed } of links) if (Array.isArray(values[key])) values[key] = (values[key] as string[]).filter((id) => !removed.has(id));
+      return leavesNoneOf(swept, values) ? [] : [{ ...record, values }];
+    });
+  }
+  return gone;
+}
+
 function timelineRoute(world: RecordsAndLists, slug: string, id: string): Response {
-  const type = entityTypeOf(slug);
-  const links = interactionType.fields.filter((field) => field.kind === "relation" && field.several);
-  if (!type || !links.some((field) => linksTo(field, slug))) return Response.json({ message: copy.server.records.noTypeError(slug) }, { status: 404 });
+  const type = entityTypeOf(slug) as EntityType;
+  const links = timelineLinks;
   if (!(world.records[slug] ?? []).some((record) => record.id === id)) return Response.json({ message: copy.server.records.noRecordError(type.labels) }, { status: 404 });
   const targets = new Set([`${slug}:${id}`]);
-  for (const dependent of entityTypes) {
-    const owner = dependent.fields.find((field) => linksTo(field, slug) && isRequiredField(dependent, field));
-    if (!owner) continue;
-    for (const record of world.records[dependent.slug] ?? []) if (record.values[owner.key] === id) targets.add(`${dependent.slug}:${record.id}`);
+  for (const { dependent, field } of dependentsOf(slug)) {
+    for (const record of world.records[dependent.slug] ?? []) if (record.values[field.key] === id) targets.add(`${dependent.slug}:${record.id}`);
   }
   const linked = (record: EntityRecord) =>
     links.some((field) => field.kind === "relation" && Array.isArray(record.values[field.key]) && (record.values[field.key] as string[]).some((target) => targets.has(`${field.target}:${target}`)));
@@ -267,13 +307,20 @@ function noteStage(api: FakeEntitiesApi, type: EntityType, record: EntityRecord,
   historyOf(api, record).unshift({ id: testId(nextNumber()), stageId: String(values.stage), enteredAt: new Date().toISOString() });
 }
 
-function bulkSet(api: FakeEntitiesApi, type: EntityType, { ids, values }: { ids: string[]; values: EntityRecord["values"] }, nextNumber: () => number, changeId: () => string): Response {
+function bulkSet(api: FakeEntitiesApi, type: EntityType, { ids, values: body }: { ids: string[]; values: unknown }, nextNumber: () => number, changeId: () => string): Response {
+  const values = refusedOrSent(type, body, "update");
+  if (values instanceof Response) return values;
   const list = api.records[type.slug] ?? [];
+  const updates = new Map(list.filter((record) => ids.includes(record.id)).map((record) => [record.id, { ...record, values: settled(api, type, { ...record.values, ...values }) }]));
+  for (const updated of updates.values()) {
+    const refused = unlinked(type, updated.values, values);
+    if (refused) return refused;
+  }
   const written: EntityRecord[] = [];
   api.records[type.slug] = list.map((record) => {
-    if (!ids.includes(record.id)) return record;
+    const updated = updates.get(record.id);
+    if (!updated) return record;
     noteStage(api, type, record, values, nextNumber);
-    const updated = { ...record, values: { ...record.values, ...values } };
     written.push(updated);
     return updated;
   });
@@ -306,9 +353,7 @@ function bulkRoute(
     return Response.json({ removedFrom, deleted: [...deleted].map(([going, count]) => ({ type: going, count })) } as EntityReferences);
   }
   api.writes.push({ method: "POST", url: `/api/entities/${slug}/delete`, body: { ids } });
-  const list = api.records[slug] ?? [];
-  const gone = list.filter((record) => ids.includes(record.id));
-  api.records[slug] = list.filter((record) => !ids.includes(record.id));
+  const gone = removeRecords(api, type, ids);
   return Response.json({ data: gone, change: gone.length === 0 ? null : { id: changeId(), label: countedLabel(api, type, gone, "deleted") } });
 }
 
