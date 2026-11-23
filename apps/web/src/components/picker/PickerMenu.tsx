@@ -59,7 +59,7 @@ interface PickerListProps {
 
 export const UncappedLists = createContext(false);
 
-export const menuScroll = { "data-menu-scroll": "" };
+const menuScroll = { "data-menu-scroll": "" };
 
 export function PickerList({ label, touch, children }: PickerListProps) {
   const uncapped = useContext(UncappedLists);

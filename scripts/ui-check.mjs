@@ -4,6 +4,8 @@ const BASE = process.env.UI_CHECK_BASE || "http://api:3000";
 const TYPES = ["organizations", "contacts", "applications", "interactions"];
 const ALL_WIDTHS = [360, 412, 768, 1024, 1440];
 const MD = 768;
+const TALL = 900;
+const SHORT = 600;
 
 const args = process.argv.slice(2);
 const pathFilters = args.filter((a) => a.startsWith("/"));
@@ -51,6 +53,7 @@ async function targets(browser) {
   for (const [path, menu] of [["/pipeline", "Display"], ["/applications", "Display"], ["/applications?type=kanban", "Display"], ["/contacts", "Display"], ["/organizations", "Display"], ["/applications", "Filter"]]) {
     list.push({ path, label: `${path} (${menu} menu)`, menu });
   }
+  list.push({ path: "/applications", label: "/applications (Set Field menu)", menu: "Set Field", select: true });
   for (const path of await railLinks(browser, "/settings", "/settings/")) list.push({ path });
   for (const path of await railLinks(browser, "/fields", "/fields/")) list.push({ path });
   const listId = await firstId("/api/option-lists");
@@ -293,31 +296,50 @@ function measureMenu() {
   const panel = [...document.querySelectorAll("[role=dialog][data-state=open]")].at(-1);
   if (!panel) return null;
   const box = panel.getBoundingClientRect();
-  const shown = (e) => e.checkVisibility() && e.getBoundingClientRect().height > 0;
-  const scrollers = [...panel.querySelectorAll("*")].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && shown(e));
+  const shown = (e) => e.checkVisibility() && e.getBoundingClientRect().height > 0 && !e.closest(".sr-only");
+  const scrollsDown = (e) => {
+    const style = getComputedStyle(e);
+    if (!/auto|scroll/.test(style.overflowY)) return false;
+    if (style.overflowX === "visible") return true;
+    const set = e.style.overflowX;
+    e.style.overflowX = "visible";
+    const own = getComputedStyle(e).overflowY;
+    e.style.overflowX = set;
+    return /auto|scroll/.test(own);
+  };
+  const scrollers = [panel, ...panel.querySelectorAll("*")].filter((e) => shown(e) && scrollsDown(e));
   const leaves = [...panel.querySelectorAll("*")].filter((e) => e.children.length === 0 && shown(e));
-  const bottoms = leaves.map((e) => {
-    const scroller = scrollers.find((s) => s.contains(e));
-    return Math.min(e.getBoundingClientRect().bottom, scroller ? scroller.getBoundingClientRect().bottom : Infinity);
+  const below = (e) => {
+    const s = getComputedStyle(e);
+    return Number.parseFloat(s.paddingBottom) + Number.parseFloat(s.borderBottomWidth);
+  };
+  const room = (from) => {
+    let bottom = box.bottom;
+    for (let e = from; e; e = e === panel ? null : e.parentElement) bottom -= below(e);
+    return bottom;
+  };
+  const gaps = leaves.map((e) => {
+    const scroller = scrollers.find((s) => s !== panel && s.contains(e));
+    const [bottom, from] = scroller ? [scroller.getBoundingClientRect().bottom, scroller.parentElement] : [e.getBoundingClientRect().bottom, e.parentElement];
+    return room(from) - bottom;
   });
-  const s = getComputedStyle(panel);
   return {
-    title: panel.querySelector("h2")?.textContent || panel.getAttribute("aria-label"),
     sheet: panel.dataset.slot === "drawer-content" || panel.hasAttribute("data-vaul-drawer-direction"),
     top: box.top,
     bottom: box.bottom,
+    height: box.height,
     room: innerHeight,
-    empty: box.bottom - Number.parseFloat(s.paddingBottom) - Number.parseFloat(s.borderBottomWidth) - Math.max(...bottoms),
+    empty: Math.min(...gaps),
     scrollers: scrollers.length,
     unfaded: scrollers.filter((e) => e.scrollHeight - e.clientHeight - e.scrollTop > 1 && !(e.dataset.more ?? "").includes("end")).length,
+    search: !!panel.querySelector("[cmdk-input]:not([hidden] *)")?.checkVisibility(),
   };
 }
 
-async function walkMenu(page, menu) {
+async function walkMenu(page, { menu, select }) {
   const issues = [];
   const add = (rule, what) => issues.push({ rule, what });
-  let firstTop;
-  const check = async (where) => {
+  const check = async (where, typing = true) => {
     await settle(page);
     const m = await page.evaluate(measureMenu);
     if (!m) return add("menu-page", `${where}: no open menu`);
@@ -325,21 +347,28 @@ async function walkMenu(page, menu) {
     if (m.scrollers > 1) add("menu-page", `${name} has ${m.scrollers} scroll areas, not one`);
     if (m.unfaded) add("menu-page", `${name} cuts content with no fade at the end`);
     if (m.top < -0.5 || m.bottom > m.room + 0.5) add("menu-page", `${name} runs out of the window (${Math.round(m.top)} to ${Math.round(m.bottom)} of ${m.room})`);
-    if (!m.sheet && m.empty > 12) add("menu-page", `${name} has ${Math.round(m.empty)}px empty under its content`);
-    firstTop ??= m.top;
-    if (m.sheet && Math.abs(m.top - firstTop) > 0.5) add("menu-page", `${name} moves the sheet's top by ${Math.round(m.top - firstTop)}px`);
+    if (m.empty > 12) add("menu-page", `${name} has ${Math.round(m.empty)}px empty under its content`);
+    if (m.empty < -1) add("menu-page", `${name} cuts ${Math.round(-m.empty)}px of content outside its scroll area`);
+    if (!typing || !m.sheet || !m.search) return;
+    const search = page.locator("[role=dialog] [cmdk-input]:visible").first();
+    await search.fill("e");
+    await settle(page);
+    const typed = await page.evaluate(measureMenu);
+    if (typed && (Math.abs(typed.top - m.top) > 0.5 || typed.height < m.height - 0.5)) add("menu-page", `${name}: typing in its search moves the sheet's top by ${Math.round(typed.top - m.top)}px`);
+    await search.fill("");
   };
+  if (select) await page.locator("[data-select=row]").filter({ visible: true }).first().click();
   await page.getByRole("button", { name: new RegExp(`^${menu}`) }).filter({ visible: true }).first().click();
   await page.locator("[role=dialog]").first().waitFor();
   await check("main page");
   const rows = await page.locator("[role=dialog] [data-sub-view-row]:visible, [role=dialog] [cmdk-item]:visible").count();
-  for (let at = 0; at < Math.min(rows, 3); at++) {
+  for (let at = 0; at < rows; at++) {
     const row = page.locator("[role=dialog] [data-sub-view-row]:visible, [role=dialog] [cmdk-item]:visible").nth(at);
     const what = ((await row.getAttribute("data-sub-view-row")) ?? (await row.textContent()) ?? "").trim().slice(0, 20);
     await row.click();
     await check(`page "${what}"`);
     await page.keyboard.press("Escape");
-    await check(`back from "${what}"`);
+    await check(`back from "${what}"`, false);
   }
   await page.keyboard.press("Escape");
   return issues;
@@ -363,9 +392,11 @@ const failed = [];
 const pages = await targets(browser);
 const found = [];
 const blocked = new Set();
-for (const width of widths) {
+for (const [width, height] of widths.flatMap((width) => [[width, TALL], [width, SHORT]])) {
   const phone = width < MD;
-  const context = await browser.newContext({ viewport: { width, height: 900 }, isMobile: phone, hasTouch: phone });
+  const shown = pages.filter((target) => height === TALL || target.menu);
+  if (shown.length === 0) continue;
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
   await context.route("**/api/**", (route) => {
     const req = route.request();
     if (req.method() === "GET") return route.continue();
@@ -374,8 +405,9 @@ for (const width of widths) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
-  for (const target of pages) {
+  for (const target of shown) {
     const label = target.label ?? target.path;
+    const size = height === TALL ? width : `${width}x${height}`;
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         await page.goto(BASE + target.path);
@@ -385,11 +417,11 @@ for (const width of widths) {
           await page.locator("[role=dialog]").first().waitFor();
           await settle(page);
         }
-        const issues = target.menu ? await walkMenu(page, target.menu) : await page.evaluate(measure);
-        for (const issue of issues) found.push({ label, width, ...issue });
+        const issues = target.menu ? await walkMenu(page, target) : await page.evaluate(measure);
+        for (const issue of issues) found.push({ label, width: size, ...issue });
         break;
       } catch (error) {
-        if (attempt === 2) failed.push(`${label} @${width}: ${error.message.split("\n")[0]}`);
+        if (attempt === 2) failed.push(`${label} @${size}: ${error.message.split("\n")[0]}`);
       }
     }
   }

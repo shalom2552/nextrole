@@ -10,7 +10,7 @@ Which shared piece to reach for, so screens reuse instead of re-implement and a 
 - Every visual value is a named token (`apps/web/src/index.css`), never a literal in a component. Colors a user picks (Stages, Tags, options) come from Colors, not tokens. (user)
 - shadcn primitives (`components/ui/`) are added by CLI only (docs/agents/development.md "UI"); hand edits to them are listed in [tech-debt](tech-debt.md).
 - Use the app piece, not the primitive under it: `ConfirmDialog` over AlertDialog, `ResponsiveDialog` over Dialog and Drawer, `DataTable` over Table, `IconButton` over Tooltip, `SettingRow` over Field, the undo toast over Sonner.
-- A menu page (`PickerSurface` popover or sheet, `SubViews` page) has one scroll area, a `PickerList` or `MenuScroller`: its header and search stay fixed and the panel itself never scrolls. A second scroller inside it, or a min height on one, brings back nested scroll and the empty panel.
+- A menu page (`PickerSurface` popover or sheet, `SubViews` page) has one scroll area: its header and search stay fixed and the panel itself never scrolls. A second scroller inside it, or a min height on one, brings back nested scroll and the empty panel.
 - Text inputs take their native attributes from `nativeInput` and a scoped name from `inputName`, never per field: autofill stays off ([gotchas-css](gotchas-css.md) "Browsers"). (user)
 
 ## Pieces

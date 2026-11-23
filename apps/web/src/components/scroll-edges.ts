@@ -1,6 +1,6 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useState } from "react";
 
-export type ScrollAxis = "x" | "y";
+type ScrollAxis = "x" | "y";
 
 export function scrollEdges(box: HTMLElement, axis: ScrollAxis = "x") {
   const [at, size, view] = axis === "x" ? [box.scrollLeft, box.scrollWidth, box.clientWidth] : [box.scrollTop, box.scrollHeight, box.clientHeight];
