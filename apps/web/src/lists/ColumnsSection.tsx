@@ -1,9 +1,9 @@
 import { columnFields, isDefaultColumns, type ListField, type ListState, toggleColumn, visibleFields, copy } from "@nextrole/shared";
-import { type LucideIcon, RotateCcwIcon } from "lucide-react";
-import { useId, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
-import { PickerFooterAction, pickerRow } from "../components/picker/PickerMenu";
+import { pickerRow } from "../components/picker/PickerMenu";
 import { ColorDot } from "../option-lists/OptionBadge";
 import type { ListControls } from "./list-controls";
 
@@ -25,50 +25,78 @@ interface CheckSectionProps {
   title: string;
   rows: readonly CheckRow[];
   onToggle: (key: string) => void;
-  reset?: { label: string; icon?: LucideIcon; onSelect: () => void };
+  action?: { label: string; text?: string; onSelect: () => void } | undefined;
+  lead?: ReactNode;
   touch: boolean;
   scrolls?: boolean;
+  sticky?: boolean;
 }
 
-export function CheckSection({ title, rows, onToggle, reset, touch, scrolls = false }: CheckSectionProps) {
+export function CheckSection({ title, rows, onToggle, action, lead, touch, scrolls = false, sticky = false }: CheckSectionProps) {
   const root = useRef<HTMLDivElement>(null);
   const heading = useId();
 
-  function resetAll() {
-    reset?.onSelect();
+  function act() {
+    action?.onSelect();
     root.current?.querySelector<HTMLElement>("[data-slot=checkbox]:not(:disabled)")?.focus();
   }
 
+  const list = (
+    // biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds, so the rows ran past the popover.
+    <div role="group" aria-labelledby={heading} className="flex min-w-0 shrink-0 flex-col">
+      {rows.map((row) => {
+        const id = `${heading}-${row.key}`;
+        return (
+          <label key={row.key} htmlFor={id} className={cn(pickerRow(touch), "shrink-0 cursor-pointer has-disabled:cursor-default")}>
+            <Checkbox
+              id={id}
+              checked={row.checked}
+              disabled={row.fixed}
+              aria-describedby={row.note === undefined ? undefined : `${id}-note`}
+              onCheckedChange={() => onToggle(row.key)}
+            />
+            {row.color !== undefined && <ColorDot hex={row.color} />}
+            <span className="min-w-0 truncate">{row.label}</span>
+            {row.note !== undefined && (
+              <span id={`${id}-note`} aria-hidden className="ml-auto shrink-0 text-faint">
+                {row.note}
+              </span>
+            )}
+          </label>
+        );
+      })}
+    </div>
+  );
+
   return (
-    <div ref={root} className={cn("flex flex-col", scrolls ? "min-h-columns flex-1" : "shrink-0")}>
-      <div id={heading} className="shrink-0 px-picker-item-x py-picker-item-y text-field-label text-faint">
-        {title}
+    <div ref={root} className={cn("flex min-w-0 flex-col", scrolls ? "min-h-columns flex-1" : "shrink-0")}>
+      <div data-slot="check-section-head" className={cn("flex shrink-0 flex-col", sticky && "sticky top-0 z-10 bg-popover")}>
+        <div className="flex min-h-control-sm items-center justify-between gap-picker-x px-picker-item-x">
+          <span id={heading} className="min-w-0 truncate text-field-label text-faint">
+            {title}
+          </span>
+          {action && (
+            <Button
+              variant="ghost"
+              size="sm"
+              data-edge="end"
+              aria-label={action.text === undefined ? undefined : action.label}
+              className="text-field-label text-muted-foreground"
+              onClick={act}
+            >
+              {action.text ?? action.label}
+            </Button>
+          )}
+        </div>
+        {lead}
       </div>
-      {/* biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds, so the rows ran past the popover. */}
-      <div role="group" aria-labelledby={heading} data-scroll={scrolls || undefined} className={cn("flex min-w-0 flex-col", scrolls && "min-h-0 overflow-x-hidden overflow-y-auto")}>
-        {rows.map((row) => {
-          const id = `${heading}-${row.key}`;
-          return (
-            <label key={row.key} htmlFor={id} className={cn(pickerRow(touch), "shrink-0 cursor-pointer has-disabled:cursor-default")}>
-              <Checkbox
-                id={id}
-                checked={row.checked}
-                disabled={row.fixed}
-                aria-describedby={row.note === undefined ? undefined : `${id}-note`}
-                onCheckedChange={() => onToggle(row.key)}
-              />
-              {row.color !== undefined && <ColorDot hex={row.color} />}
-              <span className="min-w-0 truncate">{row.label}</span>
-              {row.note !== undefined && (
-                <span id={`${id}-note`} aria-hidden className="ml-auto shrink-0 text-faint">
-                  {row.note}
-                </span>
-              )}
-            </label>
-          );
-        })}
-      </div>
-      {reset && <PickerFooterAction label={reset.label} icon={reset.icon ?? RotateCcwIcon} touch={touch} onSelect={resetAll} />}
+      {scrolls ? (
+        <div data-scroll className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto">
+          {list}
+        </div>
+      ) : (
+        list
+      )}
     </div>
   );
 }
@@ -83,7 +111,7 @@ export function ColumnsSection({ fields, state: { columns }, onChange, touch }: 
       title={copy.lists.columns.title}
       rows={rows}
       onToggle={(key) => onChange((state) => ({ columns: toggleColumn(state.columns, fields, key) }))}
-      reset={isDefaultColumns(columns, fields) ? undefined : { label: copy.lists.columns.reset, onSelect: () => onChange({ columns: null }) }}
+      action={isDefaultColumns(columns, fields) ? undefined : { label: copy.lists.columns.reset, text: copy.common.reset, onSelect: () => onChange({ columns: null }) }}
       touch={touch}
       scrolls
     />

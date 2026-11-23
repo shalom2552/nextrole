@@ -1,5 +1,5 @@
 import { copy, groupKeyOf, isDefaultCardFields, type ListState, shownCardFields, toggleCardField } from "@nextrole/shared";
-import { EyeIcon, SlidersHorizontalIcon } from "lucide-react";
+import { SlidersHorizontalIcon } from "lucide-react";
 import { type ComponentType, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -122,9 +122,7 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
               board && (
                 <>
                   <MenuRule />
-                  <div data-slot="board-display" data-scroll className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto">
-                    <BoardSection {...controls} board={board} touch={touch} />
-                  </div>
+                  <BoardSection {...controls} board={board} touch={touch} />
                 </>
               )
             )}
@@ -154,27 +152,34 @@ function BoardSection({ state, onChange, board, touch }: Pick<ListControls, "sta
   const emptyId = useId();
   const shown = new Set(shownCardFields(state.cardFields, board.cards));
   return (
-    <>
+    <div data-scroll className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto">
       <CheckSection
         title={board.title}
         rows={rows}
         onToggle={(key) => onChange((current) => ({ hiddenColumns: toggleHidden(current.hiddenColumns, board, key) }))}
-        reset={board.hidden > 0 ? { label: copy.lists.board.showAll, icon: EyeIcon, onSelect: () => onChange(showAllColumns) } : undefined}
+        action={board.hidden > 0 ? { label: copy.lists.board.showAll, onSelect: () => onChange(showAllColumns) } : undefined}
+        lead={
+          <label htmlFor={emptyId} className={cn(pickerRow(touch), "shrink-0 cursor-pointer justify-between")}>
+            <span className="min-w-0 truncate">{copy.lists.board.hideEmpty}</span>
+            <Switch id={emptyId} checked={state.hideEmpty} onCheckedChange={(hideEmpty) => onChange({ hideEmpty })} />
+          </label>
+        }
         touch={touch}
+        sticky
       />
-      <MenuRule />
-      <label htmlFor={emptyId} className={cn(pickerRow(touch), "shrink-0 cursor-pointer justify-between")}>
-        <span className="min-w-0 truncate">{copy.lists.board.hideEmpty}</span>
-        <Switch id={emptyId} checked={state.hideEmpty} onCheckedChange={(hideEmpty) => onChange({ hideEmpty })} />
-      </label>
       <MenuRule />
       <CheckSection
         title={copy.lists.board.cardFields}
         rows={board.cards.choices.map((field) => ({ key: field.key, label: field.label, checked: field.title || shown.has(field.key), fixed: field.title }))}
         onToggle={(key) => onChange((current) => ({ cardFields: toggleCardField(current.cardFields, board.cards, key) }))}
-        reset={isDefaultCardFields(state.cardFields, board.cards) ? undefined : { label: copy.lists.board.cardFieldsReset, onSelect: () => onChange({ cardFields: null }) }}
+        action={
+          isDefaultCardFields(state.cardFields, board.cards)
+            ? undefined
+            : { label: copy.lists.board.cardFieldsReset, text: copy.common.reset, onSelect: () => onChange({ cardFields: null }) }
+        }
         touch={touch}
+        sticky
       />
-    </>
+    </div>
   );
 }

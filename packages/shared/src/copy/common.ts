@@ -18,6 +18,7 @@ export const common = {
   undo: "Undo",
   search: "Search",
   clear: "Clear",
+  reset: "Reset",
   moreActions: "More Actions",
   none: "None",
   name: "Name",

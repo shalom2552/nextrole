@@ -127,7 +127,7 @@ test("on a desktop Tab walks the Display popover from the top and on out of it, 
     pressTab();
     walked.push(document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.closest("label")?.textContent ?? document.activeElement?.textContent ?? null);
   }
-  expect(walked).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.noGrouping, label.kind, label.location, copy.lists.columns.reset]);
+  expect(walked).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.noGrouping, copy.lists.columns.reset, label.kind, label.location]);
   expect(panel.contains(document.activeElement)).toBe(true);
 
   pressTab();
@@ -251,8 +251,10 @@ test("on a fixed board the panel has Sort and the board's columns, with no Group
   expect(within(panel).getByRole("group", { name: kindsTitle })).toBeDefined();
 });
 
-test("on a phone a board's Display sheet keeps the view switch and Sort in place while its sections scroll in one box", async () => {
-  renderDisplay({ width: 400, switchable: true, initial: { viewType: "kanban", group: "kind" }, board: kinds });
+const before = (first: Element, second: Element) => (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+test("on a phone a board's Display sheet keeps the view switch and Sort in place; each section's heading, with Show All and Hide Empty under Stages, stays put over its list", async () => {
+  renderDisplay({ width: 400, switchable: true, initial: { viewType: "kanban", group: "kind", hiddenColumns: ["k1"] }, board: kinds });
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
 
   const sheet = await screen.findByRole("dialog", { name: displayTitle });
@@ -260,10 +262,17 @@ test("on a phone a board's Display sheet keeps the view switch and Sort in place
   const scrollers = [...body.querySelectorAll<HTMLElement>("[data-scroll]")];
   expect(scrollers).toHaveLength(1);
   const [scroller] = scrollers as [HTMLElement];
-  expect(scroller.contains(within(sheet).getByRole("group", { name: kindsTitle }))).toBe(true);
-  expect(scroller.contains(within(sheet).getByRole("switch", { name: copy.lists.board.hideEmpty }))).toBe(true);
+  const columns = within(sheet).getByRole("group", { name: kindsTitle });
+  const cards = within(sheet).getByRole("group", { name: copy.lists.board.cardFields });
+  expect([scroller.contains(columns), scroller.contains(cards)]).toEqual([true, true]);
   expect(scroller.contains(within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }))).toBe(false);
   expect(scroller.contains(within(sheet).getByRole("radiogroup", { name: copy.lists.viewType.label }))).toBe(false);
+
+  const head = within(sheet).getByText(kindsTitle).closest("[data-slot=check-section-head]") as HTMLElement;
+  const showAll = within(sheet).getByRole("button", { name: copy.lists.board.showAll });
+  const hideEmpty = within(sheet).getByRole("switch", { name: copy.lists.board.hideEmpty });
+  expect([head.contains(showAll), head.contains(hideEmpty), head.contains(columns)]).toEqual([true, true, false]);
+  expect(before(head, columns)).toBe(true);
 });
 
 test("on a fixed view the panel has no Group box, and its group raises no cue", async () => {
@@ -277,21 +286,27 @@ test("on a fixed view the panel has no Group box, and its group raises no cue", 
   expect(within(panel).queryByText(copy.lists.display.group)).toBeNull();
 });
 
-test("on a phone only the Columns list scrolls in the Display sheet: the view switch, Sort and Group stay outside it", async () => {
-  renderDisplay({ width: 400, switchable: true });
-  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
+test("on a phone only the Columns list scrolls in the Display sheet: the view switch, Sort, Group and the heading's Reset stay outside it", async () => {
+  renderDisplay({ width: 400, switchable: true, initial: { columns: ["kind"] } });
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
 
   const sheet = await screen.findByRole("dialog", { name: displayTitle });
   const body = sheet.querySelector("[data-slot=toolbar-menu]") as HTMLElement;
   const scrollers = [...body.querySelectorAll<HTMLElement>("[data-scroll]")];
+  expect(scrollers).toHaveLength(1);
+  const [scroller] = scrollers as [HTMLElement];
   const columns = within(sheet).getByRole("group", { name: copy.lists.columns.title });
-  expect(scrollers).toEqual([columns]);
+  expect(scroller.contains(columns)).toBe(true);
+  const reset = within(sheet).getByRole("button", { name: copy.lists.columns.reset });
   const outside = [
     within(sheet).getByRole("radiogroup", { name: copy.lists.viewType.label }),
     within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }),
     within(sheet).getByRole("button", { name: copy.lists.display.noGrouping }),
+    reset,
   ];
-  expect(outside.map((control) => columns.contains(control))).toEqual([false, false, false]);
+  expect(outside.map((control) => scroller.contains(control))).toEqual([false, false, false, false]);
+  expect(within(sheet).getByText(copy.lists.columns.title).closest("[data-slot=check-section-head]")?.contains(reset)).toBe(true);
+  expect(before(reset, columns)).toBe(true);
   expect(within(columns).getAllByRole("checkbox")).toHaveLength(3);
 });
 

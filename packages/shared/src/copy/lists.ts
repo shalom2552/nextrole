@@ -100,7 +100,7 @@ export const lists = {
     saveAs: `Save as ${view.title.one}`,
     save: common.save,
     saveChanges: "Save Changes",
-    reset: "Reset",
+    reset: common.reset,
     resetChanges: "Reset Changes",
     loadError: common.loadError(view.title.many),
     renameError: `Couldn’t rename the ${view.sentence.one}.`,
