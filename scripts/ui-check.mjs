@@ -230,6 +230,14 @@ function measure() {
     add("text-wrap", `"${text}" in ${where} is on ${bands.length} lines, ${tenths(owner.getBoundingClientRect().width)}px wide`);
   }
 
+  for (const clear of document.querySelectorAll("[data-slot=date-input] > button")) {
+    const input = clear.parentElement.querySelector(":scope > input");
+    if (!input || !visible(input) || !visible(clear)) continue;
+    const under = innerBox(input).right - clear.getBoundingClientRect().left;
+    if (under > 0.5) add("under-clear", `${desc(clear)}: the date box's content runs ${tenths(under)}px under it`);
+    if (getComputedStyle(input).appearance !== "none") add("under-clear", `${desc(clear)}: the date box keeps its native look, so Android draws its arrow under it`);
+  }
+
   const scrollWidth = document.documentElement.scrollWidth;
   if (scrollWidth > innerWidth) add("page-scroll-x", `page is ${scrollWidth}px wide in a ${innerWidth}px viewport`);
 

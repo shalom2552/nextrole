@@ -827,7 +827,8 @@
     }
 }
 [data-slot="date-input"]:has(> button) > input {
-    padding-inline-end: calc((var(--spacing-control-sm) + var(--spacing-icon)) / 2);
+    appearance: none;
+    padding-inline-end: var(--spacing-control-sm);
 }
 @media (hover: hover) {
     [data-slot="inline-field"]:not(:focus-within) [data-slot="date-input"] > input {
@@ -859,7 +860,7 @@
 }
 @media (hover: none) {
     [data-slot="date-input"]:has(> button) > [data-date-words] {
-        padding-inline-end: calc((var(--spacing-control-sm) + var(--spacing-icon)) / 2 + var(--spacing-hairline));
+        padding-inline-end: calc(var(--spacing-control-sm) + var(--spacing-hairline));
     }
 }
 @media (hover: hover) {

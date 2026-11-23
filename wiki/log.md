@@ -78,3 +78,6 @@ Entries before the 2026-11-20 lint: `git log -p -- wiki/log.md`.
 - `decisions` D81: a Contact's Waiting reads every Interaction with it, superseding D16's Contact part; activity, optional features, planned and clear-on-log lines. `glossary`: Waiting, Follow-Up, Quiet, Relevance.
 - `ui-catalog`: toast `offer`, `FixedValueMark`, blank cells, `useRefetchWhenDue`. `gotchas`: day-only Follow-Up zone. `tech-debt`: kanban card age paid.
 - Index Open: #22 left for the user; two items merged to stay at 10.
+
+## [2026-11-23] work | follow-up round: date Clear overlap, quick log direction
+- `gotchas-css` Browsers: Android draws date inputs with an arrow through `appearance`, under the Clear X.
