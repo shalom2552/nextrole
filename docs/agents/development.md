@@ -6,11 +6,11 @@ The host has only Docker. Node, npm and every dependency live in the containers.
 
 On a fresh clone, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a random value. Without it, compose stops with a missing `.env` error.
 
-`./start` creates the external volumes `nextrole_db_data` (decisions D6) and `nextrole_tailscale_state` (decisions D4) if missing, stops the dev pair, runs `docker compose up -d` (which builds the web app again), then prints the Tailscale login link while the node needs one, and the app's tailnet address once it is up. The login is a human step, once per state volume. The tailnet needs MagicDNS and HTTPS certificates enabled.
+`./start` creates the external volumes `nextrole_db_data` (decisions D6) and `nextrole_tailscale_state` (decisions D4) if missing, builds the `nextrole` image (so a changed `Dockerfile` applies), builds the web app, stops `api` (and the dev pair, unless `dev`) and removes `tailscale`, then runs `docker compose up -d`, so `api` starts on the current code and `tailscale` on the current serve config. Compose recreates a container only when its own settings change, never for bind-mounted source or a config's content, so a plain `up -d` left `api` on old code. Then it prints the Tailscale login link while the node needs one, and the app's tailnet address once it is up. The login is a human step, once per state volume. The tailnet needs MagicDNS and HTTPS certificates enabled.
 
 ## Modes
 
-- `./start`: the built app. `web-build` builds `apps/web/dist`, `api` serves it beside the api with no file watcher, and the tailnet address points at `api`. Run it again after a change to rebuild.
+- `./start`: the built app. `web-build` builds `apps/web/dist`, `api` serves it beside the api with no file watcher, and the tailnet address points at `api`. Run it again after a change: it rebuilds the web app and restarts `api`.
 - `./start dev`: the same, plus the dev pair under compose profile `dev`: `web-dev` (Vite, hot reload) at `http://127.0.0.1:5173` on the host and at the host's address on its network, and `api-dev` (`tsx watch`) behind it. Both modes use the one database. The tailnet keeps showing the built app.
 
 ## Services
@@ -384,7 +384,7 @@ scripts/perf/perf.sh stop
 - A missing bind-mounted `BACKUP_DIR` is created root-owned by Docker, and `backup` exits on start ("insufficient permissions"). `backups/.gitkeep` keeps the default one in the repo.
 - Tailscale login links expire after about a minute: the image's boot step gives `tailscale up` 60 seconds, then the container restarts with a new link. `./start` prints each new one.
 - Vite answers 403 "Blocked request" to a `Host` it does not allow. `ALLOWED_HOSTS` on `web-dev` in `compose.yaml` (comma separated) sets Vite's `allowedHosts`: `web-dev` for the `browser` service (localhost is always allowed).
-- Compose does not recreate `tailscale` when only the serve config's content changes. After editing it: `docker compose up -d --no-deps --force-recreate tailscale` (the state volume keeps the login).
+- Compose does not recreate `tailscale` when only the serve config's content changes. `./start` recreates it on every run; without it: `docker compose up -d --no-deps --force-recreate tailscale` (the state volume keeps the login).
 - Over plain http (`http://api:3000` in the `browser` service) Chrome logs that it ignored the `Cross-Origin-Opener-Policy` header. That is expected; over the tailnet's HTTPS it applies. The CSP leaves out `upgrade-insecure-requests` (`security.ts`), which would send the page's scripts to `https://api:3000` there.
 - The `playwright` version in root `package.json` must equal the `browser` image tag in `compose.yaml`; the image ships browsers for that version only. Bump both together.
 - `browser` runs as uid 1000 so screenshots are owned by the host user; the image's own `pwuser` is uid 1001 and cannot write to the repo.

@@ -10,11 +10,14 @@ fi
 
 docker volume create nextrole_db_data >/dev/null
 docker volume create nextrole_tailscale_state >/dev/null
+built=$(docker compose build 2>&1) || { printf '%s\n' "$built" >&2; exit 1; }
 docker compose run --rm web-build
+docker compose rm -sf tailscale 2>/dev/null
 if [ "${1:-}" = dev ]; then
+  docker compose stop api 2>/dev/null
   docker compose --profile dev up -d
 else
-  docker compose stop web-dev api-dev 2>/dev/null
+  docker compose stop web-dev api-dev api 2>/dev/null
   docker compose up -d
 fi
 
