@@ -1,5 +1,5 @@
 import { columnFields, isDefaultColumns, type ListField, type ListState, toggleColumn, visibleFields, copy } from "@nextrole/shared";
-import { type ReactNode, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -34,7 +34,22 @@ interface CheckSectionProps {
 
 export function CheckSection({ title, rows, onToggle, action, lead, touch, scrolls = false, sticky = false }: CheckSectionProps) {
   const root = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  const group = useRef<HTMLDivElement>(null);
   const heading = useId();
+
+  useEffect(() => {
+    const scroller = sticky ? root.current?.closest<HTMLElement>("[data-scroll]") : null;
+    if (!scroller) return;
+    const mark = () => {
+      const top = head.current?.getBoundingClientRect();
+      const rows = group.current?.getBoundingClientRect();
+      head.current?.toggleAttribute("data-stuck", !!top && !!rows && rows.top < top.bottom - 0.5 && rows.bottom > top.bottom);
+    };
+    mark();
+    scroller.addEventListener("scroll", mark, { passive: true });
+    return () => scroller.removeEventListener("scroll", mark);
+  }, [sticky]);
 
   function act() {
     action?.onSelect();
@@ -43,7 +58,7 @@ export function CheckSection({ title, rows, onToggle, action, lead, touch, scrol
 
   const list = (
     // biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds, so the rows ran past the popover.
-    <div role="group" aria-labelledby={heading} className="flex min-w-0 shrink-0 flex-col">
+    <div ref={group} role="group" aria-labelledby={heading} className="flex min-w-0 shrink-0 flex-col">
       {rows.map((row) => {
         const id = `${heading}-${row.key}`;
         return (
@@ -70,7 +85,11 @@ export function CheckSection({ title, rows, onToggle, action, lead, touch, scrol
 
   return (
     <div ref={root} className={cn("flex min-w-0 flex-col", scrolls ? "min-h-columns flex-1" : "shrink-0")}>
-      <div data-slot="check-section-head" className={cn("flex shrink-0 flex-col", sticky && "sticky top-0 z-10 bg-popover")}>
+      <div
+        ref={head}
+        data-slot="check-section-head"
+        className={cn("flex shrink-0 flex-col", sticky && "sticky top-0 z-10 bg-popover data-stuck:shadow-[0_var(--spacing-hairline)_0_var(--border)]")}
+      >
         <div className="flex min-h-control-sm items-center justify-between gap-picker-x px-picker-item-x">
           <span id={heading} className="min-w-0 truncate text-field-label text-faint">
             {title}

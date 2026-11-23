@@ -185,7 +185,7 @@ test("in a kanban the panel lists the board's columns in order in place of the c
   fireEvent.click(within(panel).getByRole("checkbox", { name: "Agency" }));
   expect(state().hiddenColumns).toEqual(["k1", "~none"]);
   expect(boardRows(panel).map(([, checked]) => checked)).toEqual(["false", "true", "false"]);
-  expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.board.hiddenSpoken(2)}` }).querySelector("[data-slot=display-cue]")).not.toBeNull();
+  expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.board.hidden(2)}` }).querySelector("[data-slot=display-cue]")).not.toBeNull();
 
   fireEvent.click(within(panel).getByRole("checkbox", { name: "Agency" }));
   expect(state().hiddenColumns).toEqual(["~none"]);
@@ -203,7 +203,7 @@ test("a hidden column the board does not show, as a filter left it out, sets no 
 
 test("Show All brings every hidden column back and keeps focus in the panel", async () => {
   const { state } = renderDisplay({ initial: { viewType: "kanban", group: "kind", hiddenColumns: ["k1", "k2"] }, board: kinds });
-  fireEvent.click(await screen.findByRole("button", { name: `${displayTitle}, ${copy.lists.board.hiddenSpoken(2)}` }));
+  fireEvent.click(await screen.findByRole("button", { name: `${displayTitle}, ${copy.lists.board.hidden(2)}` }));
   const panel = await screen.findByRole("dialog", { name: displayTitle });
 
   fireEvent.click(within(panel).getByRole("button", { name: copy.lists.board.showAll }));
@@ -331,4 +331,43 @@ test("Card Fields lists what a card can show, the title fixed and the type's own
   fireEvent.click(within(panel).getByRole("button", { name: copy.lists.board.cardFieldsReset }));
   await waitFor(() => expect(state().cardFields).toBeNull());
   expect(screen.getByRole("button", { name: displayTitle })).toBeDefined();
+});
+
+test("on a phone a section heading shows an edge under it once its list scrolls under it, and none at rest", async () => {
+  renderDisplay({ width: 400, initial: { viewType: "kanban", group: "kind" }, board: kinds });
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
+  const sheet = await screen.findByRole("dialog", { name: displayTitle });
+  const list = within(sheet).getByRole("group", { name: kindsTitle });
+  const head = within(sheet).getByText(kindsTitle).closest("[data-slot=check-section-head]") as HTMLElement;
+  const scroller = head.closest("[data-scroll]") as HTMLElement;
+  let listTop = 100;
+  head.getBoundingClientRect = () => new DOMRect(0, 0, 400, 88);
+  list.getBoundingClientRect = () => new DOMRect(0, listTop, 400, 300);
+
+  fireEvent.scroll(scroller);
+  expect(head.hasAttribute("data-stuck")).toBe(false);
+
+  listTop = 40;
+  fireEvent.scroll(scroller);
+  expect(head.hasAttribute("data-stuck")).toBe(true);
+});
+
+test("on a phone, scrolled to the end, the rule between Stages and Card Fields hides once it reaches the rule above the list, so two never stack", async () => {
+  renderDisplay({ width: 400, initial: { viewType: "kanban", group: "kind" }, board: kinds });
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${displayTitle}`) }));
+  const sheet = await screen.findByRole("dialog", { name: displayTitle });
+  const scroller = within(sheet).getByRole("group", { name: kindsTitle }).closest("[data-scroll]") as HTMLElement;
+  const rule = scroller.querySelector(":scope > [data-slot=menu-rule]") as HTMLElement;
+  let ruleTop = 300;
+  scroller.getBoundingClientRect = () => new DOMRect(0, 200, 400, 600);
+  rule.getBoundingClientRect = () => new DOMRect(0, ruleTop, 400, 1);
+  const cardsHead = within(sheet).getByText(copy.lists.board.cardFields).closest("[data-slot=check-section-head]") as HTMLElement;
+  cardsHead.getBoundingClientRect = () => new DOMRect(0, ruleTop + 8, 400, 44);
+
+  fireEvent.scroll(scroller);
+  expect(rule.style.visibility).toBe("");
+
+  ruleTop = 202;
+  fireEvent.scroll(scroller);
+  expect(rule.style.visibility).toBe("hidden");
 });

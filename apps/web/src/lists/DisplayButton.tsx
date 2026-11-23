@@ -39,7 +39,7 @@ export function DisplayButton({ touch, disabled, fixed = false, switchable = fal
   const onBoard = controls.state.viewType === "kanban" ? board : undefined;
   const boardChanged = onBoard
     ? [
-        ...(onBoard.picked > 0 ? [copy.lists.board.hiddenSpoken(onBoard.picked)] : []),
+        ...(onBoard.picked > 0 ? [copy.lists.board.hidden(onBoard.picked)] : []),
         ...(isDefaultCardFields(controls.state.cardFields, onBoard.cards) ? [] : [copy.lists.board.cardFieldsChanged(shownCardFields(controls.state.cardFields, onBoard.cards).length)]),
       ]
     : [];
@@ -143,6 +143,14 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
   );
 }
 
+function hideStackedRule(scroller: HTMLElement) {
+  const rule = scroller.querySelector<HTMLElement>(":scope > [data-slot=menu-rule]");
+  const next = rule?.nextElementSibling?.querySelector("[data-slot=check-section-head]");
+  if (!rule || !next) return;
+  const near = rule.getBoundingClientRect().top - scroller.getBoundingClientRect().top < next.getBoundingClientRect().height;
+  rule.style.visibility = near ? "hidden" : "";
+}
+
 function BoardSection({ state, onChange, board, touch }: Pick<ListControls, "state" | "onChange"> & { board: BoardDisplay; touch: boolean }) {
   const hidden = new Set(state.hiddenColumns);
   const rows = board.columns.map((column) => {
@@ -152,7 +160,7 @@ function BoardSection({ state, onChange, board, touch }: Pick<ListControls, "sta
   const emptyId = useId();
   const shown = new Set(shownCardFields(state.cardFields, board.cards));
   return (
-    <div data-scroll className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto">
+    <div data-scroll onScroll={(event) => hideStackedRule(event.currentTarget)} className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto">
       <CheckSection
         title={board.title}
         rows={rows}
