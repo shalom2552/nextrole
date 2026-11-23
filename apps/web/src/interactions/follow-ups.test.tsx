@@ -83,15 +83,15 @@ const summary = (card: HTMLElement) => within(card).findByRole("button", { name:
 const addButton = (card: HTMLElement) => within(card).findByRole("button", { name: words.add });
 const replied = (card: HTMLElement) => {
   fireEvent.click(within(card).getByRole("button", { name: quick.directionLine(quick.you, "Lena Hartmann") }));
-  fireEvent.click(within(card).getByRole("button", { name: quick.logKind("message") }));
+  fireEvent.click(within(card).getByRole("button", { name: quick.logShown.message }));
 };
-const leave = (card: HTMLElement) => act(() => within(card).getByRole("button", { name: quick.logKind("meeting") }).focus());
+const leave = (card: HTMLElement) => act(() => within(card).getByRole("button", { name: quick.logShown.meeting }).focus());
 
 test("a log with no Follow-Up to clear toasts what it logged with Undo alone", async () => {
   setup();
   const card = await openCard();
 
-  fireEvent.click(await within(card).findByRole("button", { name: quick.logKind("message") }));
+  fireEvent.click(await within(card).findByRole("button", { name: quick.logShown.message }));
 
   await toastSays(quick.logged("message", "outgoing", ["Lena Hartmann"]));
   expect(toastButton(copy.app.undo.button)).toBeDefined();
@@ -145,7 +145,7 @@ test("Undo on a log that cleared the Follow-Up takes back the log and shows the 
   const card = await openCard();
   await summary(card);
 
-  fireEvent.click(within(card).getByRole("button", { name: quick.logKind("call") }));
+  fireEvent.click(within(card).getByRole("button", { name: quick.logShown.call }));
   await toastSays(words.cleared(1));
   await addButton(card);
   fireEvent.click(toastButton(copy.app.undo.button));
@@ -272,7 +272,7 @@ test("Clear on a Follow-Up that is a day alone offers no Undo", async () => {
 test("an Organization's card has no Follow-Up line", async () => {
   setup();
   const card = await openCard(`/organizations/${acme.id}`);
-  await within(card).findByRole("button", { name: quick.logKind("meeting") });
+  await within(card).findByRole("button", { name: quick.logShown.meeting });
 
   expect(within(card).queryByLabelText(label)).toBeNull();
   expect(within(card).queryByRole("button", { name: words.add })).toBeNull();
@@ -285,7 +285,7 @@ test("on a phone the direction line and the log buttons show their words, and th
     setup({ contact: due });
     const card = await openCard();
     for (const kind of ["message", "call", "meeting"] as const) {
-      const button = await within(card).findByRole("button", { name: quick.logKind(kind) });
+      const button = await within(card).findByRole("button", { name: quick.logShown[kind] });
       expect(button.textContent).toBe(quick.logShown[kind]);
     }
     expect(within(card).getByRole("button", { name: quick.directionLine(quick.you, "Lena Hartmann") }).textContent).toContain(quick.you);

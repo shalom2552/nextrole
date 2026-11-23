@@ -31,13 +31,13 @@ export const waitingField = {
 
 type Words = (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) => string;
 
-function wordsFor(record: DerivedFrom, words: Words, leaveOut?: string): string {
+function wordsFor(record: DerivedFrom, words: Words, leaveOut?: string, applicationName: (found: { title: string; oneLine: string }) => string = (found) => found.oneLine): string {
   const kind = fixedValueOf(interactionKinds, record.values.kind)?.value;
   if (!kind) return terms.interaction.title.one;
   const direction = record.values.direction === "incoming" ? "incoming" : "outgoing";
   const names = [
     namesAt(record, "contacts", (found) => found.title, leaveOut),
-    namesAt(record, "applications", (found) => found.oneLine, leaveOut),
+    namesAt(record, "applications", applicationName, leaveOut),
     namesAt(record, "organizations", (found) => found.title, leaveOut),
   ].find((found) => found.length > 0);
   return words(kind, direction, names ?? []);
@@ -45,7 +45,7 @@ function wordsFor(record: DerivedFrom, words: Words, leaveOut?: string): string 
 
 export const interactionName = (record: DerivedFrom, leaveOut?: string): string => wordsFor(record, records.interactions.name, leaveOut);
 
-export const interactionLogged = (record: DerivedFrom): string => wordsFor(record, records.interactions.logged);
+export const interactionLogged = (record: DerivedFrom): string => wordsFor(record, records.interactions.logged, undefined, (found) => found.title);
 
 export const interactionType = defineEntityType({
   slug: "interactions",

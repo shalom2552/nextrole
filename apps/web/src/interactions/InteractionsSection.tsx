@@ -5,6 +5,7 @@ import {
   entityTitle,
   type FieldDefinition,
   followUpField,
+  hasDirection,
   type InteractionDirection,
   type InteractionKind,
   interactionName,
@@ -17,6 +18,7 @@ import { ArrowRightIcon, ArrowRightLeftIcon, PlusIcon } from "lucide-react";
 import { type ComponentProps, memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { bothLoaded } from "../api/query-client";
 import { IconButton } from "../components/IconButton";
 import { Loaded } from "../components/LoadError";
@@ -278,7 +280,7 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
     if (busy.current.has(kind)) return;
     busy.current.add(kind);
     setShownBusy(new Set(busy.current));
-    log.mutateAsync({ kind, direction: kind === "meeting" ? "outgoing" : direction, [linkKey]: [id] }).then(
+    log.mutateAsync({ kind, direction: hasDirection(kind) ? direction : "outgoing", [linkKey]: [id] }).then(
       () => {
         setDirection("outgoing");
         const pending = timers.current;
@@ -294,11 +296,11 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
   };
   const them = entityTitle(of, record);
   const [from, to] = direction === "outgoing" ? [words.you, them] : [them, words.you];
-  const side = (name: string) => <span className={name === words.you ? "shrink-0" : "min-w-0 truncate leading-(--spacing-stacked-line)"}>{name}</span>;
+  const side = (name: string) => <span className={name === words.you ? "shrink-0 text-muted-foreground" : "min-w-0 truncate leading-(--spacing-stacked-line)"}>{name}</span>;
   const logButton = (kind: InteractionKind, className: string) => {
     const Icon = interactionIcon(kind, direction);
     return (
-      <Button key={kind} variant="outline" aria-label={words.logKind(kind)} aria-disabled={shownBusy.has(kind) || undefined} className={className} onClick={tap(kind)}>
+      <Button key={kind} variant="outline" aria-disabled={shownBusy.has(kind) || undefined} className={className} onClick={tap(kind)}>
         <Icon data-icon="inline-start" />
         <span className="truncate leading-(--spacing-stacked-line)">{words.logShown[kind]}</span>
       </Button>
@@ -306,21 +308,28 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
   };
   return (
     // biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds.
-    <div role="group" aria-label={words.logButtons} className="flex min-w-0 items-end gap-buttons border-b px-card py-card-hint md:items-center">
-      <div data-slot="log-direction" className="grid min-w-0 flex-auto grid-cols-[auto_auto] md:flex md:flex-initial">
-        <Button
-          variant="outline"
-          aria-label={words.directionLine(from, to)}
-          aria-describedby={hint}
-          data-slot="direction-line"
-          className="col-span-2 min-w-0 justify-start max-md:h-button-hit"
-          onClick={() => setDirection(direction === "outgoing" ? "incoming" : "outgoing")}
-        >
-          <ArrowRightLeftIcon data-icon="inline-start" />
-          {side(from)}
-          <ArrowRightIcon className="text-muted-foreground" />
-          {side(to)}
-        </Button>
+    <div role="group" aria-label={words.logButtons} className="flex min-w-0 flex-col items-start gap-buttons border-b px-card py-card-hint md:flex-row md:items-center">
+      <div data-slot="log-direction" className="grid w-full min-w-0 grid-cols-2 md:flex md:w-auto">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="outline"
+              aria-label={words.directionLine(from, to)}
+              aria-describedby={hint}
+              data-slot="direction-line"
+              className="col-span-2 min-w-0 justify-start max-md:h-button-hit"
+              onClick={() => setDirection(direction === "outgoing" ? "incoming" : "outgoing")}
+            >
+              {side(from)}
+              <ArrowRightIcon className="text-muted-foreground" />
+              {side(to)}
+              <span data-slot="swap-direction" className="ms-auto flex size-chip shrink-0 items-center justify-center rounded-item text-muted-foreground transition-colors">
+                <ArrowRightLeftIcon />
+              </span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{words.swapDirection}</TooltipContent>
+        </Tooltip>
         {logButton("message", "min-w-0 max-md:h-button-hit")}
         {logButton("call", "min-w-0 max-md:h-button-hit")}
       </div>

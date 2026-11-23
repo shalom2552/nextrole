@@ -1583,6 +1583,19 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
         }
     }
 }
+[data-slot="log-direction"] > [data-slot="direction-line"][data-variant][data-size] {
+    background-color: var(--background);
+}
+[data-slot="direction-line"]:active > [data-slot="swap-direction"] {
+    background-color: var(--muted);
+    color: var(--foreground);
+}
+@media (hover: hover) {
+    [data-slot="direction-line"]:hover > [data-slot="swap-direction"] {
+        background-color: var(--muted);
+        color: var(--foreground);
+    }
+}
 :is(button, a)[data-variant="default"][data-size] {
     border-color: transparent;
     background-color: var(--primary);

@@ -30,7 +30,7 @@ const details = () => screen.getByRole("region", { name: copy.records.page.detai
 const title = copy.terms.interaction.title.many;
 const quick = copy.records.interactions;
 const kinds = ["message", "call", "meeting"] as const;
-const logButton = (card: HTMLElement, kind: (typeof kinds)[number]) => within(card).getByRole("button", { name: quick.logKind(kind) });
+const logButton = (card: HTMLElement, kind: (typeof kinds)[number]) => within(card).getByRole("button", { name: new RegExp(`^${quick.logShown[kind]}`) });
 const directionLine = (card: HTMLElement, name: string) => within(card).getByRole("button", { name });
 
 const pastCooldown = () => act(() => new Promise((resolve) => setTimeout(resolve, 1050)));
@@ -225,22 +225,43 @@ test("the line reads You to the Contact and a tap swaps it; each kind logs that 
   await waitFor(() => expect(rowNames(card)).toHaveLength(6));
 });
 
-test("the toast says which way a message or a call went, and a meeting has no direction", async () => {
+test("the toast names the log as its record is titled", async () => {
   setup([]);
   const card = await openCard();
   await within(card).findByText(quick.empty);
-  const said = (kind: (typeof kinds)[number], way: "outgoing" | "incoming") => quick.logged(kind, way, ["Lena Hartmann"]);
-  expect(new Set(kinds.flatMap((kind) => [said(kind, "outgoing"), said(kind, "incoming")])).size).toBe(5);
 
   for (const way of ["outgoing", "incoming"] as const) {
     if (way === "incoming") await pastCooldown();
     for (const kind of kinds) {
       if (way === "incoming") fireEvent.click(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann")));
       fireEvent.click(logButton(card, kind));
-      expect(await screen.findByText(said(kind, way))).toBeDefined();
+      const toast = await screen.findByText(quick.logged(kind, way, ["Lena Hartmann"]));
+      expect(toast.textContent).toContain(made(kind, way, ["Lena Hartmann"]));
       await waitFor(() => expect(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann"))).toBeDefined());
     }
   }
+});
+
+test("the toast names an Application by its Organization, so the verb always shows", async () => {
+  setup([]);
+  const applicationCard = await openCard(`/applications/${application.id}`);
+  await within(applicationCard).findByText(quick.empty);
+  fireEvent.click(logButton(applicationCard, "call"));
+  expect(await screen.findByText(quick.logged("call", "outgoing", ["Acme"]))).toBeDefined();
+});
+
+test("each log button's name starts with the word it shows, and the line's with its first name", async () => {
+  setup([]);
+  const card = await openCard();
+  await within(card).findByText(quick.empty);
+
+  for (const kind of kinds) {
+    const button = logButton(card, kind);
+    expect(button.textContent).toBe(quick.logShown[kind]);
+  }
+  const line = directionLine(card, quick.directionLine(quick.you, "Lena Hartmann"));
+  expect(line.textContent?.startsWith(quick.you)).toBe(true);
+  expect(document.getElementById(line.getAttribute("aria-describedby") ?? "")?.textContent).toBe(quick.swapDirection);
 });
 
 test("on an Application the line names its Organization, and on an Organization the Organization", async () => {
