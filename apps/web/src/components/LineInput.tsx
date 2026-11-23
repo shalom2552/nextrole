@@ -17,6 +17,8 @@ function isCut(box: HTMLTextAreaElement): boolean {
   return measure.measureText(box.value).width > box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
 }
 
+export const numberBoxSize = "field-sizing-content min-w-input-digits-min text-right";
+
 const hasLineBreak = /[\r\n]/;
 const lineBreaks = /\r\n|\r|\n/g;
 

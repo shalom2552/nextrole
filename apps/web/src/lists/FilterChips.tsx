@@ -81,7 +81,7 @@ export function FilterChips(controls: ListControls) {
           <li
             key={chip.field.key}
             style={colorStyle(undefined)}
-            className="flex h-control-sm max-w-filter-chip shrink-0 items-center rounded-chip bg-option-tint text-foreground max-md:max-w-[calc(100%-var(--spacing-scroll-fade))]"
+            className="flex h-control-sm max-w-full shrink-0 items-center rounded-chip bg-option-tint text-foreground max-md:max-w-[calc(100%-var(--spacing-scroll-fade))]"
           >
             <PickerSurface
               open={editing?.field === chip.field.key}

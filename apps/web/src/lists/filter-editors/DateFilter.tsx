@@ -1,10 +1,12 @@
 import { type DateFilterOp, dateFilterOps, type FilterDay, type FilterOf, copy, relativeDaysMax } from "@nextrole/shared";
+import { CheckIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { LineInput } from "../../components/LineInput";
+import { cn } from "@/lib/utils";
+import { LineInput, numberBoxSize } from "../../components/LineInput";
 import { inputName, nativeInput } from "../../components/native-input";
-import { SegmentedControl } from "../../components/SegmentedControl";
+import { SegmentedControl, segmentedFill } from "../../components/SegmentedControl";
 import { Comparison, type ComparisonInputProps } from "./Comparison";
 import { formatDay } from "../../entities/fields/day";
 import { applyDraft, type ComparisonDraft, draftErrors, type FilterEditorProps, type FilterUi, notReadMessage, readDraft, readsAsFilter } from "./filter-change";
@@ -35,8 +37,10 @@ function boxOf(day: FilterDay | null, other: FilterDay | null = null): string {
   return `${ahead ? signs.fromNow : signs.ago}${Math.abs(day.days)}`;
 }
 
+const noFilter: ComparisonDraft<DateFilterOp> = { op: "on", first: "", second: "" };
+
 function draftOf(filter: FilterOf<"date"> | undefined): ComparisonDraft<DateFilterOp> {
-  if (!filter) return { op: "on", first: "", second: "" };
+  if (!filter) return noFilter;
   if (filter.op === "between") return { op: "between", first: boxOf(filter.from, filter.to), second: boxOf(filter.to, filter.from) };
   return { op: filter.op, first: boxOf(filter.date), second: "" };
 }
@@ -52,12 +56,14 @@ function readDay(text: string): FilterDay | null {
   return day !== null && readsAsFilter({ field: "day", type: "date", op: "after", date: day }) ? day : null;
 }
 
-const typed = (text: string) => (kindOf(text) !== "date" && daysText(text).trim() === "" ? "" : text);
+const withoutBareSign = (text: string) => (kindOf(text) !== "date" && daysText(text).trim() === "" ? "" : text);
 
-const typedDraft = (draft: ComparisonDraft<DateFilterOp>) => ({ ...draft, first: typed(draft.first), second: typed(draft.second) });
+const withoutBareSigns = (draft: ComparisonDraft<DateFilterOp>) => ({ ...draft, first: withoutBareSign(draft.first), second: withoutBareSign(draft.second) });
+
+const isBlank = (text: string) => withoutBareSign(text).trim() === "";
 
 function filterOf(field: string, draft: ComparisonDraft<DateFilterOp>): FilterOf<"date"> | null {
-  const value = readDraft(typedDraft(draft), "between", readDay);
+  const value = readDraft(withoutBareSigns(draft), "between", readDay);
   if (!value) return null;
   if ("one" in value) return draft.op === "between" ? null : { field, type: "date", op: draft.op, date: value.one };
   return { field, type: "date", op: "between", ...value };
@@ -65,13 +71,15 @@ function filterOf(field: string, draft: ComparisonDraft<DateFilterOp>): FilterOf
 
 const hasRelative = (draft: ComparisonDraft<DateFilterOp>) => kindOf(draft.first) !== "date" || (draft.op === "between" && kindOf(draft.second) !== "date");
 
-const between = (from: number, to: number) => (field: string): FilterOf<"date"> => ({ field, type: "date", op: "between", from: { days: from }, to: { days: to } });
+const ago = (days: number) => `${signs.ago}${days}`;
 
-const shortcuts = [
-  { label: words.shortcut.today, filter: (field: string): FilterOf<"date"> => ({ field, type: "date", op: "on", date: { days: 0 } }) },
-  { label: words.shortcut.past(7), filter: between(-7, 0) },
-  { label: words.shortcut.past(30), filter: between(-30, 0) },
-  { label: words.shortcut.next(7), filter: between(0, 7) },
+const fromNow = (days: number) => `${signs.fromNow}${days}`;
+
+const shortcuts: readonly { label: string; draft: ComparisonDraft<DateFilterOp> }[] = [
+  { label: words.shortcut.today, draft: { op: "on", first: ago(0), second: "" } },
+  { label: words.shortcut.past(7), draft: { op: "between", first: ago(7), second: ago(0) } },
+  { label: words.shortcut.past(30), draft: { op: "between", first: ago(30), second: ago(0) } },
+  { label: words.shortcut.next(7), draft: { op: "between", first: fromNow(0), second: fromNow(7) } },
 ];
 
 const sameDay = (a: FilterDay | null, b: FilterDay | null) => a === b || (relativeOf(a) !== null && relativeOf(a)?.days === relativeOf(b)?.days);
@@ -83,10 +91,10 @@ function sameFilter(a: FilterOf<"date">, b: FilterOf<"date">): boolean {
 
 const boxText = (box: HTMLInputElement) => (box.validity.badInput ? partDay : box.value);
 
-function DateInput({ id, name, label = "", value, touch, invalid, describedBy, onChange, onLeave }: ComparisonInputProps) {
+function DateInput({ id, name, label, end, value, touch, invalid, describedBy, onChange, onLeave }: ComparisonInputProps) {
   const kind = kindOf(value);
   const box = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
-  const pointed = useRef(false);
+  const pickedByPointer = useRef(false);
   const moveFocus = useRef(false);
 
   useEffect(() => {
@@ -96,32 +104,35 @@ function DateInput({ id, name, label = "", value, touch, invalid, describedBy, o
   });
 
   function pick(next: Kind) {
-    moveFocus.current = pointed.current && !touch;
-    pointed.current = false;
+    const nothingTyped = daysText(value).trim() === "";
+    moveFocus.current = pickedByPointer.current && (!touch || (next !== "date" && nothingTyped));
+    pickedByPointer.current = false;
     onChange(next === "date" ? "" : `${signs[next]}${daysText(value)}`);
   }
 
-  const shared = { ref: box, id, name, "aria-label": label, "aria-invalid": invalid || undefined, "aria-describedby": describedBy };
+  const boxProps = { ref: box, id, name, "aria-label": label, "aria-invalid": invalid || undefined };
   const days = Number(daysText(value).trim());
+  const unitId = `${id}-unit`;
 
   return (
     <>
       <SegmentedControl
-        label={words.dayKind(label)}
+        label={end === undefined ? words.dayType : words.dayKind(end)}
         options={kinds}
         value={kind}
         onChange={pick}
         onPointerDown={() => {
-          pointed.current = true;
+          pickedByPointer.current = true;
         }}
         onKeyDown={() => {
-          pointed.current = false;
+          pickedByPointer.current = false;
         }}
-        className="flex w-full shrink-0 *:flex-auto"
+        className={segmentedFill}
       />
       {kind === "date" ? (
         <Input
-          {...shared}
+          {...boxProps}
+          aria-describedby={describedBy}
           type="date"
           value={value === partDay ? "" : value}
           data-empty={value === "" || undefined}
@@ -139,10 +150,11 @@ function DateInput({ id, name, label = "", value, touch, invalid, describedBy, o
       ) : (
         <div className="col-start-2 flex min-w-0 items-center gap-icon-label">
           <LineInput
-            {...shared}
+            {...boxProps}
             {...nativeInput.integer}
+            aria-describedby={[unitId, describedBy].filter(Boolean).join(" ")}
             value={daysText(value)}
-            className="w-auto field-sizing-content min-w-input-digits-min text-right"
+            className={cn("w-auto", numberBoxSize)}
             onChange={(event) => onChange(`${signs[kind]}${event.target.value}`)}
             onBlur={onLeave}
             onKeyDown={(event) => {
@@ -151,7 +163,9 @@ function DateInput({ id, name, label = "", value, touch, invalid, describedBy, o
               if (touch) event.currentTarget.blur();
             }}
           />
-          <span className="truncate text-field-label text-muted-foreground">{(kind === "ago" ? words.agoUnit : words.fromNowUnit)(Number.isInteger(days) ? days : 0)}</span>
+          <label id={unitId} htmlFor={id} className="truncate text-field-label text-muted-foreground">
+            {(kind === "ago" ? words.agoUnit : words.fromNowUnit)(Number.isInteger(days) ? days : 0)}
+          </label>
         </div>
       )}
     </>
@@ -161,25 +175,18 @@ function DateInput({ id, name, label = "", value, touch, invalid, describedBy, o
 interface ShortcutsProps {
   field: string;
   filter: FilterOf<"date"> | undefined;
-  onPick: (filter: FilterOf<"date">) => void;
+  onPick: (draft: ComparisonDraft<DateFilterOp>) => void;
 }
 
 function Shortcuts({ field, filter, onPick }: ShortcutsProps) {
   return (
     <fieldset aria-label={words.shortcuts} className="grid min-w-0 grid-cols-2 gap-rows">
       {shortcuts.map((shortcut) => {
-        const target = shortcut.filter(field);
-        const pressed = filter !== undefined && sameFilter(filter, target);
+        const target = filterOf(field, shortcut.draft);
+        const pressed = filter !== undefined && target !== null && sameFilter(filter, target);
         return (
-          <Button
-            key={shortcut.label}
-            variant="outline"
-            aria-pressed={pressed}
-            className="min-w-0"
-            onClick={() => {
-              if (!pressed) onPick(target);
-            }}
-          >
+          <Button key={shortcut.label} variant="outline" aria-pressed={pressed} className="min-w-0" onClick={() => onPick(pressed ? noFilter : shortcut.draft)}>
+            {pressed && <CheckIcon aria-hidden />}
             <span className="truncate">{shortcut.label}</span>
           </Button>
         );
@@ -201,10 +208,12 @@ function DateFilter({ field, filter, touch, onChange }: FilterEditorProps<"date"
       range="between"
       upper={upper}
       draft={draft}
-      errors={draftErrors(typedDraft(draft), "between", readDay, (text) => (kindOf(text) === "date" ? dateError : words.daysError(relativeDaysMax)))}
+      errors={draftErrors(withoutBareSigns(draft), "between", readDay, (text) => (kindOf(text) === "date" ? dateError : words.daysError(relativeDaysMax)))}
       name={inputName("filters", field.key)}
-      hint={hasRelative(draft) ? words.zeroIsToday : undefined}
-      lead={<Shortcuts field={field.key} filter={filter} onPick={(next) => edit(draftOf(next))} />}
+      hint={words.zeroIsToday}
+      hintShown={hasRelative(draft)}
+      blank={isBlank}
+      lead={<Shortcuts field={field.key} filter={filter} onPick={edit} />}
       touch={touch}
       onDraft={edit}
       Input={DateInput}
@@ -238,6 +247,9 @@ function condition(filter: FilterOf<"date">): string {
   if (filter.from === null) return words.onOrBefore(dayWords(filter.to));
   if (filter.to === null) return words.onOrAfter(dayWords(filter.from));
   const [low, high] = inOrder(filter.from, filter.to);
+  const [lowDays, highDays] = [relativeOf(low)?.days, relativeOf(high)?.days];
+  if (lowDays !== undefined && lowDays < 0 && highDays === 0) return words.pastDays(-lowDays);
+  if (lowDays === 0 && highDays !== undefined && highDays > 0) return words.nextDays(highDays);
   const [first, last] = [dayWords(low), dayWords(high)];
   return first === last ? first : words.range(first, last);
 }

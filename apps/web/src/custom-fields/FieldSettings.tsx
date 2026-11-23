@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { copy, customFieldSettingLabels } from "@nextrole/shared";
-import { LineInput } from "../components/LineInput";
+import { LineInput, numberBoxSize } from "../components/LineInput";
 import { InlineField } from "../components/InlineField";
 import { inputName, nativeInput } from "../components/native-input";
 import { SettingRow } from "../components/SettingRow";
@@ -35,7 +35,7 @@ function BoundRow({ field, bound, onSetting }: { field: CustomFieldListing & { k
             name={inputName(field.entityType, `custom-field-${bound}`)}
             {...nativeInput.decimal}
             placeholder={copy.common.none}
-            className="field-sizing-content min-w-input-digits-min text-right"
+            className={numberBoxSize}
             value={text !== null && Object.is(parseBound(text), control.value) ? text : control.value === null ? "" : String(control.value)}
             aria-invalid={control.invalid || undefined}
             aria-describedby={[descriptionId, control.describedBy].filter(Boolean).join(" ")}

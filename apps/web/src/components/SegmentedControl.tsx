@@ -20,6 +20,7 @@ export const segmentedTrack = "inline-flex max-w-full gap-segment rounded-contro
 export const segmentedChoice =
   "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground max-md:min-w-button-hit";
 export const segmentedCurrent = "bg-segment-thumb text-foreground";
+export const segmentedFill = "flex w-full shrink-0 *:flex-auto";
 
 export function SegmentedControl<V extends string>({ id, label, options, value, onChange, disabled, invalid, describedBy, className, onPointerDown, onKeyDown }: SegmentedControlProps<V>) {
   const root = useRef<HTMLDivElement>(null);

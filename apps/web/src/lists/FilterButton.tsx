@@ -105,7 +105,7 @@ function FilterBody({ touch, ...controls }: ListControls & { touch: boolean }) {
               const applied = filterFor(state, candidate.key);
               return (
                 <CommandItem key={candidate.key} value={candidate.key} keywords={[candidate.label]} onSelect={() => open(candidate.key)} className={item}>
-                  <span className="min-w-0 truncate">{candidate.label}</span>
+                  <span className="max-w-filter-label shrink-0 truncate">{candidate.label}</span>
                   {applied && <span className="ml-auto min-w-0 truncate text-faint">{filterCondition(applied, candidate, context)}</span>}
                 </CommandItem>
               );

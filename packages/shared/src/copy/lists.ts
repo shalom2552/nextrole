@@ -10,6 +10,8 @@ const clearSearch = "Clear Search";
 const hidden = (n: number) => `${count(n, column.sentence)} hidden`;
 const clearHiding = { both: "Clear Search and Filters", filters: "Clear Filters", search: clearSearch } as const;
 const days = { one: "day", many: "days" } as const;
+const agoUnit = (n: number) => `${plural(n, days)} ago`;
+const fromNowUnit = (n: number) => `${plural(n, days)} from now`;
 
 export const lists = {
   searchFields: `Search ${field.title.many}`,
@@ -78,14 +80,17 @@ export const lists = {
     today: "today",
     yesterday: "yesterday",
     tomorrow: "tomorrow",
-    daysAgo: (n: number) => `${count(n, days)} ago`,
-    daysFromNow: (n: number) => `${count(n, days)} from now`,
+    daysAgo: (n: number) => `${n} ${agoUnit(n)}`,
+    daysFromNow: (n: number) => `${n} ${fromNowUnit(n)}`,
+    pastDays: (n: number) => `past ${count(n, days)}`,
+    nextDays: (n: number) => `next ${count(n, days)}`,
     dayKinds: { date: common.date, ago: "Ago", fromNow: "From Now" },
-    dayKind: (label: string) => `${label} Type`,
-    agoUnit: (n: number) => `${plural(n, days)} ago`,
-    fromNowUnit: (n: number) => `${plural(n, days)} from now`,
+    dayType: "Day Type",
+    dayKind: (end: string) => `${end} Type`,
+    agoUnit,
+    fromNowUnit,
     zeroIsToday: "0 is today.",
-    daysError: (max: number) => `Days must be a whole number from 0 to ${max.toLocaleString("en-US")}.`,
+    daysError: (max: number) => `Days must be a whole number up to ${max.toLocaleString("en-US")}.`,
     shortcuts: "Shortcuts",
     shortcut: { today: "Today", past: (n: number) => `Past ${n} Days`, next: (n: number) => `Next ${n} Days` },
     before: (day: string) => `before ${day}`,

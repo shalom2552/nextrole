@@ -99,7 +99,7 @@ export const spacingTokens = [
   "display-x",
   "key-x",
   "filter-menu",
-  "filter-chip",
+  "filter-label",
   "scroll-fade",
   "cue",
   "cue-inset",

@@ -1,6 +1,6 @@
 import { type IntegerSetting, plural } from "@nextrole/shared";
 import { useState } from "react";
-import { LineInput } from "../../components/LineInput";
+import { LineInput, numberBoxSize } from "../../components/LineInput";
 import { nativeInput } from "../../components/native-input";
 import type { ControlProps } from "./types";
 
@@ -17,7 +17,7 @@ export function IntegerControl({ id, name, definition, value, invalid, described
       <LineInput
         id={id}
         name={name}
-        className="field-sizing-content min-w-input-digits-min text-right"
+        className={numberBoxSize}
         {...nativeInput.integer}
         value={shown}
         aria-invalid={invalid || undefined}

@@ -30,7 +30,7 @@ test("lists only the fields that filter, built-in and custom, in a popover a scr
 
   const popover = await screen.findByRole("dialog", { name: copy.lists.filter.title });
   const rows = within(within(popover).getByRole("listbox", { name: copy.lists.filter.filterBy })).getAllByRole("option");
-  expect(rows.map((row) => row.textContent)).toEqual([copy.terms.kind.title.one, copy.terms.location.title.one, "Headcount", "Founded", "Stage", "Remote"]);
+  expect(rows.map((row) => row.textContent)).toEqual([copy.terms.kind.title.one, copy.terms.location.title.one, "Headcount", "Founded", "Stage", "Remote", copy.lists.state.updated]);
 });
 
 test("each kind of field opens its own editor", async () => {
@@ -154,7 +154,8 @@ test("the menu row of a filter of days from today says them in words", async () 
 
 const { filter: words } = copy.lists;
 const founded = { field: ids.founded, type: "date" } as const;
-const kinds = (label: string) => screen.getByRole("radiogroup", { name: words.dayKind(label) });
+const kindGroup = (label: string) => (label === words.from || label === words.to ? words.dayKind(label) : words.dayType);
+const kinds = (label: string) => screen.getByRole("radiogroup", { name: kindGroup(label) });
 const kindOf = (label: string, kind: string) => within(kinds(label)).getByRole("radio", { name: kind });
 const pickKind = (label: string, kind: string) => {
   fireEvent.pointerDown(kindOf(label, kind));
@@ -162,6 +163,7 @@ const pickKind = (label: string, kind: string) => {
 };
 const days = (label: string) => screen.getByRole("textbox", { name: label });
 const checked = (radio: HTMLElement) => radio.getAttribute("aria-checked") === "true";
+const described = (box: HTMLElement) => (box.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent);
 
 test("a box set to Ago or From Now filters by days from today, and 0 is today", async () => {
   const list = renderMenu();
@@ -173,6 +175,7 @@ test("a box set to Ago or From Now filters by days from today, and 0 is today", 
   expect(list.filters()).toEqual([{ ...founded, op: "before", date: { days: -14 } }]);
   expect(screen.getByText(words.agoUnit(14))).toBeDefined();
   expect(screen.getByText(words.zeroIsToday)).toBeDefined();
+  expect(described(days(words.ops.before))).toEqual([words.agoUnit(14), words.zeroIsToday]);
   expect(days(words.ops.before).getAttribute("inputmode")).toBe("numeric");
 
   pickKind(words.ops.before, words.dayKinds.fromNow);
@@ -218,6 +221,19 @@ test("Between takes days from today at both ends, and a new condition carries a 
   expect(list.filters()).toEqual([{ ...founded, op: "between", from: null, to: { days: 0 } }]);
   expect(days(words.to)).toHaveProperty("value", "0");
   expect(checked(kindOf(words.from, words.dayKinds.date))).toBe(true);
+});
+
+test.each([words.ops.on, words.ops.after])("leaving Between for %s keeps the typed day when the other box is an empty Ago box", async (op) => {
+  const list = renderMenu();
+  await openField("Founded");
+  choose(words.ops.between);
+  pickKind(words.from, words.dayKinds.ago);
+  type(screen.getByLabelText(words.to), "2026-11-30");
+  expect(list.filters()).toEqual([{ ...founded, op: "between", from: null, to: "2026-11-30" }]);
+
+  choose(op);
+  expect(screen.getByLabelText(op)).toHaveProperty("value", "2026-11-30");
+  expect(list.filters()).toEqual([{ ...founded, op: op === words.ops.on ? "on" : "after", date: "2026-11-30" }]);
 });
 
 test("a filter of days from today opens with each box's kind and number", async () => {
@@ -272,6 +288,24 @@ test("on a desktop picking a kind moves to its box, on a phone focus stays on th
   expect(document.activeElement).toBe(kindOf(words.ops.on, words.dayKinds.ago));
 });
 
+test("on a phone tapping Ago or From Now on an empty box moves to it, since typing is all that is left; with days in it, focus stays", async () => {
+  window.innerWidth = 400;
+  renderMenu();
+  fireEvent.click(await screen.findByRole("button", { name: copy.lists.filter.title }));
+  fireEvent.click(await screen.findByRole("option", { name: /^Founded/ }));
+  pickKind(words.ops.on, words.dayKinds.ago);
+  expect(document.activeElement).toBe(days(words.ops.on));
+  type(days(words.ops.on), "3");
+
+  const fromNow = kindOf(words.ops.on, words.dayKinds.fromNow);
+  act(() => fromNow.focus());
+  pickKind(words.ops.on, words.dayKinds.fromNow);
+  expect(document.activeElement).toBe(kindOf(words.ops.on, words.dayKinds.fromNow));
+
+  pickKind(words.ops.on, words.dayKinds.date);
+  expect(document.activeElement).not.toBe(screen.getByLabelText(words.ops.on));
+});
+
 test("every kind group and box has a name of its own", async () => {
   renderMenu();
   await openField("Founded");
@@ -281,6 +315,9 @@ test("every kind group and box has a name of its own", async () => {
   const groups = screen.getAllByRole("radiogroup").map((group) => group.getAttribute("aria-label"));
   expect(groups).toEqual([words.condition, words.dayKind(words.from), words.dayKind(words.to)]);
   expect(screen.getAllByRole("textbox").map((box) => box.getAttribute("aria-label"))).toEqual([words.from, words.to]);
+
+  choose(words.ops.before);
+  expect(screen.getAllByRole("radiogroup").map((group) => group.getAttribute("aria-label"))).toEqual([words.condition, words.dayType]);
 });
 
 const shortcuts: [string, ListFilter][] = [
@@ -293,7 +330,7 @@ const shortcuts: [string, ListFilter][] = [
 const shortcut = (label: string) => within(screen.getByRole("group", { name: words.shortcuts })).getByRole("button", { name: label });
 const pressed = () => within(screen.getByRole("group", { name: words.shortcuts })).getAllByRole("button").filter((button) => button.getAttribute("aria-pressed") === "true").map((button) => button.textContent);
 
-test.each(shortcuts)("the %s shortcut fills the boxes with its days and shows pressed", async (label, shortcutFilter) => {
+test.each(shortcuts)("the %s shortcut fills the boxes with its days and shows pressed, and a second tap takes the filter off", async (label, shortcutFilter) => {
   const list = renderMenu([{ ...founded, op: "after", date: "2020-01-01" }]);
   await openField("Founded");
   expect(pressed()).toEqual([]);
@@ -301,8 +338,10 @@ test.each(shortcuts)("the %s shortcut fills the boxes with its days and shows pr
   expect(list.filters()).toEqual([shortcutFilter]);
   expect(pressed()).toEqual([label]);
   fireEvent.click(shortcut(label));
-  expect(list.filters()).toEqual([shortcutFilter]);
-  expect(pressed()).toEqual([label]);
+  expect(list.filters()).toEqual([]);
+  expect(pressed()).toEqual([]);
+  expect(checked(within(condition()).getByRole("radio", { name: words.ops.on }))).toBe(true);
+  expect(screen.getByLabelText(words.ops.on)).toHaveProperty("value", "");
 });
 
 test("a shortcut fills the editor's boxes, and changing a box lets it go", async () => {
