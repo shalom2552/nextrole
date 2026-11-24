@@ -37,6 +37,8 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - Dom test files share modules (`isolate: false`), so a file's first app mount is slow: `EntityKanban.test.tsx` warms up in `beforeAll`.
 - Playwright's `click()` waits out `aria-disabled`: a double-tap check uses `page.touchscreen.tap` or `mouse`.
 - `isPlanned` also needs `occurredAt` over 60 s after `createdAt`, so a log stamped now never reads planned on a slow clock.
+- Sidebar open state stays inside `SidebarProvider`: state held in `AppShell` re-renders the routed page on every change and stalls the animation.
+- `sidebarCollapsed` in localStorage is written only on a user toggle: a write on mount breaks tests that count stored entries, and would save the forced rail.
 
 ## TanStack Query, Router, Table, Virtual
 

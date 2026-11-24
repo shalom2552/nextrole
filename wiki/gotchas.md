@@ -27,6 +27,7 @@ Traps in the api, the database, shared code and tooling, and why code there that
 - Postgres checks a unique index row by row in one UPDATE, so undo writes such a table a row at a time (`writeRows`).
 - The journal trigger costs batch size times change size, so undo shrinks its batch as a change grows (`rowsPerWrite`).
 - An option move sees only plain unique column sets: a partial or expression unique index breaks it (`uniqueKeys`).
+- `notification_states` rows outlive their Notification for a while (`keptForMs` in `apps/api/src/notifications/store.ts`): one can stop deriving briefly and return with the same cause.
 
 ## Locks
 
