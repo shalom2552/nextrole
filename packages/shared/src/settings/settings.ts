@@ -51,8 +51,8 @@ const generalSettings = defineSettings({
     label: copy.app.settings.reduceMotion.label,
     options: [
       { value: "system", label: copy.app.settings.reduceMotion.system },
-      { value: "on", label: copy.app.settings.reduceMotion.on, description: copy.app.settings.reduceMotion.onDescription },
-      { value: "off", label: copy.app.settings.reduceMotion.off, description: copy.app.settings.reduceMotion.offDescription },
+      { value: "on", label: copy.app.settings.reduceMotion.on },
+      { value: "off", label: copy.app.settings.reduceMotion.off },
     ],
     default: "system",
   },

@@ -74,9 +74,7 @@ export const app = {
       label: "Reduce Motion",
       system: "System",
       on: "On",
-      onDescription: "Animations are off.",
       off: "Off",
-      offDescription: "Animations play, even if your device asks for less.",
     },
     stageGraceMinutes: {
       label: `Merge ${stage.title.one} Changes`,

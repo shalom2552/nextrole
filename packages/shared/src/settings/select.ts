@@ -4,7 +4,6 @@ import type { SettingBase } from "./base.js";
 export interface SelectOption<Value extends string = string> {
   value: Value;
   label: string;
-  description?: string;
 }
 
 export interface SelectSetting<Value extends string = string> extends SettingBase {

@@ -177,6 +177,16 @@ test.each([
   await waitFor(() => expect(window.location.pathname).toBe("/"));
 });
 
+test("Reduce Motion shows no description whatever is chosen", async () => {
+  await openSettings();
+
+  const group = await screen.findByRole("radiogroup", { name: copy.app.settings.reduceMotion.label });
+  for (const label of [copy.app.settings.reduceMotion.on, copy.app.settings.reduceMotion.off, copy.app.settings.reduceMotion.system]) {
+    fireEvent.click(await screen.findByRole("radio", { name: label }));
+    expect(group.getAttribute("aria-describedby")).toBeNull();
+  }
+});
+
 test("merging quick Stage changes saves in minutes, with its help once", async () => {
   await openSettings();
 
