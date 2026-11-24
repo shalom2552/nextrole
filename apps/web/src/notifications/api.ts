@@ -40,12 +40,14 @@ function leaveUnread(queryClient: QueryClient, list: NotificationList, { items, 
 }
 
 export function useNotificationState() {
+  const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: async ({ items, all, ...flags }: NotificationStateChange) => {
       const { data, change, marked } = await apiRequest<NotificationMarked>("/api/notifications/state", {
         method: "POST",
         body: { timeZone: browserTimeZone(), ...(all ? { all } : { items: items.map(({ key, cause }) => ({ key, cause })) }), ...flags },
       });
+      await queryClient.cancelQueries({ queryKey: notificationsKey, exact: true });
       return { data: { list: data, marked }, change };
     },
     cache: (queryClient, { list }, change) => {

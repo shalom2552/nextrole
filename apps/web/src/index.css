@@ -20,23 +20,28 @@
 
 @custom-variant row-idle {
     @media (hover: hover) {
-        [data-row]:not(:hover, :focus-within) & {
+        [data-row]:not(:hover, :focus-visible, :has(:focus-visible)) & {
             @slot;
         }
     }
 }
 
-@custom-variant notification-idle {
-    @media (hover: hover) {
-        [data-slot="notification-row"]:not(:hover, :has(:focus-visible)) & {
-            @slot;
-        }
+:is([data-slot="notification-row"], [data-slot="notifications-footer"]) {
+    --notification-reach: calc((var(--spacing-control-sm) - var(--spacing-icon)) / 2);
+    --notification-end: calc(var(--spacing-picker-item-x) - var(--notification-reach));
+    &[data-stacked] {
+        --notification-reach: calc((var(--spacing-button-hit) - var(--spacing-control-icon)) / 2);
     }
+}
+
+[data-slot="notifications-footer"][data-stacked] {
+    block-size: var(--spacing-dialog-head);
+    margin-block: calc(-1 * var(--spacing-menu-pad)) calc(-1 * var(--spacing-dialog-y));
 }
 
 [data-slot="notification-row"] {
     --notification-fill: transparent;
-    --notification-reach: calc((var(--spacing-control-sm) - var(--spacing-icon)) / 2);
+    --notification-column: calc(var(--spacing-control-sm) - var(--notification-reach));
     background-color: var(--notification-fill);
     &:has(:focus-visible) {
         --notification-fill: var(--muted);
@@ -48,11 +53,15 @@
         &:not([data-stacked]) {
             & [data-slot="notification-controls"] {
                 position: absolute;
-                inset-inline-end: calc(var(--bleed) + var(--spacing-picker-item-x) - var(--notification-reach));
-                top: calc(var(--spacing-inbox-row-y) + (var(--text-row-title--line-height) - var(--spacing-control-sm)) / 2);
+                inset-block: 0;
+                inset-inline-end: calc(var(--bleed) + var(--notification-end));
+                justify-content: center;
             }
             & [data-slot="notification-when"] {
-                min-inline-size: calc(2 * var(--spacing-control-sm) - var(--notification-reach));
+                min-inline-size: var(--notification-column);
+            }
+            & :is([data-slot="notification-detail"], [data-slot="notification-kind"]) {
+                padding-inline-end: calc(var(--notification-column) + var(--spacing-buttons));
             }
             &:is(:hover, :has(:focus-visible)) [data-slot="notification-when"] {
                 visibility: hidden;
@@ -60,7 +69,7 @@
         }
     }
     &[data-stacked] [data-slot="notification-controls"] {
-        margin-inline-end: calc(var(--spacing-picker-item-x) - (var(--spacing-button-hit) - var(--spacing-control-icon)) / 2);
+        margin-inline-end: var(--notification-end);
     }
 }
 

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { CheckIcon, MailIcon, MailOpenIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { IconButton } from "../components/IconButton";
+import { Cue, IconButton } from "../components/IconButton";
 import { notificationIcon } from "./look";
 
 const words = copy.app.notifications;
@@ -39,7 +39,7 @@ export function NotificationRow({ notification, today, touch, onOpen, onToggleRe
     <>
       <span aria-hidden className="relative flex size-avatar items-center justify-center rounded-full border bg-surface-2 text-muted-foreground [&_svg]:size-icon">
         <Icon />
-        {unread && <span data-slot="notification-dot" className="absolute top-cue-inset right-cue-inset size-cue rounded-full bg-primary-ink" />}
+        {unread && <Cue slot="notification-dot" />}
       </span>
       <span className="flex min-w-0 flex-col">
         <span className="flex min-w-0 items-baseline gap-buttons">
@@ -48,7 +48,7 @@ export function NotificationRow({ notification, today, touch, onOpen, onToggleRe
           </span>
           {!touch && when}
         </span>
-        <span data-slot="notification-detail" className={cn("min-h-(--text-caption--line-height) text-caption text-muted-foreground", wraps ? "wrap-break-word" : "truncate")}>
+        <span data-slot="notification-detail" className={cn("min-h-(--text-caption--line-height) text-caption text-muted-foreground", wraps ? "line-clamp-2 wrap-break-word" : "truncate")}>
           {text.detail}
         </span>
         <span className="flex min-w-0 text-caption text-muted-foreground">
@@ -61,10 +61,8 @@ export function NotificationRow({ notification, today, touch, onOpen, onToggleRe
       {unread && <span className="sr-only">{words.unread}</span>}
     </>
   );
-  const toggle = <IconButton key="read" label={unread ? words.markRead : words.markUnread} icon={unread ? MailOpenIcon : MailIcon} size={size} className={hit} onClick={() => onToggleRead(notification)} />;
-  const dismiss = <IconButton key="dismiss" label={asked ? words.itHappened : words.dismiss} icon={asked ? CheckIcon : XIcon} size={size} className={hit} onClick={() => onDismiss(notification)} />;
   return (
-    <li data-slot="notification-row" data-key={notification.key} data-stacked={touch || undefined} className="relative flex min-w-0 items-center border-b px-(--bleed) transition-colors last:border-b-0">
+    <li data-slot="notification-row" data-key={notification.key} data-row data-stacked={touch || undefined} className="relative flex min-w-0 items-center border-b px-(--bleed) transition-colors last:border-b-0">
       {opens ? (
         <Link to={opens.to} onClick={() => onOpen(notification)} className={cn(press, touch && "content-center")}>
           {body}
@@ -74,8 +72,9 @@ export function NotificationRow({ notification, today, touch, onOpen, onToggleRe
           {body}
         </button>
       )}
-      <span data-slot="notification-controls" className={cn("flex shrink-0", touch ? "flex-col" : "items-center notification-idle:unseen")}>
-        {touch ? [dismiss, toggle] : [toggle, dismiss]}
+      <span data-slot="notification-controls" className={cn("flex shrink-0 flex-col", !touch && "row-idle:unseen")}>
+        <IconButton label={asked ? words.itHappened : words.dismiss} icon={asked ? CheckIcon : XIcon} size={size} className={hit} onClick={() => onDismiss(notification)} />
+        <IconButton label={unread ? words.markRead : words.markUnread} icon={unread ? MailOpenIcon : MailIcon} size={size} className={hit} onClick={() => onToggleRead(notification)} />
       </span>
     </li>
   );

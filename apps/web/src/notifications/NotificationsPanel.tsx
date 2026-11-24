@@ -1,12 +1,11 @@
 import { copy, type Notification, type NotificationList, type NotificationRef, notificationOpens, notificationWords } from "@nextrole/shared";
-import { Link } from "@tanstack/react-router";
 import { BellIcon, CheckCheckIcon, ListXIcon, SettingsIcon } from "lucide-react";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { LoadingQuery } from "../api/query-client";
 import { EmptyState } from "../components/EmptyState";
+import { IconButton } from "../components/IconButton";
 import { Loaded } from "../components/LoadError";
 import { MenuRule, MenuScroller, pickerRow } from "../components/picker/PickerMenu";
 import { SegmentedControl } from "../components/SegmentedControl";
@@ -28,14 +27,14 @@ const rowPress = (key: string) => `[data-key="${CSS.escape(key)}"] > :first-chil
 
 const lists = (list: NotificationList, { key, cause }: Notification) => list.notifications.some((listed) => listed.key === key && listed.cause === cause);
 
-function useHeldHeight(region: RefObject<HTMLElement | null>, holds: boolean) {
+function useHeldHeight(region: RefObject<HTMLElement | null>, holds: boolean, shown: NotificationList | undefined) {
   const floor = useRef(0);
   useLayoutEffect(() => {
     const surface = region.current?.closest<HTMLElement>('[data-slot="notifications"]');
-    if (!holds || !surface) return;
+    if (!holds || !surface || !shown) return;
     floor.current = Math.max(floor.current, surface.offsetHeight);
     surface.style.setProperty("--inbox-held", `${floor.current}px`);
-  });
+  }, [region, holds, shown]);
 }
 
 interface NotificationsPanelProps {
@@ -60,7 +59,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const dismissingAll = useRef(false);
   const noneUnread = !list || list.unread === 0;
   const none = !list || list.total === 0;
-  useHeldHeight(regionRef, !touch);
+  useHeldHeight(regionRef, !touch, shownQuery.data);
 
   useLayoutEffect(() => {
     const left = leaving.current;
@@ -139,7 +138,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
     state
       .mutateAsync({ items: marked, dismissed: false })
       .then(({ data }) => {
-        if (data.marked.length === 0) return showMessageToast(copy.app.undo.error);
+        if (data.marked.length < marked.length) return showMessageToast(copy.app.undo.error);
         refocusIfLost(pressed);
       })
       .catch(() => {});
@@ -193,7 +192,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
         </Loaded>
       </div>
       <MenuRule />
-      <div className="flex shrink-0 items-center">
+      <div data-slot="notifications-footer" data-stacked={touch || undefined} className="flex shrink-0 items-center">
         <button type="button" aria-disabled={noneUnread || undefined} onClick={markAllRead} className={cn(pickerRow(touch), footerAction)}>
           <CheckCheckIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
           <span className="min-w-0 truncate">{words.markAllRead}</span>
@@ -202,14 +201,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
           <ListXIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
           <span className="min-w-0 truncate">{words.dismissAll}</span>
         </button>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Link to={remindersPath} onClick={close} aria-label={words.reminderSettings} className={cn(pickerRow(touch), "ms-auto w-auto justify-center", touch && "min-w-button-hit")}>
-              <SettingsIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
-            </Link>
-          </TooltipTrigger>
-          <TooltipContent>{words.reminderSettings}</TooltipContent>
-        </Tooltip>
+        <IconButton label={words.reminderSettings} icon={SettingsIcon} to={remindersPath} onClick={close} size={touch ? "icon" : "icon-sm"} className={cn("ms-auto me-(--notification-end)", touch && "size-button-hit")} />
       </div>
     </>
   );
@@ -228,7 +220,7 @@ function Loading({ touch }: { touch: boolean }) {
         <div
           key={row}
           className={cn(
-            "grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-option-columns border-b px-[calc(var(--bleed)+var(--spacing-picker-item-x))] py-inbox-row-y",
+            "grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-option-columns border-b last:border-b-0 px-[calc(var(--bleed)+var(--spacing-picker-item-x))] py-inbox-row-y",
             touch && "min-h-inbox-row-stacked content-center",
           )}
         >

@@ -8,7 +8,7 @@ import {
   type NotificationList,
   optionLists,
 } from "@nextrole/shared";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -316,14 +316,14 @@ function intercept(url: string, answer: () => Response) {
   return () => calls.mock.calls.filter(([called]) => called === url).length;
 }
 
-test("Tab goes from a row's link to its check and Dismiss, then on to the next row", async () => {
+test("Tab goes from a row's link to Dismiss and its read toggle, then on to the next row", async () => {
   serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
   const panel = await openInboxOnContacts(2);
   await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
 
   const list = panel.querySelector("ul") as HTMLElement;
   const order = [...list.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].map((control) => control.getAttribute("aria-label") ?? control.tagName);
-  expect(order).toEqual(["A", words.markRead, words.dismiss, "A", words.markRead, words.dismiss]);
+  expect(order).toEqual(["A", words.dismiss, words.markRead, "A", words.dismiss, words.markRead]);
   expect(list.querySelector("a button, a a")).toBeNull();
 });
 
@@ -450,26 +450,29 @@ test("the digest opens nothing: pressing it marks it read and keeps the inbox op
   expect(within(panel).getByText(words.digest.title)).toBeDefined();
 });
 
-test("on a phone a row stacks Dismiss over its read toggle beside the text; on desktop the toggle comes first", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
-  window.innerWidth = 360;
-  const sheet = await openInboxOnContacts(1);
-  const lena = words.followUpDue.title("Lena Hartmann");
-  await within(sheet).findByText(lena);
+const actionOrder = (row: HTMLElement) => within(row).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
 
-  expect(rowOf(sheet, lena).hasAttribute("data-stacked")).toBe(true);
-  expect(within(rowOf(sheet, lena)).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([words.dismiss, words.markRead]);
-  expect(within(sheet).getByRole("link", { name: words.reminderSettings })).toBeDefined();
-});
-
-test("on desktop a row's toggle comes before Dismiss and nothing stacks", async () => {
+test("on desktop a row's actions stand in one column, Dismiss over its read toggle, and the row is not laid out stacked", async () => {
   serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
   const panel = await openInboxOnContacts(1);
   const lena = words.followUpDue.title("Lena Hartmann");
   await within(panel).findByText(lena);
 
   expect(rowOf(panel, lena).hasAttribute("data-stacked")).toBe(false);
-  expect(within(rowOf(panel, lena)).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([words.markRead, words.dismiss]);
+  expect(actionOrder(rowOf(panel, lena))).toEqual([words.dismiss, words.markRead]);
+});
+
+test("on a phone a row is laid out stacked with Dismiss over its read toggle, and a digest's wrapped detail is clamped to the row", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] }, { notifyDigest: true, digestTime: "00:00" });
+  window.innerWidth = 360;
+  const sheet = await openInboxOnContacts(2);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(sheet).findByText(lena);
+
+  expect(rowOf(sheet, lena).hasAttribute("data-stacked")).toBe(true);
+  expect(actionOrder(rowOf(sheet, lena))).toEqual([words.dismiss, words.markRead]);
+  expect(rowOf(sheet, words.digest.title).querySelector('[data-slot="notification-detail"]')?.classList.contains("line-clamp-2")).toBe(true);
+  expect(within(sheet).getByRole("link", { name: words.reminderSettings })).toBeDefined();
 });
 
 test("the popover keeps the height it opened at while its tabs change", async () => {
@@ -516,4 +519,52 @@ test("Dismiss All dismisses every Notification with one Undo that brings back on
   expect(stateWrites().at(-1)).toMatchObject({ dismissed: false, items: [{ key: expect.any(String) }, { key: expect.any(String) }] });
   expect(within(panel).queryByText(noa)).toBeNull();
   expect(within(panel).getByRole("radio", { name: words.all(2) })).toBeDefined();
+});
+
+test("a list read already on its way when a change lands does not bring the dismissed rows back", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  const panel = await openInboxOnContacts(2);
+  await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
+  const served = globalThis.fetch;
+  let release = () => {};
+  let held = false;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (held || !url.startsWith("/api/notifications?") || url.includes("unread=true")) return served(url, init);
+    held = true;
+    const before = await (await served(url, init)).json();
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return Response.json(before);
+  });
+  focusManager.setFocused(false);
+  focusManager.setFocused(true);
+  await waitFor(() => expect(held).toBe(true));
+
+  fireEvent.click(within(panel).getByRole("button", { name: words.dismissAll }));
+  expect(await within(panel).findByText(words.empty.title)).toBeDefined();
+  release();
+
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(rows(panel)).toHaveLength(0);
+  expect(screen.getByRole("button", { name: words.named(0) })).toBeDefined();
+});
+
+test("a Dismiss All Undo that brings back fewer than it dismissed says so", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  const panel = await openInboxOnContacts(2);
+  await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
+  fireEvent.click(within(panel).getByRole("button", { name: words.dismissAll }));
+  const toast = await screen.findByText(words.dismissedAll(2));
+  const served = globalThis.fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+    if (url !== "/api/notifications/state") return served(url, init);
+    const body = JSON.parse(String(init?.body));
+    return served(url, { ...init, body: JSON.stringify({ ...body, items: body.items.slice(0, 1) }) });
+  });
+
+  fireEvent.click(within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button }));
+
+  expect(await screen.findByText(named(copy.app.undo.error))).toBeDefined();
+  expect(rows(panel)).toHaveLength(1);
 });

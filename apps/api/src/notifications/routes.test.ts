@@ -88,7 +88,7 @@ async function only(): Promise<Notification> {
   return notifications[0] as Notification;
 }
 
-async function marked(notifications: readonly Pick<Notification, "key" | "cause">[] | "all", change: { read?: boolean; dismissed?: boolean }): Promise<NotificationMarked> {
+async function post(notifications: readonly Pick<Notification, "key" | "cause">[] | "all", change: { read?: boolean; dismissed?: boolean }): Promise<NotificationMarked> {
   const target = notifications === "all" ? { all: true } : { items: notifications.map(({ key, cause }) => ({ key, cause })) };
   const response = await request("POST", "/api/notifications/state", { timeZone: zone, ...target, ...change });
   expect(response.statusCode, response.body).toBe(200);
@@ -97,7 +97,6 @@ async function marked(notifications: readonly Pick<Notification, "key" | "cause"
   return written;
 }
 
-const mark = async (notifications: readonly Pick<Notification, "key" | "cause">[] | "all", change: { read?: boolean; dismissed?: boolean }) => (await marked(notifications, change)).data;
 
 test("a Follow-Up shows once it comes due, with its note, and the answer says when to look again", async () => {
   const lena = await contact("Lena Hartmann", followUp(iso(23, 15), "Ask about the offer"));
@@ -117,7 +116,7 @@ test("a Follow-Up shows once it comes due, with its note, and the answer says wh
 
 test("a dismissed Follow-Up stays gone until its date changes", async () => {
   const lena = await contact("Lena Hartmann", followUp(iso(22)));
-  expect((await mark([await only()], { dismissed: true })).notifications).toEqual([]);
+  expect((await post([await only()], { dismissed: true })).data.notifications).toEqual([]);
   expect(await listed()).toEqual([]);
 
   expect((await request("PATCH", `/api/entities/contacts/${lena}`, followUp(iso(23, 9)))).statusCode).toBe(200);
@@ -141,7 +140,7 @@ test("a reply a Contact and their Application share is one Notification naming t
 test("a dismissed reply returns with a new incoming message", async () => {
   const mia = await contact("Mia Schröder");
   await log("incoming", iso(20), { contacts: [mia] });
-  await mark([await only()], { dismissed: true });
+  await post([await only()], { dismissed: true });
   expect(await listed()).toEqual([]);
 
   const newer = await log("incoming", iso(22), { contacts: [mia] });
@@ -153,7 +152,7 @@ test("a Quiet thread a Contact and their Application share is one Notification, 
   const halcyon = await application();
   await log("outgoing", iso(10), { contacts: [mia], applications: [halcyon] });
   expect(await only()).toMatchObject({ kind: "quiet", cause: iso(10), at: iso(17), record: { type: "applications", id: halcyon }, facts: { names: ["Mia Schröder"] } });
-  await mark(await listed(), { dismissed: true });
+  await post(await listed(), { dismissed: true });
 
   const touch = await log("outgoing", iso(23, 11), { contacts: [mia] });
   expect(await listed()).toEqual([]);
@@ -167,12 +166,12 @@ test("read and unread are kept on the server for the cause they were set on", as
   await contact("Lena Hartmann", followUp(iso(22)));
   const due = await only();
 
-  expect((await mark([due], { read: true })).notifications).toEqual([{ ...due, read: true }]);
+  expect((await post([due], { read: true })).data.notifications).toEqual([{ ...due, read: true }]);
   expect(await only()).toMatchObject({ read: true });
-  expect((await mark([due], { read: false })).notifications).toEqual([{ ...due, read: false }]);
-  await mark([due], { read: true });
-  await mark([due], { dismissed: true });
-  expect(await mark([due], { dismissed: false })).toEqual({ notifications: [{ ...due, read: true }], total: 1, unread: 0, next: null });
+  expect((await post([due], { read: false })).data.notifications).toEqual([{ ...due, read: false }]);
+  await post([due], { read: true });
+  await post([due], { dismissed: true });
+  expect((await post([due], { dismissed: false })).data).toEqual({ notifications: [{ ...due, read: true }], total: 1, unread: 0, next: null });
 });
 
 test("a change sent for a cause that has changed since is skipped", async () => {
@@ -180,7 +179,7 @@ test("a change sent for a cause that has changed since is skipped", async () => 
   const stale = await only();
   await request("PATCH", `/api/entities/contacts/${lena}`, followUp(iso(23, 9)));
 
-  const answer = await marked([stale], { dismissed: true });
+  const answer = await post([stale], { dismissed: true });
   expect(answer.data.notifications).toMatchObject([{ cause: iso(23, 9), read: false }]);
   expect(answer.marked).toEqual([]);
   expect(await only()).toMatchObject({ cause: iso(23, 9), read: false });
@@ -200,13 +199,13 @@ test("an unknown or missing time zone, a bad item list or no change to make is r
   expect((await request("GET", "/api/notifications")).json()).toEqual({ message: copy.server.notifications.noTimeZoneError });
   expect((await request("GET", `/api/notifications?timeZone=${zone}&unread=yes`)).json()).toEqual({ message: copy.server.notifications.filterError });
 
-  const post = (body: object) => request("POST", "/api/notifications/state", body);
-  expect((await post({ timeZone: "Mars/Base", items: [], read: true })).statusCode).toBe(400);
-  expect((await post({ timeZone: zone, items: [{ key: 1 }], read: true })).json()).toEqual({ message: copy.server.notifications.itemsError });
-  expect((await post({ timeZone: zone, all: "yes", read: true })).json()).toEqual({ message: copy.server.notifications.itemsError });
-  expect((await post({ timeZone: zone, all: true, items: [], read: true })).json()).toEqual({ message: copy.server.notifications.itemsError });
-  expect((await post({ timeZone: zone, items: [] })).json()).toEqual({ message: copy.server.notifications.noChangeError });
-  expect((await post({ timeZone: zone, items: [], read: "yes" })).json()).toEqual({ message: copy.server.notifications.noChangeError });
+  const send = (body: object) => request("POST", "/api/notifications/state", body);
+  expect((await send({ timeZone: "Mars/Base", items: [], read: true })).statusCode).toBe(400);
+  expect((await send({ timeZone: zone, items: [{ key: 1 }], read: true })).json()).toEqual({ message: copy.server.notifications.itemsError });
+  expect((await send({ timeZone: zone, all: "yes", read: true })).json()).toEqual({ message: copy.server.notifications.itemsError });
+  expect((await send({ timeZone: zone, all: true, items: [], read: true })).json()).toEqual({ message: copy.server.notifications.itemsError });
+  expect((await send({ timeZone: zone, items: [] })).json()).toEqual({ message: copy.server.notifications.noChangeError });
+  expect((await send({ timeZone: zone, items: [], read: "yes" })).json()).toEqual({ message: copy.server.notifications.noChangeError });
 });
 
 const storedKeys = async () => (await testApp.database.db.select({ key: notificationStates.key }).from(notificationStates)).map(({ key }) => key).toSorted();
@@ -214,25 +213,25 @@ const storedKeys = async () => (await testApp.database.db.select({ key: notifica
 test("a write sweeps the stored state of a Notification gone and never read or dismissed, or last read or dismissed over 30 days ago", async () => {
   const mia = await contact("Mia Schröder");
   const read = await log("incoming", iso(21), { contacts: [mia] });
-  await mark([await only()], { read: true });
+  await post([await only()], { read: true });
   const noah = await contact("Noah Weber");
   await log("incoming", iso(20), { contacts: [noah] });
   const unread = (await listed()).filter((notification) => notification.key !== `reply:${read.id}`);
-  await mark(unread, { read: true });
-  await mark(unread, { read: false });
+  await post(unread, { read: true });
+  await post(unread, { read: false });
   const lena = await contact("Lena Hartmann", followUp(iso(22)));
   expect((await request("DELETE", `/api/entities/contacts/${mia}`)).statusCode).toBe(200);
   expect((await request("DELETE", `/api/entities/contacts/${noah}`)).statusCode).toBe(200);
 
-  await mark(await listed(), { read: true });
+  await post(await listed(), { read: true });
   expect(await storedKeys()).toEqual([`followUpDue:contacts:${lena}`, `reply:${read.id}`].toSorted());
 
   clock = at(start.toISOString(), 30 * 86_400_000);
-  await mark(await listed(), { read: true });
+  await post(await listed(), { read: true });
   expect(await storedKeys()).toEqual([`followUpDue:contacts:${lena}`, `reply:${read.id}`].toSorted());
 
   clock = at(start.toISOString(), 30 * 86_400_000 + 1);
-  await mark(await listed(), { read: true });
+  await post(await listed(), { read: true });
   expect(await storedKeys()).toEqual([`followUpDue:contacts:${lena}`]);
 });
 
@@ -240,19 +239,19 @@ test("undoing a dismiss keeps the digest dismissed that day", async () => {
   await digestOn();
   await contact("Lena Hartmann", followUp(iso(22)));
   const [digest, due] = (await listed()) as [Notification, Notification];
-  await mark([digest], { dismissed: true });
-  await mark([due], { dismissed: true });
-  await mark([due], { dismissed: false });
+  await post([digest], { dismissed: true });
+  await post([due], { dismissed: true });
+  await post([due], { dismissed: false });
   expect((await listed()).map((notification) => notification.kind)).toEqual(["followUpDue"]);
 });
 
 test("a dismissed reply stays dismissed while a Follow-Up hides it for a while", async () => {
   const mia = await contact("Mia Schröder");
   await log("incoming", iso(21), { contacts: [mia] });
-  await mark([await only()], { dismissed: true });
+  await post([await only()], { dismissed: true });
   expect((await request("PATCH", `/api/entities/contacts/${mia}`, followUp(iso(28)))).statusCode).toBe(200);
   await contact("Lena Hartmann", followUp(iso(22)));
-  await mark([await only()], { read: true });
+  await post([await only()], { read: true });
 
   expect((await request("PATCH", `/api/entities/contacts/${mia}`, { followUp: null })).statusCode).toBe(200);
   expect(await only()).toMatchObject({ kind: "followUpDue", read: true });
@@ -263,7 +262,7 @@ test("read and dismiss write no change, so undo still takes back the last edit",
   expect((await request("PATCH", `/api/entities/contacts/${lena}`, { name: "Lena H." })).statusCode).toBe(200);
   const before = await testApp.database.db.select({ id: changes.id }).from(changes);
 
-  await mark([await only()], { dismissed: true });
+  await post([await only()], { dismissed: true });
   expect(await testApp.database.db.select({ id: changes.id }).from(changes)).toEqual(before);
 
   expect((await request("POST", "/api/changes/undo-latest")).statusCode).toBe(200);
@@ -340,7 +339,7 @@ test("a planned Interaction shows from Remind Me Before ahead of its start, unti
 test("once its time passes a planned Interaction asks whether it happened, unread again, for 7 days", async () => {
   const planned = await plannedCall(iso(23, 14));
   clock = at(iso(23, 13));
-  await mark([await only()], { read: true, dismissed: true });
+  await post([await only()], { read: true, dismissed: true });
   expect(await list()).toMatchObject({ notifications: [], next: at(iso(23, 14), -minute).toISOString() });
 
   clock = at(iso(23, 14), -minute);
@@ -377,7 +376,7 @@ test("a planned Interaction stops asking once dismissed, edited after its time, 
   const keys = async () => (await listed()).map((notification) => notification.key).toSorted();
   expect(await keys()).toEqual([dismissed, edited, moved, deleted, kept].map(({ id }) => `planned:${id}`).toSorted());
 
-  await mark((await listed()).filter((notification) => notification.key === `planned:${dismissed.id}`), { dismissed: true });
+  await post((await listed()).filter((notification) => notification.key === `planned:${dismissed.id}`), { dismissed: true });
   expect((await request("PATCH", `/api/entities/interactions/${edited.id}`, { contacts: [await contact("Mia Schröder")] })).statusCode).toBe(200);
   expect((await request("PATCH", `/api/entities/interactions/${moved.id}`, { occurredAt: iso(23, 8) })).statusCode).toBe(200);
   expect((await request("DELETE", `/api/entities/interactions/${deleted.id}`)).statusCode).toBe(200);
@@ -387,7 +386,7 @@ test("a planned Interaction stops asking once dismissed, edited after its time, 
 test("dismissing a planned Interaction before it starts does not hide the question once it passes", async () => {
   const planned = await plannedCall(iso(23, 14));
   clock = at(iso(23, 13));
-  await mark([await only()], { dismissed: true });
+  await post([await only()], { dismissed: true });
   expect(await listed()).toEqual([]);
 
   clock = at(iso(23, 14), -minute);
@@ -406,7 +405,7 @@ test("a shorter Remind Me Before holds a planned Interaction back, and moving a 
   expect(await list()).toMatchObject({ notifications: [], next: at(iso(23, 14), -15 * minute).toISOString() });
 
   expect((await request("PATCH", "/api/settings", { reminderLead: "60" })).statusCode).toBe(200);
-  await mark([await only()], { dismissed: true });
+  await post([await only()], { dismissed: true });
   expect(await listed()).toEqual([]);
 
   expect((await request("PATCH", `/api/entities/interactions/${planned.id}`, { occurredAt: at(iso(23, 14), 15 * minute).toISOString() })).statusCode).toBe(200);
@@ -457,16 +456,16 @@ test("the digest counts only what is not dismissed, so it matches the inbox", as
   const [digest, first, second] = await listed();
   expect(digest).toMatchObject({ kind: "digest", facts: { counts: { followUpDue: 2 } } });
 
-  expect((await mark([first as Notification], { dismissed: true })).notifications).toMatchObject([{ kind: "digest", facts: { counts: { followUpDue: 1 } } }, { key: second?.key }]);
+  expect((await post([first as Notification], { dismissed: true })).data.notifications).toMatchObject([{ kind: "digest", facts: { counts: { followUpDue: 1 } } }, { key: second?.key }]);
   expect(await listed()).toMatchObject([{ kind: "digest", facts: { counts: { followUpDue: 1 } } }, { key: second?.key }]);
-  expect(await mark([second as Notification], { dismissed: true })).toMatchObject({ notifications: [], total: 0 });
+  expect((await post([second as Notification], { dismissed: true })).data).toMatchObject({ notifications: [], total: 0 });
 });
 
 test("a dismissed digest stays gone that day and comes back the next", async () => {
   await digestOn();
   await contact("Lena Hartmann", followUp(iso(22)));
   const [digest] = await listed();
-  await mark([digest as Notification], { dismissed: true });
+  await post([digest as Notification], { dismissed: true });
   expect((await listed()).map((notification) => notification.kind)).toEqual(["followUpDue"]);
 
   clock = new Date("2026-11-24T07:29:00.000Z");
@@ -484,24 +483,24 @@ test("the list answers the newest hundred with counts over all, and all marks ev
   expect(first.notifications.at(-1)?.cause).toBe(hour(1));
   expect({ total: first.total, unread: first.unread }).toEqual({ total: 101, unread: 101 });
 
-  const read = await mark("all", { read: true });
+  const read = (await post("all", { read: true })).data;
   expect({ total: read.total, unread: read.unread }).toEqual({ total: 101, unread: 0 });
   expect(read.notifications.every((notification) => notification.read)).toBe(true);
   expect(await list()).toMatchObject({ total: 101, unread: 0 });
 
-  await mark(first.notifications.slice(0, 1), { dismissed: true });
+  await post(first.notifications.slice(0, 1), { dismissed: true });
   expect(await list()).toMatchObject({ total: 100, unread: 0 });
   expect((await list()).notifications.at(-1)).toMatchObject({ cause: hour(0), read: true });
 
-  expect(await mark("all", { dismissed: true })).toEqual({ notifications: [], total: 0, unread: 0, next: null });
+  expect((await post("all", { dismissed: true })).data).toEqual({ notifications: [], total: 0, unread: 0, next: null });
 });
 
 test("unread lists the newest hundred unread ones, older than the newest hundred, with counts over all", async () => {
   const hour = (n: number) => new Date(Date.UTC(2026, 10, 1, n)).toISOString();
   const ids: string[] = [];
   for (let n = 0; n <= 101; n++) ids.push(await contact(`Contact ${n}`, followUp(hour(n))));
-  await mark("all", { read: true });
-  await mark(
+  await post("all", { read: true });
+  await post(
     [0, 1].map((n) => ({ key: `followUpDue:contacts:${ids[n]}`, cause: hour(n) })),
     { read: false },
   );
@@ -518,17 +517,17 @@ test("Dismiss All dismisses every Notification, listed or not, and names them, s
   const hour = (n: number) => new Date(Date.UTC(2026, 10, 1, n)).toISOString();
   for (let n = 0; n <= 101; n++) await contact(`Contact ${n}`, followUp(hour(n)));
   const [earlier, read] = (await list()).notifications;
-  await mark([earlier as Notification], { dismissed: true });
-  await mark([read as Notification], { read: true });
+  await post([earlier as Notification], { dismissed: true });
+  await post([read as Notification], { read: true });
 
-  const all = await marked("all", { dismissed: true });
+  const all = await post("all", { dismissed: true });
   expect(all.data).toEqual({ notifications: [], total: 0, unread: 0, next: null });
   expect(all.marked).toHaveLength(101);
   expect(all.marked).toContainEqual({ key: read?.key, cause: read?.cause });
   expect(all.marked.map(({ key }) => key)).not.toContain(earlier?.key);
   expect(all.marked).toContainEqual({ key: expect.stringContaining("followUpDue:contacts:"), cause: hour(0) });
 
-  const undone = await marked(all.marked, { dismissed: false });
+  const undone = await post(all.marked, { dismissed: false });
   expect(undone.marked).toHaveLength(101);
   expect(undone.data).toMatchObject({ total: 101, unread: 100 });
   expect(undone.data.notifications.map(({ key }) => key)).not.toContain(earlier?.key);
