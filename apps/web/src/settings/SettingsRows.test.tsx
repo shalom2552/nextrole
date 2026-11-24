@@ -2,6 +2,7 @@ import { copy, defineSettings, parseSettingsPatch } from "@nextrole/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
+import { layoutOf } from "./controls/controls";
 import { segmentedMax } from "./controls/SelectControl";
 import { SettingsRows } from "./SettingsRows";
 import { WithQueries } from "../test-queries";
@@ -145,6 +146,17 @@ test("more choices than fit side by side go in a menu", async () => {
   fireEvent.click(await screen.findByRole("option", { name: `Choice ${segmentedMax}` }));
 
   await waitFor(() => expect(onSave).toHaveBeenCalledWith({ startPage: String(segmentedMax) }));
+});
+
+test("four side-by-side choices drop under the label and description on a phone; other rows keep their control beside the label", () => {
+  const choices = (count: number) => Array.from({ length: count }, (_, i) => ({ value: String(i), label: `Choice ${i}` }));
+  const select = (count: number) => ({ kind: "select", label: "Pick", options: choices(count), default: "0" }) as const;
+
+  expect(layoutOf(select(segmentedMax))).toBe("under-on-phone");
+  expect(layoutOf(select(3))).toBe("wrap");
+  expect(layoutOf(select(segmentedMax + 1))).toBe("wrap");
+  expect(layoutOf(definitions.quietDays)).toBe("inline");
+  expect(layoutOf(definitions.weekStartsMonday)).toBe("inline");
 });
 
 const outOfRange = parseSettingsPatch(definitions, { quietDays: 91 });

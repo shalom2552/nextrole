@@ -14,7 +14,8 @@ const layouts: Record<SettingRowLayout, { row: string; label: string; phoneLabel
     row: "flex-wrap",
     label: "basis-setting-label",
     phoneLabel: "max-md:basis-full max-md:mt-label",
-    control: "max-w-full shrink-0 max-md:my-label max-md:items-start",
+    control:
+      "max-w-full shrink-0 max-md:my-label max-md:basis-full max-md:items-stretch max-md:**:data-[slot=segmented-choice]:flex-1 max-md:**:data-[slot=segmented-control]:flex",
     hint: "",
   },
 };
@@ -52,7 +53,7 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
           <span className="min-w-0 wrap-break-word">{label}</span>
         </FieldLabel>
         {description && (
-          <FieldDescription id={descriptionId} className={cn("text-help text-balance max-md:mt-0 max-md:basis-full", classes.hint)}>
+          <FieldDescription id={descriptionId} className={cn("text-help text-balance max-md:mt-0 max-md:basis-full max-md:text-pretty", classes.hint)}>
             {description}
           </FieldDescription>
         )}

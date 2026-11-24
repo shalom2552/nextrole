@@ -9,7 +9,7 @@ import type { ReactElement } from "react";
 import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
 import { SettingRow } from "../components/SettingRow";
-import { controlByKind, layoutByKind, saveOnByKind } from "./controls/controls";
+import { controlByKind, layoutOf, saveOnByKind } from "./controls/controls";
 import type { ControlProps } from "./controls/types";
 
 interface SettingsRowsProps<D extends SettingDefinitions> {
@@ -66,7 +66,7 @@ function DefinedRow({ settingKey, definition, value, check, onSave }: DefinedRow
       htmlFor={id}
       description={help}
       descriptionId={descriptionId}
-      layout={layoutByKind[definition.kind]}
+      layout={layoutOf(definition)}
     >
       <InlineField id={id} value={value} saveOn={saveOnByKind[definition.kind]} check={check} onSave={onSave} boxed>
         {(control) => (

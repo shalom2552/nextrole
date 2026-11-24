@@ -1,5 +1,6 @@
 import { type IntegerSetting, plural } from "@nextrole/shared";
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 import { LineInput, numberBoxSize } from "../../components/LineInput";
 import { nativeInput } from "../../components/native-input";
 import type { ControlProps } from "./types";
@@ -17,7 +18,7 @@ export function IntegerControl({ id, name, definition, value, invalid, described
       <LineInput
         id={id}
         name={name}
-        className={numberBoxSize}
+        className={cn("w-auto shrink-0", numberBoxSize)}
         {...nativeInput.integer}
         value={shown}
         aria-invalid={invalid || undefined}
@@ -27,7 +28,7 @@ export function IntegerControl({ id, name, definition, value, invalid, described
           onChange(parse(event.target.value));
         }}
       />
-      {definition.unit && <span className="w-input-unit text-field-label text-faint">{plural(value, definition.unit)}</span>}
+      {definition.unit && <span className="w-input-unit shrink-0 text-field-label text-faint">{plural(value, definition.unit)}</span>}
     </div>
   );
 }

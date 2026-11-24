@@ -1,10 +1,10 @@
-import type { SettingKind, SettingOfKind } from "@nextrole/shared";
+import type { SettingDefinition, SettingKind, SettingOfKind } from "@nextrole/shared";
 import type { ReactElement } from "react";
 import type { InlineSaveOn } from "../../components/InlineField";
 import type { SettingRowLayout } from "../../components/SettingRow";
 import { BooleanControl } from "./BooleanControl";
 import { IntegerControl } from "./IntegerControl";
-import { SelectControl } from "./SelectControl";
+import { SelectControl, segmentedMax } from "./SelectControl";
 import { SwatchControl } from "./SwatchControl";
 import { TimeControl } from "./TimeControl";
 import type { ControlProps } from "./types";
@@ -25,10 +25,10 @@ export const saveOnByKind: { [K in SettingKind]: InlineSaveOn } = {
   time: "commit",
 };
 
-export const layoutByKind: { [K in SettingKind]: SettingRowLayout } = {
-  integer: "inline",
-  boolean: "inline",
-  select: "wrap",
-  swatch: "inline",
-  time: "inline",
-};
+const fitsBesideLabelOnPhone = 3;
+
+export function layoutOf(definition: SettingDefinition): SettingRowLayout {
+  if (definition.kind !== "select") return "inline";
+  const segmented = definition.options.length <= segmentedMax;
+  return segmented && definition.options.length > fitsBesideLabelOnPhone ? "under-on-phone" : "wrap";
+}
