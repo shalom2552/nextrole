@@ -295,7 +295,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
         theme={documentTheme()}
         position={sheetOpen ? "top-center" : "bottom-center"}
         offset={offset}
-        mobileOffset={offset}
+        mobileOffset={{ ...offset, left: "0", right: "0" }}
         visibleToasts={1}
         duration={toastDuration}
         toastOptions={{
