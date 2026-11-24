@@ -86,3 +86,5 @@ export function failureMessage(error: unknown, failed: string): string {
 export function failedBecause(failed: string, why: string): string {
   return `${failed} ${shortReasons.get(why) ?? why}`;
 }
+
+export const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;

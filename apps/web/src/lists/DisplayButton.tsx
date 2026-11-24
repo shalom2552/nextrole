@@ -4,7 +4,7 @@ import { type ComponentType, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { IconButton } from "../components/IconButton";
+import { Cue, IconButton } from "../components/IconButton";
 import { MenuRule } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
@@ -45,7 +45,7 @@ export function DisplayButton({ touch, disabled, fixed = false, switchable = fal
     : [];
   const changed = disabled ? [] : [...changes.flatMap((change) => change(controls.state, controls.fields) ?? []), ...boardChanged];
   const name = copy.lists.display.name(changed);
-  const cue = changed.length > 0 && <span data-slot="display-cue" className="pointer-events-none absolute top-cue-inset right-cue-inset size-cue rounded-chip bg-primary-ink" />;
+  const cue = changed.length > 0 && <Cue slot="display-cue" />;
 
   const trigger = touch ? (
     <IconButton label={name} tooltip={copy.lists.display.tooltip} icon={SlidersHorizontalIcon} variant="outline" size="icon" disabled={disabled} className="relative" badge={cue} />

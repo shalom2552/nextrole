@@ -104,6 +104,21 @@ export const app = {
   },
 
   notifications: {
+    title: "Notifications",
+    named: (unread: number) => (unread > 0 ? `Notifications, ${unread} unread` : "Notifications"),
+    show: "Show",
+    all: (n: number) => `All ${n}`,
+    unreadTab: (n: number) => `Unread ${n}`,
+    unread: "Unread",
+    more: (shown: number, total: number) => `Showing the newest ${shown} of ${total}.`,
+    loadError: "Couldn’t Load Notifications",
+    empty: {
+      title: "No Notifications",
+      description: `${capitalized(followUp.sentence.many)} that come due, replies you owe, ${quiet.sentence} threads and planned ${interaction.sentence.many} show here.`,
+    },
+    emptyUnread: { title: "No Unread Notifications", description: "You’re all caught up." },
+    reminderSettings: "Reminder Settings",
+    when: { today: "Today", yesterday: "Yesterday" },
     followUpDue: {
       title: (name: string) => `Follow Up with ${name}`,
       dueToday: "Due today",

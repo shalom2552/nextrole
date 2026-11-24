@@ -12,7 +12,7 @@ import {
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { dropRow, putRow } from "../api/cache";
-import { apiRequest } from "../api/client";
+import { apiRequest, browserTimeZone } from "../api/client";
 import { allLoaded, type LoadingQuery } from "../api/query-client";
 import { customFieldsKey, entitiesKey, userListsKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
@@ -30,12 +30,10 @@ const customFieldsOptions = (type: EntityType) => ({
   queryFn: () => apiRequest<CustomFieldListing[]>(`/api/custom-fields?entityType=${type.slug}`),
 });
 
-const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-
 export async function previewCustomField(id: string, patch: CustomFieldPatch): Promise<CustomFieldLoss[]> {
   const { lost } = await apiRequest<{ lost: CustomFieldLoss[] }>(`/api/custom-fields/${id}/preview`, {
     method: "POST",
-    body: { ...patch, timeZone: timeZone() },
+    body: { ...patch, timeZone: browserTimeZone() },
   });
   return lost;
 }
@@ -74,7 +72,7 @@ const patchToast = ({ patch, lost }: PatchVariables) => (typeof patch.kind === "
 export function usePatchCustomField(type: EntityType) {
   return useUndoableMutation({
     mutationFn: ({ id, patch, lost }: PatchVariables) =>
-      apiRequest<Written<CustomFieldListing>>(`/api/custom-fields/${id}`, { method: "PATCH", body: { ...patch, lost, timeZone: timeZone() } }),
+      apiRequest<Written<CustomFieldListing>>(`/api/custom-fields/${id}`, { method: "PATCH", body: { ...patch, lost, timeZone: browserTimeZone() } }),
     undoable: ({ patch, lost }) => typeof patch.kind === "string" || (lost?.length ?? 0) > 0,
     toastLabel: patchToast,
     cache: (queryClient, field) => putRow(queryClient, typeKey(type), field),

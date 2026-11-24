@@ -65,7 +65,7 @@ test("an empty list says so", async () => {
 test.each([
   ["on a desktop", window.innerWidth],
   ["on a phone", 400],
-])("%s the list's title bar holds only its title, and New sits in the list's toolbar", async (_case, width) => {
+])("%s the list's title bar holds only its title and the bell, and New sits in the list's toolbar", async (_case, width) => {
   const before = window.innerWidth;
   window.innerWidth = width;
   try {
@@ -74,7 +74,7 @@ test.each([
     const create = await screen.findByRole("link", { name: newOrganizationLabel });
 
     expect(within(bar).queryAllByRole("link")).toEqual([]);
-    expect(within(bar).queryAllByRole("button")).toEqual([]);
+    expect(within(bar).queryAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([copy.app.notifications.named(0)]);
     expect(bar.contains(create)).toBe(false);
   } finally {
     window.innerWidth = before;

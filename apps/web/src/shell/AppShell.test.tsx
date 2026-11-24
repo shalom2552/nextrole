@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createQueryClient } from "../api/query-client";
 import { createAppRouter } from "../router";
@@ -9,9 +9,13 @@ import { useShellLevel } from "./AppShell";
 
 const startWidth = window.innerWidth;
 
-beforeEach(() => {
-  vi.stubGlobal("fetch", async () => Response.json([]));
-});
+const inbox = (unread: number) => ({ notifications: [], total: unread, unread, next: null });
+
+function serveInbox(unread: number) {
+  vi.stubGlobal("fetch", async (url: string) => Response.json(url.startsWith("/api/notifications?") ? inbox(unread) : []));
+}
+
+beforeEach(() => serveInbox(0));
 
 afterEach(() => {
   window.innerWidth = startWidth;
@@ -129,4 +133,19 @@ test("the skip link focuses a page's own scrolling column, so the keys scroll it
   fireEvent.click(screen.getByRole("button", { name: copy.app.nav.skipToContent }));
 
   expect(document.activeElement?.hasAttribute("data-config-scroller")).toBe(true);
+});
+
+const bellIn = (name: string) => within(screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement).findByRole("button", { name });
+
+test("every page shows the bell in its page bar, named and marked with the unread count only when there are unread", async () => {
+  serveInbox(3);
+  await renderAppAt(1440);
+  const bell = await bellIn(copy.app.notifications.named(3));
+  expect(bell.querySelector('[data-slot="notifications-cue"]')).not.toBeNull();
+  cleanup();
+
+  serveInbox(0);
+  await renderAppAt(390, "/settings", copy.app.nav.settings);
+  const quiet = await bellIn(copy.app.notifications.named(0));
+  expect(quiet.querySelector('[data-slot="notifications-cue"]')).toBeNull();
 });

@@ -36,3 +36,7 @@ export function IconButton({ label, tooltip = label, icon: Icon, to, search, ton
     </Tooltip>
   );
 }
+
+export function Cue({ slot }: { slot: string }) {
+  return <span aria-hidden data-slot={slot} className="pointer-events-none absolute top-cue-inset right-cue-inset size-cue rounded-chip bg-primary-ink" />;
+}

@@ -16,9 +16,13 @@ function nextDue(records: readonly EntityRecord[]): number | null {
 }
 
 export function useRefetchWhenDue(records: readonly EntityRecord[] | undefined, refetch: () => unknown) {
+  const next = useMemo(() => (records ? nextDue(records) : null), [records]);
+  useRefetchAt(next, refetch);
+}
+
+export function useRefetchAt(next: number | null, refetch: () => unknown) {
   const latest = useRef(refetch);
   latest.current = refetch;
-  const next = useMemo(() => (records ? nextDue(records) : null), [records]);
   useEffect(() => {
     if (next === null) return;
     const wait = next - Date.now();

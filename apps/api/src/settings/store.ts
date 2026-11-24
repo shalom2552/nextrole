@@ -1,4 +1,4 @@
-import { type Settings, type SettingsPatch, settingDefinitions } from "@nextrole/shared";
+import { type Settings, type SettingsPatch, settingDefaults, settingDefinitions } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/database.js";
 import { settings } from "../db/schema.js";
@@ -14,8 +14,6 @@ export interface SettingsStore {
 function toSettings(row: typeof settings.$inferSelect): Settings {
   return Object.fromEntries(Object.keys(settingDefinitions).map((key) => [key, row[key as keyof typeof row]])) as Settings;
 }
-
-const defaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default])) as Settings;
 
 export function createSettingsStore(db: Db): SettingsStore {
   async function ensureRow() {
@@ -33,7 +31,7 @@ export function createSettingsStore(db: Db): SettingsStore {
     },
     async read(reader) {
       const [row] = await reader.select().from(settings);
-      return row ? toSettings(row) : defaults;
+      return row ? toSettings(row) : settingDefaults;
     },
     async update(tx, patch) {
       const row = await ensureRow();

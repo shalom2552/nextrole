@@ -100,6 +100,8 @@ export const spacingTokens = [
   "display-x",
   "key-x",
   "filter-menu",
+  "inbox",
+  "inbox-height",
   "filter-label",
   "scroll-fade",
   "cue",

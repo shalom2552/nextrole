@@ -48,10 +48,23 @@ import {
   followUpField,
   hasHappened,
   settingDefinitions,
-  type ThreadFacts,
   type ThreadInteraction,
   waitingField,
   waitingState,
+  currentNotifications,
+  deriveNotifications,
+  messageIds,
+  type NotificationFacts,
+  type NotificationState,
+  notificationList,
+  readFollowUp,
+  settingDefaults,
+  subjectName,
+  type ThreadOutlook,
+  type WaitingFacts,
+  type WaitingInput,
+  type WaitingSubjectType,
+  waitingNotices,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
@@ -67,6 +80,7 @@ interface FakeEntitiesApi {
   stageHistory: Record<string, StageHistoryEntry[]>;
   lists: Record<string, Option[]>;
   settings: Record<string, unknown>;
+  notificationStates: NotificationState[];
 }
 
 type Records = Record<string, EntityRecord[]>;
@@ -105,7 +119,7 @@ function relatedIn(world: RecordsAndLists, values: EntityValues): Record<string,
   return related;
 }
 
-function threadOf(world: RecordsAndLists, slug: string, id: string, leaveOut?: string): ThreadFacts {
+function threadOf(world: RecordsAndLists, slug: string, id: string, leaveOut?: string): ThreadOutlook {
   const now = new Date();
   const thread = (world.records.interactions ?? []).flatMap(({ id: interactionId, values }): ThreadInteraction[] => {
     const linked = interactionId !== leaveOut && Array.isArray(values[slug]) && (values[slug] as unknown[]).includes(id);
@@ -113,7 +127,22 @@ function threadOf(world: RecordsAndLists, slug: string, id: string, leaveOut?: s
   });
   const newestFirst = (a: ThreadInteraction, b: ThreadInteraction) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || (a.id < b.id ? 1 : -1);
   const happened = thread.filter((interaction) => hasHappened(interaction.occurredAt, now));
-  return { last: happened.toSorted(newestFirst)[0] ?? null, planned: happened.length < thread.length };
+  const planned = thread.filter((interaction) => !happened.includes(interaction)).toSorted((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt));
+  return { last: happened.toSorted(newestFirst)[0] ?? null, planned: planned.length > 0, nextPlanned: planned[0]?.occurredAt ?? null };
+}
+
+function waitingFactsIn(world: RecordsAndLists, slug: string, record: EntityRecord, now: Date): WaitingFacts {
+  const at = followUpAt(record.values[followUpField.key]);
+  const quietDays = world.settings.quietDays;
+  return {
+    now,
+    quietDays: typeof quietDays === "number" ? quietDays : settingDefinitions.quietDays.default,
+    ...threadOf(world, slug, record.id),
+    followUp: at ? { at } : null,
+    ...(slug === applicationType.slug && {
+      stage: { stageId: record.values[applicationStageField.key], entries: historyOf(world, record), stages: world.lists[applicationStageField.list] ?? [] },
+    }),
+  };
 }
 
 const lastContactIn = (world: RecordsAndLists, slug: string, id: string, leaveOut?: string) => threadOf(world, slug, id, leaveOut).last?.occurredAt ?? null;
@@ -121,19 +150,7 @@ const lastContactIn = (world: RecordsAndLists, slug: string, id: string, leaveOu
 const readers: Record<string, (world: RecordsAndLists, slug: string, record: EntityRecord) => string | null> = {
   lastContact: (world, slug, record) => lastContactIn(world, slug, record.id),
   [applicationAppliedField.key]: (world, _slug, record) => appliedAt(historyOf(world, record), world.lists[applicationStageField.list] ?? []),
-  [waitingField.key]: (world, slug, record) => {
-    const at = followUpAt(record.values[followUpField.key]);
-    const quietDays = world.settings.quietDays;
-    return waitingState({
-      now: new Date(),
-      quietDays: typeof quietDays === "number" ? quietDays : settingDefinitions.quietDays.default,
-      ...threadOf(world, slug, record.id),
-      followUp: at ? { at } : null,
-      ...(slug === applicationType.slug && {
-        stage: { stageId: record.values[applicationStageField.key], entries: historyOf(world, record), stages: world.lists[applicationStageField.list] ?? [] },
-      }),
-    });
-  },
+  [waitingField.key]: (world, slug, record) => waitingState(waitingFactsIn(world, slug, record, new Date())),
 };
 
 const followUpThreads = interactionType.fields.filter(
@@ -245,7 +262,7 @@ export function fakeEntitiesApi({
   lists = {},
   settings = {},
 }: FakeEntitiesOptions): FakeEntitiesApi {
-  const api: FakeEntitiesApi = { fetch: vi.fn(), records, links, roles, writes: [], stageHistory, lists, settings };
+  const api: FakeEntitiesApi = { fetch: vi.fn(), records, links, roles, writes: [], stageHistory, lists, settings, notificationStates: [] };
   const { writes } = api;
   const stores = new Map<string, LinkStore>([...registeredLinks, link].map((each) => [each.slug, each.slug === link.slug ? api : { links: [], roles: [] }]));
   let nextId = 500;
@@ -255,6 +272,7 @@ export function fakeEntitiesApi({
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.startsWith("/api/search?")) return search(api, new URLSearchParams(url.slice("/api/search?".length)));
     if (url.startsWith("/api/mentions?")) return Response.json([]);
+    if (url.startsWith("/api/notifications")) return notificationsRoute(api, url, init);
     const linked = [link, ...registeredLinks].find((candidate) => candidate.slug === url.match(/^\/api\/links\/([^/?]+)/)?.[1]);
     if (linked) {
       return linkRoute(api, stores.get(linked.slug) as LinkStore, linked, url, init, () => nextId++, nextChangeId);
@@ -318,6 +336,54 @@ export function fakeEntitiesApi({
 
   api.fetch = fetch;
   return api;
+}
+
+const waitingTypes: WaitingSubjectType[] = ["contacts", "applications"];
+
+function notificationFactsIn(world: RecordsAndLists, now: Date): NotificationFacts {
+  const inputs: WaitingInput[] = waitingTypes.flatMap((slug) =>
+    (world.records[slug] ?? []).map((record) => {
+      const facts = waitingFactsIn(world, slug, record, now);
+      return { type: slug, id: record.id, facts, followUp: readFollowUp(record.values[followUpField.key]), nextPlanned: threadOf(world, slug, record.id).nextPlanned };
+    }),
+  );
+  const { notices, next } = waitingNotices(inputs);
+  const named = (slug: string, id: string) => {
+    const type = entityTypeOf(slug) as EntityType;
+    const record = (world.records[slug] ?? []).find((candidate) => candidate.id === id) as EntityRecord;
+    return { title: titleIn(world, type, record), oneLine: oneLineIn(world, type, record) };
+  };
+  const interactions = world.records[interactionType.slug] ?? [];
+  return {
+    waiting: {
+      subjects: notices.map((notice) => ({ ...notice, name: subjectName(notice.type, named(notice.type, notice.id)) })),
+      messages: Object.fromEntries(messageIds(notices).map((id) => [id, named(interactionType.slug, id).title])),
+      next,
+    },
+    planned: interactions.map((record) => ({ id: record.id, name: titleIn(world, interactionType, record), occurredAt: String(record.values.occurredAt), updatedAt: record.updatedAt })),
+  };
+}
+
+function notificationsRoute(api: FakeEntitiesApi, url: string, init: RequestInit | undefined): Response {
+  const now = new Date();
+  const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+  const zone = body?.timeZone ?? new URLSearchParams(url.split("?")[1]).get("timeZone");
+  const facts = notificationFactsIn(api, now);
+  const derive = () => deriveNotifications(facts, { now, zone, settings: { ...settingDefaults, ...api.settings } }, api.notificationStates);
+  if (init?.method === "POST") {
+    api.writes.push({ method: "POST", url, body });
+    const { derived } = derive();
+    const items: { key: string; cause: string }[] = body.all ? currentNotifications(derived, api.notificationStates) : body.items;
+    for (const { key, cause } of items) {
+      if (!derived.some((notification) => notification.key === key && notification.cause === cause)) continue;
+      const kept = api.notificationStates.find((state) => state.key === key && state.cause === cause);
+      const state = { key, cause, read: body.read ?? kept?.read ?? false, dismissed: body.dismissed ?? kept?.dismissed ?? false };
+      api.notificationStates = [...api.notificationStates.filter((other) => other.key !== key), state];
+    }
+  }
+  const { derived, next } = derive();
+  const list = notificationList(derived, next, api.notificationStates);
+  return Response.json(init?.method === "POST" ? { data: list, change: null } : list);
 }
 
 const linksTo = (field: EntityType["fields"][number], slug: string) => field.kind === "relation" && field.target === slug;

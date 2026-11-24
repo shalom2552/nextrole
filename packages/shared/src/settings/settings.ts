@@ -101,3 +101,5 @@ export const reminderSettingKeys = [...notificationToggleKeys, ...(Object.keys(r
 export type Settings = SettingsOf<typeof settingDefinitions>;
 export type SettingsPatch = SettingsPatchOf<typeof settingDefinitions>;
 export type SettingKey = keyof Settings & string;
+
+export const settingDefaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default])) as Settings;

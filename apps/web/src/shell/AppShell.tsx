@@ -5,7 +5,9 @@ import { type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef, use
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { mainColumnSelector, pageScrollerProps } from "@/components/page-scroller";
+import { PageBarEnd } from "../components/Page";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
+import { NotificationsBell } from "../notifications/NotificationsBell";
 import { placeOnMainPanel } from "../undo/undo";
 import {
   Sidebar,
@@ -49,6 +51,8 @@ const sidebarWidths = {
 } as CSSProperties;
 
 const collapsedKey = "sidebarCollapsed";
+
+const bell = <NotificationsBell />;
 
 function ShellSidebarProvider({ full, children }: { full: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(() => localStorage.getItem(collapsedKey) !== "true");
@@ -100,9 +104,11 @@ export function AppShell({ nav }: AppShellProps) {
           </Sidebar>
         )}
         <SidebarInset ref={content} tabIndex={-1} {...pageScrollerProps} className={panelClasses}>
-          <UnsavedChangesGuard saveOnLeave>
-            <Outlet />
-          </UnsavedChangesGuard>
+          <PageBarEnd value={bell}>
+            <UnsavedChangesGuard saveOnLeave>
+              <Outlet />
+            </UnsavedChangesGuard>
+          </PageBarEnd>
         </SidebarInset>
         {level === "phone" && <PhoneNav nav={nav} />}
       </ShellSidebarProvider>

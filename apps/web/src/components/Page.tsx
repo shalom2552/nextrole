@@ -35,6 +35,10 @@ type PageProps = PageLayout & {
 
 const SidePanelContext = createContext<HTMLElement | null>(null);
 
+const PageBarEndContext = createContext<ReactNode>(null);
+
+export const PageBarEnd = PageBarEndContext.Provider;
+
 export function useSidePanelSlot(): HTMLElement | null {
   return useContext(SidePanelContext);
 }
@@ -48,6 +52,7 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
   const parentLabel = parent?.label;
   const back = parent ?? (layout.layout === "config" ? home : undefined);
   const tab = copy.app.tabTitle(documentTitle ?? [title, parentLabel ?? ""].filter(Boolean));
+  const end = useContext(PageBarEndContext);
   useEffect(() => {
     document.title = tab;
   }, [tab]);
@@ -59,6 +64,7 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
         <div className="ml-auto flex shrink-0 items-center">
           <PageStatus />
           {actions.length > 0 && <Actions actions={actions} />}
+          {end && <span className={cn("flex shrink-0", actions.length > 0 && "ms-buttons")}>{end}</span>}
         </div>
       </header>
       {layout.layout === "config" ? (

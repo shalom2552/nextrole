@@ -6,6 +6,7 @@ const allowed: { file: string; text: string; why: string }[] = [
   { file: "apps/web/vite.config.ts", text: "NextRole", why: "the PWA manifest name; the app name test below keeps it equal to the catalog" },
   { file: "packages/shared/src/lists/filters.ts", text: "Date", why: "a field definition that only parses a filter day; its label is never shown" },
   { file: "apps/web/src/option-lists/PalettePicker.test.tsx", text: "Red", why: "a stored color name from the fake api's palette, not the accent color setting" },
+  { file: "apps/web/src/applications/AppliedField.test.tsx", text: "Notifications", why: "Sonner's own label for its toast region, not the inbox title" },
 ];
 const isAllowed = (hit: Hit) => allowed.some((entry) => entry.file === hit.file && entry.text === hit.text);
 

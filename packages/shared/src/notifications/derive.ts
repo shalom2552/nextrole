@@ -1,5 +1,7 @@
+import { formatMonthDay, formatWeekday } from "../copy/format.js";
+import { copy } from "../copy/index.js";
 import type { NotificationFacts } from "./facts.js";
-import type { DeriveContext, NotificationDraft, NotificationWords, Tallied, WordsContext } from "./kind.js";
+import { type DeriveContext, daysSince, type NotificationDraft, type NotificationWords, type Tallied, type WordsContext } from "./kind.js";
 import { type DerivingKindSlug, derivingKinds, type NotificationKindSlug } from "./registry.js";
 
 export interface DerivedNotification extends NotificationDraft {
@@ -84,4 +86,11 @@ export function notificationWords(notification: DerivedNotification, context: Wo
 
 export function notificationOpens(notification: DerivedNotification): { to: string } | null {
   return kindOf(notification.kind)?.opens(notification as never) ?? null;
+}
+
+export function notificationWhen({ at }: Pick<DerivedNotification, "at">, { today }: WordsContext): string {
+  const days = daysSince(at, today);
+  if (days === 0) return copy.app.notifications.when.today;
+  if (days === 1) return copy.app.notifications.when.yesterday;
+  return days < 7 ? formatWeekday(at) : formatMonthDay(at);
 }

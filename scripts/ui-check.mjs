@@ -259,7 +259,7 @@ function measure() {
 
   const header = document.querySelector("main header, [data-slot=sidebar-inset] header");
   if (header) {
-    const back = header.querySelector("button svg");
+    const back = header.querySelector("button[data-edge=start] svg");
     const title = header.querySelector("h1, nav");
     const bar = back ? back.getBoundingClientRect().left : title ? textLeft(title) : null;
     const toolbar = document.querySelector("[data-slot=list-toolbar]");
